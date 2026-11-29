@@ -9,15 +9,15 @@
 [下载安装](https://github.com/cs9527h/Rikkahub-M/releases) · [更新日志](CHANGELOG_MATE.md) · [使用指南](docs/MATE_USER_GUIDE.md) · [问题反馈](https://github.com/cs9527h/Rikkahub-M/issues)
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v1.2.0**（2026-11-29，commit `aa8ae399`）
+> **最新正式版：v1.2.1**（2026-11-29，commit `c666acc6`）
 >
-> 安装包：[Rikkahub-M-1.2.0.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.0/Rikkahub-M-1.2.0.apk) · 17.8 MB · universal（arm64-v8a + x86_64）
+> 安装包：[Rikkahub-M-1.2.1.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.1/Rikkahub-M-1.2.1.apk) · 17.8 MB · universal（arm64-v8a + x86_64）
 >
-> SHA-256：`414b6217baf76a860c12e17259d56b4059b34283c8bf4deeb7232541c780f491`
+> SHA-256：`0b55c921c71edace9bedabb9929738819c1f63f53efed0c652df275c119459a6`
 >
-> 本版摘要：网络抖动时聊天更稳，应用内名称统一，设置里多了默认关闭的匿名统计开关。
+> 本版摘要：思考完就断掉的空回复会被自动重试并明确报错，匿名统计挪进关于页且安装后默认开启。
 >
-> 完整说明见 [v1.2.0 更新日志](docs/releases/1.2.0.md)。
+> 完整说明见 [v1.2.1 更新日志](docs/releases/1.2.1.md)。
 <!-- RELEASE-BLOCK:END -->
 
 ## 快速开始
