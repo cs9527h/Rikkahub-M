@@ -261,6 +261,7 @@
   <string name="error_title_generate_title">自動タイトル生成に失敗しました</string>
   <string name="error_message_image_too_large">画像が大きすぎて送信できません。枚数を減らすか縮小するか、新しい会話で再試行してください。</string>
   <string name="error_title_generation">メッセージ生成に失敗しました</string>
+  <string name="error_empty_model_reply">モデルが思考の直後に本文なしで応答を終了しました。多くはプロバイダ側の一時的な問題です。「再試行」で送り直してください。</string>
   <string name="error_title_operation">操作に失敗しました</string>
   <string name="error_title_regenerate_message">メッセージの再生成に失敗しました</string>
   <string name="error_title_send_message">メッセージ送信失敗</string>
@@ -1808,10 +1809,5 @@
   <string name="setting_page_preferences_notification_battery_optimization_on">許可済み。バックグラウンドでの生成がシステムによって停止されにくくなります</string>
   <string name="setting_page_preferences_notification_battery_optimization_off">許可されていません。バッテリーを節約するため、バックグラウンドでの生成が停止される場合があります</string>
   <string name="setting_telemetry_title">匿名利用統計</string>
-  <string name="setting_telemetry_desc">ランダムなインストールID、アプリのバージョン、Androidのバージョン、利用日のみを送信します。チャット、メモリ、ファイル、APIキー、端末識別子、位置情報は収集せず、IPも保存しません。既定ではオフで、ここからいつでもオフにできます。</string>
-  <string name="setting_telemetry_delete_title">統計を削除</string>
-  <string name="setting_telemetry_delete_desc">このインストールの記録をサーバーから削除し、ローカルIDを消去します。チャットと設定には影響しません。</string>
-  <string name="setting_telemetry_delete_success">統計を削除しました</string>
-  <string name="setting_telemetry_delete_failed">削除に失敗しました。後でもう一度お試しください</string>
-  <string name="setting_telemetry_delete_nothing">削除するデータがありません</string>
+  <string name="setting_telemetry_desc">ランダムなインストールID、アプリのバージョン、Androidのバージョン、利用日のみを送信します。チャット、メモリ、ファイル、APIキー、端末識別子、位置情報は収集せず、IPも保存しません。既定でオン、ここからいつでもオフにできます。</string>
 </resources>

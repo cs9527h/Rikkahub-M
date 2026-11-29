@@ -261,6 +261,7 @@
   <string name="error_title_generate_title">자동 제목 생성 실패</string>
   <string name="error_message_image_too_large">이미지가 너무 커서 보낼 수 없습니다. 이미지 수를 줄이거나 크기를 줄이거나 새 대화에서 다시 시도하세요.</string>
   <string name="error_title_generation">메시지 생성 실패</string>
+  <string name="error_empty_model_reply">모델이 생각만 하고 본문 없이 응답을 끝냈습니다. 대부분 제공자 측의 일시적인 문제이니 재시도해서 다시 보내세요.</string>
   <string name="error_title_operation">작업 실패</string>
   <string name="error_title_regenerate_message">메시지 재생성 실패</string>
   <string name="error_title_send_message">메시지 전송 실패</string>
@@ -1808,10 +1809,5 @@
   <string name="setting_page_preferences_notification_battery_optimization_on">허용됨. 백그라운드 생성이 시스템에 의해 중단될 가능성이 낮습니다</string>
   <string name="setting_page_preferences_notification_battery_optimization_off">허용되지 않음. 배터리를 절약하기 위해 시스템이 백그라운드 생성을 중지할 수 있습니다.</string>
   <string name="setting_telemetry_title">익명 사용 통계</string>
-  <string name="setting_telemetry_desc">무작위 설치 ID, 앱 버전, Android 버전, 활동 날짜만 전송합니다. 채팅, 메모리, 파일, API 키, 하드웨어 식별자, 위치는 수집하지 않으며 IP도 저장하지 않습니다. 기본값은 꺼짐이며 여기에서 언제든 끌 수 있습니다.</string>
-  <string name="setting_telemetry_delete_title">내 통계 삭제</string>
-  <string name="setting_telemetry_delete_desc">이 설치의 기록을 서버에서 삭제하고 로컬 ID를 지웁니다. 채팅과 설정은 영향받지 않습니다.</string>
-  <string name="setting_telemetry_delete_success">통계가 삭제되었습니다</string>
-  <string name="setting_telemetry_delete_failed">삭제에 실패했습니다. 나중에 다시 시도하세요</string>
-  <string name="setting_telemetry_delete_nothing">삭제할 데이터가 없습니다</string>
+  <string name="setting_telemetry_desc">무작위 설치 ID, 앱 버전, Android 버전, 활동 날짜만 전송합니다. 채팅, 메모리, 파일, API 키, 하드웨어 식별자, 위치는 수집하지 않으며 IP도 저장하지 않습니다. 기본값은 켜짐이며 여기에서 언제든 끌 수 있습니다.</string>
 </resources>

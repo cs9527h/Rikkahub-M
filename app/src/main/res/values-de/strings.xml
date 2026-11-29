@@ -297,6 +297,7 @@
   <string name="error_title_generate_title">Automatische Titelerstellung fehlgeschlagen</string>
   <string name="error_message_image_too_large">Das Bild ist zu groß zum Senden. Weniger oder kleinere Bilder verwenden oder eine neue Unterhaltung starten.</string>
   <string name="error_title_generation">Nachrichtengenerierung fehlgeschlagen</string>
+  <string name="error_empty_model_reply">Das Modell hat die Antwort direkt nach dem Nachdenken beendet, ohne Inhalt. Meist ein Aussetzer des Anbieters – tippe auf Wiederholen, um erneut zu senden.</string>
   <string name="error_title_operation">Vorgang fehlgeschlagen</string>
   <string name="error_title_regenerate_message">Erneutes Generieren der Nachricht fehlgeschlagen</string>
   <string name="imggen_page_confirm">Bestätigen</string>
@@ -1808,10 +1809,5 @@
   <string name="setting_page_preferences_notification_battery_optimization_on">Zugelassen. Die Hintergrundgenerierung wird vom System seltener beendet</string>
   <string name="setting_page_preferences_notification_battery_optimization_off">Nicht erlaubt. Das System kann die Generierung im Hintergrund stoppen, um Akku zu sparen</string>
   <string name="setting_telemetry_title">Anonyme Nutzungsstatistik</string>
-  <string name="setting_telemetry_desc">Sendet eine zufällige Installations-ID, App-Version, Android-Version und den aktiven Tag. Keine Chats, Erinnerungen, Dateien, API-Schlüssel, Hardware-IDs oder Standort, und die IP wird nicht gespeichert. Standardmäßig aus; jederzeit hier abschaltbar.</string>
-  <string name="setting_telemetry_delete_title">Meine Statistik löschen</string>
-  <string name="setting_telemetry_delete_desc">Entfernt diese Installation vom Server und löscht die lokale ID. Chats und Einstellungen bleiben unberührt.</string>
-  <string name="setting_telemetry_delete_success">Statistik gelöscht</string>
-  <string name="setting_telemetry_delete_failed">Löschen fehlgeschlagen, bitte später erneut versuchen</string>
-  <string name="setting_telemetry_delete_nothing">Nichts zu löschen</string>
+  <string name="setting_telemetry_desc">Sendet eine zufällige Installations-ID, App-Version, Android-Version und den aktiven Tag. Keine Chats, Erinnerungen, Dateien, API-Schlüssel, Hardware-IDs oder Standort, und die IP wird nicht gespeichert. Standardmäßig an; jederzeit hier abschaltbar.</string>
 </resources>

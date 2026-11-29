@@ -264,6 +264,7 @@
   <string name="error_title_generate_title">Auto title generation failed</string>
   <string name="error_message_image_too_large">The image is too large to send. Use fewer or smaller images, or start a new conversation and retry.</string>
   <string name="error_title_generation">Message generation failed</string>
+  <string name="error_empty_model_reply">The model ended the reply right after thinking, without any content. This is usually a provider hiccup — tap retry to send it again.</string>
   <string name="error_title_operation">Operation failed</string>
   <string name="error_title_regenerate_message">Message regeneration failed</string>
   <string name="error_title_send_message">Message send failed</string>
@@ -1807,10 +1808,5 @@
   <string name="setting_page_preferences_notification_battery_optimization_on">Allowed. Background generation is less likely to be stopped by the system</string>
   <string name="setting_page_preferences_notification_battery_optimization_off">Not allowed. The system may stop background generation to save battery</string>
   <string name="setting_telemetry_title">Anonymous usage statistics</string>
-  <string name="setting_telemetry_desc">Sends a random install ID, app version, Android version and the active day. Never chats, memories, files, API keys, hardware IDs or location, and the IP is not stored. Off by default; turn it off anytime here.</string>
-  <string name="setting_telemetry_delete_title">Delete my statistics</string>
-  <string name="setting_telemetry_delete_desc">Removes this install from the server and clears the local ID. Your chats and settings are not touched.</string>
-  <string name="setting_telemetry_delete_success">Statistics deleted</string>
-  <string name="setting_telemetry_delete_failed">Delete failed, please try again later</string>
-  <string name="setting_telemetry_delete_nothing">Nothing to delete</string>
+  <string name="setting_telemetry_desc">Sends a random install ID, app version, Android version and the active day. Never chats, memories, files, API keys, hardware IDs or location, and the IP is not stored. On by default — you can turn it off anytime here in About.</string>
 </resources>

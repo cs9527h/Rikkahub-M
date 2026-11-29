@@ -65,8 +65,9 @@ class TelemetryConfigUpdater(
     companion object {
         /** 主源 + 镜像；都用 raw 静态文件，不带任何查询参数与用户信息。 */
         val DEFAULT_SOURCES = listOf(
+            // 自建端点优先：国内直连 GitHub raw 基本拉不到，配置也就永远更新不了
+            "https://8.133.167.195/updates/telemetry/config.json",
             "https://raw.githubusercontent.com/cs9527h/Rikkahub-M/master/config/telemetry.json",
-            "https://cdn.jsdelivr.net/gh/cs9527h/Rikkahub-M@master/config/telemetry.json",
         )
     }
 }

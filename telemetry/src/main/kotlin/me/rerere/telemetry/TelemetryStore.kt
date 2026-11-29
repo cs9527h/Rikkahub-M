@@ -10,7 +10,12 @@ import java.util.UUID
  * 里面只有假名化标识、开关、计数与已接受的配置原文——没有任何聊天/记忆内容。
  */
 interface TelemetryStore {
-    /** 用户是否允许统计。默认 false：未完成告知与授权前一律不上报。 */
+    /**
+     * 用户是否允许统计。
+     *
+     * 新安装默认打开：只上报随机安装标识、版本号与活跃日期这类匿名计数，不含任何内容；
+     * 关于页里有开关和完整说明，关掉后立刻停止。用户显式关过的状态必须原样保留。
+     */
     var enabled: Boolean
 
     /** 随机 UUIDv4，安装时生成。删除数据后清空，下次上报重新生成。 */
@@ -51,7 +56,8 @@ class SharedPreferencesTelemetryStore(context: Context) : TelemetryStore {
         context.applicationContext.getSharedPreferences("telemetry", Context.MODE_PRIVATE)
 
     override var enabled: Boolean
-        get() = prefs.getBoolean(KEY_ENABLED, false)
+        // 键不存在 = 从未表态（新安装）→ 默认打开；显式关过的用户读到的是自己的 false
+        get() = prefs.getBoolean(KEY_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_ENABLED, value).apply()
 
     override var installId: String?

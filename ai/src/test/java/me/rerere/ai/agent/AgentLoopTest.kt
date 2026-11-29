@@ -68,6 +68,47 @@ class AgentLoopTest {
     }
 
     @Test
+    fun `reasoning-only reply is retried and then completes`() = runTest {
+        provider.stream {
+            reasoning("thinking")
+            finish()
+        }
+        provider.stream {
+            text("answered")
+            finish()
+        }
+
+        val finished = runToEnd().finished()
+
+        // 只回思考的第一次不能直接被当成完成，重试后拿到的正文才算这一轮的回答
+        assertEquals(AgentFinishReason.Completed, finished.reason)
+        assertEquals(listOf("answered"), finished.message.texts())
+        assertEquals(2, provider.requests.size)
+    }
+
+    @Test
+    fun `reasoning-only reply fails after one retry`() = runTest {
+        provider.stream {
+            reasoning("thinking")
+            finish()
+        }
+        provider.stream {
+            reasoning("thinking again")
+            finish()
+        }
+
+        // 两次都只有思考内容：必须抛错让界面提示重试，不能返回一条空消息
+        var error: Throwable? = null
+        try {
+            runToEnd()
+        } catch (e: Throwable) {
+            error = e
+        }
+        assertTrue(error is EmptyModelReplyException)
+        assertEquals(2, provider.requests.size)
+    }
+
+    @Test
     fun `reply without tool calls completes after one request`() = runTest {
         provider.stream {
             text("hello")
@@ -678,6 +719,12 @@ private class PendingHooks(
 }
 
 private fun notice(name: String) = UIMessagePart.Notice(title = name, text = "<notice>$name</notice>")
+
+private suspend fun FlowCollector<StreamChunk>.reasoning(text: String, id: String = "reasoning") {
+    emit(StreamChunk.ReasoningStart(id))
+    emit(StreamChunk.ReasoningDelta(id, text))
+    emit(StreamChunk.ReasoningEnd(id))
+}
 
 private suspend fun FlowCollector<StreamChunk>.text(text: String, id: String = "text") {
     emit(StreamChunk.TextStart(id))

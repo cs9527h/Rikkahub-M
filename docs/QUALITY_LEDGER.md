@@ -1,5 +1,16 @@
 # 质量与需求台账
 
+## 2026-11-29 · 1.2.1：思考后空回复、统计入口迁移与默认开启
+
+- 空回复：`AgentLoop.generateStep` 现在只认这一步新加的正文/工具/图片；只回 `reasoning_content` 时自动重试一次，仍为空抛 `EmptyModelReplyException`，`ChatService` 转成带重试的错误节点（`error_empty_model_reply`，中英）。新增 2 条单测（重试后成功 / 重试后仍失败）。
+- 统计入口：从「偏好设置 → 通用」移到「关于」页（版本卡下方）；「删除我的统计数据」整行移除，8 套语言里对应 5 条文案一并删除。`Telemetry.deleteAll` 与服务端 `/v1/delete` 保留，但界面不再暴露。
+- 默认开启：`SharedPreferencesTelemetryStore.enabled` 在键不存在时读 `true`；显式关闭过的用户仍读自己的 `false`。内存实现与单测的默认值不变，避免测试语义混用。
+- 链路打通：`TelemetrySigningKey.kt` 内置服务器 RSA-3072 公钥；`DEFAULT_SOURCES` 首选 `https://8.133.167.195/updates/telemetry/config.json`（GitHub raw 兜底）。服务端 `publish_config.py --enabled true` 重签，配置升到 `version=3`，`/etc/cron.d/rm-telemetry-config` 同步为每 6 小时续签开启态。
+- 线上验证：`curl /updates/telemetry/config.json` → 200，`openssl dgst -sha256 -verify config/telemetry-signing-public.pem` → `Verified OK`；`/telemetry/v1/health` → 200。
+- 版本：`1.2.1` / `versionCode 68`，`release.yml` 的 `VERSION` 与 `-gt 67` 门禁同步；`updates.json`、`docs/perf/baseline.json`、`CHANGELOG_MATE.md`、`docs/releases/1.2.1{,.en}.md` 均已更新。
+- 本地证据：`python3 -m pytest scripts -q` → 127 passed / 25 subtests；`python3 scripts/user_release_notes.py 1.2.1` 分类合规。
+- 未完成：真机复现截图里的空回复场景；双开旧图标真机对照；第二阶段其余性能项（RM-001/002/003/004/005/006/007/008、M3 Expressive 统一）。
+
 ## 2026-11-29 · 统计服务接公网（无域名，用 IP 证书）
 
 - 主机上已有 `mate-ip` 的 Let's Encrypt IP 证书（`/etc/letsencrypt/live/mate-ip`），直接复用到统计入口，未新买域名。

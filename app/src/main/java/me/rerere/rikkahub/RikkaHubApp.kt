@@ -112,7 +112,7 @@ class RikkaHubApp : Application() {
         get<AvatarStorage>().start(get<AppScope>())
         startDeferredMaintenance()
 
-        // 匿名统计：默认关闭。开关打开时也推迟到首帧之后再拉配置/上报，
+        // 匿名统计：新安装默认打开（关于页可随时关）。始终推迟到首帧之后再拉配置/上报，
         // 冷启动不多一次线程切换，更不阻塞首屏。
         get<AppScope>().launch(Dispatchers.IO) {
             delay(STARTUP_MAINTENANCE_DELAY_MS)
