@@ -1793,4 +1793,11 @@
   <string name="setting_page_preferences_notification_battery_optimization">忽略電池最佳化</string>
   <string name="setting_page_preferences_notification_battery_optimization_on">已允許。背景生成較不容易被系統停止</string>
   <string name="setting_page_preferences_notification_battery_optimization_off">未允許。系統可能會為了節省電量而停止背景生成</string>
+  <string name="setting_telemetry_title">匿名使用統計</string>
+  <string name="setting_telemetry_desc">僅傳送隨機安裝識別碼、應用程式版本、Android 版本與活躍日期。不收集聊天、記憶、檔案、API Key、硬體識別碼與位置，也不保存 IP。預設關閉，可隨時在此關閉。</string>
+  <string name="setting_telemetry_delete_title">刪除我的統計資料</string>
+  <string name="setting_telemetry_delete_desc">從伺服器刪除本安裝的紀錄並清除本機識別碼。不影響聊天紀錄與設定。</string>
+  <string name="setting_telemetry_delete_success">統計資料已刪除</string>
+  <string name="setting_telemetry_delete_failed">刪除失敗，請稍後再試</string>
+  <string name="setting_telemetry_delete_nothing">沒有可刪除的資料</string>
 </resources>
