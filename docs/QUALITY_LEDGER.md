@@ -11,6 +11,16 @@
 - 本轮 CI 已通过，但仍是 Debug 变体：Release 签名、APK 校验、覆盖升级未跑，故不出包、不标发布就绪。
 - 未完成延续：真机性能/长聊/内存（RM-001/002/003/006/007/010/019/021/046/047/059/064）、向量召回与标注集（RM-033/038）、Retry-After（RM-027）、费用模型（RM-026）。
 
+## 2026-11-29 · 去除用户产物上的域名水印（按用户要求）
+
+- 用户要求"图标不要有水印"。核验结论分开记录：
+  - **启动器图标本身没有水印**：`docs/icon.png` 与 `mipmap-*/ic_launcher*` 只有纯黑底 + 纯白兔形，无文字、无站点、无边框；10× 提亮后底色单一无残影（`scripts/test_launcher_icon.py` 的 `test_background_layer_is_one_flat_color` 守住）。
+  - **应用内确实有两处 `rikka-ai.com` 水印**，已删：聊天记录导出图页眉（`ConversationExport.kt`）与 Mermaid 图导出画布（`Mermaid.kt` 的 `ctx.fillText`）。用户导出的图片属于用户自己，不该替第三方域名做展示；与「无广告、无赞助推广」的口径一致。
+  - 网络调用里的 `rikka-ai.com`（OpenRouter `HTTP-Referer`、搜索服务地址）保留，那不是水印。
+- 同时清掉图标源图的暗部脏点：源图图形外散落灰度 1–26 的斑点、左下角有更黑的 V 形重影（生成残留），重采样又会造出 alpha 1–7 的碎边。生成器黑场阈值 20 → 30，并在缩放后把 alpha < 8 的像素清零，`test_foreground_has_no_ultra_faint_alpha` 守门。
+- 新增 `scripts/test_no_export_watermark.py`（4 条：导出源不得含域名、Mermaid 画布不得写文字、页眉时间戳不能误删、网络域名不得误伤）。
+- 本地证据：`python3 -m pytest scripts -q` → 119 passed / 25 subtests；`generate_launcher_icon.py --check` 无漂移。
+
 ## 长期优化总清单（2026-11-27）
 
 用户已确认全部85项优化需求，详见 [全面优化计划](OPTIMIZATION_PLAN.md)。按任务编号持续追踪；未完成项不得因版本发布而关闭。所有任务先核对源码与测试证据，再实施和验收。本次仅登记计划，不代表功能已完成。
