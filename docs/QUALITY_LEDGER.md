@@ -9,6 +9,8 @@
 - 线上验证：`curl /updates/telemetry/config.json` → 200，`openssl dgst -sha256 -verify config/telemetry-signing-public.pem` → `Verified OK`；`/telemetry/v1/health` → 200。
 - 版本：`1.2.1` / `versionCode 68`，`release.yml` 的 `VERSION` 与 `-gt 67` 门禁同步；`updates.json`、`docs/perf/baseline.json`、`CHANGELOG_MATE.md`、`docs/releases/1.2.1{,.en}.md` 均已更新。
 - 本地证据：`python3 -m pytest scripts -q` → 127 passed / 25 subtests；`python3 scripts/user_release_notes.py 1.2.1` 分类合规。
+- 发布：PR #53 → CI run 46281444151 首轮失败于 lint `MissingTranslation`（新增 `error_empty_model_reply` 只有中英），补 6 套语言后 PR run 全绿；合并 `c666acc6` 触发 release run 46284712211，构建、升级验证、图标门禁、Lint 全绿，`publish` job 因 PAT 缺 `Actions: write` 仍被跳过。
+- 产物：`Rikkahub-M-1.2.1.apk`，18 701 372 字节，SHA-256 `0b55c921c71edace9bedabb9929738819c1f63f53efed0c652df275c119459a6`；`verify_apk_artifact.py` 通过（1.2.1 / 68），`verify_launcher_icon_in_apk.py` 通过；用同一份 CI 产物建 `v1.2.1`，四资产齐全。
 - 未完成：真机复现截图里的空回复场景；双开旧图标真机对照；第二阶段其余性能项（RM-001/002/003/004/005/006/007/008、M3 Expressive 统一）。
 
 ## 2026-11-29 · 统计服务接公网（无域名，用 IP 证书）
