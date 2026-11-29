@@ -588,8 +588,9 @@ private fun ExportedChatImage(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        // Use painterResource for the logo
-                        val painter = painterResource(id = R.mipmap.ic_launcher_foreground)
+                        // 用完整图标（黑底 + 白兔）而不是单层前景：前景是纯白图形，
+                        // 浅色主题下叠在 surface 上会整块看不见。
+                        val painter = painterResource(id = R.mipmap.ic_launcher)
                         Image(
                             painter = painter,
                             contentDescription = "Logo",
