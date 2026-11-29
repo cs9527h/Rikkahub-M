@@ -6,8 +6,9 @@
 - 逐项矩阵：[`docs/audit/2026-11-29-rm85-status-matrix.md`](audit/2026-11-29-rm85-status-matrix.md)。口径：85 行实测 → 已实现 15 / 部分 60 / 待验证 9 / 未实现 1（RM-033）。
 - 真实缺陷 1 项并已修：**RM-068 Firebase Crashlytics 死依赖**。仓库从不提交 `google-services.json`，CI 与 Release 都写无效占位项目（`mate-preview-ci-invalid`），正式 APK 中 SDK 无法上报却仍在初始化与联网。已移除插件、BOM、依赖，并加 `scripts/test_no_firebase.py` 防回退。
 - 治理补齐：PR 模板、`CONTRIBUTING.md`、`SECURITY.md`、`docs/DEVELOPMENT.md`、Dependabot、路径标签、归档索引；RM/RB 基线 SHA 更新。
-- 本地证据：`python3 -m pytest scripts -q` → 104 passed / 25 subtests。
-- 编译、JVM 单测、Lint、模拟器迁移由 CI 判定；未拿到结果前不标记发布就绪。
+- CI 证据：PR #42 → run [46230631604](https://github.com/cs9527h/Rikkahub-M/actions/runs/46230631604) 成功（unit tests / assembleGithubDebug / lint / 模拟器内存迁移），日志 1355 PASSED、0 FAILED；同一 PR 的首轮 run 46230048693 失败于 `di/AppModule.kt` 的 `Firebase.crashlytics` 死绑定，已修。
+- 本地证据：`python3 -m pytest scripts -q` → 105 passed / 25 subtests。
+- 本轮 CI 已通过，但仍是 Debug 变体：Release 签名、APK 校验、覆盖升级未跑，故不出包、不标发布就绪。
 - 未完成延续：真机性能/长聊/内存（RM-001/002/003/006/007/010/019/021/046/047/059/064）、向量召回与标注集（RM-033/038）、Retry-After（RM-027）、费用模型（RM-026）。
 
 ## 长期优化总清单（2026-11-27）

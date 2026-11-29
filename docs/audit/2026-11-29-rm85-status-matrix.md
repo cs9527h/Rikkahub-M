@@ -119,8 +119,8 @@
 | RM-063 并发协程 | 部分 | `Retry.kt:52 ensureActive`；`AvatarStorage` 用 `NonCancellable` + Mutex | 未做全仓竞态审查 |
 | RM-064 内存泄漏 | 待验证 | 无 LeakCanary | 依赖真机 |
 | RM-065 数据库迁移 | 部分 | Room 迁移链 35→36→…41；`Migration_*` | 受支持历史版本未全量 fixture |
-| RM-066 密钥泄露 | 已实现 | `formatExceptionForLog` 统一脱敏；`StatusPages` 不回显异常 | 需日志抽样复核 |
-| RM-067 Web 文件安全 | 已实现 | `WebApiModule.kt:97-130` 逐请求鉴权；`FilesRoutes.kt:225` 路径校验；`AIIconRoutes.buildFallbackSvg` 转义 | 未做渗透测试 |
+| RM-066 密钥泄露 | 部分 | `formatExceptionForLog` 统一脱敏；`StatusPages` 不回显异常 | 无针对性用例（`app/src/test` 未覆盖 `formatExceptionForLog`），缺日志抽样复核 |
+| RM-067 Web 文件安全 | 部分 | `WebApiModule.kt:97-130` 逐请求鉴权；`FilesRoutes.kt:225` 路径校验；`AIIconRoutes.buildFallbackSvg` 转义 | 无路径穿越/XSS 用例，未做渗透测试 |
 | RM-068 Crashlytics | **已修复（本轮）** | 原 `app/build.gradle.kts:13,228` + `build.gradle.kts:7` 引用 Firebase；CI 生成占位 `google-services.json`（无效项目）→ 生产 APK 也无法上报 | 本轮移除 SDK 与插件，见提交 |
 | RM-069 废弃代码 | 部分 | 历史清理记录 | 无自动检测（无 `detekt`/未引用扫描） |
 | RM-070 Lint 警告 | 待验证 | 历史 263 项 | 本轮无法本地跑 Lint，依赖 CI |
@@ -149,8 +149,8 @@
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| 已实现 | 15 | 前轮 6（RM-040、041、044、066、067、075）＋本轮 9（RM-068、071、076、077、078、079、080、081、084） |
-| 部分 | 60 | 主路径在，验收条件未满足 |
+| 已实现 | 13 | 前轮 4（RM-040、041、044、075）＋本轮 9（RM-068、071、076、077、078、079、080、081、084） |
+| 部分 | 62 | 主路径在，验收条件未满足（含 RM-066/067 缺用例，本轮由「已实现」下调） |
 | 待验证 | 9 | 需真机 / 双设备 / 真实服务 |
 | 未实现 | 1 | RM-033（标注集与基线） |
 | 不适用 | 0 | — |
