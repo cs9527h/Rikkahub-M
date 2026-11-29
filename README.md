@@ -1,8 +1,8 @@
 # Rikkahub-M
 
-**面向 Android 的开源 AI 客户端，自由选择模型，灵活配置助手，掌控自己的数据。**
+**为 Android 打造的开源 AI 工作空间。**
 
-基于 [RikkaHub](https://github.com/rikkahub/rikkahub) 独立维护，采用 Kotlin、Jetpack Compose 与 Material 3 Expressive。
+连接你选择的模型，构建专属助手，让对话、记忆与文件在同一个应用中协同工作。
 
 简体中文 · [English](README_EN.md) · [繁體中文](README_ZH_TW.md)
 
@@ -20,7 +20,13 @@
 > 完整说明见 [v1.1.8 更新日志](docs/releases/1.1.8.md)。
 <!-- RELEASE-BLOCK:END -->
 
-## 功能
+## 快速开始
+
+1. 从 Releases 下载 APK 并安装。
+2. 在设置中添加模型服务商，填写 API 地址与凭据，选择可用模型。
+3. 创建助手并开始对话。详细操作见[使用指南](docs/MATE_USER_GUIDE.md)。
+
+## 核心能力
 
 | 模块 | 体验 |
 | --- | --- |
@@ -37,9 +43,9 @@
 
 完整备份包含设置、聊天记录、附件与 API 凭据，采用普通 ZIP 格式，无需口令或恢复密钥。备份未加密，请妥善保管，不要公开分享。旧版加密备份已不受支持；本项目的完整备份不保证能恢复至原版 RikkaHub。
 
-## 项目说明
+## 产品与发布
 
-- 保留上游设计语言，不引入赞助、捐赠或推广服务商入口。
+- 采用 Kotlin、Jetpack Compose 与 Material 3 Expressive，持续改善交互、性能和稳定性。
 - 独立包名 `com.rikkahub.mate`、签名与发布流程，提供 arm64-v8a + x86_64 通用 APK。
 - 正式发布经过自动化测试、Lint、签名及覆盖升级检查。真机验收与性能测量的边界见各版本说明。
 
@@ -49,10 +55,16 @@
 
 没有正式签名密钥也能编译 Debug 包、跑单测与 Lint；请在提交前跑通 `python3 -m pytest scripts -q`，并遵守「不删用户数据、不做假功能、不删测试换绿灯」三条底线。
 
+## 开发方向
+
+持续推进聊天体验、长期记忆、文件管理、数据安全与工程质量。计划中的功能及验收标准见[优化清单](docs/OPTIMIZATION_PLAN.md)，不代表已经交付。
+
 ## 更多文档
 
-[历史记忆](docs/HISTORY_MEMORY.md) · [与上游的差异](docs/RM_VS_RB.md) · [逐文件对照](docs/RM_VS_RB_FILE_DIFF.md) · [版本说明](docs/releases/) · [质量台账](docs/QUALITY_LEDGER.md) · [备份架构](docs/STANDALONE_BACKUP_ONLY.md)
+[历史记忆](docs/HISTORY_MEMORY.md) · [版本说明](docs/releases/) · [质量台账](docs/QUALITY_LEDGER.md) · [备份架构](docs/STANDALONE_BACKUP_ONLY.md)
 
 ## 开源许可
+
+本项目基于 [RikkaHub](https://github.com/rikkahub/rikkahub) 修改并独立维护；保留原作者版权及署名。
 
 采用 [AGPL-3.0](LICENSE)，保留上游 RikkaHub 版权与署名。修改与分发须遵守相同许可。
