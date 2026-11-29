@@ -64,6 +64,7 @@ jobs:
           path: |
             app/build/test-results/**
             ai/build/test-results/**
+            telemetry/build/test-results/**
           if-no-files-found: warn
       - name: Android lint
         run: ./gradlew :app:lintGithubDebug --stacktrace --no-daemon
