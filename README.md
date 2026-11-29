@@ -63,6 +63,9 @@
 
 [历史记忆](docs/HISTORY_MEMORY.md) · [版本说明](docs/releases/) · [质量台账](docs/QUALITY_LEDGER.md) · [备份架构](docs/STANDALONE_BACKUP_ONLY.md)
 
+
+[文档中心](docs/README.md) · [产品路线图](docs/ROADMAP.md) · [发布规范](docs/RELEASE_POLICY.md) · [品牌规范](docs/BRAND.md)
+
 ## 开源许可
 
 本项目基于 [RikkaHub](https://github.com/rikkahub/rikkahub) 修改并独立维护；保留原作者版权及署名。
