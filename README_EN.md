@@ -1,8 +1,8 @@
 # Rikkahub-M
 
-**An open-source AI client for Android. Choose your models, customize your assistants, and manage your data.**
+**An open-source AI workspace for Android.**
 
-Independently maintained, based on [RikkaHub](https://github.com/rikkahub/rikkahub), built with Kotlin, Jetpack Compose and Material 3 Expressive.
+Connect your preferred models, build personal assistants, and bring conversations, memory and files together in one app.
 
 [简体中文](README.md) · English · [繁體中文](README_ZH_TW.md)
 
@@ -20,7 +20,13 @@ Independently maintained, based on [RikkaHub](https://github.com/rikkahub/rikkah
 > Details: [v1.1.8 release notes](docs/releases/1.1.8.md).
 <!-- RELEASE-BLOCK:END -->
 
-## Features
+## Getting started
+
+1. Download and install the APK from Releases.
+2. Configure a model provider, endpoint and credentials in Settings.
+3. Create an assistant and start chatting. See the [user guide](docs/MATE_USER_GUIDE.md).
+
+## Core capabilities
 
 | Area | Capabilities |
 | --- | --- |
@@ -37,16 +43,24 @@ Independently maintained, based on [RikkaHub](https://github.com/rikkahub/rikkah
 
 Full backups include settings, chats, attachments and API credentials in an ordinary ZIP archive. No passphrase or recovery key is required. Backups are not encrypted: store them securely and never share them publicly. Legacy encrypted backups are no longer supported. Full backups are not guaranteed to restore into upstream RikkaHub.
 
-## Project notes
+## Product and releases
 
-- Retains the upstream design language without sponsorship, donation or promoted-provider entries.
+- Built with Kotlin, Jetpack Compose and Material 3 Expressive, with ongoing work on usability, performance and reliability.
 - Independent package name `com.rikkahub.mate`, signing and release pipeline; one universal arm64-v8a + x86_64 APK.
 - Releases undergo automated tests, Lint, signature and upgrade checks. See release notes for physical-device testing and performance limitations.
 
+## Development priorities
+
+Ongoing work focuses on chat, memory, files, data safety and engineering quality. See the [roadmap](docs/OPTIMIZATION_PLAN.md) for planned work and acceptance criteria, not a list of shipped features.
+
+[Development](docs/DEVELOPMENT.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
 ## Documentation
 
-[Memory](docs/HISTORY_MEMORY.md) · [Upstream differences](docs/RM_VS_RB.md) · [File-level comparison](docs/RM_VS_RB_FILE_DIFF.md) · [Release notes](docs/releases/) · [Quality ledger](docs/QUALITY_LEDGER.md) · [Backup architecture](docs/STANDALONE_BACKUP_ONLY.md)
+[Memory](docs/HISTORY_MEMORY.md) · [Release notes](docs/releases/) · [Quality ledger](docs/QUALITY_LEDGER.md) · [Backup architecture](docs/STANDALONE_BACKUP_ONLY.md)
 
 ## License
+
+This project is a modified, independently maintained derivative of [RikkaHub](https://github.com/rikkahub/rikkahub); original copyright and attribution are retained.
 
 [AGPL-3.0](LICENSE), retaining upstream RikkaHub copyright and attribution. Modifications and distributions must comply with the license.
