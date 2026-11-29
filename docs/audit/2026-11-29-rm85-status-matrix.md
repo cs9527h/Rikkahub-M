@@ -25,7 +25,7 @@
 | ID | 状态 | 源码证据 | 缺口 / 下一步 |
 |---|---|---|---|
 | RM-001 冷启动 | 部分 | `app/src/main/java/me/rerere/rikkahub/RikkaHubApp.kt:82-90`（仅存在 `backup-restore` 目录时才 `runBlocking`）；`:96` 之后 `startDeferredMaintenance()`；预热偏好 `:113` | 缺少同机新旧版本 P50 对照（`measured=false`） |
-| RM-002 长对话 | 待验证 | `ui/pages/chat/ChatList.kt`、`ChatScrollAnchor.kt`；消息来源 `ChatService` 增量 Flow | 万条会话未实测；无分页窗口实现（全量加载，靠 Compose 懒列表） |
+| RM-002 长对话 | 待验证 | `ui/pages/chat/ChatList.kt`、`ChatScrollAnchor.kt`；`ConversationRepository.loadConversationNodePages` 分页读取 + 20 万节点上限（2026-11-29 第二轮） | 万条会话未实测；UI 仍是全量加载（靠 Compose 懒列表），窗口化未做 |
 | RM-003 流式与 Markdown | 部分 | `ChatRequestFactory.createAgent`（`stream = assistant.streamOutput`）；`ui/components/message/` 增量渲染 | 无掉帧/重组计数证据 |
 | RM-004 键盘动画 | 部分 | `ChatInput.kt`、`ImeAutoScroller.kt`、`ui/components/ui/TextArea.kt` 使用 `imePadding` | 无录屏级验收 |
 | RM-005 图片缓存 | 部分 | `gradle/libs.versions.toml:22` Coil 3.6.3；`utils/ImageUtils.kt` 有尺寸/采样处理 | 未验证「缩略图与大图共用缓存」的重复解码 |
@@ -60,7 +60,7 @@
 | RM-024 能力识别 | 部分 | `data/remote/ModelsDevUpdater.kt` + models.dev 匹配 | 无手动覆盖 UI |
 | RM-025 Token 统计 | 部分 | `data/ai/UsageRecorder.kt`、`UsageRecordDAO` | 真实 usage 与估算未在 UI 区分标注 |
 | RM-026 费用统计 | 部分 | 仅 `ui/pages/memory/MemoryCenterPage.kt:1202` 估算；`stats/StatsVM.kt` 只有 Token | 无自定义价格/币种/缓存价/推理 Token |
-| RM-027 限流与错误 | 部分 | `ai/src/main/java/me/rerere/ai/agent/Retry.kt:40-62` 指数退避；`ErrorParser` 解析 429 | **不读取 Retry-After**，无抖动；`grep "Retry-After"` 无命中 |
+| RM-027 限流与错误 | 已实现（本轮） | `Retry.kt`（指数退避 + maxDelay + ±25% 抖动）、`util/RetryAfter.kt`（秒数与 HTTP 日期）、`util/HttpFailure.kt`（408/429/5xx 重试，401/403 不重试，额度 0/0 明确不重试）、`ChatService.retryStatus` 按状态码分类；CI 1380 项通过 | 真机上未验证实际限流场景 |
 | RM-028 故障切换 | 待验证 | `grep fallback` 16 处，多为解析降级 | 无授权备用模型与「不重复扣费」断言 |
 | RM-029 余额查询 | 部分 | `ui/pages/setting/` 余额/配额相关页 | 兼容接口失败提示未验证 |
 | RM-030 多模态 | 部分 | `ui/components/ai/` 图片/音频/文件附件链路 | 视频与文档未逐一验收 |
@@ -149,8 +149,8 @@
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| 已实现 | 14 | RM-040、041、044、066、068、071、075、076、077、078、079、080、081、084 |
-| 部分 | 61 | 主路径在，验收条件未满足（含 RM-067 只差对外渗透验证） |
+| 已实现 | 15 | RM-027、040、041、044、066、068、071、075、076、077、078、079、080、081、084 |
+| 部分 | 60 | 主路径在，验收条件未满足（含 RM-067 只差对外渗透验证） |
 | 待验证 | 9 | 需真机 / 双设备 / 真实服务 |
 | 未实现 | 1 | RM-033（标注集与基线） |
 | 不适用 | 0 | — |
@@ -162,6 +162,12 @@
 1. **RM-068 移除 Firebase Crashlytics**：仓库从不提交 `google-services.json`，CI 与 Release 都用无效占位项目构建，Crashlytics 在生产 APK 中既不能上报、又常驻 SDK 与网络唤醒。移除插件、BOM、依赖，并加契约测试防止回退。
 2. **RM-076–079、081 开源治理补齐**：PR 模板、CONTRIBUTING、SECURITY、开发教程、Dependabot。
 3. **RM-082/083/084/085**：更新差异文档 SHA、归档说明、台账与本矩阵。
+
+## 2026-11-29 第二阶段（PR #46）
+
+- **RM-027 转已实现**：`Retry-After` 解析、指数退避加抖动、上限 30s、408/429/5xx 分类重试、4xx 不重试、额度 0/0 直接放弃；重试提示不再把 429 说成"网络已断开"。
+- **RM-002 进展**：分页读取函数加上限（20 万节点），超限抛错而不截断——截断后的列表一旦落库就是真删聊天记录。
+- 测试：`RetryTest` 11 条、`RetryAfterTest` 8 条、`ConversationNodeLoadingTest` +2 条；CI 1380 passed / 0 failed。
 
 ## 未完成与阻塞
 

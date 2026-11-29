@@ -29,6 +29,18 @@
 - 发布方式说明（如实记录）：`workflow_dispatch` 触发 403（PAT 缺 `Actions: Read and write`），因此 `publish` job 被跳过，改用**同一条流水线产出的 artifact** 建 Release：先 `sha256sum -c SHA256SUMS.txt` 通过，再按 `scripts/user_release_notes.py` 生成正文并做分类校验，最后上传 4 个资产。`publish` job 里的备用源镜像同步（需 `MIRROR_SSH_KEY`）本次未执行。
 - 范围边界：85 项优化计划仍余 71 项（部分 61 / 待验证 9 / 未实现 1），本版只发已落地部分，不宣称计划完成；真机性能 `measured=false`。
 
+## 2026-11-29 · 第二阶段：网络重试与长会话加载（PR #46）
+
+- 合并提交 `ecec7e5c`；CI [46258262976](https://github.com/cs9527h/Rikkahub-M/actions/runs/46258262976) 全绿，测试 **1380 passed / 0 failed**（上一版 1363，本轮 +17）。
+- RM-027 由「部分」转「已实现」：
+  - `ai/util/RetryAfter.kt`：`Retry-After` 支持秒数与 HTTP 日期，空值/0/负数/乱码/过期日期返回 null。
+  - `ai/util/HttpFailure.kt`：`HttpFailureException`（`IOException` 子类，带状态码与提示）、`withHttpHint` 把响应状态挂到流式失败上、`httpStatus()` 沿 cause 链取码。
+  - `ai/agent/Retry.kt`：`maxDelay=30s`、`jitterRatio=±25%`、`Retry-After` 优先并按上限截断；408/429/5xx 重试，401/403/404 直接抛；额度 0/0 的 429 标记 `retryable=false` 立即放弃。
+  - `ChatService.retryStatus`：429「服务端限流」、5xx「服务端故障」，不再一律显示「网络已断开」；新增文案已补 ar/de/ja/ko/ru/zh-rTW 翻译（MissingTranslation 曾让 Lint 报错）。
+- RM-002 进展：`loadConversationNodePages` 加 20 万节点上限与 `NODE_PAGE_SIZE` 常量，超限抛 `IllegalStateException` 而不是截断——截断后的列表一旦落库就是真删聊天记录。
+- 过程记录：首轮 CI 失败于测试缺 `isRetryableFailure` 导入；次轮失败于两条既有 `StreamFailureTest` 契约（包装后 `assertSame` 不再成立），按新契约改写并保留「消息不变、诊断链仍在、私密 body 不外泄」三条断言；第三轮失败于 MissingTranslation。
+- 未做：UI 窗口化加载（RM-002 剩余）、真机限流实测、备用源镜像。
+
 ## 长期优化总清单（2026-11-27）
 
 用户已确认全部85项优化需求，详见 [全面优化计划](OPTIMIZATION_PLAN.md)。按任务编号持续追踪；未完成项不得因版本发布而关闭。所有任务先核对源码与测试证据，再实施和验收。本次仅登记计划，不代表功能已完成。
