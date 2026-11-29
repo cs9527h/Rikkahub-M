@@ -94,7 +94,7 @@ jobs:
       - name: Unit tests
         run: |
           chmod +x ./gradlew
-          ./gradlew testDebugUnitTest :app:testGithubDebugUnitTest --stacktrace --no-daemon
+          ./gradlew testDebugUnitTest :telemetry:testDebugUnitTest :app:testGithubDebugUnitTest --stacktrace --no-daemon
       - name: Upload unit and static verification reports
         if: always()
         uses: actions/upload-artifact@v4
