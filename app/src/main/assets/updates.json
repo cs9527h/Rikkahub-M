@@ -1,7 +1,18 @@
 {
   "format": 1,
-  "updatedAt": "2026-11-29T17:30:00Z",
+  "updatedAt": "2026-11-30T03:00:00Z",
   "releases": [
+    {
+      "version": "1.2.2",
+      "tag": "v1.2.2",
+      "title": "Rikkahub-M 1.2.2",
+      "summary": "开发者选项收进关于页最底部，统计后台输密码就能在应用里看数据；国内备用更新源补齐到最新版。",
+      "body": "## 新增\n\n- 「关于」页最底部新增「开发者选项」，点进去是二级页：匿名使用统计的开关与「统计后台」都在这里\n- 统计后台上输入管理员密码即可在应用内看到累计实例、近 30 天新增、DAU/WAU/MAU、采集状态与版本分布，密码不落盘\n\n## 优化\n\n- 关于页不再出现统计说明文字，列表项只保留标题；统计入口从设置、从关于页原位置都收进开发者选项\n\n## 其他\n\n- 版本 1.2.2 / versionCode 69，包名 com.rikkahub.mate 与签名不变，可直接覆盖升级\n- 国内备用更新源补齐 1.1.9、1.2.0、1.2.1、1.2.2，清单里的 APK 大小与 SHA-256 全部现算",
+      "publishedAt": "2026-11-30T03:00:00Z",
+      "prerelease": false,
+      "source": "bundled",
+      "featured": true
+    },
     {
       "version": "1.2.1",
       "tag": "v1.2.1",
@@ -11,7 +22,7 @@
       "publishedAt": "2026-11-29T17:30:00Z",
       "prerelease": false,
       "source": "bundled",
-      "featured": true
+      "featured": false
     },
     {
       "version": "1.2.0",

@@ -69,13 +69,11 @@ import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.drawAppLogo
 import me.rerere.rikkahub.ui.components.ui.logoMorphShape
 import me.rerere.rikkahub.ui.components.ui.rememberAppLogoLayers
-import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.SoundEffectPlayer
 import me.rerere.rikkahub.utils.UpdateCheckResult
 import me.rerere.rikkahub.utils.UpdateInfo
-import me.rerere.telemetry.Telemetry
 import me.rerere.ui.toast.ToastType
 import org.koin.compose.koinInject
 import androidx.compose.runtime.rememberCoroutineScope
@@ -288,31 +286,6 @@ fun SettingAboutPage() {
                     }
                 }
 
-                // 匿名统计放在关于页：开关旁边就是版本号、项目主页和许可，用户想知道"到底发了什么"时一眼能核对
-                item {
-                    val telemetryContext = LocalContext.current
-                    var telemetryEnabled by remember { mutableStateOf(Telemetry.isEnabled(telemetryContext)) }
-                    CardGroup {
-                        switchItem(
-                            checked = telemetryEnabled,
-                            onCheckedChange = {
-                                telemetryEnabled = it
-                                Telemetry.setEnabled(telemetryContext, it)
-                                // 打开就立刻跑一次，不必等到明天；关掉后不再发起任何上报请求
-                                if (it) {
-                                    Telemetry.reportNow(
-                                        telemetryContext,
-                                        BuildConfig.VERSION_NAME,
-                                        Build.VERSION.SDK_INT,
-                                    )
-                                }
-                            },
-                            supportingContent = { Text(stringResource(R.string.setting_telemetry_desc)) },
-                            headlineContent = { Text(stringResource(R.string.setting_telemetry_title)) },
-                        )
-                    }
-                }
-
                 item {
                     val containerColor = MaterialTheme.colorScheme.tertiaryContainer
                     val contentColor = MaterialTheme.colorScheme.onTertiaryContainer
@@ -340,6 +313,16 @@ fun SettingAboutPage() {
                             leadingContent = { CardGroupIcon(HugeIcons.File02, containerColor = containerColor, contentColor = contentColor) },
                             supportingContent = { Text("AGPL-3.0 · 上游版权保留") },
                             headlineContent = { Text(stringResource(R.string.about_page_license)) },
+                        )
+                    }
+                }
+
+                // 关于页最底下只留一个开发者选项入口，统计开关和统计后台都在里面
+                item {
+                    CardGroup {
+                        item(
+                            onClick = { navController.navigate(Screen.SettingDeveloper) },
+                            headlineContent = { Text(stringResource(R.string.setting_developer_options)) },
                         )
                     }
                 }
