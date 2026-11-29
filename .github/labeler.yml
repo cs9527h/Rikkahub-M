@@ -1,0 +1,48 @@
+# RM-080：按改动路径自动打标签。
+# 只用于分类，不改变任何权限；workflow 使用最小权限（contents: read / pull-requests: write）。
+"area: ui":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "app/src/main/java/me/rerere/rikkahub/ui/**"
+          - "material3/**"
+
+"area: data":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "app/src/main/java/me/rerere/rikkahub/data/**"
+
+"area: memory":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "app/src/main/java/me/rerere/rikkahub/data/ai/memory/**"
+          - "docs/HISTORY_MEMORY.md"
+
+"area: backup":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "app/src/main/java/me/rerere/rikkahub/data/sync/**"
+
+"area: web":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "app/src/main/java/me/rerere/rikkahub/web/**"
+          - "web-ui/**"
+          - "web/**"
+
+"area: ai":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "ai/**"
+          - "app/src/main/java/me/rerere/rikkahub/data/ai/**"
+
+"area: ci":
+  - changed-files:
+      - any-glob-to-any-file:
+          - ".github/**"
+          - "scripts/**"
+
+"area: docs":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "docs/**"
+          - "*.md"

@@ -43,6 +43,12 @@
 - 独立包名 `com.rikkahub.mate`、签名与发布流程，提供 arm64-v8a + x86_64 通用 APK。
 - 正式发布经过自动化测试、Lint、签名及覆盖升级检查。真机验收与性能测量的边界见各版本说明。
 
+## 参与开发
+
+[开发环境与调试编译](docs/DEVELOPMENT.md) · [贡献指南](CONTRIBUTING.md) · [安全策略](SECURITY.md) · [优化清单](docs/OPTIMIZATION_PLAN.md)
+
+没有正式签名密钥也能编译 Debug 包、跑单测与 Lint；请在提交前跑通 `python3 -m pytest scripts -q`，并遵守「不删用户数据、不做假功能、不删测试换绿灯」三条底线。
+
 ## 更多文档
 
 [历史记忆](docs/HISTORY_MEMORY.md) · [与上游的差异](docs/RM_VS_RB.md) · [逐文件对照](docs/RM_VS_RB_FILE_DIFF.md) · [版本说明](docs/releases/) · [质量台账](docs/QUALITY_LEDGER.md) · [备份架构](docs/STANDALONE_BACKUP_ONLY.md)
