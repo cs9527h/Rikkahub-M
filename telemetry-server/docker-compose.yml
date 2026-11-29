@@ -1,0 +1,23 @@
+services:
+  telemetry:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - telemetry-data:/data
+    # 只监听回环，TLS 由宿主 nginx 终止；不要直接暴露 8080 到公网
+    ports:
+      - "127.0.0.1:18080:8080"
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  telemetry-data:
