@@ -1,5 +1,17 @@
 # 质量与需求台账
 
+## 2026-11-30 · 1.2.2：开发者选项、统计后台与备用源补齐
+
+- UI：关于页最底部只留「开发者选项」（无说明文案），二级页 `SettingDeveloperPage` 里是匿名使用统计开关与「统计后台」；旧的通用页、关于页统计行都已移除。新增文案 `setting_developer_options` / `setting_telemetry_console` 写进 8 套语言。
+- 统计后台：密码弹窗 → `Authorization: Bearer` 调 `https://8.133.167.195/telemetry/admin/api/stats?days=30`，展示累计实例、近 30 天新增、DAU/WAU/MAU、状态与版本分布；密码只留在页面内存。
+- 服务端：nginx 新增 `= /telemetry/admin/api/stats` 与 `= /telemetry/admin/api/export` 两个只读入口（`limit_req` 20r/min、`access_log off`、`X-Forwarded-For` 清空），其余 `/telemetry/admin` 仍只允许 127.0.0.1；容器 `require_admin` 继续校验令牌。新增静态看板 `https://8.133.167.195/telemetry-console/`。
+- 线上实测：带密码 200（`installs_total=5`）、不带/错误密码 401、看板页 200。
+- 备用更新源：此前只到 1.1.8，本轮补 1.1.9、1.2.0、1.2.1、1.2.2 四个 APK 与 notes，`/var/www/updates/manifest.json` 按目录实际文件重建，公网逐个下载校验 SHA-256 一致。
+- 发布：PR #54（首轮 CI 编译失败于缺 `PaddingValues.plus`/`Build` import，已修）→ 合并 `b9c0a500` → release run 46293283803 全绿，publish job 仍因 PAT 缺 `Actions: write` 跳过；用 CI 产物建 `v1.2.2`，四资产齐全。
+- 产物：`Rikkahub-M-1.2.2.apk`，18 700 088 字节，SHA-256 `0370a7eccb9866186de177c3ee1c4b661acebc357ed2debba09eeaf654a4593c`；`verify_apk_artifact.py`（1.2.2/69）与图标门禁均通过。
+- 未完成：真机验收（新二级页、密码弹窗、数据加载）；空回复场景真机复现；双开旧图标对照；第二阶段性能项（RM-001…008、M3 Expressive）。
+
+
 ## 2026-11-29 · 1.2.1：思考后空回复、统计入口迁移与默认开启
 
 - 空回复：`AgentLoop.generateStep` 现在只认这一步新加的正文/工具/图片；只回 `reasoning_content` 时自动重试一次，仍为空抛 `EmptyModelReplyException`，`ChatService` 转成带重试的错误节点（`error_empty_model_reply`，中英）。新增 2 条单测（重试后成功 / 重试后仍失败）。
