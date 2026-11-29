@@ -1,5 +1,6 @@
 package me.rerere.ai.util
 
+import me.rerere.ai.agent.isRetryableFailure
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
