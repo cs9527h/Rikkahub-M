@@ -1808,5 +1808,7 @@
   <string name="setting_page_preferences_notification_battery_optimization_on">已允许。后台生成被系统中断的可能性更低</string>
   <string name="setting_page_preferences_notification_battery_optimization_off">未允许。系统可能会为节省电量而停止后台生成</string>
   <string name="setting_telemetry_title">匿名使用统计</string>
+  <string name="setting_developer_options">开发者选项</string>
+  <string name="setting_telemetry_console">统计后台</string>
   <string name="setting_telemetry_desc">仅发送随机安装标识、应用版本、Android 版本与活跃日期。不收集聊天、记忆、文件、API Key、硬件标识与位置，也不保存 IP。默认开启，可随时在本页关闭。</string>
 </resources>

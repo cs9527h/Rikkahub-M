@@ -1809,5 +1809,7 @@
   <string name="setting_page_preferences_notification_battery_optimization_on">허용됨. 백그라운드 생성이 시스템에 의해 중단될 가능성이 낮습니다</string>
   <string name="setting_page_preferences_notification_battery_optimization_off">허용되지 않음. 배터리를 절약하기 위해 시스템이 백그라운드 생성을 중지할 수 있습니다.</string>
   <string name="setting_telemetry_title">익명 사용 통계</string>
+  <string name="setting_developer_options">개발자 옵션</string>
+  <string name="setting_telemetry_console">통계 대시보드</string>
   <string name="setting_telemetry_desc">무작위 설치 ID, 앱 버전, Android 버전, 활동 날짜만 전송합니다. 채팅, 메모리, 파일, API 키, 하드웨어 식별자, 위치는 수집하지 않으며 IP도 저장하지 않습니다. 기본값은 켜짐이며 여기에서 언제든 끌 수 있습니다.</string>
 </resources>
