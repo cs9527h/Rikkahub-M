@@ -54,9 +54,12 @@ ART_SCALE = 0.70
 # 用纯黑会在深色壁纸上呈现「一个浮空的白块」，因此背景层沿用源图底色。
 BACKGROUND = (10, 10, 10, 255)
 
-# 源图背景带轻微噪声（0–15 的灰度），直接当 alpha 会在图标上留下淡淡的一圈方框。
-# 把 0–20 的灰度压成全透明，20 以上线性拉开，既去掉残影又保留抗锯齿边缘。
-BLACK_POINT = 20
+# 源图背景带轻微噪声：图形之外散落灰度 1–26 的斑点（左下角还有一块更黑的 V 形重影，
+# 是生成残留），直接当 alpha 会在图标上留下淡淡的一圈方框和"脏点"。
+# 把 ≤30 的灰度全部压成透明，再线性拉到白点，既去掉残影又保留抗锯齿边缘。
+BLACK_POINT = 30
+# 半透明下限：1–7 的 alpha 在深色底上等同于噪点，统一抬到 8
+MIN_ALPHA = 8
 # 源图的白是 254 而不是 255，白点压到 240 才能让主体真正不透明（255），同时保留抗锯齿过渡
 WHITE_POINT = 240
 CORNER_RADIUS_RATIO = 0.22
@@ -66,11 +69,13 @@ def load_art() -> Image.Image:
     if not SOURCE.exists():
         raise SystemExit(f"缺少源图：{SOURCE}")
     grey = Image.open(SOURCE).convert("L")
-    # 黑白点重映射：低于 BLACK_POINT 的灰度视为背景，以上按比例还原为 alpha
+    # 黑白点重映射：低于 BLACK_POINT 的灰度视为背景，以上按比例还原为 alpha。
+    # 量化下限取 MIN_ALPHA：重映射后仍会有 alpha 1–7 的碎边，肉眼看不见却会让
+    # 黑底出现一层"脏点"，干脆抬到 8（3% 不透明度），保证要么干净要么可见。
     alpha = grey.point(
         lambda v: 0
         if v <= BLACK_POINT
-        else min(255, round((v - BLACK_POINT) * 255 / (WHITE_POINT - BLACK_POINT)))
+        else max(MIN_ALPHA, min(255, round((v - BLACK_POINT) * 255 / (WHITE_POINT - BLACK_POINT))))
     )
     # 纯白前景 + 上一步的 alpha：抗锯齿边缘仍是半透明，不会出现硬边
     art = Image.new("RGBA", grey.size, (255, 255, 255, 255))
@@ -84,6 +89,9 @@ def foreground(size: int, art: Image.Image) -> Image.Image:
     scaled = art.resize((art_size, art_size), Image.LANCZOS)
     offset = (size - art_size) // 2
     canvas.alpha_composite(scaled, (offset, offset))
+    # 重采样会重新造出 alpha 1–7 的碎边；缩放在这里做，所以清噪也在这里做。
+    channel = canvas.getchannel("A").point(lambda value: 0 if value < MIN_ALPHA else value)
+    canvas.putalpha(channel)
     return canvas
 
 

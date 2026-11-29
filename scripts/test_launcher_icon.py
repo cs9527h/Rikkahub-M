@@ -131,6 +131,37 @@ class LauncherIconTest(unittest.TestCase):
                 self.assertEqual(a, 255, f"{path.name} 背景必须不透明")
                 self.assertLess(max(r, g, b), 40, f"{path.name} 背景应为深色")
 
+    def test_background_layer_is_one_flat_color(self):
+        """底色必须整块纯色，不能有渐变/暗角/重影——那些都会被看成"水印"。
+
+        源图暗部带 AI 生成残留（左下角更黑的 V 形重影、自带圆角方块的边界、
+        图形外少量中间灰），生成器用黑白场重映射把它们归零。这条断言直接看
+        成品：背景层只要出现第二种颜色就说明残影被放回来了。
+        """
+        for density in ADAPTIVE:
+            path = RES / f"mipmap-{density}/ic_launcher_background.png"
+            w, h, pixels = read_png(path)
+            colors = {px[:3] for px in pixels}
+            self.assertEqual(
+                len(colors), 1, f"{path.name} 底色不唯一，疑似残影：{sorted(colors)[:5]}"
+            )
+
+    def test_foreground_has_no_ultra_faint_alpha(self):
+        """半透明像素的 alpha 不得低于 8（3%）。
+
+        源图图形之外散落灰度 1–26 的斑点、左下角还有一块更黑的 V 形重影（生成残留），
+        重采样后又会造出 alpha 1–7 的碎边。这类像素在深色底上看不见，却会让黑底出现
+        一层"脏点"，肉眼容易被读成水印。生成器已在缩放后把它们清零，这里守住结果。
+        """
+        for density in ADAPTIVE:
+            for name in ("ic_launcher_foreground", "ic_launcher_monochrome"):
+                path = RES / f"mipmap-{density}/{name}.png"
+                w, h, pixels = read_png(path)
+                faint = [px[3] for px in pixels if 0 < px[3] < 8]
+                self.assertFalse(
+                    faint, f"{path.name} 有 {len(faint)} 个 alpha<8 的像素，疑似残影/脏点"
+                )
+
     def test_monochrome_is_white_shape_with_alpha(self):
         for density, size in ADAPTIVE.items():
             path = RES / f"mipmap-{density}/ic_launcher_monochrome.png"
