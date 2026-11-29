@@ -199,6 +199,14 @@ jobs:
             --require-marker "apimart" \
             --require-marker "searchDefault"
 
+      - name: "Guard: launcher icon in the built APK is the current one"
+        run: |
+          set -euo pipefail
+          # 桌面/双开/分身/系统应用管理读的都是 APK 里的资源，源码对不代表包里对：
+          # flavor 覆盖、资源裁剪、旧位图抢名都会让部分入口继续显示旧图标。
+          APK=$(ls app/build/outputs/apk/github/release/*.apk)
+          python3 scripts/verify_launcher_icon_in_apk.py "$APK"
+
       - name: Upload verified APKs
         id: signed_apk_upload
         uses: actions/upload-artifact@v4

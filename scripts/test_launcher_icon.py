@@ -131,6 +131,39 @@ class LauncherIconTest(unittest.TestCase):
                 self.assertEqual(a, 255, f"{path.name} 背景必须不透明")
                 self.assertLess(max(r, g, b), 40, f"{path.name} 背景应为深色")
 
+    def test_manifest_declares_icon_and_round_icon(self):
+        """桌面、圆形图标、系统设置都从清单取值：两个属性必须都指向当前图标。
+
+        双开/分身读的是同一份 APK 资源，但部分 OEM 桌面只查 roundIcon；缺了它就回落到
+        自己的缓存，表现成"正常应用是新图标、分身还是旧图标"。
+        """
+        manifest = (ROOT / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+        self.assertIn('android:icon="@mipmap/ic_launcher"', manifest)
+        self.assertIn('android:roundIcon="@mipmap/ic_launcher"', manifest)
+
+    def test_adaptive_xml_references_only_current_layers(self):
+        xml = (RES / "mipmap-anydpi-v26/ic_launcher.xml").read_text(encoding="utf-8")
+        for layer in ("background", "foreground", "monochrome"):
+            self.assertIn(f'@mipmap/ic_launcher_{layer}', xml)
+        # 不允许再出现任何别的 mipmap/drawable 图标引用（旧品牌资源残留）
+        import re
+        referenced = set(re.findall(r"@(?:mipmap|drawable)/([A-Za-z0-9_]+)", xml))
+        self.assertEqual(
+            {"ic_launcher_background", "ic_launcher_foreground", "ic_launcher_monochrome"},
+            referenced,
+        )
+
+    def test_no_stale_launcher_bitmaps(self):
+        """图标只允许存在 PNG 与 anydpi-v26 的自适应 XML。
+
+        .webp 或旧命名的位图会和 PNG 抢同一个资源名，打出来的 APK 里谁赢取决于构建，
+        正是"部分入口还是旧图标"的经典成因。
+        """
+        for path in RES.rglob("ic_launcher*"):
+            expected = ".xml" if path.parent.name == "mipmap-anydpi-v26" else ".png"
+            self.assertEqual(expected, path.suffix, f"意外的图标文件：{path.relative_to(ROOT)}")
+        self.assertFalse(list(RES.glob("drawable*/ic_launcher*")), "drawable 里不应再有启动器图标")
+
     def test_background_layer_is_one_flat_color(self):
         """底色必须整块纯色，不能有渐变/暗角/重影——那些都会被看成"水印"。
 
