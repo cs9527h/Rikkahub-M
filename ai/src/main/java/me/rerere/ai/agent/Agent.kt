@@ -8,6 +8,7 @@ import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
+import java.io.IOException
 
 /**
  * 一次 agent 运行的输入。
@@ -94,6 +95,14 @@ sealed interface AgentFinishReason {
     /** 达到 [AgentRequest.maxSteps]，最后一步调用的工具已经执行，但模型还没有回复 */
     data object StepLimitReached : AgentFinishReason
 }
+
+/**
+ * 模型这一步既没有正文也没有工具调用，只有一段思考内容就收尾了。
+ *
+ * 供应商侧偶发（DeepSeek 上出现过）。抛给调用方，让它按"生成失败"处理并提供重试，
+ * 而不是渲染一条只有"思考了 N 秒"、正文永远空白的消息。
+ */
+class EmptyModelReplyException : IOException("Model reply contained no content")
 
 /**
  * 运行 agent 循环：请求模型 → 执行工具 → 再请求模型，直到模型不再调用工具、有工具需要审批、调用方要求暂停或达到步数上限。

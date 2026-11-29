@@ -23,6 +23,9 @@ import kotlin.time.TimeSource
 // 输出为空的工具会被当成没执行过，之后每一步都会再执行一次，所以换成占位文本
 private const val EMPTY_TOOL_OUTPUT = "(no output)"
 
+// 只回思考内容、正文为空时最多再重试一次；两次都空说明不是偶发抖动，交给界面报错
+private const val EMPTY_REPLY_RETRIES = 1
+
 private class StreamChunkHandlingException(override val cause: Throwable) : RuntimeException(cause)
 
 internal class AgentLoop(
@@ -96,12 +99,31 @@ internal class AgentLoop(
             parts = emptyList(),
             modelId = params.model.id,
         )
-        val generated = if (request.stream) {
-            stream(step.messages, params, base)
-        } else {
-            generate(step.messages, params, base)
+        var attempt = 0
+        while (true) {
+            val generated = if (request.stream) {
+                stream(step.messages, params, base)
+            } else {
+                generate(step.messages, params, base)
+            }
+            // 只认这一步新加的部件：续写和工具之后的步骤，base 里本来就有正文或工具结果
+            if (generated.hasReplyContent(from = base.parts.size)) {
+                update(hooks.finishStep(generated, newPartsFrom = base.parts.size).copy(finishedAt = now()))
+                return
+            }
+            // 供应商偶尔只回一段思考内容就收尾（DeepSeek 上遇到过），正文为空。
+            // 重试一次；仍为空就抛错让界面显示"回复中断、可重试"，不能留一条只有
+            // "思考了 N 秒"、正文永远空白的消息。
+            if (attempt >= EMPTY_REPLY_RETRIES) throw EmptyModelReplyException()
+            attempt++
         }
-        update(hooks.finishStep(generated, newPartsFrom = base.parts.size).copy(finishedAt = now()))
+    }
+
+    /** 这一步是否真的产出了给用户看的东西：正文、工具调用或图片；纯思考不算。 */
+    private fun UIMessage.hasReplyContent(from: Int): Boolean = parts.drop(from).any { part ->
+        (part is UIMessagePart.Text && part.text.isNotBlank()) ||
+            part is UIMessagePart.Tool ||
+            part is UIMessagePart.Image
     }
 
     // 续写普通回复时最后一个 part 不是执行完的工具或通知，这时追加会把续写变成新的一轮

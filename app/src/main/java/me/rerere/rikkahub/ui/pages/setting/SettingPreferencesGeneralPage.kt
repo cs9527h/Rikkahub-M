@@ -1,7 +1,6 @@
 package me.rerere.rikkahub.ui.pages.setting
 
 import android.os.Build
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,7 +17,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -27,10 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
-import me.rerere.rikkahub.BuildConfig
 import me.rerere.rikkahub.R
-import me.rerere.telemetry.DeleteResult
-import me.rerere.telemetry.Telemetry
 import me.rerere.rikkahub.data.datastore.AUTO_COMPRESS_THRESHOLD_RANGE
 import me.rerere.rikkahub.data.datastore.BackgroundEffectType
 import me.rerere.rikkahub.data.datastore.DisplaySetting
@@ -306,46 +301,6 @@ fun SettingPreferencesGeneralPage(vm: SettingVM = koinViewModel()) {
                         supportingContent = { Text(stringResource(R.string.setting_display_page_voice_listen_while_replying_desc)) },
                         headlineContent = { Text(stringResource(R.string.setting_display_page_voice_listen_while_replying_title)) },
                     )
-                }
-            }
-
-            item {
-                val context = LocalContext.current
-                val scope = rememberCoroutineScope()
-                var telemetryEnabled by remember { mutableStateOf(Telemetry.isEnabled(context)) }
-                var deleting by remember { mutableStateOf(false) }
-                CardGroup {
-                    switchItem(
-                        checked = telemetryEnabled,
-                        onCheckedChange = {
-                            telemetryEnabled = it
-                            Telemetry.setEnabled(context, it)
-                            // 打开时立刻跑一次：用户明确开了，就没必要等到明天
-                            if (it) Telemetry.reportNow(context, BuildConfig.VERSION_NAME, Build.VERSION.SDK_INT)
-                        },
-                        supportingContent = { Text(stringResource(R.string.setting_telemetry_desc)) },
-                        headlineContent = { Text(stringResource(R.string.setting_telemetry_title)) },
-                    )
-                    if (telemetryEnabled) {
-                        item(
-                            onClick = {
-                                if (!deleting) {
-                                    deleting = true
-                                    scope.launch {
-                                        val message = when (Telemetry.deleteAll(context)) {
-                                            DeleteResult.Deleted -> R.string.setting_telemetry_delete_success
-                                            is DeleteResult.Failed -> R.string.setting_telemetry_delete_failed
-                                            DeleteResult.NothingToDelete -> R.string.setting_telemetry_delete_nothing
-                                        }
-                                        deleting = false
-                                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-                                    }
-                                }
-                            },
-                            supportingContent = { Text(stringResource(R.string.setting_telemetry_delete_desc)) },
-                            headlineContent = { Text(stringResource(R.string.setting_telemetry_delete_title)) },
-                        )
-                    }
                 }
             }
         }

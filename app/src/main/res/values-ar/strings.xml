@@ -1808,10 +1808,5 @@
   <string name="setting_page_preferences_notification_battery_optimization_on">مسموح. من غير المرجح أن يوقف النظام عملية التوليد في الخلفية</string>
   <string name="setting_page_preferences_notification_battery_optimization_off">غير مسموح. قد يوقف النظام عملية التوليد في الخلفية لتوفير طاقة البطارية</string>
   <string name="setting_telemetry_title">إحصاءات استخدام مجهولة</string>
-  <string name="setting_telemetry_desc">يرسل معرّف تثبيت عشوائيًا وإصدار التطبيق وإصدار Android ويوم النشاط فقط. لا يجمع المحادثات أو الذكريات أو الملفات أو مفاتيح API أو معرّفات الجهاز أو الموقع، ولا يخزّن عنوان IP. معطّل افتراضيًا ويمكن إيقافه من هنا في أي وقت.</string>
-  <string name="setting_telemetry_delete_title">حذف إحصاءاتي</string>
-  <string name="setting_telemetry_delete_desc">يحذف سجل هذا التثبيت من الخادم ويمسح المعرّف المحلي. لا يمسّ محادثاتك أو إعداداتك.</string>
-  <string name="setting_telemetry_delete_success">تم حذف الإحصاءات</string>
-  <string name="setting_telemetry_delete_failed">فشل الحذف، حاول لاحقًا</string>
-  <string name="setting_telemetry_delete_nothing">لا يوجد ما يمكن حذفه</string>
+  <string name="setting_telemetry_desc">يرسل معرّف تثبيت عشوائيًا وإصدار التطبيق وإصدار Android ويوم النشاط فقط. لا يجمع المحادثات أو الذكريات أو الملفات أو مفاتيح API أو معرّفات الجهاز أو الموقع، ولا يخزّن عنوان IP. مفعّل افتراضيًا ويمكن إيقافه من هنا في أي وقت.</string>
 </resources>

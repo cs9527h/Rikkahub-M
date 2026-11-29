@@ -1808,10 +1808,5 @@
   <string name="setting_page_preferences_notification_battery_optimization_on">許可済み。バックグラウンドでの生成がシステムによって停止されにくくなります</string>
   <string name="setting_page_preferences_notification_battery_optimization_off">許可されていません。バッテリーを節約するため、バックグラウンドでの生成が停止される場合があります</string>
   <string name="setting_telemetry_title">匿名利用統計</string>
-  <string name="setting_telemetry_desc">ランダムなインストールID、アプリのバージョン、Androidのバージョン、利用日のみを送信します。チャット、メモリ、ファイル、APIキー、端末識別子、位置情報は収集せず、IPも保存しません。既定ではオフで、ここからいつでもオフにできます。</string>
-  <string name="setting_telemetry_delete_title">統計を削除</string>
-  <string name="setting_telemetry_delete_desc">このインストールの記録をサーバーから削除し、ローカルIDを消去します。チャットと設定には影響しません。</string>
-  <string name="setting_telemetry_delete_success">統計を削除しました</string>
-  <string name="setting_telemetry_delete_failed">削除に失敗しました。後でもう一度お試しください</string>
-  <string name="setting_telemetry_delete_nothing">削除するデータがありません</string>
+  <string name="setting_telemetry_desc">ランダムなインストールID、アプリのバージョン、Androidのバージョン、利用日のみを送信します。チャット、メモリ、ファイル、APIキー、端末識別子、位置情報は収集せず、IPも保存しません。既定でオン、ここからいつでもオフにできます。</string>
 </resources>

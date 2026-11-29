@@ -31,6 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.rerere.ai.agent.AgentEvent
 import me.rerere.ai.agent.AgentFinishReason
+import me.rerere.ai.agent.EmptyModelReplyException
 import me.rerere.ai.agent.RetryAttempt
 import me.rerere.ai.agent.runAgent
 import me.rerere.ai.core.MessageRole
@@ -928,6 +929,17 @@ class ChatService(
                 ),
                 conversationId = conversationId,
             )
+            return TurnResult.Failed
+        } catch (e: EmptyModelReplyException) {
+            // 只回思考、正文为空：明确告诉用户这次回复没出来，错误节点上可以直接重试
+            appEventBus.tryEmit(AppEvent.ChatGenerationEnded(conversationId, senderName, null, senderAvatar))
+            session.inbox.pause()
+            addError(
+                IllegalStateException(context.getString(R.string.error_empty_model_reply), e),
+                conversationId,
+                title = context.getString(R.string.error_title_generation),
+            )
+            Logging.log(TAG, formatExceptionForLog("chat.generate.empty-reply", e))
             return TurnResult.Failed
         } catch (e: Exception) {
             // 兜底取消 Live Update 通知（生成开始前失败时上面的 finally 不会执行）
