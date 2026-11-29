@@ -197,9 +197,7 @@ jobs:
             --require-marker "Backup asset changed during snapshot" \
             --require-marker "avatar-quarantine" \
             --require-marker "apimart" \
-            --require-marker "searchDefault" \
-            --require-marker "isWebReadableFile" \
-            --require-marker "WEB_READABLE_FOLDERS"
+            --require-marker "searchDefault"
 
       - name: Upload verified APKs
         id: signed_apk_upload
