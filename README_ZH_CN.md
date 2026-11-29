@@ -3,15 +3,15 @@
 简体中文是项目默认语言，完整介绍请看 [项目首页 README.md](README.md)。
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v1.2.1**（2026-11-29，commit `c666acc6`）
+> **最新正式版：v1.2.2**（2026-11-29，commit `b9c0a500`）
 >
-> 安装包：[Rikkahub-M-1.2.1.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.1/Rikkahub-M-1.2.1.apk) · 17.8 MB · universal（arm64-v8a + x86_64）
+> 安装包：[Rikkahub-M-1.2.2.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.2/Rikkahub-M-1.2.2.apk) · 17.8 MB · universal（arm64-v8a + x86_64）
 >
-> SHA-256：`0b55c921c71edace9bedabb9929738819c1f63f53efed0c652df275c119459a6`
+> SHA-256：`0370a7eccb9866186de177c3ee1c4b661acebc357ed2debba09eeaf654a4593c`
 >
-> 本版摘要：思考完就断掉的空回复会被自动重试并明确报错，匿名统计挪进关于页且安装后默认开启。
+> 本版摘要：开发者选项收进关于页最底部，统计后台输密码就能在应用里看数据；国内备用更新源补齐到最新版。
 >
-> 完整说明见 [v1.2.1 更新日志](docs/releases/1.2.1.md)。
+> 完整说明见 [v1.2.2 更新日志](docs/releases/1.2.2.md)。
 <!-- RELEASE-BLOCK:END -->
 
 语言：[简体中文（默认）](README.md) · [English](README_EN.md) · [繁體中文](README_ZH_TW.md)
