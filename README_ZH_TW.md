@@ -59,6 +59,9 @@
 
 [歷史記憶](docs/HISTORY_MEMORY.md) · [版本說明](docs/releases/) · [品質台帳](docs/QUALITY_LEDGER.md) · [備份架構](docs/STANDALONE_BACKUP_ONLY.md)
 
+
+[文件中心](docs/README.md) · [產品路線圖](docs/ROADMAP.md) · [發佈規範](docs/RELEASE_POLICY.md) · [品牌規範](docs/BRAND.md)
+
 ## 開源授權
 
 本專案基於 [RikkaHub](https://github.com/rikkahub/rikkahub) 修改並獨立維護，保留原作者版權與署名。
