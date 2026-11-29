@@ -1673,7 +1673,7 @@
   <string name="assistant_page_local_tools_phone_use_title">Telefonnutzung</string>
   <string name="assistant_page_local_tools_phone_use_desc">Lass die KI den Bildschirm lesen und andere Apps auf diesem Telefon bedienen</string>
   <string name="assistant_page_local_tools_phone_use_service_off">Der Bedienungshilfe-Dienst ist deaktiviert. Schalte diesen Schalter aus und wieder ein, um die Einstellungen zu öffnen. Wenn das System die Option ausgraut, erlaube zuerst eingeschränkte Einstellungen für diese App in den App-Infos.</string>
-  <string name="assistant_page_local_tools_phone_use_enable_service">Aktiviere \"RikkaHub Phone Use\" in den Bedienungshilfen-Einstellungen</string>
+  <string name="assistant_page_local_tools_phone_use_enable_service">Aktiviere \"Rikkahub-M Phone Use\" in den Bedienungshilfen-Einstellungen</string>
   <string name="assistant_page_local_tools_phone_use_floating_window_required">Aktiviere zuerst das schwebende Hintergrundfenster</string>
   <string name="phone_use_accessibility_description">Ermöglicht dem KI-Assistenten, den Bildschirm zu lesen und Tippen, Wischen und Texteingaben für dich auszuführen, wenn du das Phone-Use-Tool aktivierst. Es wird nichts ausgeführt, solange der Assistent keine von dir angeforderte Aufgabe ausführt.</string>
   <string name="permission_notification_card_desc">Erlaube Benachrichtigungen, um den Fortschritt von Hintergrundaufgaben wie KI-Generierung und Webserver zu sehen</string>
@@ -1756,12 +1756,12 @@
   <string name="quick_start_page_model_desc">Das Chatmodell, das für neue Unterhaltungen verwendet wird. Wenn das schnelle Modell und das Übersetzungsmodell noch nicht festgelegt sind, verwenden auch sie dieses Modell. Du kannst sie später separat auf der Seite „Standardmodell“ ändern.</string>
   <string name="quick_start_page_model_more">Weitere Einstellungen für das Standardmodell</string>
   <string name="quick_start_page_deepseek_title">Von DeepSeek wechseln</string>
-  <string name="quick_start_page_deepseek_desc">Importiere deinen Chatverlauf von der DeepSeek-Website oder -App in RikkaHub und verbinde anschließend die DeepSeek API, um weiter zu chatten.</string>
+  <string name="quick_start_page_deepseek_desc">Importiere deinen Chatverlauf von der DeepSeek-Website oder -App in Rikkahub-M und verbinde anschließend die DeepSeek API, um weiter zu chatten.</string>
   <string name="quick_start_page_deepseek_migrate_chats">Chatverlauf migrieren</string>
   <string name="quick_start_page_deepseek_export_title">Daten aus DeepSeek exportieren</string>
   <string name="quick_start_page_deepseek_export_desc">Öffne die DeepSeek-Website in einem Browser und melde dich an, gehe zu Einstellungen → Datenverwaltung, wähle den Export aller Chats und speichere die heruntergeladene ZIP-Datei. Du musst sie nicht entpacken.</string>
   <string name="quick_start_page_deepseek_open_web">DeepSeek-Website öffnen</string>
-  <string name="quick_start_page_deepseek_import_title">In RikkaHub importieren</string>
+  <string name="quick_start_page_deepseek_import_title">In Rikkahub-M importieren</string>
   <string name="quick_start_page_deepseek_import_desc">Wähle die ZIP-Datei aus dem vorherigen Schritt. Für jeden Chat wird der aktuell angezeigte Branch einschließlich Reasoning und Anhängen in den aktuellen Assistenten importiert. Bereits importierte Chats werden übersprungen, ein erneuter Import ist also sicher.</string>
   <string name="quick_start_page_deepseek_importing">Wird importiert…</string>
   <string name="quick_start_page_deepseek_import_another">Weitere ZIP importieren</string>
@@ -1802,8 +1802,8 @@
   <string name="about_page_check_latest">Du bist auf dem neuesten Stand</string>
   <string name="about_page_check_failed">Update-Prüfung fehlgeschlagen: %1$s</string>
   <string name="about_page_checking_update">Suche nach Updates…</string>
-  <string name="assistant_page_local_tools_phone_use_service_stopped">Das System hat den Bedienungshilfen-Dienst beendet, obwohl er in den Einstellungen weiterhin als aktiv angezeigt wird (manche Geräte tun das, nachdem die App aus den letzten Apps gewischt wurde). Schalte diesen Schalter aus und wieder ein, um die Einstellungen zu öffnen, und schalte dort \"RikkaHub Phone Use\" aus und wieder ein. RikkaHub in den letzten Apps zu sperren und Autostart zu erlauben, verhindert ein erneutes Auftreten.</string>
-  <string name="assistant_page_local_tools_phone_use_restart_service">Schalte \"RikkaHub Phone Use\" in den Bedienungshilfen-Einstellungen aus und wieder ein</string>
+  <string name="assistant_page_local_tools_phone_use_service_stopped">Das System hat den Bedienungshilfen-Dienst beendet, obwohl er in den Einstellungen weiterhin als aktiv angezeigt wird (manche Geräte tun das, nachdem die App aus den letzten Apps gewischt wurde). Schalte diesen Schalter aus und wieder ein, um die Einstellungen zu öffnen, und schalte dort \"Rikkahub-M Phone Use\" aus und wieder ein. Rikkahub-M in den letzten Apps zu sperren und Autostart zu erlauben, verhindert ein erneutes Auftreten.</string>
+  <string name="assistant_page_local_tools_phone_use_restart_service">Schalte \"Rikkahub-M Phone Use\" in den Bedienungshilfen-Einstellungen aus und wieder ein</string>
   <string name="setting_page_preferences_notification_battery_optimization">Akkuoptimierung ignorieren</string>
   <string name="setting_page_preferences_notification_battery_optimization_on">Zugelassen. Die Hintergrundgenerierung wird vom System seltener beendet</string>
   <string name="setting_page_preferences_notification_battery_optimization_off">Nicht erlaubt. Das System kann die Generierung im Hintergrund stoppen, um Akku zu sparen</string>

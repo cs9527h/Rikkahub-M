@@ -1670,7 +1670,7 @@
   <string name="assistant_page_local_tools_phone_use_title">휴대폰 사용</string>
   <string name="assistant_page_local_tools_phone_use_desc">AI가 화면을 읽고 이 휴대전화의 다른 앱을 조작하도록 허용</string>
   <string name="assistant_page_local_tools_phone_use_service_off">접근성 서비스가 꺼져 있습니다. 설정을 열려면 이 스위치를 껐다가 다시 켜세요. 시스템에서 해당 옵션이 회색으로 비활성화되어 있으면 먼저 앱 정보에서 이 앱의 제한된 설정을 허용하세요.</string>
-  <string name="assistant_page_local_tools_phone_use_enable_service">접근성 설정에서 \"RikkaHub Phone Use\"를 켜세요</string>
+  <string name="assistant_page_local_tools_phone_use_enable_service">접근성 설정에서 \"Rikkahub-M Phone Use\"를 켜세요</string>
   <string name="assistant_page_local_tools_phone_use_floating_window_required">먼저 백그라운드 플로팅 창을 켜세요</string>
   <string name="phone_use_accessibility_description">Phone Use 도구를 활성화하면 AI 어시스턴트가 화면을 읽고 사용자를 대신해 탭, 스와이프, 텍스트 입력을 수행할 수 있습니다. 어시스턴트가 요청한 작업을 실행 중인 경우가 아니면 아무 작업도 수행되지 않습니다.</string>
   <string name="permission_notification_card_desc">AI 생성 및 웹 서버와 같은 백그라운드 작업의 진행 상황을 확인하려면 알림을 허용하세요</string>
@@ -1775,12 +1775,12 @@
   <string name="quick_start_page_not_selected">선택되지 않음</string>
   <string name="quick_start_page_unnamed">이름 없음</string>
   <string name="quick_start_page_deepseek_title">DeepSeek에서 이동하기</string>
-  <string name="quick_start_page_deepseek_desc">DeepSeek 웹사이트 또는 앱에서 채팅 기록을 RikkaHub로 가져온 다음 DeepSeek API를 연결해 계속 채팅하세요.</string>
+  <string name="quick_start_page_deepseek_desc">DeepSeek 웹사이트 또는 앱에서 채팅 기록을 Rikkahub-M로 가져온 다음 DeepSeek API를 연결해 계속 채팅하세요.</string>
   <string name="quick_start_page_deepseek_migrate_chats">채팅 기록 이전</string>
   <string name="quick_start_page_deepseek_export_title">DeepSeek에서 데이터 내보내기</string>
   <string name="quick_start_page_deepseek_export_desc">브라우저에서 DeepSeek 웹사이트를 열고 로그인한 뒤 설정 → 데이터 관리로 이동하여 모든 채팅 내보내기를 선택하고 다운로드한 ZIP 파일을 저장하세요. 압축을 풀 필요는 없습니다.</string>
   <string name="quick_start_page_deepseek_open_web">DeepSeek 웹사이트 열기</string>
-  <string name="quick_start_page_deepseek_import_title">RikkaHub로 가져오기</string>
+  <string name="quick_start_page_deepseek_import_title">Rikkahub-M로 가져오기</string>
   <string name="quick_start_page_deepseek_import_desc">이전 단계의 ZIP을 선택하세요. 각 채팅에 대해 현재 표시된 브랜치가 추론 및 첨부 파일을 포함하여 현재 어시스턴트로 가져와집니다. 이미 가져온 채팅은 건너뛰므로 다시 가져와도 안전합니다.</string>
   <string name="quick_start_page_deepseek_importing">가져오는 중…</string>
   <string name="quick_start_page_deepseek_import_another">다른 ZIP 가져오기</string>
@@ -1802,8 +1802,8 @@
   <string name="about_page_check_latest">최신 버전입니다</string>
   <string name="about_page_check_failed">업데이트 확인 실패: %1$s</string>
   <string name="about_page_checking_update">업데이트 확인 중…</string>
-  <string name="assistant_page_local_tools_phone_use_service_stopped">시스템 설정에는 켜짐으로 표시되지만 시스템이 접근성 서비스를 중지했습니다(최근 앱에서 앱을 밀어서 종료하면 이렇게 되는 기기가 있습니다). 이 스위치를 껐다가 다시 켜서 설정으로 이동한 뒤, \"RikkaHub Phone Use\"를 껐다가 다시 켜세요. 최근 앱에서 RikkaHub를 고정하고 자동 실행을 허용하면 다시 발생하지 않습니다.</string>
-  <string name="assistant_page_local_tools_phone_use_restart_service">접근성 설정에서 \"RikkaHub Phone Use\"를 껐다가 다시 켜세요</string>
+  <string name="assistant_page_local_tools_phone_use_service_stopped">시스템 설정에는 켜짐으로 표시되지만 시스템이 접근성 서비스를 중지했습니다(최근 앱에서 앱을 밀어서 종료하면 이렇게 되는 기기가 있습니다). 이 스위치를 껐다가 다시 켜서 설정으로 이동한 뒤, \"Rikkahub-M Phone Use\"를 껐다가 다시 켜세요. 최근 앱에서 Rikkahub-M를 고정하고 자동 실행을 허용하면 다시 발생하지 않습니다.</string>
+  <string name="assistant_page_local_tools_phone_use_restart_service">접근성 설정에서 \"Rikkahub-M Phone Use\"를 껐다가 다시 켜세요</string>
   <string name="setting_page_preferences_notification_battery_optimization">배터리 최적화 무시</string>
   <string name="setting_page_preferences_notification_battery_optimization_on">허용됨. 백그라운드 생성이 시스템에 의해 중단될 가능성이 낮습니다</string>
   <string name="setting_page_preferences_notification_battery_optimization_off">허용되지 않음. 배터리를 절약하기 위해 시스템이 백그라운드 생성을 중지할 수 있습니다.</string>
