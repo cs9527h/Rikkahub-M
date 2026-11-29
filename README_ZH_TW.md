@@ -1,8 +1,8 @@
 # Rikkahub-M
 
-**面向 Android 的開源 AI 用戶端，自由選擇模型、靈活設定助手、掌控自己的資料。**
+**為 Android 打造的開源 AI 工作空間。**
 
-基於 [RikkaHub](https://github.com/rikkahub/rikkahub) 獨立維護，採用 Kotlin、Jetpack Compose 與 Material 3 Expressive。
+連接你選擇的模型，建立專屬助手，讓對話、記憶與檔案在同一個應用程式中協同運作。
 
 [简体中文](README.md) · [English](README_EN.md) · 繁體中文
 
@@ -15,12 +15,18 @@
 >
 > SHA-256：`490bd7acb7c3969ef55c37769eebae6db810aca01a027170b5a6da299cd7007d`
 >
-> 本版摘要：记住每个助手的联网搜索开关，新对话自动继承。
+> 本版摘要：記住每個助手的網路搜尋開關，新對話自動繼承。
 >
 > 完整說明見 [v1.1.8 更新日誌](docs/releases/1.1.8.md)。
 <!-- RELEASE-BLOCK:END -->
 
-## 功能
+## 快速開始
+
+1. 從 Releases 下載 APK 並安裝。
+2. 在設定中新增模型服務商，填寫 API 位址與憑證，選擇可用模型。
+3. 建立助手並開始對話。詳見[使用指南](docs/MATE_USER_GUIDE.md)。
+
+## 核心能力
 
 | 模組 | 體驗 |
 | --- | --- |
@@ -37,16 +43,24 @@
 
 完整備份包含設定、聊天記錄、附件與 API 憑證，採用一般 ZIP 格式，無需密碼或還原金鑰。備份未加密，請妥善保管，勿公開分享。舊版加密備份已不受支援；本專案的完整備份不保證能還原至原版 RikkaHub。
 
-## 專案說明
+## 產品與發佈
 
-- 保留上游設計語言，不引入贊助、捐贈或推廣服務商入口。
+- 採用 Kotlin、Jetpack Compose 與 Material 3 Expressive，持續改善操作體驗、效能與穩定性。
 - 獨立套件名稱 `com.rikkahub.mate`、簽章與發佈流程，提供 arm64-v8a + x86_64 通用 APK。
 - 正式發佈經過自動化測試、Lint、簽章及覆蓋升級檢查。實機驗收與效能量測的限制見各版本說明。
 
+## 開發方向
+
+持續改善聊天、長期記憶、檔案管理、資料安全與工程品質。[最佳化清單](docs/OPTIMIZATION_PLAN.md)記錄規劃及驗收標準，不代表功能已交付。
+
+[開發環境](docs/DEVELOPMENT.md) · [貢獻指南](CONTRIBUTING.md) · [安全策略](SECURITY.md)
+
 ## 更多文件
 
-[歷史記憶](docs/HISTORY_MEMORY.md) · [與上游的差異](docs/RM_VS_RB.md) · [逐檔對照](docs/RM_VS_RB_FILE_DIFF.md) · [版本說明](docs/releases/) · [品質台帳](docs/QUALITY_LEDGER.md) · [備份架構](docs/STANDALONE_BACKUP_ONLY.md)
+[歷史記憶](docs/HISTORY_MEMORY.md) · [版本說明](docs/releases/) · [品質台帳](docs/QUALITY_LEDGER.md) · [備份架構](docs/STANDALONE_BACKUP_ONLY.md)
 
 ## 開源授權
+
+本專案基於 [RikkaHub](https://github.com/rikkahub/rikkahub) 修改並獨立維護，保留原作者版權與署名。
 
 採用 [AGPL-3.0](LICENSE)，保留上游 RikkaHub 版權與署名。修改與散佈須遵守相同授權。
