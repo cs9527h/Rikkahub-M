@@ -1,5 +1,14 @@
 # 质量与需求台账
 
+## 2026-11-29 · 统计服务接公网（无域名，用 IP 证书）
+
+- 主机上已有 `mate-ip` 的 Let's Encrypt IP 证书（`/etc/letsencrypt/live/mate-ip`），直接复用到统计入口，未新买域名。
+- `nginx` 增加 `/telemetry/`（proxy 到 `127.0.0.1:18080`，`access_log off`），`/telemetry/admin` 只放行 127.0.0.1，公网返回 403；`/updates/telemetry/` 静态提供配置与签名，同样关日志。
+- 公网实测：`GET /telemetry/v1/health` → ok；`POST /telemetry/v1/ping` → 204；`GET /telemetry/admin` → 403。
+- 签名密钥：`openssl genpkey` RSA-3072 生成在服务器 `/opt/rm-telemetry/keys/`，私钥 0600 root，公钥入库。
+- 配置签发：`publish_config.py` 用 `openssl dgst -sha256 -sign`（不给运行镜像加密码学依赖），产出 `config.json` + `.sig`，版本单调、有效期 12h；当前 `enabled=false`，公网拉取并用仓库公钥验签通过。
+- 端到端测试写入的合成实例已 purge，`installs_total=0`；客户端仍默认关闭且未内置公钥，本版不会上报。
+
 ## 2026-11-29 · 1.2.0 发布与统计服务首次部署
 
 - 版本：`1.2.0` / `versionCode 67`，包名 `com.rikkahub.mate`、证书 SHA256 `e4b90a5f…`、arm64-v8a + x86_64 通用包不变。

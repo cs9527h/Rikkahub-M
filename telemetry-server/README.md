@@ -19,6 +19,31 @@
 访问日志在容器启动参数里关掉（`--no-access-log`），代码里也不读 `X-Forwarded-For`。
 删除凭证只存 sha256，原始凭证只在客户端手里。
 
+## 当前部署现状（2026-11-29）
+
+没有域名，用已有的 IP 证书上 HTTPS，链路上都是标准 TLS：
+
+| 项 | 实际值 |
+| --- | --- |
+| 公网入口 | `https://8.133.167.195/telemetry`（复用主机上 `mate-ip` 的 Let's Encrypt IP 证书） |
+| 后端 | 容器仅监听 `127.0.0.1:18080`，不直接对公网 |
+| 管理后台 | `/telemetry/admin` 仅放行 127.0.0.1，公网访问返回 403 |
+| 访问日志 | `/telemetry/` 与 `/updates/telemetry/` 均 `access_log off` |
+| 签名私钥 | `/opt/rm-telemetry/keys/signing-key.pem`（0600，root，未进仓库） |
+| 签名公钥 | 仓库 `config/telemetry-signing-public.pem`；客户端尚未内置（需新版本） |
+| 远程配置 | `https://8.133.167.195/updates/telemetry/config.json` + `.sig`，当前 `enabled=false` |
+| 数据库 | 已清空（端到端测试的合成实例已 purge），`installs_total=0` |
+
+配置由 `publish_config.py` 用 openssl 现签，有效期 12 小时；`--enabled false` 时客户端拉到也会停发。
+要真正开始收集，还差三件事，缺一件都不该打开 `--enabled true`：隐私说明公示、客户端内置公钥的新版本、每日续签的定时任务。
+
+续签定时任务（启用后必需，未启用前不用跑）：
+
+```cron
+17 */6 * * * cd /opt/rm-telemetry && python3 publish_config.py --enabled true \
+  --primary https://8.133.167.195/telemetry --out /var/www/updates/telemetry >/dev/null 2>&1
+```
+
 ## 部署
 
 ```bash
