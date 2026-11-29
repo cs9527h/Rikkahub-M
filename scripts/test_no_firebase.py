@@ -18,6 +18,11 @@ GRADLE_FILES = [
 ]
 FORBIDDEN = ("firebase", "google-services", "googleServices", "crashlytics")
 
+# Kotlin 源码里同样不允许出现 Firebase 符号。2026-11-29 首次校验只覆盖 Gradle 与 workflow，
+# 漏掉 `di/AppModule.kt` 里的 `Firebase.crashlytics` 注入，CI 编译才发现，故补这一层。
+SOURCE_ROOTS = [ROOT / "app/src", ROOT / "ai/src", ROOT / "common/src", ROOT / "mediagen/src"]
+KOTLIN_FORBIDDEN = ("com.google.firebase", "Firebase.crashlytics", "firebaseCrashlytics")
+
 
 class NoFirebaseTest(unittest.TestCase):
     def test_gradle_has_no_firebase_plugin_or_dependency(self):
@@ -35,6 +40,18 @@ class NoFirebaseTest(unittest.TestCase):
             text = path.read_text(encoding="utf-8")
             self.assertNotIn("google-services.json", text, path.name)
             self.assertNotIn("google-services", text.lower(), path.name)
+
+    def test_kotlin_sources_have_no_firebase_symbols(self):
+        offenders = []
+        for root in SOURCE_ROOTS:
+            if not root.exists():
+                continue
+            for path in root.rglob("*.kt"):
+                text = path.read_text(encoding="utf-8", errors="ignore")
+                for needle in KOTLIN_FORBIDDEN:
+                    if needle in text:
+                        offenders.append(f"{path.relative_to(ROOT)}: {needle}")
+        self.assertEqual([], offenders, "Kotlin sources still import Firebase:\n" + "\n".join(offenders))
 
     def test_repo_never_commits_google_services_json(self):
         committed = list(ROOT.rglob("google-services.json"))

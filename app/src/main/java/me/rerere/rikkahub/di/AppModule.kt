@@ -1,8 +1,6 @@
 package me.rerere.rikkahub.di
 
 import android.content.Context
-import com.google.firebase.Firebase
-import com.google.firebase.crashlytics.crashlytics
 import kotlinx.serialization.json.Json
 import me.rerere.ai.provider.ProviderManager
 import me.rerere.rikkahub.AppScope
@@ -66,10 +64,6 @@ val appModule = module {
 
     single {
         TTSManager(get())
-    }
-
-    single {
-        Firebase.crashlytics
     }
 
     single {
