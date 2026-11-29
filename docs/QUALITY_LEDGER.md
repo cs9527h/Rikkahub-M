@@ -1,5 +1,17 @@
 # 质量与需求台账
 
+## 2026-11-29 · 启动器图标：产物级核验与 `roundIcon`
+
+- 用户反馈"双开还是旧图标"。按用户要求不预设原因，先取证：
+  - **源码**：只有 `main` source set，`github` flavor 不覆盖图标；21 张 PNG（5 档 × 图标/背景/前景/单色）+ `mipmap-anydpi-v26/ic_launcher.xml`；无 `.webp`、无 `ic_launcher_round`、无 `drawable*/ic_launcher*`。
+  - **清单**：原只有 `android:icon`，缺 `roundIcon`，本轮补上；`shortcuts.xml` 用通用图标，与品牌无关；无 `windowSplashScreen*` 配置。
+  - **已发布 1.1.9 APK**：文件名被混淆且被 png crunch 压成调色板 PNG，改按尺寸 + 像素核对 —— 432/324/216/162/108 各三张（纯黑背景 + 前景白形 + 单色白形，四角透明），192/144/96/72/48 各一张深底白兔合成图，传统与前景轮廓采样一致。**产物里的图标是新的。**
+- 结论（推断，未真机证实）：双开是独立安装副本，分身 APK 版本未随主应用升级，或桌面/分身图标缓存未失效，导致分身显示旧图；应用侧资源无可改之处。
+- 新增门禁 `scripts/verify_launcher_icon_in_apk.py`：纯标准库解析 APK 内 `res/*.png`（含 AGP 输出的调色板 PNG），断言五档自适应图层齐全（1 张纯深色不透明背景 + ≥2 张四角透明图形层）、五档传统合成图存在、无全透明图标，并比对传统与前景轮廓（>12% 采样不同判新旧混用）。接在 `release.yml` 构建产物校验之后。
+- 自测 `scripts/test_launcher_icon_apk_gate.py`：用真实资源拼合成 APK（文件名故意打乱）验证 —— 完整集合通过，缺合成图 / 缺前景层 / 新旧混用 / 非 zip 全部拦下。
+- `scripts/test_launcher_icon.py` 扩到 13 条：新增清单声明 `icon` + `roundIcon`、自适应 XML 只引用当前三层、`mipmap`/`drawable` 下不得出现 `.webp` 或旧命名位图。
+- **状态**：自动化验证通过（本地 pytest + 真实 1.1.9 APK 实跑）；真机双开验收**待测**，未经设备不得宣称已修复。
+
 ## 2026-11-29 · 85 项审计与第一阶段治理
 
 - 固定基线：RM `d26009f9`（1.1.8 / versionCode 65），RB `c08d7200`。
