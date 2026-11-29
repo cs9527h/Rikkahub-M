@@ -261,6 +261,7 @@
   <string name="error_title_generate_title">自動產生標題失敗</string>
   <string name="error_message_image_too_large">圖片太大，記憶體不足。請減少圖片數量或縮小尺寸，或新建一個會話再試。</string>
   <string name="error_title_generation">訊息產生失敗</string>
+  <string name="error_empty_model_reply">模型思考完就直接結束，沒有輸出正文。多半是服務端偶發問題，點重試再送一次即可。</string>
   <string name="error_title_operation">操作失敗</string>
   <string name="error_title_regenerate_message">訊息重新產生失敗</string>
   <string name="error_title_send_message">訊息傳送失敗</string>

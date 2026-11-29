@@ -261,6 +261,7 @@
   <string name="error_title_generate_title">Не удалось автоматически сгенерировать заголовок</string>
   <string name="error_message_image_too_large">Изображение слишком большое. Уменьшите количество или размер изображений либо начните новый диалог.</string>
   <string name="error_title_generation">Ошибка генерации сообщения</string>
+  <string name="error_empty_model_reply">Модель завершила ответ сразу после размышления, без текста. Обычно это сбой у провайдера — нажмите «Повторить», чтобы отправить снова.</string>
   <string name="error_title_operation">Операция не выполнена</string>
   <string name="error_title_regenerate_message">Не удалось повторно сгенерировать сообщение</string>
   <string name="error_title_send_message">Не удалось отправить сообщение</string>

@@ -261,6 +261,7 @@
   <string name="error_title_generate_title">自動タイトル生成に失敗しました</string>
   <string name="error_message_image_too_large">画像が大きすぎて送信できません。枚数を減らすか縮小するか、新しい会話で再試行してください。</string>
   <string name="error_title_generation">メッセージ生成に失敗しました</string>
+  <string name="error_empty_model_reply">モデルが思考の直後に本文なしで応答を終了しました。多くはプロバイダ側の一時的な問題です。「再試行」で送り直してください。</string>
   <string name="error_title_operation">操作に失敗しました</string>
   <string name="error_title_regenerate_message">メッセージの再生成に失敗しました</string>
   <string name="error_title_send_message">メッセージ送信失敗</string>

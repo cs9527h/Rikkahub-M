@@ -297,6 +297,7 @@
   <string name="error_title_generate_title">Automatische Titelerstellung fehlgeschlagen</string>
   <string name="error_message_image_too_large">Das Bild ist zu groß zum Senden. Weniger oder kleinere Bilder verwenden oder eine neue Unterhaltung starten.</string>
   <string name="error_title_generation">Nachrichtengenerierung fehlgeschlagen</string>
+  <string name="error_empty_model_reply">Das Modell hat die Antwort direkt nach dem Nachdenken beendet, ohne Inhalt. Meist ein Aussetzer des Anbieters – tippe auf Wiederholen, um erneut zu senden.</string>
   <string name="error_title_operation">Vorgang fehlgeschlagen</string>
   <string name="error_title_regenerate_message">Erneutes Generieren der Nachricht fehlgeschlagen</string>
   <string name="imggen_page_confirm">Bestätigen</string>

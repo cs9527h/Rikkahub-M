@@ -348,6 +348,7 @@
   <string name="error_title_generate_title">فشل توليد العنوان التلقائي</string>
   <string name="error_message_image_too_large">الصورة كبيرة جدًا للإرسال. قلّل عدد الصور أو حجمها، أو ابدأ محادثة جديدة.</string>
   <string name="error_title_generation">فشل توليد الرسالة</string>
+  <string name="error_empty_model_reply">أنهى النموذج الرد بعد التفكير مباشرة دون أي نص. غالبًا عطل مؤقت من المزوّد — اضغط إعادة المحاولة للإرسال مرة أخرى.</string>
   <string name="error_title_operation">فشلت العملية</string>
   <string name="error_title_regenerate_message">فشل إعادة توليد الرسالة</string>
   <string name="error_title_send_message">فشل إرسال الرسالة</string>
