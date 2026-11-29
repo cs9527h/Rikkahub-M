@@ -55,7 +55,7 @@ private fun resolveContentType(path: String): ContentType {
     }
 }
 
-private fun buildFallbackSvg(name: String): String {
+internal fun buildFallbackSvg(name: String): String {
     val text = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "A"
     val escapedText = text
         .replace("&", "&amp;")

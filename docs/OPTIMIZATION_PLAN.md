@@ -93,7 +93,7 @@
 - [ ] RM-063 **并发协程** — 取消竞态死锁异常传播。
 - [ ] RM-064 **内存泄漏** — 反复进出页面检查对象持有。
 - [ ] RM-065 **数据库迁移** — 覆盖受支持历史版本。
-- [ ] RM-066 **API密钥泄露** — 日志异常分享不得泄露。
+- [x] RM-066 **API密钥泄露** — `common/util/ExceptionDiagnostics.kt` 不输出 message/toString，只留类型、因果链与代码位置；`ExceptionDiagnosticsTest` 断言 secret、路径、URL 不漏。
 - [ ] RM-067 **Web服务文件安全** — 鉴权、路径穿越、XSS、访问控制。
 - [x] RM-068 **Crashlytics** — 已移除 Firebase/Crashlytics 插件与依赖；仓库从未提交 `google-services.json`，CI 用无效占位项目，生产 APK 无法上报。并移除 `di/AppModule.kt` 中无消费方的 `Firebase.crashlytics` 绑定；`scripts/test_no_firebase.py` 增加源码层校验防回退。CI run 46230631604：编译、单测（1355 PASSED / 0 FAILED）、Lint、模拟器迁移全部 success。
 - [ ] RM-069 **废弃代码资源** — 确认无引用及动态加载后清理。
@@ -120,8 +120,8 @@
 ## 2026-11-29 进度（第一阶段）
 
 - 固定基线：RM `d26009f9`（1.1.8 / 65），RB `c08d7200`；逐项矩阵见 [状态矩阵](audit/2026-11-29-rm85-status-matrix.md)（85 行实测：已实现 15、部分 60、待验证 9、未实现 1）。
-- 已勾选 10 项：RM-044、068、075、076、077、078、079、080、081、084。
-- 源码已具备但**不勾选**（缺针对性用例/渗透验证）：RM-040、041、066、067；待先补用例再验收。
+- 已勾选 11 项：RM-044、066、068、075、076、077、078、079、080、081、084。
+- 源码已具备但**不勾选**：RM-040、041（缺针对性用例）；RM-067（用例已补，仍缺对外渗透验证）。
 - CI 证据：run 46230631604（`f5d6f6d`）unit tests / assemble / lint / emulator migration 全 success，日志 1355 PASSED、0 FAILED。
 - 本地可执行证据：`python3 -m pytest scripts -q` → 104 passed / 25 subtests（含新增 `test_no_firebase.py`）。
 - 编译、JVM 单测、Lint、模拟器迁移：由 GitHub Actions 判定，本轮不预填结果。

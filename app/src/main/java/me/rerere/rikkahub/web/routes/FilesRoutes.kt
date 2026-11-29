@@ -19,11 +19,12 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import io.ktor.utils.io.readAvailable
 import me.rerere.rikkahub.data.db.entity.ManagedFileEntity
-import me.rerere.rikkahub.data.files.FileFolders
 import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.files.saveUploadFromBytes
 import me.rerere.rikkahub.web.BadRequestException
 import me.rerere.rikkahub.web.NotFoundException
+import me.rerere.rikkahub.web.isTraversalSafeRelativePath
+import me.rerere.rikkahub.web.isWebReadableFile
 import me.rerere.rikkahub.web.dto.UploadFilesResponseDto
 import me.rerere.rikkahub.web.dto.UploadedFileDto
 import java.io.ByteArrayOutputStream
@@ -32,18 +33,6 @@ import java.io.File
 private const val MAX_UPLOAD_FILE_SIZE_BYTES = 20 * 1024 * 1024 // 20 MB
 private const val MAX_UPLOAD_FILES = 20
 private const val MAX_UPLOAD_TOTAL_BYTES = 64L * 1024 * 1024 // 64 MB
-
-/**
- * `/api/files/path/{...}` 允许读取的 filesDir 顶层目录。
- * 这里刻意只列用户内容目录：filesDir 根下还有 datastore（设置，含 API Key 与 Web 访问口令）等私有数据。
- */
-private val WEB_READABLE_FOLDERS = setOf(
-    FileFolders.UPLOAD,
-    FileFolders.AVATARS,
-    FileFolders.MEDIA_CREATION,
-    FileFolders.TOOL_OUTPUTS,
-    "images",
-)
 
 fun Route.filesRoutes(
     filesManager: FilesManager,
@@ -152,26 +141,13 @@ fun Route.filesRoutes(
             val relativePath = call.pathParameters.getAll("path")?.joinToString("/")
                 ?: throw BadRequestException("Missing file path")
 
-            // Validate path to prevent directory traversal attacks
-            if (relativePath.contains("..") || relativePath.startsWith("/")) {
-                throw BadRequestException("Invalid file path")
-            }
-
-            // 只开放附件/图片这类用户内容目录：filesDir 根下还有 datastore 设置（含 API Key 与 Web 口令），
-            // 仅靠 canonicalPath 前缀校验等于把整个私有目录挂到 HTTP 上。
-            val rootSegment = relativePath.substringBefore('/')
-            if (rootSegment !in WEB_READABLE_FOLDERS) {
-                throw BadRequestException("Invalid file path")
-            }
-
+            // 三层校验（穿越写法 / 顶层目录白名单 / 规范化前缀）集中在 WebPathSafety，
+            // 便于单元测试覆盖，不必启动 Ktor 或依赖 Android Context。
             val filesDir = context.filesDir
-            val file = File(filesDir, relativePath)
-
-            // Ensure the file is within the app's files directory
-            val filesRoot = filesDir.canonicalPath + File.separator
-            if (!file.canonicalPath.startsWith(filesRoot)) {
+            if (!isWebReadableFile(filesDir, relativePath)) {
                 throw BadRequestException("Invalid file path")
             }
+            val file = File(filesDir, relativePath)
 
             if (!file.exists() || !file.isFile) {
                 throw NotFoundException("File not found")
@@ -222,7 +198,7 @@ fun Route.assetsRoutes(context: Context) {
             val relativePath = call.pathParameters.getAll("path")?.joinToString("/")
                 ?: throw BadRequestException("Missing asset path")
 
-            if (relativePath.contains("..") || relativePath.startsWith("/")) {
+            if (!isTraversalSafeRelativePath(relativePath)) {
                 throw BadRequestException("Invalid asset path")
             }
 
