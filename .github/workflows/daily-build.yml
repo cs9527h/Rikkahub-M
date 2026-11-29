@@ -53,7 +53,7 @@ jobs:
       - name: Unit tests
         run: |
           chmod +x ./gradlew
-          ./gradlew :ai:testDebugUnitTest :app:testGithubDebugUnitTest --stacktrace --no-daemon
+          ./gradlew :ai:testDebugUnitTest :telemetry:testDebugUnitTest :app:testGithubDebugUnitTest --stacktrace --no-daemon
       - name: Assemble debug APK
         run: ./gradlew :app:assembleGithubDebug --stacktrace --no-daemon
       - name: Upload test reports

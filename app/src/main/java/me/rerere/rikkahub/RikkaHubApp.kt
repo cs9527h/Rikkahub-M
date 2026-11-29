@@ -48,6 +48,7 @@ import me.rerere.rikkahub.service.WebServerService
 import me.rerere.rikkahub.ui.hooks.warmUpRikahubPreferences
 import me.rerere.rikkahub.utils.CrashHandler
 import me.rerere.rikkahub.utils.DatabaseUtil
+import me.rerere.telemetry.Telemetry
 import me.rerere.rikkahub.utils.JsonInstant
 import me.rerere.workspace.WorkspaceManager
 import me.rerere.workspace.deleteTreeNoFollow
@@ -110,6 +111,15 @@ class RikkaHubApp : Application() {
         // 否则十几个协程同时读写磁盘/数据库，会把白屏和首屏列表都拖慢。
         get<AvatarStorage>().start(get<AppScope>())
         startDeferredMaintenance()
+
+        // 匿名统计：默认关闭。开关打开时也推迟到首帧之后再拉配置/上报，
+        // 冷启动不多一次线程切换，更不阻塞首屏。
+        get<AppScope>().launch(Dispatchers.IO) {
+            delay(STARTUP_MAINTENANCE_DELAY_MS)
+            runCatching {
+                Telemetry.initialize(this@RikkaHubApp, BuildConfig.VERSION_NAME, Build.VERSION.SDK_INT)
+            }
+        }
 
         // 预热 SharedPreferences，避免首屏读偏好时在主线程做第一次磁盘读
         get<AppScope>().launch(Dispatchers.IO) { warmUpRikahubPreferences() }
