@@ -194,6 +194,8 @@
   <string name="chain_of_thought_collapse">طي</string>
   <string name="chain_of_thought_show_more_steps">عرض %d خطوات إضافية</string>
   <string name="chat_generation_network_disconnected">انقطع اتصال الشبكة</string>
+  <string name="chat_generation_network_throttled">الخادم يحدّ من الطلبات</string>
+  <string name="chat_generation_network_server_error">خطأ في خادم المزوّد</string>
   <string name="chat_generation_network_retrying">%1$s. إعادة المحاولة (%2$d/%3$d)…</string>
   <string name="chat_generation_network_timeout">انتهت مهلة الاتصال</string>
   <string name="chat_generation_network_unknown_host">تعذر تحليل عنوان الخادم</string>

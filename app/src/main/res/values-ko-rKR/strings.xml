@@ -1162,6 +1162,8 @@
   <string name="chat_generation_network_timeout">연결 시간이 초과되었습니다</string>
   <string name="chat_generation_network_unreachable">서버에 연결할 수 없습니다</string>
   <string name="chat_generation_network_disconnected">네트워크 연결이 끊어졌습니다</string>
+  <string name="chat_generation_network_throttled">서버가 요청을 제한하고 있음</string>
+  <string name="chat_generation_network_server_error">공급자 서버 오류</string>
   <string name="setting_files_page_clean_all">모든 파일</string>
   <string name="setting_files_page_clean_older_than_days">%1$d일 이상 지난 파일</string>
   <string name="setting_files_page_clean_range_description">영구적으로 삭제할 파일을 선택하세요. 이 작업은 되돌릴 수 없습니다.</string>

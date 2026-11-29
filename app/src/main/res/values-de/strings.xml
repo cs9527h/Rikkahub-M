@@ -1142,6 +1142,8 @@
   <string name="chat_generation_network_timeout">Zeitüberschreitung bei der Verbindung</string>
   <string name="chat_generation_network_unreachable">Verbindung zum Server nicht möglich</string>
   <string name="chat_generation_network_disconnected">Netzwerkverbindung verloren</string>
+  <string name="chat_generation_network_throttled">Server begrenzt die Anfragehäufigkeit</string>
+  <string name="chat_generation_network_server_error">Serverfehler beim Anbieter</string>
   <string name="search_page_scope_current_assistant">Aktueller Assistent</string>
   <string name="search_page_scope_all_assistants">Alle Assistenten</string>
   <string name="chat_page_voice_title">Sprachmodus</string>
