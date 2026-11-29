@@ -1670,7 +1670,7 @@
   <string name="assistant_page_local_tools_phone_use_title">スマホ操作</string>
   <string name="assistant_page_local_tools_phone_use_desc">AI が画面を読み取り、この端末上の他のアプリを操作できるようにします</string>
   <string name="assistant_page_local_tools_phone_use_service_off">ユーザー補助サービスがオフです。このスイッチをオフにしてから再度オンにすると設定が開きます。システムでこのオプションがグレー表示される場合は、先にアプリ情報でこのアプリの制限付き設定を許可してください。</string>
-  <string name="assistant_page_local_tools_phone_use_enable_service">ユーザー補助設定で\"RikkaHub Phone Use\"をオンにしてください</string>
+  <string name="assistant_page_local_tools_phone_use_enable_service">ユーザー補助設定で\"Rikkahub-M Phone Use\"をオンにしてください</string>
   <string name="assistant_page_local_tools_phone_use_floating_window_required">先にバックグラウンドのフローティングウィンドウを有効にしてください</string>
   <string name="phone_use_accessibility_description">Phone Useツールを有効にすると、AIアシスタントが画面を読み取り、タップ、スワイプ、テキスト入力を代行できるようになります。アシスタントがあなたの依頼したタスクを実行している場合にのみ動作し、それ以外は何も行われません。</string>
   <string name="permission_notification_card_desc">AI生成やWebサーバーなどのバックグラウンドタスクの進捗を確認するには、通知を許可してください</string>
@@ -1775,12 +1775,12 @@
   <string name="quick_start_card_desc">Configure an independent AI provider to chat in Mate. Li Yu server chat is still in development.</string>
   <string name="setting_page_quick_start">クイックスタート</string>
   <string name="quick_start_page_deepseek_title">DeepSeek から移行</string>
-  <string name="quick_start_page_deepseek_desc">DeepSeek のウェブサイトまたはアプリからチャット履歴を RikkaHub にインポートし、DeepSeek API を接続してチャットを続けられます。</string>
+  <string name="quick_start_page_deepseek_desc">DeepSeek のウェブサイトまたはアプリからチャット履歴を Rikkahub-M にインポートし、DeepSeek API を接続してチャットを続けられます。</string>
   <string name="quick_start_page_deepseek_migrate_chats">チャット履歴を移行</string>
   <string name="quick_start_page_deepseek_export_title">DeepSeek からデータをエクスポート</string>
   <string name="quick_start_page_deepseek_export_desc">ブラウザで DeepSeek のウェブサイトを開いてサインインし、「設定」→「データ管理」に進み、「すべてのチャットをエクスポート」を選択して、ダウンロードした ZIP ファイルを保存します。解凍は不要です。</string>
   <string name="quick_start_page_deepseek_open_web">DeepSeek のウェブサイトを開く</string>
-  <string name="quick_start_page_deepseek_import_title">RikkaHub にインポート</string>
+  <string name="quick_start_page_deepseek_import_title">Rikkahub-M にインポート</string>
   <string name="quick_start_page_deepseek_import_desc">前の手順の ZIP を選択します。各チャットでは、現在表示されているブランチが、推論と添付ファイルを含めて現在のアシスタントにインポートされます。すでにインポート済みのチャットはスキップされるため、再度インポートしても安全です。</string>
   <string name="quick_start_page_deepseek_importing">インポート中…</string>
   <string name="quick_start_page_deepseek_import_another">別の ZIP をインポート</string>
@@ -1802,8 +1802,8 @@
   <string name="about_page_check_latest">最新バージョンです</string>
   <string name="about_page_check_failed">更新の確認に失敗しました: %1$s</string>
   <string name="about_page_checking_update">更新を確認中…</string>
-  <string name="assistant_page_local_tools_phone_use_service_stopped">システム設定では有効と表示されているのに、システムがユーザー補助サービスを停止しました（最近使ったアプリからスワイプして消すと、こうなる機種があります）。このスイッチをいったんオフにしてからオンにすると設定画面が開きます。そこで \"RikkaHub Phone Use\" をオフにしてから再度オンにしてください。最近使ったアプリで RikkaHub をロックし、自動起動を許可すると再発を防げます。</string>
-  <string name="assistant_page_local_tools_phone_use_restart_service">ユーザー補助設定で \"RikkaHub Phone Use\" をオフにしてから再度オンにしてください</string>
+  <string name="assistant_page_local_tools_phone_use_service_stopped">システム設定では有効と表示されているのに、システムがユーザー補助サービスを停止しました（最近使ったアプリからスワイプして消すと、こうなる機種があります）。このスイッチをいったんオフにしてからオンにすると設定画面が開きます。そこで \"Rikkahub-M Phone Use\" をオフにしてから再度オンにしてください。最近使ったアプリで Rikkahub-M をロックし、自動起動を許可すると再発を防げます。</string>
+  <string name="assistant_page_local_tools_phone_use_restart_service">ユーザー補助設定で \"Rikkahub-M Phone Use\" をオフにしてから再度オンにしてください</string>
   <string name="setting_page_preferences_notification_battery_optimization">バッテリー最適化を無視</string>
   <string name="setting_page_preferences_notification_battery_optimization_on">許可済み。バックグラウンドでの生成がシステムによって停止されにくくなります</string>
   <string name="setting_page_preferences_notification_battery_optimization_off">許可されていません。バッテリーを節約するため、バックグラウンドでの生成が停止される場合があります</string>
