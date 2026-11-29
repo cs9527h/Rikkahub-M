@@ -9,15 +9,15 @@
 [下載安裝](https://github.com/cs9527h/Rikkahub-M/releases) · [更新日誌](CHANGELOG_MATE.md) · [使用指南](docs/MATE_USER_GUIDE.md) · [回報問題](https://github.com/cs9527h/Rikkahub-M/issues)
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v1.1.9**（2026-11-29，commit `ddd2ada6`）
+> **最新正式版：v1.2.0**（2026-11-29，commit `aa8ae399`）
 >
-> 安裝包：[Rikkahub-M-1.1.9.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.1.9/Rikkahub-M-1.1.9.apk) · 17.8 MB · universal（arm64-v8a + x86_64）
+> 安裝包：[Rikkahub-M-1.2.0.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.0/Rikkahub-M-1.2.0.apk) · 17.8 MB · universal（arm64-v8a + x86_64）
 >
-> SHA-256：`7a3d96d1559825b0f60ae37507626cc30ad43a3a294550053d84e199ea37b690`
+> SHA-256：`414b6217baf76a860c12e17259d56b4059b34283c8bf4deeb7232541c780f491`
 >
-> 本版摘要：全新黑白兔图标，导出的图片和图表不再带第三方域名。
+> 本版摘要：网络抖动时聊天更稳，应用内名称统一，设置里多了默认关闭的匿名统计开关。
 >
-> 完整說明見 [v1.1.9 更新日誌](docs/releases/1.1.9.md)。
+> 完整說明見 [v1.2.0 更新日誌](docs/releases/1.2.0.md)。
 <!-- RELEASE-BLOCK:END -->
 
 ## 快速開始
