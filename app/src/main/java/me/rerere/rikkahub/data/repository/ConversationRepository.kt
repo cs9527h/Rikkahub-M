@@ -537,15 +537,33 @@ class ConversationRepository(
     }
 }
 
-/** Returns complete history or throws; never skips an unreadable page. Kept inside the caller's transaction. */
-internal suspend fun <T> loadConversationNodePages(fetch: suspend (limit: Int, offset: Int) -> List<T>): List<T> {
+/**
+ * Returns complete history or throws; never skips an unreadable page.
+ * Kept inside the caller's transaction.
+ *
+ * [maxNodes] 是防呆上限：这个函数的结果会被整体反序列化进内存，之后还可能原样写回数据库。
+ * 真达到上限说明数据已经异常（例如 DAO 一直返回同一页），此时必须抛错而不是悄悄截断——
+ * 截断后的列表一旦落库就是真的删聊天记录。
+ */
+internal suspend fun <T> loadConversationNodePages(
+    maxNodes: Int = MAX_CONVERSATION_NODES,
+    fetch: suspend (limit: Int, offset: Int) -> List<T>,
+): List<T> {
     val nodes = mutableListOf<T>()
     while (true) {
-        val page = fetch(64, nodes.size)
+        val page = fetch(NODE_PAGE_SIZE, nodes.size)
         if (page.isEmpty()) return nodes
+        check(nodes.size + page.size <= maxNodes) {
+            "会话历史节点数超过上限 $maxNodes，已停止加载（不会截断后写回数据库）"
+        }
         nodes.addAll(page)
     }
 }
+
+internal const val NODE_PAGE_SIZE = 64
+
+/** 单个会话的节点数上限：正常使用远达不到，达到即视为数据异常 */
+internal const val MAX_CONVERSATION_NODES = 200_000
 
 /**
  * 轻量级的会话查询结果，不包含 nodes 和 suggestions 字段

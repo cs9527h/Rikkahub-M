@@ -34,6 +34,26 @@ class ConversationNodeLoadingTest {
     }
 
     @Test
+    fun `loads exactly up to the node cap`() = runBlocking {
+        val persisted = List(128) { "node-$it" }
+        assertEquals(
+            persisted,
+            loadConversationNodePages(maxNodes = 128) { limit, offset -> persisted.drop(offset).take(limit) },
+        )
+    }
+
+    @Test
+    fun `refuses to load past the node cap instead of truncating`() = runBlocking {
+        // 永远有下一页：不设上限就会一直读下去（DAO 写错时尤其致命）
+        val result = runCatching {
+            loadConversationNodePages<String>(maxNodes = 3) { limit, offset ->
+                List(limit) { "node-${offset + it}" }
+            }
+        }
+        assertTrue(result.exceptionOrNull() is IllegalStateException)
+    }
+
+    @Test
     fun `complete pages preserve all nodes and cancellation propagates`() = runBlocking {
         val persisted = List(130) { "node-$it" }
         assertEquals(persisted, loadConversationNodePages { limit, offset -> persisted.drop(offset).take(limit) })
