@@ -1,7 +1,18 @@
 {
   "format": 1,
-  "updatedAt": "2026-11-28T19:32:34Z",
+  "updatedAt": "2026-11-29T01:00:00Z",
   "releases": [
+    {
+      "version": "1.1.9",
+      "tag": "v1.1.9",
+      "title": "Rikkahub-M 1.1.9",
+      "summary": "全新黑白兔图标，导出的图片和图表不再带第三方域名。",
+      "body": "## 新增\n\n- 全新启动器图标：黑白兔子，含自适应图标、单色主题图标和全部屏幕密度，圆形、圆角裁切下都不露平切边\n\n## 优化\n\n- 移除无法上报的崩溃统计依赖，安装包更小，启动时不再初始化用不上的服务\n- 导出的聊天图片和 Mermaid 图不再印第三方域名，图片保持干净\n- 导出图片的页眉改用启动器图标，浅色主题下也能看清\n\n## 修复\n\n- 修复部分机型上导出图页眉图标在浅色背景里完全看不见\n- 修复网页文件读取接口的路径校验只写在路由里、缺少可回归的边界保护\n\n## 其他\n\n- 版本 1.1.9 / versionCode 66，包名 com.rikkahub.mate 与签名不变，可直接覆盖升级\n- 真机性能与长稳仍按你的选择跳过，没有采集指标，也不宣称流畅度变化",
+      "publishedAt": "2026-11-29T01:00:00Z",
+      "prerelease": false,
+      "source": "bundled",
+      "featured": true
+    },
     {
       "version": "1.1.8",
       "tag": "v1.1.8",
@@ -11,7 +22,7 @@
       "publishedAt": "2026-11-28T19:32:34Z",
       "prerelease": false,
       "source": "bundled",
-      "featured": true
+      "featured": false
     },
     {
       "version": "1.1.7",
