@@ -1,0 +1,53 @@
+version: 2
+updates:
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Shanghai"
+    open-pull-requests-limit: 3
+    groups:
+      androidx:
+        patterns:
+          - "androidx.*"
+          - "com.google.android.material*"
+      kotlin:
+        patterns:
+          - "org.jetbrains.kotlin*"
+      test:
+        patterns:
+          - "junit*"
+          - "org.robolectric*"
+          - "androidx.test*"
+    ignore:
+      # AGP / Kotlin / Compose 编译器需要整体升级并跑完整回归，交给人工评估
+      - dependency-name: "com.android.tools.build:gradle"
+      - dependency-name: "org.jetbrains.kotlin:kotlin-gradle-plugin"
+    labels:
+      - "dependencies"
+      - "gradle"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 2
+    labels:
+      - "dependencies"
+      - "ci"
+
+  - package-ecosystem: "npm"
+    directory: "/web-ui"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 2
+    groups:
+      web-ui:
+        patterns:
+          - "*"
+    labels:
+      - "dependencies"
+      - "web-ui"

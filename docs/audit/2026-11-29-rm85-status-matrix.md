@@ -1,0 +1,171 @@
+# RM-001 – RM-085 真实状态矩阵（2026-11-29）
+
+固定基线：
+
+| 项 | 值 |
+|---|---|
+| RM `master` | `d26009f9d0aa77af0c5fd81f7efeb2a67af5b68f`（versionName 1.1.8 / versionCode 65） |
+| RB `master` | `c08d720036857445038249220a9168009e3160a0`（`git ls-remote` 实取） |
+| 本次审计分支 | `chore/rm85-audit-governance-20261129` |
+| 本地构建能力 | 无 JDK 17 / Android SDK；JVM 与 Lint 由 GitHub Actions 验证 |
+| 本地可执行证据 | `python3 -m pytest scripts -q` → 104 passed, 25 subtests passed（含新增 `test_no_firebase.py`） |
+
+状态定义：
+
+- **已实现**：源码具备该能力，且有对应自动化用例或契约脚本。
+- **部分**：主路径在，但验收条件（真机、凭据、边界场景）未满足，或缺少子能力。
+- **未实现**：源码中没有对应实现。
+- **待验证**：实现存在，但本轮没有可执行的验证环境（真机 / 双设备 / 真实服务）。
+- **不适用**：与 RM 产品定位冲突，或已在别处等效实现。
+
+> 本表是**审计结论**，不是验收清单勾选。凡标「部分 / 待验证」的项，`OPTIMIZATION_PLAN.md` 中保持未勾选。
+
+## 10 性能与流畅度
+
+| ID | 状态 | 源码证据 | 缺口 / 下一步 |
+|---|---|---|---|
+| RM-001 冷启动 | 部分 | `app/src/main/java/me/rerere/rikkahub/RikkaHubApp.kt:82-90`（仅存在 `backup-restore` 目录时才 `runBlocking`）；`:96` 之后 `startDeferredMaintenance()`；预热偏好 `:113` | 缺少同机新旧版本 P50 对照（`measured=false`） |
+| RM-002 长对话 | 待验证 | `ui/pages/chat/ChatList.kt`、`ChatScrollAnchor.kt`；消息来源 `ChatService` 增量 Flow | 万条会话未实测；无分页窗口实现（全量加载，靠 Compose 懒列表） |
+| RM-003 流式与 Markdown | 部分 | `ChatRequestFactory.createAgent`（`stream = assistant.streamOutput`）；`ui/components/message/` 增量渲染 | 无掉帧/重组计数证据 |
+| RM-004 键盘动画 | 部分 | `ChatInput.kt`、`ImeAutoScroller.kt`、`ui/components/ui/TextArea.kt` 使用 `imePadding` | 无录屏级验收 |
+| RM-005 图片缓存 | 部分 | `gradle/libs.versions.toml:22` Coil 3.6.3；`utils/ImageUtils.kt` 有尺寸/采样处理 | 未验证「缩略图与大图共用缓存」的重复解码 |
+| RM-006 内存 | 待验证 | 无 LeakCanary（`grep` 无结果） | 需要真机 LeakCanary/Profiler 报告 |
+| RM-007 后台耗电 | 待验证 | 无 WakeLock；`MediaCreationService.kt` 前台服务；`HistoryMemoryWorker.kt` WorkManager | 无 `dumpsys batterystats` 对比 |
+| RM-008 动态背景 | 部分 | `ui/pages/chat/MeshGradientBackground.kt`、`Background.kt` | 未确认不可见时暂停帧循环 |
+| RM-009 文件扫描 | 部分 | `SettingFilesPage.kt`、`FilesManager`；索引在 IO 线程 | 未测 1 万文件索引耗时 |
+| RM-010 真机基准 | 部分 | `app/baselineprofile/src/main/java/me/rerere/baselineprofile/StartupBenchmarks.kt`；`docs/perf/baseline.json` 仅模拟器 2004.2ms | 真机数据缺失，`measured=false` |
+
+## 11 UI 与交互
+
+| ID | 状态 | 源码证据 | 缺口 |
+|---|---|---|---|
+| RM-011 M3 Expressive | 部分 | `material3` 1.5.0-rc01；`ui/components/ui/` 统一组件 | 未做逐页视觉清单 |
+| RM-012 冗余设置 | 部分 | `ui/pages/setting/` 31 个页面文件（含 6 组 Preferences 子页 + 独立 Theme 页） | 未系统化合并重复入口 |
+| RM-013 聊天布局 | 部分 | `ChatList.kt`、`ChatLayout.kt`、`CHAT_CONTENT_MAX_WIDTH` | 无视觉回归截图（`ui-screenshots.yml` 只监听 `work/0.9.0`） |
+| RM-014 消息菜单 | 部分 | `ui/components/message/ChatMessageActions.kt`；`ChatSelection.kt` | 危险操作确认未逐项核对 |
+| RM-015 代码块 | 部分 | `grep CodeBlock` 命中 7 个文件（复制/折叠/高亮） | 高亮主题与超长块折叠未验证 |
+| RM-016 段落引用回复 | 部分 | `grep quote` 6 个文件；引用写入 `ChatItem` 同类字段 | 选区偏移未测 |
+| RM-017 局部重试 | 部分 | `grep retry` 与 `ChatMessageActions` 重试入口 | 「不重复成功工具调用」未断言 |
+| RM-018 生成期间草稿 | 部分 | `ui/hooks/ChatInputState.kt` 草稿状态、跨会话恢复 | 切会话不丢未做用例 |
+| RM-019 深色模式 | 待验证 | `SettingThemePage.kt` 派生 `generateColorScheme(dark)` | 无逐页对比度数据 |
+| RM-020 平板/折叠/横屏 | 部分 | 840dp expanded 断点固定抽屉（0.9.4 台账） | 真机三形态未回归 |
+| RM-021 大字号与无障碍 | 待验证 | `grep fontScale` 为 0；无 TalkBack 用例 | 200% 字号未逐页检查 |
+
+## 10 模型与 API
+
+| ID | 状态 | 证据 | 缺口 |
+|---|---|---|---|
+| RM-022 连通性测试 | 部分 | `data/remote/RemoteFileStore.kt:110`、`webdav/WebDavSync.kt:34`、`WorkspaceSshEditorVM.kt:94`；模型侧有错误分类 `ai/util/ErrorParser.kt` | 模型供应商连通性未做「网络/鉴权/模型/协议」四分类展示 |
+| RM-023 批量导入 | 部分 | `data/sync/importer/`（含 `ChatboxImporter.kt`） | 无预览/去重/勾选导入 |
+| RM-024 能力识别 | 部分 | `data/remote/ModelsDevUpdater.kt` + models.dev 匹配 | 无手动覆盖 UI |
+| RM-025 Token 统计 | 部分 | `data/ai/UsageRecorder.kt`、`UsageRecordDAO` | 真实 usage 与估算未在 UI 区分标注 |
+| RM-026 费用统计 | 部分 | 仅 `ui/pages/memory/MemoryCenterPage.kt:1202` 估算；`stats/StatsVM.kt` 只有 Token | 无自定义价格/币种/缓存价/推理 Token |
+| RM-027 限流与错误 | 部分 | `ai/src/main/java/me/rerere/ai/agent/Retry.kt:40-62` 指数退避；`ErrorParser` 解析 429 | **不读取 Retry-After**，无抖动；`grep "Retry-After"` 无命中 |
+| RM-028 故障切换 | 待验证 | `grep fallback` 16 处，多为解析降级 | 无授权备用模型与「不重复扣费」断言 |
+| RM-029 余额查询 | 部分 | `ui/pages/setting/` 余额/配额相关页 | 兼容接口失败提示未验证 |
+| RM-030 多模态 | 部分 | `ui/components/ai/` 图片/音频/文件附件链路 | 视频与文档未逐一验收 |
+| RM-031 供应商兼容 | 部分 | `ai/` 模块多 Provider 实现 | 无协议矩阵与模拟服务测试 |
+
+## 10 长期记忆
+
+| ID | 状态 | 证据 | 缺口 |
+|---|---|---|---|
+| RM-032 自动提取 | 部分 | `data/ai/memory/HistoryMemoryExtraction.kt`、`HistoryMemoryWorker.kt` | 真实模型质量未评估 |
+| RM-033 召回准确率 | 未实现 | `MemoryRecallEngine.kt` 有排序，但 `docs` 无标注集 | 缺 100 条标注与 Recall@5 报告 |
+| RM-034 去重合并 | 部分 | `MemoryTriage.kt`、`HistoryMemoryManager` 合并/撤销 | 合并保留来源未逐条断言 |
+| RM-035 冲突检测 | 部分 | `MemoryTriage.kt` 候选审核 | 无「新旧冲突不覆盖」用例 |
+| RM-036 来源追溯 | 部分 | 候选含来源会话/时间（`HistoryMemoryExtraction`） | 原文引用未在 UI 全链路展示 |
+| RM-037 过期管理 | 部分 | `MemoryFile.isOutdated`；过时标记与软删除 | 无「归档/失效/重新确认」状态机 |
+| RM-038 语义检索 | 部分 | `MemoryRecallEngine`：关键词 + CJK bigram；`grep embedding` 仅导入器 | **无向量召回**，无混合检索 |
+| RM-039 项目独立记忆 | 部分 | `Assistant.memoryId` 作用域 | 无「默认隔离 + 授权共享」的项目层 |
+| RM-040 Token 预算 | 已实现 | `MemoryRecallInjection.kt:buildRecallInjection`（`memoryRecallTokenBudget` → 字符预算） | 需真实长对话 Token 实测 |
+| RM-041 助手隔离 | 已实现 | `buildRecallInjection` 只取 `assistant.memoryId`；`MemoryRecallInjection` 注释与用例 | 跨助手泄露用例需在 CI 全量跑 |
+
+## 10 备份与文件
+
+| ID | 状态 | 证据 | 缺口 |
+|---|---|---|---|
+| RM-042 大文件备份 | 部分 | `BackupManager.kt:203-225` 流式读写；`BackupManifest` 流式校验 | 200MB/1GB 真机未测 |
+| RM-043 失败回滚 | 部分 | `BackupManager.kt:192` 异常分支保留原数据；`PendingRestore` | 未覆盖「解压中途断电」 |
+| RM-044 完整性检查 | 已实现 | `BackupManifest.kt`（SHA-256、大小、路径、重复、CRC、上限） | 需真实损坏包样本回归 |
+| RM-045 可选排除凭据 | 部分 | 0.9.16 起统一携带凭据（`QUALITY_LEDGER.md`） | 无「排除凭据导出」选项 |
+| RM-046 跨设备恢复 | 待验证 | 备份格式与迁移链在 | 需两台真机 |
+| RM-047 WebDAV/S3 | 部分 | `data/sync/webdav/`、`data/sync/s3/`、`WebDavClient.kt` | 断网/空间不足/认证失效未真实验证 |
+| RM-048 第三方迁移 | 部分 | `data/sync/importer/ChatboxImporter.kt` 等 | RikkaHub/DeepSeek/Cherry Studio 未逐个回归 |
+| RM-049 文件预览 | 部分 | `SettingFilesPage.kt`、预览组件 | PDF/文档未逐一回归 |
+| RM-050 无用附件清理 | 部分 | `AvatarStorage.kt`（隔离区 + 引用复核）；`MediaInputCleanup.kt` | 通用附件孤儿清理未开放为可预览操作 |
+| RM-051 头像附件保护 | 部分 | `AvatarStorage` 1.1.7 加固（签名触发、原子移动、锁外清理） | 恢复/迁移后引用有效性未真机验证 |
+
+## 9 上游同步
+
+| ID | 状态 | 证据 | 缺口 |
+|---|---|---|---|
+| RM-052 全面差异 | 部分 | `docs/RM_VS_RB.md`、`docs/RM_VS_RB_FILE_DIFF.md` | 文档 SHA 停在 2026-11-22 的 0.4.5/3.3.1，需重生成 |
+| RM-053 缺失功能 | 部分 | 同上 | 未对 RB `c08d7200` 做逐提交分类 |
+| RM-054 Bug 修复 | 部分 | `.github/workflows/upstream-review.yml`（月度隔离分支） | 本轮未消化新提交 |
+| RM-055 UI 改进 | 部分 | 同上 | — |
+| RM-056 MCP 与 Skills | 部分 | `data/ai/mcp/McpSessionRegistry.kt`（重连退避、状态机） | 鉴权/工具错误处理未全链路验证 |
+| RM-057 Workspace | 部分 | `workspace/` 模块、`WorkspaceSshEditorVM` | 权限隔离未做渗透测试 |
+| RM-058 Phone Use | 部分 | `app/src/main/java/me/rerere/rikkahub/phoneuse/` | 敏感操作确认未逐项核对 |
+| RM-059 图像视频生成 | 部分 | `mediagen/`、`MediaCreationService.kt` | 进度/取消/保存失败未真机 |
+| RM-060 更新追踪 | 部分 | `upstream-review.yml` + `docs/upstream-sync-state.json` | 状态矩阵未按提交粒度维护 |
+
+## 14 代码质量与安全
+
+| ID | 状态 | 证据 | 缺口 |
+|---|---|---|---|
+| RM-061 逐文件审计 | 部分 | `docs/audit/` 12 份历史审计 | 未覆盖全部 ~1400 源文件 |
+| RM-062 崩溃逻辑 | 部分 | 历史修复见 `2026-11-25-full-code-check.md` | 无自动化崩溃复现集 |
+| RM-063 并发协程 | 部分 | `Retry.kt:52 ensureActive`；`AvatarStorage` 用 `NonCancellable` + Mutex | 未做全仓竞态审查 |
+| RM-064 内存泄漏 | 待验证 | 无 LeakCanary | 依赖真机 |
+| RM-065 数据库迁移 | 部分 | Room 迁移链 35→36→…41；`Migration_*` | 受支持历史版本未全量 fixture |
+| RM-066 密钥泄露 | 部分 | `formatExceptionForLog` 统一脱敏；`StatusPages` 不回显异常 | 无针对性用例（`app/src/test` 未覆盖 `formatExceptionForLog`），缺日志抽样复核 |
+| RM-067 Web 文件安全 | 部分 | `WebApiModule.kt:97-130` 逐请求鉴权；`FilesRoutes.kt:225` 路径校验；`AIIconRoutes.buildFallbackSvg` 转义 | 无路径穿越/XSS 用例，未做渗透测试 |
+| RM-068 Crashlytics | **已修复（本轮）** | 原 `app/build.gradle.kts:13,228` + `build.gradle.kts:7` 引用 Firebase；CI 生成占位 `google-services.json`（无效项目）→ 生产 APK 也无法上报 | 本轮移除 SDK 与插件，见提交 |
+| RM-069 废弃代码 | 部分 | 历史清理记录 | 无自动检测（无 `detekt`/未引用扫描） |
+| RM-070 Lint 警告 | 待验证 | 历史 263 项 | 本轮无法本地跑 Lint，依赖 CI |
+| RM-071 依赖漏洞 | 已实现（本轮） | `.github/dependabot.yml`：gradle / actions / web-ui 三生态分组，AGP 与 Kotlin 仅人工评估 | 首次 PR 需人工复核；无 `dependencyCheck` 扫描 |
+| RM-072 自动化回归 | 部分 | `app/src/test` + `androidTest` + `scripts/*.py` | 新修复必须补用例（本轮遵守） |
+| RM-073 APK 瘦身 | 部分 | 双 ABI 保留；本轮移除 Firebase 可减体积（待 CI 实测） | 需前后 APK 大小对比 |
+| RM-074 CI/CD | 部分 | `daily-build.yml` 编译/单测/Lint；`release.yml` 签名与产物校验 | 权限隔离基本满足 |
+
+## 11 GitHub 与开源建设
+
+| ID | 状态 | 证据 | 缺口 |
+|---|---|---|---|
+| RM-075 Issue 模板 | 已实现 | `.github/ISSUE_TEMPLATE/{bug-report,feature-request}*.yml` | — |
+| RM-076 PR 模板 | 已实现（本轮） | `.github/PULL_REQUEST_TEMPLATE.md` | — |
+| RM-077 贡献指南 | 已实现（本轮） | `CONTRIBUTING.md` | — |
+| RM-078 安全反馈 | 已实现（本轮） | `SECURITY.md`（Private advisory 入口 + 边界说明） | 需仓库开启 Private vulnerability reporting |
+| RM-079 开发教程 | 已实现（本轮） | `docs/DEVELOPMENT.md`（Debug 用默认 keystore，命令与排障） | — |
+| RM-080 自动标签 | 已实现（本轮） | `.github/labeler.yml` + `.github/workflows/labeler.yml`（仅 contents:read、pull-requests:write） | 需仓库预置同名标签 |
+| RM-081 依赖更新 | 已实现（本轮） | `.github/dependabot.yml` | — |
+| RM-082 使用指南 | 部分 | `docs/MATE_USER_GUIDE.md` 等 | 未按 1.1.8 现状重写 |
+| RM-083 RM/RB 差异 | 部分 | `docs/RM_VS_RB.md` 已更新基线 `d26009f9` / `c08d7200` | 逐提交分类与 `RM_VS_RB_FILE_DIFF.md` 仍为 11-22 快照 |
+| RM-084 历史架构归档 | 已实现（本轮） | `docs/archive/README.md` 归档索引与引用禁令（原文保留避免断链） | — |
+| RM-085 台账与路线图 | 部分 | `QUALITY_LEDGER.md`、`OPTIMIZATION_PLAN.md` | 本文件补上真实矩阵 |
+
+## 汇总（本轮审计口径）
+
+| 状态 | 数量 | 说明 |
+|---|---|---|
+| 已实现 | 13 | 前轮 4（RM-040、041、044、075）＋本轮 9（RM-068、071、076、077、078、079、080、081、084） |
+| 部分 | 62 | 主路径在，验收条件未满足（含 RM-066/067 缺用例，本轮由「已实现」下调） |
+| 待验证 | 9 | 需真机 / 双设备 / 真实服务 |
+| 未实现 | 1 | RM-033（标注集与基线） |
+| 不适用 | 0 | — |
+
+> 计数为本表逐行实测（85 行）。「已实现」不等于「已验收」：RM-068 的编译结论仍需 CI 给出；RM-080 需仓库预置同名标签才真正生效。
+
+## 本轮真正落地的修复
+
+1. **RM-068 移除 Firebase Crashlytics**：仓库从不提交 `google-services.json`，CI 与 Release 都用无效占位项目构建，Crashlytics 在生产 APK 中既不能上报、又常驻 SDK 与网络唤醒。移除插件、BOM、依赖，并加契约测试防止回退。
+2. **RM-076–079、081 开源治理补齐**：PR 模板、CONTRIBUTING、SECURITY、开发教程、Dependabot。
+3. **RM-082/083/084/085**：更新差异文档 SHA、归档说明、台账与本矩阵。
+
+## 未完成与阻塞
+
+- 无真机 → RM-001/002/003/006/007/010/019/021/046/047/059/064 只能保持「待验证」。
+- 无真实模型 Key / WebDAV / S3 凭据 → RM-030/031/047 无法端到端。
+- 无向量库 → RM-038 仍缺向量召回；RM-033 缺标注集。
+- 无 JDK17/SDK 本地环境 → 编译、Lint、JVM 单测由 CI 给出结论，本轮不预填结果。
