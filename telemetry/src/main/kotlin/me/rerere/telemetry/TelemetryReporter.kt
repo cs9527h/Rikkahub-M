@@ -38,6 +38,7 @@ sealed interface DeleteResult {
 class TelemetryReporter(
     private val store: TelemetryStore,
     private val transport: TelemetryTransport,
+    private val publicKeyPem: String = TELEMETRY_SIGNING_PUBLIC_KEY_PEM,
     private val clock: () -> Long = { System.currentTimeMillis() },
     private val random: Random = Random.Default,
 ) {
@@ -155,6 +156,7 @@ class TelemetryReporter(
         val decision = TelemetryConfigParser.parse(
             raw = raw,
             signatureBase64 = signature,
+            publicKeyPem = publicKeyPem,
             nowSeconds = nowMillis / 1000,
             // 复用时不再要求版本递增：版本比较只用于"新拉到的配置"
             minimumVersionExclusive = 0,

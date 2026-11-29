@@ -180,6 +180,7 @@ class TelemetryReporterTest {
     private val now = 1795953600000L
     private val day = "2026-11-29"
     private val pair = TelemetryTestSupport.keyPair()
+    private val pub = TelemetryTestSupport.pem(pair.public)
 
     private fun store(enabled: Boolean = true, config: String? = null): InMemoryTelemetryStore {
         val raw = config ?: TelemetryTestSupport.configJson(1, now / 1000 - 60, now / 1000 + 3600)
@@ -196,7 +197,7 @@ class TelemetryReporterTest {
         transport: TelemetryTransport,
         at: Long = now,
         random: kotlin.random.Random = kotlin.random.Random(7),
-    ) = TelemetryReporter(store, transport, clock = { at }, random = random)
+    ) = TelemetryReporter(store, transport, publicKeyPem = pub, clock = { at }, random = random)
 
     @Test
     fun `does nothing when user opted out`() = runBlocking {
