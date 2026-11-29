@@ -4,7 +4,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /srv
 
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+# 国内机器直连 PyPI 常会读超时；镜像地址从构建参数传入，默认仍走官方源
+ARG PIP_INDEX_URL=https://pypi.org/simple
+RUN pip install --no-cache-dir --index-url "$PIP_INDEX_URL" --timeout 60 --retries 5 -r requirements.txt
 
 COPY app ./app
 
