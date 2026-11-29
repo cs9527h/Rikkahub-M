@@ -21,6 +21,14 @@
 - 新增 `scripts/test_no_export_watermark.py`（4 条：导出源不得含域名、Mermaid 画布不得写文字、页眉时间戳不能误删、网络域名不得误伤）。
 - 本地证据：`python3 -m pytest scripts -q` → 119 passed / 25 subtests；`generate_launcher_icon.py --check` 无漂移。
 
+## 2026-11-29 · 发布 1.1.9 / 66
+
+- 版本：`versionName=1.1.9`、`versionCode=66`；包名 `com.rikkahub.mate`、证书 SHA-256 `e4b90a5f…8f2c94a`、arm64-v8a + x86_64 universal APK 均未变，可覆盖 1.1.8。
+- 门禁：release run [46250433161](https://github.com/cs9527h/Rikkahub-M/actions/runs/46250433161) 的 build（keystore、web 回归、单测、KVM 仪器测试、签名/ABI/包名/校验和、DEX 标记、Lint）与 upgrade（0.2.4 → 1.1.9 覆盖安装）两段全绿；同提交 `ddd2ada6` 的 CI run [46250428660](https://github.com/cs9527h/Rikkahub-M/actions/runs/46250428660) 也全绿。
+- 发布：Release [v1.1.9](https://github.com/cs9527h/Rikkahub-M/releases/tag/v1.1.9) 已上线（latest，非预发布），资产 4 个：APK、mapping、SHA256SUMS、APK_SIGNING；APK SHA-256 `7a3d96d1559825b0f60ae37507626cc30ad43a3a294550053d84e199ea37b690`。
+- 发布方式说明（如实记录）：`workflow_dispatch` 触发 403（PAT 缺 `Actions: Read and write`），因此 `publish` job 被跳过，改用**同一条流水线产出的 artifact** 建 Release：先 `sha256sum -c SHA256SUMS.txt` 通过，再按 `scripts/user_release_notes.py` 生成正文并做分类校验，最后上传 4 个资产。`publish` job 里的备用源镜像同步（需 `MIRROR_SSH_KEY`）本次未执行。
+- 范围边界：85 项优化计划仍余 71 项（部分 61 / 待验证 9 / 未实现 1），本版只发已落地部分，不宣称计划完成；真机性能 `measured=false`。
+
 ## 长期优化总清单（2026-11-27）
 
 用户已确认全部85项优化需求，详见 [全面优化计划](OPTIMIZATION_PLAN.md)。按任务编号持续追踪；未完成项不得因版本发布而关闭。所有任务先核对源码与测试证据，再实施和验收。本次仅登记计划，不代表功能已完成。
