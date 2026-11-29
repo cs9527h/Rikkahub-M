@@ -1189,6 +1189,8 @@
   <string name="chat_generation_network_timeout">Connection timed out</string>
   <string name="chat_generation_network_unreachable">Unable to connect to server</string>
   <string name="chat_generation_network_disconnected">Network connection lost</string>
+  <string name="chat_generation_network_throttled">Server is rate limiting requests</string>
+  <string name="chat_generation_network_server_error">Provider is having a server error</string>
   <string name="search_page_scope_current_assistant">Current Assistant</string>
   <string name="search_page_scope_all_assistants">All Assistants</string>
   <string name="chat_page_voice_title">Voice mode</string>

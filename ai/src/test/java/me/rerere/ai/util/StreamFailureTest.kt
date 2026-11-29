@@ -25,7 +25,10 @@ class StreamFailureTest {
             val failure = streamFailure("provider.stream", null, it)
             assertTrue(failure is IOException)
             assertTrue(failure.message.orEmpty().contains("503"))
-            assertEquals(1, failure.suppressed.size)
+            // 4xx/5xx 的状态码必须留给重试策略判断
+            assertEquals(503, failure.httpStatus())
+            // 解析失败的诊断保留在 cause 链上，不能因为包装一层就丢掉
+            assertEquals(1, failure.cause?.suppressed?.size)
             assertFalse(formatExceptionForLog("provider.stream", failure).contains("private-body"))
         }
     }
@@ -34,7 +37,11 @@ class StreamFailureTest {
     fun `original network failure is retained when error body parsing also fails`() {
         val network = IOException("network private token")
         response(502, "malformed").use {
-            assertSame(network, streamFailure("provider.stream", network, it))
+            val failure = streamFailure("provider.stream", network, it)
+            // 用户看到的仍然是原来的网络错误原因，只是多带了一个 502 状态码给重试策略
+            assertEquals("network private token", failure.message)
+            assertSame(network, failure.cause)
+            assertEquals(502, failure.httpStatus())
             assertEquals(1, network.suppressed.size)
         }
     }

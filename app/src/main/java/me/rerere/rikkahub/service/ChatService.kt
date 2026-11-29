@@ -42,6 +42,7 @@ import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.isEmptyInputMessage
 import me.rerere.common.android.Logging
 import me.rerere.common.util.formatExceptionForLog
+import me.rerere.ai.util.httpStatus
 import me.rerere.common.util.runCatchingCancellable
 import me.rerere.rikkahub.AppScope
 import me.rerere.rikkahub.R
@@ -985,11 +986,17 @@ class ChatService(
     }
 
     private fun retryStatus(attempt: RetryAttempt): String {
-        val reason = when (attempt.cause) {
-            is UnknownHostException -> R.string.chat_generation_network_unknown_host
-            is SocketTimeoutException -> R.string.chat_generation_network_timeout
-            is ConnectException, is NoRouteToHostException -> R.string.chat_generation_network_unreachable
-            else -> R.string.chat_generation_network_disconnected
+        // HTTP 状态码优先于异常类型：429/5xx 是服务端的事，说成"网断了"只会让人去切 WiFi
+        val status = attempt.cause.httpStatus()
+        val reason = when {
+            status == 429 -> R.string.chat_generation_network_throttled
+            status != null && status in 500..599 -> R.string.chat_generation_network_server_error
+            else -> when (attempt.cause) {
+                is UnknownHostException -> R.string.chat_generation_network_unknown_host
+                is SocketTimeoutException -> R.string.chat_generation_network_timeout
+                is ConnectException, is NoRouteToHostException -> R.string.chat_generation_network_unreachable
+                else -> R.string.chat_generation_network_disconnected
+            }
         }
         return context.getString(
             R.string.chat_generation_network_retrying,

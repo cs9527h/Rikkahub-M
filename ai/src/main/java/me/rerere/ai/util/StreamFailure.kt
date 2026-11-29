@@ -31,5 +31,6 @@ internal fun streamFailure(
         if (parseError is CancellationException) return parseError
         failure.addSuppressed(parseError)
     }
-    return failure
+    // 4xx/5xx 才挂状态码：重试策略靠它区分"限流等一会儿"和"鉴权失败别重试"
+    return failure.withHttpHint(response)
 }

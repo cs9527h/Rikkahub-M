@@ -1162,6 +1162,8 @@
   <string name="chat_generation_network_timeout">連線逾時</string>
   <string name="chat_generation_network_unreachable">無法連線到伺服器</string>
   <string name="chat_generation_network_disconnected">網路連線已中斷</string>
+  <string name="chat_generation_network_throttled">伺服器限流</string>
+  <string name="chat_generation_network_server_error">伺服器故障</string>
   <string name="setting_files_page_clean_all">所有檔案</string>
   <string name="setting_files_page_clean_older_than_days">%1$d 天前</string>
   <string name="setting_files_page_clean_range_description">選擇要永久刪除的檔案。此操作無法復原。</string>

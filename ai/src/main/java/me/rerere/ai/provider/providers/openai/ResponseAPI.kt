@@ -60,7 +60,7 @@ import me.rerere.ai.util.logRequestBody
 import me.rerere.ai.util.mergeCustomBody
 import me.rerere.ai.util.mergeCustomHeaders
 import me.rerere.ai.util.parseErrorDetail
-import me.rerere.ai.util.rateLimitEntitlementMessage
+import me.rerere.ai.util.rateLimitEntitlementException
 import me.rerere.ai.util.streamFailure
 import me.rerere.ai.util.stringSafe
 import me.rerere.common.http.await
@@ -143,7 +143,7 @@ class ResponseAPI(
         client.newCall(request).await().use { response ->
             if (!response.isSuccessful) {
                 val bodyText = response.body.string()
-                rateLimitEntitlementMessage(response.code, bodyText)?.let { throw HttpException(it) }
+                rateLimitEntitlementException(response.code, bodyText)?.let { throw it }
                 throw Exception("Failed to get response: ${response.code} $bodyText")
             }
 
@@ -200,7 +200,7 @@ class ResponseAPI(
 
             override fun onFailure(eventSource: EventSource, t: Throwable?, response: Response?) {
                 val failure = streamFailure("ResponseAPI.stream", t, response) { body ->
-                    rateLimitEntitlementMessage(response?.code ?: 0, body)?.let { HttpException(it) }
+                    rateLimitEntitlementException(response?.code ?: 0, body)
                         ?: json.parseToJsonElement(body).parseErrorDetail()
                 }
                 Log.w(TAG, formatExceptionForLog("ResponseAPI.stream", failure))

@@ -6,9 +6,20 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.time.Duration
 
+/**
+ * 服务端返回的结构化错误。
+ *
+ * [statusCode] / [retryAfter] 是给重试策略看的：429 要按 `Retry-After` 等，401/403 不该重试。
+ * 解析错误体本身拿不到这两个值，所以都由调用点（[streamFailure] 等）带进来，默认 null 表示未知。
+ */
 class HttpException(
-    message: String
+    message: String,
+    val statusCode: Int? = null,
+    val retryAfter: Duration? = null,
+    /** false 表示"再试也没用"（额度为 0、账号没开通），重试策略必须直接放弃 */
+    val retryable: Boolean = true,
 ) : RuntimeException(message)
 
 /**
@@ -16,6 +27,10 @@ class HttpException(
  * 这既不是网络故障也不是“稍后重试就好”，客户端必须明确说出来，避免用户反复重试或误以为要充值。
  */
 private val ZERO_RATE_LIMIT = Regex("""Requests per Minute[^\n]*: *\d+ */ *0(?!\d)""")
+
+/** 额度为 0 属于账号配置问题，包装成不可重试的错误，避免白等三次退避 */
+fun rateLimitEntitlementException(code: Int, body: String?): HttpException? =
+    rateLimitEntitlementMessage(code, body)?.let { HttpException(it, retryable = false) }
 
 fun rateLimitEntitlementMessage(code: Int, body: String?): String? {
     if (code != 429 || body.isNullOrBlank()) return null
