@@ -1,6 +1,6 @@
 # Rikkahub-M 全面优化计划
 
-用户确认范围：85 项，8 个领域。基线：v1.1.6（versionCode 63）。所有任务初始为待源码核对，未声称已实现或已验收。
+用户确认范围：85 项，8 个领域。基线 v1.1.8（versionCode 65，`d26009f9`）。所有任务初始为待源码核对，未声称已实现或已验收。逐项真实状态见 [2026-11-29 状态矩阵](audit/2026-11-29-rm85-status-matrix.md)。
 
 ## 永久原则
 
@@ -95,7 +95,7 @@
 - [ ] RM-065 **数据库迁移** — 覆盖受支持历史版本。
 - [ ] RM-066 **API密钥泄露** — 日志异常分享不得泄露。
 - [ ] RM-067 **Web服务文件安全** — 鉴权、路径穿越、XSS、访问控制。
-- [ ] RM-068 **Crashlytics** — 核实联网行为并评估移除。
+- [x] RM-068 **Crashlytics** — 已移除 Firebase/Crashlytics 插件与依赖；仓库从未提交 `google-services.json`，CI 用无效占位项目，生产 APK 无法上报。新增 `scripts/test_no_firebase.py` 防回退；CI 编译结果待 Actions 确认。
 - [ ] RM-069 **废弃代码资源** — 确认无引用及动态加载后清理。
 - [ ] RM-070 **Lint警告** — 重新统计263项历史警告，分类处理不关闭规则。
 - [ ] RM-071 **依赖漏洞** — 依赖清单及高危漏洞处置。
@@ -105,17 +105,24 @@
 
 ### GitHub与开源建设（11项）
 
-- [ ] RM-075 **Issue模板** — Bug与功能建议模板。
-- [ ] RM-076 **PR模板** — 变更测试风险说明。
-- [ ] RM-077 **贡献指南** — CONTRIBUTING.md。
-- [ ] RM-078 **安全反馈** — SECURITY.md。
-- [ ] RM-079 **开发教程** — 无正式签名密钥可Debug编译测试。
-- [ ] RM-080 **自动标签** — 最小权限及分类规则。
-- [ ] RM-081 **依赖更新** — Dependabot及人工审核。
+- [x] RM-075 **Issue模板** — Bug与功能建议模板（`.github/ISSUE_TEMPLATE/`，4 个模板 + config）。
+- [x] RM-076 **PR模板** — `.github/PULL_REQUEST_TEMPLATE.md`（变更、风险、验证、未验证项）。
+- [x] RM-077 **贡献指南** — `CONTRIBUTING.md`（数据保护、不造假、验证要求、上游同步规则）。
+- [x] RM-078 **安全反馈** — `SECURITY.md`（私密报告渠道、安全边界、非问题范围）。
+- [x] RM-079 **开发教程** — `docs/DEVELOPMENT.md`：Debug 用 SDK 默认 debug keystore，命令与排障。
+- [x] RM-080 **自动标签** — `.github/labeler.yml` + `workflows/labeler.yml`（仅 contents:read / pull-requests:write，不合并、不评论）。
+- [x] RM-081 **依赖更新** — `.github/dependabot.yml`（gradle/actions/npm 分组、AGP 与 Kotlin 仅人工）。
 - [ ] RM-082 **使用指南** — 更新现行功能及备份风险。
 - [ ] RM-083 **RM/RB差异文档** — 更新至实际SHA。
-- [ ] RM-084 **历史架构文档** — 归档过时内容。
+- [x] RM-084 **历史架构文档** — 新增 `docs/archive/README.md` 归档索引与引用禁令（原文保留，避免断链）。
 - [ ] RM-085 **质量台账与路线图** — 未完成事项持续追踪。
+
+## 2026-11-29 进度（第一阶段）
+
+- 固定基线：RM `d26009f9`（1.1.8 / 65），RB `c08d7200`；逐项矩阵见 [状态矩阵](audit/2026-11-29-rm85-status-matrix.md)（85 行实测：已实现 15、部分 60、待验证 9、未实现 1）。
+- 已勾选 9 项：RM-068、075、076、077、078、079、080、081、084。RM-040、041、044、066、067、071 源码与用例已在，等本轮 CI 通过后再勾选；其余保持未勾选，理由写在矩阵「缺口」列。
+- 本地可执行证据：`python3 -m pytest scripts -q` → 104 passed / 25 subtests（含新增 `test_no_firebase.py`）。
+- 编译、JVM 单测、Lint、模拟器迁移：由 GitHub Actions 判定，本轮不预填结果。
 
 ## 执行顺序
 
