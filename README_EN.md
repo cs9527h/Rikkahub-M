@@ -59,6 +59,9 @@ Ongoing work focuses on chat, memory, files, data safety and engineering quality
 
 [Memory](docs/HISTORY_MEMORY.md) · [Release notes](docs/releases/) · [Quality ledger](docs/QUALITY_LEDGER.md) · [Backup architecture](docs/STANDALONE_BACKUP_ONLY.md)
 
+
+[Documentation hub](docs/README.md) · [Product roadmap](docs/ROADMAP.md) · [Release policy](docs/RELEASE_POLICY.md) · [Brand guidelines](docs/BRAND.md)
+
 ## License
 
 This project is a modified, independently maintained derivative of [RikkaHub](https://github.com/rikkahub/rikkahub); original copyright and attribution are retained.
