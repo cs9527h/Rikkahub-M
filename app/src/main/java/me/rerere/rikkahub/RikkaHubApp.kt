@@ -355,8 +355,8 @@ class RikkaHubApp : Application() {
                 UpdateChecker.UPDATE_NOTIFICATION_CHANNEL_ID,
                 NotificationManagerCompat.IMPORTANCE_DEFAULT
             )
-            .setName("应用更新提醒")
-            .setDescription("发现新版本时发一条通知，点按打开应用")
+            .setName(getString(R.string.update_channel_app_updates))
+            .setDescription(getString(R.string.update_channel_app_updates_desc))
             .build()
         notificationManager.createNotificationChannel(appUpdatesChannel)
     }

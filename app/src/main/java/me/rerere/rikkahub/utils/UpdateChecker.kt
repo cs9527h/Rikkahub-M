@@ -220,13 +220,13 @@ class UpdateChecker(
         )
         val notification = NotificationCompat.Builder(context, UPDATE_NOTIFICATION_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_rikkahub)
-            .setContentTitle("发现新版本 ${info.version}")
-            .setContentText(info.summary.ifBlank { "点按查看更新内容并下载" })
+            .setContentTitle(context.getString(R.string.update_notification_title, info.version))
+            .setContentText(info.summary.ifBlank { context.getString(R.string.update_notification_text) })
             .setStyle(NotificationCompat.BigTextStyle().bigText(info.changelog.ifBlank { info.summary }))
             .setContentIntent(pending)
             .addAction(
                 0,
-                "暂停此版本提醒",
+                context.getString(R.string.update_notification_mute),
                 PendingIntent.getBroadcast(
                     context,
                     2,
@@ -298,7 +298,9 @@ class UpdateChecker(
                 state.value = UiState.Success(info)
                 // 「通知 → 显示更新」里可以暂停 7/14/21 天提醒；暂停期间仍然检查、卡片仍可看，
                 // 但不许再发系统通知，否则暂停形同虚设。
-                val paused = settingsStore.settingsFlow.value.displaySetting
+                // 必须等设置真正从磁盘读出来：冷启动时 settingsFlow 还是默认值（暂停为 0），
+                // 直接读 value 会在暂停期内误发通知。
+                val paused = settingsStore.awaitLoaded().displaySetting
                     .updateCheckDisabledUntilEpochMillis > now
                 if (!paused) {
                     // 检查结果只落在聊天页卡片上，不进聊天就看不到；这里补一条系统通知

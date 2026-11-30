@@ -261,6 +261,15 @@ class RouteActivity : ComponentActivity() {
             pendingIntents.addLast(intent)
             return
         }
+        // 「发现新版本」通知带的是 rikkahub://update/<version>。之前只按 action 分发，
+        // 这条 data 被完全忽略，点通知只会打开应用首页，用户还得自己找「关于」页。
+        val updateLink = intent.data
+        if (updateLink?.scheme == "rikkahub" && updateLink.host == "update") {
+            if (backStack.lastOrNull() != Screen.SettingAbout) {
+                backStack.add(Screen.SettingAbout)
+            }
+            return
+        }
         val destination = when (intent.action) {
             ACTION_TRANSLATE -> Screen.Translator
             ACTION_MEDIA_CREATION -> {

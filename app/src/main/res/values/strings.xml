@@ -1811,4 +1811,17 @@
   <string name="setting_developer_options">Developer options</string>
   <string name="setting_telemetry_console">Statistics</string>
   <string name="setting_telemetry_desc">Sends a random install ID, app version, Android version and the active day. Never chats, memories, files, API keys, hardware IDs or location, and the IP is not stored. On by default — you can turn it off anytime here in About.</string>
+  <string name="update_channel_app_updates">App updates</string>
+  <string name="update_channel_app_updates_desc">One notification when a new version is found; tap to open the About page</string>
+  <string name="update_channel_download">App update downloads</string>
+  <string name="update_channel_download_desc">Shows download progress; tap Install when done</string>
+  <string name="update_notification_title">New version %1$s</string>
+  <string name="update_notification_text">Tap to view the changelog and download</string>
+  <string name="update_notification_mute">Mute this version</string>
+  <string name="update_notification_pause">Pause download</string>
+  <string name="update_notification_install">Install now</string>
+  <string name="update_notification_ready_title">Update ready — tap to install</string>
+  <string name="update_notification_ready_text">Verified package; tap to open the system installer</string>
+  <string name="update_notification_paused_title">Update download paused</string>
+  <string name="update_notification_paused_text">Resume anytime; downloaded parts are kept</string>
 </resources>
