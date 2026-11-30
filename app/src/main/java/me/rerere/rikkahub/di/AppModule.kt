@@ -51,6 +51,7 @@ val appModule = module {
             client = get(),
             appScope = get(),
             context = androidContext(),
+            settingsStore = get(),
         )
     }
 

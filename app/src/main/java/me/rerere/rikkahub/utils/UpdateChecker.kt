@@ -26,6 +26,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import me.rerere.common.util.formatExceptionForLog
 import me.rerere.common.util.runCatchingCancellable
+import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.AppScope
 import me.rerere.rikkahub.BuildConfig
 import me.rerere.rikkahub.R
@@ -137,6 +138,7 @@ class UpdateChecker(
     private val client: OkHttpClient,
     private val appScope: AppScope,
     private val context: Context,
+    private val settingsStore: SettingsStore,
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -294,8 +296,14 @@ class UpdateChecker(
                     featured = latestStable.featured,
                 )
                 state.value = UiState.Success(info)
-                // 检查结果只落在聊天页卡片上，不进聊天就看不到；这里补一条系统通知
-                runCatching { notifyUpdateAvailable(info) }
+                // 「通知 → 显示更新」里可以暂停 7/14/21 天提醒；暂停期间仍然检查、卡片仍可看，
+                // 但不许再发系统通知，否则暂停形同虚设。
+                val paused = settingsStore.settingsFlow.value.displaySetting
+                    .updateCheckDisabledUntilEpochMillis > now
+                if (!paused) {
+                    // 检查结果只落在聊天页卡片上，不进聊天就看不到；这里补一条系统通知
+                    runCatching { notifyUpdateAvailable(info) }
+                }
                 UpdateCheckResult.Available(info)
             } else {
                 // 自动检查只认正式版；手动点“检查更新”时把预览版也如实报出来。

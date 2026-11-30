@@ -14,8 +14,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -216,9 +218,28 @@ class ChatVM(
     // Update checker
     val updateState = settingsStore.settingsFlow
         .map { settings ->
-            !BuildConfig.IS_PLAY_STORE &&
-                !settings.init &&
-                settings.displaySetting.updateCheckDisabledUntilEpochMillis <= System.currentTimeMillis()
+            Triple(
+                !BuildConfig.IS_PLAY_STORE && !settings.init,
+                settings.displaySetting.updateCheckDisabledUntilEpochMillis,
+                settings.init,
+            )
+        }
+        .distinctUntilChanged()
+        // 暂停到期时主动翻回可用：之前只在设置变化时算一次，到点不会自动恢复，
+        // 要等重启或改设置才重新出现，和弹窗里「到期自动恢复」的承诺不符。
+        .flatMapLatest { (available, until, _) ->
+            flow {
+                if (!available) {
+                    emit(false)
+                } else {
+                    val remaining = until - System.currentTimeMillis()
+                    if (remaining > 0) {
+                        emit(false)
+                        delay(remaining)
+                    }
+                    emit(true)
+                }
+            }
         }
         .distinctUntilChanged()
         .flatMapLatest { enabled ->
