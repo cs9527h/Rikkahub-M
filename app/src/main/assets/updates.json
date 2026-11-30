@@ -1,7 +1,18 @@
 {
   "format": 1,
-  "updatedAt": "2026-11-30T15:00:00Z",
+  "updatedAt": "2026-11-30T17:00:00Z",
   "releases": [
+    {
+      "version": "1.2.8",
+      "tag": "v1.2.8",
+      "title": "Rikkahub-M 1.2.8",
+      "summary": "打开就检查更新并弹通知；修复新增搜索服务闪退。",
+      "body": "## 新增\n\n- 发现新版本时发一条系统通知，点按直接打开应用，不必再进聊天页才能看到\n- 安全模式新增「上传崩溃日志」，崩溃栈可直接上报，不必手动复制\n\n## 优化\n\n- 冷启动后立即检查更新，不再等 6 小时节流；10 分钟内重复启动不会重复请求\n\n## 修复\n\n- 修复「添加搜索服务」弹窗里选择服务类型时闪退（列表 key 用了 KClass，无法保存到 Bundle）\n\n## 其他\n\n- 版本 1.2.8 / versionCode 75，包名 com.rikkahub.mate 与签名不变，可直接覆盖升级\n- 国内备用更新源已更新到本版",
+      "publishedAt": "2026-11-30T17:00:00Z",
+      "prerelease": false,
+      "source": "bundled",
+      "featured": true
+    },
     {
       "version": "1.2.7",
       "tag": "v1.2.7",
@@ -11,7 +22,7 @@
       "publishedAt": "2026-11-30T15:00:00Z",
       "prerelease": false,
       "source": "bundled",
-      "featured": true
+      "featured": false
     },
     {
       "version": "1.2.6",

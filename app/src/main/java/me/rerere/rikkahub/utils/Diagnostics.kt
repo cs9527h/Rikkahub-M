@@ -127,8 +127,26 @@ object Diagnostics {
         return "$head · 已积累 $samples 次首帧采样"
     }
 
-    private fun send(context: Context, appVersion: String, versionCode: Int, sdk: Int): String {
-        val payload = buildPayload(context, appVersion, versionCode, sdk).toString()
+    /** 安全模式里手动上传崩溃栈：和诊断日志同一条通道，payload 多一个 crash 字段。 */
+    suspend fun uploadCrash(
+        context: Context,
+        stackTrace: String,
+        appVersion: String,
+        versionCode: Int,
+        sdk: Int,
+    ): String = withContext(Dispatchers.IO) {
+        runCatching {
+            val payload = buildPayload(context.applicationContext, appVersion, versionCode, sdk)
+                .put("crash", stackTrace.take(15_000))
+            sendPayload(context.applicationContext, payload)
+        }.getOrElse { "上传失败：${it.message ?: "网络不可用"}" }
+    }
+
+    private fun send(context: Context, appVersion: String, versionCode: Int, sdk: Int): String =
+        sendPayload(context, buildPayload(context, appVersion, versionCode, sdk))
+
+    private fun sendPayload(context: Context, payloadJson: JSONObject): String {
+        val payload = payloadJson.toString()
         val client = OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)

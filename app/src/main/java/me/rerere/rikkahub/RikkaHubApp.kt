@@ -49,6 +49,7 @@ import me.rerere.rikkahub.ui.hooks.warmUpRikahubPreferences
 import me.rerere.rikkahub.utils.CrashHandler
 import me.rerere.rikkahub.utils.DatabaseUtil
 import me.rerere.rikkahub.utils.Diagnostics
+import me.rerere.rikkahub.utils.UpdateChecker
 import me.rerere.telemetry.Telemetry
 import me.rerere.rikkahub.utils.JsonInstant
 import me.rerere.workspace.WorkspaceManager
@@ -348,6 +349,16 @@ class RikkaHubApp : Application() {
             .setShowBadge(false)
             .build()
         notificationManager.createNotificationChannel(memoryDreamChannel)
+
+        val appUpdatesChannel = NotificationChannelCompat
+            .Builder(
+                UpdateChecker.UPDATE_NOTIFICATION_CHANNEL_ID,
+                NotificationManagerCompat.IMPORTANCE_DEFAULT
+            )
+            .setName("应用更新提醒")
+            .setDescription("发现新版本时发一条通知，点按打开应用")
+            .build()
+        notificationManager.createNotificationChannel(appUpdatesChannel)
     }
 
     override fun onTerminate() {

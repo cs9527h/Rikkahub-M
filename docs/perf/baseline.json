@@ -1,5 +1,5 @@
 {
-  "version": "1.2.7",
+  "version": "1.2.8",
   "measured": "partial",
   "physicalDeviceStatus": "single_sample",
   "source": "1.2.6 诊断日志首条真机样本（用户手动上传），仅 1 次首帧采样与 1 次内存快照，不足以作为 P50/P95 基线，只记录为起点",

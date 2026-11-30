@@ -71,7 +71,9 @@ import me.rerere.rikkahub.ui.pages.backup.components.BackupDialog
 import me.rerere.rikkahub.ui.hooks.writeStringPreference
 import me.rerere.rikkahub.ui.theme.RikkahubTheme
 import me.rerere.rikkahub.RouteActivity
+import me.rerere.rikkahub.BuildConfig
 import me.rerere.rikkahub.utils.CrashHandler
+import me.rerere.rikkahub.utils.Diagnostics
 import org.koin.android.ext.android.inject
 import java.io.File
 import java.time.LocalDateTime
@@ -107,6 +109,7 @@ class SafeModeActivity : ComponentActivity() {
                 var importing by remember { mutableStateOf(false) }
                 var showImportConfirm by remember { mutableStateOf(false) }
                 var restoreStaged by remember { mutableStateOf(false) }
+                var uploadingCrash by remember { mutableStateOf(false) }
                 val busy = exporting || importing
                 val scope = rememberCoroutineScope()
                 val context = LocalContext.current
@@ -304,13 +307,36 @@ class SafeModeActivity : ComponentActivity() {
                                     text = stringResource(R.string.safe_mode_crash_report),
                                     style = MaterialTheme.typography.titleSmall,
                                 )
-                                OutlinedButton(
-                                    onClick = {
-                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                        cm.setPrimaryClip(ClipData.newPlainText("crash", stackTrace))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                            cm.setPrimaryClip(ClipData.newPlainText("crash", stackTrace))
+                                        }
+                                    ) {
+                                        Text(stringResource(R.string.safe_mode_copy))
                                     }
-                                ) {
-                                    Text(stringResource(R.string.safe_mode_copy))
+                                    OutlinedButton(
+                                        onClick = {
+                                            if (!uploadingCrash) {
+                                                uploadingCrash = true
+                                                scope.launch {
+                                                    val result = Diagnostics.uploadCrash(
+                                                        context,
+                                                        stackTrace,
+                                                        BuildConfig.VERSION_NAME,
+                                                        BuildConfig.VERSION_CODE.toIntOrNull() ?: 0,
+                                                        android.os.Build.VERSION.SDK_INT,
+                                                    )
+                                                    uploadingCrash = false
+                                                    Toast.makeText(context, result, Toast.LENGTH_LONG).show()
+                                                }
+                                            }
+                                        },
+                                        enabled = !uploadingCrash,
+                                    ) {
+                                        Text(if (uploadingCrash) "上传中…" else "上传崩溃日志")
+                                    }
                                 }
                             }
                             Card(
