@@ -115,6 +115,7 @@ import me.rerere.rikkahub.ui.pages.mediacreation.MediaCreationSessionsPage
 import me.rerere.rikkahub.ui.pages.search.SearchPage
 import me.rerere.rikkahub.ui.pages.setting.SettingAboutPage
 import me.rerere.rikkahub.ui.pages.setting.SettingDeveloperPage
+import me.rerere.rikkahub.ui.pages.setting.SettingTelemetryStatsPage
 import me.rerere.rikkahub.ui.pages.setting.SettingPreferencesPage
 import me.rerere.rikkahub.ui.pages.setting.SettingPreferencesThemePage
 import me.rerere.rikkahub.ui.pages.setting.SettingPreferencesNotificationPage
@@ -530,6 +531,10 @@ class RouteActivity : ComponentActivity() {
                                 SettingDeveloperPage()
                             }
 
+                            entry<Screen.SettingTelemetryStats> {
+                                SettingTelemetryStatsPage()
+                            }
+
                             entry<Screen.MateChangelog> {
                                 MateChangelogPage()
                             }
@@ -803,6 +808,9 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object SettingDeveloper : Screen
+
+    @Serializable
+    data object SettingTelemetryStats : Screen
 
     @Serializable
     data object SettingSearch : Screen

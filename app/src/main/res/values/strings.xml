@@ -1809,6 +1809,6 @@
   <string name="setting_page_preferences_notification_battery_optimization_off">Not allowed. The system may stop background generation to save battery</string>
   <string name="setting_telemetry_title">Anonymous usage statistics</string>
   <string name="setting_developer_options">Developer options</string>
-  <string name="setting_telemetry_console">Statistics dashboard</string>
+  <string name="setting_telemetry_console">Statistics</string>
   <string name="setting_telemetry_desc">Sends a random install ID, app version, Android version and the active day. Never chats, memories, files, API keys, hardware IDs or location, and the IP is not stored. On by default — you can turn it off anytime here in About.</string>
 </resources>
