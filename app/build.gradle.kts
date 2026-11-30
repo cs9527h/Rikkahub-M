@@ -12,6 +12,7 @@ plugins {
     alias(libs.plugins.baselineprofile)
 }
 
+// trigger 1.2.5 rebuild
 android {
     namespace = "me.rerere.rikkahub"
     compileSdk {
