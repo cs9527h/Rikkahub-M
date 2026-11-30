@@ -9,15 +9,15 @@
 [下载安装](https://github.com/cs9527h/Rikkahub-M/releases) · [更新日志](CHANGELOG_MATE.md) · [使用指南](docs/MATE_USER_GUIDE.md) · [问题反馈](https://github.com/cs9527h/Rikkahub-M/issues)
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v1.2.9**（2026-11-30，commit `8683682a`）
+> **最新正式版：v1.2.10**（2026-11-30，commit `64ea4108`）
 >
-> 安装包：[Rikkahub-M-1.2.9.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.9/Rikkahub-M-1.2.9.apk) · 17.9 MB · universal（arm64-v8a + x86_64）
+> 安装包：[Rikkahub-M-1.2.10.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.10/Rikkahub-M-1.2.10.apk) · 17.9 MB · universal（arm64-v8a + x86_64）
 >
-> SHA-256：`c41cf7e2f774801ac2f322f05fda264899abcc6a6d6f6f6478fdb35a18608989`
+> SHA-256：`304e27d692abde618007904d61658088021f5ba47b708f36dbeb23b99feb5aa4`
 >
-> 本版摘要：通知里的「暂停下载」和「暂停提醒」都能真正生效了。
+> 本版摘要：下载完直接点通知就能装，不用再回「关于」页。
 >
-> 完整说明见 [v1.2.9 更新日志](docs/releases/1.2.9.md)。
+> 完整说明见 [v1.2.10 更新日志](docs/releases/1.2.10.md)。
 <!-- RELEASE-BLOCK:END -->
 
 ## 快速开始
