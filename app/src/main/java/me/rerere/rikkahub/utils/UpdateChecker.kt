@@ -185,11 +185,6 @@ class UpdateChecker(
 
     private val cacheFile = File(context.filesDir, "update-cache.json")
 
-    companion object {
-        const val UPDATE_NOTIFICATION_CHANNEL_ID = "app_updates"
-        private const val UPDATE_NOTIFICATION_ID = 0x0A52
-    }
-
     init {
         // 构造发生在 Koin 注入处（可能就是主线程）：清理残留安装包、统计半截文件大小都是文件 IO，
         // 统一丢到 IO 线程执行，主线程只保留构造本身；检查更新复用同一条后台任务。
@@ -763,7 +758,9 @@ class UpdateChecker(
             ?: ""
     }
 
-    private companion object {
+    companion object {
+        const val UPDATE_NOTIFICATION_CHANNEL_ID = "app_updates"
+        const val UPDATE_NOTIFICATION_ID = 0x0A52
         const val TAG = "UpdateChecker"
         const val KEY_LAST_CHECK = "last_check"
         const val KEY_NOTIFIED_VERSION = "notified_version"
