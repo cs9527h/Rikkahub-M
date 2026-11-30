@@ -14,9 +14,14 @@ import org.koin.core.component.inject
  * 同一个 UpdateChecker 单例（进程还活着时），取消与续传逻辑完全复用主流程。
  */
 class UpdateNotificationReceiver : BroadcastReceiver(), KoinComponent {
-    private val checker: UpdateChecker by inject()
+    // 进程可能只是被广播拉起：Koin 尚未启动时取不到实例，按无操作处理，
+    // 不能让一次通知点击变成崩溃。
+    private val checkerDelegate: Lazy<UpdateChecker> = inject()
+    private val checker: UpdateChecker?
+        get() = runCatching { checkerDelegate.value }.getOrNull()
 
     override fun onReceive(context: Context, intent: Intent) {
+        val checker = checker ?: return
         when (intent.action) {
             ACTION_CANCEL_DOWNLOAD -> {
                 checker.cancelDownload()
