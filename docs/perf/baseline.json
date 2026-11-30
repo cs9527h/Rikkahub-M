@@ -1,13 +1,18 @@
 {
-  "version": "1.2.6",
-  "measured": false,
-  "physicalDeviceStatus": "skipped_by_user",
-  "source": "本版仍无真机测量：用户未提供设备执行性能验收；未采集，不宣称帧率或耗电改善幅度",
-  "device": "",
-  "buildType": "benchmarkRelease",
+  "version": "1.2.7",
+  "measured": "partial",
+  "physicalDeviceStatus": "single_sample",
+  "source": "1.2.6 诊断日志首条真机样本（用户手动上传），仅 1 次首帧采样与 1 次内存快照，不足以作为 P50/P95 基线，只记录为起点",
+  "device": "Xiaomi 24129PN74C · Android API 37 · arm64-v8a · 8 核 · 120Hz · RAM 15113MB",
+  "buildType": "release",
   "thresholdPercent": 10,
-  "metrics": {},
-  "note": "本版未采集真机指标；待同设备记录文件缩略图滚动、图片缩放、PDF翻页、助手筛选、记忆页助手切换及长会话的帧时/内存。下方为历史模拟器记录，不是本版本测量值。",
+  "metrics": {
+    "startupFirstFrameMs": 167,
+    "heapUsedMb": 24,
+    "nativeHeapMb": 28,
+    "ramAvailMb": 5453
+  },
+  "note": "后续同机型样本累计到 >=10 次后再计算 P50/P95；当前数值只用于对比是否出现数量级回退。",
   "ciEmulator": {
     "device": "Android SDK built for x86_64 (emu64x, API 35, 2 cores)",
     "buildType": "benchmarkRelease",
