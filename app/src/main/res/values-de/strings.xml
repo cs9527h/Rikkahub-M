@@ -1812,4 +1812,17 @@
   <string name="setting_developer_options">Entwickleroptionen</string>
   <string name="setting_telemetry_console">Statistik</string>
   <string name="setting_telemetry_desc">Sendet eine zufällige Installations-ID, App-Version, Android-Version und den aktiven Tag. Keine Chats, Erinnerungen, Dateien, API-Schlüssel, Hardware-IDs oder Standort, und die IP wird nicht gespeichert. Standardmäßig an; jederzeit hier abschaltbar.</string>
+  <string name="update_channel_app_updates">App-Updates</string>
+  <string name="update_channel_app_updates_desc">Eine Benachrichtigung bei einer neuen Version; tippen öffnet „Über“</string>
+  <string name="update_channel_download">App-Update-Downloads</string>
+  <string name="update_channel_download_desc">Zeigt den Download-Fortschritt; nach Abschluss auf „Installieren“ tippen</string>
+  <string name="update_notification_title">Neue Version %1$s</string>
+  <string name="update_notification_text">Tippen, um Änderungen anzusehen und herunterzuladen</string>
+  <string name="update_notification_mute">Diese Version stummschalten</string>
+  <string name="update_notification_pause">Download pausieren</string>
+  <string name="update_notification_install">Jetzt installieren</string>
+  <string name="update_notification_ready_title">Update bereit – zum Installieren tippen</string>
+  <string name="update_notification_ready_text">Paket geprüft; tippen öffnet den System-Installer</string>
+  <string name="update_notification_paused_title">Update-Download pausiert</string>
+  <string name="update_notification_paused_text">Jederzeit fortsetzbar; geladene Teile bleiben erhalten</string>
 </resources>

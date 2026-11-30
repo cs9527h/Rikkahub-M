@@ -1812,4 +1812,17 @@
   <string name="setting_developer_options">開発者向けオプション</string>
   <string name="setting_telemetry_console">統計データ</string>
   <string name="setting_telemetry_desc">ランダムなインストールID、アプリのバージョン、Androidのバージョン、利用日のみを送信します。チャット、メモリ、ファイル、APIキー、端末識別子、位置情報は収集せず、IPも保存しません。既定でオン、ここからいつでもオフにできます。</string>
+  <string name="update_channel_app_updates">アプリの更新</string>
+  <string name="update_channel_app_updates_desc">新しいバージョンが見つかったときに通知します。タップで「アプリについて」を開きます</string>
+  <string name="update_channel_download">アプリ更新のダウンロード</string>
+  <string name="update_channel_download_desc">ダウンロードの進行状況を表示します。完了後に「インストール」をタップ</string>
+  <string name="update_notification_title">新しいバージョン %1$s</string>
+  <string name="update_notification_text">タップして更新内容を確認し、ダウンロードします</string>
+  <string name="update_notification_mute">このバージョンの通知を停止</string>
+  <string name="update_notification_pause">ダウンロードを一時停止</string>
+  <string name="update_notification_install">今すぐインストール</string>
+  <string name="update_notification_ready_title">更新の準備完了 — タップしてインストール</string>
+  <string name="update_notification_ready_text">検証済みのパッケージです。タップでシステムのインストーラーを開きます</string>
+  <string name="update_notification_paused_title">更新のダウンロードを一時停止しました</string>
+  <string name="update_notification_paused_text">いつでも再開できます。ダウンロード済みの部分は保持されます</string>
 </resources>

@@ -89,7 +89,7 @@ class UpdateDownloadService : Service(), KoinComponent {
     private fun render(state: UpdateDownloadState) {
         if (!foregroundStarted) return
         when (state) {
-            is UpdateDownloadState.Idle -> finish("更新下载已暂停", "需要时可继续下载，已下载的部分会尽量续传", ongoing = false)
+            is UpdateDownloadState.Idle -> finish(getString(R.string.update_notification_paused_title), getString(R.string.update_notification_paused_text), ongoing = false)
             is UpdateDownloadState.Failed -> finish("更新下载失败", state.message, ongoing = false)
             is UpdateDownloadState.Ready -> finishReady()
             else -> post(buildNotification(state))
@@ -131,18 +131,18 @@ class UpdateDownloadService : Service(), KoinComponent {
         post(
             NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_rikkahub)
-                .setContentTitle("更新包已就绪，点此安装")
-                .setContentText("已通过 SHA-256、包名、版本号与签名校验")
+                .setContentTitle(getString(R.string.update_notification_ready_title))
+                .setContentText(getString(R.string.update_notification_ready_text))
                 .setStyle(
                     NotificationCompat.BigTextStyle()
-                        .bigText("已通过 SHA-256、包名、版本号与签名校验，点按直接安装，不需要再回「关于」页。")
+                        .bigText(getString(R.string.update_notification_ready_text))
                 )
                 // 不自动收起：没给安装权限时用户去授权再回来，这条通知还能再点一次
                 .setAutoCancel(false)
                 .setOngoing(false)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setContentIntent(installIntent)
-                .addAction(0, "立即安装", installIntent)
+                .addAction(0, getString(R.string.update_notification_install), installIntent)
                 .build()
         )
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
@@ -188,7 +188,7 @@ class UpdateDownloadService : Service(), KoinComponent {
         // 用户点了「暂停下载」却没反应。广播同样作用于 UpdateChecker 单例，并保留断点续传。
         builder.addAction(
             0,
-            "暂停下载",
+            getString(R.string.update_notification_pause),
             PendingIntent.getBroadcast(
                 this,
                 ACTION_CANCEL_REQUEST,
@@ -204,7 +204,7 @@ class UpdateDownloadService : Service(), KoinComponent {
         is UpdateDownloadState.Preparing -> "正在准备更新包"
         is UpdateDownloadState.Running -> "正在下载 Rikkahub-M ${state.version}"
         is UpdateDownloadState.Verifying -> "正在校验更新包"
-        is UpdateDownloadState.Ready -> "更新包已就绪"
+        is UpdateDownloadState.Ready -> getString(R.string.update_notification_ready_title)
         is UpdateDownloadState.Failed -> "更新下载失败"
         UpdateDownloadState.Idle -> "更新下载"
     }
@@ -230,12 +230,12 @@ class UpdateDownloadService : Service(), KoinComponent {
         val manager = NotificationManagerCompat.from(this)
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "应用更新下载",
+            getString(R.string.update_channel_download),
             // 用 DEFAULT 而不是 LOW：下载完成的通知要能弹出来并直接点安装，LOW 只会在通知栏底部静默排队。
             // 进度通知自己设了 silent + onlyAlertOnce，下载途中不会反复响。
             NotificationManager.IMPORTANCE_DEFAULT,
         ).apply {
-            description = "显示更新包下载进度，完成后可直接点通知安装"
+            description = getString(R.string.update_channel_download_desc)
             setShowBadge(false)
         }
         manager.createNotificationChannel(channel)
@@ -310,8 +310,8 @@ class UpdateDownloadService : Service(), KoinComponent {
                 }
                 val notification = NotificationCompat.Builder(context, CHANNEL_ID)
                     .setSmallIcon(R.drawable.ic_stat_rikkahub)
-                    .setContentTitle("更新下载已暂停")
-                    .setContentText("需要时可继续下载，已下载的部分会尽量续传")
+                    .setContentTitle(context.getString(R.string.update_notification_paused_title))
+                    .setContentText(context.getString(R.string.update_notification_paused_text))
                     .setAutoCancel(true)
                     .setCategory(NotificationCompat.CATEGORY_STATUS)
                     .setContentIntent(launchIntent(context))
