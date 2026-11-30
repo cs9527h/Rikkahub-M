@@ -50,6 +50,8 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import coil3.ImageLoader
+import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
 import coil3.compose.setSingletonImageLoaderFactory
 import coil3.gif.AnimatedImageDecoder
 import coil3.gif.GifDecoder
@@ -57,6 +59,7 @@ import coil3.network.cachecontrol.CacheControlCacheStrategy
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import coil3.svg.SvgDecoder
+import okio.Path.Companion.toPath
 import me.rerere.ui.toast.Toaster
 import me.rerere.ui.toast.rememberToasterState
 import kotlinx.coroutines.launch
@@ -202,6 +205,20 @@ class RouteActivity : ComponentActivity() {
                 setSingletonImageLoaderFactory { context ->
                     ImageLoader.Builder(context)
                         .crossfade(true)
+                        // 内存缓存占应用可用堆的 15%（Coil 默认更高）；聊天里图片多，
+                        // 明确上限比交给默认值更可控，避免大图把堆顶满。
+                        .memoryCache {
+                            MemoryCache.Builder()
+                                .maxSizePercent(context, 0.15)
+                                .build()
+                        }
+                        // 磁盘缓存固定 256MB 上限，位置放在 cache 目录，系统可随时回收
+                        .diskCache {
+                            DiskCache.Builder()
+                                .directory(context.cacheDir.resolve("image_cache").absolutePath.toPath())
+                                .maxSizeBytes(256L * 1024 * 1024)
+                                .build()
+                        }
                         .components {
                             add(
                                 OkHttpNetworkFetcherFactory(
