@@ -89,7 +89,7 @@ class UpdateDownloadService : Service(), KoinComponent {
     private fun render(state: UpdateDownloadState) {
         if (!foregroundStarted) return
         when (state) {
-            is UpdateDownloadState.Idle -> finish("更新下载已取消", "需要时可以重新下载，已下载的部分会尽量续传", ongoing = false)
+            is UpdateDownloadState.Idle -> finish("更新下载已暂停", "需要时可继续下载，已下载的部分会尽量续传", ongoing = false)
             is UpdateDownloadState.Failed -> finish("更新下载失败", state.message, ongoing = false)
             is UpdateDownloadState.Ready -> finish(
                 "更新包已校验完成",
@@ -153,13 +153,16 @@ class UpdateDownloadService : Service(), KoinComponent {
             else -> builder.setProgress(0, 0, true)
         }
 
+        // 走广播而不是 startService：应用在后台时 startService 可能被系统拦掉，
+        // 用户点了「暂停下载」却没反应。广播同样作用于 UpdateChecker 单例，并保留断点续传。
         builder.addAction(
             0,
-            "取消下载",
-            PendingIntent.getService(
+            "暂停下载",
+            PendingIntent.getBroadcast(
                 this,
                 ACTION_CANCEL_REQUEST,
-                Intent(this, UpdateDownloadService::class.java).setAction(ACTION_CANCEL),
+                Intent(this, UpdateNotificationReceiver::class.java)
+                    .setAction(UpdateNotificationReceiver.ACTION_CANCEL_DOWNLOAD),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             ),
         )
@@ -253,10 +256,10 @@ class UpdateDownloadService : Service(), KoinComponent {
         }
 
         /**
-         * 取消下载的收尾：先把「已取消」发出去，再停服务。
+         * 暂停下载的收尾：先把「已暂停」发出去，再停服务。
          *
          * [stop] 是异步销毁，服务里的 Idle 渲染经常来不及跑，进度通知就会永久停在
-         * 「正在下载 xx%（取消下载）」上，点了也没反应。
+         * 「正在下载 xx%」上，看起来像点了没反应。
          */
         @SuppressLint("MissingPermission") // 下面已显式检查通知开关与 POST_NOTIFICATIONS
         fun finishCancelled(context: Context) {
@@ -270,8 +273,8 @@ class UpdateDownloadService : Service(), KoinComponent {
                 }
                 val notification = NotificationCompat.Builder(context, CHANNEL_ID)
                     .setSmallIcon(R.drawable.ic_stat_rikkahub)
-                    .setContentTitle("更新下载已取消")
-                    .setContentText("需要时可以重新下载，已下载的部分会尽量续传")
+                    .setContentTitle("更新下载已暂停")
+                    .setContentText("需要时可继续下载，已下载的部分会尽量续传")
                     .setAutoCancel(true)
                     .setCategory(NotificationCompat.CATEGORY_STATUS)
                     .setContentIntent(launchIntent(context))

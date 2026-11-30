@@ -222,6 +222,18 @@ class UpdateChecker(
             .setContentText(info.summary.ifBlank { "点按查看更新内容并下载" })
             .setStyle(NotificationCompat.BigTextStyle().bigText(info.changelog.ifBlank { info.summary }))
             .setContentIntent(pending)
+            .addAction(
+                0,
+                "暂停此版本提醒",
+                PendingIntent.getBroadcast(
+                    context,
+                    2,
+                    Intent(context, UpdateNotificationReceiver::class.java)
+                        .setAction(UpdateNotificationReceiver.ACTION_MUTE_VERSION)
+                        .putExtra(UpdateNotificationReceiver.EXTRA_VERSION, info.version),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
@@ -761,6 +773,13 @@ class UpdateChecker(
     companion object {
         const val UPDATE_NOTIFICATION_CHANNEL_ID = "app_updates"
         const val UPDATE_NOTIFICATION_ID = 0x0A52
+
+        /** 暂停某版本提醒或用户主动忽略时，把已经挂出的通知一并撤掉。 */
+        fun dismissUpdateNotification(context: Context) {
+            runCatching {
+                NotificationManagerCompat.from(context).cancel(UPDATE_NOTIFICATION_ID)
+            }
+        }
         const val TAG = "UpdateChecker"
         const val KEY_LAST_CHECK = "last_check"
         const val KEY_NOTIFIED_VERSION = "notified_version"
