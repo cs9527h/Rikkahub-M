@@ -9,15 +9,15 @@
 [下载安装](https://github.com/cs9527h/Rikkahub-M/releases) · [更新日志](CHANGELOG_MATE.md) · [使用指南](docs/MATE_USER_GUIDE.md) · [问题反馈](https://github.com/cs9527h/Rikkahub-M/issues)
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v1.2.4**（2026-11-30，commit `master`）
+> **最新正式版：v1.2.5**（2026-11-30，commit `master`）
 >
-> 安装包：[Rikkahub-M-1.2.4.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.4/Rikkahub-M-1.2.4.apk) · 17.8 MB · universal（arm64-v8a + x86_64）
+> 安装包：[Rikkahub-M-1.2.5.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.5/Rikkahub-M-1.2.5.apk) · 17.8 MB · universal（arm64-v8a + x86_64）
 >
-> SHA-256：`3e52f6743924a29c223945c8f827dbf1d1cbc15a49b47c6d6c3f5884f7c388d8`
+> SHA-256：`0b76c5ce89a3fe52890107699ac549291eb1c741b80e373d275c48a0ccdfa944`
 >
-> 本版摘要：冷启动即检查更新，新版本提示更快出现。
+> 本版摘要：统计数据独立成二级页，看板信息更细。
 >
-> 完整说明见 [v1.2.4 更新日志](docs/releases/1.2.4.md)。
+> 完整说明见 [v1.2.5 更新日志](docs/releases/1.2.5.md)。
 <!-- RELEASE-BLOCK:END -->
 
 ## 快速开始
