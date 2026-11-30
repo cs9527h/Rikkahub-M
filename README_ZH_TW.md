@@ -9,15 +9,15 @@
 [下載安裝](https://github.com/cs9527h/Rikkahub-M/releases) · [更新日誌](CHANGELOG_MATE.md) · [使用指南](docs/MATE_USER_GUIDE.md) · [回報問題](https://github.com/cs9527h/Rikkahub-M/issues)
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v1.2.5**（2026-11-30，commit `master`）
+> **最新正式版：v1.2.7**（2026-11-30，commit `master`）
 >
-> 安裝包：[Rikkahub-M-1.2.5.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.5/Rikkahub-M-1.2.5.apk) · 17.8 MB · universal（arm64-v8a + x86_64）
+> 安裝包：[Rikkahub-M-1.2.7.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.7/Rikkahub-M-1.2.7.apk) · 17.8 MB · universal（arm64-v8a + x86_64）
 >
-> SHA-256：`0b76c5ce89a3fe52890107699ac549291eb1c741b80e373d275c48a0ccdfa944`
+> SHA-256：`fbe0df87100515174818a03503c0fdb76de5af8f8001486b3df17230776b7f4c`
 >
-> 本版摘要：统计数据独立成二级页，看板信息更细。
+> 本版摘要：图片缓存加上限，内存更可控；记录首条真机基线。
 >
-> 完整說明見 [v1.2.5 更新日誌](docs/releases/1.2.5.md)。
+> 完整說明見 [v1.2.7 更新日誌](docs/releases/1.2.7.md)。
 <!-- RELEASE-BLOCK:END -->
 
 ## 快速開始
