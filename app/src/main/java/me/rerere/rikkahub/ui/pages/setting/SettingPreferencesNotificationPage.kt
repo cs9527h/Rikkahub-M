@@ -49,6 +49,7 @@ import me.rerere.rikkahub.ui.components.ui.permission.PermissionNotification
 import me.rerere.rikkahub.ui.components.ui.permission.rememberPermissionState
 import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.utils.UpdateChecker
 import me.rerere.rikkahub.utils.plus
 import me.rerere.rikkahub.utils.toLocalDateTime
 import org.koin.androidx.compose.koinViewModel
@@ -258,6 +259,8 @@ fun SettingPreferencesNotificationPage(vm: SettingVM = koinViewModel()) {
                                     System.currentTimeMillis() + selectedUpdatePauseDays * MILLIS_PER_DAY,
                             )
                         )
+                        // 已经挂在通知栏里的更新提醒也要撤掉，否则「暂停」看起来没生效
+                        UpdateChecker.dismissUpdateNotification(context)
                         showUpdatePauseDialog = false
                     }
                 ) {
