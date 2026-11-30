@@ -32,6 +32,9 @@ object Telemetry {
         }
     }
 
+    /** 诊断日志上报复用同一个假名 install_id，便于和聚合数据对齐；不含任何账号信息。 */
+    fun installId(context: Context): String = store(context).ensureIdentity().first
+
     /** 冷启动调用一次，立即返回。 */
     fun initialize(context: Context, appVersion: String, sdkMajor: Int) {
         val applicationContext = context.applicationContext

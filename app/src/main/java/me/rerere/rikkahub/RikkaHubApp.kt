@@ -48,6 +48,7 @@ import me.rerere.rikkahub.service.WebServerService
 import me.rerere.rikkahub.ui.hooks.warmUpRikahubPreferences
 import me.rerere.rikkahub.utils.CrashHandler
 import me.rerere.rikkahub.utils.DatabaseUtil
+import me.rerere.rikkahub.utils.Diagnostics
 import me.rerere.telemetry.Telemetry
 import me.rerere.rikkahub.utils.JsonInstant
 import me.rerere.workspace.WorkspaceManager
@@ -98,6 +99,10 @@ class RikkaHubApp : Application() {
         }
         this.createNotificationChannel()
 
+        // 诊断日志：进程起点在这里记，首帧绘制后由 RouteActivity 补一笔耗时；默认开启。
+        Diagnostics.attach(this)
+        Diagnostics.markProcessAttach()
+
         // Retired Mate databases and prior local backups are user data, not dead code.
         // Do not open them for chat, but never delete them implicitly during an upgrade.
 
@@ -127,6 +132,19 @@ class RikkaHubApp : Application() {
         get<AppScope>().launch(Dispatchers.IO) {
             delay(STARTUP_MAINTENANCE_DELAY_MS)
             runCatching { get<me.rerere.rikkahub.utils.UpdateChecker>() }
+        }
+
+        // 诊断日志：同样等首帧之后再上传，一天最多一次；关闭开关后一个请求都不发
+        get<AppScope>().launch(Dispatchers.IO) {
+            delay(STARTUP_MAINTENANCE_DELAY_MS)
+            runCatching {
+                Diagnostics.uploadIfDue(
+                    this@RikkaHubApp,
+                    BuildConfig.VERSION_NAME,
+                    BuildConfig.VERSION_CODE.toIntOrNull() ?: 0,
+                    Build.VERSION.SDK_INT,
+                )
+            }
         }
 
         // 预热 SharedPreferences，避免首屏读偏好时在主线程做第一次磁盘读
