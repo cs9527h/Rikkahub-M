@@ -1,7 +1,18 @@
 {
   "format": 1,
-  "updatedAt": "2026-11-30T05:00:00Z",
+  "updatedAt": "2026-11-30T09:00:00Z",
   "releases": [
+    {
+      "version": "1.2.4",
+      "tag": "v1.2.4",
+      "title": "Rikkahub-M 1.2.4",
+      "summary": "冷启动即检查更新，新版本提示更快出现。",
+      "body": "## 优化\n\n- 冷启动后在首帧之后主动检查一次更新，不再等进入聊天页才发起\n- 自动检查的节流窗口从 12 小时收窄到 6 小时，发版后最迟半天内可见提示\n\n## 其他\n\n- 版本 1.2.4 / versionCode 71，包名 com.rikkahub.mate 与签名不变，可直接覆盖升级\n- 国内备用更新源已更新到本版",
+      "publishedAt": "2026-11-30T09:00:00Z",
+      "prerelease": false,
+      "source": "bundled",
+      "featured": true
+    },
     {
       "version": "1.2.3",
       "tag": "v1.2.3",
@@ -11,7 +22,7 @@
       "publishedAt": "2026-11-30T05:00:00Z",
       "prerelease": false,
       "source": "bundled",
-      "featured": true
+      "featured": false
     },
     {
       "version": "1.2.2",
