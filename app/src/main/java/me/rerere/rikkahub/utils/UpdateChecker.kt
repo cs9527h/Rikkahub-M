@@ -1,8 +1,17 @@
 package me.rerere.rikkahub.utils
 
+import android.Manifest
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -19,6 +28,8 @@ import me.rerere.common.util.formatExceptionForLog
 import me.rerere.common.util.runCatchingCancellable
 import me.rerere.rikkahub.AppScope
 import me.rerere.rikkahub.BuildConfig
+import me.rerere.rikkahub.R
+import me.rerere.rikkahub.RouteActivity
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -27,6 +38,15 @@ private const val REPO = "cs9527h/Rikkahub-M"
 private const val API_RELEASES = "https://api.github.com/repos/$REPO/releases"
 private const val ATOM_FEED = "https://github.com/$REPO/releases.atom"
 private const val CHECK_INTERVAL_MILLIS = 6L * 60 * 60 * 1000
+
+/**
+ * 打开应用就检查更新的最小间隔。
+ *
+ * 用户反馈「不手动点就收不到更新」，所以冷启动不再等 6 小时节流：每次启动都查。
+ * 但完全无下限会在频繁冷启动时刷爆 GitHub 未认证额度（60 次/小时/IP），
+ * 这里留 10 分钟兜底——正常使用根本碰不到，连点重开也不会重复请求。
+ */
+private const val LAUNCH_CHECK_MIN_INTERVAL_MILLIS = 10L * 60 * 1000
 
 /** 国内备用更新源，静态文件由 scripts/publish_update_mirror.sh 上传；可在设置里改。 */
 const val DEFAULT_MIRROR_BASE = "https://8.133.167.195/updates"
@@ -165,6 +185,11 @@ class UpdateChecker(
 
     private val cacheFile = File(context.filesDir, "update-cache.json")
 
+    companion object {
+        const val UPDATE_NOTIFICATION_CHANNEL_ID = "app_updates"
+        private const val UPDATE_NOTIFICATION_ID = 0x0A52
+    }
+
     init {
         // 构造发生在 Koin 注入处（可能就是主线程）：清理残留安装包、统计半截文件大小都是文件 IO，
         // 统一丢到 IO 线程执行，主线程只保留构造本身；检查更新复用同一条后台任务。
@@ -174,8 +199,39 @@ class UpdateChecker(
                 File(File(context.cacheDir, "updates"), "Rikkahub-M-update.apk")
                     .takeIf { it.isFile }?.length() ?: 0L
             }.getOrDefault(0L)
-            runCatchingCancellable { refresh(force = false) }
+            runCatchingCancellable { checkOnLaunch() }
         }
+    }
+
+    /** 发现新版本时发一条系统通知；同一版本只提醒一次，权限没给就静默跳过。 */
+    private fun notifyUpdateAvailable(info: UpdateInfo) {
+        if (!shouldPrompt(info.version)) return
+        if (prefs.getString(KEY_NOTIFIED_VERSION, null) == info.version) return
+        val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!granted || !NotificationManagerCompat.from(context).areNotificationsEnabled()) return
+        val intent = Intent(context, RouteActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            data = "rikkahub://update/${info.version}".toUri()
+        }
+        val pending = PendingIntent.getActivity(
+            context,
+            0,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(context, UPDATE_NOTIFICATION_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_rikkahub)
+            .setContentTitle("发现新版本 ${info.version}")
+            .setContentText(info.summary.ifBlank { "点按查看更新内容并下载" })
+            .setStyle(NotificationCompat.BigTextStyle().bigText(info.changelog.ifBlank { info.summary }))
+            .setContentIntent(pending)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .build()
+        NotificationManagerCompat.from(context).notify(UPDATE_NOTIFICATION_ID, notification)
+        prefs.edit().putString(KEY_NOTIFIED_VERSION, info.version).apply()
     }
 
     /** 清理上次没下完或校验失败的残留安装包，避免占着缓存却不会被用到。 */
@@ -191,10 +247,17 @@ class UpdateChecker(
 
     suspend fun checkNow(): UpdateCheckResult = refresh(force = true)
 
-    suspend fun refresh(force: Boolean): UpdateCheckResult = withContext(Dispatchers.IO) {
+    /** 冷启动调用：基本等于强制检查，只挡 10 分钟内重复启动。 */
+    suspend fun checkOnLaunch(): UpdateCheckResult =
+        refresh(force = true, minIntervalMillis = LAUNCH_CHECK_MIN_INTERVAL_MILLIS)
+
+    suspend fun refresh(
+        force: Boolean,
+        minIntervalMillis: Long = if (force) 0L else CHECK_INTERVAL_MILLIS,
+    ): UpdateCheckResult = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         val last = prefs.getLong(KEY_LAST_CHECK, 0L)
-        if (!force && now - last < CHECK_INTERVAL_MILLIS) {
+        if (now - last < minIntervalMillis) {
             return@withContext state.value.toResult()
         }
         fetchFailure = null
@@ -224,6 +287,8 @@ class UpdateChecker(
                     featured = latestStable.featured,
                 )
                 state.value = UiState.Success(info)
+                // 检查结果只落在聊天页卡片上，不进聊天就看不到；这里补一条系统通知
+                runCatching { notifyUpdateAvailable(info) }
                 UpdateCheckResult.Available(info)
             } else {
                 // 自动检查只认正式版；手动点“检查更新”时把预览版也如实报出来。
@@ -701,6 +766,7 @@ class UpdateChecker(
     private companion object {
         const val TAG = "UpdateChecker"
         const val KEY_LAST_CHECK = "last_check"
+        const val KEY_NOTIFIED_VERSION = "notified_version"
         const val KEY_PROMPTED_VERSION = "prompted_version"
         const val KEY_IGNORED_VERSION = "ignored_version"
         const val KEY_MIRROR_BASE = "mirror_base"

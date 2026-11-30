@@ -209,7 +209,9 @@ private fun AddProviderDialog(
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                items(serviceTypes, key = { it }) { type ->
+                // key 必须是能塞进 Bundle 的类型：这里原来直接拿 KClass 当 key，新增服务时
+                // SaveableStateHolder 保存不了，直接抛 IllegalArgumentException 崩溃
+                items(serviceTypes, key = { it.qualifiedName ?: it.toString() }) { type ->
                     val name = SearchServiceOptions.TYPES[type] ?: "Unknown"
                     val isSelected = selectedType == type
                     Card(
