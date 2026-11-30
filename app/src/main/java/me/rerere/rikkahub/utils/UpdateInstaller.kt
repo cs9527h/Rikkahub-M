@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -34,6 +35,10 @@ object UpdateInstaller {
 
     private const val UPDATE_DIR = "updates"
     private const val UPDATE_FILE = "Rikkahub-M-update.apk"
+
+    /** 下载完成后的 APK 落点；下载通知点「立即安装」时也读这个路径。 */
+    fun pendingUpdateApk(context: Context): File =
+        File(File(context.cacheDir, UPDATE_DIR), UPDATE_FILE)
 
     /**
      * 下载 + 安装前校验。整段（下载、哈希、PackageManager 解析 APK、签名比对）都在
@@ -140,6 +145,10 @@ object UpdateInstaller {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(intent)
+        // 安装器已经接管，「更新包已就绪」的通知没有继续留着的意义
+        runCatchingCancellable {
+            NotificationManagerCompat.from(context).cancel(UpdateChecker.UPDATE_NOTIFICATION_ID)
+        }
     }
 
     private fun android.content.pm.PackageInfo.longVersionCodeCompat(): Long =

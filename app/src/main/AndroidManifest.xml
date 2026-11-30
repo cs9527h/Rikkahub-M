@@ -123,6 +123,11 @@
           android:scheme="rikkahub" />
       </intent-filter>
     </activity>
+    <activity
+      android:name=".ui.activity.UpdateInstallActivity"
+      android:excludeFromRecents="true"
+      android:exported="false"
+      android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     <receiver
       android:name=".utils.UpdateNotificationReceiver"
       android:exported="false" />
