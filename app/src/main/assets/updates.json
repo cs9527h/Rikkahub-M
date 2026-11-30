@@ -1,7 +1,18 @@
 {
   "format": 1,
-  "updatedAt": "2026-11-30T11:00:00Z",
+  "updatedAt": "2026-11-30T13:00:00Z",
   "releases": [
+    {
+      "version": "1.2.6",
+      "tag": "v1.2.6",
+      "title": "Rikkahub-M 1.2.6",
+      "summary": "诊断日志上传上线：默认开启，也可手动上传。",
+      "body": "## 新增\n\n- 诊断日志上传：只采集机型、系统版本、内存与首帧耗时等技术指标，用于真机性能基线\n- 默认开启，开发者选项内可随时关闭；关闭后不再发起任何请求\n- 开发者选项内可手动「立即上传诊断日志」，不受每日一次的限制\n\n## 其他\n\n- 诊断数据与匿名统计分开存放，均不含聊天内容与账号信息\n- 版本 1.2.6 / versionCode 73，包名 com.rikkahub.mate 与签名不变，可直接覆盖升级\n- 国内备用更新源已更新到本版",
+      "publishedAt": "2026-11-30T13:00:00Z",
+      "prerelease": false,
+      "source": "bundled",
+      "featured": true
+    },
     {
       "version": "1.2.5",
       "tag": "v1.2.5",
@@ -11,7 +22,7 @@
       "publishedAt": "2026-11-30T11:00:00Z",
       "prerelease": false,
       "source": "bundled",
-      "featured": true
+      "featured": false
     },
     {
       "version": "1.2.4",

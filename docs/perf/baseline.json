@@ -1,5 +1,5 @@
 {
-  "version": "1.2.5",
+  "version": "1.2.6",
   "measured": false,
   "physicalDeviceStatus": "skipped_by_user",
   "source": "本版仍无真机测量：用户未提供设备执行性能验收；未采集，不宣称帧率或耗电改善幅度",

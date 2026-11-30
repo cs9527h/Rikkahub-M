@@ -1,0 +1,224 @@
+package me.rerere.rikkahub.utils
+
+import android.app.ActivityManager
+import android.content.Context
+import android.os.Build
+import android.os.Debug
+import android.os.StatFs
+import android.os.SystemClock
+import android.view.Display
+import android.view.WindowManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import me.rerere.rikkahub.BuildConfig
+import me.rerere.telemetry.Telemetry
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
+
+/**
+ * 诊断日志：把设备与性能指标打包上报，供真机基线使用。
+ *
+ * 只收技术数据——机型、系统版本、ABI、核心数、内存、存储、首帧耗时、进程运行时长；
+ * 不收聊天内容、不收账号、不收文件、不读剪贴板。默认开启，开发者选项里可随时关闭或手动上传。
+ */
+object Diagnostics {
+    private const val PREFS = "diagnostics"
+    private const val KEY_ENABLED = "enabled"
+    private const val KEY_LAST_DAY = "last_upload_day"
+    private const val KEY_LAST_RESULT = "last_result"
+    private const val KEY_LAST_AT = "last_upload_at"
+    private const val KEY_SAMPLES = "startup_samples"
+    private const val MAX_SAMPLES = 10
+
+    private const val ENDPOINT = "https://8.133.167.195/telemetry/v1/diagnostics"
+    private val JSON_TYPE = "application/json; charset=utf-8".toMediaType()
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    @Volatile
+    private var attachUptime = 0L
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun isEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ENABLED, true)
+
+    fun setEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
+    }
+
+    /** Application.onCreate 里调用，记下进程起点，用于计算首帧耗时。 */
+    fun markProcessAttach() {
+        if (attachUptime == 0L) attachUptime = SystemClock.uptimeMillis()
+    }
+
+    /** 首帧绘制后调用一次：近似「点图标到首帧」的耗时，冷启动对比用它。 */
+    fun recordFirstFrame() {
+        val start = attachUptime
+        if (start <= 0L) return
+        val cost = SystemClock.uptimeMillis() - start
+        if (cost <= 0L || cost > 120_000L) return
+        val context = appContext ?: return
+        val store = prefs(context)
+        val samples = (store.getString(KEY_SAMPLES, "").orEmpty())
+            .split(',')
+            .mapNotNull { it.trim().toLongOrNull() }
+            .toMutableList()
+        samples.add(cost)
+        while (samples.size > MAX_SAMPLES) samples.removeAt(0)
+        store.edit().putString(KEY_SAMPLES, samples.joinToString(",")).apply()
+    }
+
+    @Volatile
+    private var appContext: Context? = null
+
+    fun attach(context: Context) {
+        appContext = context.applicationContext
+    }
+
+    /** 冷启动后调用，一天最多自动上传一次；失败不重试，不打扰使用。 */
+    fun uploadIfDue(context: Context, appVersion: String, versionCode: Int, sdk: Int) {
+        val app = context.applicationContext
+        attach(app)
+        if (!isEnabled(app)) return
+        val store = prefs(app)
+        val day = utcDay()
+        if (store.getString(KEY_LAST_DAY, null) == day) return
+        scope.launch {
+            runCatching { send(app, appVersion, versionCode, sdk) }
+                .onSuccess { store.edit().putString(KEY_LAST_DAY, day).apply() }
+        }
+    }
+
+    /** 手动上传：忽略每日节流，返回可展示的结果。 */
+    suspend fun uploadNow(context: Context, appVersion: String, versionCode: Int, sdk: Int): String =
+        withContext(Dispatchers.IO) {
+            attach(context)
+            runCatching { send(context.applicationContext, appVersion, versionCode, sdk) }
+                .getOrElse { "上传失败：${it.message ?: "网络不可用"}" }
+        }
+
+    /** 开发者页展示用：上次上传时间与结果 + 已有首帧采样数。 */
+    fun summary(context: Context): String {
+        val store = prefs(context)
+        val lastAt = store.getLong(KEY_LAST_AT, 0L)
+        val samples = store.getString(KEY_SAMPLES, "").orEmpty()
+            .split(',')
+            .count { it.trim().toLongOrNull() != null }
+        val head = if (lastAt > 0L) {
+            val time = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(lastAt))
+            "上次上传 $time · ${store.getString(KEY_LAST_RESULT, "成功").orEmpty()}"
+        } else {
+            "还没有上传过"
+        }
+        return "$head · 已积累 $samples 次首帧采样"
+    }
+
+    private fun send(context: Context, appVersion: String, versionCode: Int, sdk: Int): String {
+        val payload = buildPayload(context, appVersion, versionCode, sdk).toString()
+        val client = OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .writeTimeout(20, TimeUnit.SECONDS)
+            .build()
+        val request = Request.Builder()
+            .url(ENDPOINT)
+            .post(payload.toRequestBody(JSON_TYPE))
+            .header("Accept", "application/json")
+            .build()
+        client.newCall(request).execute().use { response ->
+            val store = prefs(context)
+            val ok = response.code in 200..299
+            val text = when {
+                ok -> "成功"
+                response.code == 413 -> "失败：数据过大"
+                response.code == 429 -> "失败：请求过频"
+                else -> "失败：HTTP ${response.code}"
+            }
+            store.edit()
+                .putLong(KEY_LAST_AT, System.currentTimeMillis())
+                .putString(KEY_LAST_RESULT, text)
+                .apply()
+            if (!ok) throw IllegalStateException(text.removePrefix("失败："))
+            return "诊断日志已上传"
+        }
+    }
+
+    private fun buildPayload(context: Context, appVersion: String, versionCode: Int, sdk: Int): JSONObject {
+        val runtime = Runtime.getRuntime()
+        val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val memoryInfo = ActivityManager.MemoryInfo().also { activityManager.getMemoryInfo(it) }
+        val stat = StatFs(context.filesDir.absolutePath)
+        val metrics = context.resources.displayMetrics
+        val display = (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay
+        val samples = prefs(context).getString(KEY_SAMPLES, "").orEmpty()
+            .split(',')
+            .mapNotNull { it.trim().toLongOrNull() }
+
+        return JSONObject().apply {
+            put("install_id", Telemetry.installId(context))
+            put("app_version", appVersion)
+            put("version_code", versionCode)
+            put("captured_at", System.currentTimeMillis())
+
+            put("device", JSONObject().apply {
+                put("manufacturer", Build.MANUFACTURER)
+                put("model", Build.MODEL)
+                put("sdk", sdk)
+                put("abi", Build.SUPPORTED_ABIS.firstOrNull().orEmpty())
+                put("cores", Runtime.getRuntime().availableProcessors())
+                put("low_ram", activityManager.isLowRamDevice)
+                put("screen_w", metrics.widthPixels)
+                put("screen_h", metrics.heightPixels)
+                put("density_dpi", metrics.densityDpi)
+                put("refresh_hz", runCatching { display.refreshRate.roundToInt() }.getOrDefault(0))
+            })
+
+            put("memory", JSONObject().apply {
+                put("ram_total_mb", (memoryInfo.totalMem / MB).toInt())
+                put("ram_avail_mb", (memoryInfo.availMem / MB).toInt())
+                put("low_memory", memoryInfo.lowMemory)
+                put("heap_used_mb", ((runtime.totalMemory() - runtime.freeMemory()) / MB).toInt())
+                put("heap_max_mb", (runtime.maxMemory() / MB).toInt())
+                put("native_heap_mb", (Debug.getNativeHeapAllocatedSize() / MB).toInt())
+            })
+
+            put("storage", JSONObject().apply {
+                put("free_mb", (stat.availableBytes / MB).toInt())
+                put("total_mb", (stat.totalBytes / MB).toInt())
+            })
+
+            put("startup", JSONObject().apply {
+                put("samples_ms", JSONArray(samples))
+                put("last_ms", samples.lastOrNull() ?: 0L)
+            })
+
+            put("runtime", JSONObject().apply {
+                put("uptime_min", (SystemClock.elapsedRealtime() / 60_000L).toInt())
+                put("locale", Locale.getDefault().toLanguageTag())
+                put("tz", TimeZone.getDefault().id)
+                put("debuggable", (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0)
+                put("build_type", BuildConfig.BUILD_TYPE)
+            })
+        }
+    }
+
+    private const val MB = 1024L * 1024L
+
+    private fun utcDay(): String =
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
+            .format(Date())
+}

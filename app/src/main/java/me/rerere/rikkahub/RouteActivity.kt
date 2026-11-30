@@ -143,6 +143,7 @@ import me.rerere.rikkahub.ui.pages.translator.TranslatorPage
 import me.rerere.rikkahub.ui.pages.webview.WebViewPage
 import me.rerere.rikkahub.ui.theme.RikkahubTheme
 import me.rerere.rikkahub.utils.CrashHandler
+import me.rerere.rikkahub.utils.Diagnostics
 import me.rerere.rikkahub.utils.openUsageAccessSettings
 import okhttp3.OkHttpClient
 import org.koin.android.ext.android.inject
@@ -220,6 +221,9 @@ class RouteActivity : ComponentActivity() {
                 AppRoutes()
             }
         }
+
+        // 首帧绘制完成后再记耗时：只取一次，热启动/旋转不会重复计入
+        window.decorView.post { Diagnostics.recordFirstFrame() }
     }
 
     private fun disableNavigationBarContrast() {
