@@ -9,15 +9,15 @@ Connect your preferred models, build personal assistants, and bring conversation
 [Download](https://github.com/cs9527h/Rikkahub-M/releases) · [Changelog](CHANGELOG_MATE.md) · [User guide](docs/MATE_USER_GUIDE.md) · [Issues](https://github.com/cs9527h/Rikkahub-M/issues)
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **Latest stable release: v1.2.2** (2026-11-29, commit `b9c0a500`)
+> **Latest stable release: v1.2.3** (2026-11-30, commit `623f8b0f`)
 >
-> APK: [Rikkahub-M-1.2.2.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.2/Rikkahub-M-1.2.2.apk) · 17.8 MB · universal (arm64-v8a + x86_64)
+> APK: [Rikkahub-M-1.2.3.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.3/Rikkahub-M-1.2.3.apk) · 17.8 MB · universal (arm64-v8a + x86_64)
 >
-> SHA-256: `0370a7eccb9866186de177c3ee1c4b661acebc357ed2debba09eeaf654a4593c`
+> SHA-256: `15294521e74ea9431af69bc96ca8c6b73bc119e4f68855f9326e2436022cc191`
 >
 > Summary: see the release notes for this version.
 >
-> Details: [v1.2.2 release notes](docs/releases/1.2.2.md).
+> Details: [v1.2.3 release notes](docs/releases/1.2.3.md).
 <!-- RELEASE-BLOCK:END -->
 
 ## Getting started

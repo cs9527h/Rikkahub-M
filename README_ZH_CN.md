@@ -3,15 +3,15 @@
 简体中文是项目默认语言，完整介绍请看 [项目首页 README.md](README.md)。
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v1.2.2**（2026-11-29，commit `b9c0a500`）
+> **最新正式版：v1.2.3**（2026-11-30，commit `623f8b0f`）
 >
-> 安装包：[Rikkahub-M-1.2.2.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.2/Rikkahub-M-1.2.2.apk) · 17.8 MB · universal（arm64-v8a + x86_64）
+> 安装包：[Rikkahub-M-1.2.3.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.3/Rikkahub-M-1.2.3.apk) · 17.8 MB · universal（arm64-v8a + x86_64）
 >
-> SHA-256：`0370a7eccb9866186de177c3ee1c4b661acebc357ed2debba09eeaf654a4593c`
+> SHA-256：`15294521e74ea9431af69bc96ca8c6b73bc119e4f68855f9326e2436022cc191`
 >
-> 本版摘要：整理设置入口，减少关于页的冗余内容。
+> 本版摘要：设置入口精简，冷启动后台任务继续延后。
 >
-> 完整说明见 [v1.2.2 更新日志](docs/releases/1.2.2.md)。
+> 完整说明见 [v1.2.3 更新日志](docs/releases/1.2.3.md)。
 <!-- RELEASE-BLOCK:END -->
 
 语言：[简体中文（默认）](README.md) · [English](README_EN.md) · [繁體中文](README_ZH_TW.md)
