@@ -9,15 +9,15 @@
 [下載安裝](https://github.com/cs9527h/Rikkahub-M/releases) · [更新日誌](CHANGELOG_MATE.md) · [使用指南](docs/MATE_USER_GUIDE.md) · [回報問題](https://github.com/cs9527h/Rikkahub-M/issues)
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v1.2.3**（2026-11-30，commit `623f8b0f`）
+> **最新正式版：v1.2.4**（2026-11-30，commit `master`）
 >
-> 安裝包：[Rikkahub-M-1.2.3.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.3/Rikkahub-M-1.2.3.apk) · 17.8 MB · universal（arm64-v8a + x86_64）
+> 安裝包：[Rikkahub-M-1.2.4.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.4/Rikkahub-M-1.2.4.apk) · 17.8 MB · universal（arm64-v8a + x86_64）
 >
-> SHA-256：`15294521e74ea9431af69bc96ca8c6b73bc119e4f68855f9326e2436022cc191`
+> SHA-256：`3e52f6743924a29c223945c8f827dbf1d1cbc15a49b47c6d6c3f5884f7c388d8`
 >
-> 本版摘要：设置入口精简，冷启动后台任务继续延后。
+> 本版摘要：冷启动即检查更新，新版本提示更快出现。
 >
-> 完整說明見 [v1.2.3 更新日誌](docs/releases/1.2.3.md)。
+> 完整說明見 [v1.2.4 更新日誌](docs/releases/1.2.4.md)。
 <!-- RELEASE-BLOCK:END -->
 
 ## 快速開始
