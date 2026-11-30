@@ -1,7 +1,18 @@
 {
   "format": 1,
-  "updatedAt": "2026-11-30T09:00:00Z",
+  "updatedAt": "2026-11-30T11:00:00Z",
   "releases": [
+    {
+      "version": "1.2.5",
+      "tag": "v1.2.5",
+      "title": "Rikkahub-M 1.2.5",
+      "summary": "统计数据独立成二级页，看板信息更细。",
+      "body": "## 优化\n\n- 「统计数据」从开发者选项里拆出来，点进去是独立二级页，不再和开关挤在一屏\n- 看板补充版本与系统占比、30 天活跃概览、日活峰值与最近有数据日期\n- 密码仍是首次输入即绑定，已绑定时直接进看板；页内可主动更换密码\n\n## 其他\n\n- 版本 1.2.5 / versionCode 72，包名 com.rikkahub.mate 与签名不变，可直接覆盖升级\n- 国内备用更新源已更新到本版",
+      "publishedAt": "2026-11-30T11:00:00Z",
+      "prerelease": false,
+      "source": "bundled",
+      "featured": true
+    },
     {
       "version": "1.2.4",
       "tag": "v1.2.4",
@@ -11,7 +22,7 @@
       "publishedAt": "2026-11-30T09:00:00Z",
       "prerelease": false,
       "source": "bundled",
-      "featured": true
+      "featured": false
     },
     {
       "version": "1.2.3",

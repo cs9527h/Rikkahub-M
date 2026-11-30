@@ -1810,6 +1810,6 @@
   <string name="setting_page_preferences_notification_battery_optimization_off">Не разрешено. Система может останавливать генерацию в фоне для экономии заряда батареи</string>
   <string name="setting_telemetry_title">Анонимная статистика использования</string>
   <string name="setting_developer_options">Для разработчиков</string>
-  <string name="setting_telemetry_console">Панель статистики</string>
+  <string name="setting_telemetry_console">Статистика</string>
   <string name="setting_telemetry_desc">Отправляет случайный идентификатор установки, версию приложения, версию Android и день активности. Чаты, память, файлы, ключи API, идентификаторы устройства и местоположение не собираются, IP не сохраняется. Включено по умолчанию; отключается здесь в любой момент.</string>
 </resources>
