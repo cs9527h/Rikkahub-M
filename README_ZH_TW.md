@@ -9,15 +9,15 @@
 [下載安裝](https://github.com/cs9527h/Rikkahub-M/releases) · [更新日誌](CHANGELOG_MATE.md) · [使用指南](docs/MATE_USER_GUIDE.md) · [回報問題](https://github.com/cs9527h/Rikkahub-M/issues)
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v1.2.12**（2026-11-30，commit `04ee3466`）
+> **最新正式版：v1.2.13**（2026-11-30，commit `6c0bbf1a`）
 >
-> 安裝包：[Rikkahub-M-1.2.12.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.12/Rikkahub-M-1.2.12.apk) · 17.9 MB · universal（arm64-v8a + x86_64）
+> 安裝包：[Rikkahub-M-1.2.13.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.13/Rikkahub-M-1.2.13.apk) · 17.9 MB · universal（arm64-v8a + x86_64）
 >
-> SHA-256：`902a892c0fb690f13886df0b1ad491ab6c3b4fd7b307583b7f063b91ef781d66`
+> SHA-256：`b1b16596fe547a5616fbec9a04d73e5264ac049068078083c4e336a1c5654d02`
 >
-> 本版摘要：「暂停更新提醒」现在真的能拦住通知，到点也会自己恢复。
+> 本版摘要：更新通知点进去能直接到「关于」页，暂停判断也不再抢跑。
 >
-> 完整說明見 [v1.2.12 更新日誌](docs/releases/1.2.12.md)。
+> 完整說明見 [v1.2.13 更新日誌](docs/releases/1.2.13.md)。
 <!-- RELEASE-BLOCK:END -->
 
 ## 快速開始
