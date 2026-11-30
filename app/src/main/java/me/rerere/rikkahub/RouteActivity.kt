@@ -208,7 +208,7 @@ class RouteActivity : ComponentActivity() {
                         // 内存缓存占应用可用堆的 15%（Coil 默认更高）；聊天里图片多，
                         // 明确上限比交给默认值更可控，避免大图把堆顶满。
                         .memoryCache {
-                            MemoryCache.Builder(context)
+                            MemoryCache.Builder()
                                 .maxSizePercent(context, 0.15)
                                 .build()
                         }
