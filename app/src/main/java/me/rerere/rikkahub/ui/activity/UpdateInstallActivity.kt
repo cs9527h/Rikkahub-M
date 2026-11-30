@@ -15,27 +15,36 @@ import me.rerere.rikkahub.utils.UpdateInstaller
  * 为什么不在广播里直接 startActivity：Android 10 起后台启动 Activity 受限，广播里拉起安装器
  * 会被拦掉。通知的 PendingIntent 属于用户主动点击，允许启动 Activity，所以走这个透明页。
  *
- * 用户还没开「安装未知应用」时，这里先跳授权页（不 finish），回来时 onResume 再自动装，
+ * 用户还没开「安装未知应用」时，这里先跳授权页（不 finish），回来时窗口重新获得焦点再自动装，
  * 不用再绕回「关于」页点一次。
  */
 class UpdateInstallActivity : ComponentActivity() {
-    private var waitingPermission = false
+    private var awaitingPermission = false
+    private var askedPermissionOnce = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState != null) waitingPermission = true
         tryInstall()
     }
 
-    override fun onResume() {
-        super.onResume()
-        if (waitingPermission) tryInstall()
+    /**
+     * 用窗口焦点判断「从授权页回来了」，而不是 onResume：
+     * onCreate 里刚拉起授权页就调用 onResume，会立刻再判断一次，形成反复跳设置页的循环。
+     */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && awaitingPermission) {
+            awaitingPermission = false
+            tryInstall()
+        }
     }
 
     private fun tryInstall() {
         val apk = UpdateInstaller.pendingUpdateApk(this)
         if (!apk.isFile) {
             toast("安装包已不存在，请重新下载")
+            // 残留的就绪通知点进来只会反复提示，顺手撤掉
+            NotificationManagerCompat.from(this).cancel(UpdateChecker.UPDATE_NOTIFICATION_ID)
             finish()
             return
         }
@@ -44,17 +53,18 @@ class UpdateInstallActivity : ComponentActivity() {
         when {
             error == null -> {
                 NotificationManagerCompat.from(this).cancel(UpdateChecker.UPDATE_NOTIFICATION_ID)
-                waitingPermission = false
+                awaitingPermission = false
                 finish()
             }
             error is InstallPermissionRequiredException -> {
-                if (waitingPermission) {
-                    // 刚从授权页回来却仍然没有权限：留在页面上，用户可以直接再点通知
-                    waitingPermission = false
+                if (askedPermissionOnce) {
+                    // 已经从授权页回来一次仍然没有权限：提示后结束，避免反复弹设置页
+                    awaitingPermission = false
                     toast("还没有允许安装应用，请在设置里打开后重试")
                     finish()
                 } else {
-                    waitingPermission = true
+                    askedPermissionOnce = true
+                    awaitingPermission = true
                     UpdateInstaller.openInstallPermissionSettings(this)
                 }
             }
