@@ -121,6 +121,14 @@ class RikkaHubApp : Application() {
             }
         }
 
+        // 更新检查：以前要等用户第一次进聊天页才创建 UpdateChecker，冷启动后可能几个小时
+        // 都看不到新版本提示。这里在首帧后主动创建一次（内部按 6 小时节流、请求跑在 IO 线程），
+        // 保证每次冷启动都能及时提示新版本，又不额外增加首屏开销。
+        get<AppScope>().launch(Dispatchers.IO) {
+            delay(STARTUP_MAINTENANCE_DELAY_MS)
+            runCatching { get<me.rerere.rikkahub.utils.UpdateChecker>() }
+        }
+
         // 预热 SharedPreferences，避免首屏读偏好时在主线程做第一次磁盘读
         get<AppScope>().launch(Dispatchers.IO) { warmUpRikahubPreferences() }
 

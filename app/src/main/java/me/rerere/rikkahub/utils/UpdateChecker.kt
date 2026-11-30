@@ -26,7 +26,7 @@ import java.io.File
 private const val REPO = "cs9527h/Rikkahub-M"
 private const val API_RELEASES = "https://api.github.com/repos/$REPO/releases"
 private const val ATOM_FEED = "https://github.com/$REPO/releases.atom"
-private const val CHECK_INTERVAL_MILLIS = 12L * 60 * 60 * 1000
+private const val CHECK_INTERVAL_MILLIS = 6L * 60 * 60 * 1000
 
 /** 国内备用更新源，静态文件由 scripts/publish_update_mirror.sh 上传；可在设置里改。 */
 const val DEFAULT_MIRROR_BASE = "https://8.133.167.195/updates"
