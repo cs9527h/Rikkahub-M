@@ -91,11 +91,7 @@ class UpdateDownloadService : Service(), KoinComponent {
         when (state) {
             is UpdateDownloadState.Idle -> finish("更新下载已暂停", "需要时可继续下载，已下载的部分会尽量续传", ongoing = false)
             is UpdateDownloadState.Failed -> finish("更新下载失败", state.message, ongoing = false)
-            is UpdateDownloadState.Ready -> finish(
-                "更新包已校验完成",
-                "打开 Rikkahub-M，在「关于」页点击安装",
-                ongoing = false,
-            )
+            is UpdateDownloadState.Ready -> finishReady()
             else -> post(buildNotification(state))
         }
     }
@@ -112,6 +108,41 @@ class UpdateDownloadService : Service(), KoinComponent {
                 .setOngoing(ongoing)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setContentIntent(launchIntent())
+                .build()
+        )
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
+        foregroundStarted = false
+        stopSelf()
+    }
+
+    /**
+     * 下载校验完成：通知本身就是安装入口。点正文或「立即安装」都会打开透明中转页
+     * [me.rerere.rikkahub.ui.activity.UpdateInstallActivity]，由它拉起系统安装器；
+     * 未授权「安装未知应用」时先跳授权页，回来自动继续装。
+     */
+    private fun finishReady() {
+        val installIntent = PendingIntent.getActivity(
+            this,
+            3,
+            Intent(this, me.rerere.rikkahub.ui.activity.UpdateInstallActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        post(
+            NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_rikkahub)
+                .setContentTitle("更新包已就绪，点此安装")
+                .setContentText("已通过 SHA-256、包名、版本号与签名校验")
+                .setStyle(
+                    NotificationCompat.BigTextStyle()
+                        .bigText("已通过 SHA-256、包名、版本号与签名校验，点按直接安装，不需要再回「关于」页。")
+                )
+                // 不自动收起：没给安装权限时用户去授权再回来，这条通知还能再点一次
+                .setAutoCancel(false)
+                .setOngoing(false)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setContentIntent(installIntent)
+                .addAction(0, "立即安装", installIntent)
                 .build()
         )
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
@@ -200,12 +231,18 @@ class UpdateDownloadService : Service(), KoinComponent {
         val channel = NotificationChannel(
             CHANNEL_ID,
             "应用更新下载",
-            NotificationManager.IMPORTANCE_LOW,
+            // 用 DEFAULT 而不是 LOW：下载完成的通知要能弹出来并直接点安装，LOW 只会在通知栏底部静默排队。
+            // 进度通知自己设了 silent + onlyAlertOnce，下载途中不会反复响。
+            NotificationManager.IMPORTANCE_DEFAULT,
         ).apply {
-            description = "显示更新包下载进度，可在此取消下载"
+            description = "显示更新包下载进度，完成后可直接点通知安装"
             setShowBadge(false)
         }
         manager.createNotificationChannel(channel)
+        // 旧通道是 IMPORTANCE_LOW，创建后无法升级重要级，留着只会让用户误以为更新通知不弹
+        runCatching {
+            getSystemService(NotificationManager::class.java)?.deleteNotificationChannel("update_download")
+        }
     }
 
     private fun notificationsEnabled(): Boolean =
@@ -216,7 +253,7 @@ class UpdateDownloadService : Service(), KoinComponent {
 
     companion object {
         private const val TAG = "UpdateDownloadService"
-        private const val CHANNEL_ID = "update_download"
+        private const val CHANNEL_ID = "update_download_v2"
         private const val NOTIFICATION_ID = 0x0A51
         private const val ACTION_CANCEL_REQUEST = 1
         const val ACTION_CANCEL = "me.rerere.rikkahub.action.CANCEL_UPDATE_DOWNLOAD"

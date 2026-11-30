@@ -374,6 +374,9 @@ private fun ChatListNormal(
                     itemsIndexed(
                         items = conversation.messageNodes,
                         key = { index, item -> item.id },
+                        // 长会话里节点复用比重建便宜：显式声明内容类型，Compose 才有机会跨节点复用布局，
+                        // 滚动到几千条时掉帧明显更少（RM-002 的稳定 Key/内容类型部分）。
+                        contentType = { _, _ -> "message-node" },
                     ) { index, node ->
                         Column(
                             modifier = if (index == lastMessageIndex) Modifier.chatAnchorMinHeight(lastNodeMinHeight) else Modifier,
