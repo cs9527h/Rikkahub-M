@@ -496,7 +496,7 @@ fun SettingAboutPage() {
                             is UpdateDownloadState.Preparing,
                             is UpdateDownloadState.Running,
                             is UpdateDownloadState.Verifying
-                            -> TextButton(onClick = { updateChecker.cancelDownload() }) { Text("取消下载") }
+                            -> TextButton(onClick = { updateChecker.cancelDownload() }) { Text("暂停下载") }
 
                             is UpdateDownloadState.Failed -> Row {
                                 TextButton(onClick = {

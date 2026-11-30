@@ -123,6 +123,9 @@
           android:scheme="rikkahub" />
       </intent-filter>
     </activity>
+    <receiver
+      android:name=".utils.UpdateNotificationReceiver"
+      android:exported="false" />
     <service
       android:name=".service.ChatGenerationForegroundService"
       android:exported="false"
