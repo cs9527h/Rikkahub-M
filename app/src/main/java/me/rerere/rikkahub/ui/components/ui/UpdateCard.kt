@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.ui.components.ui
 
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,8 +43,10 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.richtext.MarkdownBlock
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.hooks.useThrottle
+import me.rerere.rikkahub.ui.activity.UpdateInstallActivity
 import me.rerere.rikkahub.ui.pages.chat.ChatVM
 import me.rerere.rikkahub.utils.UpdateDownload
+import me.rerere.rikkahub.utils.UpdateDownloadState
 import me.rerere.rikkahub.utils.Version
 import me.rerere.rikkahub.utils.onError
 import me.rerere.rikkahub.utils.onSuccess
@@ -140,6 +144,9 @@ fun UpdateCard(vm: ChatVM) {
             }
         }
         if (showDetail) {
+            val downloadState by vm.updateChecker.download.collectAsStateWithLifecycle()
+            val ready = (downloadState as? UpdateDownloadState.Ready)
+                ?.takeIf { it.version == info.version }
             val downloadHandler = useThrottle<UpdateDownload>(500) { item ->
                 vm.updateChecker.downloadUpdate(context, item)
                 showDetail = false
@@ -179,7 +186,20 @@ fun UpdateCard(vm: ChatVM) {
                             .verticalScroll(rememberScrollState()),
                         style = MaterialTheme.typography.bodyMedium
                     )
-                    info.downloads.fastForEach { downloadItem ->
+                    if (ready != null) {
+                        // 已经下好就只给「安装」，不再列下载按钮，避免重复下载覆盖更新包
+                        Button(
+                            onClick = {
+                                context.startActivity(
+                                    Intent(context, UpdateInstallActivity::class.java)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("安装更新 ${ready.version}")
+                        }
+                    } else info.downloads.fastForEach { downloadItem ->
                         OutlinedCard(
                             onClick = {
                                 downloadHandler(downloadItem)

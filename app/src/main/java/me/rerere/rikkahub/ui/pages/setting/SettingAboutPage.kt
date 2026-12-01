@@ -33,7 +33,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -546,22 +545,8 @@ fun SettingAboutPage() {
                 )
             }
 
-            // 下载完成：只在这里拉起一次系统安装器，失败按权限/其他原因分别给提示
-            val readyState = downloadState as? UpdateDownloadState.Ready
-            LaunchedEffect(readyState) {
-                val ready = readyState ?: return@LaunchedEffect
-                val result = runCatchingCancellable { UpdateInstaller.startSystemInstall(context, ready.apk) }
-                val error = result.exceptionOrNull()
-                if (error != null && error !is InstallPermissionRequiredException) reportSettingsFailure("settings.update.install", error)
-                if (error != null) {
-                    pendingUpdate = null
-                    if (error is InstallPermissionRequiredException) {
-                        needsInstallPermission = error.apk
-                    } else {
-                        installFailure = error.message ?: "未知错误"
-                    }
-                }
-            }
+            // 下载完成自动弹安装器由 UpdateChecker 统一处理（仅应用可见时直接拉起），
+            // 这里不再重复 startActivity，否则会弹两次系统安装器。
         }
     }
 }
