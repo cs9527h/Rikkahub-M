@@ -7,6 +7,7 @@ import androidx.core.app.NotificationManagerCompat
 import me.rerere.common.util.runCatchingCancellable
 import me.rerere.rikkahub.utils.InstallPermissionRequiredException
 import me.rerere.rikkahub.utils.UpdateChecker
+import me.rerere.rikkahub.utils.UpdateDownloadService
 import me.rerere.rikkahub.utils.UpdateInstaller
 
 /**
@@ -43,8 +44,11 @@ class UpdateInstallActivity : ComponentActivity() {
         val apk = UpdateInstaller.pendingUpdateApk(this)
         if (!apk.isFile) {
             toast("安装包已不存在，请重新下载")
-            // 残留的就绪通知点进来只会反复提示，顺手撤掉
-            NotificationManagerCompat.from(this).cancel(UpdateChecker.UPDATE_NOTIFICATION_ID)
+            // 残留的就绪通知点进来只会反复提示，两条都撤掉
+            NotificationManagerCompat.from(this).apply {
+                cancel(UpdateChecker.UPDATE_NOTIFICATION_ID)
+                cancel(UpdateDownloadService.NOTIFICATION_ID)
+            }
             finish()
             return
         }

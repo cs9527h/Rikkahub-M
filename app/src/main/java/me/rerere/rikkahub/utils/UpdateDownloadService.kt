@@ -141,6 +141,10 @@ class UpdateDownloadService : Service(), KoinComponent {
                 .setAutoCancel(false)
                 .setOngoing(false)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                // 应用在后台时系统禁止普通 startActivity，用全屏 Intent 把安装页顶出来；
+                // Android 14+ 对非闹钟/通话应用会降级成横幅，仍比静默通知强。
+                .setFullScreenIntent(installIntent, true)
                 .setContentIntent(installIntent)
                 .addAction(0, getString(R.string.update_notification_install), installIntent)
                 .build()
@@ -233,15 +237,18 @@ class UpdateDownloadService : Service(), KoinComponent {
             getString(R.string.update_channel_download),
             // 用 DEFAULT 而不是 LOW：下载完成的通知要能弹出来并直接点安装，LOW 只会在通知栏底部静默排队。
             // 进度通知自己设了 silent + onlyAlertOnce，下载途中不会反复响。
-            NotificationManager.IMPORTANCE_DEFAULT,
+            NotificationManager.IMPORTANCE_HIGH,
         ).apply {
             description = getString(R.string.update_channel_download_desc)
             setShowBadge(false)
         }
         manager.createNotificationChannel(channel)
-        // 旧通道是 IMPORTANCE_LOW，创建后无法升级重要级，留着只会让用户误以为更新通知不弹
+        // 旧通道创建后无法升级重要级；v2 是 DEFAULT，v3 用 HIGH 让「下载完成」能横幅弹出
         runCatching {
-            getSystemService(NotificationManager::class.java)?.deleteNotificationChannel("update_download")
+            getSystemService(NotificationManager::class.java)?.apply {
+                deleteNotificationChannel("update_download")
+                deleteNotificationChannel("update_download_v2")
+            }
         }
     }
 
@@ -253,8 +260,8 @@ class UpdateDownloadService : Service(), KoinComponent {
 
     companion object {
         private const val TAG = "UpdateDownloadService"
-        private const val CHANNEL_ID = "update_download_v2"
-        private const val NOTIFICATION_ID = 0x0A51
+        private const val CHANNEL_ID = "update_download_v3"
+        const val NOTIFICATION_ID = 0x0A51
         private const val ACTION_CANCEL_REQUEST = 1
         const val ACTION_CANCEL = "me.rerere.rikkahub.action.CANCEL_UPDATE_DOWNLOAD"
 

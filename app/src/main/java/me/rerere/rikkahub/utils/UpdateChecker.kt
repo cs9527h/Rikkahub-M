@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.utils
 
 import android.Manifest
+import android.app.ActivityManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -570,6 +571,28 @@ class UpdateChecker(
                     info.pageUrl,
                 )
             }
+        }
+        if (apk != null) autoInstallIfForeground()
+    }
+
+    /**
+     * 下载校验通过后直接弹系统安装器，不用用户再点通知或按钮。
+     *
+     * Android 10 起后台应用不能随便 startActivity，所以只在应用可见时直接拉起；
+     * 在后台则交给「下载完成」通知的全屏 Intent / 横幅，点一下就能安装。
+     */
+    private fun autoInstallIfForeground() {
+        val am = context.getSystemService(ActivityManager::class.java) ?: return
+        val processInfo = ActivityManager.RunningAppProcessInfo()
+        ActivityManager.getMyMemoryState(processInfo)
+        if (processInfo.importance > ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) return
+        runCatchingCancellable {
+            context.startActivity(
+                Intent(context, me.rerere.rikkahub.ui.activity.UpdateInstallActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }.onFailure {
+            Log.w(TAG, formatExceptionForLog("update.auto_install", it))
         }
     }
 
