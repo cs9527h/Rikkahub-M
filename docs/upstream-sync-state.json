@@ -4,5 +4,256 @@
   "reviewed_at": "2026-11-27",
   "upstream_url": "https://github.com/rikkahub/rikkahub.git",
   "policy": "Human-reviewed baseline. Monthly planning and clean cherry-picks do not advance it.",
-  "last_review": null
+  "last_review": {
+    "schema": 1,
+    "baseline": "c08d720036857445038249220a9168009e3160a0",
+    "upstream_head": "17739023ec1b0785cce58256d09ac0ede3301da8",
+    "base_head": "90de152f8dd1eb30ec3fd7e1c27c4b9d60b03962",
+    "upstream_url": "https://github.com/rikkahub/rikkahub.git",
+    "items": [
+      {
+        "sha": "c79cc7ef2ae4eccae1f9eadd7df424468e4a55ec",
+        "title": "docs(readme): \u79fb\u9664\u968f\u60f3AI\u4e2d\u8f6c\u8d5e\u52a9\u5546\u53ca\u5176\u56fe\u6807",
+        "paths": [
+          "README.md",
+          "README_ZH_CN.md",
+          "README_ZH_TW.md",
+          "docs/sponsors/suixiang.jpg"
+        ],
+        "category": "manual",
+        "status": "manual",
+        "reason": "not a non-breaking Conventional Commit fix"
+      },
+      {
+        "sha": "a45e436749475155c6acd662c4179f891ec978f9",
+        "title": "fix(chat): \u53d1\u9001\u56fe\u7247\u957f\u8fb9\u4e0a\u9650\u964d\u5230 8000px\uff0c\u907f\u514d\u8d85\u51fa\u63a5\u53e3\u5355\u8fb9\u9650\u5236",
+        "paths": [
+          "ai/src/main/java/me/rerere/ai/util/FileEncoder.kt",
+          "ai/src/test/java/me/rerere/ai/util/FileEncoderExifTransformTest.kt"
+        ],
+        "category": "candidate",
+        "status": "conflict",
+        "reason": "clean cherry-pick failed; aborted, all later candidate picks stopped",
+        "evidence": "error: could not apply a45e43674... fix(chat): \u53d1\u9001\u56fe\u7247\u957f\u8fb9\u4e0a\u9650\u964d\u5230 8000px\uff0c\u907f\u514d\u8d85\u51fa\u63a5\u53e3\u5355\u8fb9\u9650\u5236\nhint: After resolving the conflicts, mark them with\nhint: \"git add/rm <pathspec>\", then run\nhint: \"git cherry-pick --continue\".\nhint: You can instead skip this commit with \"git cherry-pick --skip\".\nhint: To abort and get back to the state before \"git cherry-pick\",\nhint: run \"git cherry-pick --abort\".\nhint: Disable this message with \"git config set advice.mergeConflict false\"\n\nAuto-merging ai/src/main/java/me/rerere/ai/util/FileEncoder.kt\nCONFLICT (content): Merge conflict in ai/src/main/java/me/rerere/ai/util/FileEncoder.kt\nAuto-merging ai/src/test/java/me/rerere/ai/util/FileEncoderExifTransformTest.kt\nCONFLICT (content): Merge conflict in ai/src/test/java/me/rerere/ai/util/FileEncoderExifTransformTest.kt"
+      },
+      {
+        "sha": "562b9427d83031859b094772b9c2833d769148d1",
+        "title": "fix(memory): conversation_search \u53ea\u641c\u7d22\u5f53\u524d\u52a9\u624b\u7684\u5bf9\u8bdd",
+        "paths": [
+          "app/src/main/java/me/rerere/rikkahub/data/ai/tools/ConversationTools.kt"
+        ],
+        "category": "manual",
+        "status": "manual",
+        "reason": "local persistence/workspace invariant requires semantic adaptation: app/src/main/java/me/rerere/rikkahub/data/ai/tools/ConversationTools.kt"
+      },
+      {
+        "sha": "463ac23c728907bf9de5e48b88858ee1f366aa01",
+        "title": "feat(chat): \u6309\u4f1a\u8bdd\u6301\u4e45\u5316\u8f93\u5165\u8349\u7a3f\uff0c\u5207\u6362\u4f1a\u8bdd\u6216\u8fdb\u7a0b\u88ab\u6740\u540e\u53ef\u6062\u590d",
+        "paths": [
+          "app/src/main/java/me/rerere/rikkahub/RikkaHubApp.kt",
+          "app/src/main/java/me/rerere/rikkahub/data/files/ChatDraftStore.kt",
+          "app/src/main/java/me/rerere/rikkahub/data/files/FilesManager.kt",
+          "app/src/main/java/me/rerere/rikkahub/data/model/ChatDraft.kt",
+          "app/src/main/java/me/rerere/rikkahub/di/AppModule.kt",
+          "app/src/main/java/me/rerere/rikkahub/di/RepositoryModule.kt",
+          "app/src/main/java/me/rerere/rikkahub/di/ViewModelModule.kt",
+          "app/src/main/java/me/rerere/rikkahub/service/ChatService.kt",
+          "app/src/main/java/me/rerere/rikkahub/ui/hooks/ChatInputState.kt",
+          "app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatPage.kt",
+          "app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatVM.kt",
+          "app/src/test/java/me/rerere/rikkahub/ui/hooks/ChatInputStateTest.kt"
+        ],
+        "category": "manual",
+        "status": "manual",
+        "reason": "not a non-breaking Conventional Commit fix"
+      },
+      {
+        "sha": "87ab713d9ed74907b905167a00e1df6c40ed3817",
+        "title": "refactor(chat): \u6e05\u7406 ChatService \u4e2d\u590d\u8ff0\u4ee3\u7801\u7684\u6ce8\u91ca",
+        "paths": [
+          "app/src/main/java/me/rerere/rikkahub/service/ChatService.kt"
+        ],
+        "category": "manual",
+        "status": "manual",
+        "reason": "not a non-breaking Conventional Commit fix"
+      },
+      {
+        "sha": "b4d72df22c4bc23cb5f2b305f0d652a54c857a5c",
+        "title": "chore(agents): \u79fb\u9664 claude-api \u4e0e gemini-api-dev \u6280\u80fd",
+        "paths": [
+          ".agents/skills/claude-api/LICENSE.txt",
+          ".agents/skills/claude-api/SKILL.md",
+          ".agents/skills/claude-api/csharp/claude-api/README.md",
+          ".agents/skills/claude-api/csharp/claude-api/batches.md",
+          ".agents/skills/claude-api/csharp/claude-api/files-api.md",
+          ".agents/skills/claude-api/csharp/claude-api/streaming.md",
+          ".agents/skills/claude-api/csharp/claude-api/tool-use.md",
+          ".agents/skills/claude-api/curl/examples.md",
+          ".agents/skills/claude-api/curl/managed-agents.md",
+          ".agents/skills/claude-api/go/claude-api/README.md",
+          ".agents/skills/claude-api/go/claude-api/files-api.md",
+          ".agents/skills/claude-api/go/claude-api/streaming.md",
+          ".agents/skills/claude-api/go/claude-api/tool-use.md",
+          ".agents/skills/claude-api/go/managed-agents/README.md",
+          ".agents/skills/claude-api/java/claude-api/README.md",
+          ".agents/skills/claude-api/java/claude-api/files-api.md",
+          ".agents/skills/claude-api/java/claude-api/streaming.md",
+          ".agents/skills/claude-api/java/claude-api/tool-use.md",
+          ".agents/skills/claude-api/java/managed-agents/README.md",
+          ".agents/skills/claude-api/php/claude-api/README.md",
+          ".agents/skills/claude-api/php/claude-api/batches.md",
+          ".agents/skills/claude-api/php/claude-api/files-api.md",
+          ".agents/skills/claude-api/php/claude-api/streaming.md",
+          ".agents/skills/claude-api/php/claude-api/tool-use.md",
+          ".agents/skills/claude-api/php/managed-agents/README.md",
+          ".agents/skills/claude-api/python/claude-api/README.md",
+          ".agents/skills/claude-api/python/claude-api/batches.md",
+          ".agents/skills/claude-api/python/claude-api/files-api.md",
+          ".agents/skills/claude-api/python/claude-api/sdk-upgrade.md",
+          ".agents/skills/claude-api/python/claude-api/streaming.md",
+          ".agents/skills/claude-api/python/claude-api/tool-use.md",
+          ".agents/skills/claude-api/python/managed-agents/README.md",
+          ".agents/skills/claude-api/ruby/claude-api/README.md",
+          ".agents/skills/claude-api/ruby/claude-api/streaming.md",
+          ".agents/skills/claude-api/ruby/claude-api/tool-use.md",
+          ".agents/skills/claude-api/ruby/managed-agents/README.md",
+          ".agents/skills/claude-api/shared/admin-api.md",
+          ".agents/skills/claude-api/shared/agent-design.md",
+          ".agents/skills/claude-api/shared/anthropic-cli.md",
+          ".agents/skills/claude-api/shared/claude-platform-on-aws.md",
+          ".agents/skills/claude-api/shared/cost-optimization.md",
+          ".agents/skills/claude-api/shared/error-codes.md",
+          ".agents/skills/claude-api/shared/evals/build-eval.md",
+          ".agents/skills/claude-api/shared/evals/cost-hillclimb.md",
+          ".agents/skills/claude-api/shared/evals/eval-audit.md",
+          ".agents/skills/claude-api/shared/evals/eval-hillclimb.md",
+          ".agents/skills/claude-api/shared/evals/report/SCHEMA.md",
+          ".agents/skills/claude-api/shared/evals/report/build-report-lite.mjs",
+          ".agents/skills/claude-api/shared/evals/report/runner-scaffold.mjs",
+          ".agents/skills/claude-api/shared/live-sources.md",
+          ".agents/skills/claude-api/shared/managed-agents-api-reference.md",
+          ".agents/skills/claude-api/shared/managed-agents-client-patterns.md",
+          ".agents/skills/claude-api/shared/managed-agents-core.md",
+          ".agents/skills/claude-api/shared/managed-agents-environments.md",
+          ".agents/skills/claude-api/shared/managed-agents-events.md",
+          ".agents/skills/claude-api/shared/managed-agents-memory.md",
+          ".agents/skills/claude-api/shared/managed-agents-multiagent.md",
+          ".agents/skills/claude-api/shared/managed-agents-onboarding.md",
+          ".agents/skills/claude-api/shared/managed-agents-outcomes.md",
+          ".agents/skills/claude-api/shared/managed-agents-overview.md",
+          ".agents/skills/claude-api/shared/managed-agents-scheduled-deployments.md",
+          ".agents/skills/claude-api/shared/managed-agents-self-hosted-sandboxes.md",
+          ".agents/skills/claude-api/shared/managed-agents-tools.md",
+          ".agents/skills/claude-api/shared/managed-agents-webhooks.md",
+          ".agents/skills/claude-api/shared/model-migration.md",
+          ".agents/skills/claude-api/shared/models.md",
+          ".agents/skills/claude-api/shared/platform-availability.md",
+          ".agents/skills/claude-api/shared/preserved-thinking-migration.md",
+          ".agents/skills/claude-api/shared/preserved-thinking-migration/causes.md",
+          ".agents/skills/claude-api/shared/preserved-thinking-migration/drop_block_probe.py",
+          ".agents/skills/claude-api/shared/preserved-thinking-migration/prefix_diff.py",
+          ".agents/skills/claude-api/shared/prompt-audit.md",
+          ".agents/skills/claude-api/shared/prompt-caching.md",
+          ".agents/skills/claude-api/shared/token-counting.md",
+          ".agents/skills/claude-api/shared/tool-use-concepts.md",
+          ".agents/skills/claude-api/typescript/claude-api/README.md",
+          ".agents/skills/claude-api/typescript/claude-api/batches.md",
+          ".agents/skills/claude-api/typescript/claude-api/files-api.md",
+          ".agents/skills/claude-api/typescript/claude-api/streaming.md",
+          ".agents/skills/claude-api/typescript/claude-api/tool-use.md",
+          ".agents/skills/claude-api/typescript/managed-agents/README.md",
+          ".agents/skills/gemini-api-dev/SKILL.md",
+          ".agents/skills/gemini-api-dev/references/migration.md"
+        ],
+        "category": "manual",
+        "status": "manual",
+        "reason": "not a non-breaking Conventional Commit fix"
+      },
+      {
+        "sha": "702ee1c1418fe3f6755ba2cd0c848a0fce3cb852",
+        "title": "feat(i18n): \u65b0\u589e\u6cf0\u8bed\u7ffb\u8bd1",
+        "paths": [
+          "app/build.gradle.kts",
+          "app/src/main/res/values-th/strings.xml",
+          "oauth/src/main/res/values-th/strings.xml",
+          "search/src/main/res/values-th/strings.xml",
+          "tools/i18n/config.yml",
+          "ui/src/main/res/values-th/strings.xml"
+        ],
+        "category": "manual",
+        "status": "manual",
+        "reason": "not a non-breaking Conventional Commit fix"
+      },
+      {
+        "sha": "6e709e04a27d89b6a223e7ed44181d49ce531003",
+        "title": "feat: gemini\u63a5\u53e3\u652f\u6301xhigh\u63a8\u7406",
+        "paths": [
+          "ai/src/main/java/me/rerere/ai/provider/providers/google/GoogleProvider.kt",
+          "ai/src/main/java/me/rerere/ai/provider/providers/google/InteractionsAPI.kt",
+          "ai/src/test/java/me/rerere/ai/provider/providers/google/GoogleThinkingConfigTest.kt",
+          "ai/src/test/java/me/rerere/ai/provider/providers/google/InteractionsApiTest.kt"
+        ],
+        "category": "manual",
+        "status": "manual",
+        "reason": "not a non-breaking Conventional Commit fix"
+      },
+      {
+        "sha": "892854d38aba6ded4df3416869ad62a5516342fa",
+        "title": "chore: bump version to 3.3.2",
+        "paths": [
+          "app/build.gradle.kts"
+        ],
+        "category": "manual",
+        "status": "manual",
+        "reason": "not a non-breaking Conventional Commit fix"
+      },
+      {
+        "sha": "27f123dafdf3232415ba7b6282189e50250ea8fa",
+        "title": "fix(chat): \u4fee\u590d\u53d1\u9001\u540e\u7528\u6237\u6d88\u606f\u4e0d\u7f6e\u9876\uff0c\u957f\u6d88\u606f\u53ea\u9732\u51fa\u5e95\u90e8",
+        "paths": [
+          "app/src/main/java/me/rerere/rikkahub/ui/hooks/ImeAutoScroller.kt",
+          "app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatList.kt",
+          "app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatScrollAnchor.kt"
+        ],
+        "category": "candidate",
+        "status": "blocked",
+        "reason": "earlier conflict/failed pick; application stopped"
+      },
+      {
+        "sha": "c3702e28f2abbead10f7314d2a4fe41c166d9f2c",
+        "title": "chore: bump version to 3.3.3",
+        "paths": [
+          "app/build.gradle.kts"
+        ],
+        "category": "manual",
+        "status": "manual",
+        "reason": "not a non-breaking Conventional Commit fix"
+      },
+      {
+        "sha": "17739023ec1b0785cce58256d09ac0ede3301da8",
+        "title": "feat(chat): \u81ea\u52a8\u6eda\u52a8\u5f00\u5173\u6539\u4e3a\u53d1\u9001\u540e\u6eda\u52a8\u65b9\u5f0f\uff0c\u53ef\u9009\u7f6e\u9876\u6d88\u606f\u6216\u8ddf\u968f\u56de\u590d",
+        "paths": [
+          "app/src/main/java/me/rerere/rikkahub/data/datastore/Settings.kt",
+          "app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatList.kt",
+          "app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatPage.kt",
+          "app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatScrollAnchor.kt",
+          "app/src/main/java/me/rerere/rikkahub/ui/pages/setting/SettingPreferencesGeneralPage.kt",
+          "app/src/main/res/values-ar/strings.xml",
+          "app/src/main/res/values-de/strings.xml",
+          "app/src/main/res/values-ja/strings.xml",
+          "app/src/main/res/values-ko-rKR/strings.xml",
+          "app/src/main/res/values-ru/strings.xml",
+          "app/src/main/res/values-th/strings.xml",
+          "app/src/main/res/values-zh-rTW/strings.xml",
+          "app/src/main/res/values-zh/strings.xml",
+          "app/src/main/res/values/strings.xml",
+          "web-ui/app/types/settings.ts"
+        ],
+        "category": "manual",
+        "status": "manual",
+        "reason": "not a non-breaking Conventional Commit fix"
+      }
+    ],
+    "month": "2026-12"
+  }
 }
