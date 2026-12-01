@@ -159,7 +159,7 @@ class ConversationSession(
      */
     @Synchronized
     fun trimHistoryToRecent(keep: Int = 120): Boolean {
-        if (!isInitialized || !historyComplete || isGenerating || refCount.get() > 0) return false
+        if (!isInitialized || !_state.value.historyComplete || isGenerating || refCount.get() > 0) return false
         if (inbox.state.value.items.isNotEmpty()) return false
         val current = _state.value
         // 只裁已经落库且内存与 lastWritten 一致的状态；有未落库修改时先让 flush 完成。
