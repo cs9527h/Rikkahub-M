@@ -45,6 +45,17 @@
 
 隐私补充：首次启动告知与 `consentDecided` 门禁已接入，未表态前拉配置、上报、首帧采样和自动诊断上传均被阻止；文案已资源化到 8 个 locale。删除入口、服务端失败重试、无网络场景仍未真机验证。
 
+
+## 2026-12-01 第三轮增量（记忆 / Prompt Cache，不改变历史结论）
+
+| ID | 状态 | 本轮证据 | 仍未满足 |
+|---|---|---|---|
+| RM-025 | 部分 | `TokenUsage.cacheWriteTokens`、Claude `cache_creation_input_tokens` 映射、DB 41→42、统计页和消息上下文条区分 cached/cache write/uncached/output | OpenAI/Google 等 Provider 的 prompt 语义未全量核对；无真实缓存写入数据 |
+| RM-031 | 部分 | 召回从系统前缀移到最新用户消息；`PromptPrefixAudit` 只输出结构/哈希/首个差异；召回 path 排序与正文去重；CI `46663279804` success、1445 PASSED | 未实现 Fake Provider 捕获；没有真实 API 20K/40K/50K 对照 |
+| RM-040 | 部分 | 召回仍受 `memoryRecallTokenBudget` 限制；系统规则与动态召回分离，减少前缀失效 | 未验证不同 Provider 的缓存计费差异 |
+| RM-041 | 部分 | 助手独立库/全局库隔离用例继续通过；删除记忆后下一轮不再召回 | 隐私设置变更后的真实数据库/UI 失效未端到端验证 |
+| RM-085 | 部分 | 本表、路线图和 `docs/MEMORY_PROMPT_CACHE.md` 记录本轮根因、改动、CI 与未完成项 | 真实 API 对照、真机手势、APK 发布仍未完成 |
+
 ## 10 性能与流畅度
 
 | ID | 状态 | 源码证据 | 缺口 / 下一步 |
