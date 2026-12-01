@@ -174,7 +174,7 @@ class PromptPrefixRequestTest {
         val second = UIMessage.user("那数据库呢？")
         val turn2 = send(listOf(first, reply1, second))
         val reply2 = UIMessage.assistant("Room。")
-        val third = UIMessage.user("发布流程呢？")
+        val third = UIMessage.user("我的项目还有什么要注意的？")
         val turn3 = send(listOf(first, reply1, second, reply2, third))
 
         // 系统消息：三轮逐字相同，召回内容不在里面
