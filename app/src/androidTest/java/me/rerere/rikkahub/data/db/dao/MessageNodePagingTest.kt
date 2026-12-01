@@ -21,7 +21,7 @@ import kotlin.uuid.Uuid
 @RunWith(AndroidJUnit4::class)
 class MessageNodePagingTest {
     @Test
-    fun `latest and older pages are contiguous without duplicates`() = runBlocking {
+    fun latestAndOlderPagesAreContiguousWithoutDuplicates() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val dbName = "rm-paging-test-${System.nanoTime()}"
         val db = AppDatabaseFactory.create(context, dbName)
