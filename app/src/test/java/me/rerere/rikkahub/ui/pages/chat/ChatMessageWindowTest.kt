@@ -9,7 +9,7 @@ class ChatMessageWindowTest {
         val window = ChatMessageWindowState(initialCount = 300)
         assertEquals(180, window.start)
         assertEquals(1, window.topOffset)
-        assertEquals(0, window.localIndex(180))
+        assertEquals(1, window.localIndex(180))
         assertEquals(121, window.localIndex(300))
     }
 
