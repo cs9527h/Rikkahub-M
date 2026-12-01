@@ -27,12 +27,15 @@ import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.limitContext
 import me.rerere.common.util.formatExceptionForLog
+import me.rerere.rikkahub.BuildConfig
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.ai.diagnostics.PromptPrefixAudit
 import me.rerere.rikkahub.data.ai.memory.MemoryRecallStore
 import me.rerere.rikkahub.data.ai.memory.RecallInjection
 import me.rerere.rikkahub.data.ai.memory.buildRecallInjection
 import me.rerere.rikkahub.data.ai.memory.recalledFiles
 import me.rerere.rikkahub.data.ai.memory.withRecallInjection
+import me.rerere.rikkahub.data.ai.prompts.buildMemoryToolRules
 import me.rerere.rikkahub.data.ai.tools.ChatToolFactory
 import me.rerere.rikkahub.data.ai.transformers.Base64ImageToLocalFileTransformer
 import me.rerere.rikkahub.data.ai.transformers.DocumentAsPromptTransformer
@@ -255,6 +258,7 @@ class ChatRequestFactory(
         recordRecall: Boolean = false,
     ): StepRequest {
         val assistant = turn.assistant
+        val hasTools = ModelAbility.TOOL in turn.model.abilities
         val baseMessages = buildList {
             val system = buildString {
                 val effectiveSystemPrompt =
@@ -271,6 +275,13 @@ class ChatRequestFactory(
                 turn.tools.forEach { tool ->
                     appendLine()
                     append(tool.systemPrompt(turn.model, messages))
+                }
+
+                // 记忆写入规则与具体问题无关：放在系统消息里保持逐字稳定，
+                // 每轮变化的召回结果只接在最后一条用户消息后面。
+                if (assistant.enableMemory && hasTools) {
+                    appendLine()
+                    append(buildMemoryToolRules())
                 }
             }
             if (system.isNotBlank()) {
@@ -293,7 +304,7 @@ class ChatRequestFactory(
                 val injection = buildRecallInjection(
                     assistant = assistant,
                     query = latestUser.toText(),
-                    hasTools = ModelAbility.TOOL in turn.model.abilities,
+                    hasTools = hasTools,
                     store = memoryRecallStore,
                 )
                 TurnRecall(latestUser.id, injection).also { turn.recall = it }
@@ -331,7 +342,18 @@ class ChatRequestFactory(
                 Log.w(TAG, formatExceptionForLog("memory.save-recall-diagnostics", error))
             }
         }
-        val requestMessages = baseMessages.withRecallInjection(injection)
+        val requestMessages = baseMessages.withRecallInjection(injection, latestUser?.id)
+        if (BuildConfig.DEBUG) {
+            // 只记录条数、角色/长度结构和哈希；不落正文、工具参数或密钥。
+            PromptPrefixAudit.observe(turn.conversationId, requestMessages)?.let { report ->
+                Log.d(
+                    TAG,
+                    "prefix common=${report.commonPrefix}/${report.previousMessages} " +
+                        "firstDivergence=${report.firstDivergence} " +
+                        "hash=${report.previousHash.take(12)}->${report.currentHash.take(12)}",
+                )
+            }
+        }
         val params = TextGenerationParams(
             model = turn.model,
             temperature = assistant.temperature,

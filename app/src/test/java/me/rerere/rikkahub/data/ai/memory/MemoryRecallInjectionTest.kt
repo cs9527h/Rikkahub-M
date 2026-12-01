@@ -3,6 +3,7 @@ package me.rerere.rikkahub.data.ai.memory
 import kotlinx.coroutines.test.runTest
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.ui.UIMessage
+import me.rerere.rikkahub.data.ai.diagnostics.PromptPrefixAudit
 import me.rerere.rikkahub.data.ai.prompts.buildRecallPrompt
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.MemoryFile
@@ -130,11 +131,8 @@ class MemoryRecallInjectionTest {
         assertTrue(buildRecallPrompt(emptyList(), emptyList(), false).isNotBlank())
         assertNull(buildRecallInjection(assistantA, "花生过敏还能吃什么", false, store))
 
-        // 带记忆工具的模型例外：这段文本还托着「只在用户明确要求时才写」的规则，空了也要留着
-        val withTools = checkNotNull(buildRecallInjection(assistantA, "花生过敏还能吃什么", true, store))
-        assertTrue(withTools.prompt.contains("memory_read"))
-        assertTrue(withTools.prompt.contains("explicit request"))
-        assertTrue(withTools.excerpts.isEmpty())
+        // 工具规则已经移到稳定的系统提示词里，没有数据时不再伪造一条空召回
+        assertNull(buildRecallInjection(assistantA, "花生过敏还能吃什么", true, store))
     }
 
     @Test
@@ -207,7 +205,7 @@ class MemoryRecallInjectionTest {
     }
 
     @Test
-    fun `the injected text is appended to the existing system message`() = runTest {
+    fun `the injected text is appended to the latest user message and leaves the system prefix alone`() = runTest {
         val repository = memoryRepository()
         repository.writeFile(scopeA, "/topics/food.md", foodMemory, MemoryRepository.NEW_FILE_VERSION)
         val store = RecordingStore(repository)
@@ -216,17 +214,54 @@ class MemoryRecallInjectionTest {
         val messages = listOf(UIMessage.system("人设"), UIMessage.user("花生过敏还能吃什么"))
         val request = messages.withRecallInjection(injection)
         assertEquals(2, request.size)
-        val system = request.first()
-        assertEquals(MessageRole.SYSTEM, system.role)
-        assertTrue(system.toText().startsWith("人设"))
-        assertTrue(system.toText().contains("我对花生严重过敏"))
+        assertEquals("人设", request.first().toText())
+        assertEquals(MessageRole.USER, request.last().role)
+        assertTrue(request.last().toText().contains("我对花生严重过敏"))
 
-        // 没有系统消息时新起一条合成系统消息，而不是丢掉召回内容
+        // 没有系统消息时也不新造系统消息，召回只跟着用户消息走
         val noSystem = listOf(UIMessage.user("花生过敏还能吃什么")).withRecallInjection(injection)
-        assertEquals(2, noSystem.size)
-        assertEquals(MessageRole.SYSTEM, noSystem.first().role)
-        assertTrue(noSystem.first().isSynthetic)
+        assertEquals(1, noSystem.size)
+        assertEquals(MessageRole.USER, noSystem.first().role)
         assertTrue(noSystem.first().toText().contains("我对花生严重过敏"))
+    }
+
+    @Test
+    fun `changing recall only diverges at the latest user message`() = runTest {
+        val repository = memoryRepository()
+        repository.writeFile(scopeA, "/topics/food.md", foodMemory, MemoryRepository.NEW_FILE_VERSION)
+        repository.writeFile(scopeA, "/topics/spiders.md", spiderMemory, MemoryRepository.NEW_FILE_VERSION)
+        val store = RecordingStore(repository)
+        val latest = UIMessage.user("下一轮聊什么")
+        val history = listOf(
+            UIMessage.system("稳定的人设"),
+            UIMessage.user("之前的问题"),
+            UIMessage.assistant("之前的回答"),
+            latest,
+        )
+        val food = checkNotNull(buildRecallInjection(assistantA, "花生过敏还能吃什么", false, store))
+        val spider = checkNotNull(buildRecallInjection(assistantA, "蜘蛛让我害怕", false, store))
+        val first = history.withRecallInjection(food, latest.id)
+        val second = history.withRecallInjection(spider, latest.id)
+
+        val report = PromptPrefixAudit.compare(
+            PromptPrefixAudit.fingerprint(first),
+            PromptPrefixAudit.fingerprint(second),
+        )
+        assertEquals("系统消息和历史必须逐字不变", history.lastIndex, report.firstDivergence)
+        assertEquals(history.lastIndex, report.commonPrefix)
+        assertEquals(history.size, report.currentMessages)
+    }
+
+    @Test
+    fun `deleting a memory removes it from the next recall`() = runTest {
+        val repository = memoryRepository()
+        val written = repository.writeFile(scopeA, "/topics/food.md", foodMemory, MemoryRepository.NEW_FILE_VERSION)
+        assertTrue(written is MemoryWriteResult.Success)
+        val store = RecordingStore(repository)
+        assertTrue(buildRecallInjection(assistantA, "花生过敏还能吃什么", false, store)!!.prompt.contains("花生"))
+
+        assertTrue(repository.deleteFile(scopeA, "/topics/food.md") is MemoryWriteResult.Success)
+        assertNull("删除后的下一轮不能再召回旧内容", buildRecallInjection(assistantA, "花生过敏还能吃什么", false, store))
     }
 
     @Test

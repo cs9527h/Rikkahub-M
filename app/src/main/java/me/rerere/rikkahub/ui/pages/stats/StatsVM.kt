@@ -47,6 +47,7 @@ data class UsagePoint(
     val promptTokens: Long,
     val completionTokens: Long,
     val cachedTokens: Long,
+    val cacheWriteTokens: Long = 0,
 ) {
     val totalTokens get() = promptTokens + completionTokens
 }
@@ -188,5 +189,6 @@ class StatsVM(
         promptTokens = this?.promptTokens ?: 0,
         completionTokens = this?.completionTokens ?: 0,
         cachedTokens = this?.cachedTokens ?: 0,
+        cacheWriteTokens = this?.cacheWriteTokens ?: 0,
     )
 }

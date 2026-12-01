@@ -7,7 +7,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -122,7 +122,11 @@ data class FloatingChatUiState(
 
 /** 收起时的小图标：应用 logo，生成中轮廓不停变形，结束后在角上标出结果 */
 @Composable
-fun ChatFloatingBubble(state: FloatingChatUiState, onClick: () -> Unit) {
+fun ChatFloatingBubble(
+    state: FloatingChatUiState,
+    onClick: () -> Unit,
+    onDoubleClick: (() -> Unit)? = null,
+) {
     val colors = MaterialTheme.colorScheme
     val logoLayers = rememberAppLogoLayers()
     val shapePosition = remember { Animatable(0f) }
@@ -160,7 +164,10 @@ fun ChatFloatingBubble(state: FloatingChatUiState, onClick: () -> Unit) {
                 // 不能用 elevation 阴影：轮廓是凹多边形，每帧都要重新三角剖分，变形时会把 RenderThread 卡住几十秒
                 .morphingDropShadow(logoShape, BubbleShadow)
                 .clip(logoShape)
-                .clickable(onClick = onClick)
+                .combinedClickable(
+                    onClick = onClick,
+                    onDoubleClick = onDoubleClick,
+                )
                 .drawAppLogo(logoLayers)
         )
         when {
