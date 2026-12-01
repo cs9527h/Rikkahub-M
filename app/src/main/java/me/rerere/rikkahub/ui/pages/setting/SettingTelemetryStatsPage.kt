@@ -1,12 +1,25 @@
 package me.rerere.rikkahub.ui.pages.setting
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -22,23 +35,28 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.nav.BackButton
-import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.DeveloperOptions
 import me.rerere.rikkahub.utils.plus
+import me.rerere.rikkahub.utils.sortVersionsByVersion
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
+import kotlin.math.max
 
 /** 统计看板接口：只读聚合数据，凭管理员令牌访问。 */
 private const val STATS_ENDPOINT = "https://8.133.167.195/telemetry/admin/api/stats?days=30"
@@ -57,9 +75,10 @@ private data class TelemetryStats(
 )
 
 /**
- * 「统计数据」二级页：从开发者选项进入，展示安装规模、活跃、版本与系统分布。
+ * 「统计数据」二级页：从开发者选项进入。
  *
- * 管理员令牌只保存在本机；第一次输入成功后就自动绑定，之后再进来直接拉数据。
+ * 只保留三块信息：规模与活跃、版本/系统分布、近 7 天趋势。长列表默认折叠，
+ * 版本号按数值从新到旧排，不按人数。
  */
 @Composable
 fun SettingTelemetryStatsPage() {
@@ -103,6 +122,14 @@ fun SettingTelemetryStatsPage() {
             TopAppBar(
                 title = { Text(stringResource(R.string.setting_telemetry_console)) },
                 navigationIcon = { BackButton() },
+                actions = {
+                    if (stats != null && token.isNotBlank()) {
+                        TextButton(
+                            enabled = !loading,
+                            onClick = { refresh(token) },
+                        ) { Text(if (loading) "刷新中…" else "刷新") }
+                    }
+                },
                 colors = CustomColors.topBarColors,
             )
         },
@@ -111,177 +138,103 @@ fun SettingTelemetryStatsPage() {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = innerPadding + PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (token.isBlank() || editingToken) {
                 item {
-                    CardGroup {
-                        item(
-                            headlineContent = { Text(if (token.isBlank()) "输入管理员密码" else "重新绑定密码") },
-                            supportingContent = {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(
-                                        "密码只保存在本机，用来读取汇总数据；验证成功后会记住，下次进入不再询问。",
-                                        style = MaterialTheme.typography.bodySmall,
-                                    )
-                                    OutlinedTextField(
-                                        value = password,
-                                        onValueChange = { password = it },
-                                        singleLine = true,
-                                        modifier = Modifier.fillMaxWidth(),
-                                        label = { Text("管理员密码") },
-                                        visualTransformation = PasswordVisualTransformation(),
-                                    )
-                                    error?.let {
-                                        Text(
-                                            it,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.error,
-                                        )
-                                    }
-                                    TextButton(
-                                        enabled = password.isNotBlank() && !loading,
-                                        onClick = { refresh(password.trim()) },
-                                    ) { Text(if (loading) "验证中…" else "保存并查看") }
-                                }
-                            },
-                        )
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        ),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                if (token.isBlank()) "输入管理员密码" else "重新绑定密码",
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                "密码只保存在本机，用来读取汇总数据；验证成功后会记住。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            OutlinedTextField(
+                                value = password,
+                                onValueChange = { password = it },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("管理员密码") },
+                                visualTransformation = PasswordVisualTransformation(),
+                            )
+                            error?.let {
+                                Text(
+                                    it,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                            TextButton(
+                                enabled = password.isNotBlank() && !loading,
+                                onClick = { refresh(password.trim()) },
+                            ) { Text(if (loading) "验证中…" else "保存并查看") }
+                        }
                     }
                 }
             }
 
             if (loading && stats == null) {
                 item {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 32.dp),
+                        contentAlignment = Alignment.Center,
                     ) { CircularProgressIndicator() }
                 }
             }
 
             stats?.let { snapshot ->
+                item { StatusCard(snapshot) }
+                item { OverviewCard(snapshot) }
                 item {
-                    CardGroup {
-                        item(
-                            headlineContent = { Text("采集状态") },
-                            supportingContent = {
-                                Text(
-                                    if (snapshot.paused) {
-                                        "已暂停：服务端暂不收新上报，看板数据停在停收前。"
-                                    } else {
-                                        "运行中：每台设备每天最多上报一次，只含版本、系统版本与随机安装 ID。"
-                                    }
-                                )
-                            },
-                        )
-                        item(
-                            headlineContent = { Text("安装规模") },
-                            supportingContent = {
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("累计安装实例 ${snapshot.installsTotal}")
-                                    Text("近 30 天新增 ${snapshot.newInstalls30d}")
-                                    val retained = snapshot.installsTotal - snapshot.newInstalls30d
-                                    if (retained > 0) Text("30 天前已存在 $retained")
-                                }
-                            },
-                        )
-                        item(
-                            headlineContent = { Text("活跃") },
-                            supportingContent = {
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("DAU ${snapshot.dau} · WAU ${snapshot.wau} · MAU ${snapshot.mau}")
-                                    if (snapshot.installsTotal > 0) {
-                                        val rate = snapshot.mau * 100 / snapshot.installsTotal
-                                        Text("月活跃占累计安装 $rate%")
-                                    }
-                                }
-                            },
-                        )
-                    }
+                    DistributionCard(
+                        title = "版本分布",
+                        subtitle = "近 30 天 · 按版本号从新到旧",
+                        entries = snapshot.versions,
+                        itemLabel = { it },
+                    )
                 }
+                item {
+                    DistributionCard(
+                        title = "Android 版本",
+                        subtitle = "近 30 天 · 按 API 等级从新到旧",
+                        entries = snapshot.sdk,
+                        itemLabel = { "API $it" },
+                    )
+                }
+                item { TrendCard(snapshot) }
 
                 item {
-                    CardGroup {
-                        item(
-                            headlineContent = { Text("版本分布（近 30 天）") },
-                            supportingContent = {
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    if (snapshot.versions.isEmpty()) {
-                                        Text("还没有版本数据")
-                                    } else {
-                                        snapshot.versions.forEach { (version, count) ->
-                                            Text("$version · $count 个实例（${percent(count, snapshot.versions)}%）")
-                                        }
-                                    }
-                                }
-                            },
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "每台设备每天最多上报一次",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        item(
-                            headlineContent = { Text("Android 版本（近 30 天）") },
-                            supportingContent = {
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    if (snapshot.sdk.isEmpty()) {
-                                        Text("还没有系统版本数据")
-                                    } else {
-                                        snapshot.sdk.forEach { (sdk, count) ->
-                                            Text("API $sdk · $count 个实例（${percent(count, snapshot.sdk)}%）")
-                                        }
-                                    }
-                                }
-                            },
-                        )
-                    }
-                }
-
-                item {
-                    CardGroup {
-                        item(
-                            headlineContent = { Text("近 7 天活跃") },
-                            supportingContent = {
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    if (snapshot.recentDays.isEmpty()) {
-                                        Text("还没有日活数据")
-                                    } else {
-                                        snapshot.recentDays.forEach { (day, active) -> Text("$day · $active") }
-                                    }
-                                }
-                            },
-                        )
-                        item(
-                            headlineContent = { Text("近 30 天概览") },
-                            supportingContent = {
-                                val activeDays = snapshot.allDays.filter { it.second > 0 }
-                                val total = snapshot.allDays.sumOf { it.second }
-                                val peak = snapshot.allDays.maxOfOrNull { it.second } ?: 0L
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("有上报的天数 ${activeDays.size} / ${snapshot.allDays.size}")
-                                    Text("日活合计 $total · 峰值 $peak")
-                                    activeDays.lastOrNull()?.let { Text("最近有数据：${it.first} · ${it.second}") }
-                                }
-                            },
-                        )
-                        item(
-                            headlineContent = { Text("刷新数据") },
-                            supportingContent = { Text("重新拉取一次，不会重复上报") },
-                            onClick = { token.takeIf { it.isNotBlank() }?.let { refresh(it) } },
-                        )
-                        item(
-                            headlineContent = { Text("更换密码") },
+                        TextButton(
                             onClick = {
                                 editingToken = true
                                 password = ""
                                 error = null
                             },
-                        )
-                    }
-                }
-
-                if (loading) {
-                    item {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) { CircularProgressIndicator() }
+                        ) { Text("更换密码") }
                     }
                 }
 
@@ -299,16 +252,272 @@ fun SettingTelemetryStatsPage() {
     }
 }
 
-private fun percent(count: Long, all: List<Pair<String, Long>>): Long {
-    val total = all.sumOf { it.second }
-    return if (total <= 0) 0 else count * 100 / total
+@Composable
+private fun StatusCard(snapshot: TelemetryStats) {
+    val color = if (snapshot.paused) MaterialTheme.colorScheme.error else Color(0xFF2E7D32)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(color),
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    if (snapshot.paused) "采集已暂停" else "采集运行中",
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    if (snapshot.paused) {
+                        "服务端暂不收新上报，看板停在停收前。"
+                    } else {
+                        "只收版本、系统版本与随机安装 ID，不含聊天内容。"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
 }
 
-private fun JSONObject.pairs(field: String): List<Pair<String, Long>> {
-    val obj = optJSONObject(field) ?: return emptyList()
-    return buildList {
-        obj.keys().forEach { key -> add(key to obj.optLong(key)) }
-    }.sortedByDescending { it.second }
+@Composable
+private fun OverviewCard(snapshot: TelemetryStats) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "累计安装",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        snapshot.installsTotal.toString(),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Text(
+                    "近 30 天 +${snapshot.newInstalls30d}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Metric("MAU", snapshot.mau, Modifier.weight(1f))
+                Metric("WAU", snapshot.wau, Modifier.weight(1f))
+                Metric("DAU", snapshot.dau, Modifier.weight(1f))
+            }
+            if (snapshot.installsTotal > 0) {
+                Text(
+                    "月活跃占累计安装 ${snapshot.mau * 100 / snapshot.installsTotal}%",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Metric(label: String, value: Long, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            value.toString(),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+@Composable
+private fun DistributionCard(
+    title: String,
+    subtitle: String,
+    entries: List<Pair<String, Long>>,
+    itemLabel: (String) -> String,
+) {
+    var expanded by remember(entries) { mutableStateOf(false) }
+    val sorted = remember(entries) { sortVersionsByVersion(entries) }
+    val total = sorted.sumOf { it.second }
+    val visible = if (expanded) sorted else sorted.take(6)
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (sorted.isEmpty()) {
+                Text(
+                    "还没有数据",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                visible.forEach { (key, count) ->
+                    val fraction = if (total <= 0) 0f else count.toFloat() / total
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            itemLabel(key),
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            "$count · ${(fraction * 100).toInt()}%",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { fraction },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp)),
+                    )
+                }
+                if (sorted.size > 6) {
+                    TextButton(
+                        onClick = { expanded = !expanded },
+                        contentPadding = PaddingValues(0.dp),
+                    ) {
+                        Text(if (expanded) "收起" else "查看全部 ${sorted.size} 项")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrendCard(snapshot: TelemetryStats) {
+    val days = snapshot.recentDays
+    val peak = days.maxOfOrNull { it.second } ?: 0L
+    val activeDays = snapshot.allDays.count { it.second > 0 }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("近 7 天活跃", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "峰值 $peak · 有上报 $activeDays/${snapshot.allDays.size} 天",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    "今日 ${snapshot.dau}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            if (days.isEmpty()) {
+                Text(
+                    "还没有日活数据",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(96.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    days.forEach { (day, active) ->
+                        val ratio = if (peak <= 0) 0f else active.toFloat() / peak
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Bottom,
+                        ) {
+                            Text(
+                                active.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.62f)
+                                    .height(max(3f, ratio * 56f).dp)
+                                    .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                                    .background(
+                                        if (ratio > 0f) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.surfaceVariant
+                                    ),
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                day.takeLast(5),
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 private suspend fun fetchStats(token: String): TelemetryStats = withContext(Dispatchers.IO) {
@@ -351,5 +560,12 @@ private suspend fun fetchStats(token: String): TelemetryStats = withContext(Disp
             recentDays = days.takeLast(7),
             allDays = days,
         )
+    }
+}
+
+private fun JSONObject.pairs(field: String): List<Pair<String, Long>> {
+    val obj = optJSONObject(field) ?: return emptyList()
+    return buildList {
+        obj.keys().forEach { key -> add(key to obj.optLong(key)) }
     }
 }

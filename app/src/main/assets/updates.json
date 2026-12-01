@@ -3,6 +3,17 @@
   "updatedAt": "2026-12-01T16:00:00Z",
   "releases": [
     {
+      "version": "1.2.19",
+      "tag": "v1.2.19",
+      "title": "Rikkahub-M 1.2.19",
+      "summary": "统计页版本号按数值排序，页面不再堆成流水账。",
+      "body": "## 优化\n\n- 开发者选项的统计页：版本分布按版本号从新到旧排列，`1.2.18` 不会再被排到 `1.2.8` 后面，也不再按上报人数排\n- Android 版本改为按 API 等级从新到旧排列\n- 统计页压缩为采集状态、规模与活跃、版本/系统分布、近 7 天趋势四块，去掉重复的 30 天概览\n- 版本和系统分布默认显示前 6 项，可展开全部；近 7 天趋势改成柱状图，不再堆一列日期\n- 刷新和更换密码移到顶栏与底部，不再混在指标里\n\n## 其他\n\n- 版本 1.2.19 / versionCode 86，包名 com.rikkahub.mate 与签名不变，可直接覆盖升级\n- 国内备用更新源已更新到本版",
+      "publishedAt": "2026-12-01T18:00:00Z",
+      "prerelease": false,
+      "source": "bundled",
+      "featured": true
+    },
+    {
       "version": "1.2.18",
       "tag": "v1.2.18",
       "title": "Rikkahub-M 1.2.18",
@@ -11,7 +22,7 @@
       "publishedAt": "2026-12-01T16:00:00Z",
       "prerelease": false,
       "source": "bundled",
-      "featured": true
+      "featured": false
     },
     {
       "version": "1.2.17",
@@ -22,7 +33,7 @@
       "publishedAt": "2026-12-01T13:00:00Z",
       "prerelease": false,
       "source": "bundled",
-      "featured": true
+      "featured": false
     },
     {
       "version": "1.2.16",
@@ -33,7 +44,7 @@
       "publishedAt": "2026-12-01T10:00:00Z",
       "prerelease": false,
       "source": "bundled",
-      "featured": true
+      "featured": false
     },
     {
       "version": "1.2.15",
@@ -44,7 +55,7 @@
       "publishedAt": "2026-12-01T07:00:00Z",
       "prerelease": false,
       "source": "bundled",
-      "featured": true
+      "featured": false
     },
     {
       "version": "1.2.14",
@@ -55,7 +66,7 @@
       "publishedAt": "2026-12-01T04:00:00Z",
       "prerelease": false,
       "source": "bundled",
-      "featured": true
+      "featured": false
     },
     {
       "version": "1.2.13",
@@ -66,7 +77,7 @@
       "publishedAt": "2026-12-01T02:30:00Z",
       "prerelease": false,
       "source": "bundled",
-      "featured": true
+      "featured": false
     },
     {
       "version": "1.2.12",
@@ -77,7 +88,7 @@
       "publishedAt": "2026-12-01T00:10:00Z",
       "prerelease": false,
       "source": "bundled",
-      "featured": true
+      "featured": false
     },
     {
       "version": "1.2.11",
@@ -88,7 +99,7 @@
       "publishedAt": "2026-11-30T22:30:00Z",
       "prerelease": false,
       "source": "bundled",
-      "featured": true
+      "featured": false
     },
     {
       "version": "1.2.10",
@@ -99,7 +110,7 @@
       "publishedAt": "2026-11-30T21:00:00Z",
       "prerelease": false,
       "source": "bundled",
-      "featured": true
+      "featured": false
     },
     {
       "version": "1.2.9",
@@ -110,7 +121,7 @@
       "publishedAt": "2026-11-30T19:30:00Z",
       "prerelease": false,
       "source": "bundled",
-      "featured": true
+      "featured": false
     },
     {
       "version": "1.2.8",
@@ -121,7 +132,7 @@
       "publishedAt": "2026-11-30T17:00:00Z",
       "prerelease": false,
       "source": "bundled",
-      "featured": true
+      "featured": false
     },
     {
       "version": "1.2.7",
