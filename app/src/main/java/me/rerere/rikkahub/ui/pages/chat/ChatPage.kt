@@ -47,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -211,18 +212,35 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
     }
 
     val chatListState = rememberLazyListState()
+    // 长会话只渲染最近一页，向上翻再扩窗；窗口随会话切换重建
+    // 会话内容从空变为有（首次从数据库读出）时重建窗口，确保直接贴到最后 120 条，
+    // 而不是先渲染全量再等一帧收窗。
+    val messageWindow = remember(conversation.id, conversation.messageNodes.isNotEmpty()) {
+        ChatMessageWindowState(conversation.messageNodes.size)
+    }
     LaunchedEffect(nodeId, conversation.messageNodes.size) {
         if (!vm.chatListInitialized && conversation.messageNodes.isNotEmpty()) {
             if (nodeId != null) {
                 val index = conversation.messageNodes.indexOfFirst { it.id == nodeId }
                 if (index >= 0) {
-                    chatListState.scrollToItem(index)
+                    val local = messageWindow.ensureVisible(index, conversation.messageNodes.size)
+                    repeat(4) { withFrameNanos { } }
+                    chatListState.scrollToItem(local)
                 }
             } else if (!vm.scrollAnchor.hasScrollTarget) {
-                chatListState.requestScrollToItem(conversation.currentMessages.size + 5)
+                repeat(4) { withFrameNanos { } }
+                chatListState.scrollToItem(
+                    (chatListState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
+                )
             }
             vm.chatListInitialized = true
         }
+    }
+    // 锚定的消息可能在窗口之外（例如重新生成很早的一条），先把它所在的页拉进来
+    LaunchedEffect(vm.scrollAnchor.nodeId, conversation.messageNodes.size) {
+        val anchor = vm.scrollAnchor.nodeId ?: return@LaunchedEffect
+        val index = conversation.messageNodes.indexOfFirst { it.id == anchor }
+        if (index >= 0) messageWindow.ensureVisible(index, conversation.messageNodes.size)
     }
 
     when {
@@ -248,6 +266,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
                     navController = navController,
                     vm = vm,
                     chatListState = chatListState,
+                    messageWindow = messageWindow,
                     assistant = assistant,
                     currentChatModel = currentChatModel,
                     bigScreen = true,
@@ -281,6 +300,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
                     navController = navController,
                     vm = vm,
                     chatListState = chatListState,
+                    messageWindow = messageWindow,
                     assistant = assistant,
                     currentChatModel = currentChatModel,
                     bigScreen = false,
@@ -309,6 +329,7 @@ private fun ChatPageContent(
     navController: Navigator,
     vm: ChatVM,
     chatListState: LazyListState,
+    messageWindow: ChatMessageWindowState,
     assistant: Assistant,
     currentChatModel: Model?,
     errors: List<ChatError>,
@@ -471,6 +492,7 @@ private fun ChatPageContent(
                 conversation = conversation,
                 state = chatListState,
                 previewListState = previewListState,
+                messageWindow = messageWindow,
                 selectionState = selectionState,
                 scrollAnchor = vm.scrollAnchor,
                 loading = loadingJob != null,
@@ -520,7 +542,9 @@ private fun ChatPageContent(
                     vm.scrollAnchor.release()
                     previewMode = false
                     scope.launch {
-                        chatListState.requestScrollToItem(index)
+                        val local = messageWindow.ensureVisible(index, conversation.messageNodes.size)
+                        repeat(4) { withFrameNanos { } }
+                        chatListState.scrollToItem(local)
                     }
                 },
                 onToolApproval = { toolCallId, approved, reason ->

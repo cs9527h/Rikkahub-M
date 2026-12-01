@@ -22,9 +22,12 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +77,7 @@ import kotlin.uuid.Uuid
 private const val TAG = "ChatList"
 private const val LOADING_INDICATOR_KEY = "LoadingIndicator"
 private const val SCROLL_BOTTOM_KEY = "ScrollBottomKey"
+private const val LOAD_EARLIER_KEY = "LoadEarlierMessages"
 
 @Composable
 fun ChatList(
@@ -81,6 +85,7 @@ fun ChatList(
     conversation: Conversation,
     state: LazyListState,
     previewListState: LazyListState,
+    messageWindow: ChatMessageWindowState,
     selectionState: ChatSelectionState,
     scrollAnchor: ChatScrollAnchorState,
     loading: Boolean,
@@ -145,6 +150,7 @@ fun ChatList(
                 innerPadding = innerPadding,
                 conversation = conversation,
                 state = state,
+                messageWindow = messageWindow,
                 scrollAnchor = scrollAnchor,
                 loading = loading,
                 compressing = compressing,
@@ -185,6 +191,8 @@ fun ChatList(
                     conversation = conversation,
                     chatListState = state,
                     listState = previewListState,
+                    messageStart = messageWindow.start,
+                    messageTopOffset = messageWindow.topOffset,
                     settings = settings,
                     hazeState = hazeState,
                     onJumpToMessage = onJumpToMessage,
@@ -218,6 +226,7 @@ private fun ChatListNormal(
     innerPadding: PaddingValues,
     conversation: Conversation,
     state: LazyListState,
+    messageWindow: ChatMessageWindowState,
     scrollAnchor: ChatScrollAnchorState,
     loading: Boolean,
     compressing: Boolean,
@@ -245,6 +254,15 @@ private fun ChatListNormal(
     val loadingState by rememberUpdatedState(loading)
     var isRecentScroll by remember { mutableStateOf(false) }
     val conversationUpdated by rememberUpdatedState(conversation)
+    LaunchedEffect(conversation.messageNodes.size) {
+        val info = state.layoutInfo
+        val atBottom = info.visibleItemsInfo.lastOrNull()?.index
+            ?.let { it >= info.totalItemsCount - 2 } ?: true
+        messageWindow.sync(conversation.messageNodes.size, atBottom)
+    }
+    val windowStart = messageWindow.start.coerceAtMost(conversation.messageNodes.size)
+    val visibleNodes = conversation.messageNodes.subList(windowStart, conversation.messageNodes.size)
+    SideEffect { scrollAnchor.updateWindow(windowStart, messageWindow.topOffset) }
     val density = LocalDensity.current
     val activity = androidx.activity.compose.LocalActivity.current as? me.rerere.rikkahub.RouteActivity
 
@@ -308,7 +326,7 @@ private fun ChatListNormal(
             .flatMap { it.models }
             .associateBy { it.id }
     }
-    val lastMessageIndex = conversation.messageNodes.lastIndex
+    val lastMessageIndex = visibleNodes.lastIndex
     // 流式输出时会频繁重组，只在相关配置变了才重新查找模型
     val needsSetup =
         remember(
@@ -333,7 +351,7 @@ private fun ChatListNormal(
                     // println("is bottom = ${visibleItemsInfo.isAtBottom()}, scroll = ${state.isScrollInProgress}, can_scroll = ${state.canScrollForward}, loading = $loading")
                     if (!state.isScrollInProgress && loadingState && scrollAnchor.autoFollow) {
                         if (visibleItemsInfo.isAtBottom()) {
-                            state.requestScrollToItem(conversationUpdated.messageNodes.lastIndex + 10)
+                            state.requestScrollToItem((state.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
                             // Log.i(TAG, "ChatList: scroll to ${conversationUpdated.messageNodes.lastIndex}")
                         }
                     }
@@ -371,8 +389,35 @@ private fun ChatListNormal(
                         .topFadingEdge(innerPadding.calculateTopPadding() + 24.dp)
                         .hazeSource(state = hazeState),
                 ) {
+                    if (windowStart > 0) {
+                        item(key = LOAD_EARLIER_KEY) {
+                            TextButton(
+                                onClick = {
+                                    // 记录当前第一条可见消息，扩窗后把它按原偏移放回原位，避免跳到更早内容
+                                    val anchor = state.layoutInfo.visibleItemsInfo
+                                        .firstOrNull { it.key != LOAD_EARLIER_KEY }
+                                    messageWindow.loadOlder()
+                                    scope.launch {
+                                        withFrameNanos { }
+                                        val nodeIndex = anchor?.key?.let { key ->
+                                            conversation.messageNodes.indexOfFirst { it.id == key }
+                                        } ?: -1
+                                        if (nodeIndex >= 0) {
+                                            state.scrollToItem(
+                                                messageWindow.localIndex(nodeIndex),
+                                                anchor?.offset ?: 0,
+                                            )
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("加载更早的消息")
+                            }
+                        }
+                    }
                     itemsIndexed(
-                        items = conversation.messageNodes,
+                        items = visibleNodes,
                         key = { index, item -> item.id },
                         // 长会话里节点复用比重建便宜：显式声明内容类型，Compose 才有机会跨节点复用布局，
                         // 滚动到几千条时掉帧明显更少（RM-002 的稳定 Key/内容类型部分）。
@@ -415,7 +460,7 @@ private fun ChatListNormal(
                                     onShare = {
                                         // 默认选中从第一条到这一条
                                         selectionState.start(
-                                            conversation.messageNodes.subList(0, index + 1).map { it.id }
+                                            conversation.messageNodes.subList(0, windowStart + index + 1).map { it.id }
                                         )
                                     },
                                     onUpdate = {

@@ -43,6 +43,19 @@ class ChatScrollAnchorState {
     private var waitingForNewUserMessage by mutableStateOf(false)
     private var lastUserNodeIdBeforeSend: Uuid? = null
 
+    // 消息窗口化后，列表下标和会话全量下标不再相同，锚点需要跟着窗口换算。
+    private var windowStart by mutableIntStateOf(0)
+    private var windowTopOffset by mutableIntStateOf(0)
+
+    internal fun updateWindow(start: Int, topOffset: Int) {
+        if (windowStart != start) windowStart = start
+        if (windowTopOffset != topOffset) windowTopOffset = topOffset
+    }
+
+    /** 全量下标 → 当前 LazyColumn 下标；不在窗口内返回 -1。 */
+    internal fun windowIndex(globalIndex: Int): Int =
+        if (globalIndex >= windowStart) globalIndex - windowStart + windowTopOffset else -1
+
     // Also guards initial bottom positioning when the first message is sent before history/header layout finishes.
     internal val hasScrollTarget: Boolean get() = waitingForNewUserMessage || nodeId != null
     internal val autoFollow: Boolean get() = !hasScrollTarget
@@ -141,9 +154,9 @@ internal fun ChatScrollAnchorState.rememberLastNodeMinHeight(
     val minHeight = remember(this, listState) { mutableIntStateOf(0) }
     val currentNodes by rememberUpdatedState(nodes)
     val anchorIndex by remember(this) {
-        derivedStateOf { nodeId?.let { id -> currentNodes.indexOfFirst { it.id == id } } ?: -1 }
+        derivedStateOf { nodeId?.let { id -> windowIndex(currentNodes.indexOfFirst { it.id == id }) } ?: -1 }
     }
-    val lastNodeIndex by remember { derivedStateOf { currentNodes.lastIndex } }
+    val lastNodeIndex by remember { derivedStateOf { windowIndex(currentNodes.lastIndex) } }
 
     LaunchedEffect(nodes) { onMessagesChanged(nodes) }
 
