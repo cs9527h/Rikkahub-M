@@ -269,6 +269,24 @@ class PromptPrefixRequestTest {
     }
 
     @Test
+    fun `deleted memory disappears from the next request and comes back after restore`() = runBlocking {
+        val question = UIMessage.user("我的项目用什么技术栈？")
+        val before = send(listOf(question))
+        assertTrue("删除前应当召回", before.userTexts().last().contains("/topics/project.md"))
+
+        memory.deleteFile(assistant.memoryId, "/topics/project.md")
+        val afterDelete = send(listOf(question))
+        val deleted = afterDelete.userTexts().last()
+        assertFalse("已删除的记忆不能再发给模型", deleted.contains("/topics/project.md"))
+        assertFalse("已删除的记忆正文不能再出现", deleted.contains("我的项目用 Kotlin"))
+        assertEquals("删除记忆不能让系统前缀跟着变", before.systemText(), afterDelete.systemText())
+
+        memory.restoreFile(assistant.memoryId, "/topics/project.md")
+        val restored = send(listOf(question))
+        assertTrue("恢复后重新可召回", restored.userTexts().last().contains("/topics/project.md"))
+    }
+
+    @Test
     fun `tool and memory instructions stay in the stable system message`() = runBlocking {
         val request = send(listOf(UIMessage.user("我的项目用什么技术栈？")))
         val system = request.systemText()
