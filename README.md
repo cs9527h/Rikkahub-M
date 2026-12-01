@@ -9,15 +9,15 @@
 [下载安装](https://github.com/cs9527h/Rikkahub-M/releases) · [更新日志](CHANGELOG_MATE.md) · [使用指南](docs/MATE_USER_GUIDE.md) · [问题反馈](https://github.com/cs9527h/Rikkahub-M/issues)
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v1.2.16**（2026-12-01，commit `e501faff`）
+> **最新正式版：v1.2.17**（2026-12-01，commit `30ee2545`）
 >
-> 安装包：[Rikkahub-M-1.2.16.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.16/Rikkahub-M-1.2.16.apk) · 17.9 MB · universal（arm64-v8a + x86_64）
+> 安装包：[Rikkahub-M-1.2.17.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.17/Rikkahub-M-1.2.17.apk) · 17.9 MB · universal（arm64-v8a + x86_64）
 >
-> SHA-256：`1c2be2b2cacca80b2d1959d83d442d15dc2686ebba2e3b89262705311562d86f`
+> SHA-256：`12b81165d111c15627873aa91e35e7f8f617bca2c0c15e6dac67828bede79ade`
 >
-> 本版摘要：万条长会话只渲染最近一页，往上翻再加载。
+> 本版摘要：更新检查不再并发打架，自动安装不再弹两次。
 >
-> 完整说明见 [v1.2.16 更新日志](docs/releases/1.2.16.md)。
+> 完整说明见 [v1.2.17 更新日志](docs/releases/1.2.17.md)。
 <!-- RELEASE-BLOCK:END -->
 
 ## 快速开始
