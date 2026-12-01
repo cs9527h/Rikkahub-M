@@ -208,9 +208,13 @@ class RikkaHubApp : Application() {
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             LifecycleEventObserver { _, event ->
                 if (event == Lifecycle.Event.ON_START || event == Lifecycle.Event.ON_STOP) {
-                    val settings = get<SettingsStore>().settingsFlow.value
-                    if (!settings.init && settings.backupReminderConfig.autoBackupOnAppLifecycle) {
-                        MateAutoBackupWorker.schedule(this@RikkaHubApp)
+                    // 冷启动时设置还没从磁盘读完，直接读 settingsFlow.value 会拿到默认值，
+                    // 自动备份开关为 true 的用户在第一次前后台切换时会被漏掉；等加载完成再判断。
+                    get<AppScope>().launch {
+                        val settings = get<SettingsStore>().awaitLoaded()
+                        if (settings.backupReminderConfig.autoBackupOnAppLifecycle) {
+                            MateAutoBackupWorker.schedule(this@RikkaHubApp)
+                        }
                     }
                 }
             }
