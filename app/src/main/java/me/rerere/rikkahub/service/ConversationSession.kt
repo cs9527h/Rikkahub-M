@@ -87,7 +87,7 @@ class ConversationSession(
     @Synchronized
     internal fun attachmentReferenceSnapshot(): SessionAttachmentReferences = attachmentCache.snapshot(
         conversation = state.value,
-        historyComplete = isInitialized,
+        historyComplete = isInitialized && state.value.historyComplete,
         historySubmitted = historySubmitted,
         inbox = inbox.state.value,
         submitting = submittingMessage,

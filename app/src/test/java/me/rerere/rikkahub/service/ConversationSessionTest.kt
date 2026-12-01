@@ -886,7 +886,7 @@ class ConversationSessionTest {
         session.initialize(load = { window })
 
         assertFalse(session.state.value.historyComplete)
-        assertFalse(session.attachmentReferenceSnapshot().historyComplete)
+        assertFalse(session.attachmentReferenceSnapshot().sent.historyComplete)
         var refused = false
         try {
             session.flush()
