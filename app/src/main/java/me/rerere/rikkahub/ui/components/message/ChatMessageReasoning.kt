@@ -178,12 +178,17 @@ private fun ReasoningContent(
             }
     ) {
         val reasoningContent = @Composable {
-            MarkdownBlock(
-                content = reasoning.reasoning.replaceRegexes(
+            // 思考内容同样按 token 增长，限到 ~20fps 再交给 Markdown，避免整段反复解析
+            val displayReasoning = rememberThrottledStreamingText(reasoning.reasoning, loading)
+            val visibleReasoning = remember(displayReasoning, assistant) {
+                displayReasoning.replaceRegexes(
                     assistant = assistant,
                     scope = AssistantAffectScope.ASSISTANT,
                     visual = true,
-                ),
+                )
+            }
+            MarkdownBlock(
+                content = visibleReasoning,
                 style = reasoningTextStyle,
                 streaming = loading,
                 modifier = Modifier.fillMaxSize(),

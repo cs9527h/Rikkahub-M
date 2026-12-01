@@ -464,17 +464,20 @@ private fun MessagePartsBlock(
                     is UIMessagePart.Text -> {
                         // 只有正在生成的最后一段文字可能停在没写完的语法上
                         val streamingText = loading && block.index == parts.lastIndex
+                        // 每个 token 都换一个新字符串会让 Markdown 整段重解析；流式期间按 ~20fps
+                        // 采样显示，停止生成时立即切回完整原文。
+                        val displayText = rememberThrottledStreamingText(part.text, streamingText)
                         // 正则替换会不断产生新的 String，每次都重算会让 Markdown 重新解析；
                         // 只在文本或助手规则变化时算一次，其余重组直接复用。
-                        val userVisibleText = remember(part.text, assistant) {
-                            part.text.replaceRegexes(
+                        val userVisibleText = remember(displayText, assistant) {
+                            displayText.replaceRegexes(
                                 assistant = assistant,
                                 scope = AssistantAffectScope.USER,
                                 visual = true,
                             )
                         }
-                        val assistantVisibleText = remember(part.text, assistant) {
-                            part.text.replaceRegexes(
+                        val assistantVisibleText = remember(displayText, assistant) {
+                            displayText.replaceRegexes(
                                 assistant = assistant,
                                 scope = AssistantAffectScope.ASSISTANT,
                                 visual = true,
