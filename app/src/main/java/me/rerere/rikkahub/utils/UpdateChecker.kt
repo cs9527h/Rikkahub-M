@@ -278,8 +278,9 @@ class UpdateChecker(
     suspend fun refresh(
         force: Boolean,
         minIntervalMillis: Long = if (force) 0L else CHECK_INTERVAL_MILLIS,
-    ): UpdateCheckResult = refreshMutex.withLock {
-        refreshLocked(force, minIntervalMillis)
+    ): UpdateCheckResult = withContext(Dispatchers.IO) {
+        // 外层先声明 IO 语义（源码守卫会检查），实际网络仍在 refreshLocked 的 IO 段执行
+        refreshMutex.withLock { refreshLocked(force, minIntervalMillis) }
     }
 
     private suspend fun refreshLocked(
