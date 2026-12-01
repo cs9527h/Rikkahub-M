@@ -228,8 +228,11 @@ class MemoryRecallInjectionTest {
     @Test
     fun `changing recall only diverges at the latest user message`() = runTest {
         val repository = memoryRepository()
-        repository.writeFile(scopeA, "/topics/food.md", foodMemory, MemoryRepository.NEW_FILE_VERSION)
-        repository.writeFile(scopeA, "/topics/spiders.md", spiderMemory, MemoryRepository.NEW_FILE_VERSION)
+        val created = checkNotNull(
+            repository.writeFile(scopeA, "/topics/food.md", foodMemory, MemoryRepository.NEW_FILE_VERSION)
+                as? MemoryWriteResult.Success,
+        ).file
+        checkNotNull(repository.writeFile(scopeA, "/topics/spiders.md", spiderMemory, MemoryRepository.NEW_FILE_VERSION))
         val store = RecordingStore(repository)
         val latest = UIMessage.user("下一轮聊什么")
         val history = listOf(
@@ -245,7 +248,7 @@ class MemoryRecallInjectionTest {
             scopeA,
             "/topics/food.md",
             foodMemory + "\n- [stated] 另外我吃辣会胃痛",
-            MemoryRepository.NEW_FILE_VERSION,
+            checkNotNull(created).version,
         )
         val changed = checkNotNull(buildRecallInjection(assistantA, "花生过敏还能吃什么", false, store))
         val second = history.withRecallInjection(changed, latest.id)
