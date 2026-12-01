@@ -22,9 +22,29 @@ object Telemetry {
 
     fun isEnabled(context: Context): Boolean = store(context).enabled
 
+    /** 真正允许采集/上报：既要有用户明确同意，也要保留统计开关。 */
+    fun isCollectionAllowed(context: Context): Boolean =
+        store(context).let { it.consentDecided && it.enabled }
+
+    /** 首次启动需要展示透明告知并让用户明确选择。 */
+    fun shouldAskConsent(context: Context): Boolean = !store(context).consentDecided
+
+    /** 用户已明确选择；同意才允许 initialize 自动上报。 */
+    fun recordConsent(context: Context, enabled: Boolean) {
+        val target = store(context)
+        target.enabled = enabled
+        target.consentDecided = true
+        if (enabled) {
+            target.failureCount = 0
+            target.nextAttemptAt = 0L
+        }
+    }
+
     fun setEnabled(context: Context, enabled: Boolean) {
         val target = store(context)
         target.enabled = enabled
+        // 设置页的显式开关同样视为用户表态，之后冷启动可自动上报。
+        target.consentDecided = true
         if (enabled) {
             // 重新打开时清掉旧的退避状态，但保留已有身份，避免无谓地造一条新记录
             target.failureCount = 0
@@ -41,7 +61,8 @@ object Telemetry {
         scope.launch {
             runCatching {
                 val prefs = store(applicationContext)
-                if (!prefs.enabled) return@runCatching
+                // 首次启动的告知弹窗出现前不能抢跑上报；明确关闭也同样停止。
+                if (!prefs.consentDecided || !prefs.enabled) return@runCatching
                 val transport = OkHttpTelemetryTransport()
                 val updater = TelemetryConfigUpdater(prefs, transport)
                 updater.refresh()

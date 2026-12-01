@@ -86,6 +86,7 @@ import me.rerere.rikkahub.data.model.withTranslation
 import me.rerere.rikkahub.data.model.withoutConversationFields
 import me.rerere.rikkahub.data.model.withoutUnresumableToolCalls
 import me.rerere.rikkahub.data.repository.ConversationRepository
+import me.rerere.rikkahub.data.repository.HISTORY_PAGE_SIZE
 import me.rerere.rikkahub.data.repository.FolderRepository
 import me.rerere.rikkahub.web.BadRequestException
 import me.rerere.rikkahub.web.NotFoundException
@@ -185,6 +186,9 @@ class ChatService(
         }
 
         override suspend fun write(previous: Conversation?, current: Conversation) {
+            check(current.historyComplete) {
+                "Refusing to write windowed conversation ${current.id}: full history was not loaded"
+            }
             if (previous == null && !conversationRepo.existsConversationById(current.id)) {
                 conversationRepo.insertConversation(current)
             } else {
@@ -330,7 +334,9 @@ class ChatService(
 
     /** 会话的最新内容：已加载的以内存为准，否则读数据库 */
     suspend fun getConversation(conversationId: Uuid): Conversation? =
-        sessionManager.get(conversationId)?.takeIf { it.isInitialized }?.state?.value
+        sessionManager.get(conversationId)
+            ?.takeIf { it.isInitialized && it.state.value.historyComplete }
+            ?.state?.value
             ?: conversationRepo.getConversationById(conversationId)
 
     fun getGenerationJobStateFlow(conversationId: Uuid): Flow<Job?> =
@@ -429,14 +435,68 @@ class ChatService(
         ).updateCurrentMessages(assistant.presetMessages)
     }
 
+    // 首屏只反序列化最近一页；万条会话打开时不再把整段历史读进堆。
+    private suspend fun loadConversation(conversationId: Uuid): Conversation? =
+        loadConversation(conversationId, historyLimit = HISTORY_PAGE_SIZE)
+
+    // 编辑、删除、重新生成、导出等需要完整历史时再读全量。
+    private suspend fun loadFullConversation(conversationId: Uuid): Conversation? =
+        loadConversation(conversationId, historyLimit = null)
+
     // 引入会话配置之前创建的会话没有固定配置，加载时按助手当前的值补上，之后不再随助手变化。
-    private suspend fun loadConversation(conversationId: Uuid): Conversation? {
-        val conversation = conversationRepo.getConversationById(conversationId) ?: return null
+    private suspend fun loadConversation(conversationId: Uuid, historyLimit: Int?): Conversation? {
+        val conversation = conversationRepo.getConversationById(conversationId, historyLimit) ?: return null
         // settingsFlow 在启动初期还是占位值，固定配置必须基于真实设置
         val bound = conversation.bindConfig(settingsStore.awaitLoaded())
         if (bound !== conversation) conversationRepo.updateConversationConfig(bound)
         return bound
     }
+
+    /** 窗口加载的会话在写库前必须补齐；已完整时是空操作。 */
+    private suspend fun ensureFullHistory(session: ConversationSession) {
+        if (session.state.value.historyComplete) return
+        session.ensureFullHistory { loadFullConversation(session.id) }
+    }
+
+    /** 聊天页“加载更早”：按 node_index+id 键集取一页，拼到当前窗口前面。 */
+    suspend fun loadOlderHistory(conversationId: Uuid): Boolean =
+        withLoadedSession(conversationId) { session ->
+            val current = session.state.value
+            if (current.historyComplete || current.messageNodes.isEmpty()) return@withLoadedSession false
+            val first = current.messageNodes.first()
+            val page = conversationRepo.getOlderMessageNodes(
+                uuid = conversationId,
+                beforeIndex = current.historyStart,
+                beforeNodeId = first.id,
+            )
+            if (page.nodes.isEmpty()) {
+                // 数据库里确实没有更早节点：把窗口标完整，避免按钮无限重试。
+                session.replaceHistoryWindow { it.copy(historyComplete = true, historyTotal = it.historyStart) }
+                false
+            } else {
+                session.replaceHistoryWindow { latest ->
+                    // 读页期间如果另一个入口已经推进了窗口，丢弃这次结果，避免覆盖新状态或拼出重复节点。
+                    if (latest.historyStart != current.historyStart) {
+                        latest
+                    } else {
+                        latest.copy(
+                            messageNodes = page.nodes + latest.messageNodes,
+                            historyStart = page.startIndex,
+                            historyTotal = page.totalCount,
+                            historyComplete = page.complete,
+                        )
+                    }
+                }
+                true
+            }
+        }
+
+    /** 供选择/导出/概览等依赖全量索引的 UI 路径显式补齐。 */
+    suspend fun ensureFullHistory(conversationId: Uuid): Boolean =
+        withLoadedSession(conversationId) { session ->
+            ensureFullHistory(session)
+            true
+        }
 
     /**
      * 加载会话后在最新状态上修改并落库。
@@ -444,6 +504,7 @@ class ChatService(
      */
     private suspend fun mutate(conversationId: Uuid, transform: (Conversation) -> Conversation): Conversation =
         withLoadedSession(conversationId) { session ->
+            ensureFullHistory(session)
             session.update(transform)
             session.flush().also { dispatchInbox(conversationId) }
         }
@@ -585,6 +646,8 @@ class ChatService(
         ) {
             try {
                 ensureInitialized(session)
+                // 新消息会落库；窗口态先补齐，避免 updateConversation delete+insert 丢掉更早节点。
+                ensureFullHistory(session)
                 finishInterruptedPendingTools(session)
 
                 val assistant = settingsStore.awaitLoaded().getStoredAssistantOf(session.state.value)
@@ -651,6 +714,8 @@ class ChatService(
                 )
                 // 加载前不知道是否在等审批；审批后执行完工具，这一轮会自己取走通知
                 if (session.state.value.isAwaitingToolApproval) return@launchGenerationJob
+                // 通知要追加成节点并落库，窗口态必须先补齐，否则 flush 会丢掉未加载的历史。
+                ensureFullHistory(session)
                 val notices = session.inbox.takeNotices()
                 if (notices.isEmpty()) return@launchGenerationJob
                 // 存成 user 节点：重新生成和分支都和普通消息一样
@@ -692,6 +757,7 @@ class ChatService(
                     previousJob?.join()
                     session.replyMessageId.value = null
                     ensureInitialized(session)
+                    ensureFullHistory(session)
                     val node = session.state.value.getMessageNodeByMessageId(messageId)
                         ?: return@launchGenerationJob
 
@@ -742,6 +808,7 @@ class ChatService(
                 try {
                     afterPreviousGeneration(previousJob) {
                         ensureInitialized(session)
+                        ensureFullHistory(session)
                         val newApprovalState = when {
                             answer != null -> ToolApprovalState.Answered(answer)
                             approved -> ToolApprovalState.Approved
@@ -1019,6 +1086,8 @@ class ChatService(
     }
 
     private suspend fun finishInterruptedPendingTools(session: ConversationSession) {
+        ensureInitialized(session)
+        ensureFullHistory(session)
         session.tryUpdate { it.cancelInterruptedTools() }
         session.flush()
     }
@@ -1102,6 +1171,7 @@ class ChatService(
         keepRecentMessages: Int = 0,
     ): Result<Unit> = runCatchingCancellable {
         withLoadedSession<Unit>(conversationId) { session ->
+            ensureFullHistory(session)
             synchronized(session) {
                 // 生成中的回复还没写完，压缩不到它，检查点也不能插到它前面。
                 // 等审批时允许压缩：保留区可以把待审批的工具留在检查点之后
@@ -1537,6 +1607,8 @@ class ChatService(
 
                     // Set loading state for translation
                     val loadingText = context.getString(R.string.translating)
+                    ensureInitialized(session)
+                    ensureFullHistory(session)
                     session.update { it.withTranslation(message.id, loadingText) }
 
                     translationHandler.translateText(
@@ -1582,7 +1654,10 @@ class ChatService(
         conversationId: Uuid,
         messageId: Uuid
     ): Conversation {
-        val source = withLoadedSession(conversationId) { it.state.value }
+        val source = withLoadedSession(conversationId) { session ->
+            ensureFullHistory(session)
+            session.state.value
+        }
         val existingTitles = conversationRepo.getTitlesOfAssistant(source.assistantId)
         val fork = source.fork(messageId, existingTitles, copyFile = ::copyChatFile)
             ?: throw NotFoundException("Message not found")
@@ -1624,6 +1699,7 @@ class ChatService(
         failIfMissing: Boolean = true,
     ) {
         withLoadedSession<Unit>(conversationId) { session ->
+            ensureFullHistory(session)
             session.withStoppedJobs(pauseInbox = true) {
                 session.update { conversation ->
                     conversation.deleteMessage(messageId)

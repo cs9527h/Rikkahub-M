@@ -111,10 +111,16 @@ fun ChatList(
     onToolAnswer: ((toolCallId: String, answer: String) -> Unit)? = null,
     onToggleFavorite: ((MessageNode) -> Unit)? = null,
     onConversationSystemPromptChange: ((String?) -> Unit)? = null,
+    onLoadOlderHistory: (suspend () -> Unit)? = null,
+    onRequestFullHistory: (suspend () -> Unit)? = null,
 ) {
     val previewProgress = rememberPreviewSwipeProgress(previewMode)
     val scope = rememberCoroutineScope()
     val currentPreviewMode by rememberUpdatedState(previewMode)
+    // 从屏幕边缘滑进概览也会走这里，不能只依赖菜单按钮补齐历史。
+    LaunchedEffect(previewMode) {
+        if (previewMode) onRequestFullHistory?.invoke()
+    }
     val currentOnPreviewModeChange by rememberUpdatedState(onPreviewModeChange)
     val currentConversation by rememberUpdatedState(conversation)
     val layoutDirection = LocalLayoutDirection.current
@@ -173,6 +179,7 @@ fun ChatList(
                 onToggleFavorite = onToggleFavorite,
                 onConversationSystemPromptChange = onConversationSystemPromptChange,
                 selectionState = selectionState,
+                onLoadOlderHistory = onLoadOlderHistory,
             )
         }
 
@@ -249,6 +256,7 @@ private fun ChatListNormal(
     onToggleFavorite: ((MessageNode) -> Unit)? = null,
     onConversationSystemPromptChange: ((String?) -> Unit)? = null,
     selectionState: ChatSelectionState,
+    onLoadOlderHistory: (suspend () -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val loadingState by rememberUpdatedState(loading)
@@ -261,7 +269,10 @@ private fun ChatListNormal(
         messageWindow.sync(conversation.messageNodes.size, atBottom)
     }
     val windowStart = messageWindow.start.coerceAtMost(conversation.messageNodes.size)
-    val visibleNodes = conversation.messageNodes.subList(windowStart, conversation.messageNodes.size)
+    // 数据库分页会把更早的页拼到数组前面；窗口仍只交给 LazyColumn 一页，
+    // 否则“加载更早”每次都会把 Key 表扩大一页，万条会话又回到线性变慢。
+    val windowEnd = (windowStart + messageWindow.pageSize).coerceAtMost(conversation.messageNodes.size)
+    val visibleNodes = conversation.messageNodes.subList(windowStart, windowEnd)
     SideEffect { scrollAnchor.updateWindow(windowStart, messageWindow.topOffset) }
     val density = LocalDensity.current
     val activity = androidx.activity.compose.LocalActivity.current as? me.rerere.rikkahub.RouteActivity
@@ -302,6 +313,7 @@ private fun ChatListNormal(
     // 聊天选择
     val selectedItems = selectionState.selectedItems
     var showExportSheet by remember { mutableStateOf(false) }
+    var loadingOlderHistory by remember { mutableStateOf(false) }
 
     // 普通阅读保留键盘 delta 补偿；用户回合置顶时按窗口高度补白，不把锚点滚到标题栏下。
     scrollAnchor.ImeAutoScroller(listState = state)
@@ -327,6 +339,12 @@ private fun ChatListNormal(
             .associateBy { it.id }
     }
     val lastMessageIndex = visibleNodes.lastIndex
+    val windowAtLatest = windowEnd == conversation.messageNodes.size
+    LaunchedEffect(conversation.historyComplete, conversation.messageNodes.size) {
+        if (conversation.historyComplete) {
+            messageWindow.completeHistory(conversation.messageNodes.size)
+        }
+    }
     // 流式输出时会频繁重组，只在相关配置变了才重新查找模型
     val needsSetup =
         remember(
@@ -389,30 +407,46 @@ private fun ChatListNormal(
                         .topFadingEdge(innerPadding.calculateTopPadding() + 24.dp)
                         .hazeSource(state = hazeState),
                 ) {
-                    if (windowStart > 0) {
+                    if (windowStart > 0 || conversation.hasOlderHistory) {
                         item(key = LOAD_EARLIER_KEY) {
                             TextButton(
+                                enabled = !loadingOlderHistory,
                                 onClick = {
-                                    // 记录当前第一条可见消息，扩窗后把它按原偏移放回原位，避免跳到更早内容
+                                    if (loadingOlderHistory) return@TextButton
+                                    // 记录当前第一条可见消息，扩窗/翻页后把它按原偏移放回原位，避免跳到更早内容
                                     val anchor = state.layoutInfo.visibleItemsInfo
                                         .firstOrNull { it.key != LOAD_EARLIER_KEY }
-                                    messageWindow.loadOlder()
+                                    loadingOlderHistory = true
                                     scope.launch {
-                                        withFrameNanos { }
-                                        val nodeIndex = anchor?.key?.let { key ->
-                                            conversation.messageNodes.indexOfFirst { it.id == key }
-                                        } ?: -1
-                                        if (nodeIndex >= 0) {
-                                            state.scrollToItem(
-                                                messageWindow.localIndex(nodeIndex),
-                                                anchor?.offset ?: 0,
-                                            )
+                                        try {
+                                            if (conversation.hasOlderHistory && onLoadOlderHistory != null) {
+                                                // 数据库里还有更早的页：交给 ChatService 按索引读取。
+                                                onLoadOlderHistory.invoke()
+                                                // 数据库页拼到列表最前面后，直接把视口放到新页顶部；
+                                                // 旧锚点在下一页，强行 scrollToItem 会越界，不能沿用本地扩窗的恢复逻辑。
+                                                withFrameNanos { }
+                                                state.scrollToItem(messageWindow.topOffset)
+                                            } else {
+                                                messageWindow.loadOlder()
+                                                withFrameNanos { }
+                                                val nodeIndex = anchor?.key?.let { key ->
+                                                    conversationUpdated.messageNodes.indexOfFirst { it.id == key }
+                                                } ?: -1
+                                                if (nodeIndex >= 0) {
+                                                    state.scrollToItem(
+                                                        messageWindow.localIndex(nodeIndex),
+                                                        anchor?.offset ?: 0,
+                                                    )
+                                                }
+                                            }
+                                        } finally {
+                                            loadingOlderHistory = false
                                         }
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Text("加载更早的消息")
+                                Text(if (loadingOlderHistory) "正在加载更早的消息…" else "加载更早的消息")
                             }
                         }
                     }
@@ -424,7 +458,7 @@ private fun ChatListNormal(
                         contentType = { _, _ -> "message-node" },
                     ) { index, node ->
                         Column(
-                            modifier = if (index == lastMessageIndex) Modifier.chatAnchorMinHeight(lastNodeMinHeight) else Modifier,
+                            modifier = if (windowAtLatest && index == lastMessageIndex) Modifier.chatAnchorMinHeight(lastNodeMinHeight) else Modifier,
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             ListSelectableItem(
@@ -444,7 +478,7 @@ private fun ChatListNormal(
                                     model = node.currentMessage.modelId?.let(modelById::get)
                                         ?: node.currentMessage.snapshotModel(),
                                     assistant = assistant,
-                                    loading = loading && !compressing && index == lastMessageIndex,
+                                    loading = loading && !compressing && windowAtLatest && index == lastMessageIndex,
                                     onRegenerate = {
                                         onRegenerate(node.currentMessage)
                                     },
@@ -458,10 +492,15 @@ private fun ChatListNormal(
                                         onDelete(node.currentMessage)
                                     },
                                     onShare = {
-                                        // 默认选中从第一条到这一条
-                                        selectionState.start(
-                                            conversation.messageNodes.subList(0, windowStart + index + 1).map { it.id }
-                                        )
+                                        // 默认选中从第一条到这一条；窗口态先补齐，避免“分享”只包含最近一页。
+                                        scope.launch {
+                                            onRequestFullHistory?.invoke()
+                                            val nodes = conversationUpdated.messageNodes
+                                            val target = nodes.indexOfFirst { it.id == node.id }
+                                            if (target >= 0) {
+                                                selectionState.start(nodes.subList(0, target + 1).map { it.id })
+                                            }
+                                        }
                                     },
                                     onUpdate = {
                                         onUpdateMessage(it)
@@ -474,15 +513,26 @@ private fun ChatListNormal(
                                     onClearTranslation = onClearTranslation,
                                     onToolApproval = onToolApproval,
                                     onToolAnswer = onToolAnswer,
-                                    lastMessage = index == lastMessageIndex,
+                                    lastMessage = windowAtLatest && index == lastMessageIndex,
                                 )
                             }
                             // 加载行必须在补白上方，同步测量避免回复变短时列表上下抖动。
-                            if (loading && index == lastMessageIndex) {
+                            if (loading && windowAtLatest && index == lastMessageIndex) {
                                 ChatLoadingIndicator(
                                     processingStatus = processingStatus,
                                     modifier = Modifier.align(Alignment.CenterHorizontally),
                                 )
+                            }
+                        }
+                    }
+
+                    if (windowEnd < conversation.messageNodes.size) {
+                        item(key = "LOAD_NEWER") {
+                            TextButton(
+                                onClick = { messageWindow.loadNewer(conversation.messageNodes.size) },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("加载较新的消息")
                             }
                         }
                     }

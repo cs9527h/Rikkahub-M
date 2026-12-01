@@ -208,6 +208,15 @@ class TelemetryReporterTest {
     }
 
     @Test
+    fun `does nothing before the user has made a privacy choice`() = runBlocking {
+        val transport = FakeTransport()
+        val prefs = InMemoryTelemetryStore(enabled = true, consentDecided = false)
+        val result = reporter(prefs, transport).reportIfDue("1.2.0", 34)
+        assertEquals("no-consent", (result as ReportResult.Skipped).reason)
+        assertTrue(transport.requests.isEmpty())
+    }
+
+    @Test
     fun `does nothing without accepted config`() = runBlocking {
         val transport = FakeTransport()
         val prefs = InMemoryTelemetryStore(enabled = true)

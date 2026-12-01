@@ -78,6 +78,8 @@ object Diagnostics {
         if (cost <= 0L || cost > 120_000L) return
         val context = appContext ?: return
         scope.launch {
+            // 主开关关闭后连首帧采样也不落盘；读取放 IO，避免首帧后主线程做 SharedPreferences。
+            if (!Telemetry.isCollectionAllowed(context)) return@launch
             val store = prefs(context)
             val samples = (store.getString(KEY_SAMPLES, "").orEmpty())
                 .split(',')
@@ -100,10 +102,16 @@ object Diagnostics {
     fun uploadIfDue(context: Context, appVersion: String, versionCode: Int, sdk: Int) {
         val app = context.applicationContext
         attach(app)
-        if (!isEnabled(app)) return
         val store = prefs(app)
         val day = utcDay()
-        if (store.getString(KEY_LAST_DAY, null) == day) return
+        // 诊断开关和匿名统计主开关任一关闭都不自动上传；关闭后不再产生后台请求。
+        if (!shouldAutoUpload(
+                enabled = isEnabled(app),
+                statisticsEnabled = Telemetry.isCollectionAllowed(app),
+                lastUploadDay = store.getString(KEY_LAST_DAY, null),
+                today = day,
+            )
+        ) return
         scope.launch {
             runCatching { send(app, appVersion, versionCode, sdk) }
                 .onSuccess { store.edit().putString(KEY_LAST_DAY, day).apply() }
@@ -247,3 +255,12 @@ object Diagnostics {
         SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
             .format(Date())
 }
+
+
+/** 自动诊断上传的纯策略，供 JVM 测试；手动“立即上传”不走这里。 */
+internal fun shouldAutoUpload(
+    enabled: Boolean,
+    statisticsEnabled: Boolean,
+    lastUploadDay: String?,
+    today: String,
+): Boolean = enabled && statisticsEnabled && lastUploadDay != today

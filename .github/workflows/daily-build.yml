@@ -85,6 +85,8 @@ jobs:
             ./gradlew :app:connectedGithubDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=me.rerere.rikkahub.data.ai.memory --stacktrace --no-daemon
             grep -R -q --include='TEST-*.xml' 'HistoryMemoryMigrationTest' app/build/outputs/androidTest-results
             grep -R -q --include='TEST-*.xml' 'HistoryMemoryIntegrationTest' app/build/outputs/androidTest-results
+            ./gradlew :app:connectedGithubDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=me.rerere.rikkahub.data.db.dao --stacktrace --no-daemon
+            grep -R -q --include='TEST-*.xml' 'MessageNodePagingTest' app/build/outputs/androidTest-results
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -16,6 +16,29 @@ interface MessageNodeDAO {
     @Query("SELECT * FROM message_node WHERE conversation_id = :conversationId ORDER BY node_index ASC")
     suspend fun getNodesOfConversation(conversationId: String): List<MessageNodeEntity>
 
+    @Query("SELECT COUNT(*) FROM message_node WHERE conversation_id = :conversationId")
+    suspend fun countNodesOfConversation(conversationId: String): Int
+
+    /** 最近一页；按 node_index 倒序走 (conversation_id,node_index) 索引，避免先全量排序再 offset。 */
+    @Query(
+        "SELECT * FROM message_node WHERE conversation_id = :conversationId " +
+            "ORDER BY node_index DESC, id DESC LIMIT :limit"
+    )
+    suspend fun getLatestNodesOfConversation(conversationId: String, limit: Int): List<MessageNodeEntity>
+
+    /** 键集分页：严格取 node_index 之前的节点，同一 node_index 用 id 打破平局，避免并发插入导致重复/跳页。 */
+    @Query(
+        "SELECT * FROM message_node WHERE conversation_id = :conversationId " +
+            "AND (node_index < :beforeIndex OR (node_index = :beforeIndex AND id < :beforeId)) " +
+            "ORDER BY node_index DESC, id DESC LIMIT :limit"
+    )
+    suspend fun getNodesBefore(
+        conversationId: String,
+        beforeIndex: Int,
+        beforeId: String,
+        limit: Int,
+    ): List<MessageNodeEntity>
+
     @Query(
         "SELECT * FROM message_node WHERE conversation_id = :conversationId " +
             "ORDER BY node_index ASC LIMIT :limit OFFSET :offset"

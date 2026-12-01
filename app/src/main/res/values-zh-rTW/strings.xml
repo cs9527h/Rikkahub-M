@@ -1797,7 +1797,7 @@
   <string name="setting_telemetry_title">匿名使用統計</string>
   <string name="setting_developer_options">開發者選項</string>
   <string name="setting_telemetry_console">統計數據</string>
-  <string name="setting_telemetry_desc">僅傳送隨機安裝識別碼、應用程式版本、Android 版本與活躍日期。不收集聊天、記憶、檔案、API Key、硬體識別碼與位置，也不保存 IP。預設開啟，可隨時在本頁關閉。</string>
+  <string name="setting_telemetry_desc">僅傳送隨機安裝識別碼、應用程式版本、Android 版本與活躍日期。不收集聊天、記憶、檔案、API Key、硬體識別碼與位置，也不保存 IP。首次啟動時由你選擇，可隨時在此關閉。</string>
   <string name="update_channel_app_updates">應用程式更新提醒</string>
   <string name="update_channel_app_updates_desc">發現新版本時發送一則通知，點按開啟「關於」頁面</string>
   <string name="update_channel_download">應用程式更新下載</string>
@@ -1811,4 +1811,17 @@
   <string name="update_notification_ready_text">已通過校驗，點按開啟系統安裝程式</string>
   <string name="update_notification_paused_title">更新下載已暫停</string>
   <string name="update_notification_paused_text">需要時可繼續下載，已下載的部分會盡量續傳</string>
+  <string name="telemetry_consent_title">匿名統計</string>
+  <string name="telemetry_consent_message">Rikkahub-M 可傳送隨機安裝識別碼、應用程式版本、Android 版本與活躍日期，用於估算安裝量與崩潰情況。不會傳送聊天、記憶、檔案、API Key、硬體識別碼或位置，也不保存 IP。你可以隨時在關於頁變更。</string>
+  <string name="telemetry_consent_allow">允許</string>
+  <string name="telemetry_consent_deny">不允許</string>
+  <string name="setting_telemetry_delete_title">刪除已上報的統計</string>
+  <string name="setting_telemetry_delete_summary">只刪除此安裝的隨機識別碼與伺服器記錄，不影響聊天、記憶與本機資料</string>
+  <string name="setting_telemetry_delete_confirm_title">刪除統計資料？</string>
+  <string name="setting_telemetry_delete_confirm_message">會請求伺服器刪除此安裝的隨機識別碼與記錄，成功後本機識別碼也會清除。刪除後仍可繼續使用，統計開關保持不變。</string>
+  <string name="setting_telemetry_delete_deleted">已刪除此安裝的統計資料</string>
+  <string name="setting_telemetry_delete_nothing">沒有可刪除的統計資料</string>
+  <string name="setting_telemetry_delete_failed">刪除失敗（%1$s），可稍後重試</string>
+  <string name="setting_telemetry_delete_action">刪除</string>
+  <string name="setting_telemetry_delete_in_progress">刪除中…</string>
 </resources>

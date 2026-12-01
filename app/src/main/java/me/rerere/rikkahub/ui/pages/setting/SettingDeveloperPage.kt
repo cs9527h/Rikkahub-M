@@ -87,11 +87,9 @@ fun SettingDeveloperPage() {
                         },
                     )
                     item(
-                        headlineContent = { Text("删除已上报的统计") },
+                        headlineContent = { Text(stringResource(R.string.setting_telemetry_delete_title)) },
                         supportingContent = {
-                            Text(
-                                deleteStatus ?: "只删除本安装的随机标识与服务端汇总记录；不影响聊天和本地数据"
-                            )
+                            Text(deleteStatus ?: stringResource(R.string.setting_telemetry_delete_summary))
                         },
                         onClick = {
                             if (!deleting) confirmDelete = true
@@ -162,9 +160,9 @@ fun SettingDeveloperPage() {
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { if (!deleting) confirmDelete = false },
-            title = { Text("删除统计数据？") },
+            title = { Text(stringResource(R.string.setting_telemetry_delete_confirm_title)) },
             text = {
-                Text("会请求服务器删除本安装的随机标识与记录，成功后本地标识也会清除。删除后仍可继续使用，统计开关保持不变。")
+                Text(stringResource(R.string.setting_telemetry_delete_confirm_message))
             },
             confirmButton = {
                 TextButton(
@@ -174,18 +172,30 @@ fun SettingDeveloperPage() {
                         scope.launch {
                             val result = Telemetry.deleteAll(context)
                             deleteStatus = when (result) {
-                                DeleteResult.Deleted -> "已删除本安装的统计数据"
-                                DeleteResult.NothingToDelete -> "没有可删除的统计数据"
-                                is DeleteResult.Failed -> "删除失败（${result.reason}），可稍后重试"
+                                DeleteResult.Deleted -> context.getString(R.string.setting_telemetry_delete_deleted)
+                                DeleteResult.NothingToDelete -> context.getString(R.string.setting_telemetry_delete_nothing)
+                                is DeleteResult.Failed -> context.getString(
+                                    R.string.setting_telemetry_delete_failed,
+                                    result.reason,
+                                )
                             }
                             deleting = false
                             confirmDelete = false
                         }
                     },
-                ) { Text(if (deleting) "删除中…" else "删除") }
+                ) {
+                    Text(
+                        stringResource(
+                            if (deleting) R.string.setting_telemetry_delete_in_progress
+                            else R.string.setting_telemetry_delete_action
+                        )
+                    )
+                }
             },
             dismissButton = {
-                TextButton(enabled = !deleting, onClick = { confirmDelete = false }) { Text("取消") }
+                TextButton(enabled = !deleting, onClick = { confirmDelete = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
             },
         )
     }
