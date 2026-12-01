@@ -36,7 +36,6 @@ import me.rerere.rikkahub.data.ai.memory.buildRecallInjection
 import me.rerere.rikkahub.data.ai.memory.recalledFiles
 import me.rerere.rikkahub.data.ai.memory.withRecallInjection
 import me.rerere.rikkahub.data.ai.prompts.buildMemoryToolRules
-import me.rerere.rikkahub.data.ai.tools.ChatToolFactory
 import me.rerere.rikkahub.data.ai.transformers.Base64ImageToLocalFileTransformer
 import me.rerere.rikkahub.data.ai.transformers.DocumentAsPromptTransformer
 import me.rerere.rikkahub.data.ai.transformers.InputMessageTransformer
@@ -98,22 +97,25 @@ class ChatRequestFactory(
     private val context: Context,
     private val providerManager: ProviderManager,
     private val usageRecorder: UsageRecorder,
-    private val chatToolFactory: ChatToolFactory,
+    /**
+     * 本轮的工具体。只在这里收成一个函数，是为了让请求前缀用例能在真实请求装配路径上
+     * 给出受控的工具列表（工具说明属于系统前缀），不必连带构造 MCP、技能、工作区等一整套工厂。
+     */
+    private val createTools: suspend (
+        settings: Settings,
+        assistant: Assistant,
+        model: Model,
+        conversationId: Uuid,
+        workspaceCwd: String?,
+    ) -> List<Tool>,
     private val memoryRepository: MemoryRepository,
     private val historyDatabase: AppDatabase,
-    templateTransformer: TemplateTransformer,
-    workspaceRepository: WorkspaceRepository,
+    /**
+     * 决定发出去正文的输入转换链，按顺序执行。默认链见 [defaultInputTransformers]；
+     * 请求前缀用例可以用同一实现的一个子集直接驱动装配路径。
+     */
+    private val inputTransformers: List<InputMessageTransformer> = defaultInputTransformers(),
 ) {
-    private val inputTransformers: List<InputMessageTransformer> = listOf(
-        TimeReminderTransformer,
-        PromptInjectionTransformer,
-        PlaceholderTransformer,
-        DocumentAsPromptTransformer,
-        OcrTransformer,
-        templateTransformer,
-        WorkspaceReminderTransformer(workspaceRepository),
-    )
-
     private val outputTransformers: List<OutputMessageTransformer> = listOf(
         ThinkTagTransformer,
         Base64ImageToLocalFileTransformer,
@@ -143,12 +145,12 @@ class ChatRequestFactory(
             conversationId = conversation.id,
             conversationSystemPrompt = conversation.customSystemPrompt,
             workspaceCwd = conversation.workspaceCwd,
-            tools = chatToolFactory.createTools(
-                settings = settings,
-                assistant = assistant,
-                model = model,
-                conversationId = conversation.id,
-                workspaceCwd = conversation.workspaceCwd,
+            tools = createTools(
+                settings,
+                assistant,
+                model,
+                conversation.id,
+                conversation.workspaceCwd,
             ),
         )
     }
@@ -374,6 +376,20 @@ class ChatRequestFactory(
         )
         return StepRequest(requestMessages, params)
     }
+}
+
+/** 应用默认的输入转换链：时间提醒 → 提示词注入 → 占位符 → 文档/OCR → 模板 → 工作区提示 */
+internal fun defaultInputTransformers(
+    templateTransformer: TemplateTransformer? = null,
+    workspaceRepository: WorkspaceRepository? = null,
+): List<InputMessageTransformer> = buildList {
+    add(TimeReminderTransformer)
+    add(PromptInjectionTransformer)
+    add(PlaceholderTransformer)
+    add(DocumentAsPromptTransformer)
+    add(OcrTransformer)
+    templateTransformer?.let(::add)
+    workspaceRepository?.let { add(WorkspaceReminderTransformer(it)) }
 }
 
 private const val CONTINUATION_HINT =

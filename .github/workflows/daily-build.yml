@@ -95,5 +95,5 @@ jobs:
             app/build/reports/lint-results*
             app/build/reports/androidTests/**
             app/build/outputs/androidTest-results/**
-            app/schemas/**/36.json
+            app/schemas/**
           if-no-files-found: warn

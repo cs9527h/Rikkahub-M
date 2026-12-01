@@ -56,6 +56,16 @@
 | RM-041 | 部分 | 助手独立库/全局库隔离用例继续通过；删除记忆后下一轮不再召回 | 隐私设置变更后的真实数据库/UI 失效未端到端验证 |
 | RM-085 | 部分 | 本表、路线图和 `docs/MEMORY_PROMPT_CACHE.md` 记录本轮根因、改动、CI 与未完成项 | 真实 API 对照、真机手势、APK 发布仍未完成 |
 
+## 2026-12-01 第四轮增量（Provider 边界抓包 / schema 补齐）
+
+| ID | 状态 | 本轮证据 | 仍未满足 |
+|---|---|---|---|
+| RM-025 | 部分 | 补齐 `app/schemas/.../42.json`；新增模拟器用例 `UsageRecordMigrationTest` 验证 41→42 迁移后旧流水与 cached 原值保留、`cache_write_tokens` 默认 0 | OpenAI/Google 的 prompt 语义未全量核对；无真实缓存写入账单数据 |
+| RM-031 | 部分 | `ChatRequestFactory` 改为可注入工具函数与输入转换链（生产接线不变）；新增 `PromptPrefixRequestTest`：真实装配路径 + 假 Provider 抓 `StepRequest`，覆盖连续三轮、重新生成、分支、关闭记忆、记忆库后台变化、工具/规则位置、sessionId 与 currentUserMessageId | 真实 API 20K/40K/50K 对照未执行；Provider 内部是否重排消息未逐行核对 |
+| RM-040 | 部分 | 系统规则与动态召回分离的前提下，新增用例确认召回只出现在最新用户消息末尾、且不写回历史；`memoryRecallTokenBudget` 上限未改 | 不同 Provider 的缓存计费差异未验证 |
+| RM-041 | 部分 | 关闭记忆的请求不含召回与记忆写入规则；跨助手隔离用例继续通过 | 隐私设置变更后真实 DB/UI 失效未端到端验证 |
+| RM-085 | 部分 | 新增 `docs/audit/2026-12-01-prompt-prefix-residual.md` 记残余前缀源；`MEMORY_PROMPT_CACHE.md` 第 9 节记录本轮证据与缺口；CI 产物改为上传全部 schema 供核对 | 真实 API 对照、真机手势、APK 发布仍未完成 |
+
 ## 10 性能与流畅度
 
 | ID | 状态 | 源码证据 | 缺口 / 下一步 |

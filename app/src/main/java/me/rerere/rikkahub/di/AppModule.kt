@@ -5,6 +5,7 @@ import kotlinx.serialization.json.Json
 import me.rerere.ai.provider.ProviderManager
 import me.rerere.rikkahub.AppScope
 import me.rerere.rikkahub.data.ai.ChatRequestFactory
+import me.rerere.rikkahub.data.ai.defaultInputTransformers
 import me.rerere.rikkahub.data.ai.account.ProviderAccountManager
 import me.rerere.rikkahub.data.ai.memory.HistoryMemoryManager
 import me.rerere.rikkahub.data.ai.tools.ChatToolFactory
@@ -154,11 +155,13 @@ val appModule = module {
             context = get(),
             providerManager = get(),
             usageRecorder = get(),
-            chatToolFactory = get(),
+            createTools = get<ChatToolFactory>()::createTools,
             memoryRepository = get(),
             historyDatabase = get(),
-            templateTransformer = get(),
-            workspaceRepository = get(),
+            inputTransformers = defaultInputTransformers(
+                templateTransformer = get(),
+                workspaceRepository = get(),
+            ),
         )
     }
 

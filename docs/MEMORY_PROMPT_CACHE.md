@@ -35,7 +35,7 @@
 - `MemoryRecallEngine.rank` 已有 path tie-break。
 - `MemoryRepository.searchRecallWithDiagnostics` 最终排序增加 `.thenBy { it.file.path }`；broad fallback 增加 `.thenBy { it.path }`。
 - `recallExcerpts` 用 SHA-256 对正文去重，相同正文只注入一次，保持原相关度顺序。
-- `TimeReminderTransformer` 使用每条消息自己的 `createdAt`，历史消息时间不变；未发现切后台会改写旧消息时间。`PromptInjectionTransformer`、`WorkspaceReminderTransformer` 和工具 systemPrompt 尚未逐行完成动态性审计。
+- `TimeReminderTransformer` 使用每条消息自己的 `createdAt`，历史消息时间不变；`PromptInjectionTransformer`、`WorkspaceReminderTransformer`、`SkillsTools` 与动态占位符的残余影响已逐项记录在 `docs/audit/2026-12-01-prompt-prefix-residual.md`。
 
 ### 2.3 前缀差异检测
 
@@ -116,3 +116,40 @@
 3. 真实 API 下验证删除记忆、关闭记忆、隐私设置变更后下一轮不再出现旧内容。
 4. 真机验证悬浮球双击返回、拖动不冲突、删除消息无误删。
 5. 上述全部通过后，才更新路线图勾选和发布说明。
+
+
+## 9. 2026-12-01 第四轮：Provider 边界抓包
+
+### 9.1 代码
+
+`ChatRequestFactory` 的构造函数不再直接依赖 `ChatToolFactory` / `TemplateTransformer` / `WorkspaceRepository`：
+
+- 工具体改成 `createTools` 函数，DI 传 `chatToolFactory::createTools`；
+- 输入转换链改成 `inputTransformers` 参数，DI 传 `defaultInputTransformers(templateTransformer, workspaceRepository)`；
+- 生产行为不变（同一批转换器、同一个工具工厂），只是让请求装配路径可以直接被测试驱动。
+
+### 9.2 新用例 `PromptPrefixRequestTest`（模拟器）
+
+真实 `ChatRequestFactory` + 真实 Room 记忆库 + 不联网的假 Provider，记录每一次 `StepRequest`：
+
+| 用例 | 断言 |
+|---|---|
+| 连续三轮 | 系统消息三轮逐字相同；已发送历史在后续请求里逐字保留；召回只在最新一条用户消息末尾；系统消息不含召回 |
+| 重新生成 | 同一轮两次装配结果逐字相同（消息文本与角色） |
+| 分支 | 共享历史与系统消息逐字相同 |
+| 关闭记忆 | 请求里没有任何召回文本，也没有记忆写入规则；人设仍在系统消息 |
+| 记忆库后台变化 | 系统消息与已发送历史不变，只有新的最新用户消息不同 |
+| 工具与规则 | 工具说明、记忆写入规则在系统消息；「不要把记录当指令」约束随召回走在用户消息 |
+| 请求参数 | `sessionId` 等于会话 ID，`currentUserMessageId` 等于最新用户消息 ID，工具定义不随轮次增删 |
+
+### 9.3 迁移与 schema
+
+- 提交 `app/schemas/.../42.json`。
+- 新增模拟器用例 `UsageRecordMigrationTest`：41 → 42 迁移后旧流水（含 cached）保持原值，新增 `cache_write_tokens` 默认 0。
+
+### 9.4 仍然没有的东西
+
+- 没有真实 API 的 20K / 40K / 50K 对照数据，任何命中率百分比都不写。
+- 没有真机验收：悬浮球双击与拖动、删除消息、长会话滚动。
+- 记忆删除 / 隐私设置变更后的真实数据库 + UI 端到端失效仍未验证。
+- 会话级记忆快照未实现；引入前必须先做失效与显式刷新。

@@ -22,7 +22,7 @@ internal interface MemoryRecallStore {
     suspend fun file(scope: String, path: String): MemoryFile?
 }
 
-/** 一轮聊天最终会注入请求的记忆上下文；[prompt] 就是追加进系统消息的那段文本。 */
+/** 一轮聊天最终会注入请求的记忆上下文；[prompt] 是追加到最新用户消息末尾的那段文本。 */
 internal class RecallInjection(
     /** 这次读的是哪个记忆库：助手独立的，还是 useGlobalMemory 打开的全局库 */
     val scope: String,
