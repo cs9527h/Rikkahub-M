@@ -141,6 +141,8 @@ internal fun ChatListPreview(
     conversation: Conversation,
     chatListState: LazyListState,
     listState: LazyListState,
+    messageStart: Int,
+    messageTopOffset: Int,
     settings: Settings,
     hazeState: HazeState,
     onJumpToMessage: (Int) -> Unit,
@@ -168,8 +170,11 @@ internal fun ChatListPreview(
         settings.providers.flatMap { it.models }.associateBy { it.id }
     }
 
-    // 打开时的阅读位置；概览期间聊天列表不动，记一次就够
-    val currentIndex = remember { chatListState.firstVisibleItemIndex }
+    // 打开时的阅读位置；概览期间聊天列表不动，记一次就够。
+    // 列表只装了最近一页，firstVisibleItemIndex 是窗口内下标，要换算回全会话下标。
+    val currentIndex = remember {
+        (chatListState.firstVisibleItemIndex - messageTopOffset + messageStart).coerceAtLeast(0)
+    }
     // listState 由外部持有（顶栏胶囊要读它），每次打开都重新定位：停在当前轮的前一轮，让上面露出一点上下文。
     // 要等卡片算出来、列表里有内容之后才能滚
     val loaded = loadedRounds != null
