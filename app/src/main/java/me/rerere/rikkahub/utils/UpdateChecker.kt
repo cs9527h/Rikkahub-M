@@ -16,6 +16,8 @@ import androidx.core.net.toUri
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -158,6 +160,14 @@ class UpdateChecker(
 
     private val downloadState = MutableStateFlow<UpdateDownloadState>(UpdateDownloadState.Idle)
 
+    /**
+     * 前台自动拉起安装页成功后置真：下载服务据此跳过「下载完成」通知，
+     * 避免全屏 Intent 再弹一次安装器。
+     */
+    @Volatile
+    var installerLaunchedForReady: Boolean = false
+        private set
+
     /** 上次中断留下的半截安装包；界面据此提示「继续上次下载」。 */
     private val partialBytes = MutableStateFlow(0L)
     val partialDownloadBytes: StateFlow<Long> = partialBytes.asStateFlow()
@@ -261,9 +271,20 @@ class UpdateChecker(
     suspend fun checkOnLaunch(): UpdateCheckResult =
         refresh(force = true, minIntervalMillis = LAUNCH_CHECK_MIN_INTERVAL_MILLIS)
 
+    // 手动检查、冷启动检查、失败重试可能同时触发；并发进入会重复请求、互相覆盖
+    // state/cache，甚至在两个协程里各发一条通知。整个检查串行化。
+    private val refreshMutex = Mutex()
+
     suspend fun refresh(
         force: Boolean,
         minIntervalMillis: Long = if (force) 0L else CHECK_INTERVAL_MILLIS,
+    ): UpdateCheckResult = refreshMutex.withLock {
+        refreshLocked(force, minIntervalMillis)
+    }
+
+    private suspend fun refreshLocked(
+        force: Boolean,
+        minIntervalMillis: Long,
     ): UpdateCheckResult = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         val last = prefs.getLong(KEY_LAST_CHECK, 0L)
@@ -481,6 +502,7 @@ class UpdateChecker(
      * 放错位置会被 UpdateMainThreadSourceGuardTest 当场判失败。
      */
     fun startDownload(info: UpdateInfo) {
+        installerLaunchedForReady = false
         // 只在真正结束后才允许再次开始：取消后 isActive 立刻为 false，
         // 用 isActive 判断会让「取消 → 立刻重试」变成两个协程同时写同一个安装包。
         if (downloadJob != null) return
@@ -586,11 +608,14 @@ class UpdateChecker(
         val processInfo = ActivityManager.RunningAppProcessInfo()
         ActivityManager.getMyMemoryState(processInfo)
         if (processInfo.importance > ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) return
+        installerLaunchedForReady = false
         runCatchingCancellable {
             context.startActivity(
                 Intent(context, me.rerere.rikkahub.ui.activity.UpdateInstallActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
+        }.onSuccess {
+            installerLaunchedForReady = true
         }.onFailure {
             Log.w(TAG, formatExceptionForLog("update.auto_install", it))
         }

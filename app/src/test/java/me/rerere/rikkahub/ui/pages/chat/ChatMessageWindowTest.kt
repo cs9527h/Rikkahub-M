@@ -50,6 +50,17 @@ class ChatMessageWindowTest {
     }
 
     @Test
+    fun `five thousand messages only keep the latest page`() {
+        val window = ChatMessageWindowState(initialCount = 5000)
+        assertEquals(4880, window.start)
+        val local = window.ensureVisible(4999, 5000)
+        assertEquals(120, local)
+        window.ensureVisible(0, 5000)
+        assertEquals(0, window.start)
+        assertEquals(0, window.topOffset)
+    }
+
+    @Test
     fun `shrinking conversation clamps window start`() {
         val window = ChatMessageWindowState(initialCount = 300)
         window.sync(50)

@@ -121,6 +121,13 @@ class UpdateDownloadService : Service(), KoinComponent {
      * 未授权「安装未知应用」时先跳授权页，回来自动继续装。
      */
     private fun finishReady() {
+        // 前台已经自动拉起安装页时不再发通知：全屏 Intent 会再弹一次安装器。
+        if (checker.installerLaunchedForReady) {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
+            foregroundStarted = false
+            stopSelf()
+            return
+        }
         val installIntent = PendingIntent.getActivity(
             this,
             3,
