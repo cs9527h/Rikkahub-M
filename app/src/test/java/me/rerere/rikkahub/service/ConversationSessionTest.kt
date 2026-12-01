@@ -925,4 +925,26 @@ class ConversationSessionTest {
         session.flush()
         assertEquals(4, store.persisted!!.messageNodes.size)
     }
+
+    @Test
+    fun `completed generation can trim memory without losing database history`() = runBlocking {
+        val id = Uuid.random()
+        val full = Conversation.ofId(id).updateCurrentMessages(
+            listOf(UIMessage.user("one"), UIMessage.user("two"), UIMessage.user("three"))
+        )
+        val store = FakeConversationStore(full)
+        val session = ConversationSession(id, full, this, store, {})
+        session.initialize(load = { full })
+
+        assertTrue(session.trimHistoryToRecent(keep = 1))
+        assertEquals(1, session.state.value.messageNodes.size)
+        assertEquals(2, session.state.value.historyStart)
+        assertEquals(3, session.state.value.historyTotal)
+        assertFalse(session.state.value.historyComplete)
+        assertEquals(3, store.persisted!!.messageNodes.size)
+
+        session.ensureFullHistory { full }
+        assertTrue(session.state.value.historyComplete)
+        assertEquals(3, session.state.value.messageNodes.size)
+    }
 }

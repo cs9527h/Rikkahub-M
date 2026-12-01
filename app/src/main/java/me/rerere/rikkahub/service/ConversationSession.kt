@@ -152,6 +152,31 @@ class ConversationSession(
         }
     }
 
+    /**
+     * 生成结束且没有页面引用时，把内存里的完整历史裁回最近一页。
+     * 数据库仍保留全量；后续任何编辑/生成会重新 [ensureFullHistory]，所以不能在这里丢数据。
+     * 有页面引用时不裁剪：用户可能正停在历史中，强行换数组会导致滚动跳动。
+     */
+    @Synchronized
+    fun trimHistoryToRecent(keep: Int = 120): Boolean {
+        if (!isInitialized || !historyComplete || isGenerating || refCount.get() > 0) return false
+        if (inbox.state.value.items.isNotEmpty()) return false
+        val current = _state.value
+        // 只裁已经落库且内存与 lastWritten 一致的状态；有未落库修改时先让 flush 完成。
+        if (!existsInDatabase || lastWritten !== current) return false
+        val total = current.messageNodes.size
+        if (total <= keep) return false
+        val trimmed = current.copy(
+            messageNodes = current.messageNodes.takeLast(keep),
+            historyStart = total - keep,
+            historyTotal = total,
+            historyComplete = false,
+        )
+        _state.value = trimmed
+        _attachmentRevision.value++
+        return true
+    }
+
     /** 仅用于把数据库里更早的一页拼到窗口前面；不改变“数据库里有什么”，所以不碰 [lastWritten]。 */
     fun replaceHistoryWindow(transform: (Conversation) -> Conversation): Conversation =
         synchronized(this) {
@@ -370,7 +395,11 @@ class ConversationSession(
     }
 
     internal fun release(): Int = refCount.decrementAndGet().also {
-        if (it <= 0) scheduleIdleCheck()
+        if (it <= 0) {
+            // 标题/建议等后台任务释放最后一个引用后，补一次生成结束时的裁剪。
+            trimHistoryToRecent()
+            scheduleIdleCheck()
+        }
     }
 
     @Synchronized
@@ -424,7 +453,8 @@ class ConversationSession(
                 // 回收前把只改了内存的内容落库；落库失败就留在内存里，等下次释放引用或生成结束时再检查。
                 // 还没落过库的会话不在这里新建：只打开过、没发过消息的新会话不该留下记录
                 try {
-                    if (existsInDatabase) flush()
+                    // 已裁剪成窗口态时数据库本来就是全量，不需要也不能整份回写。
+                    if (existsInDatabase && state.value.historyComplete) flush()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

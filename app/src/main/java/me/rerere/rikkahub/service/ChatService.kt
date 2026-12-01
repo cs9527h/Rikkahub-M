@@ -192,7 +192,7 @@ class ChatService(
             if (previous == null && !conversationRepo.existsConversationById(current.id)) {
                 conversationRepo.insertConversation(current)
             } else {
-                conversationRepo.updateConversation(current)
+                conversationRepo.updateConversation(current, previous)
             }
             if (previous != null && previous.messageNodes !== current.messageNodes) {
                 withContext(Dispatchers.IO) { deleteUnreferencedFiles(previous, current) }
@@ -316,6 +316,8 @@ class ChatService(
         appScope.launch {
             // 先压缩再处理收件箱：压缩任务结束时会再回到这里
             if (cause == null && launchAutoCompressIfNeeded(session) != null) return@launch
+            // 没有页面引用、没有排队消息时，落库已完成，安全裁回最近一页；数据库仍是全量。
+            if (cause == null) session.trimHistoryToRecent()
             dispatchInbox(session.id)
         }
     }

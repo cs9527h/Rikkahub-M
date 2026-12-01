@@ -119,6 +119,49 @@ class MessageFtsManager(private val database: AppDatabase) {
         }
     }
 
+    /**
+     * 只重建从 [fromNodeIndex] 开始的尾部节点索引。
+     * 追加或流式更新时旧消息不变，不必把整个会话的索引行查出来再逐条比较。
+     */
+    suspend fun indexConversationTail(conversation: Conversation, fromNodeIndex: Int) = database.withTransaction {
+        val tail = conversation.messageNodes.drop(fromNodeIndex)
+        if (tail.isEmpty()) return@withTransaction
+        val nodeIds = tail.map { it.id.toString() }
+        val staleRowIds = mutableListOf<Long>()
+        nodeIds.chunked(400).forEach { chunk ->
+            val placeholders = chunk.joinToString(",") { "?" }
+            db.query(
+                """
+                SELECT r.fts_rowid
+                FROM message_fts_rowid AS r JOIN message_fts AS f ON f.rowid = r.fts_rowid
+                WHERE r.conversation_id = ? AND f.node_id IN ($placeholders)
+                """.trimIndent(),
+                arrayOf(conversation.id.toString(), *chunk.toTypedArray())
+            ).use {
+                while (it.moveToNext()) staleRowIds.add(it.getLong(0))
+            }
+        }
+        staleRowIds.forEach { rowid ->
+            db.execSQL("DELETE FROM message_fts WHERE rowid = ?", arrayOf(rowid))
+            db.execSQL("DELETE FROM message_fts_rowid WHERE fts_rowid = ?", arrayOf(rowid))
+        }
+        tail.forEach { node ->
+            val nodeId = node.id.toString()
+            node.messages.forEach { message ->
+                val text = message.extractFtsText()
+                if (text.isBlank()) return@forEach
+                db.execSQL(
+                    "INSERT INTO message_fts(text, node_id, message_id, conversation_id) VALUES (?, ?, ?, ?)",
+                    arrayOf(text, nodeId, message.id.toString(), conversation.id.toString())
+                )
+                db.execSQL(
+                    "INSERT OR REPLACE INTO message_fts_rowid(fts_rowid, conversation_id) VALUES (last_insert_rowid(), ?)",
+                    arrayOf(conversation.id.toString())
+                )
+            }
+        }
+    }
+
     suspend fun deleteConversation(conversationId: String) = database.withTransaction {
         db.execSQL(
             "DELETE FROM message_fts WHERE rowid IN (SELECT fts_rowid FROM message_fts_rowid WHERE conversation_id = ?)",

@@ -6,6 +6,13 @@ import org.junit.Test
 
 class DiagnosticsPolicyTest {
     @Test
+    fun `manual diagnostics need explicit confirmation and privacy consent`() {
+        assertFalse("no tap", canUploadManually(false, true))
+        assertFalse("no privacy choice", canUploadManually(true, false))
+        assertTrue(canUploadManually(true, true))
+    }
+
+    @Test
     fun `automatic diagnostics require both switches and a fresh day`() {
         assertTrue(shouldAutoUpload(true, true, "2026-11-30", "2026-12-01"))
         assertFalse("statistics master switch off", shouldAutoUpload(true, false, null, "2026-12-01"))

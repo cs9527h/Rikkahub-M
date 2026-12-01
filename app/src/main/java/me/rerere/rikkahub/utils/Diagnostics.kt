@@ -118,13 +118,27 @@ object Diagnostics {
         }
     }
 
-    /** 手动上传：忽略每日节流，返回可展示的结果。 */
-    suspend fun uploadNow(context: Context, appVersion: String, versionCode: Int, sdk: Int): String =
-        withContext(Dispatchers.IO) {
+    /**
+     * 手动上传：忽略每日节流，但必须由当前用户操作显式确认。
+     * 统计关闭后仍允许手动上传，只是绝不能在后台静默发生；未完成隐私选择时直接拒绝。
+     */
+    suspend fun uploadNow(
+        context: Context,
+        appVersion: String,
+        versionCode: Int,
+        sdk: Int,
+        explicitlyConfirmed: Boolean = false,
+    ): String {
+        if (!canUploadManually(explicitlyConfirmed, Telemetry.hasConsent(context))) {
+            return if (!explicitlyConfirmed) "需要明确确认后才能上传诊断日志"
+            else "请先完成匿名统计隐私选择"
+        }
+        return withContext(Dispatchers.IO) {
             attach(context)
             runCatching { send(context.applicationContext, appVersion, versionCode, sdk) }
                 .getOrElse { "上传失败：${it.message ?: "网络不可用"}" }
         }
+    }
 
     /** 开发者页展示用：上次上传时间与结果 + 已有首帧采样数。 */
     fun summary(context: Context): String {
@@ -256,6 +270,10 @@ object Diagnostics {
             .format(Date())
 }
 
+
+/** 手动诊断上传必须同时具备用户明确操作和已完成的隐私选择。 */
+internal fun canUploadManually(explicitlyConfirmed: Boolean, hasConsent: Boolean): Boolean =
+    explicitlyConfirmed && hasConsent
 
 /** 自动诊断上传的纯策略，供 JVM 测试；手动“立即上传”不走这里。 */
 internal fun shouldAutoUpload(
