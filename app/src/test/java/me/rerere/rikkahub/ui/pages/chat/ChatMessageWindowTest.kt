@@ -45,7 +45,8 @@ class ChatMessageWindowTest {
         window.sync(300)
         assertEquals(180, window.start)
         window.loadOlder()
-        window.sync(400)
+        // 展开历史后用户不在底部，新消息不能把窗口抽回最新一页
+        window.sync(400, atBottom = false)
         assertEquals(60, window.start)
     }
 
@@ -65,5 +66,60 @@ class ChatMessageWindowTest {
         val window = ChatMessageWindowState(initialCount = 300)
         window.sync(50)
         assertEquals(0, window.start)
+    }
+
+    @Test
+    fun `returning to bottom resumes following after history was expanded`() {
+        val window = ChatMessageWindowState(initialCount = 300)
+        window.loadOlder()
+        assertEquals(60, window.start)
+
+        // 用户回到底部后新消息到达：窗口必须重新贴住最新一页，
+        // 否则每次只追加、起点不动，列表会重新增长到全量。
+        window.sync(301, atBottom = true)
+        assertEquals(181, window.start)
+        assertEquals(120, 301 - window.start)
+    }
+
+    @Test
+    fun `expanded window stays put while reading history`() {
+        val window = ChatMessageWindowState(initialCount = 300)
+        window.loadOlder()
+        window.sync(301, atBottom = false)
+        assertEquals(60, window.start)
+    }
+
+    @Test
+    fun `shrinking conversation clamps an expanded window`() {
+        val window = ChatMessageWindowState(initialCount = 300)
+        window.ensureVisible(10, 300)
+        assertEquals(0, window.start)
+        window.sync(80, atBottom = false)
+        assertEquals(0, window.start)
+        assertEquals(79, window.start + window.localIndex(79))
+    }
+
+    @Test
+    fun `edit and regenerate keep the same node visible`() {
+        val window = ChatMessageWindowState(initialCount = 500)
+        val target = 250
+        val local = window.ensureVisible(target, 500)
+        assertEquals(target, window.start + local - window.topOffset)
+        // 节点内容变化不会改变总数；重新生成时锚点仍应映射到同一个全局节点
+        window.sync(500, atBottom = false)
+        assertEquals(target, window.start + window.localIndex(target) - window.topOffset)
+    }
+
+    @Test
+    fun `window stays bounded after reading history and returning to bottom`() {
+        val window = ChatMessageWindowState(initialCount = 10_000)
+        window.ensureVisible(0, 10_000)
+        assertEquals(0, window.start)
+
+        repeat(500) { step ->
+            window.sync(10_001 + step, atBottom = true)
+        }
+        // 始终只保留一页；否则每次新消息都追加，Key 表会重新长到万条。
+        assertEquals(120, 10_500 - window.start)
     }
 }

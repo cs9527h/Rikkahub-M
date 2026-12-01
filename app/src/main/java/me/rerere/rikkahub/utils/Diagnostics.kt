@@ -65,21 +65,28 @@ object Diagnostics {
         if (attachUptime == 0L) attachUptime = SystemClock.uptimeMillis()
     }
 
-    /** 首帧绘制后调用一次：近似「点图标到首帧」的耗时，冷启动对比用它。 */
+    /**
+     * 首帧绘制后调用一次：近似「点图标到首帧」的耗时，冷启动对比用它。
+     *
+     * 时间必须在主线程取，但 SharedPreferences 的第一次读取和写入不能留在主线程：
+     * 这段代码正好在首帧之后执行，磁盘慢时会把首屏输入/滚动拖出掉帧。
+     */
     fun recordFirstFrame() {
         val start = attachUptime
         if (start <= 0L) return
         val cost = SystemClock.uptimeMillis() - start
         if (cost <= 0L || cost > 120_000L) return
         val context = appContext ?: return
-        val store = prefs(context)
-        val samples = (store.getString(KEY_SAMPLES, "").orEmpty())
-            .split(',')
-            .mapNotNull { it.trim().toLongOrNull() }
-            .toMutableList()
-        samples.add(cost)
-        while (samples.size > MAX_SAMPLES) samples.removeAt(0)
-        store.edit().putString(KEY_SAMPLES, samples.joinToString(",")).apply()
+        scope.launch {
+            val store = prefs(context)
+            val samples = (store.getString(KEY_SAMPLES, "").orEmpty())
+                .split(',')
+                .mapNotNull { it.trim().toLongOrNull() }
+                .toMutableList()
+            samples.add(cost)
+            while (samples.size > MAX_SAMPLES) samples.removeAt(0)
+            store.edit().putString(KEY_SAMPLES, samples.joinToString(",")).apply()
+        }
     }
 
     @Volatile

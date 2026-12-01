@@ -65,12 +65,14 @@ import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
+import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.components.ui.drawAppLogo
 import me.rerere.rikkahub.ui.components.ui.logoMorphShape
 import me.rerere.rikkahub.ui.components.ui.rememberAppLogoLayers
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.DeveloperOptions
+import me.rerere.telemetry.Telemetry
 import me.rerere.rikkahub.utils.SoundEffectPlayer
 import me.rerere.rikkahub.utils.UpdateCheckResult
 import me.rerere.rikkahub.utils.UpdateInfo
@@ -147,6 +149,7 @@ fun SettingAboutPage() {
     val logoLayers = rememberAppLogoLayers()
     // 安装后开发者选项默认隐藏；关于页连点图标 6 次才打开
     var developerVisible by remember { mutableStateOf(DeveloperOptions.isVisible(context)) }
+    var telemetryEnabled by remember { mutableStateOf(Telemetry.isEnabled(context)) }
     var logoTaps by remember { mutableStateOf<List<Long>>(emptyList()) }
     // 表情从 logo 中心喷出，坐标要换算到 EmojiBurstHost 里
     var hostCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -326,6 +329,28 @@ fun SettingAboutPage() {
                             leadingContent = { CardGroupIcon(HugeIcons.File02, containerColor = containerColor, contentColor = contentColor) },
                             supportingContent = { Text("AGPL-3.0 · 上游版权保留") },
                             headlineContent = { Text(stringResource(R.string.about_page_license)) },
+                        )
+                    }
+                }
+
+                // 匿名统计必须在常规设置里可见、可关闭，不能只藏在连点 6 次的开发者选项里
+                item {
+                    CardGroup {
+                        switchItem(
+                            checked = telemetryEnabled,
+                            onCheckedChange = {
+                                telemetryEnabled = it
+                                Telemetry.setEnabled(context, it)
+                                if (it) {
+                                    Telemetry.reportNow(
+                                        context,
+                                        BuildConfig.VERSION_NAME,
+                                        Build.VERSION.SDK_INT,
+                                    )
+                                }
+                            },
+                            headlineContent = { Text(stringResource(R.string.setting_telemetry_title)) },
+                            supportingContent = { Text(stringResource(R.string.setting_telemetry_desc)) },
                         )
                     }
                 }

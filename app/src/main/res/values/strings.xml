@@ -1810,7 +1810,7 @@
   <string name="setting_telemetry_title">Anonymous usage statistics</string>
   <string name="setting_developer_options">Developer options</string>
   <string name="setting_telemetry_console">Statistics</string>
-  <string name="setting_telemetry_desc">Sends a random install ID, app version, Android version and the active day. Never chats, memories, files, API keys, hardware IDs or location, and the IP is not stored. On by default — you can turn it off anytime here in About.</string>
+  <string name="setting_telemetry_desc">Sends a random install ID, app version, Android version and the active day. Never chats, memories, files, API keys, hardware IDs or location, and the IP is not stored. On by default — you can turn it off anytime here or in Developer options.</string>
   <string name="update_channel_app_updates">App updates</string>
   <string name="update_channel_app_updates_desc">One notification when a new version is found; tap to open the About page</string>
   <string name="update_channel_download">App update downloads</string>

@@ -31,6 +31,9 @@ class ChatMessageWindowState(
     /** 跟随会话增长/缩短：没翻过历史时窗口贴着最新一页；条数变少时收回起点。 */
     fun sync(totalCount: Int, atBottom: Boolean = true) {
         val maxStart = (totalCount - pageSize).coerceAtLeast(0)
+        // 回到列表底部就恢复跟随：否则用户只展开过一次历史，之后窗口永远停在旧起点，
+        // 新消息不断追加，LazyColumn 的 Key 表会重新长到全量，窗口化失效。
+        if (atBottom) userExpanded = false
         // 只有停在底部时才跟着最新消息推进窗口；正在翻历史时让窗口原地不动，
         // 新消息只是追加到窗口尾部，不会把用户正在看的那条抽走。
         if (!userExpanded && atBottom && maxStart > start) start = maxStart

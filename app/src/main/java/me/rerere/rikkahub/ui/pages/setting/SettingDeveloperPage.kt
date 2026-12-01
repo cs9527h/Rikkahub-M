@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,6 +32,7 @@ import me.rerere.rikkahub.utils.DeveloperOptions
 import me.rerere.rikkahub.utils.Diagnostics
 import me.rerere.rikkahub.utils.plus
 import kotlinx.coroutines.launch
+import me.rerere.telemetry.DeleteResult
 import me.rerere.telemetry.Telemetry
 
 /**
@@ -46,6 +49,9 @@ fun SettingDeveloperPage() {
     var diagnosticsEnabled by remember { mutableStateOf(Diagnostics.isEnabled(context)) }
     var uploading by remember { mutableStateOf(false) }
     var diagnosticsStatus by remember { mutableStateOf(Diagnostics.summary(context)) }
+    var deleting by remember { mutableStateOf(false) }
+    var deleteStatus by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     Scaffold(
@@ -76,6 +82,20 @@ fun SettingDeveloperPage() {
                             }
                         },
                         headlineContent = { Text(stringResource(R.string.setting_telemetry_title)) },
+                        supportingContent = {
+                            Text(stringResource(R.string.setting_telemetry_desc))
+                        },
+                    )
+                    item(
+                        headlineContent = { Text("删除已上报的统计") },
+                        supportingContent = {
+                            Text(
+                                deleteStatus ?: "只删除本安装的随机标识与服务端汇总记录；不影响聊天和本地数据"
+                            )
+                        },
+                        onClick = {
+                            if (!deleting) confirmDelete = true
+                        },
                     )
                 }
             }
@@ -139,4 +159,35 @@ fun SettingDeveloperPage() {
             }
         }
     }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { if (!deleting) confirmDelete = false },
+            title = { Text("删除统计数据？") },
+            text = {
+                Text("会请求服务器删除本安装的随机标识与记录，成功后本地标识也会清除。删除后仍可继续使用，统计开关保持不变。")
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !deleting,
+                    onClick = {
+                        deleting = true
+                        scope.launch {
+                            val result = Telemetry.deleteAll(context)
+                            deleteStatus = when (result) {
+                                DeleteResult.Deleted -> "已删除本安装的统计数据"
+                                DeleteResult.NothingToDelete -> "没有可删除的统计数据"
+                                is DeleteResult.Failed -> "删除失败（${result.reason}），可稍后重试"
+                            }
+                            deleting = false
+                            confirmDelete = false
+                        }
+                    },
+                ) { Text(if (deleting) "删除中…" else "删除") }
+            },
+            dismissButton = {
+                TextButton(enabled = !deleting, onClick = { confirmDelete = false }) { Text("取消") }
+            },
+        )
+    }
+
 }
