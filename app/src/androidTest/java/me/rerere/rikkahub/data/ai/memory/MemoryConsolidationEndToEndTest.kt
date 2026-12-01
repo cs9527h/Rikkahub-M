@@ -152,10 +152,11 @@ class MemoryConsolidationEndToEndTest {
             assertEquals(autoScope, injection.scope)
             assertTrue("注入文本里要有这句话：${injection.prompt}", injection.prompt.contains(FACT))
             assertEquals(listOf("/topics/e2e.md"), injection.matches)
-            // 同时确认它确实进了请求消息（系统消息里）
+            // 同时确认它确实进了请求消息，而且只跟在最新用户消息后面，系统前缀不变
             val messages = listOf(UIMessage.system("人设"), UIMessage.user(RECALL_QUERY))
             val request = messages.withRecallInjection(injection)
-            assertTrue(request.first().toText().contains(FACT))
+            assertEquals("人设", request.first().toText())
+            assertTrue(request.last().toText().contains(FACT))
 
             // ---- 2) 关了自动整理：不自动写，手动整理仍能写 ----
             val manualOnly = Assistant(name = "manual", enableMemory = true, autoConsolidateMemory = false)

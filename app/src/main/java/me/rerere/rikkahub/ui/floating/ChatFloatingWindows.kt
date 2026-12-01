@@ -168,7 +168,14 @@ class ChatFloatingWindows(
 
     private fun installBubble(): FxControl = FloatingX.install(BUBBLE_TAG) {
         compose {
-            WindowContent { state -> ChatFloatingBubble(state = state, onClick = tracker::expand) }
+            WindowContent { state ->
+                ChatFloatingBubble(
+                    state = state,
+                    onClick = tracker::expand,
+                    // 双击悬浮球直接回到会话；单击仍然展开快捷面板，不改变原有操作。
+                    onDoubleClick = { openConversation(state.conversationId) },
+                )
+            }
         }
         anchor(FxGravity.CENTER_END, dy = -dp(96f))
         margin(left = dp(8f), right = dp(8f))

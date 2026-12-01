@@ -118,7 +118,11 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
             // 宽泛问题（“你记得我以前问过什么吗”）命中太少时，用重要且较新的记忆兜底
             if (recallQuery.broad && candidates.size < 4) {
                 fallback.asSequence()
-                    .sortedWith(compareByDescending<MemoryFile> { it.importance }.thenByDescending { it.updatedAt })
+                    .sortedWith(
+                        compareByDescending<MemoryFile> { it.importance }
+                            .thenByDescending { it.updatedAt }
+                            .thenBy { it.path },
+                    )
                     .take(4 - candidates.size)
                     .forEach { file ->
                         if (candidates.none { it.file.path == file.path }) {
@@ -136,7 +140,8 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
                 files = candidates
                     .sortedWith(
                         compareByDescending<RecallCandidate> { it.score }
-                            .thenByDescending { it.file.importance * 3 + MemoryRecallEngine.recencyBonus(it.file.updatedAt) },
+                            .thenByDescending { it.file.importance * 3 + MemoryRecallEngine.recencyBonus(it.file.updatedAt) }
+                            .thenBy { it.file.path },
                     )
                     .take(10)
                     .map { it.file },

@@ -8,6 +8,8 @@ data class TokenUsage(
     val completionTokens: Int = 0,
     val cachedTokens: Int = 0,
     val totalTokens: Int = 0,
+    /** Anthropic 等服务端写入提示词缓存的 Token；OpenAI 等不回报时为 0。 */
+    val cacheWriteTokens: Int = 0,
 )
 
 /**
@@ -31,11 +33,17 @@ fun TokenUsage?.merge(other: TokenUsage): TokenUsage {
     } else {
         this?.cachedTokens ?: 0
     }
+    val cacheWriteTokens = if (other.cacheWriteTokens > 0) {
+        other.cacheWriteTokens
+    } else {
+        this?.cacheWriteTokens ?: 0
+    }
     return TokenUsage(
         promptTokens = promptTokens,
         completionTokens = completionTokens,
         totalTokens = totalTokens,
-        cachedTokens = cachedTokens
+        cachedTokens = cachedTokens,
+        cacheWriteTokens = cacheWriteTokens,
     )
 }
 
@@ -49,6 +57,7 @@ fun TokenUsage?.sum(other: TokenUsage?): TokenUsage? {
         promptTokens = promptTokens + other.promptTokens,
         completionTokens = completionTokens + other.completionTokens,
         cachedTokens = cachedTokens + other.cachedTokens,
+        cacheWriteTokens = cacheWriteTokens + other.cacheWriteTokens,
         totalTokens = totalTokens + other.totalTokens,
     )
 }

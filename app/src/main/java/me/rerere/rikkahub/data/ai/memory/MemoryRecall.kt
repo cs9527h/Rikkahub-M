@@ -9,6 +9,7 @@ import kotlinx.serialization.json.contentOrNull
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.tools.MemoryToolNames
 import me.rerere.rikkahub.data.model.MemoryFile
+import java.security.MessageDigest
 import java.util.Locale
 
 private val words = Regex("[\\p{IsHan}]+|[\\p{L}\\p{N}_-]+")
@@ -72,6 +73,7 @@ internal data class RecallExcerpt(val path: String, val content: String)
 
 internal fun recallExcerpts(files: List<MemoryFile>, maxChars: Int = 4_000): List<RecallExcerpt> {
     var remaining = maxChars
+    val seen = HashSet<String>()
     return files.mapNotNull { file ->
         if (remaining < 60) return@mapNotNull null
         val source = file.recallBody.trim()
@@ -80,10 +82,17 @@ internal fun recallExcerpts(files: List<MemoryFile>, maxChars: Int = 4_000): Lis
         if (allowance <= 0) return@mapNotNull null
         val text = source.take(allowance).trimEnd().trimEnd { it.isHighSurrogate() }
         if (text.isBlank()) return@mapNotNull null
+        // 相同正文在多个主题/历史文件里重复时只给模型一份，避免 Token 和前缀抖动。
+        if (!seen.add(sha256(text))) return@mapNotNull null
         remaining -= text.length + file.path.length + 20
         RecallExcerpt(file.path, text)
     }
 }
+
+private fun sha256(text: String): String =
+    MessageDigest.getInstance("SHA-256")
+        .digest(text.toByteArray(Charsets.UTF_8))
+        .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
 
 internal fun UIMessagePart.Tool.recalledFiles(): List<RecallExcerpt> {
     if (toolName != MemoryToolNames.READ || !isExecuted) return emptyList()

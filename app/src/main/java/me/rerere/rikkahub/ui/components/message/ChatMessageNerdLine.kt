@@ -162,6 +162,7 @@ private fun UsageDetails(stats: NerdStats, contextLength: Int?) {
             UsageDetailRow(stringResource(R.string.chat_message_usage_step_count), stats.steps.toString())
             UsageDetailRow(stringResource(R.string.chat_message_usage_total_input), total.promptTokens.exact())
             if (total.cachedTokens > 0) UsageDetailRow(stringResource(R.string.chat_message_usage_total_cached), total.cachedTokens.exact())
+            if (total.cacheWriteTokens > 0) UsageDetailRow(stringResource(R.string.chat_message_usage_cache_write), total.cacheWriteTokens.exact())
             UsageDetailRow(stringResource(R.string.chat_message_usage_total_output), total.completionTokens.exact())
         }
         if (stats.tps != null) UsageDetailRow(stringResource(R.string.chat_message_usage_speed), "${stats.tps.toFixed(1)} tok/s")
@@ -181,13 +182,11 @@ private fun ContextUsageBar(
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val uncached = (lastUsage.promptTokens - lastUsage.cachedTokens - lastUsage.cacheWriteTokens).coerceAtLeast(0)
     val segments = listOf(
         UsageSegment(stringResource(R.string.chat_message_usage_cached), lastUsage.cachedTokens, colorScheme.primary),
-        UsageSegment(
-            stringResource(R.string.chat_message_usage_input),
-            (lastUsage.promptTokens - lastUsage.cachedTokens).coerceAtLeast(0),
-            colorScheme.primary.copy(alpha = 0.45f),
-        ),
+        UsageSegment(stringResource(R.string.chat_message_usage_cache_write), lastUsage.cacheWriteTokens, colorScheme.secondary),
+        UsageSegment(stringResource(R.string.chat_message_usage_uncached), uncached, colorScheme.primary.copy(alpha = 0.45f)),
         UsageSegment(stringResource(R.string.chat_message_usage_output), lastUsage.completionTokens, colorScheme.tertiary),
     ).filter { it.tokens > 0 }
     val contextTokens = lastUsage.promptTokens + lastUsage.completionTokens

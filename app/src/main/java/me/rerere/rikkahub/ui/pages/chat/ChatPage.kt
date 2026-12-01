@@ -353,8 +353,6 @@ private fun ChatPageContent(
         }
     }
     var showDeleteConfirm by remember { mutableStateOf(false) }
-    // 删除单条消息不可撤销，先弹确认；生成中仍然直接拦下，不进入确认流程
-    var pendingDeleteMessage by remember { mutableStateOf<UIMessage?>(null) }
     val hazeState = rememberHazeState()
     var showFilesSheet by remember { mutableStateOf(false) }
     val attachmentPickerActions = rememberChatAttachmentPickerActions(
@@ -538,7 +536,8 @@ private fun ChatPageContent(
                     if (loadingJob != null) {
                         vm.showDeleteBlockedWhileGeneratingError()
                     } else {
-                        pendingDeleteMessage = it
+                        // 消息菜单已经是一次显式操作，不再叠一层确认对话框。
+                        vm.deleteMessage(it)
                     }
                 },
                 onUpdateMessage = { newNode ->
@@ -596,19 +595,6 @@ private fun ChatPageContent(
             },
             onDismiss = { showDeleteConfirm = false },
             text = { Text(stringResource(R.string.chat_page_delete_conversation_confirm)) },
-        )
-
-        RikkaConfirmDialog(
-            show = pendingDeleteMessage != null,
-            title = stringResource(R.string.confirm_delete),
-            confirmText = stringResource(R.string.delete),
-            dismissText = stringResource(R.string.cancel),
-            onConfirm = {
-                pendingDeleteMessage?.let { vm.deleteMessage(it) }
-                pendingDeleteMessage = null
-            },
-            onDismiss = { pendingDeleteMessage = null },
-            text = { Text("删除后无法恢复，这条消息上的分支选择也会一并移除。") },
         )
 
         if (showFilesSheet) {

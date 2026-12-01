@@ -461,6 +461,25 @@ private fun UsageTotalsGrid(usage: UsageStats, modifier: Modifier = Modifier) {
                 },
             )
         }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            StatCard(
+                modifier = Modifier.weight(1f),
+                icon = HugeIcons.Zap,
+                label = stringResource(R.string.stats_page_cache_write_tokens),
+                value = formatTokens(totals.cacheWriteTokens),
+            )
+            StatCard(
+                modifier = Modifier.weight(1f),
+                icon = HugeIcons.Zap,
+                label = stringResource(R.string.stats_page_uncached_tokens),
+                value = formatTokens(
+                    (totals.promptTokens - totals.cachedTokens - totals.cacheWriteTokens).coerceAtLeast(0)
+                ),
+            )
+        }
     }
 }
 
@@ -497,6 +516,7 @@ private fun UsageTrendCard(usage: UsageStats, modifier: Modifier = Modifier) {
                     ?: stringResource(R.string.stats_page_usage_period_total),
                 promptTokens = selected?.promptTokens ?: usage.totals.promptTokens,
                 cachedTokens = selected?.cachedTokens ?: usage.totals.cachedTokens,
+                cacheWriteTokens = selected?.cacheWriteTokens ?: usage.totals.cacheWriteTokens,
                 completionTokens = selected?.completionTokens ?: usage.totals.completionTokens,
             )
             UsageColumnChart(
@@ -510,7 +530,13 @@ private fun UsageTrendCard(usage: UsageStats, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun UsageReadout(label: String, promptTokens: Long, cachedTokens: Long, completionTokens: Long) {
+private fun UsageReadout(
+    label: String,
+    promptTokens: Long,
+    cachedTokens: Long,
+    cacheWriteTokens: Long,
+    completionTokens: Long,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             text = label,
@@ -525,6 +551,9 @@ private fun UsageReadout(label: String, promptTokens: Long, cachedTokens: Long, 
             listOf(
                 R.string.chat_message_usage_input to promptTokens,
                 R.string.chat_message_usage_cached to cachedTokens,
+                R.string.chat_message_usage_cache_write to cacheWriteTokens,
+                R.string.chat_message_usage_uncached to
+                    (promptTokens - cachedTokens - cacheWriteTokens).coerceAtLeast(0),
                 R.string.chat_message_usage_output to completionTokens,
             ).forEach { (label, tokens) ->
                 Text(

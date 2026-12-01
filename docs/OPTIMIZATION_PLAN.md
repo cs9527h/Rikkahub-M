@@ -146,6 +146,18 @@
 - 本地可执行证据：`python3 -m pytest scripts -q` → 104 passed / 25 subtests（含新增 `test_no_firebase.py`）。
 - 编译、JVM 单测、Lint、模拟器迁移：由 GitHub Actions 判定，本轮不预填结果。
 
+
+## 2026-12-01 第三轮 P0：记忆与 Prompt Cache（CI 通过，待真实 API 对照）
+
+- **根因（已定位到代码）**：`ChatRequestFactory.buildStep` 原先把每轮召回文本追加到系统消息。系统消息是请求最前面的公共前缀，召回文本又依赖当前问题和当前记忆内容；开启记忆后每轮系统前缀都会改写，按前缀命中的缓存因此失效。关闭记忆不再追加这段文本，系统前缀恢复稳定，与用户观察一致。
+- **后台整理不是唯一根因**：`MemoryConsolidationScheduler.onAppHidden()` 会在切后台时触发自动整理，`MemoryConsolidator` 使用新的随机 sessionId 发起后台请求，本身不续写聊天缓存；但整理改变记忆内容后，下一轮召回文本会继续变化。即使不整理，按当前问题召回也会每轮变化。
+- **修复**：召回数据改为追加到最新用户消息；固定记忆工具规则移到系统消息；系统消息和历史消息不再因召回变化。新增 `PromptPrefixAudit`，只记录角色/长度/SHA-256 与首个差异位置，DEBUG 下最多跟踪 8 个会话，不记录正文、工具参数、URL 或密钥。
+- **稳定性**：召回结果增加 path 兜底排序；`recallExcerpts` 按正文 SHA-256 去重；删除记忆后的下一轮召回有自动化用例覆盖，当前实现不使用跨轮冻结快照。
+- **统计**：`TokenUsage` 增加 `cacheWriteTokens`，Claude 的 `cache_creation_input_tokens` 不再只算进 prompt；数据库 42 迁移、用量表、统计页和消息上下文条区分 cached / cache write / uncached / output。OpenAI 等无缓存写入字段的 Provider 保持 0。
+- **验证**：CI [46663279804](https://github.com/cs9527h/Rikkahub-M/actions/runs/46663279804) success；单元测试日志 1445 PASSED / 0 FAILED；模拟器迁移/分页任务通过。新增 `PromptPrefixAuditTest`、召回注入位置/删除失效/内容去重/缓存写入记录用例。
+- **未完成**：没有真实 Provider 的 20K、40K、50K 对照数据，**不填写任何缓存命中率百分比**，也不声称已恢复。模拟 Provider 捕获测试、跨轮会话级记忆快照、隐私设置变更后的端到端失效仍未完成；详见 [记忆与 Prompt Cache 设计记录](MEMORY_PROMPT_CACHE.md)。
+- **交互**：后台悬浮球支持双击直接回到当前会话；删除单条消息不再弹二次确认，生成中仍阻止删除。两项均未做真机手势/误删回归。
+
 ## 执行顺序
 
 1. 全量审计、基线、工程治理与社区建设。

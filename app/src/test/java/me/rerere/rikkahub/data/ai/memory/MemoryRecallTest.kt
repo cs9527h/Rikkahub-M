@@ -30,6 +30,13 @@ class MemoryRecallTest {
         assertEquals(path, repo.searchForRecall("assistant-a", "电机控制").single().path)
     }
 
+    @Test fun identicalExcerptBodiesAreInjectedOnlyOnce() {
+        val one = MemoryFile("/topics/a.md", "同一段正文".repeat(20), 1)
+        val two = MemoryFile("/topics/b.md", "同一段正文".repeat(20), 2)
+        val excerpts = recallExcerpts(listOf(one, two))
+        assertEquals(1, excerpts.size)
+    }
+
     @Test fun excerptsAreBoundedAndExcludeSourceMetadata() {
         val long = (1..20).map { MemoryFile("/topics/fixture-$it.md", "项目".repeat(3_000) + "\n<!-- history-source synthetic -->", it.toLong()) }
         val excerpts = recallExcerpts(long)
