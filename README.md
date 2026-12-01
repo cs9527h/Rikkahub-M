@@ -9,15 +9,15 @@
 [下载安装](https://github.com/cs9527h/Rikkahub-M/releases) · [更新日志](CHANGELOG_MATE.md) · [使用指南](docs/MATE_USER_GUIDE.md) · [问题反馈](https://github.com/cs9527h/Rikkahub-M/issues)
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v1.2.14**（2026-11-30，commit `2f5ae44a`）
+> **最新正式版：v1.2.15**（2026-12-01，commit `fb7c5137`）
 >
-> 安装包：[Rikkahub-M-1.2.14.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.14/Rikkahub-M-1.2.14.apk) · 17.9 MB · universal（arm64-v8a + x86_64）
+> 安装包：[Rikkahub-M-1.2.15.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.15/Rikkahub-M-1.2.15.apk) · 17.9 MB · universal（arm64-v8a + x86_64）
 >
-> SHA-256：`cb6f29ec82344cbc8a40eab290fc9e84c871e36fedc5f5d89e5671b3059dcc28`
+> SHA-256：`89bd01dc838dcc8ce1bc722c97777ff422c9902c3dba5d93ae292405992aa8c0`
 >
-> 本版摘要：把安装中转页的循环和通知残留一并清掉了。
+> 本版摘要：下完就直接弹安装，按钮也从下载换成安装。
 >
-> 完整说明见 [v1.2.14 更新日志](docs/releases/1.2.14.md)。
+> 完整说明见 [v1.2.15 更新日志](docs/releases/1.2.15.md)。
 <!-- RELEASE-BLOCK:END -->
 
 ## 快速开始
