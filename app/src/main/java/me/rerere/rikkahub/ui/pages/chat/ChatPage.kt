@@ -218,12 +218,6 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
     val messageWindow = remember(conversation.id, conversation.messageNodes.isNotEmpty()) {
         ChatMessageWindowState(conversation.messageNodes.size)
     }
-    // 选择/导出依赖全会话索引；进入多选时补齐窗口，避免只导出最近一页。
-    LaunchedEffect(selectionState.selecting) {
-        if (selectionState.selecting && !conversation.historyComplete) {
-            vm.ensureFullHistory()
-        }
-    }
     LaunchedEffect(nodeId, conversation.messageNodes.size, conversation.historyStart) {
         if (!vm.chatListInitialized && conversation.messageNodes.isNotEmpty()) {
             if (nodeId != null) {
@@ -352,6 +346,12 @@ private fun ChatPageContent(
 
     var previewMode by rememberSaveable { mutableStateOf(false) }
     val selectionState = rememberChatSelectionState()
+    // 选择/导出依赖全会话索引；进入多选时补齐窗口，避免只导出最近一页。
+    LaunchedEffect(selectionState.selecting) {
+        if (selectionState.selecting && !conversation.historyComplete) {
+            vm.ensureFullHistory()
+        }
+    }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     // 删除单条消息不可撤销，先弹确认；生成中仍然直接拦下，不进入确认流程
     var pendingDeleteMessage by remember { mutableStateOf<UIMessage?>(null) }

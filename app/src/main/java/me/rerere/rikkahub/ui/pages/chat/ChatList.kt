@@ -180,6 +180,7 @@ fun ChatList(
                 onConversationSystemPromptChange = onConversationSystemPromptChange,
                 selectionState = selectionState,
                 onLoadOlderHistory = onLoadOlderHistory,
+                onRequestFullHistory = onRequestFullHistory,
             )
         }
 
@@ -257,6 +258,7 @@ private fun ChatListNormal(
     onConversationSystemPromptChange: ((String?) -> Unit)? = null,
     selectionState: ChatSelectionState,
     onLoadOlderHistory: (suspend () -> Unit)? = null,
+    onRequestFullHistory: (suspend () -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val loadingState by rememberUpdatedState(loading)
