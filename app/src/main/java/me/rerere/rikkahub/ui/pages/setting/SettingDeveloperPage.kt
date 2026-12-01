@@ -157,6 +157,10 @@ fun SettingDeveloperPage() {
             }
         }
     }
+    // 在 Composable 作用域解析资源，协程里不再持有 LocalContext 抓取文案，避免配置变化后的旧值。
+    val telemetryDeletedText = stringResource(R.string.setting_telemetry_delete_deleted)
+    val telemetryNothingText = stringResource(R.string.setting_telemetry_delete_nothing)
+    val telemetryFailedTemplate = stringResource(R.string.setting_telemetry_delete_failed)
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { if (!deleting) confirmDelete = false },
@@ -172,12 +176,9 @@ fun SettingDeveloperPage() {
                         scope.launch {
                             val result = Telemetry.deleteAll(context)
                             deleteStatus = when (result) {
-                                DeleteResult.Deleted -> context.getString(R.string.setting_telemetry_delete_deleted)
-                                DeleteResult.NothingToDelete -> context.getString(R.string.setting_telemetry_delete_nothing)
-                                is DeleteResult.Failed -> context.getString(
-                                    R.string.setting_telemetry_delete_failed,
-                                    result.reason,
-                                )
+                                DeleteResult.Deleted -> telemetryDeletedText
+                                DeleteResult.NothingToDelete -> telemetryNothingText
+                                is DeleteResult.Failed -> telemetryFailedTemplate.format(result.reason)
                             }
                             deleting = false
                             confirmDelete = false
