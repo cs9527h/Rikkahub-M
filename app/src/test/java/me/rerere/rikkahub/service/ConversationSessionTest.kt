@@ -869,4 +869,60 @@ class ConversationSessionTest {
             scope.cancel()
         }
     }
+
+    @Test
+    fun `windowed history cannot be flushed before full history is loaded`() = runBlocking {
+        val id = Uuid.random()
+        val full = Conversation.ofId(id).updateCurrentMessages(
+            listOf(UIMessage.user("one"), UIMessage.user("two"), UIMessage.user("three"))
+        )
+        val window = full.copy(
+            messageNodes = full.messageNodes.takeLast(1),
+            historyStart = 2,
+            historyTotal = 3,
+            historyComplete = false,
+        )
+        val session = ConversationSession(id, window, this, FakeConversationStore(), {})
+        session.initialize(load = { window })
+
+        assertFalse(session.state.value.historyComplete)
+        assertFalse(session.attachmentReferenceSnapshot().sent.historyComplete)
+        var refused = false
+        try {
+            session.flush()
+        } catch (_: IllegalStateException) {
+            refused = true
+        }
+        assertTrue("partial history must never be written back over older nodes", refused)
+    }
+
+    @Test
+    fun `full history replaces a window and only then allows persistence`() = runBlocking {
+        val id = Uuid.random()
+        val full = Conversation.ofId(id).updateCurrentMessages(
+            listOf(UIMessage.user("one"), UIMessage.user("two"), UIMessage.user("three"))
+        )
+        val window = full.copy(
+            messageNodes = full.messageNodes.takeLast(1),
+            historyStart = 2,
+            historyTotal = 3,
+            historyComplete = false,
+        )
+        val store = FakeConversationStore(full)
+        val session = ConversationSession(id, window, this, store, {})
+        session.initialize(load = { window })
+
+        session.ensureFullHistory { full }
+
+        assertTrue(session.state.value.historyComplete)
+        assertEquals(3, session.state.value.messageNodes.size)
+        session.ensureFullHistory { error("already complete") }
+        session.update {
+            it.updateCurrentMessages(
+                listOf(UIMessage.user("one"), UIMessage.user("two"), UIMessage.user("three"), UIMessage.user("four"))
+            )
+        }
+        session.flush()
+        assertEquals(4, store.persisted!!.messageNodes.size)
+    }
 }

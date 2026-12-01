@@ -1811,7 +1811,7 @@
   <string name="setting_telemetry_title">إحصاءات استخدام مجهولة</string>
   <string name="setting_developer_options">خيارات المطوّر</string>
   <string name="setting_telemetry_console">الإحصاءات</string>
-  <string name="setting_telemetry_desc">يرسل معرّف تثبيت عشوائيًا وإصدار التطبيق وإصدار Android ويوم النشاط فقط. لا يجمع المحادثات أو الذكريات أو الملفات أو مفاتيح API أو معرّفات الجهاز أو الموقع، ولا يخزّن عنوان IP. مفعّل افتراضيًا ويمكن إيقافه من هنا في أي وقت.</string>
+  <string name="setting_telemetry_desc">يرسل معرّف تثبيت عشوائيًا وإصدار التطبيق وإصدار Android ويوم النشاط فقط. لا يجمع المحادثات أو الذكريات أو الملفات أو مفاتيح API أو معرّفات الجهاز أو الموقع، ولا يخزّن عنوان IP. تختار عند أول تشغيل؛ يمكنك تغييره هنا في أي وقت.</string>
   <string name="update_channel_app_updates">تحديثات التطبيق</string>
   <string name="update_channel_app_updates_desc">إشعار واحد عند توفر إصدار جديد؛ اضغط لفتح صفحة «حول»</string>
   <string name="update_channel_download">تنزيلات تحديث التطبيق</string>
@@ -1825,4 +1825,17 @@
   <string name="update_notification_ready_text">تم التحقق من الحزمة؛ اضغط لفتح مثبّت النظام</string>
   <string name="update_notification_paused_title">تم إيقاف تنزيل التحديث مؤقتًا</string>
   <string name="update_notification_paused_text">يمكنك المتابعة لاحقًا؛ الأجزاء التي تم تنزيلها محفوظة</string>
+  <string name="telemetry_consent_title">إحصاءات الاستخدام المجهولة</string>
+  <string name="telemetry_consent_message">يمكن لـ Rikkahub-M إرسال معرّف تثبيت عشوائي وإصدار التطبيق وإصدار Android واليوم النشط لتقدير عمليات التثبيت والأعطال. لا يرسل الدردشات أو الذكريات أو الملفات أو مفاتيح API أو معرّفات الأجهزة أو الموقع، ولا يحفظ عنوان IP. يمكنك تغيير ذلك في «حول».</string>
+  <string name="telemetry_consent_allow">السماح</string>
+  <string name="telemetry_consent_deny">عدم السماح</string>
+  <string name="setting_telemetry_delete_title">حذف الإحصاءات المرفوعة</string>
+  <string name="setting_telemetry_delete_summary">يحذف معرّف التثبيت العشوائي وسجلات الخادم فقط. لا يؤثر على الدردشات أو الذكريات أو البيانات المحلية.</string>
+  <string name="setting_telemetry_delete_confirm_title">حذف بيانات الإحصاءات؟</string>
+  <string name="setting_telemetry_delete_confirm_message">يرسل طلبًا لحذف معرّف التثبيت العشوائي والسجلات. عند النجاح يُحذف المعرّف المحلي أيضًا. يبقى مفتاح الإحصاءات دون تغيير.</string>
+  <string name="setting_telemetry_delete_deleted">تم حذف الإحصاءات المرفوعة</string>
+  <string name="setting_telemetry_delete_nothing">لا توجد إحصاءات مرفوعة للحذف</string>
+  <string name="setting_telemetry_delete_failed">فشل الحذف (%1$s). حاول لاحقًا.</string>
+  <string name="setting_telemetry_delete_action">حذف</string>
+  <string name="setting_telemetry_delete_in_progress">جارٍ الحذف…</string>
 </resources>

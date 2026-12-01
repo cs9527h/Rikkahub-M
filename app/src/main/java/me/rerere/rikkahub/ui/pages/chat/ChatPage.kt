@@ -218,7 +218,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
     val messageWindow = remember(conversation.id, conversation.messageNodes.isNotEmpty()) {
         ChatMessageWindowState(conversation.messageNodes.size)
     }
-    LaunchedEffect(nodeId, conversation.messageNodes.size) {
+    LaunchedEffect(nodeId, conversation.messageNodes.size, conversation.historyStart) {
         if (!vm.chatListInitialized && conversation.messageNodes.isNotEmpty()) {
             if (nodeId != null) {
                 val index = conversation.messageNodes.indexOfFirst { it.id == nodeId }
@@ -226,6 +226,9 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
                     val local = messageWindow.ensureVisible(index, conversation.messageNodes.size)
                     repeat(4) { withFrameNanos { } }
                     chatListState.scrollToItem(local)
+                } else if (!conversation.historyComplete) {
+                    // 深链目标在更早的页里：补齐后再由 size/historyStart 变化重跑本 effect。
+                    vm.ensureFullHistory()
                 }
             } else if (!vm.scrollAnchor.hasScrollTarget) {
                 repeat(4) { withFrameNanos { } }
@@ -343,6 +346,12 @@ private fun ChatPageContent(
 
     var previewMode by rememberSaveable { mutableStateOf(false) }
     val selectionState = rememberChatSelectionState()
+    // 选择/导出依赖全会话索引；进入多选时补齐窗口，避免只导出最近一页。
+    LaunchedEffect(selectionState.selecting) {
+        if (selectionState.selecting && !conversation.historyComplete) {
+            vm.ensureFullHistory()
+        }
+    }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     // 删除单条消息不可撤销，先弹确认；生成中仍然直接拦下，不进入确认流程
     var pendingDeleteMessage by remember { mutableStateOf<UIMessage?>(null) }
@@ -403,13 +412,20 @@ private fun ChatPageContent(
                         navigateToChatPage(navController)
                     },
                     onShowOverview = {
-                        selectionState.selecting = false
-                        previewMode = true
+                        scope.launch {
+                            vm.ensureFullHistory()
+                            selectionState.selecting = false
+                            previewMode = true
+                        }
                     },
                     onExport = {
-                        // 跟消息上的分享一样进入多选，默认全选，用户可以再挑
-                        previewMode = false
-                        selectionState.start(conversation.messageNodes.map { it.id })
+                        // 跟消息上的分享一样进入多选，默认全选，用户可以再挑。
+                        // 概览搜索/导出都依赖全量节点，先补齐再打开选择。
+                        scope.launch {
+                            vm.ensureFullHistory()
+                            previewMode = false
+                            selectionState.start(vm.conversation.value.messageNodes.map { it.id })
+                        }
                     },
                     onDelete = {
                         showDeleteConfirm = true
@@ -542,9 +558,11 @@ private fun ChatPageContent(
                     vm.scrollAnchor.release()
                     previewMode = false
                     scope.launch {
-                        val local = messageWindow.ensureVisible(index, conversation.messageNodes.size)
-                        repeat(4) { withFrameNanos { } }
-                        chatListState.scrollToItem(local)
+                        if (index >= vm.conversation.value.historyStart) {
+                            val local = messageWindow.ensureVisible(index, vm.conversation.value.messageNodes.size)
+                            repeat(4) { withFrameNanos { } }
+                            chatListState.scrollToItem(local)
+                        }
                     }
                 },
                 onToolApproval = { toolCallId, approved, reason ->
@@ -559,6 +577,8 @@ private fun ChatPageContent(
                 onConversationSystemPromptChange = { newPrompt ->
                     vm.updateConversationSystemPrompt(newPrompt)
                 },
+                onLoadOlderHistory = { vm.loadOlderHistory() },
+                onRequestFullHistory = { vm.ensureFullHistory() },
             )
         }
 

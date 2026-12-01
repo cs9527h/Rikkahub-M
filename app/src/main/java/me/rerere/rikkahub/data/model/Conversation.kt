@@ -37,8 +37,19 @@ data class Conversation(
     // 所属文件夹（助手内分组），null 表示未归入任何文件夹
     val folderId: Uuid? = null,
     @Transient
-    val newConversation: Boolean = false
+    val newConversation: Boolean = false,
+    /** 已加载节点在完整历史中的起始下标；数据库窗口加载时可能大于 0。 */
+    @Transient
+    val historyStart: Int = 0,
+    /** 完整历史节点数；仅用于窗口边界，不参与序列化。 */
+    @Transient
+    val historyTotal: Int = messageNodes.size,
+    /** false 表示 messageNodes 只是最近一页，修改/落库前必须先补齐。 */
+    @Transient
+    val historyComplete: Boolean = true
 ) {
+    val hasOlderHistory: Boolean get() = !historyComplete && historyStart > 0
+
     val files: List<Uri>
         get() = messageNodes
             .flatMap { node -> node.messages.flatMap { it.parts } }

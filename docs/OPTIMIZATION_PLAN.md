@@ -127,6 +127,16 @@
 - **图标**：Manifest 仍是单一 `@mipmap/ic_launcher`，无 activity-alias，mipmap 下没有旧上游图标资源；双开/分身是否显示旧图标只能由 Launcher 缓存决定，代码侧无可改项。
 - 1.2.19 的统计页版本排序和隐私入口改动已合并；本轮后续改动尚未发布 APK。
 
+## 2026-12-01 第二轮（未发布，待 CI）
+
+- **RM-002 数据库窗口**：`ConversationRepository` 新增按 `node_index DESC, id DESC` 取最近 120 节点、按 `node_index + id` 键集取更早页；`Conversation` 增加 `historyStart/historyTotal/historyComplete/hasOlderHistory` 瞬态字段。聊天首屏只反序列化最近一页，`ChatList` 的“加载更早”改为读数据库页，窗口仍只向 LazyColumn 交付 120 条，新增“加载较新的消息”按页回翻。发送、重生成、编辑、删除、分支、压缩、工具审批、翻译、通知排队等落库入口统一先 `ensureFullHistory`，`ConversationSession.flush` 在窗口态直接拒绝落库，避免 `updateConversation` 的 delete+insert 丢掉未加载节点。
+- **边界**：`MessageNodePagingTest` 在模拟器验证 301 节点最近页与键集前一页无重复、边界正确；`ConversationSessionTest` 新增窗口态拒绝落库、完整替换后才允许落库。CI `46636407905` success：单元测试日志 1403 PASSED / 0 FAILED，Debug APK、benchmark 模块、Android Lint、模拟器迁移/分页测试均通过；万条真机的编辑/删除/重生成/分支/搜索/导出仍未验收，RM-002 不勾选。
+- **RM-003**：抽出纯状态机 `StreamingTextSampler`，流式期间 50ms 采样最新完整字符串，结束立即返回全文；JVM 测试覆盖逐字符公式/表格/300 行代码块、最后一段竞态、未闭合语法。仍无真机帧率/掉帧/闪烁数据，不勾选。
+- **隐私**：新增首次启动透明告知 `TelemetryConsentDialog`（允许/不允许，返回键不可跳过）；`consentDecided` 未表态前 `initialize` 不拉配置、不上报，`Diagnostics` 首帧采样和自动上传也要求 `consentDecided && enabled`；关闭统计后 `recordFirstFrame` 不再落盘，`reportIfDue` 返回 `no-consent` 或 `disabled`。删除统计文案 9 个 key 已迁到 8 个 locale。CI `46636407905` 已通过资源编译、Lint 和上述单测；服务端删除重试、无网络/凭证失效仍待真机验证。
+- **测试工具**：新增真实 Room `ChatStressDataGeneratorTest`（`messageCount=100/1000/10000/20000`，默认无参数时跳过，避免普通回归误生成）和 `scripts/perf/run-physical-stress.sh`（拒绝模拟器、记录型号/SDK/fingerprint/Git SHA、PSS、gfxinfo 原始帧、生成 `docs/perf/runs/*.json`）。CI 已编译 androidTest 并通过分页测试；没有物理设备，100/1000/10000 数据未生成，不填任何基准数字。
+- **图标**：正式 1.2.19 APK 已通过 `verify_launcher_icon_in_apk.py`，androguard 确认无 `activity-alias`、icon/roundIcon 同一资源；厂商分身/Launcher 缓存仍未验证，不能下结论。
+- 本轮未新增 85 项勾选、未 bump 版本、未发布 APK。
+
 ## 2026-11-29 进度（第一阶段）
 
 - 固定基线：RM `d26009f9`（1.1.8 / 65），RB `c08d7200`；逐项矩阵见 [状态矩阵](audit/2026-11-29-rm85-status-matrix.md)（85 行实测：已实现 15、部分 60、待验证 9、未实现 1）。

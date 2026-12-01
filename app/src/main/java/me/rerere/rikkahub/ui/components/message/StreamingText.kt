@@ -25,14 +25,17 @@ internal fun rememberThrottledStreamingText(
 ): String {
     if (!streaming) return text
     val latest by rememberUpdatedState(text)
+    val sampler = remember { StreamingTextSampler(text) }
     var displayed by remember { mutableStateOf(text) }
     LaunchedEffect(streaming) {
         // 进入流式时先对齐当前内容，避免沿用上一条消息的旧文本
-        displayed = latest
+        sampler.accept(text, streaming = true)
+        displayed = sampler.current
         while (isActive) {
             delay(intervalMillis)
             // 定时取最新值：上游停止变化后也能把最后一小段补上，不依赖 Flow 的尾部语义
-            if (displayed != latest) displayed = latest
+            sampler.accept(latest, streaming = true)
+            if (sampler.tick()) displayed = sampler.current
         }
     }
     return displayed

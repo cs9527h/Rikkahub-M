@@ -45,6 +45,7 @@ class TelemetryReporter(
     private val json = Json { encodeDefaults = true }
 
     suspend fun reportIfDue(appVersion: String, sdkMajor: Int): ReportResult {
+        if (!store.consentDecided) return ReportResult.Skipped("no-consent")
         if (!store.enabled) return ReportResult.Skipped("disabled")
         val now = clock()
         val config = activeConfig(now) ?: return ReportResult.Skipped("no-valid-config")

@@ -87,7 +87,7 @@ class ConversationSession(
     @Synchronized
     internal fun attachmentReferenceSnapshot(): SessionAttachmentReferences = attachmentCache.snapshot(
         conversation = state.value,
-        historyComplete = isInitialized,
+        historyComplete = isInitialized && state.value.historyComplete,
         historySubmitted = historySubmitted,
         inbox = inbox.state.value,
         submitting = submittingMessage,
@@ -121,11 +121,47 @@ class ConversationSession(
             synchronized(this) {
                 _state.value = conversation
                 isInitialized = true
-                historySubmitted = loaded != null
+                // 窗口加载时只拿到了最近一页，不能把它当成“历史已完整”去参与附件保护判断。
+                historySubmitted = loaded != null && loaded.historyComplete
                 _attachmentRevision.value++
             }
         }
     }
+
+    /**
+     * 把数据库里的完整历史换进内存。窗口加载只用于阅读；编辑、删除、重新生成、导出等会落库或
+     * 依赖全量索引的操作必须先经过这里，否则 `updateConversation` 的 delete+insert 会丢掉未加载的节点。
+     */
+    suspend fun ensureFullHistory(load: suspend () -> Conversation?) {
+        if (!isInitialized) {
+            initialize(load)
+            return
+        }
+        initializationMutex.withLock {
+            if (state.value.historyComplete) return
+            val full = load() ?: throw IllegalStateException("Conversation $id disappeared while loading history")
+            require(full.id == id)
+            writeMutex.withLock {
+                synchronized(this) {
+                    _state.value = full
+                    historySubmitted = true
+                    _attachmentRevision.value++
+                }
+                lastWritten = full
+            }
+        }
+    }
+
+    /** 仅用于把数据库里更早的一页拼到窗口前面；不改变“数据库里有什么”，所以不碰 [lastWritten]。 */
+    fun replaceHistoryWindow(transform: (Conversation) -> Conversation): Conversation =
+        synchronized(this) {
+            check(isInitialized) { "Conversation $id is not loaded yet" }
+            val updated = transform(_state.value)
+            require(updated.id == id)
+            _state.value = updated
+            _attachmentRevision.value++
+            updated
+        }
 
     /** 在最新状态上修改会话，只改内存；需要落库时之后调用 [flush] */
     fun update(transform: (Conversation) -> Conversation): Conversation = checkNotNull(tryUpdate(transform))
@@ -149,6 +185,9 @@ class ConversationSession(
         if (!isInitialized) return state.value
         return writeMutex.withLock {
             val latest = state.value
+            check(latest.historyComplete) {
+                "Refusing to persist a windowed conversation ${latest.id}: load full history before mutation"
+            }
             if (latest === lastWritten) return@withLock latest
             // 还没内容的新会话不落库，也不能提前固定配置：会话开始前聊天页的修改要写回助手
             if (!existsInDatabase && latest.title.isBlank() && latest.messageNodes.isEmpty()) {

@@ -47,6 +47,25 @@ class ChatMessageWindowState(
         return old - start
     }
 
+    /** 数据库刚把更早的一页拼到最前面，视口跳到这一页顶部。 */
+    fun jumpToStart() {
+        userExpanded = true
+        start = 0
+    }
+
+    /** 数据库分页时从旧页向新页翻，不把中间未展示的页一次性塞进 LazyColumn。 */
+    fun loadNewer(totalCount: Int) {
+        userExpanded = true
+        val maxStart = (totalCount - pageSize).coerceAtLeast(0)
+        start = (start + pageSize).coerceAtMost(maxStart)
+    }
+
+    /** 窗口态补齐成全量后，如果用户没有主动翻历史，回到最新一页，避免突然停在最旧消息。 */
+    fun completeHistory(totalCount: Int) {
+        if (userExpanded) return
+        start = (totalCount - pageSize).coerceAtLeast(0)
+    }
+
     /** 保证全局下标落在窗口内；返回映射后的列表下标。 */
     fun ensureVisible(globalIndex: Int, totalCount: Int): Int {
         if (globalIndex in 0 until totalCount && globalIndex < start) {

@@ -289,14 +289,67 @@ class ConversationRepository(
             }
         }
 
-    suspend fun getConversationById(uuid: Uuid): Conversation? {
-        val entity = conversationDAO.getConversationById(uuid.toString())
-        return if (entity != null) {
-            val nodes = loadMessageNodes(entity.id)
-            conversationEntityToConversation(entity, nodes)
-        } else {
-            null
+    /**
+     * 读取会话。[historyLimit] 为空时读取完整历史，供修改/导出/备份等需要全量快照的路径使用；
+     * 聊天页首屏传入一页大小，只反序列化最近节点，避免万条会话在打开时把整段 JSON 都读进堆。
+     */
+    suspend fun getConversationById(uuid: Uuid, historyLimit: Int? = null): Conversation? {
+        val entity = conversationDAO.getConversationById(uuid.toString()) ?: return null
+        if (historyLimit == null) {
+            return conversationEntityToConversation(entity, loadMessageNodes(entity.id))
         }
+        val page = loadLatestMessageNodes(entity.id, historyLimit)
+        return conversationEntityToConversation(entity, page.nodes).copy(
+            historyStart = page.startIndex,
+            historyTotal = page.totalCount,
+            historyComplete = page.complete,
+        )
+    }
+
+    /**
+     * 向更早方向取一页。返回的节点按 node_index 升序，供直接拼到当前窗口前面。
+     * 用 node_index + id 做键集游标，不用 OFFSET：并发生成/删除不会让同一节点出现两次或被跳过。
+     */
+    suspend fun getOlderMessageNodes(
+        uuid: Uuid,
+        beforeIndex: Int,
+        beforeNodeId: Uuid,
+        limit: Int = HISTORY_PAGE_SIZE,
+    ): MessageNodePage {
+        val conversationId = uuid.toString()
+        val total = messageNodeDAO.countNodesOfConversation(conversationId)
+        if (total == 0) return MessageNodePage(emptyList(), 0, 0, true)
+        val entities = messageNodeDAO.getNodesBefore(
+            conversationId,
+            beforeIndex,
+            beforeNodeId.toString(),
+            limit,
+        )
+        val ordered = entities.asReversed()
+        val favorites = favoriteNodeIds(conversationId)
+        val nodes = ordered.map { it.toMessageNode(favorites) }
+        val start = ordered.firstOrNull()?.nodeIndex ?: beforeIndex
+        return MessageNodePage(
+            nodes = nodes,
+            startIndex = start,
+            totalCount = total,
+            complete = start == 0,
+        )
+    }
+
+    private suspend fun loadLatestMessageNodes(conversationId: String, limit: Int): MessageNodePage {
+        val total = messageNodeDAO.countNodesOfConversation(conversationId)
+        if (total == 0) return MessageNodePage(emptyList(), 0, 0, true)
+        val favorites = favoriteNodeIds(conversationId)
+        val entities = messageNodeDAO.getLatestNodesOfConversation(conversationId, limit.coerceAtLeast(1))
+        val ordered = entities.asReversed()
+        val nodes = ordered.map { it.toMessageNode(favorites) }
+        return MessageNodePage(
+            nodes = nodes,
+            startIndex = ordered.firstOrNull()?.nodeIndex ?: 0,
+            totalCount = total,
+            complete = nodes.size >= total,
+        )
     }
 
     suspend fun existsConversationById(uuid: Uuid): Boolean {
@@ -500,24 +553,30 @@ class ConversationRepository(
         )
     }
 
-    private suspend fun loadMessageNodes(conversationId: String): List<MessageNode> {
-        val favoriteNodeIds = favoriteDAO
+    private suspend fun favoriteNodeIds(conversationId: String): Set<Uuid> =
+        favoriteDAO
             .getFavoriteNodeIdsOfConversation(conversationId)
             .mapNotNull { runCatching { Uuid.parse(it) }.getOrNull() }
             .toSet()
+
+    private fun MessageNodeEntity.toMessageNode(favorites: Set<Uuid>): MessageNode {
+        val nodeId = Uuid.parse(id)
+        return MessageNode(
+            id = nodeId,
+            messages = JsonInstant.decodeFromString<List<UIMessage>>(messages),
+            selectIndex = selectIndex,
+            isFavorite = favorites.contains(nodeId),
+        )
+    }
+
+    private suspend fun loadMessageNodes(conversationId: String): List<MessageNode> {
+        val favoriteNodeIds = favoriteNodeIds(conversationId)
 
         return database.withTransaction {
             // Any failed page must fail the entire load: a partial snapshot could later erase history on save.
             loadConversationNodePages { limit, offset ->
                 messageNodeDAO.getNodesOfConversationPaged(conversationId, limit, offset).map { entity ->
-                    val messages = JsonInstant.decodeFromString<List<UIMessage>>(entity.messages)
-                    val nodeId = Uuid.parse(entity.id)
-                    MessageNode(
-                        id = nodeId,
-                        messages = messages,
-                        selectIndex = entity.selectIndex,
-                        isFavorite = favoriteNodeIds.contains(nodeId)
-                    )
+                    entity.toMessageNode(favoriteNodeIds)
                 }
             }
         }
@@ -564,6 +623,16 @@ internal const val NODE_PAGE_SIZE = 64
 
 /** 单个会话的节点数上限：正常使用远达不到，达到即视为数据异常 */
 internal const val MAX_CONVERSATION_NODES = 200_000
+
+/** 一页消息节点；[startIndex] 是第一条在完整历史中的下标。 */
+data class MessageNodePage(
+    val nodes: List<MessageNode>,
+    val startIndex: Int,
+    val totalCount: Int,
+    val complete: Boolean,
+)
+
+const val HISTORY_PAGE_SIZE = 120
 
 /**
  * 轻量级的会话查询结果，不包含 nodes 和 suggestions 字段

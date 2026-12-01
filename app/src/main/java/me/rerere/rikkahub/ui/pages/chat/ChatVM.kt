@@ -257,6 +257,10 @@ class ChatVM(
      * @param content 消息内容
      * @param answer 是否触发消息生成，如果为false，则仅添加消息到消息列表中
      */
+    suspend fun loadOlderHistory(): Boolean = chatService.loadOlderHistory(_conversationId)
+
+    suspend fun ensureFullHistory() = chatService.ensureFullHistory(_conversationId)
+
     fun handleMessageSend(content: List<UIMessagePart>,answer: Boolean = true) {
         if (content.isEmptyInputMessage()) return
 

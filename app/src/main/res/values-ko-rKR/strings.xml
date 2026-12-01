@@ -1811,7 +1811,7 @@
   <string name="setting_telemetry_title">익명 사용 통계</string>
   <string name="setting_developer_options">개발자 옵션</string>
   <string name="setting_telemetry_console">통계 데이터</string>
-  <string name="setting_telemetry_desc">무작위 설치 ID, 앱 버전, Android 버전, 활동 날짜만 전송합니다. 채팅, 메모리, 파일, API 키, 하드웨어 식별자, 위치는 수집하지 않으며 IP도 저장하지 않습니다. 기본값은 켜짐이며 여기에서 언제든 끌 수 있습니다.</string>
+  <string name="setting_telemetry_desc">무작위 설치 ID, 앱 버전, Android 버전, 활동 날짜만 전송합니다. 채팅, 메모리, 파일, API 키, 하드웨어 식별자, 위치는 수집하지 않으며 IP도 저장하지 않습니다. 첫 실행 시 선택하며 여기에서 언제든 변경할 수 있습니다.</string>
   <string name="update_channel_app_updates">앱 업데이트</string>
   <string name="update_channel_app_updates_desc">새 버전이 있으면 알림을 보냅니다. 탭하면 \'정보\' 페이지가 열립니다</string>
   <string name="update_channel_download">앱 업데이트 다운로드</string>
@@ -1825,4 +1825,17 @@
   <string name="update_notification_ready_text">검증된 패키지입니다. 탭하면 시스템 설치 프로그램이 열립니다</string>
   <string name="update_notification_paused_title">업데이트 다운로드가 일시중지되었습니다</string>
   <string name="update_notification_paused_text">언제든 다시 시작할 수 있으며, 받은 부분은 유지됩니다</string>
+  <string name="telemetry_consent_title">익명 사용 통계</string>
+  <string name="telemetry_consent_message">Rikkahub-M은 무작위 설치 ID, 앱 버전, Android 버전, 활성 날짜를 전송해 설치 수와 비정상 종료를 추정합니다. 채팅, 메모리, 파일, API 키, 하드웨어 ID, 위치는 전송하지 않으며 IP도 저장하지 않습니다. 언제든지 정보 페이지에서 변경할 수 있습니다.</string>
+  <string name="telemetry_consent_allow">허용</string>
+  <string name="telemetry_consent_deny">허용 안 함</string>
+  <string name="setting_telemetry_delete_title">업로드된 통계 삭제</string>
+  <string name="setting_telemetry_delete_summary">이 설치의 무작위 ID와 서버 기록만 삭제합니다. 채팅, 메모리, 로컬 데이터에는 영향을 주지 않습니다.</string>
+  <string name="setting_telemetry_delete_confirm_title">통계 데이터를 삭제할까요?</string>
+  <string name="setting_telemetry_delete_confirm_message">이 설치의 무작위 ID와 기록 삭제를 서버에 요청합니다. 성공하면 로컬 ID도 삭제됩니다. 통계 스위치는 변경되지 않습니다.</string>
+  <string name="setting_telemetry_delete_deleted">업로드된 통계를 삭제했습니다</string>
+  <string name="setting_telemetry_delete_nothing">삭제할 통계가 없습니다</string>
+  <string name="setting_telemetry_delete_failed">삭제 실패(%1$s). 나중에 다시 시도하세요.</string>
+  <string name="setting_telemetry_delete_action">삭제</string>
+  <string name="setting_telemetry_delete_in_progress">삭제 중…</string>
 </resources>
