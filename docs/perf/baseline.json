@@ -22,5 +22,22 @@
       "startupCompilationBaselineProfiles.timeToInitialDisplayMs": 2004.2
     },
     "note": "模拟器数值仅作趋势对比，不作为验收；出现 >10% 回退时先排查，不以模拟器结果直接否决发布。"
+  },
+  "macrobenchmark": {
+    "suite": "app/baselineprofile StartupBenchmarks",
+    "metrics": [
+      "startupTiming",
+      "frameTiming",
+      "traceSections"
+    ],
+    "traceSections": [
+      "RM.AppOnCreate",
+      "RM.RestorePending",
+      "RM.Koin",
+      "RM.NotificationChannels"
+    ],
+    "status": "infrastructure_ready",
+    "lastDeviceRun": null,
+    "note": "2026-12-01 增加指标；尚未运行新设备样本，不填造数值。"
   }
 }

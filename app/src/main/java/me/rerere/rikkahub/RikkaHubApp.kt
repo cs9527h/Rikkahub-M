@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Trace
 import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.ComposeFoundationFlags
@@ -75,11 +76,13 @@ const val MEMORY_DREAM_NOTIFICATION_CHANNEL_ID = "memory_dream"
 class RikkaHubApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        Trace.beginSection("RM.AppOnCreate")
         // Restore files and settings before eager Koin singletons or workers can access them.
         // 没有 backup-restore 目录时（绝大多数启动）直接跳过：这里在主线程上 runBlocking，
         // 哪怕只是两次 stat，也会在冷启动阶段和白屏抢时间片。
         val restoreRoot = File(noBackupFilesDir, "backup-restore")
         if (restoreRoot.isDirectory) {
+            Trace.beginSection("RM.RestorePending")
             try {
                 val restored = runBlocking(Dispatchers.IO) {
                     BackupManager.applyPendingRestore(this@RikkaHubApp, JsonInstant)
@@ -90,15 +93,27 @@ class RikkaHubApp : Application() {
             } catch (e: RestoreFailedException) {
                 Log.e(TAG, formatExceptionForLog("Startup.restoreBackup", e))
                 Toast.makeText(this, "备份恢复失败，已保留原数据。请重新导入备份。", Toast.LENGTH_LONG).show()
+            } finally {
+                Trace.endSection()
             }
         }
-        startKoin {
-            androidLogger()
-            androidContext(this@RikkaHubApp)
-            workManagerFactory()
-            modules(appModule, viewModelModule, dataSourceModule, repositoryModule)
+        Trace.beginSection("RM.Koin")
+        try {
+            startKoin {
+                androidLogger()
+                androidContext(this@RikkaHubApp)
+                workManagerFactory()
+                modules(appModule, viewModelModule, dataSourceModule, repositoryModule)
+            }
+        } finally {
+            Trace.endSection()
         }
-        this.createNotificationChannel()
+        Trace.beginSection("RM.NotificationChannels")
+        try {
+            this.createNotificationChannel()
+        } finally {
+            Trace.endSection()
+        }
 
         // 诊断日志：进程起点在这里记，首帧绘制后由 RouteActivity 补一笔耗时；默认开启。
         Diagnostics.attach(this)
@@ -115,7 +130,6 @@ class RikkaHubApp : Application() {
 
         // 冷启动阶段只做必须抢在首帧之前的事；清理类任务统一推迟到首帧之后串行执行，
         // 否则十几个协程同时读写磁盘/数据库，会把白屏和首屏列表都拖慢。
-        get<AvatarStorage>().start(get<AppScope>())
         startDeferredMaintenance()
 
         // 匿名统计：新安装默认打开（关于页可随时关）。始终推迟到首帧之后再拉配置/上报，
@@ -161,6 +175,7 @@ class RikkaHubApp : Application() {
         resumeMediaCreations()
         resumeMemoryConsolidation()
         get<AppScope>().launch(Dispatchers.IO) {
+            delay(STARTUP_MAINTENANCE_DELAY_MS)
             try {
                 get<HistoryMemoryManager>().resumePending()
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -172,10 +187,13 @@ class RikkaHubApp : Application() {
         observeMateAutoBackup()
 
         // Composer.setDiagnosticStackTraceMode(ComposeStackTraceMode.Auto)
+        Trace.endSection()
     }
 
     private fun resumeMediaCreations() {
         get<AppScope>().launch(Dispatchers.IO) {
+            // 中断的生成任务不参与首屏；先让首帧和聊天列表拿到 IO。
+            delay(STARTUP_MAINTENANCE_DELAY_MS)
             runCatchingCancellable {
                 get<MediaCreationService>().resumePending()
             }.onFailure {
@@ -192,6 +210,7 @@ class RikkaHubApp : Application() {
             }
         )
         get<AppScope>().launch(Dispatchers.IO) {
+            delay(STARTUP_MAINTENANCE_DELAY_MS)
             runCatchingCancellable {
                 get<MemoryConsolidationScheduler>().resumePending()
             }.onFailure {
@@ -221,22 +240,14 @@ class RikkaHubApp : Application() {
         )
     }
 
-    private fun incrementLaunchCount() {
-        get<AppScope>().launch {
-            runCatchingCancellable {
-                val count = get<SettingsStore>().incrementLaunchCount()
-                Log.i(TAG, "incrementLaunchCount: $count")
-            }.onFailure {
-                Log.e(TAG, formatExceptionForLog("Startup.incrementLaunchCount", it))
-            }
-        }
-    }
 
     /** 首帧之后串行执行的启动维护：清理临时文件、校准文件表、解压内置技能。 */
     private fun startDeferredMaintenance() {
         get<AppScope>().launch(Dispatchers.IO) {
             delay(STARTUP_MAINTENANCE_DELAY_MS)
             runMaintenanceStep("incrementLaunchCount") { get<SettingsStore>().incrementLaunchCount() }
+            // 头像清理/监听不参与首屏；放到维护队列里，避免设置流和首次磁盘读同时抢 IO。
+            runMaintenanceStep("avatarWatcher") { get<AvatarStorage>().start(get<AppScope>()) }
             runMaintenanceStep("deleteTempFiles") { deleteTempFilesNow() }
             runMaintenanceStep("cleanupToolOutputs") { cleanupToolOutputsNow() }
             runMaintenanceStep("cleanupWorkspaceTempDirs") { get<WorkspaceManager>().cleanupAllTempDirs() }
@@ -267,8 +278,10 @@ class RikkaHubApp : Application() {
     }
 
     private fun updateModelsDev() {
-        get<AppScope>().launch {
-            get<ModelsDevUpdater>().start()
+        // 模型目录只影响能力匹配，首屏不需要；推迟到首帧之后，避免和数据库/首屏解码抢 IO。
+        get<AppScope>().launch(Dispatchers.IO) {
+            delay(STARTUP_MAINTENANCE_DELAY_MS)
+            runCatchingCancellable { get<ModelsDevUpdater>().start() }
         }
     }
 

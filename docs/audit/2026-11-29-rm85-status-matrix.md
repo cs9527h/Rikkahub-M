@@ -20,6 +20,21 @@
 
 > 本表是**审计结论**，不是验收清单勾选。凡标「部分 / 待验证」的项，`OPTIMIZATION_PLAN.md` 中保持未勾选。
 
+## 2026-12-01 增量复核（不改变下方历史结论）
+
+| ID | 复核状态 | 本轮证据 | 仍未满足 |
+|---|---|---|---|
+| RM-001 | 部分 | `RikkaHubApp` 把模型目录、头像监听、媒体/记忆恢复推迟到首帧后；`Diagnostics.recordFirstFrame` 的 SharedPreferences 读写移到 IO | 同机 P50 未测 |
+| RM-002 | 待验证 | 修复回到列表底部后 `userExpanded` 不重置导致窗口无限增长；新增 301/500/10,000 条窗口上限与编辑/重新生成锚点用例 | 数据库仍整段加载，万条真机未测 |
+| RM-003 | 部分 | 20fps 限帧只影响显示；结束时立即使用完整文本；未闭合语法由 BetterText `streaming` 处理 | 帧率/掉帧实测 |
+| RM-005 | 部分 | Coil 内存缓存 15%、磁盘 256MB 上限已确认 | 重复解码真机数据 |
+| RM-010 | 部分 | 启动基准增加 `FrameTimingMetric` 与四个 `TraceSectionMetric`；`TraceSectionMetric.Mode.Sum` 与 `@OptIn(ExperimentalMetricApi)` 已按 benchmark-macro 1.5.0 修正，CI `46617332176` 编译 `:app:baselineprofile:assemble` 通过 | 新设备样本、P50/P95 |
+| RM-085 | 部分 | 本表、路线图和 `docs/perf/MACROBENCHMARK.md` 已同步，区分已实现/待测 | 持续维护 |
+
+隐私补充：关于页新增可见的匿名统计开关和既有隐私说明；开发者页新增带二次确认的「删除已上报的统计」，调用既有 `Telemetry.deleteAll`。服务端主/备地址仍由签名配置下发，仅接受 HTTPS/443。
+
+图标补充：Manifest 仅一个 `@mipmap/ic_launcher`，无 activity-alias，mipmap 目录没有旧上游图标资源；分身/双开的旧图标属于 Launcher 缓存，代码侧无法强制刷新。
+
 ## 10 性能与流畅度
 
 | ID | 状态 | 源码证据 | 缺口 / 下一步 |

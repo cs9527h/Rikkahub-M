@@ -2,8 +2,11 @@ package me.rerere.baselineprofile
 
 import androidx.benchmark.macro.BaselineProfileMode
 import androidx.benchmark.macro.CompilationMode
+import androidx.benchmark.macro.ExperimentalMetricApi
+import androidx.benchmark.macro.FrameTimingMetric
 import androidx.benchmark.macro.StartupMode
 import androidx.benchmark.macro.StartupTimingMetric
+import androidx.benchmark.macro.TraceSectionMetric
 import androidx.benchmark.macro.junit4.MacrobenchmarkRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
@@ -47,12 +50,22 @@ class StartupBenchmarks {
     fun startupCompilationBaselineProfiles() =
         benchmark(CompilationMode.Partial(BaselineProfileMode.Require))
 
+    @OptIn(ExperimentalMetricApi::class)
     private fun benchmark(compilationMode: CompilationMode) {
         // The application id for the running build variant is read from the instrumentation arguments.
         rule.measureRepeated(
             packageName = InstrumentationRegistry.getArguments().getString("targetAppId")
                 ?: throw Exception("targetAppId not passed as instrumentation runner arg"),
-            metrics = listOf(StartupTimingMetric()),
+            metrics = listOf(
+                StartupTimingMetric(),
+                FrameTimingMetric(),
+                // 不只看总耗时：把 Application.onCreate 的关键阶段拆开，回退时能直接定位到 Koin、
+                // 通知通道还是备份恢复。段名在 RikkaHubApp 里用 android.os.Trace 打点。
+                TraceSectionMetric("RM.AppOnCreate", TraceSectionMetric.Mode.Sum),
+                TraceSectionMetric("RM.RestorePending", TraceSectionMetric.Mode.Sum),
+                TraceSectionMetric("RM.Koin", TraceSectionMetric.Mode.Sum),
+                TraceSectionMetric("RM.NotificationChannels", TraceSectionMetric.Mode.Sum),
+            ),
             compilationMode = compilationMode,
             startupMode = StartupMode.COLD,
             iterations = 10,

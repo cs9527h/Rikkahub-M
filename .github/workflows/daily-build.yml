@@ -54,6 +54,8 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew :ai:testDebugUnitTest :telemetry:testDebugUnitTest :app:testGithubDebugUnitTest --stacktrace --no-daemon
+      - name: Assemble benchmark module
+        run: ./gradlew :app:baselineprofile:assemble --stacktrace --no-daemon
       - name: Assemble debug APK
         run: ./gradlew :app:assembleGithubDebug --stacktrace --no-daemon
       - name: Upload test reports
