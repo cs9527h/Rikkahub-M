@@ -52,6 +52,7 @@ fun SettingDeveloperPage() {
     var deleting by remember { mutableStateOf(false) }
     var deleteStatus by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var confirmUpload by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     Scaffold(
@@ -113,19 +114,7 @@ fun SettingDeveloperPage() {
                     )
                     item(
                         onClick = {
-                            if (!uploading) {
-                                uploading = true
-                                scope.launch {
-                                    diagnosticsStatus = Diagnostics.uploadNow(
-                                        context,
-                                        BuildConfig.VERSION_NAME,
-                                        BuildConfig.VERSION_CODE.toIntOrNull() ?: 0,
-                                        Build.VERSION.SDK_INT,
-                                    )
-                                    diagnosticsStatus += " · " + Diagnostics.summary(context)
-                                    uploading = false
-                                }
-                            }
+                            if (!uploading) confirmUpload = true
                         },
                         headlineContent = { Text("立即上传诊断日志") },
                         supportingContent = { Text(if (uploading) "上传中…" else diagnosticsStatus) },
@@ -161,6 +150,48 @@ fun SettingDeveloperPage() {
     val telemetryDeletedText = stringResource(R.string.setting_telemetry_delete_deleted)
     val telemetryNothingText = stringResource(R.string.setting_telemetry_delete_nothing)
     val telemetryFailedTemplate = stringResource(R.string.setting_telemetry_delete_failed)
+
+    if (confirmUpload) {
+        AlertDialog(
+            onDismissRequest = { if (!uploading) confirmUpload = false },
+            title = { Text("上传诊断日志？") },
+            text = {
+                Text(
+                    if (Telemetry.isEnabled(context)) {
+                        "将上传机型、系统、内存、首帧耗时等诊断信息，不含聊天内容。"
+                    } else {
+                        "匿名统计已关闭，本次是你在开发者选项里的单独手动上传；只含机型、系统、内存与首帧耗时，不含聊天内容。"
+                    }
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !uploading,
+                    onClick = {
+                        confirmUpload = false
+                        uploading = true
+                        scope.launch {
+                            diagnosticsStatus = Diagnostics.uploadNow(
+                                context,
+                                BuildConfig.VERSION_NAME,
+                                BuildConfig.VERSION_CODE.toIntOrNull() ?: 0,
+                                Build.VERSION.SDK_INT,
+                                explicitlyConfirmed = true,
+                            )
+                            diagnosticsStatus += " · " + Diagnostics.summary(context)
+                            uploading = false
+                        }
+                    },
+                ) { Text("确认上传") }
+            },
+            dismissButton = {
+                TextButton(enabled = !uploading, onClick = { confirmUpload = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
+    }
+
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { if (!deleting) confirmDelete = false },

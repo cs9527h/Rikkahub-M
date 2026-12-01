@@ -26,6 +26,9 @@ object Telemetry {
     fun isCollectionAllowed(context: Context): Boolean =
         store(context).let { it.consentDecided && it.enabled }
 
+    /** 用户是否已经做过明确隐私选择（同意或拒绝）。 */
+    fun hasConsent(context: Context): Boolean = store(context).consentDecided
+
     /** 首次启动需要展示透明告知并让用户明确选择。 */
     fun shouldAskConsent(context: Context): Boolean = !store(context).consentDecided
 

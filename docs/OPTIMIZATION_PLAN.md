@@ -161,3 +161,12 @@
 每项记录源码路径、SHA、当前状态、风险、实施方案、测试结果、提交及遗留事项。先核对已有功能，不重复开发。保留现有性能门禁，关键指标回退超过10%暂停发布；量化目标须经基线确认。单测、仪器测试、Web测试、Lint、迁移、恢复回滚、签名及APK校验通过；无真机或凭据时标记待验收，不虚报。未完成项延续到后续版本，不为版本号发布。
 
 关联：[质量台账](QUALITY_LEDGER.md)、[上游差异](RM_VS_RB.md)、[v1.1.6报告](releases/1.1.6.md)。
+
+## 2026-12-01 第三轮（PR #74，未发布）
+
+- **RM-002 生成结束安全裁剪**：`ConversationSession.trimHistoryToRecent(keep=120)` 只在已初始化、完整历史、未生成、无页面引用、收件箱为空、已落库且 `lastWritten === state` 时把内存裁到最近 120 节点，同时置 `historyStart/historyTotal/historyComplete=false`；数据库仍是全量。`ChatService.onSessionGenerationFinished` 在自动压缩未启动且 `cause == null` 时调用，`release()` 在最后一个后台引用释放后补裁。空闲回收对窗口态跳过整份 `flush`，避免裁剪后回写抛错导致会话无法移除。
+- **增量持久化**：新增 `MessageNodeWritePlan`，节点 ID 仍为同位置前缀时只 `update` 变动尾部、`insertAll` 新节点；删除、重排、分支替换、空列表回退 `ReplaceAll`。FTS 增加 `indexConversationTail`，只删除并重建变动尾部的索引行，不再每次落库扫描整个会话的索引。
+- **隐私规则**：`Diagnostics.uploadNow` 增加 `explicitlyConfirmed` 参数，必须“手动确认 + 已完成隐私选择”才上传；统计关闭时只允许开发者页二次确认后的单独手动上传，不会静默发生；自动上传仍要求诊断开关与统计主开关同时开启。
+- **测试**：JVM 新增写入计划 4 条、裁剪/恢复 1 条、手动上传门禁 1 条；仪器测试新增 10,000 节点 Room 分页用例，断言最近 120 条范围 `9880..9999`、前一页 `9760..9879` 且无重复。
+- **CI 证据**：PR #74 run `46646384968` success；单元测试日志 1409 PASSED / 0 FAILED；Debug APK、benchmark 模块、Android Lint、模拟器两组测试均通过（`cases=8 failed=0`、`cases=10 failed=0`，后者包含万节点分页）。本机无 JDK17/Android SDK，编译与测试全部由 GitHub Actions 执行。
+- **仍未完成**：万条真机的发送/编辑/删除/重生成/分支/搜索/导出、裁剪后滚动位置与附件引用、进程恢复、并发写入、真机 PSS/帧率均未测；RM-002、RM-003 均不勾选。统计删除重试、无网络、凭证失效、服务端不可用降级仍待真机/服务端验证。

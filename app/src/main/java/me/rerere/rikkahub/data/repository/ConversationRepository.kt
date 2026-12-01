@@ -376,16 +376,49 @@ class ConversationRepository(
         messageFtsManager.indexConversation(conversation)
     }
 
-    suspend fun updateConversation(conversation: Conversation) {
+    /**
+     * 整会话落库。[previous] 是上次落库的版本：节点 id 仍为同位置前缀时只更新变动尾部/追加，
+     * 避免每次生成都把全部历史 delete+insert；删除、重排、分支替换自动回退整表替换。
+     */
+    suspend fun updateConversation(conversation: Conversation, previous: Conversation? = null) {
+        val plan = planMessageNodeWrite(previous?.messageNodes, conversation.messageNodes)
         database.withTransaction {
             conversationDAO.update(
                 conversationToConversationEntity(conversation)
             )
-            // 删除旧的节点，插入新的节点
-            messageNodeDAO.deleteByConversation(conversation.id.toString())
-            saveMessageNodes(conversation.id.toString(), conversation.messageNodes)
+            when (plan) {
+                MessageNodeWritePlan.ReplaceAll -> {
+                    messageNodeDAO.deleteByConversation(conversation.id.toString())
+                    saveMessageNodes(conversation.id.toString(), conversation.messageNodes)
+                }
+
+                is MessageNodeWritePlan.Tail -> {
+                    val oldSize = previous?.messageNodes?.size ?: 0
+                    val updateFrom = plan.updateFrom
+                    if (updateFrom != null) {
+                        for (index in updateFrom until oldSize) {
+                            messageNodeDAO.update(
+                                conversation.messageNodes[index].toEntity(conversation.id.toString(), index)
+                            )
+                        }
+                    }
+                    if (plan.appendFrom < conversation.messageNodes.size) {
+                        saveMessageNodes(
+                            conversationId = conversation.id.toString(),
+                            nodes = conversation.messageNodes,
+                            fromIndex = plan.appendFrom,
+                        )
+                    }
+                }
+            }
         }
-        messageFtsManager.indexConversation(conversation)
+        when (plan) {
+            MessageNodeWritePlan.ReplaceAll -> messageFtsManager.indexConversation(conversation)
+            is MessageNodeWritePlan.Tail -> messageFtsManager.indexConversationTail(
+                conversation = conversation,
+                fromNodeIndex = plan.rewriteFrom,
+            )
+        }
     }
 
     suspend fun deleteConversation(conversation: Conversation) {
@@ -582,18 +615,24 @@ class ConversationRepository(
         }
     }
 
-    private suspend fun saveMessageNodes(conversationId: String, nodes: List<MessageNode>) {
-        val entities = nodes.mapIndexed { index, node ->
-            MessageNodeEntity(
-                id = node.id.toString(),
-                conversationId = conversationId,
-                nodeIndex = index,
-                messages = JsonInstant.encodeToString(node.messages),
-                selectIndex = node.selectIndex
-            )
+    private suspend fun saveMessageNodes(
+        conversationId: String,
+        nodes: List<MessageNode>,
+        fromIndex: Int = 0,
+    ) {
+        val entities = nodes.drop(fromIndex).mapIndexed { offset, node ->
+            node.toEntity(conversationId, fromIndex + offset)
         }
         messageNodeDAO.insertAll(entities)
     }
+
+    private fun MessageNode.toEntity(conversationId: String, index: Int) = MessageNodeEntity(
+        id = id.toString(),
+        conversationId = conversationId,
+        nodeIndex = index,
+        messages = JsonInstant.encodeToString(messages),
+        selectIndex = selectIndex,
+    )
 }
 
 /**
