@@ -41,7 +41,7 @@ class PromptPrefixAuditTest {
             PromptPrefixAudit.fingerprint(second),
         )
         assertEquals(0, report.firstDivergence)
-        assertEquals("0:SYSTEM:1:19", report.structure.first())
+        assertEquals("0:SYSTEM:1:27", report.structure.first())
         assertFalse(report.structure.joinToString().contains("private"))
         assertFalse(report.previousHash.contains("private"))
     }

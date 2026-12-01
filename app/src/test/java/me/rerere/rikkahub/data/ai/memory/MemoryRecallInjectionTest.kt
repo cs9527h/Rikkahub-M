@@ -239,9 +239,16 @@ class MemoryRecallInjectionTest {
             latest,
         )
         val food = checkNotNull(buildRecallInjection(assistantA, "花生过敏还能吃什么", false, store))
-        val spider = checkNotNull(buildRecallInjection(assistantA, "蜘蛛让我害怕", false, store))
         val first = history.withRecallInjection(food, latest.id)
-        val second = history.withRecallInjection(spider, latest.id)
+        // 同一路径内容更新后，下一轮召回文本会变化；此时只有最新用户消息应分叉。
+        repository.writeFile(
+            scopeA,
+            "/topics/food.md",
+            foodMemory + "\n- [stated] 另外我吃辣会胃痛",
+            MemoryRepository.NEW_FILE_VERSION,
+        )
+        val changed = checkNotNull(buildRecallInjection(assistantA, "花生过敏还能吃什么", false, store))
+        val second = history.withRecallInjection(changed, latest.id)
 
         val report = PromptPrefixAudit.compare(
             PromptPrefixAudit.fingerprint(first),
