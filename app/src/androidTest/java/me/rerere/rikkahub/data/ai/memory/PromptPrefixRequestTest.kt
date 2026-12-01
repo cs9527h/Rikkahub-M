@@ -152,7 +152,9 @@ class PromptPrefixRequestTest {
     )
 
     /** 走一遍真实装配：prepareStep 出来的 StepRequest 原样交给假 Provider，抓到的就是要发的请求。 */
-    private suspend fun send(history: List<UIMessage>, turn: ChatTurnContext = turn()): List<UIMessage> {
+    private suspend fun send(history: List<UIMessage>): List<UIMessage> = send(history, turn())
+
+    private suspend fun send(history: List<UIMessage>, turn: ChatTurnContext): List<UIMessage> {
         val (_, hooks) = factory.createAgent(
             turn = turn,
             messages = history,
