@@ -9,15 +9,15 @@
 [下载安装](https://github.com/cs9527h/Rikkahub-M/releases) · [更新日志](CHANGELOG_MATE.md) · [使用指南](docs/MATE_USER_GUIDE.md) · [问题反馈](https://github.com/cs9527h/Rikkahub-M/issues)
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v1.2.18**（2026-12-01，commit `f641c48b`）
+> **最新正式版：v1.2.19**（2026-12-01，commit `6a713737`）
 >
-> 安装包：[Rikkahub-M-1.2.18.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.18/Rikkahub-M-1.2.18.apk) · 17.9 MB · universal（arm64-v8a + x86_64）
+> 安装包：[Rikkahub-M-1.2.19.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.19/Rikkahub-M-1.2.19.apk) · 17.9 MB · universal（arm64-v8a + x86_64）
 >
-> SHA-256：`66f48b3842f8b03feb0a105b8cf40f703986ac255314f94c9b460ceeca53a126`
+> SHA-256：`c991c75c88fb03332e0943e72708daba6e723f85f86ab5d2c1cf1aff4cb93d50`
 >
-> 本版摘要：流式输出按帧采样，Markdown 不再每个 token 重解析。
+> 本版摘要：统计页版本号按数值排序，页面不再堆成流水账。
 >
-> 完整说明见 [v1.2.18 更新日志](docs/releases/1.2.18.md)。
+> 完整说明见 [v1.2.19 更新日志](docs/releases/1.2.19.md)。
 <!-- RELEASE-BLOCK:END -->
 
 ## 快速开始
