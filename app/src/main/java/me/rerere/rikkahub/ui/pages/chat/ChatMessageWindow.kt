@@ -47,6 +47,12 @@ class ChatMessageWindowState(
         return old - start
     }
 
+    /** 数据库刚把更早的一页拼到最前面，视口跳到这一页顶部。 */
+    fun jumpToStart() {
+        userExpanded = true
+        start = 0
+    }
+
     /** 数据库分页时从旧页向新页翻，不把中间未展示的页一次性塞进 LazyColumn。 */
     fun loadNewer(totalCount: Int) {
         userExpanded = true

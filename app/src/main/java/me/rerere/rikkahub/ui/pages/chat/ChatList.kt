@@ -424,6 +424,7 @@ private fun ChatListNormal(
                                             if (conversation.hasOlderHistory && onLoadOlderHistory != null) {
                                                 // 数据库里还有更早的页：交给 ChatService 按索引读取。
                                                 onLoadOlderHistory.invoke()
+                                                messageWindow.jumpToStart()
                                                 // 数据库页拼到列表最前面后，直接把视口放到新页顶部；
                                                 // 旧锚点在下一页，强行 scrollToItem 会越界，不能沿用本地扩窗的恢复逻辑。
                                                 withFrameNanos { }
