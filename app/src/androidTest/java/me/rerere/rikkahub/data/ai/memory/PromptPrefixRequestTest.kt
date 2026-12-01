@@ -166,7 +166,7 @@ class PromptPrefixRequestTest {
     }
 
     @Test
-    fun `three turns keep the system message and sent history unchanged`() = runBlocking {
+    fun threeTurnsKeepSystemMessageAndSentHistoryUnchanged() = runBlocking {
         val first = UIMessage.user("我的项目用什么技术栈？")
         val turn1 = send(listOf(first))
         val reply1 = UIMessage.assistant("Kotlin 和 Compose。")
@@ -174,7 +174,7 @@ class PromptPrefixRequestTest {
         val second = UIMessage.user("那数据库呢？")
         val turn2 = send(listOf(first, reply1, second))
         val reply2 = UIMessage.assistant("Room。")
-        val third = UIMessage.user("发布流程呢？")
+        val third = UIMessage.user("我的项目还有什么要注意的？")
         val turn3 = send(listOf(first, reply1, second, reply2, third))
 
         // 系统消息：三轮逐字相同，召回内容不在里面
@@ -203,7 +203,7 @@ class PromptPrefixRequestTest {
     }
 
     @Test
-    fun `regenerating the same turn produces a byte identical request`() = runBlocking {
+    fun regeneratingSameTurnProducesIdenticalRequest() = runBlocking {
         val first = UIMessage.user("我的项目用什么技术栈？")
         val history = listOf(first, UIMessage.assistant("Kotlin 和 Compose。"), UIMessage.user("数据库呢？"))
         val a = send(history)
@@ -213,7 +213,7 @@ class PromptPrefixRequestTest {
     }
 
     @Test
-    fun `branching keeps the shared history and system message identical`() = runBlocking {
+    fun branchingKeepsSharedHistoryAndSystemMessage() = runBlocking {
         val first = UIMessage.user("我的项目用什么技术栈？")
         val reply1 = UIMessage.assistant("Kotlin 和 Compose。")
         val second = UIMessage.user("那数据库呢？")
@@ -230,7 +230,7 @@ class PromptPrefixRequestTest {
     }
 
     @Test
-    fun `memory off removes recall everywhere and keeps the persona prefix`() = runBlocking {
+    fun memoryOffRemovesRecallAndKeepsPersonaPrefix() = runBlocking {
         val off = assistant.copy(enableMemory = false)
         val request = send(listOf(UIMessage.user("我的项目用什么技术栈？")), turn(off))
         val all = request.joinToString("\n") { it.toText() }
@@ -240,7 +240,7 @@ class PromptPrefixRequestTest {
     }
 
     @Test
-    fun `memory changed in the background only rewrites the newest user message`() = runBlocking {
+    fun memoryChangedInBackgroundOnlyRewritesNewestUserMessage() = runBlocking {
         val first = UIMessage.user("我的项目用什么技术栈？")
         val reply1 = UIMessage.assistant("Kotlin 和 Compose。")
         val before = send(listOf(first, reply1, UIMessage.user("那数据库呢？")))
@@ -269,7 +269,25 @@ class PromptPrefixRequestTest {
     }
 
     @Test
-    fun `tool and memory instructions stay in the stable system message`() = runBlocking {
+    fun deletedMemoryLeavesNextRequestAndReturnsAfterRestore() = runBlocking {
+        val question = UIMessage.user("我的项目用什么技术栈？")
+        val before = send(listOf(question))
+        assertTrue("删除前应当召回", before.userTexts().last().contains("/topics/project.md"))
+
+        memory.deleteFile(assistant.memoryId, "/topics/project.md")
+        val afterDelete = send(listOf(question))
+        val deleted = afterDelete.userTexts().last()
+        assertFalse("已删除的记忆不能再发给模型", deleted.contains("/topics/project.md"))
+        assertFalse("已删除的记忆正文不能再出现", deleted.contains("我的项目用 Kotlin"))
+        assertEquals("删除记忆不能让系统前缀跟着变", before.systemText(), afterDelete.systemText())
+
+        memory.restoreFile(assistant.memoryId, "/topics/project.md")
+        val restored = send(listOf(question))
+        assertTrue("恢复后重新可召回", restored.userTexts().last().contains("/topics/project.md"))
+    }
+
+    @Test
+    fun toolAndMemoryInstructionsStayInSystemMessage() = runBlocking {
         val request = send(listOf(UIMessage.user("我的项目用什么技术栈？")))
         val system = request.systemText()
         assertTrue("工具说明属于稳定前缀", system.contains("fixture_lookup"))
@@ -283,7 +301,7 @@ class PromptPrefixRequestTest {
     }
 
     @Test
-    fun `request params keep the session key and current user id`() = runBlocking {
+    fun requestParamsKeepSessionKeyAndCurrentUser() = runBlocking {
         val request = UIMessage.user("我的项目用什么技术栈？")
         val turn = turn()
         send(listOf(request), turn)
