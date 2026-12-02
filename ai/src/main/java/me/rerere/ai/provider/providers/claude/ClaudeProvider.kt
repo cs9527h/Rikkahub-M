@@ -361,9 +361,12 @@ class ClaudeProvider(private val client: OkHttpClient, context: Context? = null)
 
         if (!params.privateRequest) logRequestBody(TAG, "streamText") { json.encodeToString(requestBody) }
 
-        // 整个请求体那一行会被 logcat 截断，再逐条打印一遍消息
-        requestBody["messages"]!!.jsonArray.forEach { message ->
-            logRequestBody(TAG, "streamText") { message.toString() }
+        // 整个请求体那一行会被 logcat 截断，再逐条打印一遍消息。
+        // privateRequest 明确表示「不要把内容写进日志」，逐条打印同样要遵守，否则私密请求照样会落 logcat。
+        if (!params.privateRequest) {
+            requestBody["messages"]!!.jsonArray.forEach { message ->
+                logRequestBody(TAG, "streamText") { message.toString() }
+            }
         }
 
         val decoder = ClaudeStreamDecoder()
