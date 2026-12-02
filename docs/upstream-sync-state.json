@@ -4,5 +4,257 @@
   "reviewed_at": "2026-11-27",
   "upstream_url": "https://github.com/rikkahub/rikkahub.git",
   "policy": "Human-reviewed baseline. Monthly planning and clean cherry-picks do not advance it.",
-  "last_review": null
+  "last_review": {
+    "schema": 1,
+    "baseline": "c08d720036857445038249220a9168009e3160a0",
+    "upstream_head": "17739023ec1b0785cce58256d09ac0ede3301da8",
+    "base_head": "90de152f8dd1eb30ec3fd7e1c27c4b9d60b03962",
+    "upstream_url": "https://github.com/rikkahub/rikkahub.git",
+    "items": [
+      {
+        "sha": "c79cc7ef2ae4eccae1f9eadd7df424468e4a55ec",
+        "title": "docs(readme): 移除随想AI中转赞助商及其图标",
+        "paths": [
+          "README.md",
+          "README_ZH_CN.md",
+          "README_ZH_TW.md",
+          "docs/sponsors/suixiang.jpg"
+        ],
+        "category": "manual",
+        "status": "manual",
+        "reason": "not a non-breaking Conventional Commit fix"
+      },
+      {
+        "sha": "a45e436749475155c6acd662c4179f891ec978f9",
+        "title": "fix(chat): 发送图片长边上限降到 8000px，避免超出接口单边限制",
+        "paths": [
+          "ai/src/main/java/me/rerere/ai/util/FileEncoder.kt",
+          "ai/src/test/java/me/rerere/ai/util/FileEncoderExifTransformTest.kt"
+        ],
+        "category": "candidate",
+        "status": "already-present",
+        "reason": "等价修复已在 PR #80 合入（master d23711a05）：ai/src/main/java/me/rerere/ai/util/FileEncoder.kt:123 MAX_IMAGE_DIMENSION = 8_000，注释明确 8192px 单边上限",
+        "evidence": "FileEncoderExifTransformTest 断言 MAX_IMAGE_DIMENSION=8_000、1200x30000→320x8000、20000x100→8000x40；无需再次 cherry-pick"
+      },
+      {
+        "sha": "562b9427d83031859b094772b9c2833d769148d1",
+        "title": "fix(memory): conversation_search 只搜索当前助手的对话",
+        "paths": [
+          "app/src/main/java/me/rerere/rikkahub/data/ai/tools/ConversationTools.kt"
+        ],
+        "category": "manual",
+        "status": "manual",
+        "reason": "local persistence/workspace invariant requires semantic adaptation: app/src/main/java/me/rerere/rikkahub/data/ai/tools/ConversationTools.kt"
+      },
+      {
+        "sha": "463ac23c728907bf9de5e48b88858ee1f366aa01",
+        "title": "feat(chat): 按会话持久化输入草稿，切换会话或进程被杀后可恢复",
+        "paths": [
+          "app/src/main/java/me/rerere/rikkahub/RikkaHubApp.kt",
+          "app/src/main/java/me/rerere/rikkahub/data/files/ChatDraftStore.kt",
+          "app/src/main/java/me/rerere/rikkahub/data/files/FilesManager.kt",
+          "app/src/main/java/me/rerere/rikkahub/data/model/ChatDraft.kt",
+          "app/src/main/java/me/rerere/rikkahub/di/AppModule.kt",
+          "app/src/main/java/me/rerere/rikkahub/di/RepositoryModule.kt",
+          "app/src/main/java/me/rerere/rikkahub/di/ViewModelModule.kt",
+          "app/src/main/java/me/rerere/rikkahub/service/ChatService.kt",
+          "app/src/main/java/me/rerere/rikkahub/ui/hooks/ChatInputState.kt",
+          "app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatPage.kt",
+          "app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatVM.kt",
+          "app/src/test/java/me/rerere/rikkahub/ui/hooks/ChatInputStateTest.kt"
+        ],
+        "category": "manual",
+        "status": "manual",
+        "reason": "not a non-breaking Conventional Commit fix"
+      },
+      {
+        "sha": "87ab713d9ed74907b905167a00e1df6c40ed3817",
+        "title": "refactor(chat): 清理 ChatService 中复述代码的注释",
+        "paths": [
+          "app/src/main/java/me/rerere/rikkahub/service/ChatService.kt"
+        ],
+        "category": "manual",
+        "status": "manual",
+        "reason": "not a non-breaking Conventional Commit fix"
+      },
+      {
+        "sha": "b4d72df22c4bc23cb5f2b305f0d652a54c857a5c",
+        "title": "chore(agents): 移除 claude-api 与 gemini-api-dev 技能",
+        "paths": [
+          ".agents/skills/claude-api/LICENSE.txt",
+          ".agents/skills/claude-api/SKILL.md",
+          ".agents/skills/claude-api/csharp/claude-api/README.md",
+          ".agents/skills/claude-api/csharp/claude-api/batches.md",
+          ".agents/skills/claude-api/csharp/claude-api/files-api.md",
+          ".agents/skills/claude-api/csharp/claude-api/streaming.md",
+          ".agents/skills/claude-api/csharp/claude-api/tool-use.md",
+          ".agents/skills/claude-api/curl/examples.md",
+          ".agents/skills/claude-api/curl/managed-agents.md",
+          ".agents/skills/claude-api/go/claude-api/README.md",
+          ".agents/skills/claude-api/go/claude-api/files-api.md",
+          ".agents/skills/claude-api/go/claude-api/streaming.md",
+          ".agents/skills/claude-api/go/claude-api/tool-use.md",
+          ".agents/skills/claude-api/go/managed-agents/README.md",
+          ".agents/skills/claude-api/java/claude-api/README.md",
+          ".agents/skills/claude-api/java/claude-api/files-api.md",
+          ".agents/skills/claude-api/java/claude-api/streaming.md",
+          ".agents/skills/claude-api/java/claude-api/tool-use.md",
+          ".agents/skills/claude-api/java/managed-agents/README.md",
+          ".agents/skills/claude-api/php/claude-api/README.md",
+          ".agents/skills/claude-api/php/claude-api/batches.md",
+          ".agents/skills/claude-api/php/claude-api/files-api.md",
+          ".agents/skills/claude-api/php/claude-api/streaming.md",
+          ".agents/skills/claude-api/php/claude-api/tool-use.md",
+          ".agents/skills/claude-api/php/managed-agents/README.md",
+          ".agents/skills/claude-api/python/claude-api/README.md",
+          ".agents/skills/claude-api/python/claude-api/batches.md",
+          ".agents/skills/claude-api/python/claude-api/files-api.md",
+          ".agents/skills/claude-api/python/claude-api/sdk-upgrade.md",
+          ".agents/skills/claude-api/python/claude-api/streaming.md",
+          ".agents/skills/claude-api/python/claude-api/tool-use.md",
+          ".agents/skills/claude-api/python/managed-agents/README.md",
+          ".agents/skills/claude-api/ruby/claude-api/README.md",
+          ".agents/skills/claude-api/ruby/claude-api/streaming.md",
+          ".agents/skills/claude-api/ruby/claude-api/tool-use.md",
+          ".agents/skills/claude-api/ruby/managed-agents/README.md",
+          ".agents/skills/claude-api/shared/admin-api.md",
+          ".agents/skills/claude-api/shared/agent-design.md",
+          ".agents/skills/claude-api/shared/anthropic-cli.md",
+          ".agents/skills/claude-api/shared/claude-platform-on-aws.md",
+          ".agents/skills/claude-api/shared/cost-optimization.md",
+          ".agents/skills/claude-api/shared/error-codes.md",
+          ".agents/skills/claude-api/shared/evals/build-eval.md",
+          ".agents/skills/claude-api/shared/evals/cost-hillclimb.md",
+          ".agents/skills/claude-api/shared/evals/eval-audit.md",
+          ".agents/skills/claude-api/shared/evals/eval-hillclimb.md",
+          ".agents/skills/claude-api/shared/evals/report/SCHEMA.md",
+          ".agents/skills/claude-api/shared/evals/report/build-report-lite.mjs",
+          ".agents/skills/claude-api/shared/evals/report/runner-scaffold.mjs",
+          ".agents/skills/claude-api/shared/live-sources.md",
+          ".agents/skills/claude-api/shared/managed-agents-api-reference.md",
+          ".agents/skills/claude-api/shared/managed-agents-client-patterns.md",
+          ".agents/skills/claude-api/shared/managed-agents-core.md",
+          ".agents/skills/claude-api/shared/managed-agents-environments.md",
+          ".agents/skills/claude-api/shared/managed-agents-events.md",
+          ".agents/skills/claude-api/shared/managed-agents-memory.md",
+          ".agents/skills/claude-api/shared/managed-agents-multiagent.md",
+          ".agents/skills/claude-api/shared/managed-agents-onboarding.md",
+          ".agents/skills/claude-api/shared/managed-agents-outcomes.md",
+          ".agents/skills/claude-api/shared/managed-agents-overview.md",
+          ".agents/skills/claude-api/shared/managed-agents-scheduled-deployments.md",
+          ".agents/skills/claude-api/shared/managed-agents-self-hosted-sandboxes.md",
+          ".agents/skills/claude-api/shared/managed-agents-tools.md",
+          ".agents/skills/claude-api/shared/managed-agents-webhooks.md",
+          ".agents/skills/claude-api/shared/model-migration.md",
+          ".agents/skills/claude-api/shared/models.md",
+          ".agents/skills/claude-api/shared/platform-availability.md",
+          ".agents/skills/claude-api/shared/preserved-thinking-migration.md",
+          ".agents/skills/claude-api/shared/preserved-thinking-migration/causes.md",
+          ".agents/skills/claude-api/shared/preserved-thinking-migration/drop_block_probe.py",
+          ".agents/skills/claude-api/shared/preserved-thinking-migration/prefix_diff.py",
+          ".agents/skills/claude-api/shared/prompt-audit.md",
+          ".agents/skills/claude-api/shared/prompt-caching.md",
+          ".agents/skills/claude-api/shared/token-counting.md",
+          ".agents/skills/claude-api/shared/tool-use-concepts.md",
+          ".agents/skills/claude-api/typescript/claude-api/README.md",
+          ".agents/skills/claude-api/typescript/claude-api/batches.md",
+          ".agents/skills/claude-api/typescript/claude-api/files-api.md",
+          ".agents/skills/claude-api/typescript/claude-api/streaming.md",
+          ".agents/skills/claude-api/typescript/claude-api/tool-use.md",
+          ".agents/skills/claude-api/typescript/managed-agents/README.md",
+          ".agents/skills/gemini-api-dev/SKILL.md",
+          ".agents/skills/gemini-api-dev/references/migration.md"
+        ],
+        "category": "manual",
+        "status": "manual",
+        "reason": "not a non-breaking Conventional Commit fix"
+      },
+      {
+        "sha": "702ee1c1418fe3f6755ba2cd0c848a0fce3cb852",
+        "title": "feat(i18n): 新增泰语翻译",
+        "paths": [
+          "app/build.gradle.kts",
+          "app/src/main/res/values-th/strings.xml",
+          "oauth/src/main/res/values-th/strings.xml",
+          "search/src/main/res/values-th/strings.xml",
+          "tools/i18n/config.yml",
+          "ui/src/main/res/values-th/strings.xml"
+        ],
+        "category": "manual",
+        "status": "manual",
+        "reason": "not a non-breaking Conventional Commit fix"
+      },
+      {
+        "sha": "6e709e04a27d89b6a223e7ed44181d49ce531003",
+        "title": "feat: gemini接口支持xhigh推理",
+        "paths": [
+          "ai/src/main/java/me/rerere/ai/provider/providers/google/GoogleProvider.kt",
+          "ai/src/main/java/me/rerere/ai/provider/providers/google/InteractionsAPI.kt",
+          "ai/src/test/java/me/rerere/ai/provider/providers/google/GoogleThinkingConfigTest.kt",
+          "ai/src/test/java/me/rerere/ai/provider/providers/google/InteractionsApiTest.kt"
+        ],
+        "category": "manual",
+        "status": "manual",
+        "reason": "not a non-breaking Conventional Commit fix"
+      },
+      {
+        "sha": "892854d38aba6ded4df3416869ad62a5516342fa",
+        "title": "chore: bump version to 3.3.2",
+        "paths": [
+          "app/build.gradle.kts"
+        ],
+        "category": "manual",
+        "status": "manual",
+        "reason": "not a non-breaking Conventional Commit fix"
+      },
+      {
+        "sha": "27f123dafdf3232415ba7b6282189e50250ea8fa",
+        "title": "fix(chat): 修复发送后用户消息不置顶，长消息只露出底部",
+        "paths": [
+          "app/src/main/java/me/rerere/rikkahub/ui/hooks/ImeAutoScroller.kt",
+          "app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatList.kt",
+          "app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatScrollAnchor.kt"
+        ],
+        "category": "candidate",
+        "status": "already-present",
+        "reason": "等价实现已在本地：app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatScrollAnchor.kt 的 pinned 状态 + awaitingUserMessage，IME delta 在 pinned/锚定帧内不跟随（该文件注释记录 1.1.4 IME delta/zero-frame 行为）",
+        "evidence": "ChatScrollAnchor.kt:39 pinned、:118 完成置顶后 pinned=true、:140 pinned 时忽略 IME delta、:163/173 仅真实拖动或非锚定滚动解除 pin"
+      },
+      {
+        "sha": "c3702e28f2abbead10f7314d2a4fe41c166d9f2c",
+        "title": "chore: bump version to 3.3.3",
+        "paths": [
+          "app/build.gradle.kts"
+        ],
+        "category": "manual",
+        "status": "manual",
+        "reason": "not a non-breaking Conventional Commit fix"
+      },
+      {
+        "sha": "17739023ec1b0785cce58256d09ac0ede3301da8",
+        "title": "feat(chat): 自动滚动开关改为发送后滚动方式，可选置顶消息或跟随回复",
+        "paths": [
+          "app/src/main/java/me/rerere/rikkahub/data/datastore/Settings.kt",
+          "app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatList.kt",
+          "app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatPage.kt",
+          "app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatScrollAnchor.kt",
+          "app/src/main/java/me/rerere/rikkahub/ui/pages/setting/SettingPreferencesGeneralPage.kt",
+          "app/src/main/res/values-ar/strings.xml",
+          "app/src/main/res/values-de/strings.xml",
+          "app/src/main/res/values-ja/strings.xml",
+          "app/src/main/res/values-ko-rKR/strings.xml",
+          "app/src/main/res/values-ru/strings.xml",
+          "app/src/main/res/values-th/strings.xml",
+          "app/src/main/res/values-zh-rTW/strings.xml",
+          "app/src/main/res/values-zh/strings.xml",
+          "app/src/main/res/values/strings.xml",
+          "web-ui/app/types/settings.ts"
+        ],
+        "category": "manual",
+        "status": "manual",
+        "reason": "not a non-breaking Conventional Commit fix"
+      }
+    ],
+    "month": "2026-12"
+  }
 }

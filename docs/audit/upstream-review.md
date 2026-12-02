@@ -1,43 +1,41 @@
-# 月度上游审查机制实施与验证
+# Monthly upstream review
 
-本页是实现验收记录；实际月度分支创建后，脚本会在该隔离分支用逐提交决策台账替换本页。真实Actions的“上游无新增”路径已成功；有更新时的实际PR创建仍待后续自然增量验证，不以本地模拟代替。
+- Fixed upstream: https://github.com/rikkahub/rikkahub.git
+- Reviewed baseline (not automatically advanced): `c08d720036857445038249220a9168009e3160a0`
+- Observed head: `17739023ec1b0785cce58256d09ac0ede3301da8`
+- Local base: `90de152f8dd1eb30ec3fd7e1c27c4b9d60b03962`
+- Only clean, allowlisted fix candidates were attempted. No code from upstream was executed.
+- Feature/build/CI/version/merge/invariant changes remain human decisions. No automatic merge or release.
+- Run the project's full regression/release gates before manually approving any candidate.
 
-## 已完成
+| SHA | Title | Paths | Classification | Application | Reason |
+|---|---|---|---|---|---|
+| `c79cc7ef2ae4eccae1f9eadd7df424468e4a55ec` | docs(readme): 移除随想AI中转赞助商及其图标 | README.md; README_ZH_CN.md; README_ZH_TW.md; docs/sponsors/suixiang.jpg | manual | manual | not a non-breaking Conventional Commit fix |
+| `a45e436749475155c6acd662c4179f891ec978f9` | fix(chat): 发送图片长边上限降到 8000px，避免超出接口单边限制 | ai/src/main/java/me/rerere/ai/util/FileEncoder.kt; ai/src/test/java/me/rerere/ai/util/FileEncoderExifTransformTest.kt | candidate | already-present | 等价修复已随 PR #80 进入 master（d23711a05）：`FileEncoder.kt:123 MAX_IMAGE_DIMENSION = 8_000`，测试断言 1200x30000→320x8000、20000x100→8000x40。此处 cherry-pick 冲突正是因为本地已改过同一行，无需再次应用 |
 
-- [工作流](<../../.github/workflows/upstream-review.yml>)：每月1日UTC01:00（中国09:00）及workflow_dispatch；默认分支checkout，串行并发，contents/pull-requests两项job写权限，无自动批准、合并、发布。
-- [计划/应用脚本](<../../scripts/upstream_review.py>)：固定上游URL、完整SHA、clean-pick隔离分支、重复月分支停止、原子create-only lease；已审baseline人工维护。
-- [独立状态](<../upstream-sync-state.json>)：初始已审SHA为c08d720036857445038249220a9168009e3160a0，与原22项取舍一致；自动计划及候选应用不推进基线。
-- 逐项分类：非breaking fix且文本源码白名单才候选；feature/merge、CI/build/dependency/version、symlink/gitlink/binary/executable、异常路径和本地持久化/会话/workspace不变量全部人工；较早人工项的同路径后续fix也人工。
-- 冲突立即abort、阻断后续候选；保留先前clean-pick与冲突证据，审查PR为draft，该任务仍失败。非隔离分支、dirty、HEAD变化、旧Git操作、基线非祖先均停止。
-- 无上游脚本/构建执行。所有git/gh为argv，无shell=True；不可信标题/路径转义，非法UTF-8路径保守人工；失败诊断不作为Actions命令输出。
-- Markdown/JSON台账、status.json（真实返回的PR URL或明确error）、always summary/artifacts；PR无权限或返回异常时明确失败，既有月分支不被重试覆盖。
+Cherry-pick 冲突证据（保留供追溯；该提交已由 PR #80 等价实现，冲突源于本地先改）：
 
-## 实际本地验证
+<pre>error: could not apply a45e43674... fix(chat): 发送图片长边上限降到 8000px，避免超出接口单边限制
+hint: After resolving the conflicts, mark them with
+hint: &quot;git add/rm &lt;pathspec&gt;&quot;, then run
+hint: &quot;git cherry-pick --continue&quot;.
+hint: You can instead skip this commit with &quot;git cherry-pick --skip&quot;.
+hint: To abort and get back to the state before &quot;git cherry-pick&quot;,
+hint: run &quot;git cherry-pick --abort&quot;.
+hint: Disable this message with &quot;git config set advice.mergeConflict false&quot;
 
-命令：`python3 -B -m unittest discover -s scripts -p test_upstream_review.py -v`
+Auto-merging ai/src/main/java/me/rerere/ai/util/FileEncoder.kt
+CONFLICT (content): Merge conflict in ai/src/main/java/me/rerere/ai/util/FileEncoder.kt
+Auto-merging ai/src/test/java/me/rerere/ai/util/FileEncoderExifTransformTest.kt
+CONFLICT (content): Merge conflict in ai/src/test/java/me/rerere/ai/util/FileEncoderExifTransformTest.kt</pre>
 
-- 首跑18项：17通过，1个orphan历史fixture的`git rm`因继承暂存索引失败；未掩盖，已修测试清空该临时索引。
-- 中间21项：全通过，6.498秒。
-- 最终22项：全通过，7.167秒，exit 0。
-- 测试用真实临时工作仓库和bare origin；Git init/commit/cherry-pick/push/abort确实执行，但仅在自动清理的临时目录。未修改本项目Git历史、未联网。
-- 覆盖：同基线无变更、fix/feature/breaking与保护路径、merge/binary/软链/非法文件名、前序人工依赖、冲突恢复/后续阻断、dirty/非隔离/HEAD变化、已有本地/远端分支、patch等价与重复运行、恶意标题/路径、机器状态、PR权限拒绝的完整CLI失败artifact及正常URL返回。
-- GitHub PR调用在测试中模拟，不能替代真实远端权限验证。
-- 已有PyYAML解析工作流，并校验cron/手动入口/job权限/串行并发/always artifacts/state基线：通过，exit 0。
-- `git diff --check`限定本任务文件：通过。未安装额外依赖、未运行Gradle或formatter。
-
-## Lead实际部署检查点
-
-- 已独立提交并推送机制提交`b9b063b6`，没有夹带未完成的应用代码；保留远端同期README与质量计划文档。
-- 第一次真实workflow_dispatch被GitHub明确以HTTP 422阻断：job级env中`${{ runner.temp }}`不在允许的表达式context。未产生成功运行，不将此记录为验收通过。
-- 修正提交`6fa35fe5`已推送：step中从`RUNNER_TEMP`写入`GITHUB_ENV`初始化目录，新增context契约回归；原22项真实Git回归保留。
-- 真实运行[46113426481](https://github.com/cs9527h/Rikkahub-M/actions/runs/46113426481)结论success；已下载并解析`status.json/review.json/review.md`，状态complete，观察到上游仍为`c08d720036857445038249220a9168009e3160a0`，新增提交0，因此按设计没有创建月度分支或PR（pr_url=null）。不把无更新路径说成已实际验证有更新PR创建。
-- 仓库Actions创建PR开关已启用且GET复核；自动approve/merge代码未增加。带更新/冲突/权限失败分支仍有22项真实临时Git回归，未来出现新上游提交时还需保留正向PR的实际运行证据。
-
-## 仍待Lead真实部署验证
-
-1. 统一提交/推送后，对新workflow执行真实workflow_dispatch，保留run URL和artifact。
-2. 若当前仍与已审基线同值，应无分支/无PR；此结果只验证无变化路径。新增上游提交出现时，另验create-only月分支、draft PR和台账。
-3. 仓库需允许Actions创建PR；job token仍仅contents/pull-requests写权限。权限缺失时应看到非零失败及status.error，不能记作创建成功。
-4. 本地未验证GitHub定时器实际调度、bot凭据、分支保护、PR开关或actionlint。工作流不执行上游测试，人工仍须显式运行完整回归与既有发布门禁。
-
-详细操作和分步检查点见[同步台账](<../upstream-sync.md>)，上方22项取舍原文保持完整。
+| `562b9427d83031859b094772b9c2833d769148d1` | fix(memory): conversation_search 只搜索当前助手的对话 | app/src/main/java/me/rerere/rikkahub/data/ai/tools/ConversationTools.kt | manual | manual | local persistence/workspace invariant requires semantic adaptation: app/src/main/java/me/rerere/rikkahub/data/ai/tools/ConversationTools.kt |
+| `463ac23c728907bf9de5e48b88858ee1f366aa01` | feat(chat): 按会话持久化输入草稿，切换会话或进程被杀后可恢复 | app/src/main/java/me/rerere/rikkahub/RikkaHubApp.kt; app/src/main/java/me/rerere/rikkahub/data/files/ChatDraftStore.kt; app/src/main/java/me/rerere/rikkahub/data/files/FilesManager.kt; app/src/main/java/me/rerere/rikkahub/data/model/ChatDraft.kt; app/src/main/java/me/rerere/rikkahub/di/AppModule.kt; app/src/main/java/me/rerere/rikkahub/di/RepositoryModule.kt; app/src/main/java/me/rerere/rikkahub/di/ViewModelModule.kt; app/src/main/java/me/rerere/rikkahub/service/ChatService.kt; app/src/main/java/me/rerere/rikkahub/ui/hooks/ChatInputState.kt; app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatPage.kt; app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatVM.kt; app/src/test/java/me/rerere/rikkahub/ui/hooks/ChatInputStateTest.kt | manual | manual | not a non-breaking Conventional Commit fix |
+| `87ab713d9ed74907b905167a00e1df6c40ed3817` | refactor(chat): 清理 ChatService 中复述代码的注释 | app/src/main/java/me/rerere/rikkahub/service/ChatService.kt | manual | manual | not a non-breaking Conventional Commit fix |
+| `b4d72df22c4bc23cb5f2b305f0d652a54c857a5c` | chore(agents): 移除 claude-api 与 gemini-api-dev 技能 | .agents/skills/claude-api/LICENSE.txt; .agents/skills/claude-api/SKILL.md; .agents/skills/claude-api/csharp/claude-api/README.md; .agents/skills/claude-api/csharp/claude-api/batches.md; .agents/skills/claude-api/csharp/claude-api/files-api.md; .agents/skills/claude-api/csharp/claude-api/streaming.md; .agents/skills/claude-api/csharp/claude-api/tool-use.md; .agents/skills/claude-api/curl/examples.md; .agents/skills/claude-api/curl/managed-agents.md; .agents/skills/claude-api/go/claude-api/README.md; .agents/skills/claude-api/go/claude-api/files-api.md; .agents/skills/claude-api/go/claude-api/streaming.md; .agents/skills/claude-api/go/claude-api/tool-use.md; .agents/skills/claude-api/go/managed-agents/README.md; .agents/skills/claude-api/java/claude-api/README.md; .agents/skills/claude-api/java/claude-api/files-api.md; .agents/skills/claude-api/java/claude-api/streaming.md; .agents/skills/claude-api/java/claude-api/tool-use.md; .agents/skills/claude-api/java/managed-agents/README.md; .agents/skills/claude-api/php/claude-api/README.md; .agents/skills/claude-api/php/claude-api/batches.md; .agents/skills/claude-api/php/claude-api/files-api.md; .agents/skills/claude-api/php/claude-api/streaming.md; .agents/skills/claude-api/php/claude-api/tool-use.md; .agents/skills/claude-api/php/managed-agents/README.md; .agents/skills/claude-api/python/claude-api/README.md; .agents/skills/claude-api/python/claude-api/batches.md; .agents/skills/claude-api/python/claude-api/files-api.md; .agents/skills/claude-api/python/claude-api/sdk-upgrade.md; .agents/skills/claude-api/python/claude-api/streaming.md; .agents/skills/claude-api/python/claude-api/tool-use.md; .agents/skills/claude-api/python/managed-agents/README.md; .agents/skills/claude-api/ruby/claude-api/README.md; .agents/skills/claude-api/ruby/claude-api/streaming.md; .agents/skills/claude-api/ruby/claude-api/tool-use.md; .agents/skills/claude-api/ruby/managed-agents/README.md; .agents/skills/claude-api/shared/admin-api.md; .agents/skills/claude-api/shared/agent-design.md; .agents/skills/claude-api/shared/anthropic-cli.md; .agents/skills/claude-api/shared/claude-platform-on-aws.md; .agents/skills/claude-api/shared/cost-optimization.md; .agents/skills/claude-api/shared/error-codes.md; .agents/skills/claude-api/shared/evals/build-eval.md; .agents/skills/claude-api/shared/evals/cost-hillclimb.md; .agents/skills/claude-api/shared/evals/eval-audit.md; .agents/skills/claude-api/shared/evals/eval-hillclimb.md; .agents/skills/claude-api/shared/evals/report/SCHEMA.md; .agents/skills/claude-api/shared/evals/report/build-report-lite.mjs; .agents/skills/claude-api/shared/evals/report/runner-scaffold.mjs; .agents/skills/claude-api/shared/live-sources.md; .agents/skills/claude-api/shared/managed-agents-api-reference.md; .agents/skills/claude-api/shared/managed-agents-client-patterns.md; .agents/skills/claude-api/shared/managed-agents-core.md; .agents/skills/claude-api/shared/managed-agents-environments.md; .agents/skills/claude-api/shared/managed-agents-events.md; .agents/skills/claude-api/shared/managed-agents-memory.md; .agents/skills/claude-api/shared/managed-agents-multiagent.md; .agents/skills/claude-api/shared/managed-agents-onboarding.md; .agents/skills/claude-api/shared/managed-agents-outcomes.md; .agents/skills/claude-api/shared/managed-agents-overview.md; .agents/skills/claude-api/shared/managed-agents-scheduled-deployments.md; .agents/skills/claude-api/shared/managed-agents-self-hosted-sandboxes.md; .agents/skills/claude-api/shared/managed-agents-tools.md; .agents/skills/claude-api/shared/managed-agents-webhooks.md; .agents/skills/claude-api/shared/model-migration.md; .agents/skills/claude-api/shared/models.md; .agents/skills/claude-api/shared/platform-availability.md; .agents/skills/claude-api/shared/preserved-thinking-migration.md; .agents/skills/claude-api/shared/preserved-thinking-migration/causes.md; .agents/skills/claude-api/shared/preserved-thinking-migration/drop_block_probe.py; .agents/skills/claude-api/shared/preserved-thinking-migration/prefix_diff.py; .agents/skills/claude-api/shared/prompt-audit.md; .agents/skills/claude-api/shared/prompt-caching.md; .agents/skills/claude-api/shared/token-counting.md; .agents/skills/claude-api/shared/tool-use-concepts.md; .agents/skills/claude-api/typescript/claude-api/README.md; .agents/skills/claude-api/typescript/claude-api/batches.md; .agents/skills/claude-api/typescript/claude-api/files-api.md; .agents/skills/claude-api/typescript/claude-api/streaming.md; .agents/skills/claude-api/typescript/claude-api/tool-use.md; .agents/skills/claude-api/typescript/managed-agents/README.md; .agents/skills/gemini-api-dev/SKILL.md; .agents/skills/gemini-api-dev/references/migration.md | manual | manual | not a non-breaking Conventional Commit fix |
+| `702ee1c1418fe3f6755ba2cd0c848a0fce3cb852` | feat(i18n): 新增泰语翻译 | app/build.gradle.kts; app/src/main/res/values-th/strings.xml; oauth/src/main/res/values-th/strings.xml; search/src/main/res/values-th/strings.xml; tools/i18n/config.yml; ui/src/main/res/values-th/strings.xml | manual | manual | not a non-breaking Conventional Commit fix |
+| `6e709e04a27d89b6a223e7ed44181d49ce531003` | feat: gemini接口支持xhigh推理 | ai/src/main/java/me/rerere/ai/provider/providers/google/GoogleProvider.kt; ai/src/main/java/me/rerere/ai/provider/providers/google/InteractionsAPI.kt; ai/src/test/java/me/rerere/ai/provider/providers/google/GoogleThinkingConfigTest.kt; ai/src/test/java/me/rerere/ai/provider/providers/google/InteractionsApiTest.kt | manual | manual | not a non-breaking Conventional Commit fix |
+| `892854d38aba6ded4df3416869ad62a5516342fa` | chore: bump version to 3.3.2 | app/build.gradle.kts | manual | manual | not a non-breaking Conventional Commit fix |
+| `27f123dafdf3232415ba7b6282189e50250ea8fa` | fix(chat): 修复发送后用户消息不置顶，长消息只露出底部 | app/src/main/java/me/rerere/rikkahub/ui/hooks/ImeAutoScroller.kt; app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatList.kt; app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatScrollAnchor.kt | candidate | already-present | 等价实现：`ChatScrollAnchor.kt` 的 `pinned` + `awaitingUserMessage`，pinned 帧内忽略 IME delta（:140），仅真实拖动/非锚定滚动解除（:163,:173）；发送后锚定新用户消息见 `anchorNextUserMessage`（:64） |
+| `c3702e28f2abbead10f7314d2a4fe41c166d9f2c` | chore: bump version to 3.3.3 | app/build.gradle.kts | manual | manual | not a non-breaking Conventional Commit fix |
+| `17739023ec1b0785cce58256d09ac0ede3301da8` | feat(chat): 自动滚动开关改为发送后滚动方式，可选置顶消息或跟随回复 | app/src/main/java/me/rerere/rikkahub/data/datastore/Settings.kt; app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatList.kt; app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatPage.kt; app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatScrollAnchor.kt; app/src/main/java/me/rerere/rikkahub/ui/pages/setting/SettingPreferencesGeneralPage.kt; app/src/main/res/values-ar/strings.xml; app/src/main/res/values-de/strings.xml; app/src/main/res/values-ja/strings.xml; app/src/main/res/values-ko-rKR/strings.xml; app/src/main/res/values-ru/strings.xml; app/src/main/res/values-th/strings.xml; app/src/main/res/values-zh-rTW/strings.xml; app/src/main/res/values-zh/strings.xml; app/src/main/res/values/strings.xml; web-ui/app/types/settings.ts | manual | manual | not a non-breaking Conventional Commit fix |
