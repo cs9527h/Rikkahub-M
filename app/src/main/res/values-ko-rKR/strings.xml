@@ -1838,4 +1838,8 @@
   <string name="setting_telemetry_delete_action">삭제</string>
   <string name="setting_telemetry_delete_in_progress">삭제 중…</string>
   <string name="setting_telemetry_desc">기본으로 켜져 있습니다. 무작위 설치 ID, 앱 버전, Android 버전, 활동 날짜만 전송합니다. 채팅, 기억, 파일, API 키, 하드웨어 ID, 위치는 수집하지 않으며 IP도 저장하지 않습니다. 개발자 옵션에서 언제든 끌 수 있습니다.</string>
+  <string name="chat_message_quote">인용</string>
+  <string name="chat_input_quote_preview">인용 중</string>
+  <string name="chat_input_quote_remove">인용 취소</string>
+  <string name="chat_input_quote_action">인용 답장</string>
 </resources>

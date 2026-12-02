@@ -228,4 +228,12 @@ data class BackupReminderConfig(
     val backupTarget: BackupTarget = BackupTarget.LOCAL,
     /** 本机文件备份/恢复使用的范围，持久化后下次打开仍是同一份选择。 */
     val localBackupItems: List<WebDavConfig.BackupItem> = WebDavConfig.BackupItem.entries,
+    /**
+     * 备份时排除 API Key / OAuth 等凭据。
+     *
+     * 默认 false，保持 0.9.16 以来的行为：明文备份带凭据，换机后不用重新配置。
+     * 打开后 settings.json 里只保留非凭据字段，恢复出来的助手需要重新填 Key。
+     * 只影响设置里的凭据字段；聊天记录和附件不受影响。
+     */
+    val excludeCredentialsFromBackup: Boolean = false,
 )

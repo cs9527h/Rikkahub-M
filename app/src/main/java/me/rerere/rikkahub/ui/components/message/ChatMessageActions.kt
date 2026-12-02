@@ -180,6 +180,7 @@ fun ChatMessageActionsSheet(
     model: Model?,
     onDelete: () -> Unit,
     onEdit: () -> Unit,
+    onQuote: (() -> Unit)? = null,
     onShare: () -> Unit,
     onFork: () -> Unit,
     onSelectAndCopy: () -> Unit,
@@ -227,6 +228,15 @@ fun ChatMessageActionsSheet(
                 }
             }
             add(MessageSheetAction(HugeIcons.TextSelection, stringResource(R.string.select_and_copy), onClick = onSelectAndCopy))
+            if (onQuote != null) {
+                add(
+                    MessageSheetAction(
+                        icon = HugeIcons.Copy01,
+                        label = stringResource(R.string.chat_message_quote),
+                        onClick = onQuote,
+                    )
+                )
+            }
             if (hasTextContent) {
                 add(MessageSheetAction(HugeIcons.WebDesign01, stringResource(R.string.render_with_webview), onClick = onWebViewPreview))
             }

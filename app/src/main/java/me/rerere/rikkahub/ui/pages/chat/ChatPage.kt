@@ -539,6 +539,7 @@ private fun ChatPageContent(
                 onEdit = {
                     inputState.beginEdit(it.id, it.parts)
                 },
+                onQuote = { text -> vm.quote(text) },
                 onForkMessage = {
                     scope.launch {
                         val fork = vm.forkMessage(message = it)
