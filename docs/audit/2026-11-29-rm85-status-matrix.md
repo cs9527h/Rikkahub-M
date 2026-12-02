@@ -389,4 +389,5 @@
 
 - 旧基线 CI：run `46863010407`（success），产物 `CI-unit-results`、`CI-memory-verification`。
 - 本轮本地四组：真实旧引擎副本 + 本轮实现，同 fixture、同 `updatedAt`、同排序；原始逐题结果随报告提交。
+- 本轮 CI：run `46884646345`（success，PR #91），产物 `CI-unit-results`（15605616960，1489 tests / 0 failed）与 `CI-memory-verification`（15607531135，含 `build/reports/memory-recall/report.json`）；环境 ubuntu-latest / Temurin 17 / API 35。
 - 源码残留「77%、差 8 个百分点」已更正为「76%、差 9 个百分点」；本表新增指标为 85%，与目标的差距为 0（仅合成集）。
