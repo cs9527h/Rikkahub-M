@@ -259,3 +259,18 @@
 | 诊断手动上传 | 已改代码，CI 通过 | `Diagnostics.uploadNow` 需显式确认 + 隐私选择；开发者页二次确认；`DiagnosticsPolicyTest` | 真机 UI 与统计关闭/无网络/凭证失效场景未验证 |
 
 > 本轮不新增任何勾选项，不改变上方“已实现 15 / 部分 60 / 待验证 9 / 未实现 1”的审计口径；上表只记录增量证据。
+
+## 2026-12-02 RM-002 专项（裁剪后释放完整快照）
+
+根因：`ConversationSession.trimHistoryToRecent` 只把 `_state` 换成 120 节点窗口，`lastWritten` 仍指向裁剪前的 10,000 节点 `Conversation`。会话对象因此继续持有整份历史，直到下一次 `ensureFullHistory` / `initialize`；「裁剪后释放内存」的验收条件实际没达成。
+
+修复（最小改动，`service/ConversationSession.kt`、`service/ChatService.kt`）：
+
+1. 裁剪时把 `lastWritten` 一并换成同一份窗口 → 会话自身只剩一页；被裁掉的节点不再被引用。
+2. 窗口基线只做「有没有改动」的比较，`flush()` 对窗口态仍然拒绝整份落库（原有 `historyComplete` 检查一行未动，既有用例 `windowed history cannot be flushed before full history is loaded` 继续通过）。
+3. 重新变成全量的两个入口都恢复全量基线：`ensureFullHistory`（原有）与 `replaceHistoryWindow`（新增，翻到最早一页时窗口已是全量）。
+4. `ChatService` 的 `ConversationStore.write` 增加防御：`previous` 若是窗口态直接拒绝。窗口不能当完整快照做差异，否则会把数据库里仍存在的节点连带附件、FTS 行判成「已删除」。
+
+证据：`ConversationSessionTest` 万节点用例（`trimming releases the full node list held by the session` 用 `retainedNodeCount` 这一所有权探针断言 10,000→120，不依赖 GC 与延时）；`MessageNodePagingTest.trimmingTheWindowKeepsAllDatabaseNodesAndNeverWrites`（Room + 10,000 行，裁剪后 `countNodesOfConversation` 仍是 10,000，写入器一次都没被调用）。
+
+剩余缺口（保持「自动化通过但待真机」）：万节点真机 PSS/帧率、裁剪后滚动与加载更早的交互录屏、进程恢复后从窗口继续编辑。另记一条已知残余风险：窗口态下 `attachmentReferenceSnapshot` 的 `historyComplete=false`，保护集合只覆盖窗口内节点；若有后台清理在这段时间运行，理论上可能删除更早节点的附件文件（该行为在本次修改前就存在，未扩大）。
