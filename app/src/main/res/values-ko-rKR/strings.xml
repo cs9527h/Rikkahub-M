@@ -1837,4 +1837,5 @@
   <string name="setting_telemetry_delete_failed">삭제 실패(%1$s). 나중에 다시 시도하세요.</string>
   <string name="setting_telemetry_delete_action">삭제</string>
   <string name="setting_telemetry_delete_in_progress">삭제 중…</string>
+  <string name="setting_telemetry_desc">기본으로 켜져 있습니다. 무작위 설치 ID, 앱 버전, Android 버전, 활동 날짜만 전송합니다. 채팅, 기억, 파일, API 키, 하드웨어 ID, 위치는 수집하지 않으며 IP도 저장하지 않습니다. 개발자 옵션에서 언제든 끌 수 있습니다.</string>
 </resources>

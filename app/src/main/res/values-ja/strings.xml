@@ -1837,4 +1837,5 @@
   <string name="setting_telemetry_delete_failed">削除に失敗しました（%1$s）。後でもう一度お試しください。</string>
   <string name="setting_telemetry_delete_action">削除</string>
   <string name="setting_telemetry_delete_in_progress">削除中…</string>
+  <string name="setting_telemetry_desc">既定でオン。送信するのはランダムなインストールID、アプリのバージョン、Androidのバージョン、起動日のみ。チャット、メモリ、ファイル、APIキー、ハードウェアID、位置情報は収集せず、IPも保存しません。開発者向けオプションでいつでもオフにできます。</string>
 </resources>

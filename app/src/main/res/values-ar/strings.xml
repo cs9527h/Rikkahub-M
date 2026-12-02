@@ -1837,4 +1837,5 @@
   <string name="setting_telemetry_delete_failed">فشل الحذف (%1$s). حاول لاحقًا.</string>
   <string name="setting_telemetry_delete_action">حذف</string>
   <string name="setting_telemetry_delete_in_progress">جارٍ الحذف…</string>
+  <string name="setting_telemetry_desc">مفعّل افتراضيًا. يرسل فقط معرّف تثبيت عشوائي وإصدار التطبيق وإصدار Android ويوم النشاط. لا يجمع المحادثات أو الذكريات أو الملفات أو مفاتيح API أو معرّفات الأجهزة أو الموقع، ولا يحفظ عنوان IP. يمكن إيقافه من خيارات المطور.</string>
 </resources>

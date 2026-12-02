@@ -1837,4 +1837,5 @@
   <string name="setting_telemetry_delete_failed">Не удалось удалить (%1$s). Повторите позже.</string>
   <string name="setting_telemetry_delete_action">Удалить</string>
   <string name="setting_telemetry_delete_in_progress">Удаление…</string>
+  <string name="setting_telemetry_desc">Включено по умолчанию. Отправляются только случайный идентификатор установки, версия приложения, версия Android и день активности. Чаты, воспоминания, файлы, ключи API, идентификаторы оборудования и местоположение не собираются, IP не сохраняется. Отключается в параметрах разработчика.</string>
 </resources>
