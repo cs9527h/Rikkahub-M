@@ -327,6 +327,8 @@ class MemoryRecallEvalTest {
         val recall = hits.toDouble() / labeled.size
 
         writeReport(perTopic, recall, misses)
+        // 写进测试输出，CI 产物的 XML 里能直接看到真实数值（不只在失败信息里出现）
+        println("RM-033 Recall@$TOP_K = ${percent(recall)}（$hits/${labeled.size}），目标 ${percent(TARGET_RECALL)}")
 
         assertTrue(
             "Recall@$TOP_K = ${percent(recall)}（$hits/${labeled.size}），低于实测基线 ${percent(MEASURED_RECALL_AT5)}。" +
