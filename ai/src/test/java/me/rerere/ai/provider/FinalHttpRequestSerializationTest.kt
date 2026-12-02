@@ -41,9 +41,9 @@ class FinalHttpRequestSerializationTest {
 
         override fun intercept(chain: Interceptor.Chain): Response {
             val request = chain.request()
-            body = request.body?.let { buffer ->
+            body = request.body?.let { payload ->
                 val sink = okio.Buffer()
-                it.writeTo(sink)
+                payload.writeTo(sink)
                 sink.readUtf8()
             }
             url = request.url.toString()
