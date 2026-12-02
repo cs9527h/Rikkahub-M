@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.ui.pages.chat
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -11,12 +12,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import me.rerere.rikkahub.ui.theme.LocalDarkMode
 import kotlin.math.PI
 import kotlin.math.cos
@@ -37,22 +45,17 @@ fun MeshGradientBackground(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
-    val transition = rememberInfiniteTransition(label = "aurora")
+    // 页面不可见（退到后台、锁屏、被别的页面盖住）时停止推进相位，
+    // 不再每帧重绘四个大光斑；回到前台从冻结值继续，不跳变。
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val animating = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
 
     // 每个光斑一个相位(0..2π),不同时长 → 错落漂移,避免整齐划一
-    // 增加 loops 参数，按需放大目标值和总动画时长
-    @Composable
-    fun phase(durationMillis: Int, loops: Int, label: String) = transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2 * PI * loops).toFloat(),
-        animationSpec = infiniteRepeatable(tween(durationMillis * loops, easing = LinearEasing)),
-        label = label,
-    )
-    // 针对各自身上的乘数，传入消除小数所需的最小公倍数圈数
-    val p1 by phase(5_500, loops = 20, "p1") // 1.15 对应 20 圈 (总长 110秒)
-    val p2 by phase(7_000, loops = 1,  "p2") // 1.0  对应 1 圈
-    val p3 by phase(8_500, loops = 10, "p3") // 0.9  对应 10 圈 (总长 85秒)
-    val p4 by phase(6_200, loops = 10, "p4") // 1.1  对应 10 圈 (总长 62秒)
+    // loops 决定每次动画跨多少圈，保证正弦/余弦在循环点连续
+    val p1 = rememberPausedPhase(5_500, loops = 20, active = animating) // 1.15 对应 20 圈 (总长 110秒)
+    val p2 = rememberPausedPhase(7_000, loops = 1, active = animating)  // 1.0  对应 1 圈
+    val p3 = rememberPausedPhase(8_500, loops = 10, active = animating) // 0.9  对应 10 圈 (总长 85秒)
+    val p4 = rememberPausedPhase(6_200, loops = 10, active = animating) // 1.1  对应 10 圈 (总长 62秒)
 
     val dark = LocalDarkMode.current
     val baseGradient = if (dark) {
@@ -141,6 +144,29 @@ fun MeshGradientBackground(
 
         content()
     }
+}
+
+/**
+ * 可暂停的相位：只有 RESUMED 时推进，暂停时保留当前值。
+ * 用 Animatable 而不是 rememberInfiniteTransition，是因为后者没有暂停接口。
+ */
+@Composable
+private fun rememberPausedPhase(durationMillis: Int, loops: Int, active: Boolean): Float {
+    val phase = remember { Animatable(0f) }
+    LaunchedEffect(active) {
+        if (!active) return@LaunchedEffect
+        val span = (2 * PI * loops).toFloat()
+        val fullTurn = (2 * PI).toFloat()
+        while (currentCoroutineContext().isActive) {
+            phase.animateTo(
+                targetValue = phase.value + span,
+                animationSpec = tween(durationMillis * loops, easing = LinearEasing),
+            )
+            // 取模防止长时间运行后 float 精度下降；sin/cos 周期不变，不会跳变
+            phase.snapTo(phase.value % fullTurn)
+        }
+    }
+    return phase.value
 }
 
 /** 画一个柔光斑:中心有色,向外渐隐到透明。 */
