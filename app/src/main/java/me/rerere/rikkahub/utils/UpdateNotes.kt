@@ -71,6 +71,8 @@ object UpdateNotes {
         val items = linkedMapOf<String, MutableList<String>>()
         var current: String? = null
         var loose: MutableList<String>? = null
+        // 原文里到底有没有可展示的行：有内容但全被过滤时要用一句兜底，不能整版留白
+        var sawContent = false
 
         body.lineSequence().forEach { raw ->
             val line = raw.trimEnd()
@@ -87,6 +89,7 @@ object UpdateNotes {
             val bulletText = bullet.find(line)?.groupValues?.get(1)?.trim()
                 ?: line.trim().takeIf { it.isNotEmpty() && !it.startsWith(">") }
                 ?: return@forEach
+            sawContent = true
             if (isTechnical(bulletText)) return@forEach
             val bucket = current
             if (bucket != null) {
@@ -106,12 +109,19 @@ object UpdateNotes {
             val cleaned = looseItems.filter { !isTechnical(it) }
             if (cleaned.isNotEmpty()) return listOf(NoteSection("其他", cleaned.take(8)))
         }
+        if (sections.isEmpty()) {
+            // 整版都是开发过程内容（CI、Lint、发布脚本）时，给用户一句能看懂的话
+            return if (sawContent) listOf(NoteSection(FALLBACK_CATEGORY, listOf(FALLBACK_ITEM))) else emptyList()
+        }
         return sections.sortedBy { section ->
             CATEGORY_ORDER.indexOf(section.title).let { if (it < 0) CATEGORY_ORDER.size else it }
         }
     }
 
-    /** 净化远程正文：只保留四类结构；若远程全是技术正文，则返回空串而不是整段展示。 */
+    const val FALLBACK_CATEGORY = "修复"
+    const val FALLBACK_ITEM = "修复了一些问题"
+
+    /** 净化远程正文：只保留四类结构；若远程全是技术正文，则用一句兜底而不是整段展示。 */
     fun userFacing(body: String): String {
         val sections = parse(body)
         if (sections.isEmpty()) return ""

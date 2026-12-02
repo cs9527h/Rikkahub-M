@@ -1,7 +1,18 @@
 {
   "format": 1,
-  "updatedAt": "2026-12-02T03:00:00Z",
+  "updatedAt": "2026-12-02T05:00:00Z",
   "releases": [
+    {
+      "version": "1.2.22",
+      "tag": "v1.2.22",
+      "title": "Rikkahub-M 1.2.22",
+      "summary": "更新日志只显示你能感知的变化，纯开发内容不再出现。",
+      "body": "## 优化\n\n- 更新日志和更新弹窗只保留新增、优化、修复、其他里的用户可读条目，CI、Lint、单元测试、签名校验这类开发过程内容不再出现\n- 某个版本如果整段都是开发内容，改为显示一句「修复了一些问题」，不再出现空白版本\n\n## 其他\n\n- 版本 1.2.22 / versionCode 89，包名 com.rikkahub.mate 与签名不变，可直接覆盖升级",
+      "publishedAt": "2026-12-02T05:00:00Z",
+      "prerelease": false,
+      "source": "bundled",
+      "featured": true
+    },
     {
       "version": "1.2.21",
       "tag": "v1.2.21",

@@ -54,7 +54,7 @@ class UpdateNotesTest {
     }
 
     @Test
-    fun pureTechnicalBodyYieldsNoSectionsInsteadOfAWallOfText() {
+    fun pureTechnicalBodyFallsBackToAFixLine() {
         val body = """
             ## 发布策略
 
@@ -65,8 +65,31 @@ class UpdateNotesTest {
             - README 同步脚本已更新，SHA-256 由 apksigner 校验
         """.trimIndent()
 
-        assertTrue(UpdateNotes.parse(body).isEmpty())
-        assertEquals("", UpdateNotes.userFacing(body))
+        val sections = UpdateNotes.parse(body)
+
+        assertEquals(listOf("修复"), sections.map { it.title })
+        assertEquals(listOf("修复了一些问题"), sections.single().items)
+        assertTrue(UpdateNotes.userFacing(body).contains("修复了一些问题"))
+        assertEquals("修复了一些问题。", UpdateNotes.summary(body))
+    }
+
+    @Test
+    fun emptyBodyStillYieldsNothing() {
+        assertTrue(UpdateNotes.parse("").isEmpty())
+        assertTrue(UpdateNotes.parse("   \n\n").isEmpty())
+        assertEquals("", UpdateNotes.userFacing(""))
+    }
+
+    @Test
+    fun versionLineAloneStillFallsBack() {
+        val body = """
+            ## 其他
+
+            - 版本 1.2.22 / versionCode 89，包名与签名不变
+            - 单元测试 1445 例 0 失败
+        """.trimIndent()
+
+        assertEquals(listOf("修复了一些问题"), UpdateNotes.parse(body).single().items)
     }
 
     @Test

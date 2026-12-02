@@ -466,7 +466,7 @@ class UpdateChecker(
         val bundled: List<ReleaseNote> = bundledNotes()
         val remote: List<ReleaseNote> = (fetchReleases() ?: emptyList()).map { note ->
             // GitHub Release 正文是技术发布说明：只抽出四类里用户可读的条目，
-            // 抽不出来（纯技术文档）就留空，绝不让开发者细节整段进页面。
+            // 整段都是开发过程时给一句「修复了一些问题」兜底，绝不让开发者细节进页面。
             note.copy(
                 body = UpdateNotes.userFacing(note.body),
                 summary = note.summary.ifBlank { UpdateNotes.summary(note.body) },
