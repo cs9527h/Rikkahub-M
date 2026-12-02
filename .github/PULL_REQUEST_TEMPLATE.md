@@ -14,7 +14,7 @@
 
 - [ ] `./gradlew :ai:testDebugUnitTest :app:testGithubDebugUnitTest` 通过
 - [ ] `./gradlew :app:lintGithubDebug` 无新增 error
-- [ ] `python3 -m pytest scripts -q` 通过
+- [ ] `python3 -m unittest discover -s scripts -p 'test_*.py'` 通过
 - [ ] 数据库迁移 / 备份恢复改动已附回滚用例
 - [ ] 无密钥、Token、聊天正文、个人记忆、签名文件入库
 - [ ] 未删除失败测试或放宽断言

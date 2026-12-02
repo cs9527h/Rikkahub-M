@@ -77,7 +77,7 @@
 
 - [RM 配置](https://github.com/cs9527h/Rikkahub-M/blob/4a5896a/app/build.gradle.kts) / [RB 配置](https://github.com/rikkahub/rikkahub/blob/2435dbd/app/build.gradle.kts)
 - [RM 0.4.4 备份说明](releases/0.4.4.md) / [RM 0.4.5 更新说明](releases/0.4.5.md)
-- [RM 独立架构](STANDALONE_BACKUP_ONLY.md) / [RM 历史缺陷清单](LEGACY_BUG_FIX_CHECKLIST.md)
+- [RM 独立架构](STANDALONE_BACKUP_ONLY.md) / [RM 历史缺陷清单](archive/LEGACY_BUG_FIX_CHECKLIST.md)
 - [RM 无赞助原则](NO_ADS_POLICY.md) / [性能证据](perf/baseline.json)
 - [RB README](https://github.com/rikkahub/rikkahub/blob/2435dbd/README.md)
 - [完整差异路径、SHA 与统计](RM_VS_RB_FILE_DIFF.md)
