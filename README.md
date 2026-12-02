@@ -9,15 +9,15 @@
 [下载安装](https://github.com/cs9527h/Rikkahub-M/releases) · [更新日志](CHANGELOG_MATE.md) · [使用指南](docs/MATE_USER_GUIDE.md) · [问题反馈](https://github.com/cs9527h/Rikkahub-M/issues)
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v1.2.20**（2026-12-02，commit `f657e4de`）
+> **最新正式版：v1.2.21**（2026-12-02，commit `0ce11ec6`）
 >
-> 安装包：[Rikkahub-M-1.2.20.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.20/Rikkahub-M-1.2.20.apk) · 17.9 MB · universal（arm64-v8a + x86_64）
+> 安装包：[Rikkahub-M-1.2.21.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.21/Rikkahub-M-1.2.21.apk) · 17.9 MB · universal（arm64-v8a + x86_64）
 >
-> SHA-256：`2bb600907b8ce81c2d48928f4fc024598048e1cb7495ef4496ef3f419d33248c`
+> SHA-256：`3c7552e896e8557984c0623a4cf5d12827f0204178535ba16a14c3d796149b0b`
 >
-> 本版摘要：占位符日期改为按消息时间渲染，历史前缀不再跨天变化。
+> 本版摘要：匿名统计只剩开发者选项一个入口，新安装默认开启，不再弹首次告知。
 >
-> 完整说明见 [v1.2.20 更新日志](docs/releases/1.2.20.md)。
+> 完整说明见 [v1.2.21 更新日志](docs/releases/1.2.21.md)。
 <!-- RELEASE-BLOCK:END -->
 
 ## 快速开始
