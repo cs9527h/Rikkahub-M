@@ -20,6 +20,9 @@ class ChatInputState {
     private var editingParts: List<UIMessagePart>? = null
     private var editingAttachmentUrls: Set<String> = emptySet()
 
+    /** 进编辑态之前输入框里的草稿，取消编辑时放回去，不让「改一下某条消息」顺手吃掉没发的话 */
+    private var draftBeforeEditing: String? = null
+
     fun clearInput() {
         textContent.setTextAndPlaceCursorAtEnd("")
         messageContent = emptyList()
@@ -27,6 +30,24 @@ class ChatInputState {
         editingReasoning = null
         editingParts = null
         editingAttachmentUrls = emptySet()
+        draftBeforeEditing = null
+    }
+
+    /** 进入编辑某条历史消息：先记住输入框里的草稿，再换成这条消息的内容 */
+    fun beginEdit(messageId: Uuid, contents: List<UIMessagePart>) {
+        if (!isEditing()) {
+            draftBeforeEditing = textContent.text.toString().takeIf { it.isNotBlank() }
+        }
+        editingMessage = messageId
+        setContents(contents)
+    }
+
+    /** 取消编辑：清掉消息内容，把进编辑之前的草稿放回来 */
+    fun cancelEdit() {
+        if (!isEditing()) return
+        val draft = draftBeforeEditing
+        clearInput()
+        if (!draft.isNullOrBlank()) setMessageText(draft)
     }
 
     fun isEditing() = editingMessage != null
