@@ -133,7 +133,7 @@ internal object MemoryRecallEngine {
      * 不能用来证明一个问题有具体主题。
      */
     private val functionChars: Set<Char> =
-        "的了是我你他她它在有和与就都也还又很把被让给对从到为以于之而其这那个么什怎哪谁吗呢吧啊哦嗯要会能可需前后先再才只更最不没".toSet()
+        "的了是我你他她它在有和与就都也还又很把被让给对从到为以于之而其这那个么什怎哪谁吗呢吧啊哦嗯要会能可需前后先再才只更最不没记得问过聊说忘回忆曾提起啥".toSet()
 
     private val phraseSplit = Regex("""[，。！？；,!?;\n]+""")
     private val broadHints = listOf(
