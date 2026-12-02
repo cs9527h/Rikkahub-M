@@ -523,8 +523,7 @@ private fun ChatPageContent(
                     vm.regenerateAtMessage(it)
                 },
                 onEdit = {
-                    inputState.editingMessage = it.id
-                    inputState.setContents(it.parts)
+                    inputState.beginEdit(it.id, it.parts)
                 },
                 onForkMessage = {
                     scope.launch {
@@ -544,7 +543,7 @@ private fun ChatPageContent(
                     vm.selectMessageNode(newNode.id, newNode.selectIndex)
                 },
                 onClickSuggestion = { suggestion ->
-                    inputState.editingMessage = null
+                    inputState.cancelEdit()
                     inputState.setMessageText(suggestion)
                 },
                 onTranslate = { message, locale ->

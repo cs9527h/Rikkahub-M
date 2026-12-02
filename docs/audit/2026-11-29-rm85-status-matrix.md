@@ -325,3 +325,16 @@
 
 > 结论：RM-075/076/077/079/080/084 属于「文件与工作流可验证」类，本轮已用文件系统与 CI 工作流实际验证，不再挂在「待真机」；
 > RM-078/081 的最后一公里在 GitHub 仓库设置里，代码侧无法自证，保留说明。
+
+## 2026-12-02 第六轮（B 组：草稿恢复与编辑取消）
+
+从 #81 里把草稿相关改动单独摘出来（原来和召回评测、裁剪常量混在一个 PR，且与 master 冲突）：
+
+| 变更 | 用户可感知行为 | 测试 |
+|---|---|---|
+| `ChatDraftSession` 抽出草稿读写策略 | 打了一半的字在切会话、进程被杀后还在；正在编辑历史消息时不被旧草稿覆盖 | `ChatDraftSessionTest`（JVM，6 例） |
+| `ChatInputState.beginEdit/cancelEdit` | 点「编辑」不再吃掉输入框里没发的话；点取消会把那句话放回来 | `ChatDraftPersistenceTest`（模拟器） |
+| `ChatPage` 的编辑入口与建议点击走新入口 | 同上，避免编辑态残留 | 同上 |
+| `ChatVM.deleteConversation` 清草稿 | 删掉的会话不会把草稿带到别的会话里 | `ChatDraftSessionTest` |
+
+> 与 #88 的关系：#88 已单独合并召回评测，本 PR 不含任何召回改动；`ConversationSession.trimHistoryToRecent` 的默认窗口改为复用 `HISTORY_PAGE_SIZE` 常量，行为不变。
