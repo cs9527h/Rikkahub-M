@@ -33,6 +33,7 @@ import me.rerere.ai.ui.isEmptyInputMessage
 import me.rerere.rikkahub.BuildConfig
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.Settings
+import me.rerere.rikkahub.data.chat.ChatDraftSession
 import me.rerere.rikkahub.data.chat.ChatDraftStore
 import me.rerere.rikkahub.data.chat.SharedPreferencesChatDraftStore
 import me.rerere.rikkahub.data.datastore.SettingsStore
