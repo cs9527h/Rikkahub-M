@@ -15,6 +15,7 @@ import me.rerere.rikkahub.data.ai.memory.RecallOutcome
 import me.rerere.rikkahub.data.ai.memory.RecallWeights
 import me.rerere.rikkahub.data.ai.memory.RecallResult
 import me.rerere.rikkahub.data.ai.memory.filteringReason
+import me.rerere.rikkahub.data.ai.memory.headingText
 import me.rerere.rikkahub.data.ai.memory.recallTerms
 import me.rerere.rikkahub.data.db.dao.MemoryDAO
 import me.rerere.rikkahub.data.db.entity.MemoryFileEntity
