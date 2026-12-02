@@ -55,6 +55,24 @@ class FinalHttpRequestSerializationTest {
 
     private fun model(id: String = "gpt-4o-mini") = Model(modelId = id, displayName = id)
 
+    /**
+     * JVM 单测里 `android.util.Log` 是未实现的桩，Provider 在真正发请求前会打一行请求体日志，
+     * 那一步先抛 "not mocked"，请求根本到不了 OkHttp。`privateRequest = true` 跳过这行日志，
+     * 也是「不记录私密请求」的生产开关，不影响请求体本身。
+     */
+    private fun params(
+        model: Model = model(),
+        temperature: Float? = null,
+        tools: List<Tool> = emptyList(),
+        sessionId: String = Uuid.random().toString(),
+    ) = TextGenerationParams(
+        model = model,
+        temperature = temperature,
+        tools = tools,
+        sessionId = sessionId,
+        privateRequest = true,
+    )
+
     private fun openAiSetting() = ProviderSetting.OpenAI(
         apiKey = "test-key",
         baseUrl = "https://example.invalid/v1",
@@ -83,7 +101,7 @@ class FinalHttpRequestSerializationTest {
         )
         val body = captureOpenAiBody(
             messages,
-            TextGenerationParams(model = model(), temperature = 0.3f),
+            params(temperature = 0.3f),
         ).let { json.parseToJsonElement(it).jsonObject }
 
         assertEquals("gpt-4o-mini", body["model"]!!.jsonPrimitive.content)
@@ -100,9 +118,9 @@ class FinalHttpRequestSerializationTest {
             UIMessage.assistant("收到"),
             UIMessage.user("第二条"),
         )
-        val params = TextGenerationParams(model = model(), temperature = 0.7f, sessionId = "fixed-session")
-        val first = captureOpenAiBody(messages, params)
-        val second = captureOpenAiBody(messages, params)
+        val generation = params(temperature = 0.7f, sessionId = "fixed-session")
+        val first = captureOpenAiBody(messages, generation)
+        val second = captureOpenAiBody(messages, generation)
 
         // 同样的输入必须逐字节一致，否则上游前缀缓存根本命中不了
         assertEquals(first, second)
@@ -115,11 +133,11 @@ class FinalHttpRequestSerializationTest {
             UIMessage.user("第一条"),
             UIMessage.assistant("收到"),
         )
-        val params = TextGenerationParams(model = model(), sessionId = "fixed-session")
-        val plain = captureOpenAiBody(history + UIMessage.user("第二条"), params)
+        val generation = params(sessionId = "fixed-session")
+        val plain = captureOpenAiBody(history + UIMessage.user("第二条"), generation)
         val withMemory = captureOpenAiBody(
             history + UIMessage.user("第二条\n\n<memory>用户喜欢简短回答</memory>"),
-            params,
+            generation,
         )
 
         assertNotEquals(plain, withMemory)
@@ -147,7 +165,7 @@ class FinalHttpRequestSerializationTest {
         )
         val body = captureOpenAiBody(
             listOf(UIMessage.user("查一下")),
-            TextGenerationParams(model = model(), tools = tools),
+            params(tools = tools),
         ).let { json.parseToJsonElement(it).jsonObject }
 
         val names = body["tools"]!!.jsonArray.map {
@@ -170,7 +188,7 @@ class FinalHttpRequestSerializationTest {
                 provider.streamText(
                     ProviderSetting.Claude(apiKey = "test-key", baseUrl = "https://example.invalid/v1"),
                     messages,
-                    TextGenerationParams(model = model("claude-sonnet-4"), sessionId = "fixed-session"),
+                    params(model = model("claude-sonnet-4"), sessionId = "fixed-session"),
                 ).collect { }
             }
         }
