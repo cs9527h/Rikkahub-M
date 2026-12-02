@@ -1,6 +1,7 @@
 package me.rerere.ai.provider
 
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -87,7 +88,11 @@ class FinalHttpRequestSerializationTest {
         val provider = OpenAIProvider(client(capture))
         runCatching {
             runBlocking {
-                provider.streamText(openAiSetting(), messages, params).collect { }
+                // SSE 走的是异步 enqueue，拦截器里抛异常后 flow 不一定主动关闭；
+                // 给它一个上限，避免用例把 CI 挂到超时
+                withTimeoutOrNull(3_000) {
+                    provider.streamText(openAiSetting(), messages, params).collect { }
+                }
             }
         }
         return checkNotNull(capture.body) { "请求没有到达 OkHttp 拦截器" }
@@ -185,11 +190,13 @@ class FinalHttpRequestSerializationTest {
         )
         runCatching {
             runBlocking {
-                provider.streamText(
-                    ProviderSetting.Claude(apiKey = "test-key", baseUrl = "https://example.invalid/v1"),
-                    messages,
-                    params(model = model("claude-sonnet-4"), sessionId = "fixed-session"),
-                ).collect { }
+                withTimeoutOrNull(3_000) {
+                    provider.streamText(
+                        ProviderSetting.Claude(apiKey = "test-key", baseUrl = "https://example.invalid/v1"),
+                        messages,
+                        params(model = model("claude-sonnet-4"), sessionId = "fixed-session"),
+                    ).collect { }
+                }
             }
         }
         val body = json.parseToJsonElement(checkNotNull(capture.body)).jsonObject
