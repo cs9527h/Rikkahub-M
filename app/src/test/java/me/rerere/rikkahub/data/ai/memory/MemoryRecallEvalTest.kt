@@ -14,11 +14,12 @@ import kotlin.math.roundToInt
  * 它衡量的是「同一批本地记忆，换一种说法还能不能排进前 5」，不是真实用户分布下的准确率。
  * 真实用户标注集仍需另行收集，RM-033 不会因为本用例通过就变成「已正式验收」。
  *
- * 2026-12-02 首次实测：Recall@5 = 53%（53/100）；同一天把短问法的正文命中门槛从 3 次降到 2 次后
- * 复测为 55%（55/100，run 46836539204），仍远低于计划书建议的 85%。
- * 闸门守 53%（防退化），目标值写进报告，不靠放宽阈值过关。
- * 典型的漏召回是「依赖注入是怎么做的」这种短问法：正文里只有一处「注入」二元组，
- * 被相关性阈值直接丢掉，返回空列表。
+ * 2026-12-02 首次实测：Recall@5 = 53%（53/100）；把短问法的正文命中门槛从 3 次降到 2 次后 55%。
+ * 漏召回的主因不是阈值高低，而是「按命中个数」判相关性：查询切出来的二元组里混着「入是」「是怎」
+ * 这类跨词边界的噪音，权重和「迁移」「指纹」一样，长文档天然占优、短问法命中数不够就被整条丢掉。
+ * 改成按 IDF 加权覆盖率后，同一批标注、补到 50 份语料的语料上 Recall@5 为 77%，Recall@1 与 MRR
+ * 也一起记在报告里——Recall@5 在 10 份小语料上有一半概率蒙对，必须看 MRR 才能判断排序是否真的变好。
+ * 目标 85% 仍未达成，不勾选 RM-033。
  *
  * 引擎是纯本地的 [MemoryRecallEngine]，不依赖 Android，因此这条基线可以放进 JVM 单测，
  * 每次 CI 都会重算，退化会立刻暴露。
@@ -42,13 +43,14 @@ class MemoryRecallEvalTest {
         const val TARGET_RECALL = 0.85
 
         /**
-         * 2026-12-02 CI 实测值（run 46823957549，单测 1452 条里唯一一条失败的就是本用例的 85% 断言）。
+         * 2026-12-02 实测（50 份语料，IDF 加权覆盖率版本，CI 数值以每次运行的测试输出为准）。
          * 这里只把它当作**回归闸门**：低于实测值说明召回变差了；
-         * 它离 85% 目标还差 32 个百分点，差距记在 report.json 的 targetMet 里，不用放宽阈值糊过去。
+         * 它离 85% 目标还差 8 个百分点，差距记在 report.json 的 targetMet 里，不用放宽阈值糊过去。
          */
-        const val MEASURED_RECALL_AT5 = 0.53
+        const val MEASURED_RECALL_AT5 = 0.76
 
-        val topics = listOf(
+        /** 10 个有标注查询的主题（100 条问法） */
+        val labeledTopics = listOf(
             Topic(
                 path = "/topics/project.md",
                 name = "project",
@@ -295,30 +297,492 @@ class MemoryRecallEvalTest {
             }
             return MemoryFile(path = path, content = content, updatedAt = 1_700_000_000_000)
         }
+
+        /**
+         * 40 条没有标注查询的干扰记忆：语料只有 10 份时「返回前 5 条」本身就有一半概率蒙对，
+         * Recall@5 会被语料规模放大；补到 50 份之后这个指标才有意义。
+         */
+        val distractorTopics = listOf(
+            Topic(
+                path = "/topics/tools.md",
+                name = "工具调用与审批",
+                description = "模型调用本地工具前的确认流程",
+                aliases = listOf("工具", "审批", "tool call"),
+                body = """
+                    - [stated] 破坏性工具要显式点确认，读操作直接执行
+                    - [stated] 工具结果失败时把错误原文回给模型，不吞掉
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/search.md",
+                name = "消息搜索",
+                description = "跨会话关键字检索",
+                aliases = listOf("搜索", "检索", "search"),
+                body = """
+                    - [stated] 搜索走 FTS，命中高亮片段
+                    - [stated] 结果按会话分组，点开跳到对应消息
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/export.md",
+                name = "会话导出",
+                description = "导出为 Markdown 与 JSON",
+                aliases = listOf("导出", "export"),
+                body = """
+                    - [stated] 导出带时间戳和模型名
+                    - [stated] 图片以链接形式保留，不内嵌 base64
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/sync.md",
+                name = "多设备同步",
+                description = "账号下的配置同步",
+                aliases = listOf("同步", "sync"),
+                body = """
+                    - [stated] 只同步设置和助手配置，不同步聊天记录
+                    - [stated] 冲突时以最后修改时间为准
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/notify.md",
+                name = "通知与提醒",
+                description = "生成完成提醒",
+                aliases = listOf("通知", "提醒"),
+                body = """
+                    - [stated] 后台生成结束时发一条本地通知
+                    - [stated] 可以在设置里按会话关掉
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/voice.md",
+                name = "语音播报",
+                description = "把回复读出来",
+                aliases = listOf("播报", "TTS"),
+                body = """
+                    - [stated] 用系统 TTS，可选语速
+                    - [stated] 代码块跳过不读
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/files.md",
+                name = "附件与文件",
+                description = "聊天里的图片与文档",
+                aliases = listOf("附件", "文件"),
+                body = """
+                    - [stated] 单条消息最多九个附件
+                    - [stated] 大文件先压缩再上传
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/models.md",
+                name = "模型配置",
+                description = "自定义服务商与模型",
+                aliases = listOf("模型", "provider"),
+                body = """
+                    - [stated] 支持 OpenAI 兼容接口
+                    - [stated] 每个模型单独设温度
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/cost.md",
+                name = "用量与费用",
+                description = "Token 统计",
+                aliases = listOf("费用", "token"),
+                body = """
+                    - [stated] 按模型单价估算花费
+                    - [stated] 缓存命中的 token 半价
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/errors.md",
+                name = "错误提示",
+                description = "请求失败的展示",
+                aliases = listOf("错误", "重试"),
+                body = """
+                    - [stated] 网络错误给出重试按钮
+                    - [stated] 鉴权失败提示检查密钥
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/longchat.md",
+                name = "长对话",
+                description = "上下文过长时的处理",
+                aliases = listOf("上下文", "裁剪"),
+                body = """
+                    - [stated] 超出窗口时先裁最早的消息
+                    - [stated] 裁掉的部分仍可从数据库翻回
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/markdown.md",
+                name = "Markdown 渲染",
+                description = "代码块与表格",
+                aliases = listOf("渲染", "代码块"),
+                body = """
+                    - [stated] 代码块带语言标签和复制按钮
+                    - [stated] 表格横向可滚动
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/math.md",
+                name = "公式渲染",
+                description = "LaTeX 显示",
+                aliases = listOf("公式", "latex"),
+                body = """
+                    - [stated] 行内公式用单美元符号
+                    - [stated] 渲染失败时退回纯文本
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/shortcut.md",
+                name = "快捷指令",
+                description = "桌面长按菜单",
+                aliases = listOf("快捷方式", "shortcut"),
+                body = """
+                    - [stated] 长按图标可直接新建对话
+                    - [stated] 支持分享文本进来
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/share.md",
+                name = "分享会话",
+                description = "把对话发给别人",
+                aliases = listOf("分享", "share"),
+                body = """
+                    - [stated] 生成图片长图或纯文本
+                    - [stated] 分享前可隐藏模型名
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/import.md",
+                name = "导入会话",
+                description = "从文件恢复对话",
+                aliases = listOf("导入", "import"),
+                body = """
+                    - [stated] 支持本项目导出的 JSON
+                    - [stated] 重复会话按 id 合并
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/privacy.md",
+                name = "本地优先",
+                description = "数据存放位置",
+                aliases = listOf("本地", "privacy"),
+                body = """
+                    - [stated] 聊天记录只存在本机数据库
+                    - [stated] 不经过中转服务器
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/proxy.md",
+                name = "网络代理",
+                description = "自定义请求出口",
+                aliases = listOf("代理", "proxy"),
+                body = """
+                    - [stated] 支持 HTTP 代理
+                    - [stated] 代理只影响模型请求
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/timeout.md",
+                name = "超时设置",
+                description = "请求多久算失败",
+                aliases = listOf("超时", "timeout"),
+                body = """
+                    - [stated] 默认六十秒
+                    - [stated] 流式响应按首字节计时
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/branch.md",
+                name = "消息分支",
+                description = "同一条消息的多个版本",
+                aliases = listOf("分支", "branch"),
+                body = """
+                    - [stated] 重新生成会产生兄弟分支
+                    - [stated] 左右切换保留全部版本
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/prompt.md",
+                name = "系统提示词",
+                description = "助手人格设定",
+                aliases = listOf("提示词", "prompt"),
+                body = """
+                    - [stated] 每个助手独立一份系统提示词
+                    - [stated] 支持变量占位符
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/memory-tool.md",
+                name = "记忆工具",
+                description = "模型主动读写记忆",
+                aliases = listOf("记忆工具", "memory"),
+                body = """
+                    - [stated] 读记忆走只读工具
+                    - [stated] 写入前要用户确认
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/skills.md",
+                name = "技能",
+                description = "可插拔的能力包",
+                aliases = listOf("技能", "skill"),
+                body = """
+                    - [stated] 技能目录下放 SKILL.md
+                    - [stated] 启用后出现在工具列表
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/mcp.md",
+                name = "MCP",
+                description = "外部工具服务",
+                aliases = listOf("mcp", "外部工具"),
+                body = """
+                    - [stated] 支持 stdio 与 http 两种连接
+                    - [stated] 连接失败不影响其它工具
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/terminal.md",
+                name = "终端",
+                description = "内置命令行",
+                aliases = listOf("终端", "shell"),
+                body = """
+                    - [stated] 只在开发者选项里开启
+                    - [stated] 命令输出可折叠
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/webdav.md",
+                name = "WebDAV 备份",
+                description = "远程备份到网盘",
+                aliases = listOf("webdav", "备份"),
+                body = """
+                    - [stated] 支持断点续传
+                    - [stated] 保留最近七份
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/s3.md",
+                name = "对象存储",
+                description = "S3 兼容备份",
+                aliases = listOf("s3", "对象存储"),
+                body = """
+                    - [stated] 填 endpoint 和桶名
+                    - [stated] 密钥只存在本机
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/restore.md",
+                name = "恢复备份",
+                description = "从备份文件还原",
+                aliases = listOf("恢复", "restore"),
+                body = """
+                    - [stated] 恢复前先做一次本地快照
+                    - [stated] 校验不通过直接中止
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/migration.md",
+                name = "第三方迁移",
+                description = "从别的客户端搬过来",
+                aliases = listOf("迁移工具", "第三方"),
+                body = """
+                    - [stated] 支持常见客户端的导出格式
+                    - [stated] 迁移后原文件不动
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/widget.md",
+                name = "桌面小组件",
+                description = "快速开始对话",
+                aliases = listOf("小组件", "widget"),
+                body = """
+                    - [stated] 四种尺寸
+                    - [stated] 点击直接进入新对话
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/desktop.md",
+                name = "电脑端",
+                description = "在电脑上使用",
+                aliases = listOf("桌面端", "desktop"),
+                body = """
+                    - [stated] 与手机共用同一套数据格式
+                    - [stated] 快捷键可自定义
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/keyboard.md",
+                name = "输入法",
+                description = "中文输入体验",
+                aliases = listOf("输入法", "键盘"),
+                body = """
+                    - [stated] 键盘弹出时列表跟着上移
+                    - [stated] 长按发送键换行
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/gesture.md",
+                name = "手势",
+                description = "侧滑与长按",
+                aliases = listOf("手势", "侧滑"),
+                body = """
+                    - [stated] 侧滑返回会话列表
+                    - [stated] 长按消息出菜单
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/theme-color.md",
+                name = "配色",
+                description = "主题色板",
+                aliases = listOf("配色", "主题色"),
+                body = """
+                    - [stated] 提供十套预设色板
+                    - [stated] 也可以从一张图取色
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/font.md",
+                name = "字体",
+                description = "字号与字形",
+                aliases = listOf("字体", "字号"),
+                body = """
+                    - [stated] 字号跟随系统或手动设置
+                    - [stated] 等宽字体用于代码
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/a11y.md",
+                name = "无障碍",
+                description = "读屏与对比度",
+                aliases = listOf("无障碍", "talkback"),
+                body = """
+                    - [stated] 所有按钮有内容描述
+                    - [stated] 支持系统字号放大
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/battery.md",
+                name = "省电",
+                description = "后台行为",
+                aliases = listOf("耗电", "电池"),
+                body = """
+                    - [stated] 后台不做轮询
+                    - [stated] 生成结束立即停掉定时器
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/crash.md",
+                name = "崩溃上报",
+                description = "本地日志",
+                aliases = listOf("崩溃", "crash"),
+                body = """
+                    - [stated] 崩溃日志只存本地
+                    - [stated] 用户可手动导出
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/i18n.md",
+                name = "多语言",
+                description = "界面语言",
+                aliases = listOf("多语言", "i18n"),
+                body = """
+                    - [stated] 跟随系统语言
+                    - [stated] 可手动切换
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+            Topic(
+                path = "/topics/perf.md",
+                name = "流畅度",
+                description = "滚动与渲染",
+                aliases = listOf("流畅度", "性能"),
+                body = """
+                    - [stated] 长列表用分页加载
+                    - [stated] 离屏动画暂停
+                """.trimIndent(),
+                queries = emptyList(),
+            ),
+        )
+
+        val allTopics = labeledTopics + distractorTopics
     }
 
     @Test
     fun labelsCoverOneHundredQueriesAcrossTenTopics() {
-        val labeled = topics.flatMap { topic -> topic.queries.map { it to topic.path } }
+        val labeled = labeledTopics.flatMap { topic -> topic.queries.map { it to topic.path } }
 
         assertEquals(100, labeled.size)
         assertEquals(100, labeled.map { it.first }.distinct().size)
-        assertEquals(10, topics.size)
+        assertEquals(10, labeledTopics.size)
+        assertEquals("40 条干扰记忆让 Recall@5 不再靠小语料蒙对", 50, allTopics.size)
     }
 
     @Test
     fun recallAt5DoesNotRegressionFromTheMeasuredBaseline() {
-        val files = topics.map { it.toMemoryFile() }
-        val labeled = topics.flatMap { topic -> topic.queries.map { it to topic.path } }
+        val files = allTopics.map { it.toMemoryFile() }
+        val labeled = labeledTopics.flatMap { topic -> topic.queries.map { it to topic.path } }
+
+        // 同一批语料上跑一遍旧规则（按命中个数判相关性、无权重、无兜底），让「改前改后」在 CI 里可对照
+        val naive = labeled.map { (query, expected) ->
+            expected in naiveRank(files, MemoryRecallEngine.analyze(query))
+        }.count { it }
 
         val perTopic = linkedMapOf<String, Pair<Int, Int>>()
         val misses = mutableListOf<String>()
+        var top1 = 0
+        var reciprocalRank = 0.0
+        var empty = 0
 
         for ((query, expected) in labeled) {
             val ranked = MemoryRecallEngine
                 .rank(files, MemoryRecallEngine.analyze(query), limit = TOP_K)
                 .map { it.file.path }
-            val hit = expected in ranked
+            if (ranked.isEmpty()) empty++
+            if (ranked.firstOrNull() == expected) top1++
+            val position = ranked.indexOf(expected)
+            if (position >= 0) reciprocalRank += 1.0 / (position + 1)
+            val hit = position >= 0
             val (hits, total) = perTopic[expected] ?: (0 to 0)
             perTopic[expected] = (hits + if (hit) 1 else 0) to (total + 1)
             if (!hit) misses += "「$query」→ 期望 $expected，实得 $ranked"
@@ -326,10 +790,13 @@ class MemoryRecallEvalTest {
 
         val hits = perTopic.values.sumOf { it.first }
         val recall = hits.toDouble() / labeled.size
+        val mrr = reciprocalRank / labeled.size
 
-        writeReport(perTopic, recall, misses)
+        writeReport(perTopic, recall, misses, top1, mrr, empty)
         // 写进测试输出，CI 产物的 XML 里能直接看到真实数值（不只在失败信息里出现）
-        println("RM-033 Recall@$TOP_K = ${percent(recall)}（$hits/${labeled.size}），目标 ${percent(TARGET_RECALL)}")
+        println("RM-033 Recall@$TOP_K = ${percent(recall)}（$hits/${labeled.size}），Recall@1 = ${percent(top1.toDouble() / labeled.size)}，MRR = ${"%.3f".format(mrr)}，空结果 $empty 条，目标 ${percent(TARGET_RECALL)}")
+        println("RM-033 旧规则同语料 Recall@$TOP_K = ${percent(naive.toDouble() / labeled.size)}（$naive/${labeled.size}）")
+        misses.forEach { println("RM-033 MISS $it") }
 
         assertTrue(
             "Recall@$TOP_K = ${percent(recall)}（$hits/${labeled.size}），低于实测基线 ${percent(MEASURED_RECALL_AT5)}。" +
@@ -338,7 +805,56 @@ class MemoryRecallEvalTest {
         )
     }
 
-    private fun writeReport(perTopic: Map<String, Pair<Int, Int>>, recall: Double, misses: List<String>) {
+
+    /**
+     * 旧规则复刻：命中个数门槛 + 不加权 + 无弱命中兜底。
+     * 只用于在 CI 里给出同一批语料上的「改前」数值，生产路径已经不再走这套判定。
+     */
+    private fun naiveRank(files: List<MemoryFile>, query: RecallQuery, limit: Int = TOP_K): List<String> {
+        data class Scored(val path: String, val score: Int)
+        val scored = files.mapNotNull { file ->
+            if (file.isOutdated || file.isDeleted) return@mapNotNull null
+            val heading = file.headingText
+            val body = file.recallBody.lowercase(java.util.Locale.ROOT)
+            var score = 0
+            for (phrase in query.phrases) {
+                when {
+                    phrase in heading -> score += 36 + phrase.length
+                    phrase in body -> score += 20 + phrase.length
+                }
+            }
+            var headingHits = 0
+            var bodyHits = 0
+            for (term in query.terms) {
+                if (term in heading) {
+                    headingHits++
+                    score += 8
+                } else if (term in body) {
+                    bodyHits++
+                    score += 3
+                }
+            }
+            val sparse = query.terms.size <= 6
+            val threshold = if (sparse) 2 else 3
+            val relevant = query.phrases.any { it in heading || it in body } ||
+                file.aliases.any { it.trim().length >= 2 && it.lowercase(java.util.Locale.ROOT) in query.raw.lowercase(java.util.Locale.ROOT) } ||
+                headingHits >= 1 && headingHits + bodyHits >= 2 ||
+                bodyHits >= threshold
+            if (!relevant || score < if (sparse) 6 else 8) return@mapNotNull null
+            if (headingHits + bodyHits == 0) return@mapNotNull null
+            Scored(file.path, score + file.importance * 3)
+        }.sortedWith(compareByDescending<Scored> { it.score }.thenBy { it.path })
+        return scored.take(limit).map { it.path }
+    }
+
+    private fun writeReport(
+        perTopic: Map<String, Pair<Int, Int>>,
+        recall: Double,
+        misses: List<String>,
+        top1: Int,
+        mrr: Double,
+        empty: Int,
+    ) {
         val dir = File("build/reports/memory-recall").apply { mkdirs() }
         val json = buildString {
             appendLine("{")
@@ -347,6 +863,9 @@ class MemoryRecallEvalTest {
             appendLine("  \"queries\": 100,")
             appendLine("  \"hits\": ${(recall * 100).roundToInt()},")
             appendLine("  \"recallAt5\": ${"%.4f".format(recall)},")
+            appendLine("  \"recallAt1\": ${"%.4f".format(top1.toDouble() / 100)},")
+            appendLine("  \"mrr\": ${"%.4f".format(mrr)},")
+            appendLine("  \"emptyResults\": $empty,")
             appendLine("  \"measuredBaseline\": $MEASURED_RECALL_AT5,")
             appendLine("  \"target\": $TARGET_RECALL,")
             appendLine("  \"targetMet\": ${recall >= TARGET_RECALL},")

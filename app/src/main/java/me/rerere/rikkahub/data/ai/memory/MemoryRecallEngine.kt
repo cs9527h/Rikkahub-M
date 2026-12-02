@@ -42,10 +42,48 @@ internal data class RecallResult(
     val filterReasons: Map<String, Int>,
 )
 
+/**
+ * 查询词的区分度权重（IDF 变体）。
+ *
+ * 旧实现每个命中词固定加分，于是「的」「是」这类到处都有的二元组和「迁移」「指纹」这种只出现在一两份记忆里的词
+ * 一样值钱，长文档天然占优，短问法又因为命中数不够被门槛整条丢掉。
+ * 权重按「出现在多少份记忆里」算：出现得越少越值钱，一次都没出现的查询词权重为 0（不参与覆盖率分母），
+ * 这样「依赖注入是怎么做的」不会被「入是」「是怎」这类跨词边界的噪音拉低覆盖率。
+ */
+internal class RecallWeights private constructor(val weights: Map<String, Double>) {
+    val total: Double = weights.values.sum()
+
+    companion object {
+        val NONE = RecallWeights(emptyMap())
+
+        fun of(files: Iterable<MemoryFile>, query: RecallQuery): RecallWeights {
+            if (query.terms.isEmpty()) return NONE
+            var count = 0
+            val df = HashMap<String, Int>(query.terms.size)
+            for (file in files) {
+                count++
+                val text = file.headingText + " " + file.recallBody.lowercase(Locale.ROOT)
+                for (term in query.terms) {
+                    if (term in text) df[term] = (df[term] ?: 0) + 1
+                }
+            }
+            if (count == 0) return NONE
+            val weights = df.mapValues { (_, hits) -> ln(1.0 + count.toDouble() / hits) }
+            return RecallWeights(weights)
+        }
+    }
+}
+
+private fun ln(value: Double): Double = kotlin.math.ln(value)
+
 internal object MemoryRecallEngine {
     private const val MIN_SCORE = 8
     /** 短问法可用的最低分：正文两处命中 = 6 分 */
     private const val SPARSE_MIN_SCORE = 6
+    /** 弱命中兜底的最低覆盖率 */
+    private const val WEAK_MIN_COVERAGE = 0.20
+    /** 弱命中兜底最多给几条 */
+    private const val WEAK_FALLBACK_LIMIT = 2
 
     private val phraseSplit = Regex("""[，。！？；,!?;\n]+""")
     private val broadHints = listOf(
@@ -77,9 +115,10 @@ internal object MemoryRecallEngine {
         )
     }
 
-    fun rank(files: List<MemoryFile>, query: RecallQuery, limit: Int = 10): List<RecallCandidate> =
-        files.asSequence()
-            .mapNotNull { score(it, query) }
+    fun rank(files: List<MemoryFile>, query: RecallQuery, limit: Int = 10): List<RecallCandidate> {
+        val weights = RecallWeights.of(files, query)
+        val strong = files.asSequence()
+            .mapNotNull { score(it, query, weights) }
             .sortedWith(
                 compareByDescending<RecallCandidate> { it.score }
                     .thenByDescending { it.file.importance * 3 + recencyBonus(it.file.updatedAt) }
@@ -88,8 +127,16 @@ internal object MemoryRecallEngine {
             .distinctBy { it.file.title.lowercase(Locale.ROOT) }
             .take(limit)
             .toList()
+        if (strong.isNotEmpty()) return strong
+        // 一条都没命中时才用弱命中兜底，最多两条；宁可给模型两条「可能相关」的笔记，也不要整段记忆为空
+        return files.asSequence()
+            .mapNotNull { scoreWeak(it, query, weights) }
+            .sortedWith(compareByDescending<RecallCandidate> { it.score }.thenBy { it.file.path })
+            .take(WEAK_FALLBACK_LIMIT)
+            .toList()
+    }
 
-    fun score(file: MemoryFile, query: RecallQuery): RecallCandidate? {
+    fun score(file: MemoryFile, query: RecallQuery, weights: RecallWeights = RecallWeights.NONE): RecallCandidate? {
         if (file.isOutdated || file.isDeleted) return null
         val heading = listOf(file.title, file.description, file.aliases.joinToString(" "), file.path)
             .joinToString(" ").lowercase(Locale.ROOT)
@@ -122,17 +169,26 @@ internal object MemoryRecallEngine {
             }
         }
 
-        // 第二阶段：关键词
+        // 第二阶段：关键词。命中越稀有的词加分越多，覆盖率也按权重算。
         var headingHits = 0
         var bodyHits = 0
+        var covered = 0.0
         for (term in query.terms) {
+            val weight = weights.weights[term] ?: 0.0
             if (term in heading) {
                 headingHits++
-                score += 8
+                score += 8 + (weight * 8).toInt()
+                covered += weight
             } else if (term in body) {
                 bodyHits++
-                score += 3
+                score += 3 + (weight * 3).toInt()
+                covered += weight
             }
+        }
+        val coverage = when {
+            weights.total > 0 -> covered / weights.total
+            query.terms.isNotEmpty() -> (headingHits + bodyHits).toDouble() / query.terms.size
+            else -> 0.0
         }
         if (headingHits > 0 && stage > 2) stage = 2
         if (headingHits + bodyHits > 0) {
@@ -171,15 +227,15 @@ internal object MemoryRecallEngine {
             return null
         }
 
-        // 相关性门槛：与旧实现相比，要求「短语/别名」或「标题命中且至少两个信号」或「正文多次」或「语义近似」。
-        // 短问法（切出来的关键词本来就少）放宽一档：3 个正文命中在 4 个关键词的查询里几乎不可能出现，
-        // 门槛不变会把「界面是用什么搭的」这类问题整条丢掉。
+        // 相关性门槛：短语/别名命中，或查询里「有区分度的词」被覆盖到 45% 以上，
+        // 或标题命中加一个正文佐证，或正文两处命中，或语义近似够高。
+        // 用加权覆盖率替代「数命中个数」，短问法不再因为切出来的词少而被整条丢掉。
         val sparse = query.terms.size <= 6
-        val bodyThreshold = if (sparse) 2 else 3
         val relevant = query.phrases.any { it in heading || it in body } ||
             file.aliases.any { it.trim().length >= 2 && it.lowercase(Locale.ROOT) in query.raw.lowercase(Locale.ROOT) } ||
+            coverage >= 0.45 ||
             headingHits >= 1 && headingHits + bodyHits >= 2 ||
-            bodyHits >= bodyThreshold ||
+            bodyHits >= 2 ||
             fuzzy >= 0.35
         if (!relevant || score < if (sparse) SPARSE_MIN_SCORE else MIN_SCORE) return null
 
@@ -190,6 +246,34 @@ internal object MemoryRecallEngine {
         if (recency > 0) reasons += "最近更新"
 
         return RecallCandidate(file, score, stage, reasons)
+    }
+
+    /**
+     * 弱命中：够不上相关性门槛，但查询词确实被覆盖了一部分。
+     * 只在一份都没命中时兜底，最多给两条，避免「记忆库里明明有相关笔记却一条都召回不到」。
+     */
+    fun scoreWeak(file: MemoryFile, query: RecallQuery, weights: RecallWeights = RecallWeights.NONE): RecallCandidate? {
+        if (file.isOutdated || file.isDeleted) return null
+        val heading = file.headingText
+        val body = file.recallBody.lowercase(Locale.ROOT)
+        var covered = 0.0
+        var hits = 0
+        for (term in query.terms) {
+            val weight = weights.weights[term] ?: 0.0
+            if (term in heading || term in body) {
+                covered += weight
+                hits++
+            }
+        }
+        val coverage = if (weights.total > 0) covered / weights.total else 0.0
+        if (hits == 0 || coverage < WEAK_MIN_COVERAGE) return null
+        val score = 6 + (coverage * 10).toInt() + file.importance * 3
+        return RecallCandidate(
+            file = file,
+            score = score,
+            stage = 5,
+            reasons = listOf("弱命中：查询词覆盖 ${(coverage * 100).toInt()}%"),
+        )
     }
 
     fun recencyBonus(updatedAt: Long): Int {
@@ -256,3 +340,8 @@ internal fun MemoryFile.filteringReason(query: RecallQuery): String? = when {
     isOutdated -> "已过时"
     else -> null
 }
+
+/** 标题区的统一小写文本：title / description / aliases / path，命中权重最高 */
+internal val MemoryFile.headingText: String
+    get() = listOf(title, description, aliases.joinToString(" "), path)
+        .joinToString(" ").lowercase(Locale.ROOT)
