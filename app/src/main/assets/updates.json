@@ -1,7 +1,18 @@
 {
   "format": 1,
-  "updatedAt": "2026-12-02T12:00:00Z",
+  "updatedAt": "2026-12-02T03:00:00Z",
   "releases": [
+    {
+      "version": "1.2.21",
+      "tag": "v1.2.21",
+      "title": "Rikkahub-M 1.2.21",
+      "summary": "匿名统计只剩开发者选项一个入口，新安装默认开启，不再弹首次告知。",
+      "body": "## 优化\n\n- 关于页不再重复显示匿名统计开关，这一项只在开发者选项里\n- 新安装默认开启匿名统计，关掉即彻底停止上报\n- 去掉首次启动的统计告知弹窗，说明文字改为「默认开启，可在开发者选项关闭」\n\n## 其他\n\n- 之前手动关过统计的保持不变，不会被这次改动重新打开\n- 版本 1.2.21 / versionCode 88，包名 com.rikkahub.mate 与签名不变，可直接覆盖升级",
+      "publishedAt": "2026-12-02T03:00:00Z",
+      "prerelease": false,
+      "source": "bundled",
+      "featured": true
+    },
     {
       "version": "1.2.20",
       "tag": "v1.2.20",

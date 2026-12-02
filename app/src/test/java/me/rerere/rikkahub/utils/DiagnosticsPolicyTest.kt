@@ -8,7 +8,7 @@ class DiagnosticsPolicyTest {
     @Test
     fun `manual diagnostics need explicit confirmation and privacy consent`() {
         assertFalse("no tap", canUploadManually(false, true))
-        assertFalse("no privacy choice", canUploadManually(true, false))
+        assertFalse("statistics off", canUploadManually(true, false))
         assertTrue(canUploadManually(true, true))
     }
 

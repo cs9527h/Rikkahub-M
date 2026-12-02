@@ -14,15 +14,9 @@ interface TelemetryStore {
      * 用户是否允许统计。
      *
      * 新安装默认打开：只上报随机安装标识、版本号与活跃日期这类匿名计数，不含任何内容；
-     * 关于页里有开关和完整说明，关掉后立刻停止。用户显式关过的状态必须原样保留。
+     * 开发者选项里有开关和完整说明，关掉后立刻停止。用户显式关过的状态必须原样保留。
      */
     var enabled: Boolean
-
-    /**
-     * 用户是否已经就匿名统计做过明确选择。
-     * 未选择前即使 [enabled] 默认 true 也不得自动上报，避免首次启动在弹窗出现前先发请求。
-     */
-    var consentDecided: Boolean
 
     /** 随机 UUIDv4，安装时生成。删除数据后清空，下次上报重新生成。 */
     var installId: String?
@@ -47,7 +41,6 @@ interface TelemetryStore {
 
 class InMemoryTelemetryStore(
     override var enabled: Boolean = false,
-    override var consentDecided: Boolean = true,
     override var installId: String? = null,
     override var deleteToken: String? = null,
     override var lastReportedDay: String? = null,
@@ -63,13 +56,9 @@ class SharedPreferencesTelemetryStore(context: Context) : TelemetryStore {
         context.applicationContext.getSharedPreferences("telemetry", Context.MODE_PRIVATE)
 
     override var enabled: Boolean
-        // 键不存在 = 从未表态（新安装）→ 默认 true，但 initialize 还要等 consentDecided。
+        // 键不存在 = 新安装 → 默认开启；用户关掉后写入 false 并一直保留。
         get() = prefs.getBoolean(KEY_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_ENABLED, value).apply()
-
-    override var consentDecided: Boolean
-        get() = prefs.getBoolean(KEY_CONSENT_DECIDED, false)
-        set(value) = prefs.edit().putBoolean(KEY_CONSENT_DECIDED, value).apply()
 
     override var installId: String?
         get() = prefs.getString(KEY_INSTALL_ID, null)
@@ -105,7 +94,6 @@ class SharedPreferencesTelemetryStore(context: Context) : TelemetryStore {
 
     private companion object {
         const val KEY_ENABLED = "enabled"
-        const val KEY_CONSENT_DECIDED = "consent_decided"
         const val KEY_INSTALL_ID = "install_id"
         const val KEY_DELETE_TOKEN = "delete_token"
         const val KEY_LAST_DAY = "last_reported_day"

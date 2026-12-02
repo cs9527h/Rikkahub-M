@@ -1814,7 +1814,7 @@
   <string name="setting_telemetry_title">Anonymous usage statistics</string>
   <string name="setting_developer_options">Developer options</string>
   <string name="setting_telemetry_console">Statistics</string>
-  <string name="setting_telemetry_desc">Sends a random install ID, app version, Android version and the active day. Never chats, memories, files, API keys, hardware IDs or location, and the IP is not stored. You choose at first launch; change it anytime here or in Developer options.</string>
+  <string name="setting_telemetry_desc">On by default. Sends only a random install ID, app version, Android version and the active day. Never chats, memories, files, API keys, hardware IDs or location, and the IP is not stored. Turn it off anytime in Developer options.</string>
   <string name="update_channel_app_updates">App updates</string>
   <string name="update_channel_app_updates_desc">One notification when a new version is found; tap to open the About page</string>
   <string name="update_channel_download">App update downloads</string>
@@ -1828,10 +1828,6 @@
   <string name="update_notification_ready_text">Verified package; tap to open the system installer</string>
   <string name="update_notification_paused_title">Update download paused</string>
   <string name="update_notification_paused_text">Resume anytime; downloaded parts are kept</string>
-  <string name="telemetry_consent_title">Anonymous statistics</string>
-  <string name="telemetry_consent_message">Rikkahub-M can send a random install ID, app version, Android version and active day to estimate installs and crashes. It never sends chats, memories, files, API keys, hardware IDs or location, and the IP is not stored. You can change this anytime in About.</string>
-  <string name="telemetry_consent_allow">Allow</string>
-  <string name="telemetry_consent_deny">Don\'t allow</string>
   <string name="setting_telemetry_delete_title">Delete uploaded statistics</string>
   <string name="setting_telemetry_delete_summary">Deletes this install\'s random ID and server records. Chats, memories and local data are not affected.</string>
   <string name="setting_telemetry_delete_confirm_title">Delete statistics data?</string>

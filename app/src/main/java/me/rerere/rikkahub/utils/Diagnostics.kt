@@ -129,9 +129,9 @@ object Diagnostics {
         sdk: Int,
         explicitlyConfirmed: Boolean = false,
     ): String {
-        if (!canUploadManually(explicitlyConfirmed, Telemetry.hasConsent(context))) {
+        if (!canUploadManually(explicitlyConfirmed, Telemetry.isCollectionAllowed(context))) {
             return if (!explicitlyConfirmed) "需要明确确认后才能上传诊断日志"
-            else "请先完成匿名统计隐私选择"
+            else "请先在开发者选项打开匿名统计"
         }
         return withContext(Dispatchers.IO) {
             attach(context)
@@ -271,9 +271,9 @@ object Diagnostics {
 }
 
 
-/** 手动诊断上传必须同时具备用户明确操作和已完成的隐私选择。 */
-internal fun canUploadManually(explicitlyConfirmed: Boolean, hasConsent: Boolean): Boolean =
-    explicitlyConfirmed && hasConsent
+/** 手动诊断上传必须同时具备用户明确操作和打开的统计开关。 */
+internal fun canUploadManually(explicitlyConfirmed: Boolean, statisticsAllowed: Boolean): Boolean =
+    explicitlyConfirmed && statisticsAllowed
 
 /** 自动诊断上传的纯策略，供 JVM 测试；手动“立即上传”不走这里。 */
 internal fun shouldAutoUpload(

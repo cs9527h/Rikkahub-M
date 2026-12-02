@@ -132,7 +132,7 @@ class RikkaHubApp : Application() {
         // 否则十几个协程同时读写磁盘/数据库，会把白屏和首屏列表都拖慢。
         startDeferredMaintenance()
 
-        // 匿名统计：新安装默认打开（关于页可随时关）。始终推迟到首帧之后再拉配置/上报，
+        // 匿名统计：新安装默认打开（开发者选项里可关），不再弹首次告知。始终推迟到首帧之后再拉配置/上报，
         // 冷启动不多一次线程切换，更不阻塞首屏。
         get<AppScope>().launch(Dispatchers.IO) {
             delay(STARTUP_MAINTENANCE_DELAY_MS)

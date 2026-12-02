@@ -1815,7 +1815,6 @@
   <string name="setting_telemetry_title">Anonyme Nutzungsstatistik</string>
   <string name="setting_developer_options">Entwickleroptionen</string>
   <string name="setting_telemetry_console">Statistik</string>
-  <string name="setting_telemetry_desc">Sendet eine zufällige Installations-ID, App-Version, Android-Version und den aktiven Tag. Keine Chats, Erinnerungen, Dateien, API-Schlüssel, Hardware-IDs oder Standort, und die IP wird nicht gespeichert. Du wählst beim ersten Start; jederzeit hier änderbar.</string>
   <string name="update_channel_app_updates">App-Updates</string>
   <string name="update_channel_app_updates_desc">Eine Benachrichtigung bei einer neuen Version; tippen öffnet „Über“</string>
   <string name="update_channel_download">App-Update-Downloads</string>
@@ -1829,10 +1828,6 @@
   <string name="update_notification_ready_text">Paket geprüft; tippen öffnet den System-Installer</string>
   <string name="update_notification_paused_title">Update-Download pausiert</string>
   <string name="update_notification_paused_text">Jederzeit fortsetzbar; geladene Teile bleiben erhalten</string>
-  <string name="telemetry_consent_title">Anonyme Nutzungsstatistik</string>
-  <string name="telemetry_consent_message">Rikkahub-M kann eine zufällige Installations-ID, App-Version, Android-Version und den aktiven Tag senden, um Installationen und Abstürze zu schätzen. Chats, Erinnerungen, Dateien, API-Schlüssel, Hardware-IDs und Standort werden nie gesendet; die IP wird nicht gespeichert. Du kannst dies jederzeit unter „Info“ ändern.</string>
-  <string name="telemetry_consent_allow">Erlauben</string>
-  <string name="telemetry_consent_deny">Nicht erlauben</string>
   <string name="setting_telemetry_delete_title">Hochgeladene Statistik löschen</string>
   <string name="setting_telemetry_delete_summary">Löscht nur die zufällige ID dieser Installation und Serverdatensätze. Chats, Erinnerungen und lokale Daten bleiben unberührt.</string>
   <string name="setting_telemetry_delete_confirm_title">Statistikdaten löschen?</string>
