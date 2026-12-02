@@ -9,15 +9,15 @@
 [下載安裝](https://github.com/cs9527h/Rikkahub-M/releases) · [更新日誌](CHANGELOG_MATE.md) · [使用指南](docs/MATE_USER_GUIDE.md) · [回報問題](https://github.com/cs9527h/Rikkahub-M/issues)
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v1.2.19**（2026-12-01，commit `6a713737`）
+> **最新正式版：v1.2.20**（2026-12-02，commit `f657e4de`）
 >
-> 安裝包：[Rikkahub-M-1.2.19.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.19/Rikkahub-M-1.2.19.apk) · 17.9 MB · universal（arm64-v8a + x86_64）
+> 安裝包：[Rikkahub-M-1.2.20.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v1.2.20/Rikkahub-M-1.2.20.apk) · 17.9 MB · universal（arm64-v8a + x86_64）
 >
-> SHA-256：`c991c75c88fb03332e0943e72708daba6e723f85f86ab5d2c1cf1aff4cb93d50`
+> SHA-256：`2bb600907b8ce81c2d48928f4fc024598048e1cb7495ef4496ef3f419d33248c`
 >
-> 本版摘要：统计页版本号按数值排序，页面不再堆成流水账。
+> 本版摘要：占位符日期改为按消息时间渲染，历史前缀不再跨天变化。
 >
-> 完整說明見 [v1.2.19 更新日誌](docs/releases/1.2.19.md)。
+> 完整說明見 [v1.2.20 更新日誌](docs/releases/1.2.20.md)。
 <!-- RELEASE-BLOCK:END -->
 
 ## 快速開始
