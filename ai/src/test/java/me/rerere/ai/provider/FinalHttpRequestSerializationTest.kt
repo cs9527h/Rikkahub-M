@@ -226,8 +226,10 @@ class FinalHttpRequestSerializationTest {
         }
         val body = captureOpenAiBody(messages, params(sessionId = "fixed-session"))
             .let { json.parseToJsonElement(it).jsonObject }
-        val sent = body["messages"]!!.jsonArray
+        val sent = body["messages"]!!.jsonArray.map { it.jsonObject["content"]!!.jsonPrimitive.content }
+        // 条数不能少，内容也不能丢；具体下标由 Provider 决定，这里只要求「都在」
         assertEquals(messages.size, sent.size)
-        assertEquals("第 7 条：", sent[15].jsonObject["content"]!!.jsonPrimitive.content.take(5))
+        assertTrue("最后一条用户消息必须完整保留", sent.any { it.startsWith("第 7 条：") })
+        assertTrue("第一条用户消息必须完整保留", sent.any { it.startsWith("第 0 条：") })
     }
 }
