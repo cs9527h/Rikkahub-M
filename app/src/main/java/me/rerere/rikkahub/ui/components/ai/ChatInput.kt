@@ -286,6 +286,10 @@ fun ChatInput(
                             MediaFileInputRow(state = state)
                         }
 
+                        if (state.quotedText != null) {
+                            QuotedInputRow(state = state)
+                        }
+
                         TextInputRow(
                             state = state,
                             assistant = assistant,
@@ -937,6 +941,42 @@ private fun FullScreenEditor(
                         ),
                     )
                 }
+            }
+        }
+    }
+}
+
+/** 引用回复的预览条：显示被引用的那段话，可一键取消。 */
+@Composable
+private fun QuotedInputRow(state: ChatInputState) {
+    val quoted = state.quotedText ?: return
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
+        shape = RoundedCornerShape(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.chat_input_quote_preview),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+                Text(
+                    text = quoted,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    maxLines = 2,
+                )
+            }
+            IconButton(onClick = { state.clearQuote() }) {
+                Icon(
+                    imageVector = HugeIcons.Cancel01,
+                    contentDescription = stringResource(R.string.chat_input_quote_remove),
+                )
             }
         }
     }

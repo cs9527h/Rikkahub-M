@@ -8,6 +8,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -121,6 +123,7 @@ fun ChatMessage(
     onFork: () -> Unit,
     onRegenerate: () -> Unit,
     onEdit: () -> Unit,
+    onQuote: (String) -> Unit = {},
     onShare: () -> Unit,
     onDelete: () -> Unit,
     onUpdate: (MessageNode) -> Unit,
@@ -212,6 +215,7 @@ fun ChatMessage(
                 onToolApproval = onToolApproval,
                 onToolAnswer = onToolAnswer,
                 onUserMessageClick = if (message.role == MessageRole.USER) onEdit else null,
+                onQuote = onQuote,
             )
 
             message.translation?.let { translation ->
@@ -265,6 +269,7 @@ fun ChatMessage(
         ChatMessageActionsSheet(
             message = message,
             onEdit = onEdit,
+            onQuote = { onQuote(message.toText()) },
             onDelete = { showDeleteConfirm = true },
             onShare = onShare,
             onFork = onFork,
@@ -358,6 +363,7 @@ private fun MessagePartsBlock(
     onToolApproval: ((toolCallId: String, approved: Boolean, reason: String) -> Unit)? = null,
     onToolAnswer: ((toolCallId: String, answer: String) -> Unit)? = null,
     onUserMessageClick: (() -> Unit)? = null,
+    onQuote: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     // 消息输出HapticFeedback
@@ -489,6 +495,7 @@ private fun MessagePartsBlock(
                                     role = role,
                                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = settings.displaySetting.bubbleOpacity),
                                     onClick = { onUserMessageClick?.invoke() },
+                                    onLongPress = { onQuote(userVisibleText) },
                                     // 用户气泡不占满整行，和助手的回复错开
                                     modifier = Modifier
                                         .padding(start = 24.dp)
@@ -517,6 +524,7 @@ private fun MessagePartsBlock(
                                                 ChatMessageBubble(
                                                     role = role,
                                                     color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = settings.displaySetting.bubbleOpacity),
+                                                    onLongPress = { onQuote(paragraph) },
                                                     modifier = if (streamingText) Modifier else Modifier.animateContentSize(),
                                                 ) {
                                                     MarkdownBlock(
@@ -643,6 +651,7 @@ private fun ChatMessageBubble(
     color: Color,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    onLongPress: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -661,6 +670,16 @@ private fun ChatMessageBubble(
             .then(
                 if (onClick != null) {
                     Modifier.clickable(interactionSource = interactionSource, indication = ripple(), onClick = onClick)
+                } else {
+                    Modifier
+                },
+            )
+            // 长按一段助手回复直接引用这一段，不用先打开菜单再整条引用
+            .then(
+                if (onLongPress != null) {
+                    Modifier.pointerInput(onLongPress) {
+                        detectTapGestures(onLongPress = { onLongPress() })
+                    }
                 } else {
                     Modifier
                 },

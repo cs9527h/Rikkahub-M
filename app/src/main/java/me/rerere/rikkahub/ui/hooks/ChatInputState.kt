@@ -14,6 +14,10 @@ class ChatInputState {
     var messageContent by mutableStateOf(listOf<UIMessagePart>())
     var editingMessage by mutableStateOf<Uuid?>(null)
 
+    /** 引用回复：发送时作为 Markdown 引用块放在正文前面；编辑历史消息时不生效 */
+    var quotedText by mutableStateOf<String?>(null)
+        private set
+
     /** 编辑中的消息允许改思考内容时不为 null，见 [setContents] */
     var editingReasoning by mutableStateOf<TextFieldState?>(null)
         private set
@@ -23,6 +27,11 @@ class ChatInputState {
     /** 进编辑态之前输入框里的草稿，取消编辑时放回去，不让「改一下某条消息」顺手吃掉没发的话 */
     private var draftBeforeEditing: String? = null
 
+    private companion object {
+        /** 引用太长会把整条消息撑满，截断到一段可读的长度 */
+        const val QUOTE_MAX_CHARS = 1_000
+    }
+
     fun clearInput() {
         textContent.setTextAndPlaceCursorAtEnd("")
         messageContent = emptyList()
@@ -31,6 +40,7 @@ class ChatInputState {
         editingParts = null
         editingAttachmentUrls = emptySet()
         draftBeforeEditing = null
+        quotedText = null
     }
 
     /** 进入编辑某条历史消息：先记住输入框里的草稿，再换成这条消息的内容 */
@@ -39,6 +49,8 @@ class ChatInputState {
             draftBeforeEditing = textContent.text.toString().takeIf { it.isNotBlank() }
         }
         editingMessage = messageId
+        // 引用属于「正在写的新消息」，进编辑后先收起，避免引用块混进历史消息
+        quotedText = null
         setContents(contents)
     }
 
@@ -51,6 +63,32 @@ class ChatInputState {
     }
 
     fun isEditing() = editingMessage != null
+
+    /**
+     * 引用一段消息：发送时变成 Markdown 引用块放在正文前面。
+     *
+     * 编辑历史消息时不接受引用——那条消息的内容已经写进输入框，再叠一段引用会让编辑结果不可预期。
+     */
+    fun quote(text: String) {
+        if (isEditing()) return
+        val normalized = text.trim()
+        if (normalized.isEmpty()) return
+        quotedText = normalized
+    }
+
+    fun clearQuote() {
+        quotedText = null
+    }
+
+    private fun quotedMarkdown(): String? {
+        val text = quotedText ?: return null
+        val body = if (text.length > QUOTE_MAX_CHARS) {
+            text.take(QUOTE_MAX_CHARS).trimEnd() + "…"
+        } else {
+            text
+        }
+        return body.lines().joinToString("\n") { line -> "> $line" }
+    }
 
     fun setMessageText(text: String) {
         textContent.setTextAndPlaceCursorAtEnd(text)
@@ -129,10 +167,14 @@ class ChatInputState {
             }
             return if (text.isBlank()) messageContent else listOf(UIMessagePart.Text(text)) + messageContent
         }
-        return if (text.isBlank()) messageContent else listOf(UIMessagePart.Text(text)) + messageContent
+        // 引用块属于这条新消息的一部分，发送后随 clearInput 一起清掉
+        val composed = listOfNotNull(quotedMarkdown(), text.takeIf { it.isNotBlank() })
+            .joinToString("\n\n")
+        return if (composed.isBlank()) messageContent else listOf(UIMessagePart.Text(composed)) + messageContent
     }
 
     fun isEmpty(): Boolean {
+        // 只有引用没有正文时不算可发送；引用会随下一条真正发出的消息一起走
         return textContent.text.isBlank() && messageContent.isEmpty()
     }
 

@@ -705,6 +705,19 @@ private fun AdvancedSheet(
                     onChange = { vm.updateLocalBackupItems(it) },
                 ) { item -> if (item == WebDavConfig.BackupItem.DATABASE) "聊天与数据库" else "附件与文件" }
             }
+            CardGroup(title = { Text("凭据") }) {
+                // 默认保持 0.9.16 以来的行为：带凭据，换机不用重配
+                switchItem(
+                    checked = !config.excludeCredentialsFromBackup,
+                    onCheckedChange = { include ->
+                        update { it.copy(excludeCredentialsFromBackup = !include) }
+                    },
+                    headlineContent = { Text("备份包含 API 凭据") },
+                    supportingContent = {
+                        Text("关闭后备份文件不含 API Key、OAuth 和密码，换机恢复时需要重新填写；聊天记录与附件不受影响。")
+                    },
+                )
+            }
             CardGroup(title = { Text("自动备份") }) {
                 formItem(
                     headlineContent = { Text(stringResource(R.string.backup_page_auto_settings_interval)) },

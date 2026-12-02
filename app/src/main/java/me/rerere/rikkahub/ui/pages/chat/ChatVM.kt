@@ -339,6 +339,15 @@ class ChatVM(
         chatService.regenerateAtMessage(_conversationId, message.id)
     }
 
+    /** 引用一条消息或其中一段；发送时作为 Markdown 引用块拼在这条新消息前面。 */
+    fun quote(text: String) {
+        inputState.quote(text)
+    }
+
+    fun clearQuote() {
+        inputState.clearQuote()
+    }
+
     fun handleToolApproval(
         toolCallId: String,
         approved: Boolean,

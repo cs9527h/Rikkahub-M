@@ -37,6 +37,15 @@ private const val TAG = "BackupVM"
 internal suspend fun awaitLocalBackupItems(settingsStore: SettingsStore): List<WebDavConfig.BackupItem> =
     settingsStore.awaitLoaded().backupReminderConfig.localBackupItems
 
+/**
+ * 是否把 API Key / OAuth 写进备份。
+ *
+ * 默认 true（0.9.16 起的行为），用户可在备份高级设置里关掉；
+ * 关掉后设置文件里只剩非凭据字段，换机恢复需要重新填 Key。
+ */
+internal fun backupIncludesCredentials(settings: Settings): Boolean =
+    !settings.backupReminderConfig.excludeCredentialsFromBackup
+
 class BackupVM(
     private val settingsStore: SettingsStore,
     private val webDavSync: WebDavSync,
@@ -130,10 +139,18 @@ class BackupVM(
         webDavSync.testConnection(settings.value.webDavConfig)
     }
 
+    /**
+     * 是否把 API Key / OAuth 写进备份。
+     *
+     * 默认带凭据（0.9.16 起的行为），用户可在备份高级设置里关掉；
+     * 关掉后设置文件里只剩非凭据字段，换机恢复需要重新填 Key。
+     */
+    private fun includeCredentials(): Boolean = backupIncludesCredentials(settings.value)
+
     // 与上游一致：备份不加密、不需要口令或密钥
     suspend fun backup() {
-        // 与「本机导出」一致：备份带上 API Key / OAuth，换机后不用重配
-        webDavSync.backup(settings.value.webDavConfig, includeCredentials = true)
+        // 与「本机导出」一致：默认带上 API Key / OAuth，换机后不用重配
+        webDavSync.backup(settings.value.webDavConfig, includeCredentials = includeCredentials())
         recordBackupTime()
     }
 
@@ -153,11 +170,11 @@ class BackupVM(
         webDavSync.deleteBackupFile(settings.value.webDavConfig, item)
     }
 
-    /** 导出本机备份：明文 zip（设置 + 聊天记录 + 附件 + 凭据），不加密、不需要口令。 */
+    /** 导出本机备份：明文 zip（设置 + 聊天记录 + 附件），默认带凭据，可在高级设置里排除。 */
     suspend fun exportToFile(): File = withContext(Dispatchers.IO) {
         webDavSync.prepareBackupFile(
             settings.value.webDavConfig.copy(items = localBackupItems.value),
-            includeCredentials = true,
+            includeCredentials = includeCredentials(),
         )
     }
 
@@ -297,7 +314,7 @@ class BackupVM(
     }
 
     suspend fun backupToS3() {
-        s3Sync.backupToS3(settings.value.s3Config, includeCredentials = true)
+        s3Sync.backupToS3(settings.value.s3Config, includeCredentials = includeCredentials())
         recordBackupTime()
     }
 
