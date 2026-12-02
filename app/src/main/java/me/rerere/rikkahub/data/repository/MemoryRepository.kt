@@ -183,8 +183,8 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
                 } else {
                     strong += candidate
                 }
-                if (strong.size > maxResults) retainBest(strong, maxResults, ::compareCandidates)
-                if (weak.size > WEAK_KEEP) retainBest(weak, WEAK_KEEP, ::compareCandidates)
+                if (strong.size > maxResults) retainBest(strong, maxResults, Comparator { a, b -> compareCandidates(a, b) })
+                if (weak.size > WEAK_KEEP) retainBest(weak, WEAK_KEEP, Comparator { a, b -> compareCandidates(a, b) })
                 peakCandidates = maxOf(peakCandidates, strong.size + weak.size + fallback.size)
             }
             if (page.size < RECALL_PAGE_SIZE) break
@@ -193,7 +193,7 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
 
         // 一条都没命中时，用弱命中兜底（最多两条），而不是让模型完全看不到相关笔记
         if (strong.isEmpty() && weak.isNotEmpty()) {
-            weak.sortedWith(::compareCandidates).take(minOf(WEAK_KEEP, maxResults)).forEach { candidate ->
+            weak.sortedWith(Comparator { a, b -> compareCandidates(a, b) }).take(minOf(WEAK_KEEP, maxResults)).forEach { candidate ->
                 strong += candidate.copy(stage = 5)
                 countReason("弱命中兜底")
                 record(
@@ -210,7 +210,7 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
         // 宽泛问题（“你记得我以前问过什么吗”）命中太少时，用重要且较新的记忆兜底
         if (recallQuery.broad && strong.size < 4) {
             fallback.asSequence()
-                .sortedWith(::compareFallback)
+                .sortedWith(Comparator { a, b -> compareFallback(a, b) })
                 .take(4 - strong.size)
                 .forEach { file ->
                     if (strong.none { it.file.path == file.path }) {
@@ -238,7 +238,7 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
         // 标题去重与引擎 rank() 一致：同一标题只保留排在最前的一份。
         val seenTitles = HashSet<String>()
         val picked = mutableListOf<RecallCandidate>()
-        for (candidate in strong.sortedWith(::compareCandidates)) {
+        for (candidate in strong.sortedWith(Comparator { a, b -> compareCandidates(a, b) })) {
             val title = candidate.file.title.lowercase(Locale.ROOT)
             if (!seenTitles.add(title)) {
                 countReason("标题重复")

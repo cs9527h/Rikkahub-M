@@ -31,7 +31,6 @@ import kotlin.math.roundToInt
  * 逐题明细、四组对照与 holdout 结果写到 build/reports/memory-recall/，由 CI 作为产物保留。
  */
 class MemoryRecallEvalTest {
-class MemoryRecallEvalTest {
 
     private data class Probe(val kind: String, val query: String, val expected: String?)
 
