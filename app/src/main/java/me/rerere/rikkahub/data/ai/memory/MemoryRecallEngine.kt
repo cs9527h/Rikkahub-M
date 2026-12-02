@@ -44,6 +44,8 @@ internal data class RecallResult(
 
 internal object MemoryRecallEngine {
     private const val MIN_SCORE = 8
+    /** 短问法可用的最低分：正文两处命中 = 6 分 */
+    private const val SPARSE_MIN_SCORE = 6
 
     private val phraseSplit = Regex("""[，。！？；,!?;\n]+""")
     private val broadHints = listOf(
@@ -169,13 +171,17 @@ internal object MemoryRecallEngine {
             return null
         }
 
-        // 相关性门槛：与旧实现相比，要求「短语/别名」或「标题命中且至少两个信号」或「正文三次」或「语义近似」
+        // 相关性门槛：与旧实现相比，要求「短语/别名」或「标题命中且至少两个信号」或「正文多次」或「语义近似」。
+        // 短问法（切出来的关键词本来就少）放宽一档：3 个正文命中在 4 个关键词的查询里几乎不可能出现，
+        // 门槛不变会把「界面是用什么搭的」这类问题整条丢掉。
+        val sparse = query.terms.size <= 6
+        val bodyThreshold = if (sparse) 2 else 3
         val relevant = query.phrases.any { it in heading || it in body } ||
             file.aliases.any { it.trim().length >= 2 && it.lowercase(Locale.ROOT) in query.raw.lowercase(Locale.ROOT) } ||
             headingHits >= 1 && headingHits + bodyHits >= 2 ||
-            bodyHits >= 3 ||
+            bodyHits >= bodyThreshold ||
             fuzzy >= 0.35
-        if (!relevant || score < MIN_SCORE) return null
+        if (!relevant || score < if (sparse) SPARSE_MIN_SCORE else MIN_SCORE) return null
 
         score += file.importance * 3
         if (file.importance > 0) reasons += "重要程度 ${file.importance}"
