@@ -8,6 +8,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -22,6 +25,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.rerere.ai.provider.Model
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
@@ -29,6 +33,8 @@ import me.rerere.ai.ui.isEmptyInputMessage
 import me.rerere.rikkahub.BuildConfig
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.Settings
+import me.rerere.rikkahub.data.chat.ChatDraftStore
+import me.rerere.rikkahub.data.chat.SharedPreferencesChatDraftStore
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.files.AvatarStorage
 import me.rerere.rikkahub.data.model.Assistant
@@ -53,6 +59,7 @@ import kotlin.uuid.Uuid
 
 private const val TAG = "ChatVM"
 
+@OptIn(FlowPreview::class)
 class ChatVM(
     id: String,
     private val context: Application,
@@ -72,6 +79,9 @@ class ChatVM(
     // 聊天输入状态 - 保存在 ViewModel 中避免 TransactionTooLargeException
     val inputState = ChatInputState()
     private val draftReferenceOwner = Uuid.random()
+
+    // 输入草稿：进程被杀或切换会话后回来，打了一半的文字还在
+    private val draftStore: ChatDraftStore = SharedPreferencesChatDraftStore(context)
 
     val voiceSession = VoiceSessionController(viewModelScope, context::getString) {
         chatService.enqueueVoiceMessage(_conversationId, it)
@@ -103,6 +113,21 @@ class ChatVM(
                 chatService.updateDraftAttachmentReferences(draftReferenceOwner, parts)
             }
         }
+        // 恢复上次没发出去的草稿；正在编辑某条消息时不覆盖编辑内容
+        if (!inputState.isEditing()) {
+            draftStore.read(_conversationId.toString())?.let { inputState.setMessageText(it) }
+        }
+        // 边打字边存：防抖 400ms，避免每个字符都写一次偏好文件
+        viewModelScope.launch {
+            snapshotFlow { inputState.textContent.text.toString() }
+                .debounce(400)
+                .collect { text ->
+                    if (!inputState.isEditing()) {
+                        withContext(Dispatchers.IO) { draftStore.write(_conversationId.toString(), text) }
+                    }
+                }
+        }
+
         // 添加对话引用
         chatService.addConversationReference(_conversationId)
 
@@ -116,6 +141,10 @@ class ChatVM(
     }
 
     override fun onCleared() {
+        // 退出前再存一次：防抖窗口内最后几个字符不能丢
+        if (!inputState.isEditing()) {
+            draftStore.write(_conversationId.toString(), inputState.textContent.text.toString())
+        }
         chatService.clearDraftAttachmentReferences(draftReferenceOwner)
         voiceSession.stop()
         super.onCleared()

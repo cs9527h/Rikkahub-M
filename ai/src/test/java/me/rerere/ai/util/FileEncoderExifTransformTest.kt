@@ -27,9 +27,9 @@ class FileEncoderExifTransformTest {
     }
 
     @Test
-    fun `image budget should be four megapixels with ten thousand long edge`() {
+    fun `image budget should be four megapixels with eight thousand long edge`() {
         assertEquals(4_000_000L, MAX_IMAGE_PIXELS)
-        assertEquals(10_000, MAX_IMAGE_DIMENSION)
+        assertEquals(8_000, MAX_IMAGE_DIMENSION)
         // 12MP 相机原图必须真的被压到这个预算内，而不是只有常量改小了
         val encoded = encodedSize(4000, 3000)
         assertWithinBudget(encoded)
@@ -67,7 +67,7 @@ class FileEncoderExifTransformTest {
             800 to 600,
             1080 to 2400,
             1272 to 2800, // 长截图：3.56MP，宽高都不动
-            9000 to 100, // 超宽全景：长边 9000 < 10000
+            7000 to 100, // 超宽全景：长边 7000 < 8000
             1 to 1
         )
 
@@ -81,26 +81,26 @@ class FileEncoderExifTransformTest {
 
     @Test
     fun `very long screenshots should be capped by long edge without cropping`() {
-        // 1200x30000 的整页截图：像素预算和长边限制同时触发，等比缩到长边 10000
+        // 1200x30000 的整页截图：像素预算和长边限制同时触发，等比缩到长边 8000（OpenAI 单边上限 8192）
         val tall = targetOf(1200, 30000)
-        assertEquals(ImageSize(400, 10000), tall)
-        assertEquals(10_000, maxOf(tall.width, tall.height))
+        assertEquals(ImageSize(320, 8000), tall)
+        assertEquals(8_000, maxOf(tall.width, tall.height))
         assertAspectKept(1200, 30000, tall)
         assertEquals(tall, encodedSize(1200, 30000))
 
         // 细长图：宽度只按比例缩小，不会被裁成 1 像素，内容完整保留
         val veryThin = targetOf(100, 20000)
-        assertEquals(ImageSize(50, 10000), veryThin)
-        assertEquals(10000, veryThin.height)
+        assertEquals(ImageSize(40, 8000), veryThin)
+        assertEquals(8000, veryThin.height)
         assertTrue("宽度不该被裁切", veryThin.width > 1)
         assertAspectKept(100, 20000, veryThin)
         assertEquals(veryThin, encodedSize(100, 20000))
 
         // 反向的超宽长图同样只缩长边，另一条边仍按比例保留
         val veryWide = targetOf(20000, 100)
-        assertEquals(ImageSize(10000, 50), veryWide)
-        assertEquals(10_000, veryWide.width)
-        assertEquals(50, veryWide.height)
+        assertEquals(ImageSize(8000, 40), veryWide)
+        assertEquals(8_000, veryWide.width)
+        assertEquals(40, veryWide.height)
         assertAspectKept(20000, 100, veryWide)
         assertEquals(veryWide, encodedSize(20000, 100))
 
