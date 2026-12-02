@@ -16,6 +16,7 @@ import kotlinx.coroutines.withContext
 import me.rerere.ai.ui.finishReasoning
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.isAwaitingToolApproval
+import me.rerere.rikkahub.data.repository.HISTORY_PAGE_SIZE
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.uuid.Uuid
@@ -158,7 +159,7 @@ class ConversationSession(
      * 有页面引用时不裁剪：用户可能正停在历史中，强行换数组会导致滚动跳动。
      */
     @Synchronized
-    fun trimHistoryToRecent(keep: Int = 120): Boolean {
+    fun trimHistoryToRecent(keep: Int = HISTORY_PAGE_SIZE): Boolean {
         if (!isInitialized || !_state.value.historyComplete || isGenerating || refCount.get() > 0) return false
         if (inbox.state.value.items.isNotEmpty()) return false
         val current = _state.value

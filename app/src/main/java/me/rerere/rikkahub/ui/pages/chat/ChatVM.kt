@@ -82,6 +82,7 @@ class ChatVM(
 
     // 输入草稿：进程被杀或切换会话后回来，打了一半的文字还在
     private val draftStore: ChatDraftStore = SharedPreferencesChatDraftStore(context)
+    private val draft = ChatDraftSession(_conversationId.toString(), draftStore)
 
     val voiceSession = VoiceSessionController(viewModelScope, context::getString) {
         chatService.enqueueVoiceMessage(_conversationId, it)
@@ -114,17 +115,16 @@ class ChatVM(
             }
         }
         // 恢复上次没发出去的草稿；正在编辑某条消息时不覆盖编辑内容
-        if (!inputState.isEditing()) {
-            draftStore.read(_conversationId.toString())?.let { inputState.setMessageText(it) }
-        }
+        draft.restoreInto(
+            currentText = inputState.textContent.text.toString(),
+            editing = inputState.isEditing(),
+        )?.let { inputState.setMessageText(it) }
         // 边打字边存：防抖 400ms，避免每个字符都写一次偏好文件
         viewModelScope.launch {
             snapshotFlow { inputState.textContent.text.toString() }
                 .debounce(400)
                 .collect { text ->
-                    if (!inputState.isEditing()) {
-                        withContext(Dispatchers.IO) { draftStore.write(_conversationId.toString(), text) }
-                    }
+                    withContext(Dispatchers.IO) { draft.persist(text, inputState.isEditing()) }
                 }
         }
 
@@ -142,9 +142,7 @@ class ChatVM(
 
     override fun onCleared() {
         // 退出前再存一次：防抖窗口内最后几个字符不能丢
-        if (!inputState.isEditing()) {
-            draftStore.write(_conversationId.toString(), inputState.textContent.text.toString())
-        }
+        draft.persist(inputState.textContent.text.toString(), inputState.isEditing())
         chatService.clearDraftAttachmentReferences(draftReferenceOwner)
         voiceSession.stop()
         super.onCleared()
@@ -370,6 +368,8 @@ class ChatVM(
     fun deleteConversation(conversation: Conversation): Job =
         viewModelScope.launch {
             chatService.deleteConversation(conversation.id)
+            // 会话没了，草稿再留着只会在下次新建会话时冒出来（可能是列表里别的会话，按它的 id 清）
+            draftStore.clear(conversation.id.toString())
         }
 
     fun updatePinnedStatus(conversation: Conversation) {

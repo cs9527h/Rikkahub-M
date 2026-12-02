@@ -947,4 +947,78 @@ class ConversationSessionTest {
         assertTrue(session.state.value.historyComplete)
         assertEquals(3, session.state.value.messageNodes.size)
     }
+
+    @Test
+    fun `trim waits until the last page reference is released`() = runTest {
+        val id = Uuid.random()
+        val full = Conversation.ofId(id).updateCurrentMessages(
+            listOf(UIMessage.user("one"), UIMessage.user("two"), UIMessage.user("three"))
+        )
+        val store = FakeConversationStore(full)
+        val session = ConversationSession(id, full, backgroundScope, store, {})
+        session.initialize(load = { full })
+        session.acquire()
+
+        // 页面上还开着：强行换数组会让滚动跳走，所以生成结束后也不能裁
+        assertFalse(session.trimHistoryToRecent(keep = 2))
+        assertEquals(3, session.state.value.messageNodes.size)
+        assertTrue(session.state.value.historyComplete)
+
+        // 关掉页面补一次裁剪，数据库仍是全量
+        session.release()
+        assertEquals(2, session.state.value.messageNodes.size)
+        assertEquals(1, session.state.value.historyStart)
+        assertEquals(3, store.persisted!!.messageNodes.size)
+    }
+
+    @Test
+    fun `trim is skipped while messages are queued`() = runTest {
+        val id = Uuid.random()
+        val full = Conversation.ofId(id).updateCurrentMessages(
+            listOf(UIMessage.user("one"), UIMessage.user("two"), UIMessage.user("three"))
+        )
+        val session = ConversationSession(id, full, backgroundScope, FakeConversationStore(full), {})
+        session.initialize(load = { full })
+        session.inbox.enqueue(listOf(UIMessagePart.Text("next")))
+
+        // 队列里还有下一轮，裁掉头部之后紧接着又要 ensureFullHistory，白白抖动
+        assertFalse(session.trimHistoryToRecent(keep = 2))
+        assertEquals(3, session.state.value.messageNodes.size)
+    }
+
+    @Test
+    fun `trim is skipped until an unpersisted edit is flushed`() = runTest {
+        val id = Uuid.random()
+        val full = Conversation.ofId(id).updateCurrentMessages(
+            listOf(UIMessage.user("one"), UIMessage.user("two"), UIMessage.user("three"))
+        )
+        val store = FakeConversationStore(full)
+        val session = ConversationSession(id, full, backgroundScope, store, {})
+        session.initialize(load = { full })
+        session.update { it.copy(title = "还没落库") }
+
+        // 内存与上次落库不一致时先不裁，避免 flush 时把窗口当成全量写回
+        assertFalse(session.trimHistoryToRecent(keep = 2))
+        assertEquals(3, session.state.value.messageNodes.size)
+
+        session.flush()
+        assertTrue(session.trimHistoryToRecent(keep = 2))
+        assertEquals(3, store.persisted!!.messageNodes.size)
+    }
+
+    @Test
+    fun `trim keeps the same size as a history page`() = runTest {
+        val id = Uuid.random()
+        val nodes = (1..(HISTORY_PAGE_SIZE + 5)).map { UIMessage.user("m$it") }
+        val full = Conversation.ofId(id).updateCurrentMessages(nodes)
+        val store = FakeConversationStore(full)
+        val session = ConversationSession(id, full, backgroundScope, store, {})
+        session.initialize(load = { full })
+
+        // 裁完的窗口必须正好是一页，否则「加载更早」的 beforeIndex 会落在页边界之外
+        assertTrue(session.trimHistoryToRecent())
+        assertEquals(HISTORY_PAGE_SIZE, session.state.value.messageNodes.size)
+        assertEquals(5, session.state.value.historyStart)
+        assertEquals(HISTORY_PAGE_SIZE + 5, session.state.value.historyTotal)
+    }
 }
