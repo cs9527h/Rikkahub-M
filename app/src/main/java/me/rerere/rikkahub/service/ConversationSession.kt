@@ -65,7 +65,11 @@ class ConversationSession(
     var isInitialized = false
         private set
 
-    // 上次落库、加载或新建时的状态，内存还是这个实例就说明没有要落库的修改；只在 writeMutex 内修改
+    // 上次落库、加载或新建时的状态，内存还是这个实例就说明没有要落库的修改；只在 writeMutex 内修改。
+    //
+    // 它也可能是**窗口态**：裁剪成最近一页之后，数据库才是全量历史的权威，这里只留一份同样大小的
+    // 窗口做「有没有改动」的比较，不再抓着已经裁掉的那 9,880 个节点。窗口基线永远不会被当成完整
+    // 快照拿去落库或做差异计算——`flush()` 会拒绝，`ChatService.write` 也会再查一次。
     private var lastWritten: Conversation = initial
 
     @Volatile
@@ -173,20 +177,33 @@ class ConversationSession(
             historyComplete = false,
         )
         _state.value = trimmed
+        // 基线跟着换成同一份窗口：否则被裁掉的 9,880 个节点会一直挂在会话上，等于没释放内存。
+        // 它是窗口基线，flush 不会拿它落库；重新载入全量后由 ensureFullHistory / replaceHistoryWindow 恢复。
+        lastWritten = trimmed
         _attachmentRevision.value++
         return true
     }
 
-    /** 仅用于把数据库里更早的一页拼到窗口前面；不改变“数据库里有什么”，所以不碰 [lastWritten]。 */
+    /** 仅用于把数据库里更早的一页拼到窗口前面；不改变“数据库里有什么”。 */
     fun replaceHistoryWindow(transform: (Conversation) -> Conversation): Conversation =
         synchronized(this) {
             check(isInitialized) { "Conversation $id is not loaded yet" }
             val updated = transform(_state.value)
             require(updated.id == id)
             _state.value = updated
+            // 拼到最早一页时窗口又变成全量：此时内存和数据库一致，写入基线必须跟着变成全量，
+            // 否则下一次 flush 会拿窗口当差异基准，把没加载到的节点连同附件一起当成「已删除」。
+            if (updated.historyComplete) lastWritten = updated
             _attachmentRevision.value++
             updated
         }
+
+    /**
+     * 所有权探针：会话自己（不含外部调用方）还持有多少个节点。
+     * 裁剪后应当只有一页；测试用它证明完整列表已经释放，不依赖强制 GC 或固定延时。
+     */
+    internal val retainedNodeCount: Int
+        get() = synchronized(this) { maxOf(_state.value.messageNodes.size, lastWritten.messageNodes.size) }
 
     /** 在最新状态上修改会话，只改内存；需要落库时之后调用 [flush] */
     fun update(transform: (Conversation) -> Conversation): Conversation = checkNotNull(tryUpdate(transform))

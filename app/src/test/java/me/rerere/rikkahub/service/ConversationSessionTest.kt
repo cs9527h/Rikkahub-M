@@ -947,4 +947,107 @@ class ConversationSessionTest {
         assertTrue(session.state.value.historyComplete)
         assertEquals(3, session.state.value.messageNodes.size)
     }
+
+    /** 万条会话：窗口 + 一份完整快照，是 120 节点窗口这条验收条件的放大版 */
+    private fun longConversation(id: Uuid, total: Int = 10_000): Conversation =
+        Conversation.ofId(id).updateCurrentMessages(
+            (0 until total).map { UIMessage.user("m$it") }
+        )
+
+    @Test
+    fun `trimming releases the full node list held by the session`() = runBlocking {
+        val id = Uuid.random()
+        val full = longConversation(id)
+        val store = FakeConversationStore(full)
+        val session = ConversationSession(id, full, this, store, {})
+        session.initialize(load = { full })
+
+        // 裁剪前会话确实拿着全部 10,000 个节点
+        assertEquals(10_000, session.retainedNodeCount)
+
+        assertTrue(session.trimHistoryToRecent(keep = 120))
+
+        // 窗口和写入基线都只剩一页：被裁掉的 9,880 个节点不再被会话引用
+        assertEquals(120, session.state.value.messageNodes.size)
+        assertEquals(120, session.retainedNodeCount)
+        assertEquals(9_880, session.state.value.historyStart)
+
+        // 裁剪不是写库：数据库里的全量历史一条没少
+        assertTrue(store.writes.isEmpty())
+        assertEquals(10_000, store.persisted!!.messageNodes.size)
+    }
+
+    @Test
+    fun `reloading full history after a trim restores a full write baseline`() = runBlocking {
+        val id = Uuid.random()
+        val full = longConversation(id)
+        val store = FakeConversationStore(full)
+        val session = ConversationSession(id, full, this, store, {})
+        session.initialize(load = { full })
+        assertTrue(session.trimHistoryToRecent(keep = 120))
+
+        // 用户回来编辑/重新生成：先补齐全量，再改一处并落库
+        session.ensureFullHistory { full }
+        session.update { it.copy(title = "改过标题") }
+        session.flush()
+
+        // 落库时的差异基准必须是 10,000 条全量，不能是 120 条窗口
+        assertEquals(10_000, store.writes.single().first?.messageNodes?.size)
+        assertEquals(10_000, store.persisted!!.messageNodes.size)
+        assertEquals("改过标题", store.persisted!!.title)
+    }
+
+    @Test
+    fun `paging back to the earliest page restores the write baseline`() = runBlocking {
+        val id = Uuid.random()
+        val full = longConversation(id, total = 300)
+        val store = FakeConversationStore(full)
+        val session = ConversationSession(id, full, this, store, {})
+        session.initialize(load = { full })
+        assertTrue(session.trimHistoryToRecent(keep = 120))
+
+        // 一直往前翻，窗口已经覆盖到最早一页 → 被标成完整
+        session.replaceHistoryWindow {
+            it.copy(
+                messageNodes = full.messageNodes,
+                historyStart = 0,
+                historyTotal = 300,
+                historyComplete = true,
+            )
+        }
+        session.update { it.copy(title = "翻到头了") }
+        session.flush()
+
+        // 基线跟着窗口一起变成全量，避免下一次 diff 把未加载节点当成已删除
+        assertEquals(300, store.writes.single().first?.messageNodes?.size)
+        assertEquals(300, store.persisted!!.messageNodes.size)
+    }
+
+    @Test
+    fun `a failed write keeps the full baseline and can be retried`() = runBlocking {
+        val id = Uuid.random()
+        val full = longConversation(id, total = 200)
+        val store = FakeConversationStore(full)
+        var failOnce = true
+        store.beforeWrite = {
+            if (failOnce) {
+                failOnce = false
+                error("disk full")
+            }
+        }
+        val session = ConversationSession(id, full, this, store, {})
+        session.initialize(load = { full })
+        assertTrue(session.trimHistoryToRecent(keep = 120))
+        session.ensureFullHistory { full }
+
+        session.update { it.copy(title = "第一次写失败") }
+        runCatching { session.flush() }
+        assertTrue(store.writes.isEmpty())
+
+        // 重试：基线没被半途改写，仍然以全量为差异基准
+        session.flush()
+        assertEquals(1, store.writes.size)
+        assertEquals(200, store.writes.single().first?.messageNodes?.size)
+        assertEquals("第一次写失败", store.persisted!!.title)
+    }
 }
