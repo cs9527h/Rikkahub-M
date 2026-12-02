@@ -401,3 +401,33 @@ CI 证据：run `46888682033`（#91，14m6s pass）、run `46910454565`（#92，
 - 本轮本地四组：真实旧引擎副本 + 本轮实现，同 fixture、同 `updatedAt`、同排序；原始逐题结果随报告提交。
 - 本轮 CI：run `46884646345`（success，PR #91），产物 `CI-unit-results`（15605616960，1489 tests / 0 failed）与 `CI-memory-verification`（15607531135，含 `build/reports/memory-recall/report.json`）；环境 ubuntu-latest / Temurin 17 / API 35。
 - 源码残留「77%、差 8 个百分点」已更正为「76%、差 9 个百分点」；本表新增指标为 85%，与目标的差距为 0（仅合成集）。
+
+## 2026-12-02 第八轮（全量开发：引用 / 备份凭据 / 费用 / 背景暂停）
+
+本轮与并行合入的 #91、#92、#78、#93、#94 一起，把「记忆单模块」之外的剩余计划继续推进。
+本表只记录本轮新增证据，不重写历史结论；勾选以 `OPTIMIZATION_PLAN.md` 为准。
+
+| ID | 状态 | 本轮证据 | 仍未满足 |
+|---|---|---|---|
+| RM-002 | 部分 | #94：搜索结果带 `messageId` 跳转，命中分支被选中，而不是节点默认分支 | 万条真机全操作链、附件、帧率 |
+| RM-008 | 部分 | #97：`MeshGradientBackground` 改用 `Animatable`，只在 `Lifecycle.RESUMED` 推进；不可见时冻结相位，回前台连续；每圈对 2π 取模 | 真机掉帧/功耗对照 |
+| RM-016 | 部分 | #95：消息菜单「引用」整条 + 分段气泡长按引用该段 + 输入框引用条 + Markdown 引用块；`ChatInputQuoteTest` 6 例 | 任意文本选区（目前是整段）；真机手势 |
+| RM-026 | 部分 | #96：`Model.pricing` 四档单价 + USD/CNY/EUR；统计页按币种汇总；缓存读/写分桶计价；`UsageCostTest` 5 例 | 推理 Token 未单列（上游 usage 无独立字段） |
+| RM-031 | 部分 | #92：OkHttp 拦截器断言真正发出的请求体；两次序列化逐字节一致；记忆只追加到最后一条用户消息；工具顺序稳定；Claude system 在顶层；私密请求不再逐条打印消息 | 真实 API 20K/40K/50K 对照 |
+| RM-045 | 已实现（本轮） | #95：`excludeCredentialsFromBackup` 默认 false，保持 0.9.16 以来带凭据的行为；本机导出/WebDAV/S3 统一；旧设置反序列化与凭据剔除有 JVM 用例 | 换机恢复真机 |
+| RM-052/053/060 | 部分 | #78：月度上游审查记录 upstream head `17739023`，逐提交分类；`a45e4367`、`27f123da` 判为 already-present | 新的上游 feature 未合并 |
+| RM-033 | 部分 | #91 合成集 85%，holdout 同义改写 10/16、无答案 0/4 返回空 | 真实用户分布；计划书勾选已撤回 |
+
+### 验收口径修正（RM-033）
+
+计划书此前把 RM-033 勾为完成，与本矩阵「85% 仅合成集、不勾选」冲突。
+本轮统一为：**保留 85% 合成集成绩与 holdout 真实结果，但不勾选**；完成率按计划书重新统计为 13/85（15.3%），
+其中撤回 RM-033、新增 RM-045。
+
+### 本轮 CI
+
+- #95：run `46929780159` success，含单测、`assembleGithubDebug`、Android lint、模拟器 migration 用例。
+- #96：run `46923174435` success（单测、benchmark 编译、Debug APK）。
+- #97：PR CI success（单测 + Debug APK）；合并后由 master CI 覆盖。
+- master `938b80b9`：run `46927274827` success。
+
