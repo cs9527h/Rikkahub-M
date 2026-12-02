@@ -186,14 +186,7 @@ class ChatService(
         }
 
         override suspend fun write(previous: Conversation?, current: Conversation) {
-            check(current.historyComplete) {
-                "Refusing to write windowed conversation ${current.id}: full history was not loaded"
-            }
-            // 窗口态不能当完整快照用：拿它做差异会把数据库里仍存在的节点判成「已删除」，
-            // 连带删掉它们的附件和 FTS 行。出现这种情况说明写入基线没在重新载入全量时恢复。
-            check(previous == null || previous.historyComplete) {
-                "Refusing to diff conversation ${current.id} against a windowed baseline"
-            }
+            requireFullHistorySnapshot(current, previous)
             if (previous == null && !conversationRepo.existsConversationById(current.id)) {
                 conversationRepo.insertConversation(current)
             } else {
@@ -1744,4 +1737,18 @@ class ChatService(
 internal fun UIMessage.endsWithExecutedTool(): Boolean {
     val last = parts.lastOrNull()
     return last is UIMessagePart.Tool && last.isExecuted && getTools().all { it.isExecuted }
+}
+
+/**
+ * 只有完整历史才能落库或做差异：窗口态少了节点，而 `Conversation.files` 由节点推导，
+ * 拿窗口当差异基准会把数据库里仍存在的节点与附件当成「已删除」。
+ * 放在文件级 internal 函数里，回归用例不必构造整个 ChatService。
+ */
+internal fun requireFullHistorySnapshot(current: Conversation, previous: Conversation?) {
+    check(current.historyComplete) {
+        "Refusing to write windowed conversation ${current.id}: full history was not loaded"
+    }
+    check(previous == null || previous.historyComplete) {
+        "Refusing to diff conversation ${current.id} against a windowed baseline"
+    }
 }
