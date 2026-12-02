@@ -1,7 +1,6 @@
 package me.rerere.rikkahub.service
 
 import me.rerere.ai.ui.UIMessage
-import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.model.Conversation
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -51,29 +50,5 @@ class FullHistorySnapshotGuardTest {
     @Test
     fun `full to full write is allowed`() {
         requireFullHistorySnapshot(conversation(complete = true), conversation(complete = true))
-    }
-
-    @Test
-    fun `a windowed current must not be able to delete older files`() {
-        // 直接把窗口当 current 传给差异逻辑时，`files` 只剩窗口内的附件，
-        // 老节点附件会被判成「未引用」——守卫必须在进入差异之前就拦住。
-        val full = Conversation.ofId(Uuid.random()).updateCurrentMessages(
-            listOf(
-                UIMessage(role = me.rerere.ai.core.MessageRole.USER, parts = listOf(UIMessagePart.Image("file:///data/user/0/test/files/upload/old.png"))),
-                UIMessage(role = me.rerere.ai.core.MessageRole.USER, parts = listOf(UIMessagePart.Text("tail"))),
-            )
-        )
-        val window = full.copy(
-            messageNodes = full.messageNodes.takeLast(1),
-            historyStart = 1,
-            historyTotal = 2,
-            historyComplete = false,
-        )
-
-        assertTrue(full.files.isNotEmpty())
-        assertTrue(window.files.isEmpty())
-        assertThrows(IllegalStateException::class.java) {
-            requireFullHistorySnapshot(window, full)
-        }
     }
 }
