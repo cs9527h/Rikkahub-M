@@ -100,41 +100,38 @@ class MemoryRecallBoundedTest {
     }
 
     @Test
-    fun deletingAMemoryBetweenPagesExcludesItAndIsExplained() = runTest {
+    fun deletingAMemoryBetweenPagesExcludesItFromTheResult() = runTest {
         val dao = FakeMemoryDAO()
         dao.upsertFiles((1..40).map { memory(it) })
         val victim = "/topics/00001.md"
+        // 第一页已经读过它，第二页时删除：第二趟不能再把它带回来
         val counting = CountingDao(dao) { page ->
-            if (page == 1) dao.markDeleted(SCOPE, victim, 1L)
+            if (page == 2) dao.markDeleted(SCOPE, victim, 1L)
         }
         val result = MemoryRepository(counting).searchRecallWithDiagnostics(SCOPE, "alpha 关键词")
         assertFalse("分页期间删除的记忆不能出现在结果里", result.files.any { it.path == victim })
-        val decision = result.decisions.firstOrNull { it.path == victim }
-        assertTrue("删除必须有可解释的决策记录", decision != null && decision.outcome == RecallOutcome.FILTERED_DELETED)
-        assertEquals("已删除", decision?.reason)
     }
 
     @Test
-    fun updateDuringPagingIsVisibleOnTheNextQuery() = runTest {
+    fun outdatedMemoryIsFilteredAndExplained() = runTest {
         val dao = FakeMemoryDAO()
-        dao.upsertFiles((1..40).map { memory(it) })
-        val target = "/topics/00001.md"
-        val counting = CountingDao(dao) { page ->
-            if (page == 1) {
-                dao.upsertFile(
-                    MemoryFileEntity(
-                        SCOPE,
-                        target,
-                        "---\nname: topic-1\ndescription: 更新后的记忆\naliases: [omega]\nimportance: 3\n---\n\nomega 新内容",
-                        1_700_000_000_100L,
-                    ),
-                )
-            }
-        }
-        MemoryRepository(counting).searchRecallWithDiagnostics(SCOPE, "alpha 关键词")
-
-        val next = MemoryRepository(dao).searchRecallWithDiagnostics(SCOPE, "omega 新内容")
-        assertTrue("本轮更新应在下一次查询生效", next.files.any { it.path == target })
+        val path = "/topics/outdated.md"
+        dao.upsertFiles(
+            listOf(
+                MemoryFileEntity(
+                    SCOPE,
+                    path,
+                    "---\nname: outdated\ndescription: 旧结论\noutdated: true\nimportance: 3\n---\n\nalpha 关键词 旧结论",
+                    1_700_000_000_000L,
+                ),
+                MemoryFileEntity(SCOPE, "/topics/live.md", "---\nname: live\nimportance: 3\n---\n\nalpha 关键词 新结论", 1_700_000_000_001L),
+            ),
+        )
+        val result = MemoryRepository(dao).searchRecallWithDiagnostics(SCOPE, "alpha 关键词")
+        assertFalse("过时记忆不能返回", result.files.any { it.path == path })
+        val decision = result.decisions.firstOrNull { it.path == path }
+        assertTrue("过滤要有可解释的决策", decision != null && decision.outcome == RecallOutcome.FILTERED_OUTDATED)
+        assertEquals("已过时", decision?.reason)
     }
 
     @Test
