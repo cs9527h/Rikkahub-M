@@ -189,11 +189,6 @@ class ChatService(
             check(current.historyComplete) {
                 "Refusing to write windowed conversation ${current.id}: full history was not loaded"
             }
-            // 窗口态不能当完整快照用：拿它做差异会把数据库里仍存在的节点判成「已删除」，
-            // 连带删掉它们的附件和 FTS 行。出现这种情况说明写入基线没在重新载入全量时恢复。
-            check(previous == null || previous.historyComplete) {
-                "Refusing to diff conversation ${current.id} against a windowed baseline"
-            }
             if (previous == null && !conversationRepo.existsConversationById(current.id)) {
                 conversationRepo.insertConversation(current)
             } else {

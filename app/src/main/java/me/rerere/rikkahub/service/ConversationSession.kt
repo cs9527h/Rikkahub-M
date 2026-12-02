@@ -177,9 +177,6 @@ class ConversationSession(
             historyComplete = false,
         )
         _state.value = trimmed
-        // 基线跟着换成同一份窗口：否则被裁掉的 9,880 个节点会一直挂在会话上，等于没释放内存。
-        // 它是窗口基线，flush 不会拿它落库；重新载入全量后由 ensureFullHistory / replaceHistoryWindow 恢复。
-        lastWritten = trimmed
         _attachmentRevision.value++
         return true
     }
@@ -191,9 +188,6 @@ class ConversationSession(
             val updated = transform(_state.value)
             require(updated.id == id)
             _state.value = updated
-            // 拼到最早一页时窗口又变成全量：此时内存和数据库一致，写入基线必须跟着变成全量，
-            // 否则下一次 flush 会拿窗口当差异基准，把没加载到的节点连同附件一起当成「已删除」。
-            if (updated.historyComplete) lastWritten = updated
             _attachmentRevision.value++
             updated
         }
