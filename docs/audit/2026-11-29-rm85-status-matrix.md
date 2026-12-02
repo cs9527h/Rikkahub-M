@@ -273,7 +273,9 @@
 
 证据：`ConversationSessionTest` 万节点用例（`trimming releases the full node list held by the session` 用 `retainedNodeCount` 这一所有权探针断言 10,000→120，不依赖 GC 与延时）；`MessageNodePagingTest.trimmingTheWindowKeepsAllDatabaseNodesAndNeverWrites`（Room + 10,000 行，裁剪后 `countNodesOfConversation` 仍是 10,000，写入器一次都没被调用）。
 
-剩余缺口（保持「自动化通过但待真机」）：万节点真机 PSS/帧率、裁剪后滚动与加载更早的交互录屏、进程恢复后从窗口继续编辑。### 关于「窗口态附件保护」的复核（2026-12-02 第二轮）
+剩余缺口（保持「自动化通过但待真机」）：万节点真机 PSS/帧率、裁剪后滚动与加载更早的交互录屏、进程恢复后从窗口继续编辑。
+
+### 关于「窗口态附件保护」的复核（2026-12-02 第二轮）
 
 上一版这里写了一条推测的风险：窗口态 `attachmentReferenceSnapshot` 只覆盖窗口内节点，可能误删更早节点的附件。**按实际调用链复核后，这条推翻了**：
 
@@ -282,3 +284,15 @@
 - 因此真正的防线是「窗口态不得落库 / 不得作为差异基准」：由 `requireFullHistorySnapshot`（文件级 internal，`ChatService.kt`）拦住，并有 `FullHistorySnapshotGuardTest` 5 例回归（窗口 current、窗口 previous、首次写入、全量对全量、附件文件集合差异）。
 
 结论：不存在「窗口态误删历史附件」的现存缺陷，不再列为残余风险；真正已修的缺陷仍是 `lastWritten` 持有完整快照导致的内存不释放。
+
+## 2026-12-02 第三轮（RM-033 门槛修正 / 全量快照守卫回归）
+
+| 项目 | 结果 | 证据 |
+|---|---|---|
+| RM-033 评测落地 | 100 条合成标注（10 主题 × 10 问法），Recall@5 报告写 `build/reports/memory-recall/` | `MemoryRecallEvalTest`，CI run 46836539204 |
+| 真实差距 | 首次 53% → 修短问法门槛后 **55%**（55/100），目标 85%，仍差 30 个百分点 | 测试输出 `RM-033 Recall@5 = 55.0%` |
+| 修的缺陷 | 关键词 ≤6 的短问法要求「正文命中 ≥3」几乎不可能达成（如「界面是用什么搭的」返回空列表），改为正文 2 次、分数下限 6；长查询门槛不变 | `MemoryRecallEngine.score` |
+| 全量快照守卫 | `requireFullHistorySnapshot` 提为文件级 internal，5 例回归（窗口 current/窗口 previous/首次写入/全量对全量） | `FullHistorySnapshotGuardTest`，CI run 46835052421 |
+| 风险结论更正 | 上一版「窗口态可能误删历史附件」不成立：运行时附件集合只服务头像，消息附件删除只走落库差异且被守卫拦住 | 矩阵同名小节 |
+
+> RM-033 仍是「部分实现」：合成标注不代表真实分布，55% 未达 85%，不勾选。
