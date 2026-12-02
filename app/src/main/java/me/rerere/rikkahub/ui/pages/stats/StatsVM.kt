@@ -56,6 +56,15 @@ data class ModelUsageItem(
     // 模型已被删除且没有名称快照时为空
     val name: String?,
     val totalTokens: Long,
+    // 配置了价格才有；null 表示这个模型的费用未知，不计入总费用
+    val cost: Double? = null,
+    val currency: me.rerere.ai.provider.Currency? = null,
+)
+
+/** 按币种分别汇总；不做汇率换算，避免给出一个看起来精确其实错误的总额。 */
+data class CurrencyCost(
+    val currency: me.rerere.ai.provider.Currency,
+    val amount: Double,
 )
 
 data class UsageStats(
@@ -65,6 +74,7 @@ data class UsageStats(
     val byMonth: Boolean,
     val models: List<ModelUsageItem>,
     val sources: List<SourceUsage>,
+    val costs: List<CurrencyCost> = emptyList(),
 )
 
 class StatsVM(
@@ -146,11 +156,27 @@ class StatsVM(
                 val model = usage.modelId
                     ?.let { runCatching { Uuid.parse(it) }.getOrNull() }
                     ?.let { settings.findModelById(it) }
+                val pricing = model?.pricing?.takeIf { it.isConfigured }
                 ModelUsageItem(
                     name = model?.displayName?.ifBlank { null } ?: model?.modelId ?: usage.modelName,
                     totalTokens = usage.promptTokens + usage.completionTokens,
+                    cost = pricing?.let {
+                        me.rerere.rikkahub.data.ai.UsageCost.of(
+                            promptTokens = usage.promptTokens,
+                            completionTokens = usage.completionTokens,
+                            cachedTokens = usage.cachedTokens,
+                            cacheWriteTokens = usage.cacheWriteTokens,
+                            pricing = it,
+                        )
+                    },
+                    currency = pricing?.currency,
                 )
             }
+            val costs = models
+                .mapNotNull { item -> item.cost?.let { item.currency to it } }
+                .groupBy({ it.first }, { it.second })
+                .map { (currency, amounts) -> CurrencyCost(currency!!, amounts.sum()) }
+                .sortedByDescending { it.amount }
             _usage.value = UsageStats(
                 range = range,
                 totals = totals,
@@ -158,6 +184,7 @@ class StatsVM(
                 byMonth = byMonth,
                 models = models,
                 sources = usageRecordDAO.getTotalsBySource(since),
+                costs = costs,
             )
         }
     }

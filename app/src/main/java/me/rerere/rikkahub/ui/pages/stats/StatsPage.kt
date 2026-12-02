@@ -60,6 +60,7 @@ import me.rerere.hugeicons.stroke.Rocket01
 import me.rerere.hugeicons.stroke.Upload02
 import me.rerere.hugeicons.stroke.Zap
 import me.rerere.rikkahub.R
+import me.rerere.ai.provider.Currency
 import me.rerere.rikkahub.data.ai.UsageSource
 import me.rerere.rikkahub.data.db.dao.SourceUsage
 import me.rerere.rikkahub.ui.components.nav.BackButton
@@ -142,6 +143,15 @@ fun StatsPage(vm: StatsVM = koinViewModel()) {
                     } else {
                         item {
                             UsageTotalsGrid(usage = usage, modifier = Modifier.padding(horizontal = 8.dp))
+                        }
+                        if (usage.costs.isNotEmpty()) {
+                            item {
+                                UsageCostCard(
+                                    costs = usage.costs,
+                                    unpricedModels = usage.models.count { it.currency == null },
+                                    modifier = Modifier.padding(horizontal = 8.dp),
+                                )
+                            }
                         }
                         item {
                             UsageTrendCard(usage = usage, modifier = Modifier.padding(horizontal = 8.dp))
@@ -414,6 +424,63 @@ private fun EmptyUsageCard(modifier: Modifier = Modifier) {
             modifier = Modifier.padding(24.dp),
         )
     }
+}
+
+@Composable
+private fun UsageCostCard(
+    costs: List<CurrencyCost>,
+    unpricedModels: Int,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CustomColors.cardColorsOnSurfaceContainer,
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = "费用估算",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            costs.forEach { total ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = total.currency.code,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = formatCost(total.amount, total.currency),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+            }
+            Text(
+                text = if (unpricedModels > 0) {
+                    "按模型设置里的单价与缓存价计算；$unpricedModels 个模型未配置价格，未计入。"
+                } else {
+                    "按模型设置里的单价与缓存价计算，不是供应商账单。"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+private fun formatCost(amount: Double, currency: Currency): String {
+    val digits = when {
+        amount >= 1 -> 2
+        amount >= 0.01 -> 3
+        else -> 4
+    }
+    return currency.symbol + String.format(java.util.Locale.ROOT, "%.${digits}f", amount)
 }
 
 @Composable
