@@ -8,6 +8,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import me.rerere.rikkahub.data.ai.memory.MemoryRecallEngine
 import me.rerere.rikkahub.data.ai.memory.RecallCandidate
+import me.rerere.rikkahub.data.ai.memory.RecallWeights
 import me.rerere.rikkahub.data.ai.memory.RecallResult
 import me.rerere.rikkahub.data.ai.memory.filteringReason
 import me.rerere.rikkahub.data.ai.memory.recallTerms
@@ -80,14 +81,18 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
                 return@withContext RecallResult(emptyList(), 0, 0, query, false, emptyMap())
             }
             val candidates = mutableListOf<RecallCandidate>()
+            val weak = mutableListOf<RecallCandidate>()
             val fallback = mutableListOf<MemoryFile>()
             val reasons = mutableMapOf<String, Int>()
             fun countReason(reason: String) {
                 reasons[reason] = (reasons[reason] ?: 0) + 1
             }
+            val scored = mutableListOf<MemoryFile>()
             var considered = 0
             var filtered = 0
             var after = ""
+            // 第一趟只收候选（文件本身很小），拿到全量后才能算查询词的区分度权重；
+            // 没有权重时短问法会被「命中个数」门槛误杀，这是 RM-033 实测漏召回的主因。
             while (true) {
                 val page = memoryDAO.recallPage(assistantId, after)
                 if (page.isEmpty()) break
@@ -99,21 +104,31 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
                         filtered++
                         continue
                     }
-                    if (recallQuery.broad && file.importance >= 2) fallback += file
-                    val candidate = MemoryRecallEngine.score(file, recallQuery)
-                    if (candidate == null) {
-                        countReason("内容不相关")
-                        filtered++
-                    } else {
-                        candidates += candidate
-                    }
+                    scored += file
+                    if (file.importance >= 2) fallback += file
                 }
-                candidates.sortWith(
+                after = page.last().path
+            }
+            val weights = RecallWeights.of(scored, recallQuery)
+            for (file in scored) {
+                val candidate = MemoryRecallEngine.score(file, recallQuery, weights)
+                if (candidate == null) {
+                    countReason("内容不相关")
+                    filtered++
+                    MemoryRecallEngine.scoreWeak(file, recallQuery, weights)?.let { weak += it }
+                } else {
+                    candidates += candidate
+                }
+            }
+            // 一条都没命中时，用弱命中兜底（最多两条），而不是让模型完全看不到相关笔记
+            if (candidates.isEmpty() && weak.isNotEmpty()) {
+                weak.sortedWith(
                     compareByDescending<RecallCandidate> { it.score }
                         .thenByDescending { it.file.updatedAt },
-                )
-                if (candidates.size > 24) candidates.subList(24, candidates.size).clear()
-                after = page.last().path
+                ).take(2).forEach { candidate ->
+                    candidates += candidate
+                    countReason("弱命中兜底")
+                }
             }
             // 宽泛问题（“你记得我以前问过什么吗”）命中太少时，用重要且较新的记忆兜底
             if (recallQuery.broad && candidates.size < 4) {
