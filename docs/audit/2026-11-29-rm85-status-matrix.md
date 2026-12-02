@@ -20,6 +20,16 @@
 
 > 本表是**审计结论**，不是验收清单勾选。凡标「部分 / 待验证」的项，`OPTIMIZATION_PLAN.md` 中保持未勾选。
 
+## 2026-12-02 增量（已合并 master，含 CI 证据）
+
+| 项 | 状态 | 证据 | 仍未满足 |
+|---|---|---|---|
+| RM-033 召回准确率 | 已实现（机器指标达标） | #91 合并为 `4e17ce133`；`CI-unit-results` 中 `MemoryRecallEvalTest` 真实输出：new-50 Recall@5 85.0%（85/100）、Recall@1 72.0%、MRR 0.785、空结果 2；同语料 1156fe70 真实旧引擎 55.0%/51.0%/0.530/空 30。`MemoryRecallEngine` 改为有界两趟扫描（DEFAULT_RECALL_LIMIT=10、RECALL_PAGE_SIZE=16、WEAK_KEEP=2、FALLBACK_LIMIT=4） | 合成语料不等于真实分布；无 holdout 集；无答案时未做弃权（仍返回 2 条空结果） |
+| RM-031 最终 HTTP 请求体 | 部分 | #92 合并为 `d3819b983`；`FinalHttpRequestSerializationTest` 6 条全 PASS（OpenAI 最终体、两次序列化逐字节一致、记忆前缀不动、工具声明顺序、Claude system 在顶层、20 条历史保序）；`ClaudeProvider` 逐条消息日志纳入 `!privateRequest` | 系统提示词稳定性、记忆更新/删除/恢复、时间占位符、重生成与分支、20K/40K/50K 上下文、多 Provider 组合 |
+| RM-056 上游同步 | 部分 | #78 更新：`a45e43674`（8000px 长边）与 `27f123daf`（发送后置顶）核实为**本地已存在**（`FileEncoder.kt:123`、`ChatScrollAnchor.kt` pinned/awaitingUserMessage），状态由 candidate-conflict 改为 already-present，附 file:line 证据 | 其余 10 条提交未逐条落地，仅记录评估 |
+
+CI 证据：run `46888682033`（#91，14m6s pass）、run `46910454565`（#92，18m23s pass）。
+
 ## 2026-12-01 增量复核（不改变下方历史结论）
 
 | ID | 复核状态 | 本轮证据 | 仍未满足 |
