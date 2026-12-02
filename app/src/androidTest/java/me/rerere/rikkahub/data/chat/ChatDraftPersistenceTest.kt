@@ -34,7 +34,7 @@ class ChatDraftPersistenceTest {
     private fun newStore(): ChatDraftStore = SharedPreferencesChatDraftStore(context)
 
     @Test
-    fun `typing survives losing the store instance`() {
+    fun typingSurvivesLosingTheStoreInstance() {
         ChatDraftSession(ids[0], newStore()).persist("还没发出去的话", editing = false)
 
         // 全新的 store + 全新的 session：等价于进程被杀后重进会话
@@ -44,7 +44,7 @@ class ChatDraftPersistenceTest {
     }
 
     @Test
-    fun `switching conversations keeps each draft apart`() {
+    fun switchingConversationsKeepsEachDraftApart() {
         ChatDraftSession(ids[0], newStore()).persist("给 A 的", editing = false)
         ChatDraftSession(ids[1], newStore()).persist("给 B 的", editing = false)
 
@@ -53,7 +53,7 @@ class ChatDraftPersistenceTest {
     }
 
     @Test
-    fun `sending the message clears the stored draft`() {
+    fun sendingTheMessageClearsTheStoredDraft() {
         val session = ChatDraftSession(ids[0], newStore())
         session.persist("发出去", editing = false)
 
@@ -64,7 +64,7 @@ class ChatDraftPersistenceTest {
     }
 
     @Test
-    fun `deleting the conversation drops its draft`() {
+    fun deletingTheConversationDropsItsDraft() {
         newStore().write(ids[0], "删了就没了")
 
         newStore().clear(ids[0])
@@ -73,7 +73,7 @@ class ChatDraftPersistenceTest {
     }
 
     @Test
-    fun `cancelling an edit brings the half-typed draft back`() {
+    fun cancellingAnEditBringsTheHalfTypedDraftBack() {
         val state = ChatInputState()
         state.setMessageText("我自己打的草稿")
 
@@ -87,7 +87,7 @@ class ChatDraftPersistenceTest {
     }
 
     @Test
-    fun `editing a message never writes the original text into the draft`() {
+    fun editingAMessageNeverWritesTheOriginalTextIntoTheDraft() {
         val session = ChatDraftSession(ids[0], newStore())
         session.persist("我自己打的草稿", editing = false)
 
@@ -102,7 +102,7 @@ class ChatDraftPersistenceTest {
     }
 
     @Test
-    fun `an unexpected exit still leaves the last typed text`() {
+    fun anUnexpectedExitStillLeavesTheLastTypedText() {
         // onCleared 里补的那一次写盘：不做防抖，直接落盘
         val state = ChatInputState()
         state.setMessageText("刚打了两个字就被杀了")
