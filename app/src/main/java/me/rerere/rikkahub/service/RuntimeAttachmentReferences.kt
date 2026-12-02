@@ -172,12 +172,18 @@ internal fun mergeAttachmentUrlReferences(references: Sequence<AttachmentUrlRefe
 internal class SessionAttachmentReferenceCache {
     private var nodes = IdentityHashMap<MessageNode, AttachmentUrlReferences>()
 
+    /**
+     * @param persistedHistoryUrls 已裁剪成窗口时，数据库里仍然存在、但不在窗口内的那些节点的附件 URL。
+     * 只留 URL 字符串，不留节点；窗口态的 protected 集合必须并上它，否则后台清理会把老消息的附件删掉。
+     */
     fun snapshot(
         conversation: Conversation,
         historyComplete: Boolean,
         historySubmitted: Boolean,
         inbox: InboxState,
         submitting: QueuedMessage?,
+        persistedHistoryUrls: Set<String> = emptySet(),
+        persistedHistoryUrlsComplete: Boolean = true,
     ): SessionAttachmentReferences {
         val currentNodes = IdentityHashMap<MessageNode, AttachmentUrlReferences>()
         val history = mergeAttachmentUrlReferences(conversation.messageNodes.asSequence().map { node ->
@@ -193,7 +199,13 @@ internal class SessionAttachmentReferenceCache {
             submitting?.let { yieldAll(it.parts) }
         })
         val sent = if (historySubmitted) mergeAttachmentUrlReferences(sequenceOf(history, queued)) else queued
-        val protected = mergeAttachmentUrlReferences(sequenceOf(history, queued))
+        val offWindowHistory = if (persistedHistoryUrls.isEmpty()) {
+            AttachmentUrlReferences()
+        } else {
+            AttachmentUrlReferences(persistedHistoryUrls, persistedHistoryUrlsComplete)
+        }
+        // 窗口态下 protected 也必须覆盖窗口外、但数据库里还在的节点
+        val protected = mergeAttachmentUrlReferences(sequenceOf(history, queued, offWindowHistory))
         return SessionAttachmentReferences(
             sent = RuntimeConversationAttachmentReferences(
                 assistantId = conversation.assistantId,

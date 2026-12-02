@@ -87,6 +87,11 @@ class ConversationSession(
     internal val attachmentRevision: StateFlow<Long> = _attachmentRevision.asStateFlow()
     private var historySubmitted = false
 
+    // 裁剪成窗口后，窗口外那些节点（数据库里仍在）的附件 URL。只存字符串：保护集合要有它们，
+    // 但不能因此把 9,880 个节点留在内存里。全量回到内存时清空。
+    private var offWindowHistoryUrls: Set<String> = emptySet()
+    private var offWindowHistoryUrlsComplete: Boolean = true
+
     /** Read current sources together, never a stale combined inbox/history pair during dispatch. */
     @Synchronized
     internal fun attachmentReferenceSnapshot(): SessionAttachmentReferences = attachmentCache.snapshot(
@@ -95,6 +100,8 @@ class ConversationSession(
         historySubmitted = historySubmitted,
         inbox = inbox.state.value,
         submitting = submittingMessage,
+        persistedHistoryUrls = offWindowHistoryUrls,
+        persistedHistoryUrlsComplete = offWindowHistoryUrlsComplete,
     )
 
     @Synchronized
@@ -125,6 +132,8 @@ class ConversationSession(
             synchronized(this) {
                 _state.value = conversation
                 isInitialized = true
+                offWindowHistoryUrls = emptySet()
+                offWindowHistoryUrlsComplete = true
                 // 窗口加载时只拿到了最近一页，不能把它当成“历史已完整”去参与附件保护判断。
                 historySubmitted = loaded != null && loaded.historyComplete
                 _attachmentRevision.value++
@@ -149,6 +158,9 @@ class ConversationSession(
                 synchronized(this) {
                     _state.value = full
                     historySubmitted = true
+                    // 全量已回到内存，节点本身就是保护来源，不必再留一份 URL 副本
+                    offWindowHistoryUrls = emptySet()
+                    offWindowHistoryUrlsComplete = true
                     _attachmentRevision.value++
                 }
                 lastWritten = full
@@ -176,6 +188,14 @@ class ConversationSession(
             historyTotal = total,
             historyComplete = false,
         )
+        // 先把窗口外节点的附件 URL 收下来（只留字符串），再释放节点
+        val offWindow = collectRuntimeAttachmentReferences(
+            current.messageNodes.asSequence()
+                .flatMap { it.messages.asSequence() }
+                .flatMap { it.parts.asSequence() },
+        )
+        offWindowHistoryUrls = offWindow.urls
+        offWindowHistoryUrlsComplete = offWindow.complete
         _state.value = trimmed
         // 基线跟着换成同一份窗口：否则被裁掉的 9,880 个节点会一直挂在会话上，等于没释放内存。
         // 它是窗口基线，flush 不会拿它落库；重新载入全量后由 ensureFullHistory / replaceHistoryWindow 恢复。
@@ -193,7 +213,11 @@ class ConversationSession(
             _state.value = updated
             // 拼到最早一页时窗口又变成全量：此时内存和数据库一致，写入基线必须跟着变成全量，
             // 否则下一次 flush 会拿窗口当差异基准，把没加载到的节点连同附件一起当成「已删除」。
-            if (updated.historyComplete) lastWritten = updated
+            if (updated.historyComplete) {
+                lastWritten = updated
+                offWindowHistoryUrls = emptySet()
+                offWindowHistoryUrlsComplete = true
+            }
             _attachmentRevision.value++
             updated
         }
@@ -308,6 +332,8 @@ class ConversationSession(
                     synchronized(this) {
                         _state.value = conversation
                         isInitialized = true
+                        offWindowHistoryUrls = emptySet()
+                        offWindowHistoryUrlsComplete = true
                         historySubmitted = existsInDatabase
                         _attachmentRevision.value++
                         incarnation++
