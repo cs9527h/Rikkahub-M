@@ -207,8 +207,8 @@
 
 | ID | 状态 | 证据 | 缺口 |
 |---|---|---|---|
-| RM-075 Issue 模板 | 已实现 | `.github/ISSUE_TEMPLATE/{bug-report,feature-request}*.yml` | — |
-| RM-076 PR 模板 | 已实现（本轮） | `.github/PULL_REQUEST_TEMPLATE.md` | — |
+| RM-075 Issue 模板 | 已实现（2026-12-02 去重） | `.github/ISSUE_TEMPLATE/{bug-report,bug-report-en,feature-request,feature-request-en}.yml` + `config.yml`；已删除重复的 `bug_report.yml` / `feature_request.yml` | 模板字段为旧版子集，删除不丢信息 |
+| RM-076 PR 模板 | 已实现（2026-12-02 修正门禁命令） | `.github/PULL_REQUEST_TEMPLATE.md`；`pytest` 改为真实可用的 `unittest discover -s scripts` | 本地实跑 123 passed |
 | RM-077 贡献指南 | 已实现（本轮） | `CONTRIBUTING.md` | — |
 | RM-078 安全反馈 | 已实现（本轮） | `SECURITY.md`（Private advisory 入口 + 边界说明） | 需仓库开启 Private vulnerability reporting |
 | RM-079 开发教程 | 已实现（本轮） | `docs/DEVELOPMENT.md`（Debug 用默认 keystore，命令与排障） | — |
@@ -216,7 +216,7 @@
 | RM-081 依赖更新 | 已实现（本轮） | `.github/dependabot.yml` | — |
 | RM-082 使用指南 | 部分 | `docs/MATE_USER_GUIDE.md` 等 | 未按 1.1.8 现状重写 |
 | RM-083 RM/RB 差异 | 部分 | `docs/RM_VS_RB.md` 已更新基线 `d26009f9` / `c08d7200` | 逐提交分类与 `RM_VS_RB_FILE_DIFF.md` 仍为 11-22 快照 |
-| RM-084 历史架构归档 | 已实现（本轮） | `docs/archive/README.md` 归档索引与引用禁令（原文保留避免断链） | — |
+| RM-084 历史架构归档 | 已实现（2026-12-02 真正移入归档） | 5 份 Mate 期文档移入 `docs/archive/`（`git mv`），`MATE_USER_GUIDE.md` / `RM_VS_RB.md` / `ROADMAP_0_5_0.md` 链接同步；`RM_VS_RB_FILE_DIFF.md` 保持原路径不改（记录的是历史提交时的路径） | Python 门禁 123 passed |
 | RM-085 台账与路线图 | 部分 | `QUALITY_LEDGER.md`、`OPTIMIZATION_PLAN.md` | 本文件补上真实矩阵 |
 
 ## 汇总（本轮审计口径）
@@ -309,3 +309,19 @@
 
 > 取舍说明：新规则把「一条都不返回」从 30 条降到 5 条，代价是非空结果里首位命中率从 73% 降到约 67%。
 > 记忆注入宁可多给两条可能相关的笔记，也不要让模型完全看不到资料；这个取舍写进代码注释，可回退。
+
+## 2026-12-02 第五轮（第八组工程与文档实测）
+
+| 项 | 核查方式 | 结论 |
+|---|---|---|
+| RM-075 | 列出 `.github/ISSUE_TEMPLATE/` 实际文件并比对字段 | 存在两套重复模板（`bug_report.yml` / `feature_request.yml` 是 `bug-report.yml` / `feature-request.yml` 的子集），已删除重复项，Issue 入口只剩中文/英文各一套 |
+| RM-076 | 读模板正文，逐条核对命令 | 模板里的 `python3 -m pytest scripts -q` 在本仓库跑不通（无 pytest 依赖），已改为 CI 实际使用的 `python3 -m unittest discover -s scripts -p 'test_*.py'`；本地实跑 123 passed |
+| RM-077 | `CONTRIBUTING.md` 46 行 | 保留，含分支/PR/测试要求 |
+| RM-078 | `SECURITY.md` 29 行 | 内容在；仓库 Private vulnerability reporting 是否开启属 GitHub 仓库设置，非代码可验证，保留为待确认项 |
+| RM-079 | `docs/DEVELOPMENT.md` 71 行 | 保留，Debug keystore 与常用命令在 |
+| RM-080 | `.github/labeler.yml` + `workflows/labeler.yml` | 本轮多次 push 的 `PR path labels` 工作流均 pass（如 run 46861162793），标签链路实际生效 |
+| RM-081 | `.github/dependabot.yml` | 每周一组、分组 androidx/kotlin、PR 上限 3；生效与否取决于仓库是否启用 Dependabot，代码侧无更多可验证内容 |
+| RM-084 | `git mv` 5 份文档 + 链接同步 | 归档目录此前只有 README、原文仍在根目录（文档与事实不符），本轮真正移入并修链；`RM_VS_RB_FILE_DIFF.md` 按历史记录保留原路径 |
+
+> 结论：RM-075/076/077/079/080/084 属于「文件与工作流可验证」类，本轮已用文件系统与 CI 工作流实际验证，不再挂在「待真机」；
+> RM-078/081 的最后一公里在 GitHub 仓库设置里，代码侧无法自证，保留说明。

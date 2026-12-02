@@ -32,7 +32,7 @@ Rikkahub-M 不赠送模型额度，也不会代替用户购买 API 密钥。具�
 - [版本发布](https://github.com/cs9527h/Rikkahub-M/releases)
 - [更新日志](../CHANGELOG_MATE.md)
 - [架构与迁移说明](STANDALONE_BACKUP_ONLY.md)
-- [历史问题与验收清单](LEGACY_BUG_FIX_CHECKLIST.md)
+- [历史问题与验收清单](archive/LEGACY_BUG_FIX_CHECKLIST.md)
 - [许可证](../LICENSE)
 
 项目与上游 RikkaHub 官方无隶属关系；保留原作者著作权与 AGPL-3.0 许可。

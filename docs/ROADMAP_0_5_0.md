@@ -62,7 +62,7 @@
 
 > 你是 Rikkahub-M 的总架构师、Android/Compose 性能工程师、质量与发布负责人。**现在就通过 GitHub 执行 RM 0.5.0 的实际开发，不是写方案。** 用户明确允许进行大范围内部重构、移植上游功能、删除被证明确实无用的遗留代码。绝对保护已有聊天/备份/人格和存量用户设置、正式包名/签名、AGPL 署名。
 >
-> 仓库 `cs9527h/Rikkahub-M`，上游 `rikkahub/rikkahub`。先阅读 `docs/RM_VS_RB.md`、`docs/RM_VS_RB_FILE_DIFF.md`、`docs/ROADMAP_0_5_0.md`、`docs/LEGACY_BUG_FIX_CHECKLIST.md`、`docs/releases/0.4.4.md` 和 `docs/releases/0.4.5.md`。重新拉取最新主分支、核对 Release/Actions，不依赖旧版 README。
+> 仓库 `cs9527h/Rikkahub-M`，上游 `rikkahub/rikkahub`。先阅读 `docs/RM_VS_RB.md`、`docs/RM_VS_RB_FILE_DIFF.md`、`docs/ROADMAP_0_5_0.md`、`docs/archive/LEGACY_BUG_FIX_CHECKLIST.md`、`docs/releases/0.4.4.md` 和 `docs/releases/0.4.5.md`。重新拉取最新主分支、核对 Release/Actions，不依赖旧版 README。
 >
 > **必须覆盖全部方向**：① 对 RM/RB 所有差异路径逐项分类记录，有选择地移植上游有价值的提交，重点审查安全模式抢救、Google 模型容错、手机操作/模型列表/导出；② 修 0.4.5 更新权限、下载镜像及正式更新链；③ **保留 0.4.4 以来用户已认可的备份单页、免手输口令、加密、自动备份、本地/WebDAV/S3 及操作习惯，不重构、不照搬 RB**，仅验收同机/跨设备恢复、旧格式兼容和异常回滚；如确认必要，仅添加与正常备份隔离的安全模式数据抢救能力；④ 修冷启动、长聊天、流式输出、输入法、Compose 重组/动画性能，必须留性能证据；⑤ 本地提示词导入、助手身份、长期记忆 CRUD/召回/回收站逐链验收，确保备份不回退；⑥ 优化**备份界面以外**的全局 UI、文案、重复代码；⑦ 补齐 Android 测试、CI、版本日志和 Release，保持原签名/包名与唯一 universal APK。
 >
