@@ -755,7 +755,7 @@ class MemoryRecallEvalTest {
         assertEquals(100, labeled.size)
         assertEquals(100, labeled.map { it.first }.distinct().size)
         assertEquals(10, labeledTopics.size)
-        assertEquals(50, allTopics.size, "40 条干扰记忆让 Recall@5 不再靠小语料蒙对")
+        assertEquals("40 条干扰记忆让 Recall@5 不再靠小语料蒙对", 50, allTopics.size)
     }
 
     @Test
