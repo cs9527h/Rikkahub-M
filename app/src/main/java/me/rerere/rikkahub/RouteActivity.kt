@@ -419,7 +419,8 @@ class RouteActivity : ComponentActivity() {
                                     id = chatId,
                                     text = key.text,
                                     files = key.files.map { it.toUri() },
-                                    nodeId = key.nodeId?.let { runCatching { Uuid.parse(it) }.getOrNull() }
+                                    nodeId = key.nodeId?.let { runCatching { Uuid.parse(it) }.getOrNull() },
+                                    messageId = key.messageId?.let { runCatching { Uuid.parse(it) }.getOrNull() }
                                 )
                             }
 
@@ -730,7 +731,9 @@ sealed interface Screen : NavKey {
         val id: String,
         val text: String? = null,
         val files: List<String> = emptyList(),
-        val nodeId: String? = null
+        val nodeId: String? = null,
+        // 搜索结果命中的是某个分支里的具体消息，nodeId 只到节点，分支还得靠它选
+        val messageId: String? = null
     ) : Screen
 
     @Serializable

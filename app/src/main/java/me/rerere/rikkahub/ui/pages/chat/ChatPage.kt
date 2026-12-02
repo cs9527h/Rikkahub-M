@@ -112,11 +112,19 @@ import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
+import me.rerere.rikkahub.data.model.MessageNode
 import org.koin.core.parameter.parametersOf
 import kotlin.uuid.Uuid
 
 @Composable
-fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
+fun ChatPage(
+    id: Uuid,
+    text: String?,
+    files: List<Uri>,
+    nodeId: Uuid? = null,
+    // 从搜索结果进来时命中的是某个分支里的具体消息，定位后要把该分支选上
+    messageId: Uuid? = null,
+) {
     val vm: ChatVM = koinViewModel(
         parameters = {
             parametersOf(id.toString())
@@ -218,11 +226,17 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
     val messageWindow = remember(conversation.id, conversation.messageNodes.isNotEmpty()) {
         ChatMessageWindowState(conversation.messageNodes.size)
     }
-    LaunchedEffect(nodeId, conversation.messageNodes.size, conversation.historyStart) {
+    LaunchedEffect(nodeId, messageId, conversation.messageNodes.size, conversation.historyStart) {
         if (!vm.chatListInitialized && conversation.messageNodes.isNotEmpty()) {
             if (nodeId != null) {
                 val index = conversation.messageNodes.indexOfFirst { it.id == nodeId }
                 if (index >= 0) {
+                    val node = conversation.messageNodes[index]
+                    val selectIndex = branchIndexOf(node, messageId)
+                    // 节点里已经删掉的分支不再切；当前就是这条也不用重复写库
+                    if (selectIndex >= 0 && selectIndex != node.selectIndex) {
+                        vm.selectMessageNode(node.id, selectIndex)
+                    }
                     val local = messageWindow.ensureVisible(index, conversation.messageNodes.size)
                     repeat(4) { withFrameNanos { } }
                     chatListState.scrollToItem(local)
@@ -897,4 +911,13 @@ private fun ChatPageMenu(
             }
         }
     }
+}
+
+/**
+ * 深链/搜索结果命中的消息在节点里的分支下标；没有命中（分支已被删）返回 -1。
+ * 单独提出来是因为定位逻辑在 Composable 里不好直接测。
+ */
+internal fun branchIndexOf(node: MessageNode, messageId: Uuid?): Int {
+    if (messageId == null) return -1
+    return node.messages.indexOfFirst { it.id == messageId }
 }
