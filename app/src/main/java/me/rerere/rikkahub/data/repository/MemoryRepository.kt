@@ -1,6 +1,8 @@
 package me.rerere.rikkahub.data.repository
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -8,6 +10,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import me.rerere.rikkahub.data.ai.memory.MemoryRecallEngine
 import me.rerere.rikkahub.data.ai.memory.RecallCandidate
+import me.rerere.rikkahub.data.ai.memory.RecallDecision
+import me.rerere.rikkahub.data.ai.memory.RecallOutcome
 import me.rerere.rikkahub.data.ai.memory.RecallWeights
 import me.rerere.rikkahub.data.ai.memory.RecallResult
 import me.rerere.rikkahub.data.ai.memory.filteringReason
@@ -16,6 +20,7 @@ import me.rerere.rikkahub.data.db.dao.MemoryDAO
 import me.rerere.rikkahub.data.db.entity.MemoryFileEntity
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.MemoryFile
+import java.util.Locale
 
 sealed interface MemoryWriteResult {
     /** [file] 为 null 表示文件已被删除 */
@@ -37,6 +42,12 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
     companion object {
         const val GLOBAL_MEMORY_ID = "__global__"
         const val NEW_FILE_VERSION = "new"
+        /** 与 MemoryRecallEngine.rank 的默认上限保持一致 */
+        const val DEFAULT_RECALL_LIMIT = 10
+        /** MemoryDAO.recallPage 的 LIMIT，用于判断是否还有下一页 */
+        const val RECALL_PAGE_SIZE = 16
+        private const val WEAK_KEEP = 2
+        private const val FALLBACK_LIMIT = 4
     }
 
     // 读取、校验版本、写入必须一起完成，否则两个写入方会互相覆盖
@@ -71,102 +82,229 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
     /**
      * 多阶段召回 + 诊断：每轮聊天既要知道“命中了什么”，也要知道“为什么只命中这些”。
      *
-     * 仍然只读现有 (assistant_id, path) 索引分页扫描，不引入 Embedding API，
-     * 也不需要额外数据库或网络。
+     * 内存有界：分两趟扫描，第一趟只累计查询词的文档频率与少量高重要度兜底，第二趟边扫边维护
+     * 有界候选堆。任何时刻驻留的候选数都是常数（limit + 弱命中 2 + 宽泛 4 + 决策样本 64），
+     * 不会因为记忆库有 1 万份而把整库正文留在内存里。
      */
-    internal suspend fun searchRecallWithDiagnostics(assistantId: String, query: String): RecallResult =
-        withContext(Dispatchers.Default) {
-            val recallQuery = MemoryRecallEngine.analyze(query)
-            if (recallQuery.terms.isEmpty() && recallQuery.phrases.isEmpty() && !recallQuery.broad) {
-                return@withContext RecallResult(emptyList(), 0, 0, query, false, emptyMap())
-            }
-            val candidates = mutableListOf<RecallCandidate>()
-            val weak = mutableListOf<RecallCandidate>()
-            val fallback = mutableListOf<MemoryFile>()
-            val reasons = mutableMapOf<String, Int>()
-            fun countReason(reason: String) {
-                reasons[reason] = (reasons[reason] ?: 0) + 1
-            }
-            val scored = mutableListOf<MemoryFile>()
-            var considered = 0
-            var filtered = 0
-            var after = ""
-            // 第一趟只收候选（文件本身很小），拿到全量后才能算查询词的区分度权重；
-            // 没有权重时短问法会被「命中个数」门槛误杀，这是 RM-033 实测漏召回的主因。
-            while (true) {
-                val page = memoryDAO.recallPage(assistantId, after)
-                if (page.isEmpty()) break
-                for (entity in page) {
-                    val file = entity.toMemoryFile()
-                    considered++
-                    file.filteringReason(recallQuery)?.let {
-                        countReason(it)
-                        filtered++
-                        continue
-                    }
-                    scored += file
-                    if (file.importance >= 2) fallback += file
+    internal suspend fun searchRecallWithDiagnostics(
+        assistantId: String,
+        query: String,
+        limit: Int = DEFAULT_RECALL_LIMIT,
+    ): RecallResult = withContext(Dispatchers.Default) {
+        val recallQuery = MemoryRecallEngine.analyze(query)
+        val maxResults = limit.coerceIn(0, DEFAULT_RECALL_LIMIT)
+        if (recallQuery.terms.isEmpty() && recallQuery.phrases.isEmpty() && !recallQuery.broad) {
+            return@withContext RecallResult(emptyList(), 0, 0, query, false, emptyMap())
+        }
+        if (maxResults == 0) {
+            return@withContext RecallResult(emptyList(), 0, 0, query, recallQuery.broad, emptyMap())
+        }
+
+        val reasons = mutableMapOf<String, Int>()
+        val decisions = ArrayDeque<RecallDecision>()
+        fun countReason(reason: String) {
+            reasons[reason] = (reasons[reason] ?: 0) + 1
+        }
+        fun record(decision: RecallDecision) {
+            if (decisions.size < RecallResult.DECISION_LIMIT) decisions += decision
+        }
+
+        var considered = 0
+        var filtered = 0
+        var pagesRead = 0
+        var scannedChars = 0
+        var total = 0
+        val documentFrequency = HashMap<String, Int>(recallQuery.allTerms.size * 2)
+        val fallback = mutableListOf<MemoryFile>()
+
+        // 第一趟：只统计文档频率，不保留正文；顺带留下最多 4 条「重要且较新」的兜底。
+        var after = ""
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val page = memoryDAO.recallPage(assistantId, after)
+            pagesRead++
+            if (page.isEmpty()) break
+            for (entity in page) {
+                val file = entity.toMemoryFile()
+                considered++
+                total++
+                scannedChars += file.content.length
+                val reason = file.filteringReason(recallQuery)
+                if (reason != null) {
+                    countReason(reason)
+                    filtered++
+                    record(
+                        RecallDecision(
+                            path = file.path,
+                            outcome = if (file.isDeleted) RecallOutcome.FILTERED_DELETED else RecallOutcome.FILTERED_OUTDATED,
+                            reason = reason,
+                        )
+                    )
+                    continue
                 }
-                after = page.last().path
+                val text = file.headingText + " " + file.recallBody.lowercase(Locale.ROOT)
+                for (term in recallQuery.allTerms) {
+                    if (term in text) documentFrequency[term] = (documentFrequency[term] ?: 0) + 1
+                }
+                if (file.importance >= 2) offerBounded(fallback, file, FALLBACK_LIMIT) { a, b -> compareFallback(a, b) < 0 }
             }
-            val weights = RecallWeights.of(scored, recallQuery)
-            for (file in scored) {
+            if (page.size < RECALL_PAGE_SIZE) break
+            after = page.last().path
+        }
+
+        val weights = RecallWeights.ofCounts(total, documentFrequency)
+        val strong = mutableListOf<RecallCandidate>()
+        val weak = mutableListOf<RecallCandidate>()
+        var peakCandidates = 0
+
+        // 第二趟：重新分页打分，候选按分数保留有界数量。
+        after = ""
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val page = memoryDAO.recallPage(assistantId, after)
+            pagesRead++
+            if (page.isEmpty()) break
+            for (entity in page) {
+                val file = entity.toMemoryFile()
+                scannedChars += file.content.length
+                if (file.isOutdated || file.isDeleted) continue
                 val candidate = MemoryRecallEngine.score(file, recallQuery, weights)
                 if (candidate == null) {
                     countReason("内容不相关")
                     filtered++
+                    record(
+                        RecallDecision(
+                            path = file.path,
+                            outcome = RecallOutcome.FILTERED_LOW_RELEVANCE,
+                            reason = "未过相关性门槛",
+                        )
+                    )
                     MemoryRecallEngine.scoreWeak(file, recallQuery, weights)?.let { weak += it }
                 } else {
-                    candidates += candidate
+                    strong += candidate
                 }
+                if (strong.size > maxResults) retainBest(strong, maxResults, ::compareCandidates)
+                if (weak.size > WEAK_KEEP) retainBest(weak, WEAK_KEEP, ::compareCandidates)
+                peakCandidates = maxOf(peakCandidates, strong.size + weak.size + fallback.size)
             }
-            // 一条都没命中时，用弱命中兜底（最多两条），而不是让模型完全看不到相关笔记
-            if (candidates.isEmpty() && weak.isNotEmpty()) {
-                weak.sortedWith(
-                    compareByDescending<RecallCandidate> { it.score }
-                        .thenByDescending { it.file.updatedAt },
-                ).take(2).forEach { candidate ->
-                    candidates += candidate
-                    countReason("弱命中兜底")
-                }
-            }
-            // 宽泛问题（“你记得我以前问过什么吗”）命中太少时，用重要且较新的记忆兜底
-            if (recallQuery.broad && candidates.size < 4) {
-                fallback.asSequence()
-                    .sortedWith(
-                        compareByDescending<MemoryFile> { it.importance }
-                            .thenByDescending { it.updatedAt }
-                            .thenBy { it.path },
+            if (page.size < RECALL_PAGE_SIZE) break
+            after = page.last().path
+        }
+
+        // 一条都没命中时，用弱命中兜底（最多两条），而不是让模型完全看不到相关笔记
+        if (strong.isEmpty() && weak.isNotEmpty()) {
+            weak.sortedWith(::compareCandidates).take(minOf(WEAK_KEEP, maxResults)).forEach { candidate ->
+                strong += candidate.copy(stage = 5)
+                countReason("弱命中兜底")
+                record(
+                    RecallDecision(
+                        path = candidate.file.path,
+                        outcome = RecallOutcome.WEAK_FALLBACK,
+                        score = candidate.score,
+                        stage = 5,
+                        reason = candidate.reasons.joinToString("；"),
                     )
-                    .take(4 - candidates.size)
-                    .forEach { file ->
-                        if (candidates.none { it.file.path == file.path }) {
-                            candidates += RecallCandidate(
-                                file = file,
-                                score = 6,
+                )
+            }
+        }
+        // 宽泛问题（“你记得我以前问过什么吗”）命中太少时，用重要且较新的记忆兜底
+        if (recallQuery.broad && strong.size < 4) {
+            fallback.asSequence()
+                .sortedWith(::compareFallback)
+                .take(4 - strong.size)
+                .forEach { file ->
+                    if (strong.none { it.file.path == file.path }) {
+                        val candidate = RecallCandidate(
+                            file = file,
+                            score = 6,
+                            stage = 4,
+                            reasons = listOf("宽泛问题：补充重要记忆"),
+                        )
+                        strong += candidate
+                        countReason("宽泛兜底命中")
+                        record(
+                            RecallDecision(
+                                path = file.path,
+                                outcome = RecallOutcome.BROAD_FALLBACK,
+                                score = candidate.score,
                                 stage = 4,
-                                reasons = listOf("宽泛问题：补充重要记忆"),
+                                reason = "宽泛问题补充",
                             )
-                            countReason("宽泛兜底命中")
-                        }
+                        )
                     }
-            }
-            RecallResult(
-                files = candidates
-                    .sortedWith(
-                        compareByDescending<RecallCandidate> { it.score }
-                            .thenByDescending { it.file.importance * 3 + MemoryRecallEngine.recencyBonus(it.file.updatedAt) }
-                            .thenBy { it.file.path },
+                }
+        }
+
+        // 标题去重与引擎 rank() 一致：同一标题只保留排在最前的一份。
+        val seenTitles = HashSet<String>()
+        val picked = mutableListOf<RecallCandidate>()
+        for (candidate in strong.sortedWith(::compareCandidates)) {
+            val title = candidate.file.title.lowercase(Locale.ROOT)
+            if (!seenTitles.add(title)) {
+                countReason("标题重复")
+                record(
+                    RecallDecision(
+                        path = candidate.file.path,
+                        outcome = RecallOutcome.DEDUPED_BY_TITLE,
+                        score = candidate.score,
+                        stage = candidate.stage,
+                        reason = "与更靠前的同名记忆重复",
                     )
-                    .take(10)
-                    .map { it.file },
-                considered = considered,
-                filtered = filtered,
-                query = query,
-                broad = recallQuery.broad,
-                filterReasons = reasons,
+                )
+                continue
+            }
+            if (picked.size == maxResults) break
+            picked += candidate
+            record(
+                RecallDecision(
+                    path = candidate.file.path,
+                    outcome = RecallOutcome.RETURNED,
+                    score = candidate.score,
+                    stage = candidate.stage,
+                    reason = candidate.reasons.joinToString("；"),
+                )
             )
         }
+
+        RecallResult(
+            files = picked.map { it.file },
+            considered = considered,
+            filtered = filtered,
+            query = query,
+            broad = recallQuery.broad,
+            filterReasons = reasons,
+            decisions = decisions.toList(),
+            pagesRead = pagesRead,
+            scannedChars = scannedChars,
+            peakCandidates = peakCandidates,
+        )
+    }
+
+    private fun compareCandidates(a: RecallCandidate, b: RecallCandidate): Int =
+        compareValuesBy(
+            a, b,
+            { -it.score },
+            { -(it.file.importance * 3 + MemoryRecallEngine.recencyBonus(it.file.updatedAt)) },
+            { it.file.path },
+        )
+
+    private fun compareFallback(a: MemoryFile, b: MemoryFile): Int =
+        compareValuesBy(a, b, { -it.importance }, { -it.updatedAt }, { it.path })
+
+    /** 只保留前 [cap] 个：先追加再淘汰，避免每次插入都排序。 */
+    private fun <T> retainBest(list: MutableList<T>, cap: Int, comparator: Comparator<T>) {
+        if (list.size <= cap) return
+        val worst = list.maxWithOrNull(comparator) ?: return
+        list.remove(worst)
+    }
+
+    private fun <T> offerBounded(list: MutableList<T>, item: T, cap: Int, isWorse: (T, T) -> Boolean) {
+        list += item
+        if (list.size > cap) {
+            val worst = list.reduce { acc, next -> if (isWorse(acc, next)) acc else next }
+            list.remove(worst)
+        }
+    }
 
     suspend fun getFile(assistantId: String, path: String): MemoryFile? {
         val normalized = MemoryFile.normalizePath(path) ?: return null
