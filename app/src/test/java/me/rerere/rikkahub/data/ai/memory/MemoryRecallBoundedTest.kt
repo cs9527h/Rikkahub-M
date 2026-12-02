@@ -4,7 +4,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.TimeoutCancellationException
+import me.rerere.rikkahub.data.ai.memory.MemoryRecallEngine
+import me.rerere.rikkahub.data.ai.memory.MemoryRecallStore
 import me.rerere.rikkahub.data.ai.memory.RecallOutcome
+import me.rerere.rikkahub.data.ai.memory.RecallResult
+import me.rerere.rikkahub.data.ai.memory.buildRecallInjection
+import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.db.dao.MemoryDAO
 import me.rerere.rikkahub.data.db.entity.MemoryFileEntity
 import org.junit.Assert.assertEquals
@@ -176,6 +181,35 @@ class MemoryRecallBoundedTest {
         val returned = result.decisions.filter { it.outcome == RecallOutcome.RETURNED }
         assertEquals(result.files.size, returned.size)
         assertTrue("每条返回都要能说明为什么", returned.all { it.reason.isNotBlank() })
+    }
+
+    @Test
+    fun repositoryOrderMatchesEngineRankAndInjectedMatches() = runTest {
+        val dao = FakeMemoryDAO()
+        val files = (1..20).map { memory(it) }
+        dao.upsertFiles(files)
+        val repository = MemoryRepository(dao)
+        val assistant = Assistant(name = "bounded", enableMemory = true)
+        val scope = assistant.id.toString()
+        dao.upsertFiles((1..20).map { memory(it).copy(assistantId = scope) })
+
+        val query = "alpha 关键词 第 3 条"
+        val engineOrder = MemoryRecallEngine
+            .rank((1..20).map { memory(it).let { e -> me.rerere.rikkahub.data.model.MemoryFile(e.path, e.content, e.updatedAt) } },
+                MemoryRecallEngine.analyze(query), limit = 5)
+            .map { it.file.path }
+        val repositoryOrder = repository.searchRecallWithDiagnostics(scope, query, limit = 5).files.map { it.path }
+        assertEquals("仓库路径必须和 rank() 的排序完全一致", engineOrder, repositoryOrder)
+
+        val store = object : MemoryRecallStore {
+            override suspend fun search(scope: String, query: String): RecallResult =
+                repository.searchRecallWithDiagnostics(scope, query)
+
+            override suspend fun file(scope: String, path: String) =
+                repository.getFile(scope, path)
+        }
+        val injection = buildRecallInjection(assistant, query, hasTools = false, store = store)
+        assertEquals("注入清单必须就是这轮返回的记忆", repositoryOrder, injection?.matches)
     }
 
     private companion object {
