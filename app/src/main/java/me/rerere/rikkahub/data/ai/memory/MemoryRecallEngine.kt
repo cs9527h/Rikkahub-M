@@ -23,13 +23,37 @@ internal data class RecallQuery(
     val broad: Boolean,
     /** 中文二元组，用于语义近似 */
     val bigrams: Set<String>,
-)
+    /** 同义词扩展出来的词：只在原词之外以较低权重参与打分 */
+    val expanded: Set<String> = emptySet(),
+) {
+    /** 参与打分的全部查询词（原词 + 同义扩展），用于统计文档频率 */
+    val allTerms: Set<String> get() = if (expanded.isEmpty()) terms else terms + expanded
+}
 
 internal data class RecallCandidate(
     val file: MemoryFile,
     val score: Int,
     val stage: Int,
     val reasons: List<String>,
+)
+
+/** 一条记忆在本次召回里的去向，用来回答「它为什么没出现」。 */
+internal enum class RecallOutcome {
+    RETURNED,
+    FILTERED_DELETED,
+    FILTERED_OUTDATED,
+    FILTERED_LOW_RELEVANCE,
+    WEAK_FALLBACK,
+    BROAD_FALLBACK,
+    DEDUPED_BY_TITLE,
+}
+
+internal data class RecallDecision(
+    val path: String,
+    val outcome: RecallOutcome,
+    val score: Int = 0,
+    val stage: Int = 0,
+    val reason: String = "",
 )
 
 internal data class RecallResult(
@@ -40,7 +64,16 @@ internal data class RecallResult(
     val broad: Boolean,
     /** 过滤原因计数，例如「低相关 120 条」 */
     val filterReasons: Map<String, Int>,
-)
+    /** 有界样本：最多 [DECISION_LIMIT] 条，足够解释一次召回而不随记忆库增长 */
+    val decisions: List<RecallDecision> = emptyList(),
+    val pagesRead: Int = 0,
+    val scannedChars: Int = 0,
+    val peakCandidates: Int = 0,
+) {
+    companion object {
+        const val DECISION_LIMIT = 64
+    }
+}
 
 /**
  * 查询词的区分度权重（IDF 变体）。
@@ -56,20 +89,28 @@ internal class RecallWeights private constructor(val weights: Map<String, Double
     companion object {
         val NONE = RecallWeights(emptyMap())
 
+        /** 分页扫描时只累计文档频率，不保留整库正文。 */
+        fun ofCounts(total: Int, documentFrequency: Map<String, Int>): RecallWeights {
+            if (total <= 0 || documentFrequency.isEmpty()) return NONE
+            return RecallWeights(
+                documentFrequency.mapValues { (_, hits) ->
+                    if (hits <= 0) 0.0 else ln(1.0 + total.toDouble() / hits)
+                },
+            )
+        }
+
         fun of(files: Iterable<MemoryFile>, query: RecallQuery): RecallWeights {
-            if (query.terms.isEmpty()) return NONE
+            if (query.allTerms.isEmpty()) return NONE
             var count = 0
-            val df = HashMap<String, Int>(query.terms.size)
+            val df = HashMap<String, Int>(query.allTerms.size)
             for (file in files) {
                 count++
                 val text = file.headingText + " " + file.recallBody.lowercase(Locale.ROOT)
-                for (term in query.terms) {
+                for (term in query.allTerms) {
                     if (term in text) df[term] = (df[term] ?: 0) + 1
                 }
             }
-            if (count == 0) return NONE
-            val weights = df.mapValues { (_, hits) -> ln(1.0 + count.toDouble() / hits) }
-            return RecallWeights(weights)
+            return ofCounts(count, df)
         }
     }
 }
@@ -84,6 +125,15 @@ internal object MemoryRecallEngine {
     private const val WEAK_MIN_COVERAGE = 0.20
     /** 弱命中兜底最多给几条 */
     private const val WEAK_FALLBACK_LIMIT = 2
+    /** 同义扩展词只按原词六成权重计分，避免扩展词反客为主 */
+    private const val EXPANDED_WEIGHT = 0.6
+
+    /**
+     * 功能字：由它们组成的二元组多半是跨词边界的噪音（「布前」「查什」「前问」），
+     * 不能用来证明一个问题有具体主题。
+     */
+    private val functionChars: Set<Char> =
+        "的了是我你他她它在有和与就都也还又很把被让给对从到为以于之而其这那个么什怎哪谁吗呢吧啊哦嗯要会能可需前后先再才只更最不没记得问过聊说忘回忆曾提起啥".toSet()
 
     private val phraseSplit = Regex("""[，。！？；,!?;\n]+""")
     private val broadHints = listOf(
@@ -95,6 +145,56 @@ internal object MemoryRecallEngine {
         "remember", "before", "did", "does", "have", "your", "was", "were", "are",
     )
 
+    /** 疑问套话自身的二元组，不能当作「具体主题」。 */
+    private val broadHintBigrams: Set<String> = buildSet {
+        for (hint in broadHints) {
+            if (hint.length < 2) continue
+            for (i in 0..hint.length - 2) add(hint.substring(i, i + 2))
+        }
+        add("有没")
+        add("没有")
+    }
+
+    /**
+     * 本地同义词表：中文召回按二元组做字面匹配，换一种说法就完全命中不到。
+     * 只收「同义且不易误伤」的词组；扩展词以 0.6 权重参与，原词仍然优先。
+     * 不收「升级→迁移」这类跨领域歧义词对：应用更新和数据库迁移都叫「升级」。
+     */
+    private val synonymGroups: List<Set<String>> = listOf(
+        setOf("颜色", "配色", "色板", "主题色", "强调色"),
+        setOf("字体", "字号", "放大", "缩小", "太小"),
+        setOf("关闭", "收起", "隐藏", "关掉"),
+        setOf("上传", "上报", "采集", "收集"),
+        setOf("隐私", "匿名", "遥测", "统计"),
+        setOf("浮层", "浮窗", "悬浮", "小球", "浮球"),
+        setOf("中断", "断了", "断开", "断线"),
+        setOf("长按", "按住", "长摁"),
+        setOf("手势", "侧滑", "滑动"),
+        setOf("桌面", "主屏", "主页", "launcher"),
+        setOf("校验", "验证", "核对"),
+        setOf("表结", "结构", "改表", "迁移", "schema"),
+        setOf("架构", "abi", "arm64", "x86_64"),
+        setOf("技术栈", "语言", "框架", "kotlin", "compose"),
+        setOf("聊天", "对话", "消息"),
+        setOf("重启", "生效", "重新启动"),
+        setOf("清库", "丢数据", "数据丢", "丢失"),
+        setOf("更换", "换新", "迁移到", "搬过"),
+    )
+
+    private val synonymIndex: Map<String, Set<String>> = buildMap {
+        for (group in synonymGroups) {
+            for (term in group) put(term, get(term).orEmpty() + (group - term))
+        }
+    }
+
+    private fun expandSynonyms(terms: Set<String>): Set<String> {
+        if (terms.isEmpty()) return emptySet()
+        val out = LinkedHashSet<String>()
+        for (term in terms) synonymIndex[term]?.let { out += it }
+        out -= terms
+        return out.take(16).toSet()
+    }
+
     fun analyze(text: String): RecallQuery {
         val raw = text.take(2_000).trim()
         val normalized = Normalizer.normalize(raw, Normalizer.Form.NFKC).lowercase(Locale.ROOT)
@@ -104,18 +204,28 @@ internal object MemoryRecallEngine {
             .distinct()
             .take(4)
         val terms = recallTerms(raw)
-        val broad = terms.size < 3 || broadHints.any { it in normalized } &&
-            !terms.any { term -> term.length >= 3 && term !in broadHints }
+        val expanded = expandSynonyms(terms)
+        // 旧判定用「有没有 >=3 字的词」区分宽泛问题，但中文切出来的是二元组，长度几乎总是 2，
+        // 于是只要句子里带「什么/怎么」就整条被判成宽泛问题，具体问题也去走重要度兜底，
+        // 返回一堆按路径排序的无关记忆。这里改为看「除了疑问套话之外还有没有实词」。
+        val concrete = terms.any(::isConcreteTerm)
+        val broad = terms.size < 3 || (broadHints.any { it in normalized } && !concrete)
         return RecallQuery(
             raw = raw,
             terms = terms,
             phrases = phrases,
             broad = broad,
             bigrams = cjkBigrams(normalized),
+            expanded = expanded,
         )
     }
 
+    private fun isConcreteTerm(term: String): Boolean =
+        term !in broadHintBigrams && term.any { it !in functionChars }
+
     fun rank(files: List<MemoryFile>, query: RecallQuery, limit: Int = 10): List<RecallCandidate> {
+        // limit <= 0 表示「不要结果」，绝不能因为走了弱命中兜底又吐出两条
+        if (limit <= 0) return emptyList()
         val weights = RecallWeights.of(files, query)
         val strong = files.asSequence()
             .mapNotNull { score(it, query, weights) }
@@ -132,14 +242,13 @@ internal object MemoryRecallEngine {
         return files.asSequence()
             .mapNotNull { scoreWeak(it, query, weights) }
             .sortedWith(compareByDescending<RecallCandidate> { it.score }.thenBy { it.file.path })
-            .take(WEAK_FALLBACK_LIMIT)
+            .take(minOf(WEAK_FALLBACK_LIMIT, limit))
             .toList()
     }
 
     fun score(file: MemoryFile, query: RecallQuery, weights: RecallWeights = RecallWeights.NONE): RecallCandidate? {
         if (file.isOutdated || file.isDeleted) return null
-        val heading = listOf(file.title, file.description, file.aliases.joinToString(" "), file.path)
-            .joinToString(" ").lowercase(Locale.ROOT)
+        val heading = file.headingText
         val body = file.recallBody.lowercase(Locale.ROOT)
         val reasons = mutableListOf<String>()
         var score = 0
@@ -173,8 +282,8 @@ internal object MemoryRecallEngine {
         var headingHits = 0
         var bodyHits = 0
         var covered = 0.0
-        for (term in query.terms) {
-            val weight = weights.weights[term] ?: 0.0
+        for (term in query.allTerms) {
+            val weight = (weights.weights[term] ?: 0.0) * if (term in query.expanded) EXPANDED_WEIGHT else 1.0
             if (term in heading) {
                 headingHits++
                 score += 8 + (weight * 8).toInt()
@@ -258,8 +367,8 @@ internal object MemoryRecallEngine {
         val body = file.recallBody.lowercase(Locale.ROOT)
         var covered = 0.0
         var hits = 0
-        for (term in query.terms) {
-            val weight = weights.weights[term] ?: 0.0
+        for (term in query.allTerms) {
+            val weight = (weights.weights[term] ?: 0.0) * if (term in query.expanded) EXPANDED_WEIGHT else 1.0
             if (term in heading || term in body) {
                 covered += weight
                 hits++

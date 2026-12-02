@@ -65,6 +65,7 @@ jobs:
           name: CI-unit-results
           path: |
             app/build/test-results/**
+            app/build/reports/memory-recall/**
             ai/build/test-results/**
             telemetry/build/test-results/**
           if-no-files-found: warn
@@ -93,6 +94,7 @@ jobs:
           name: CI-memory-verification
           path: |
             app/build/reports/lint-results*
+            app/build/reports/memory-recall/**
             app/build/reports/androidTests/**
             app/build/outputs/androidTest-results/**
             app/schemas/**

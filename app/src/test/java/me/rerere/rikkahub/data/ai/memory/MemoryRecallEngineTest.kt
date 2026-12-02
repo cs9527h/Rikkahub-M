@@ -88,4 +88,38 @@ class MemoryRecallEngineTest {
         assertFalse(ranked.isEmpty())
         assertEquals("/topics/radio.md", ranked.first().file.path)
     }
+
+    @Test
+    fun zeroLimitNeverFallsBackToWeakMatches() {
+        val files = listOf(
+            memory("/topics/a.md", "A", "只有 aa 一个词"),
+            memory("/topics/b.md", "B", "只有 bb 一个词"),
+            memory("/topics/c.md", "C", "只有 cc 一个词"),
+            memory("/topics/d.md", "D", "只有 dd 一个词"),
+        )
+        val query = MemoryRecallEngine.analyze("aa bb cc dd")
+        assertTrue(MemoryRecallEngine.rank(files, query, limit = 0).isEmpty())
+    }
+
+    @Test
+    fun limitOneCapsWeakFallbackAtOne() {
+        val files = listOf(
+            memory("/topics/a.md", "A", "只有 aa 一个词"),
+            memory("/topics/b.md", "B", "只有 bb 一个词"),
+            memory("/topics/c.md", "C", "只有 cc 一个词"),
+            memory("/topics/d.md", "D", "只有 dd 一个词"),
+        )
+        val query = MemoryRecallEngine.analyze("aa bb cc dd")
+        // 每条只覆盖 1/4，全部走弱命中兜底；limit=1 时不能再返回两条
+        val ranked = MemoryRecallEngine.rank(files, query, limit = 1)
+        assertTrue("limit=1 最多一条，实测 ${ranked.size}", ranked.size <= 1)
+    }
+
+    @Test
+    fun interrogativeWordsDoNotMakeASpecificQueryBroad() {
+        // 「什么」只是疑问套话，句子里还有「发布」「检查」这样的实词，不能整条退化成重要度兜底
+        assertFalse(MemoryRecallEngine.analyze("发布前要检查什么").broad)
+        assertFalse(MemoryRecallEngine.analyze("数据库版本现在是多少").broad)
+        assertTrue(MemoryRecallEngine.analyze("你还记得我以前问过什么吗").broad)
+    }
 }
