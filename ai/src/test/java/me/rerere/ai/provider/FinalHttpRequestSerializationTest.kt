@@ -9,6 +9,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
+import me.rerere.ai.provider.ModelAbility
 import me.rerere.ai.provider.providers.claude.ClaudeProvider
 import me.rerere.ai.provider.providers.openai.OpenAIProvider
 import me.rerere.ai.ui.UIMessage
@@ -54,7 +55,12 @@ class FinalHttpRequestSerializationTest {
 
     private fun client(capture: Capture) = OkHttpClient.Builder().addInterceptor(capture).build()
 
-    private fun model(id: String = "gpt-4o-mini") = Model(modelId = id, displayName = id)
+    private fun model(id: String = "gpt-4o-mini", tools: Boolean = false) = Model(
+        modelId = id,
+        displayName = id,
+        // 只有声明了 TOOL 能力的模型才会把 tools 写进请求体，这是生产代码里的判断
+        abilities = if (tools) listOf(ModelAbility.TOOL) else emptyList(),
+    )
 
     /**
      * JVM 单测里 `android.util.Log` 是未实现的桩，Provider 在真正发请求前会打一行请求体日志，
@@ -170,7 +176,7 @@ class FinalHttpRequestSerializationTest {
         )
         val body = captureOpenAiBody(
             listOf(UIMessage.user("查一下")),
-            params(tools = tools),
+            params(model = model(tools = true), tools = tools),
         ).let { json.parseToJsonElement(it).jsonObject }
 
         val names = body["tools"]!!.jsonArray.map {
@@ -205,5 +211,23 @@ class FinalHttpRequestSerializationTest {
         val roles = body["messages"]!!.jsonArray.map { it.jsonObject["role"]!!.jsonPrimitive.content }
         assertEquals(listOf("user"), roles)
         assertEquals("true", body["stream"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `large histories keep every message in order`() {
+        // 20K 字符量级的上下文：只验证序列化不丢消息、顺序不乱，渲染与费用另算
+        val filler = "历史内容".repeat(500)
+        val messages = buildList {
+            add(UIMessage(role = MessageRole.SYSTEM, parts = listOf(me.rerere.ai.ui.UIMessagePart.Text("你是助手"))))
+            repeat(8) { index ->
+                add(UIMessage.user("第 $index 条：$filler"))
+                add(UIMessage.assistant("收到 $index"))
+            }
+        }
+        val body = captureOpenAiBody(messages, params(sessionId = "fixed-session"))
+            .let { json.parseToJsonElement(it).jsonObject }
+        val sent = body["messages"]!!.jsonArray
+        assertEquals(messages.size, sent.size)
+        assertEquals("第 7 条：", sent[15].jsonObject["content"]!!.jsonPrimitive.content.take(5))
     }
 }
