@@ -81,7 +81,7 @@ class UpdateNotesTest {
     }
 
     @Test
-    fun versionLineAloneStillFallsBack() {
+    fun versionAndSignatureLineStaysButTestCountIsDropped() {
         val body = """
             ## 其他
 
@@ -89,7 +89,9 @@ class UpdateNotesTest {
             - 单元测试 1445 例 0 失败
         """.trimIndent()
 
-        assertEquals(listOf("修复了一些问题"), UpdateNotes.parse(body).single().items)
+        val sections = UpdateNotes.parse(body)
+
+        assertEquals(listOf("版本 1.2.22 / versionCode 89，包名与签名不变"), sections.single().items)
     }
 
     @Test
