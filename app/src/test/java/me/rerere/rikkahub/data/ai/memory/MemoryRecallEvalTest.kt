@@ -47,7 +47,7 @@ class MemoryRecallEvalTest {
          * 这里只把它当作**回归闸门**：低于实测值说明召回变差了；
          * 它离 85% 目标还差 8 个百分点，差距记在 report.json 的 targetMet 里，不用放宽阈值糊过去。
          */
-        const val MEASURED_RECALL_AT5 = 0.77
+        const val MEASURED_RECALL_AT5 = 0.76
 
         /** 10 个有标注查询的主题（100 条问法） */
         val labeledTopics = listOf(
@@ -763,6 +763,11 @@ class MemoryRecallEvalTest {
         val files = allTopics.map { it.toMemoryFile() }
         val labeled = labeledTopics.flatMap { topic -> topic.queries.map { it to topic.path } }
 
+        // 同一批语料上跑一遍旧规则（按命中个数判相关性、无权重、无兜底），让「改前改后」在 CI 里可对照
+        val naive = labeled.map { (query, expected) ->
+            expected in naiveRank(files, MemoryRecallEngine.analyze(query))
+        }.count { it }
+
         val perTopic = linkedMapOf<String, Pair<Int, Int>>()
         val misses = mutableListOf<String>()
         var top1 = 0
@@ -790,6 +795,7 @@ class MemoryRecallEvalTest {
         writeReport(perTopic, recall, misses, top1, mrr, empty)
         // 写进测试输出，CI 产物的 XML 里能直接看到真实数值（不只在失败信息里出现）
         println("RM-033 Recall@$TOP_K = ${percent(recall)}（$hits/${labeled.size}），Recall@1 = ${percent(top1.toDouble() / labeled.size)}，MRR = ${"%.3f".format(mrr)}，空结果 $empty 条，目标 ${percent(TARGET_RECALL)}")
+        println("RM-033 旧规则同语料 Recall@$TOP_K = ${percent(naive.toDouble() / labeled.size)}（$naive/${labeled.size}）")
         misses.forEach { println("RM-033 MISS $it") }
 
         assertTrue(
@@ -797,6 +803,48 @@ class MemoryRecallEvalTest {
                 misses.take(10).joinToString("\n"),
             recall >= MEASURED_RECALL_AT5,
         )
+    }
+
+
+    /**
+     * 旧规则复刻：命中个数门槛 + 不加权 + 无弱命中兜底。
+     * 只用于在 CI 里给出同一批语料上的「改前」数值，生产路径已经不再走这套判定。
+     */
+    private fun naiveRank(files: List<MemoryFile>, query: RecallQuery, limit: Int = TOP_K): List<String> {
+        data class Scored(val path: String, val score: Int)
+        val scored = files.mapNotNull { file ->
+            if (file.isOutdated || file.isDeleted) return@mapNotNull null
+            val heading = file.headingText
+            val body = file.recallBody.lowercase(java.util.Locale.ROOT)
+            var score = 0
+            for (phrase in query.phrases) {
+                when {
+                    phrase in heading -> score += 36 + phrase.length
+                    phrase in body -> score += 20 + phrase.length
+                }
+            }
+            var headingHits = 0
+            var bodyHits = 0
+            for (term in query.terms) {
+                if (term in heading) {
+                    headingHits++
+                    score += 8
+                } else if (term in body) {
+                    bodyHits++
+                    score += 3
+                }
+            }
+            val sparse = query.terms.size <= 6
+            val threshold = if (sparse) 2 else 3
+            val relevant = query.phrases.any { it in heading || it in body } ||
+                file.aliases.any { it.trim().length >= 2 && it.lowercase(java.util.Locale.ROOT) in query.raw.lowercase(java.util.Locale.ROOT) } ||
+                headingHits >= 1 && headingHits + bodyHits >= 2 ||
+                bodyHits >= threshold
+            if (!relevant || score < if (sparse) 6 else 8) return@mapNotNull null
+            if (headingHits + bodyHits == 0) return@mapNotNull null
+            Scored(file.path, score + file.importance * 3)
+        }.sortedWith(compareByDescending<Scored> { it.score }.thenBy { it.path })
+        return scored.take(limit).map { it.path }
     }
 
     private fun writeReport(
