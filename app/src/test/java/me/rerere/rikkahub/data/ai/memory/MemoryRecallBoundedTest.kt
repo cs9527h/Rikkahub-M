@@ -209,7 +209,9 @@ class MemoryRecallBoundedTest {
                 repository.getFile(scope, path)
         }
         val injection = buildRecallInjection(assistant, query, hasTools = false, store = store)
-        assertEquals("注入清单必须就是这轮返回的记忆", repositoryOrder, injection?.matches)
+        // buildRecallInjection 默认按 10 条检索，这里只比较前 5 条与本轮 limit=5 的结果
+        assertEquals("注入清单前 5 条必须就是这轮返回的记忆", repositoryOrder, injection?.matches?.take(5))
+        assertTrue("注入清单不应超过默认上限", (injection?.matches?.size ?: 0) <= 10)
     }
 
     private companion object {

@@ -912,9 +912,10 @@ class MemoryRecallEvalTest {
             Locale.setDefault(Locale.GERMANY)
             val labeled = labeledTopics.flatMap { topic -> topic.queries.map { it to topic.path } }
             val group = runGroup("new-50", Engine.New, allTopics.map { it.toMemoryFile() }, labeled)
-            writeReport(group, listOf(group))
+            val localeDir = File("build/reports/memory-recall-locale")
+            writeReport(group, listOf(group), localeDir)
 
-            val text = File("build/reports/memory-recall/report.json").readText()
+            val text = File(localeDir, "report.json").readText()
             val root = Json.parseToJsonElement(text).jsonObject
             assertEquals(100, root["perQuery"]!!.jsonArray.size)
             assertEquals(100, root["queries"]!!.jsonPrimitive.content.toInt())
@@ -1003,8 +1004,12 @@ class MemoryRecallEvalTest {
         return scored.take(limit).map { it.path }
     }
 
-    private fun writeReport(primary: Group, groups: List<Group>) {
-        val dir = File("build/reports/memory-recall").apply { mkdirs() }
+    private fun writeReport(
+        primary: Group,
+        groups: List<Group>,
+        dir: File = File("build/reports/memory-recall"),
+    ) {
+        dir.mkdirs()
         val perTopic = linkedMapOf<String, Pair<Int, Int>>()
         primary.rows.forEach { row ->
             val (hits, total) = perTopic[row.expected] ?: (0 to 0)
