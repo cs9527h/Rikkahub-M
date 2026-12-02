@@ -66,10 +66,11 @@ class PlaceholderTransformerTest {
     }
 
     @Test
-    fun dateComesFromMessageTimestampInGivenZone() {
-        // 2019-07-04 23:30 UTC 在东八区已经是 7 月 5 日
-        assertEquals(LocalDate.of(2019, 7, 5), dateOf(LocalDateTime(2019, 7, 4, 23, 30), "UTC"))
-        assertEquals(LocalDate.of(2019, 7, 6), dateOf(LocalDateTime(2019, 7, 4, 23, 30)))
+    fun dateFollowsMessageLocalDateAcrossMidnight() {
+        // 消息本地时间是 7 月 5 日 00:10（东八区），换算成 UTC 仍是 7 月 4 日：
+        // 渲染必须取消息自己的本地日期，不能绕设备时区换算
+        assertEquals(LocalDate.of(2019, 7, 5), dateOf(LocalDateTime(2019, 7, 5, 0, 10), "Asia/Shanghai"))
+        assertEquals(LocalDate.of(2019, 7, 4), dateOf(LocalDateTime(2019, 7, 4, 23, 50), "Asia/Shanghai"))
     }
 
     @Test
