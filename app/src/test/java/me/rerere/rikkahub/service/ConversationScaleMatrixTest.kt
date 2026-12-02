@@ -22,7 +22,9 @@ import kotlin.uuid.Uuid
 class ConversationScaleMatrixTest {
 
     private val sizes = listOf(100, 1_000, 20_000)
-    private val window = 120
+
+    /** 100 条的会话装不满 120 的窗口，这种规模用半页窗口，保证裁剪真的发生 */
+    private fun windowFor(size: Int) = if (size > 120) 120 else size / 2
 
     private fun conversation(id: Uuid, total: Int): Conversation =
         Conversation.ofId(id).updateCurrentMessages((0 until total).map { UIMessage.user("m$it") })
@@ -36,7 +38,7 @@ class ConversationScaleMatrixTest {
             val store = FakeConversationStore(full)
             val session = ConversationSession(id, full, this, store, {})
             session.initialize(load = { full })
-            assertTrue("size=$size", session.trimHistoryToRecent(keep = window))
+            assertTrue("size=$size", session.trimHistoryToRecent(keep = windowFor(size)))
 
             session.update {
                 it.updateCurrentMessages(it.messageNodes.flatMap { node -> node.messages } + UIMessage.user("new"))
@@ -62,7 +64,7 @@ class ConversationScaleMatrixTest {
             val store = FakeConversationStore(full)
             val session = ConversationSession(id, full, this, store, {})
             session.initialize(load = { full })
-            assertTrue("size=$size", session.trimHistoryToRecent(keep = window))
+            assertTrue("size=$size", session.trimHistoryToRecent(keep = windowFor(size)))
 
             session.ensureFullHistory { full }
             assertEquals("size=$size", size, session.retainedNodeCount)
@@ -84,7 +86,7 @@ class ConversationScaleMatrixTest {
             val store = FakeConversationStore(full)
             val session = ConversationSession(id, full, this, store, {})
             session.initialize(load = { full })
-            assertTrue("size=$size", session.trimHistoryToRecent(keep = window))
+            assertTrue("size=$size", session.trimHistoryToRecent(keep = windowFor(size)))
 
             session.ensureFullHistory { full }
             val target = session.state.value.messageNodes.first().messages.first().id
@@ -105,7 +107,7 @@ class ConversationScaleMatrixTest {
             val store = FakeConversationStore(full)
             val session = ConversationSession(id, full, this, store, {})
             session.initialize(load = { full })
-            assertTrue("size=$size", session.trimHistoryToRecent(keep = window))
+            assertTrue("size=$size", session.trimHistoryToRecent(keep = windowFor(size)))
 
             session.ensureFullHistory { full }
             val lastNode = session.state.value.messageNodes.last()
@@ -129,7 +131,7 @@ class ConversationScaleMatrixTest {
             val store = FakeConversationStore(full)
             val session = ConversationSession(id, full, this, store, {})
             session.initialize(load = { full })
-            assertTrue("size=$size", session.trimHistoryToRecent(keep = window))
+            assertTrue("size=$size", session.trimHistoryToRecent(keep = windowFor(size)))
 
             session.ensureFullHistory { full }
             val keep = 10
@@ -150,7 +152,7 @@ class ConversationScaleMatrixTest {
             val store = FakeConversationStore(full)
             val session = ConversationSession(id, full, this, store, {})
             session.initialize(load = { full })
-            assertTrue("size=$size", session.trimHistoryToRecent(keep = window))
+            assertTrue("size=$size", session.trimHistoryToRecent(keep = windowFor(size)))
             assertFalse("size=$size", session.state.value.historyComplete)
 
             session.ensureFullHistory { full }
@@ -171,9 +173,9 @@ class ConversationScaleMatrixTest {
             session.initialize(load = { full })
 
             repeat(2) {
-                assertTrue("size=$size", session.trimHistoryToRecent(keep = window))
-                assertEquals("size=$size", window, session.retainedNodeCount)
-                assertEquals("size=$size", size - window, session.state.value.historyStart)
+                assertTrue("size=$size", session.trimHistoryToRecent(keep = windowFor(size)))
+                assertEquals("size=$size", windowFor(size), session.retainedNodeCount)
+                assertEquals("size=$size", size - windowFor(size), session.state.value.historyStart)
                 session.ensureFullHistory { full }
                 assertEquals("size=$size", size, session.retainedNodeCount)
             }
