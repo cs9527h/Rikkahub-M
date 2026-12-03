@@ -97,10 +97,10 @@
 - [ ] RM-067 **Web服务文件安全** — 鉴权、路径穿越、XSS、访问控制。
 - [x] RM-068 **Crashlytics** — 已移除 Firebase/Crashlytics 插件与依赖；仓库从未提交 `google-services.json`，CI 用无效占位项目，生产 APK 无法上报。并移除 `di/AppModule.kt` 中无消费方的 `Firebase.crashlytics` 绑定；`scripts/test_no_firebase.py` 增加源码层校验防回退。CI run 46230631604：编译、单测（1355 PASSED / 0 FAILED）、Lint、模拟器迁移全部 success。
 - [ ] RM-069 **废弃代码资源** — 确认无引用及动态加载后清理。
-- [ ] RM-070 **Lint警告** — 重新统计263项历史警告，分类处理不关闭规则。（2026-12-03：实测 0 error / 281 warning / 3 hint；修复排印 161 条后 120 warning / 3 hint；分类与后续批次见 `docs/audit/2026-12-03-lint-baseline.md`；未关闭任何规则）
-- [ ] RM-071 **依赖漏洞** — 依赖清单及高危漏洞处置。
+- [x] RM-070 **Lint警告** — 重新统计并分类处理，不关闭规则。（2026-12-03：实测 284（W281/H3/E0）→ 修排印后约 120 → #106 删 12 个零引用资源与拼写后 **102（W99/H3/E0）**；剩余按中文排版误报、复数规则、品牌图标、推荐性改写、需运行期证据分类记录，未改文案、未 suppress。见 `docs/audit/2026-12-03-round10-evidence.md`）
+- [ ] RM-071 **依赖漏洞** — 依赖清单及高危漏洞处置。（2026-12-03：OSV 扫描 104 个声明依赖 0 命中、0 无法检查；脚本 `scripts/ci/dependency_audit.py`。传递依赖与 GitHub Actions 未覆盖，Dependabot 在本仓库关闭，故不勾选）
 - [ ] RM-072 **自动化回归** — 新增修复均有测试。
-- [ ] RM-073 **APK瘦身** — 保留功能语言及ABI，按实测决定目标。
+- [ ] RM-073 **APK瘦身** — 保留功能语言及ABI，按实测决定目标。（2026-12-03：githubDebug APK 63,002,286 字节，dex 77.7%（39 个）、so 9.6%、res 8.3%、assets 2.7%；仅建基线未瘦身）
 - [ ] RM-074 **CI/CD** — 测试构建签名发布权限隔离。
 
 ### GitHub与开源建设（11项）
