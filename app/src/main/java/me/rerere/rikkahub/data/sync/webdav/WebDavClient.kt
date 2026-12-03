@@ -36,6 +36,9 @@ class WebDavClient(
     private val config: WebDavConfig,
     private val httpClient: HttpClient,
 ) {
+    /** 只对断网、超时、429、5xx 这类瞬时失败重试；401/403/507 直接返回给界面 */
+    private val retry = WebDavRetry()
+
     private fun WebDavConfig.buildUrl(vararg segments: String): String {
         val base = url.trimEnd('/')
         val pathSegments = listOfNotNull(
@@ -49,6 +52,7 @@ class WebDavClient(
             "$base/${pathSegments.joinToString("/")}"
         }
     }
+
     suspend fun put(
         path: String,
         data: ByteArray,
@@ -58,20 +62,22 @@ class WebDavClient(
             val url = config.buildUrl(path)
             Log.d(TAG, "PUT: $url")
 
-            val response: HttpResponse = httpClient.request(url) {
-                method = HttpMethod.Put
-                basicAuth(config.username, config.password)
-                headers {
-                    append("Content-Type", contentType)
-                    append("Content-Length", data.size.toString())
+            retry.run {
+                val response: HttpResponse = httpClient.request(url) {
+                    method = HttpMethod.Put
+                    basicAuth(config.username, config.password)
+                    headers {
+                        append("Content-Type", contentType)
+                        append("Content-Length", data.size.toString())
+                    }
+                    setBody(data)
                 }
-                setBody(data)
-            }
 
-            if (!response.status.isSuccess()) {
-                val errorBody = response.bodyAsText()
-                Log.e(TAG, "put failed: ${response.status}")
-                throw WebDavException("Failed to put: ${response.status}", response.status.value, errorBody)
+                if (!response.status.isSuccess()) {
+                    val errorBody = response.bodyAsText()
+                    Log.e(TAG, "put failed: ${response.status}")
+                    throw WebDavException("Failed to put: ${response.status}", response.status.value, errorBody)
+                }
             }
 
             Log.d(TAG, "put success: $path")
@@ -88,21 +94,23 @@ class WebDavClient(
             val url = config.buildUrl(path)
             Log.d(TAG, "PUT (stream file): $url")
 
-            val response: HttpResponse = httpClient.request(url) {
-                method = HttpMethod.Put
-                basicAuth(config.username, config.password)
-                headers {
-                    append("Content-Type", contentType)
-                    append("Content-Length", file.length().toString())
+            retry.run {
+                val response: HttpResponse = httpClient.request(url) {
+                    method = HttpMethod.Put
+                    basicAuth(config.username, config.password)
+                    headers {
+                        append("Content-Type", contentType)
+                        append("Content-Length", file.length().toString())
+                    }
+                    // Stream file content to avoid loading the whole backup zip into heap.
+                    setBody(file.readChannel())
                 }
-                // Stream file content to avoid loading the whole backup zip into heap.
-                setBody(file.readChannel())
-            }
 
-            if (!response.status.isSuccess()) {
-                val errorBody = response.bodyAsText()
-                Log.e(TAG, "put(file) failed: ${response.status}")
-                throw WebDavException("Failed to put file: ${response.status}", response.status.value, errorBody)
+                if (!response.status.isSuccess()) {
+                    val errorBody = response.bodyAsText()
+                    Log.e(TAG, "put(file) failed: ${response.status}")
+                    throw WebDavException("Failed to put file: ${response.status}", response.status.value, errorBody)
+                }
             }
 
             Log.d(TAG, "put(file) success: $path (${file.length()} bytes)")
@@ -115,19 +123,21 @@ class WebDavClient(
             val url = config.buildUrl(path)
             Log.d(TAG, "GET: $url")
 
-            val response: HttpResponse = httpClient.request(url) {
-                method = HttpMethod.Get
-                basicAuth(config.username, config.password)
-            }
+            retry.run {
+                val response: HttpResponse = httpClient.request(url) {
+                    method = HttpMethod.Get
+                    basicAuth(config.username, config.password)
+                }
 
-            if (!response.status.isSuccess()) {
-                val errorBody = response.bodyAsText()
-                Log.e(TAG, "get failed: ${response.status}")
-                throw WebDavException("Failed to get: ${response.status}", response.status.value, errorBody)
-            }
+                if (!response.status.isSuccess()) {
+                    val errorBody = response.bodyAsText()
+                    Log.e(TAG, "get failed: ${response.status}")
+                    throw WebDavException("Failed to get: ${response.status}", response.status.value, errorBody)
+                }
 
-            val channel = response.bodyAsChannel()
-            channel.toInputStream().use { it.readBytes() }
+                val channel = response.bodyAsChannel()
+                channel.toInputStream().use { it.readBytes() }
+            }
         }
     }
 
@@ -136,34 +146,46 @@ class WebDavClient(
             val url = config.buildUrl(path)
             Log.d(TAG, "GET (download to file): $url")
 
-            httpClient.prepareRequest(url) {
-                method = HttpMethod.Get
-                basicAuth(config.username, config.password)
-            }.execute { response ->
-                if (!response.status.isSuccess()) {
-                    val errorBody = response.bodyAsText()
-                    Log.e(TAG, "downloadToFile failed: ${response.status}")
-                    throw WebDavException("Failed to download: ${response.status}", response.status.value, errorBody)
+            retry.run { attempt ->
+                // 上一次尝试可能已经写了半截文件：重试前必须清掉，
+                // 否则断流重连后会把「旧内容 + 新内容」拼成一个看似完整的备份
+                if (attempt > 1) {
+                    targetFile.delete()
                 }
 
-                val channel = response.bodyAsChannel()
-                targetFile.outputStream().use { outputStream ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        val bytesRead = channel.readAvailable(buffer)
-                        // -1 才是流结束：只等 isClosedForRead 时若该标志没有置位，
-                        // 这里会 100% CPU 空转到用户杀进程。
-                        if (bytesRead < 0) break
-                        if (bytesRead > 0) {
-                            outputStream.write(buffer, 0, bytesRead)
-                        } else if (channel.isClosedForRead) {
-                            break
+                httpClient.prepareRequest(url) {
+                    method = HttpMethod.Get
+                    basicAuth(config.username, config.password)
+                }.execute { response ->
+                    if (!response.status.isSuccess()) {
+                        val errorBody = response.bodyAsText()
+                        Log.e(TAG, "downloadToFile failed: ${response.status}")
+                        throw WebDavException(
+                            "Failed to download: ${response.status}",
+                            response.status.value,
+                            errorBody
+                        )
+                    }
+
+                    val channel = response.bodyAsChannel()
+                    targetFile.outputStream().use { outputStream ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val bytesRead = channel.readAvailable(buffer)
+                            // -1 才是流结束：只等 isClosedForRead 时若该标志没有置位，
+                            // 这里会 100% CPU 空转到用户杀进程。
+                            if (bytesRead < 0) break
+                            if (bytesRead > 0) {
+                                outputStream.write(buffer, 0, bytesRead)
+                            } else if (channel.isClosedForRead) {
+                                break
+                            }
                         }
                     }
+                    Log.d(TAG, "downloadToFile success: downloaded ${targetFile.length()} bytes")
                 }
-                Log.d(TAG, "downloadToFile success: downloaded ${targetFile.length()} bytes")
+                Unit
             }
-            Unit
         }
     }
 
@@ -172,15 +194,17 @@ class WebDavClient(
             val url = config.buildUrl(path)
             Log.d(TAG, "DELETE: $url")
 
-            val response: HttpResponse = httpClient.request(url) {
-                method = HttpMethod.Delete
-                basicAuth(config.username, config.password)
-            }
+            retry.run {
+                val response: HttpResponse = httpClient.request(url) {
+                    method = HttpMethod.Delete
+                    basicAuth(config.username, config.password)
+                }
 
-            if (!response.status.isSuccess()) {
-                val errorBody = response.bodyAsText()
-                Log.e(TAG, "delete failed: ${response.status}")
-                throw WebDavException("Failed to delete: ${response.status}", response.status.value, errorBody)
+                if (!response.status.isSuccess()) {
+                    val errorBody = response.bodyAsText()
+                    Log.e(TAG, "delete failed: ${response.status}")
+                    throw WebDavException("Failed to delete: ${response.status}", response.status.value, errorBody)
+                }
             }
 
             Log.d(TAG, "delete success: $path")
@@ -193,23 +217,25 @@ class WebDavClient(
             val url = config.buildUrl(path)
             Log.d(TAG, "HEAD: $url")
 
-            val response: HttpResponse = httpClient.request(url) {
-                method = HttpMethod.Head
-                basicAuth(config.username, config.password)
-            }
+            retry.run {
+                val response: HttpResponse = httpClient.request(url) {
+                    method = HttpMethod.Head
+                    basicAuth(config.username, config.password)
+                }
 
-            if (!response.status.isSuccess()) {
-                throw WebDavException("Resource not found: ${response.status}", response.status.value, "")
-            }
+                if (!response.status.isSuccess()) {
+                    throw WebDavException("Resource not found: ${response.status}", response.status.value, "")
+                }
 
-            WebDavResourceInfo(
-                href = path,
-                displayName = path.substringAfterLast("/"),
-                contentLength = response.headers["Content-Length"]?.toLongOrNull() ?: 0,
-                contentType = response.headers["Content-Type"] ?: "application/octet-stream",
-                lastModified = parseLastModified(response.headers["Last-Modified"]),
-                isCollection = false,
-            )
+                WebDavResourceInfo(
+                    href = path,
+                    displayName = path.substringAfterLast("/"),
+                    contentLength = response.headers["Content-Length"]?.toLongOrNull() ?: 0,
+                    contentType = response.headers["Content-Type"] ?: "application/octet-stream",
+                    lastModified = parseLastModified(response.headers["Last-Modified"]),
+                    isCollection = false,
+                )
+            }
         }
     }
 
@@ -218,20 +244,22 @@ class WebDavClient(
             val url = config.buildUrl(path)
             Log.d(TAG, "MKCOL: $url")
 
-            val response: HttpResponse = httpClient.request(url) {
-                method = HttpMethod("MKCOL")
-                basicAuth(config.username, config.password)
-            }
+            retry.run {
+                val response: HttpResponse = httpClient.request(url) {
+                    method = HttpMethod("MKCOL")
+                    basicAuth(config.username, config.password)
+                }
 
-            // 201 Created or 405 Method Not Allowed (already exists) are acceptable
-            if (!response.status.isSuccess() && response.status != HttpStatusCode.MethodNotAllowed) {
-                val errorBody = response.bodyAsText()
-                Log.e(TAG, "mkcol failed: ${response.status}")
-                throw WebDavException(
-                    "Failed to create collection: ${response.status}",
-                    response.status.value,
-                    errorBody
-                )
+                // 201 Created or 405 Method Not Allowed (already exists) are acceptable
+                if (!response.status.isSuccess() && response.status != HttpStatusCode.MethodNotAllowed) {
+                    val errorBody = response.bodyAsText()
+                    Log.e(TAG, "mkcol failed: ${response.status}")
+                    throw WebDavException(
+                        "Failed to create collection: ${response.status}",
+                        response.status.value,
+                        errorBody
+                    )
+                }
             }
 
             Log.d(TAG, "mkcol success: $path")
@@ -259,24 +287,26 @@ class WebDavClient(
                 |</D:propfind>
             """.trimMargin()
 
-            val response: HttpResponse = httpClient.request(url) {
-                method = HttpMethod("PROPFIND")
-                basicAuth(config.username, config.password)
-                headers {
-                    append("Content-Type", "application/xml; charset=utf-8")
-                    append("Depth", depth.toString())
+            retry.run {
+                val response: HttpResponse = httpClient.request(url) {
+                    method = HttpMethod("PROPFIND")
+                    basicAuth(config.username, config.password)
+                    headers {
+                        append("Content-Type", "application/xml; charset=utf-8")
+                        append("Depth", depth.toString())
+                    }
+                    setBody(propfindBody)
                 }
-                setBody(propfindBody)
-            }
 
-            if (!response.status.isSuccess() && response.status.value != 207) {
-                val errorBody = response.bodyAsText()
-                Log.e(TAG, "propfind failed: ${response.status}")
-                throw WebDavException("Failed to propfind: ${response.status}", response.status.value, errorBody)
-            }
+                if (!response.status.isSuccess() && response.status.value != 207) {
+                    val errorBody = response.bodyAsText()
+                    Log.e(TAG, "propfind failed: ${response.status}")
+                    throw WebDavException("Failed to propfind: ${response.status}", response.status.value, errorBody)
+                }
 
-            val xmlBody = response.bodyAsText()
-            parsePropfindResponse(xmlBody, url)
+                val xmlBody = response.bodyAsText()
+                parsePropfindResponse(xmlBody, url)
+            }
         }
     }
 
