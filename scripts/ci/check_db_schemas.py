@@ -16,7 +16,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 DB_DIR = ROOT / "app" / "schemas" / "me.rerere.rikkahub.data.db.AppDatabase"
-APP_DATABASE = ROOT / "app" / "src" / "main" / "java" / "me" / "rerere" / "rikkahub" / "data" / "db" / "AppDatabase.kt"
+DB_SRC = ROOT / "app" / "src" / "main" / "java" / "me" / "rerere" / "rikkahub" / "data" / "db"
+APP_DATABASE = DB_SRC / "AppDatabase.kt"
+DB_FACTORY = DB_SRC / "AppDatabaseFactory.kt"
+MIGRATION_DIR = DB_SRC / "migrations"
 
 
 def declared_version() -> int:
@@ -33,6 +36,50 @@ def schema_versions() -> list[int]:
         if path.stem.isdigit():
             versions.append(int(path.stem))
     return sorted(versions)
+
+
+def registered_steps() -> set[tuple[int, int]]:
+    """把 AutoMigration 注解和手写 Migration 都解析成 (from, to) 集合。"""
+    steps: set[tuple[int, int]] = set()
+    auto = re.findall(
+        r"AutoMigration\(\s*from\s*=\s*(\d+)\s*,\s*to\s*=\s*(\d+)",
+        APP_DATABASE.read_text(encoding="utf-8"),
+    )
+    steps.update((int(a), int(b)) for a, b in auto)
+    for name in re.findall(r"(Migration_\d+_\d+)", DB_FACTORY.read_text(encoding="utf-8")):
+        _, a, b = name.split("_")
+        steps.add((int(a), int(b)))
+    # addMigrations() 里注册、但文件不存在的，也要算出来，后面按文件核对
+    for name in re.findall(r"(Migration_\d+_\d+)", DB_FACTORY.read_text(encoding="utf-8")):
+        if not (MIGRATION_DIR / f"{name}.kt").exists():
+            steps.discard((int(name.split('_')[1]), int(name.split('_')[2])))
+    return steps
+
+
+def step_gaps(version: int) -> list[str]:
+    """1..version 的每一步都必须有自动或手写迁移，缺一步旧用户就升不上来。"""
+    steps = registered_steps()
+    problems: list[str] = []
+    for v in range(1, version):
+        if (v, v + 1) not in steps:
+            problems.append(f"缺少 {v}→{v + 1} 的迁移（AutoMigration 或 migrations/Migration_{v}_{v + 1}.kt）")
+    # 注册了但文件不存在的手写迁移，编译期就会挂，这里提前说清楚
+    factory = DB_FACTORY.read_text(encoding="utf-8")
+    for name in sorted(set(re.findall(r"(Migration_\d+_\d+)", factory))):
+        if not (MIGRATION_DIR / f"{name}.kt").exists():
+            problems.append(f"{name} 在 AppDatabaseFactory 注册了，但 {MIGRATION_DIR.name}/{name}.kt 不存在")
+    return problems
+
+
+def destructive_config_problems() -> list[str]:
+    """破坏性迁移会静默清库，本产品不允许。"""
+    problems = []
+    for path in DB_SRC.rglob("*.kt"):
+        text = path.read_text(encoding="utf-8")
+        for token in ("fallbackToDestructiveMigration", "fallbackToDestructiveMigrationOnDowngrade"):
+            if token in text:
+                problems.append(f"{path.relative_to(ROOT)} 使用了 {token}（会静默清空用户数据库）")
+    return problems
 
 
 def main() -> int:
@@ -65,6 +112,10 @@ def main() -> int:
             if declared != v:
                 problems.append(f"{v}.json 内部 version={declared}，与文件名不一致")
 
+    if versions:
+        problems.extend(step_gaps(version))
+    problems.extend(destructive_config_problems())
+
     if problems:
         print("数据库 schema 门禁失败：")
         for item in problems:
@@ -73,7 +124,10 @@ def main() -> int:
         print("版本提升后请用真实构建产物补齐 schema（Room 在编译时生成），不要手写。")
         return 1
 
-    print(f"数据库 schema 门禁通过：version={version}，schema 覆盖 {min(versions)}..{version}，共 {len(versions)} 个。")
+    print(
+        f"数据库 schema 门禁通过：version={version}，schema 覆盖 {min(versions)}..{version}，"
+        f"共 {len(versions)} 个；1→{version} 共 {version - 1} 步迁移全部有注册，无破坏性迁移配置。"
+    )
     return 0
 
 

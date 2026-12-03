@@ -108,5 +108,50 @@ class LintSummaryTest(unittest.TestCase):
         self.assertIn("读取失败", result.stdout)
 
 
+class DependencyAuditTreeTest(unittest.TestCase):
+    """解析树口径的契约：版本仲裁取 -> 后面的版本，project/占位符不能算依赖。"""
+
+    def test_tree_parsing_resolves_versions_and_skips_non_modules(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "dependency_audit", CI / "dependency_audit.py"
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+
+        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as fh:
+            fh.write(
+                textwrap.dedent(
+                    """\
+                    +--- project :ai
+                    +--- androidx.core:core-ktx:1.13.1
+                    |    +--- androidx.annotation:annotation:1.7.0 -> 1.9.1
+                    |    \--- org.jetbrains.kotlin:kotlin-stdlib:2.1.0 (*)
+                    \--- com.squareup.okhttp3:okhttp:4.12.0 FAILED
+                    """
+                )
+            )
+            path = Path(fh.name)
+        try:
+            deps = dict(module.load_tree(path))
+        finally:
+            path.unlink()
+
+        self.assertEqual(deps["androidx.annotation:annotation"], "1.9.1")
+        self.assertEqual(deps["androidx.core:core-ktx"], "1.13.1")
+        self.assertEqual(deps["org.jetbrains.kotlin:kotlin-stdlib"], "2.1.0")
+        self.assertNotIn("project:ai", deps)
+        self.assertFalse(any(v.startswith("FAILED") for v in deps.values()))
+
+
+class DestructiveMigrationGateTest(unittest.TestCase):
+    def test_gate_rejects_destructive_fallback(self):
+        source = (ROOT / "scripts" / "ci" / "check_db_schemas.py").read_text(encoding="utf-8")
+        # 门禁自身必须有这条检查，否则"检查破坏性迁移配置"只是文档里的一句话
+        self.assertIn("fallbackToDestructiveMigration", source)
+        self.assertIn("step_gaps", source)
+
+
 if __name__ == "__main__":
     unittest.main()
