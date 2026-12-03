@@ -70,7 +70,7 @@
 - [ ] RM-046 **跨设备恢复** — 两台真机验证全部数据。
 - [ ] RM-047 **WebDAV/S3** — 断网、超时、空间不足、认证失效。
 - [ ] RM-048 **第三方迁移** — RikkaHub、Chatbox、DeepSeek、Cherry Studio。
-- [ ] RM-049 **文件预览** — PDF、图片、文档、Markdown等回归。
+- [x] RM-049 **文件预览** — PDF、图片、文档、Markdown等回归。（2026-12-03，API 35 模拟器：[#128](https://github.com/cs9527h/Rikkahub-M/pull/128) [PDF 3/3](https://github.com/cs9527h/Rikkahub-M/actions/runs/47051740039/artifacts/15691964871) 验证双向翻页、失败页可离开、无效 PDF 提示；[#161](https://github.com/cs9527h/Rikkahub-M/pull/161) [预览 3/3](https://github.com/cs9527h/Rikkahub-M/actions/runs/47067585436/artifacts/15701520519) 验证合成 PNG 像素、DOCX 正文及原件导出入口、Markdown 标题和本地图像替代文字；不代表所有格式或真机已测。）
 - [ ] RM-050 **无用附件清理** — 引用检查及预览，禁止误删。
 - [ ] RM-051 **头像附件保护** — 恢复迁移改名清理后引用有效。
 
