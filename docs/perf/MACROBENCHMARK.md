@@ -12,6 +12,20 @@
 
 发送消息、流式 Markdown、长列表滚动的基准需要 `app/baselineprofile/mock-provider.patch`，本轮未恢复为默认套件，避免没有应用补丁时误跑。
 
+## 云端自动采集（RM-010）
+
+`.github/workflows/rm010-startup-benchmark.yml` 在 CI 的 API 35 模拟器上跑
+`StartupBenchmarks`（`scripts/ci/run-startup-benchmark.sh`），再用
+`startup_distribution.py --device-kind emulator` 生成分位数报告并上传
+`startup-distribution.json` 与原始 `*-benchmarkData.json`。
+
+- 触发：手动 `workflow_dispatch`，或改动 `app/baselineprofile/**`、
+  `scripts/perf/startup_distribution.py`、该工作流自身的 PR。
+- 口径：报告里 `deviceKind=emulator`，只用于趋势与回归对比；样本不足会标 `partial`。
+  **它不产出真机 P50，也不写 `docs/perf/baseline.json`。**
+- 真机 P50/P95 仍按 `docs/internal/DEVICE_ACCEPTANCE_2.0.0.md` 的 RM-001 / RM-010 条目采集，
+  采集后把 JSON 与 trace 一起归档。
+
 ## 运行
 
 物理设备优先：
