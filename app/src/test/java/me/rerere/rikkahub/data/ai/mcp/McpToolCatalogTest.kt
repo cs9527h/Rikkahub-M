@@ -6,6 +6,8 @@ import io.modelcontextprotocol.kotlin.sdk.types.ToolSchema
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -90,6 +92,76 @@ class McpToolCatalogTest {
             assertSame(expected, failure)
         }
     }
+
+    @Test
+    fun catalogFromOldEndpointOrTransportCannotReplaceTheNewCatalog() {
+        val connected = server()
+        val newEndpoint = connected.copy(url = "https://second.example.test/mcp")
+        val newTransport = McpServerConfig.SseTransportServer(
+            id = connected.id,
+            url = connected.url,
+            commonOptions = connected.commonOptions,
+        )
+        val response = listOf(tool("obsolete"))
+        assertNull(newEndpoint.withDiscoveredTools(connected, response))
+        assertNull(newTransport.withDiscoveredTools(connected, response))
+    }
+
+    @Test
+    fun catalogFromOldCredentialsCannotReplaceTheNewCatalog() {
+        val connected = server()
+        val newHeaders = connected.copy(
+            commonOptions = connected.commonOptions.copy(headers = listOf("Authorization" to "Bearer new")),
+        )
+        val authorized = connected.copy(
+            commonOptions = connected.commonOptions.copy(oauth = McpOAuthState(enabled = true, accessToken = "old")),
+        )
+        val refreshed = authorized.copy(
+            commonOptions = authorized.commonOptions.copy(oauth = McpOAuthState(enabled = true, accessToken = "new")),
+        )
+        val response = listOf(tool("obsolete"))
+        assertNull(newHeaders.withDiscoveredTools(connected, response))
+        assertNull(refreshed.withDiscoveredTools(authorized, response))
+    }
+
+    @Test
+    fun disabledAndDifferentServersCannotReceiveTheCatalog() {
+        val connected = server()
+        val disabled = connected.copy(commonOptions = connected.commonOptions.copy(enable = false))
+        val unnamed = connected.copy(commonOptions = connected.commonOptions.copy(name = " "))
+        val replacement = server()
+        val response = listOf(tool("obsolete"))
+        assertNull(disabled.withDiscoveredTools(connected, response))
+        assertNull(unnamed.withDiscoveredTools(connected, response))
+        assertNull(replacement.withDiscoveredTools(connected, response))
+    }
+
+    @Test
+    fun currentCatalogPreservesTheLatestToolSwitchAndApprovalWhenItPublishes() {
+        val connected = server()
+        val configured = connected.copy(commonOptions = connected.commonOptions.copy(
+            tools = listOf(
+                McpTool(name = "existing", description = "before", enable = false, needsApproval = true),
+                McpTool(name = "removed"),
+            ),
+        ))
+        val updated = requireNotNull(configured.withDiscoveredTools(
+            connected,
+            listOf(tool("existing").copy(description = "after"), tool("added")),
+        ))
+        val (existing, added) = updated.commonOptions.tools
+        assertEquals(configured.connectionKey(), updated.connectionKey())
+        assertEquals(listOf("existing", "added"), updated.commonOptions.tools.map { it.name })
+        assertEquals("after", existing.description)
+        assertFalse(existing.enable)
+        assertTrue(existing.needsApproval)
+        assertTrue(added.enable)
+    }
+
+    private fun server() = McpServerConfig.StreamableHTTPServer(
+        commonOptions = McpCommonOptions(name = "Synthetic MCP"),
+        url = "https://first.example.test/mcp",
+    )
 
     private fun tool(name: String): Tool = Tool(name = name, inputSchema = ToolSchema())
 }

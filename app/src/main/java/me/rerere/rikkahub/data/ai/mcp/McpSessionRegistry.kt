@@ -13,7 +13,6 @@ import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequest
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
-import io.modelcontextprotocol.kotlin.sdk.types.Tool
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -195,6 +194,7 @@ internal class McpSessionRegistry(
             }
 
             val config = oauthCoordinator.ensureFreshToken(session.config)
+            if (!isCurrentConnection(session, config)) return@withLock ConnectResult.Stale
             session.config = config
             if (!forceReconnect &&
                 session.client != null &&
@@ -216,9 +216,7 @@ internal class McpSessionRegistry(
             try {
                 sdkClient.connect(transport)
                 val syncedConfig = syncTools(session, sdkClient, config)
-                if (sessions[config.id] !== session ||
-                    !hasSameConnectionParameters(config, syncedConfig)
-                ) {
+                if (syncedConfig == null) {
                     closeClient(sdkClient)
                     return@withLock ConnectResult.Stale
                 }
@@ -235,8 +233,11 @@ internal class McpSessionRegistry(
                 throw e
             } catch (e: Exception) {
                 closeClient(sdkClient)
+                if (!isCurrentConnection(session, config)) return@withLock ConnectResult.Stale
                 Log.e(TAG, "Failed to connect MCP server ${config.id}", e)
-                if (oauthCoordinator.needsAuthorization(config, e)) {
+                val needsAuthorization = oauthCoordinator.needsAuthorization(config, e)
+                if (!isCurrentConnection(session, config)) return@withLock ConnectResult.Stale
+                if (needsAuthorization) {
                     statusStore.update(config.id, McpStatus.NeedsAuthorization)
                     ConnectResult.NeedsAuthorization
                 } else {
@@ -254,56 +255,61 @@ internal class McpSessionRegistry(
             return
         }
 
-        var reconnectConfig: McpServerConfig? = null
         withContext(Dispatchers.IO) {
             session.lifecycleMutex.withLock {
                 val sdkClient = session.client ?: return@withLock
                 val connectedConfig = session.connectedConfig ?: return@withLock
-                statusStore.withSyncFeedback(config.id, isCurrent = { sessions[config.id] === session }) {
+                val id = connectedConfig.id
+                statusStore.withSyncFeedback(id, isCurrent = { sessions[id] === session }) {
                     try {
-                        val syncedConfig = syncTools(session, sdkClient, session.config)
+                        val syncedConfig = syncTools(session, sdkClient, connectedConfig)
+                            ?: return@withSyncFeedback
                         session.config = syncedConfig
-                        if (hasSameConnectionParameters(connectedConfig, syncedConfig)) {
-                            session.connectedConfig = syncedConfig
-                            statusStore.update(config.id, McpStatus.Connected)
-                        } else {
-                            reconnectConfig = syncedConfig
-                        }
+                        session.connectedConfig = syncedConfig
+                        statusStore.update(id, McpStatus.Connected)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        if (oauthCoordinator.needsAuthorization(config, e)) {
-                            statusStore.update(config.id, McpStatus.NeedsAuthorization)
+                        if (!isCurrentConnection(session, connectedConfig)) return@withSyncFeedback
+                        val needsAuthorization = oauthCoordinator.needsAuthorization(connectedConfig, e)
+                        if (!isCurrentConnection(session, connectedConfig)) return@withSyncFeedback
+                        statusStore.update(id, if (needsAuthorization) {
+                            McpStatus.NeedsAuthorization
                         } else {
-                            statusStore.update(config.id, McpStatus.Error.from(e))
-                        }
+                            McpStatus.Error.from(e)
+                        })
                     }
                 }
             }
         }
-        reconnectConfig?.let { addClient(it) }
     }
+
+    private fun isCurrentConnection(session: McpSession, config: McpServerConfig): Boolean =
+        sessions[config.id] === session &&
+            settingsStore.settingsFlow.value.mcpServers.any { it.acceptsCatalogFrom(config) }
 
     private suspend fun syncTools(
         session: McpSession,
         sdkClient: Client,
         connectionConfig: McpServerConfig,
-    ): McpServerConfig {
+    ): McpServerConfig? {
+        if (!isCurrentConnection(session, connectionConfig)) return null
         val serverTools = loadMcpToolCatalog { request -> sdkClient.listTools(request) }
-        Log.i(TAG, "Synced ${serverTools.size} tools from ${connectionConfig.id}")
-        var updatedConfig = connectionConfig
+        var updatedConfig: McpServerConfig? = null
         settingsStore.update { old ->
-            old.copy(
-                mcpServers = old.mcpServers.map { storedConfig ->
-                    if (storedConfig.id != connectionConfig.id) return@map storedConfig
-                    val tools = mergeTools(storedConfig.commonOptions.tools, serverTools)
-                    storedConfig.clone(commonOptions = storedConfig.commonOptions.copy(tools = tools))
-                        .also { updatedConfig = it }
-                }
-            )
+            if (sessions[connectionConfig.id] !== session) return@update old
+            val servers = old.mcpServers.map { storedConfig ->
+                storedConfig.withDiscoveredTools(connectionConfig, serverTools)
+                    ?.also { updatedConfig = it }
+                    ?: storedConfig
+            }
+            if (updatedConfig == null) old else old.copy(mcpServers = servers)
         }
-        session.config = updatedConfig
-        return updatedConfig
+        val published = updatedConfig ?: return null
+        // A newer configuration can arrive while SettingsStore is persisting the result.
+        if (!isCurrentConnection(session, connectionConfig)) return null
+        Log.i(TAG, "Synced ${serverTools.size} tools from ${connectionConfig.id}")
+        return published
     }
 
     private fun installTransportCallbacks(
@@ -474,20 +480,5 @@ private fun McpServerConfig.resolvedHeaders(): List<Pair<String, String>> {
         base + ("Authorization" to "Bearer $token")
     } else {
         base
-    }
-}
-
-private fun mergeTools(storedTools: List<McpTool>, serverTools: List<Tool>): List<McpTool> {
-    val toolsByName = storedTools.associateBy { it.name }
-    return serverTools.map { serverTool ->
-        toolsByName[serverTool.name]?.copy(
-            description = serverTool.description,
-            inputSchema = serverTool.inputSchema.toSchema(),
-        ) ?: McpTool(
-            name = serverTool.name,
-            description = serverTool.description,
-            enable = true,
-            inputSchema = serverTool.inputSchema.toSchema(),
-        )
     }
 }

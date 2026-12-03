@@ -1,6 +1,5 @@
 package me.rerere.rikkahub.data.ai.mcp
 
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,13 +21,13 @@ internal class McpStatusStore {
         _status.update { current -> current + (configId to status) }
     }
 
-    /** Pull-to-refresh has a UI-owned coroutine. Cancellation must not strand its progress state. */
+    /** Restore an unreported refresh outcome when it is cancelled or its response is superseded. */
     suspend fun withSyncFeedback(configId: Uuid, isCurrent: () -> Boolean, sync: suspend () -> Unit) {
         if (!isCurrent()) return
         val previous = _status.getAndUpdate { it + (configId to McpStatus.Connecting) }[configId]
         try {
             sync()
-        } catch (cancelled: CancellationException) {
+        } finally {
             _status.update { current ->
                 when {
                     !isCurrent() || current[configId] != McpStatus.Connecting -> current
@@ -36,7 +35,6 @@ internal class McpStatusStore {
                     else -> current + (configId to previous)
                 }
             }
-            throw cancelled
         }
     }
 

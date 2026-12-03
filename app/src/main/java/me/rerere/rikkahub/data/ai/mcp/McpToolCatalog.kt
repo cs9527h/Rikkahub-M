@@ -26,3 +26,23 @@ internal suspend fun loadMcpToolCatalog(
 
     error("MCP tool list exceeded the pagination limit")
 }
+
+/** Only the active configuration for this transport and credentials can accept its tool catalog. */
+internal fun McpServerConfig.acceptsCatalogFrom(connection: McpServerConfig): Boolean =
+    id == connection.id && commonOptions.enable && commonOptions.name.isNotBlank() &&
+        connectionKey() == connection.connectionKey()
+
+internal fun McpServerConfig.withDiscoveredTools(
+    connection: McpServerConfig,
+    discovered: List<Tool>,
+): McpServerConfig? {
+    if (!acceptsCatalogFrom(connection)) return null
+    val existing = commonOptions.tools.associateBy { it.name }
+    val tools = discovered.map { tool ->
+        (existing[tool.name] ?: McpTool(name = tool.name)).copy(
+            description = tool.description,
+            inputSchema = tool.inputSchema.toSchema(),
+        )
+    }
+    return clone(commonOptions = commonOptions.copy(tools = tools))
+}

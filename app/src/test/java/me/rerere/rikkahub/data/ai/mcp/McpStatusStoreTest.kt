@@ -65,6 +65,16 @@ class McpStatusStoreTest {
         assertFalse(server in store.status.value)
     }
 
+    @Test fun discardedRefreshRestoresThePreviousStatus() = runBlocking {
+        val store = McpStatusStore()
+        val server = Uuid.random()
+        store.update(server, McpStatus.Connected)
+        store.withSyncFeedback(server, isCurrent = { true }) {
+            assertEquals(McpStatus.Connecting, store.status.value[server])
+        }
+        assertEquals(McpStatus.Connected, store.status.value[server])
+    }
+
     @Test fun completedRefreshKeepsItsReportedTerminalStatus() = runBlocking {
         val store = McpStatusStore()
         val server = Uuid.random()
