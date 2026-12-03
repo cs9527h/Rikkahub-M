@@ -71,4 +71,46 @@ class UsageCostTest {
     fun `zero token usage costs zero`() {
         assertEquals(0.0, UsageCost.of(0, 0, 0, 0, pricing), 0.0)
     }
+
+    @Test
+    fun `reasoning tokens are split out of output instead of double charged`() {
+        val withReasoningPrice = pricing.copy(reasoningPerMillion = 5.0)
+        val cost = UsageCost.of(
+            promptTokens = 0,
+            completionTokens = 1_000,
+            cachedTokens = 0,
+            cacheWriteTokens = 0,
+            reasoningTokens = 400,
+            pricing = withReasoningPrice,
+        )
+        // 600 可见输出 * 2 + 400 推理 * 5 = 3200 / 1e6，而不是 1000 * 2 + 400 * 5
+        assertEquals(0.0032, cost, 1e-12)
+    }
+
+    @Test
+    fun `missing reasoning price falls back to output price`() {
+        val cost = UsageCost.of(
+            promptTokens = 0,
+            completionTokens = 1_000,
+            cachedTokens = 0,
+            cacheWriteTokens = 0,
+            reasoningTokens = 400,
+            pricing = pricing,
+        )
+        // 与不拆分时一致：1000 * 2
+        assertEquals(0.002, cost, 1e-12)
+    }
+
+    @Test
+    fun `reasoning larger than completion is clamped`() {
+        val cost = UsageCost.of(
+            promptTokens = 0,
+            completionTokens = 100,
+            cachedTokens = 0,
+            cacheWriteTokens = 0,
+            reasoningTokens = 900,
+            pricing = pricing.copy(reasoningPerMillion = 5.0),
+        )
+        assertEquals(100 * 5.0 / 1_000_000.0, cost, 1e-12)
+    }
 }

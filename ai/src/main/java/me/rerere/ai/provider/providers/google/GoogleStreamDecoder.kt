@@ -166,6 +166,8 @@ internal class GoogleStreamDecoder(
             completionTokens = candidateTokens + thoughtTokens,
             totalTokens = totalTokens,
             cachedTokens = cachedTokens,
+            // thoughtsTokenCount 已经计入 completion，这里只记录拆分，不额外加总
+            reasoningTokens = thoughtTokens.coerceIn(0, candidateTokens + thoughtTokens),
         )
     }
 

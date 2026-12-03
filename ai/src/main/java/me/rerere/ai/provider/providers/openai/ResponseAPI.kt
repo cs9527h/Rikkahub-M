@@ -693,13 +693,20 @@ class ResponseAPI(
 
     private fun parseTokenUsage(jsonObject: JsonObject?): TokenUsage? {
         if (jsonObject == null) return null
+        val completionTokens = jsonObject["output_tokens"]?.jsonPrimitive?.intOrNull ?: 0
         return TokenUsage(
             promptTokens = jsonObject["input_tokens"]?.jsonPrimitive?.intOrNull ?: 0,
-            completionTokens = jsonObject["output_tokens"]?.jsonPrimitive?.intOrNull ?: 0,
+            completionTokens = completionTokens,
             totalTokens = jsonObject["total_tokens"]?.jsonPrimitive?.intOrNull ?: 0,
             cachedTokens =
             jsonObject["input_tokens_details"]?.jsonObjectOrNull?.get("cached_tokens")?.jsonPrimitive?.intOrNull
-                ?: 0
+                ?: 0,
+            // Responses API 把推理 Token 放在 output_tokens_details，同样是 output 的子集
+            reasoningTokens = (
+                jsonObject["output_tokens_details"]?.jsonObjectOrNull
+                    ?.get("reasoning_tokens")?.jsonPrimitive?.intOrNull
+                    ?: 0
+                ).coerceIn(0, completionTokens),
         )
     }
 }

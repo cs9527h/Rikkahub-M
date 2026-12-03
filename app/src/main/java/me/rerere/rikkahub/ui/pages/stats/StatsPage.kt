@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.Brain02
 import me.rerere.hugeicons.stroke.ChartColumn
 import me.rerere.hugeicons.stroke.Download04
 import me.rerere.hugeicons.stroke.Message01
@@ -546,6 +547,30 @@ private fun UsageTotalsGrid(usage: UsageStats, modifier: Modifier = Modifier) {
                     (totals.promptTokens - totals.cachedTokens - totals.cacheWriteTokens).coerceAtLeast(0)
                 ),
             )
+        }
+        // 推理 Token 已含在输出里，单列一张卡只做拆分展示，不参与上面的加总
+        if (totals.reasoningTokens > 0) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                StatCard(
+                    modifier = Modifier.weight(1f),
+                    icon = HugeIcons.Brain02,
+                    label = stringResource(R.string.stats_page_reasoning_tokens),
+                    value = formatTokens(totals.reasoningTokens),
+                )
+                StatCard(
+                    modifier = Modifier.weight(1f),
+                    icon = HugeIcons.PercentCircle,
+                    label = stringResource(R.string.stats_page_reasoning_share),
+                    value = if (totals.completionTokens > 0) {
+                        "%.1f%%".format(totals.reasoningTokens * 100.0 / totals.completionTokens)
+                    } else {
+                        "-"
+                    },
+                )
+            }
         }
     }
 }

@@ -42,4 +42,7 @@ data class UsageRecordEntity(
     val cachedTokens: Int,
     @ColumnInfo(name = "cache_write_tokens", defaultValue = "0")
     val cacheWriteTokens: Int = 0,
+    /** 推理 Token，是 completion_tokens 的子集；旧数据没有拆分时记 0。 */
+    @ColumnInfo(name = "reasoning_tokens", defaultValue = "0")
+    val reasoningTokens: Int = 0,
 )

@@ -1828,4 +1828,6 @@
   <string name="chat_input_quote_preview">引用中</string>
   <string name="chat_input_quote_remove">取消引用</string>
   <string name="chat_input_quote_action">引用回覆</string>
+  <string name="stats_page_reasoning_tokens">推理 Token</string>
+  <string name="stats_page_reasoning_share">推理佔比</string>
 </resources>
