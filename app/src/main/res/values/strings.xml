@@ -893,6 +893,14 @@
   <string name="setting_provider_page_service_account_email">Service Account Email</string>
   <string name="setting_provider_page_test">Test</string>
   <string name="setting_provider_page_test_connection">Test Connection</string>
+  <string name="setting_provider_test_error_network">Network failure. Check your connection, proxy, and server address.</string>
+  <string name="setting_provider_test_error_authentication">Authentication failed. Check the API key, sign-in, and account permissions.</string>
+  <string name="setting_provider_test_error_model">Model unavailable. Check the model ID and whether your account can use it.</string>
+  <string name="setting_provider_test_error_protocol">Unexpected response. Check the base URL and selected API protocol.</string>
+  <string name="setting_provider_test_error_rate_limit">Rate limit or quota reached. Check the account limits before retrying.</string>
+  <string name="setting_provider_test_error_server">The provider server failed. Check its service status or try again later.</string>
+  <string name="setting_provider_test_error_unknown">Unclassified failure. Check the provider settings and safe diagnostics.</string>
+  <string name="setting_provider_test_http_status">HTTP status: %1$d</string>
   <string name="setting_provider_page_text">Text</string>
   <string name="setting_provider_page_title">Providers</string>
   <string name="setting_provider_page_tool">Tool</string>

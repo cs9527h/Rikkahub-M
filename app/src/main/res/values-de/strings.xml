@@ -870,6 +870,14 @@
   <string name="setting_provider_page_service_account_email">Service-Account-E-Mail</string>
   <string name="setting_provider_page_test">Testen</string>
   <string name="setting_provider_page_test_connection">Verbindung testen</string>
+  <string name="setting_provider_test_error_network">Netzwerkfehler. Prüfe Verbindung, Proxy und Serveradresse.</string>
+  <string name="setting_provider_test_error_authentication">Authentifizierung fehlgeschlagen. Prüfe API-Schlüssel, Anmeldung und Kontoberechtigungen.</string>
+  <string name="setting_provider_test_error_model">Modell nicht verfügbar. Prüfe die Modell-ID und deinen Zugriff darauf.</string>
+  <string name="setting_provider_test_error_protocol">Unerwartete Antwort. Prüfe die Basis-URL und das ausgewählte API-Protokoll.</string>
+  <string name="setting_provider_test_error_rate_limit">Anfrage- oder Nutzungslimit erreicht. Prüfe die Kontolimits vor einem erneuten Versuch.</string>
+  <string name="setting_provider_test_error_server">Fehler beim Anbieter. Prüfe den Dienststatus oder versuche es später erneut.</string>
+  <string name="setting_provider_test_error_unknown">Nicht klassifizierter Fehler. Prüfe die Anbietereinstellungen und die bereinigte Diagnose.</string>
+  <string name="setting_provider_test_http_status">HTTP-Status: %1$d</string>
   <string name="setting_provider_page_text">Text</string>
   <string name="setting_provider_page_title">Anbieter</string>
   <string name="setting_provider_page_tool">Tool</string>
