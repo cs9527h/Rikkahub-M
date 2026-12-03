@@ -32,6 +32,30 @@ import kotlin.uuid.Uuid
 
 class ConversationSessionTest {
     @Test
+    fun `duplicate local retry never starts or cancels active generation`() = runTest {
+        val id = Uuid.random()
+        val session = ConversationSession(id, Conversation.ofId(id), this, FakeConversationStore(), {})
+        val firstStarted = CompletableDeferred<Unit>()
+        val firstMayFinish = CompletableDeferred<Unit>()
+        val first = launch(start = CoroutineStart.LAZY) {
+            firstStarted.complete(Unit)
+            firstMayFinish.await()
+        }
+
+        assertTrue(session.tryStartJobWhenIdle { first })
+        firstStarted.await()
+        assertFalse(session.tryStartJobWhenIdle { error("duplicate must not create a second job") })
+        assertSame(first, session.getJob())
+        assertTrue(first.isActive)
+
+        firstMayFinish.complete(Unit)
+        first.join()
+        assertTrue(session.tryStartJobWhenIdle { launch(start = CoroutineStart.LAZY) {} })
+        runCurrent()
+        assertNull(session.getJob())
+    }
+
+    @Test
     fun `metadata edits survive reopening and final generation save`() = runBlocking {
         val id = Uuid.random()
         val oldAssistant = Uuid.random()

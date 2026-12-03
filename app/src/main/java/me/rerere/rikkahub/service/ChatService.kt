@@ -176,6 +176,9 @@ class ChatService(
 
         /** 没能完成：错误已经报告给用户，消息队列也已暂停 */
         data object Failed : TurnResult
+
+        /** 局部重试的入口已失效；未改消息或启动模型请求。 */
+        data object ObsoleteRetry : TurnResult
     }
 
     private val conversationStore = object : ConversationStore {
@@ -769,50 +772,20 @@ class ChatService(
         }
     }
 
-    /**
-     * 从失败的一步继续：保留已经执行完的工具结果，只让模型重做失败的那一步。
-     *
-     * 工具调用的副作用只发生一次——AgentLoop 见到 `isExecuted` 就不再执行，直接把结果带给模型。
-     * 有未执行完的工具（执行结果未知）或失败的不是最后一条消息时，退回整条重新生成，避免重放。
-     */
+    /** 只续写当前末尾的失败候选；不把无效的局部重试转成整条重新生成。 */
     fun retryFailedStep(conversationId: Uuid, messageId: Uuid) {
         val session = sessionManager.getOrCreate(conversationId)
-        synchronized(session) {
-            val previousJob = session.getJob()
-            val job = launchGenerationJob(conversationId = conversationId) {
+        session.tryStartJobWhenIdle {
+            launchGenerationJob(conversationId = conversationId) {
                 try {
-                    previousJob?.join()
-                    session.replyMessageId.value = null
                     ensureInitialized(session)
                     ensureFullHistory(session)
-                    val conversation = session.state.value
-                    val node = conversation.getMessageNodeByMessageId(messageId)
-                    val plan = node
-                        ?.takeIf { conversation.messageNodes.lastOrNull()?.id == it.id }
-                        ?.currentMessage
-                        ?.planFailedStepResume()
-                    if (node == null || plan == null) {
-                        // 没有可复用的工具结果：退回原来的整条重新生成
-                        regenerateLocked(session, messageId)
-                        _generationDoneFlow.emit(conversationId)
-                        return@launchGenerationJob
-                    }
-                    if (plan.droppedParts > 0) {
-                        Log.i(TAG, "retryFailedStep: 丢弃失败步骤 ${plan.droppedParts} 个 part，复用 ${plan.reusedToolCalls} 个工具结果")
-                        session.tryUpdate { latest ->
-                            latest.upsertMessage(node.id, node.currentMessage.copy(parts = plan.parts))
-                        } ?: return@launchGenerationJob
-                        session.flush()
-                    }
-                    // 末尾是助手消息，runTurn 会续写它；已执行的工具不会再跑
-                    runTurn(session)
-                    _generationDoneFlow.emit(conversationId)
+                    val result = runTurn(session, resumeFailedMessageId = messageId)
+                    if (result != TurnResult.ObsoleteRetry) _generationDoneFlow.emit(conversationId)
                 } catch (e: Exception) {
                     reportFailure(session, e, R.string.error_title_regenerate_message)
                 }
             }
-
-            session.setJob(job)
         }
     }
 
@@ -894,7 +867,11 @@ class ChatService(
      * 开了自动压缩时，工具执行完发现上下文占用达到阈值就在这里压缩，之后的步骤写进检查点后面新的一条回复。
      * 失败时报告错误、暂停消息队列并返回 [TurnResult.Failed]；取消时直接抛出。
      */
-    private suspend fun runTurn(session: ConversationSession, regenerateNodeId: Uuid? = null): TurnResult {
+    private suspend fun runTurn(
+        session: ConversationSession,
+        regenerateNodeId: Uuid? = null,
+        resumeFailedMessageId: Uuid? = null,
+    ): TurnResult {
         val conversationId = session.id
         // 先清理上一轮状态；确定历史后，仅为真正的续写恢复消息 ID。
         session.replyMessageId.value = null
@@ -905,15 +882,32 @@ class ChatService(
             val settings = settingsStore.awaitLoaded()
             // 清掉上一轮的建议；没法继续执行的工具调用发给模型会被拒绝，先去掉。
             // 重新生成时只清理要发给模型的节点，被重新生成的节点保持原样，旧回复留作分支
-            val conversation = session.update { latest ->
+            val job = currentCoroutineContext()[Job]
+            fun prepare(latest: Conversation): Conversation? {
+                val ready = if (resumeFailedMessageId == null) {
+                    latest
+                } else {
+                    if (job == null || !job.isActive || session.getJob() !== job) return null
+                    latest.resumeFailedStep(resumeFailedMessageId) ?: return null
+                }
                 val untilNode = regenerateNodeId
                     ?.let { nodeId -> latest.messageNodes.indexOfFirst { it.id == nodeId } }
                     ?.takeIf { it != -1 }
                     ?: latest.messageNodes.size
-                latest.copy(chatSuggestions = emptyList()).withoutUnresumableToolCalls(untilNode)
+                return ready.copy(chatSuggestions = emptyList()).withoutUnresumableToolCalls(untilNode)
+            }
+            val conversation = if (resumeFailedMessageId == null) {
+                session.update { checkNotNull(prepare(it)) }
+            } else {
+                // 上下文创建可能挂起；先对快照规划，不能先丢弃原消息上的内容。
+                prepare(session.state.value) ?: return TurnResult.ObsoleteRetry
             }
 
             var target = replyTargetOf(conversation, regenerateNodeId)
+            // AgentLoop 续写会保留原消息字段，成功结束前不能提前清掉失败标记。
+            val interruptedTarget = target.history.lastOrNull()
+                ?.takeIf { it.role == MessageRole.ASSISTANT && it.interrupted }
+                ?.let { target.nodeId to it.id }
             // 接着上一条助手消息写时就是它，否则等第一次输出。要在 createContext 之前换掉，
             // 它会挂起也可能失败，期间或失败后不能还指着上一轮的回复
             session.replyMessageId.value = target.continuedMessageId
@@ -921,6 +915,11 @@ class ChatService(
             val canCompress = regenerateNodeId == null || conversation.messageNodes.lastOrNull()?.id == regenerateNodeId
 
             val turn = requestFactory.createContext(settings, conversation)
+            if (resumeFailedMessageId != null) {
+                // 挂起后在同一个更新锁内重新校验任务、当前分支和历史，再应用计划。
+                session.tryUpdate { latest -> prepare(latest)?.takeIf { it == conversation } }
+                    ?: return TurnResult.ObsoleteRetry
+            }
             senderName = if (turn.assistant.useAssistantAvatar) {
                 turn.assistant.name.ifEmpty { context.getString(R.string.assistant_page_default_assistant) }
             } else {
@@ -1001,6 +1000,10 @@ class ChatService(
                     // 压缩成功：检查点在末尾，新开一条回复；失败：接着刚才那条回复写
                     target = replyTargetOf(session.state.value, regenerateNodeId = null)
                     session.replyMessageId.value = target.continuedMessageId
+                }
+                if (finishReason == AgentFinishReason.Completed && interruptedTarget != null) {
+                    val (nodeId, messageId) = interruptedTarget
+                    session.tryUpdate { it.clearFailedStepInterruption(nodeId, messageId) }
                 }
             } finally {
                 withContext(NonCancellable) {
