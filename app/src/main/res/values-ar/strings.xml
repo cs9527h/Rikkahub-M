@@ -1867,4 +1867,10 @@
   <string name="chat_message_branch_previous">الفرع السابق</string>
   <string name="chat_message_branch_next">الفرع التالي</string>
   <string name="chat_message_usage_estimated">≈ %1$s من رموز الإخراج (تقديري)</string>
+  <string name="chat_input_quick_messages">رسائل سريعة</string>
+  <string name="model_selector_open_action">اختيار النموذج</string>
+  <string name="model_selector_open_action_current">اختيار النموذج، الحالي: %1$s</string>
+  <string name="model_selector_clear">مسح النموذج</string>
+  <string name="about_page_logo_description">شعار التطبيق</string>
+  <string name="setting_provider_import_config">استيراد إعدادات المزوّد</string>
 </resources>

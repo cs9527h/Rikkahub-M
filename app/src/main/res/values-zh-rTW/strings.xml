@@ -1853,4 +1853,10 @@
   <string name="chat_message_branch_previous">上一條分支</string>
   <string name="chat_message_branch_next">下一條分支</string>
   <string name="chat_message_usage_estimated">≈ %1$s 輸出 Token（估算）</string>
+  <string name="chat_input_quick_messages">快捷訊息</string>
+  <string name="model_selector_open_action">選擇模型</string>
+  <string name="model_selector_open_action_current">選擇模型，目前：%1$s</string>
+  <string name="model_selector_clear">清除模型</string>
+  <string name="about_page_logo_description">應用程式圖示</string>
+  <string name="setting_provider_import_config">匯入供應商設定</string>
 </resources>

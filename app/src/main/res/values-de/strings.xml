@@ -1867,4 +1867,10 @@
   <string name="chat_message_branch_previous">Vorheriger Zweig</string>
   <string name="chat_message_branch_next">Nächster Zweig</string>
   <string name="chat_message_usage_estimated">≈ %1$s Ausgabe-Token (geschätzt)</string>
+  <string name="chat_input_quick_messages">Schnellnachrichten</string>
+  <string name="model_selector_open_action">Modell auswählen</string>
+  <string name="model_selector_open_action_current">Modell auswählen, aktuell: %1$s</string>
+  <string name="model_selector_clear">Modell zurücksetzen</string>
+  <string name="about_page_logo_description">App-Logo</string>
+  <string name="setting_provider_import_config">Anbieterkonfiguration importieren</string>
 </resources>
