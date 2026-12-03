@@ -167,7 +167,37 @@ class GradleRetryTest(unittest.TestCase):
         self.assertEqual(result.stdout.count("Unresolved reference"), 1)
         self.assertNotIn("基础设施失败", result.stdout)
 
-    def test_wrapper_distribution_429_without_gradle_summary_is_retried(self):
+    def test_corrupted_sdk_component_install_is_infrastructure_not_code(self):
+        # 实测 run 47131754709 / job 144343040005：AGP 配置期补装 NDK 时 CDN 返回截断包，
+        # 构建以 InstallFailedException 收尾，PR 被判红，但代码完全没问题。
+        # 这类失败必须按基础设施重试，并且要把留在 SDK 目录里的坏包清掉再重试。
+        with tempfile.TemporaryDirectory() as tmp:
+            marker = Path(tmp) / "attempt"
+            sdk_root = Path(tmp) / "sdk"
+            (sdk_root / "ndk" / "28.2.13676358").mkdir(parents=True)
+            script = textwrap.dedent(
+                f"""
+                if [ -f "{marker}" ]; then echo ok; exit 0; fi
+                touch "{marker}"
+                echo "* What went wrong:"
+                echo "> com.android.builder.sdk.InstallFailedException: Failed to install the following SDK components:"
+                echo "      ndk;28.2.13676358 NDK (Side by side) 28.2.13676358"
+                echo "* Try:"
+                exit 1
+                """
+            )
+            result = self.run_wrapper(
+                script,
+                env={"GRADLE_RETRY_NETWORK_BACKOFF": "0", "ANDROID_HOME": str(sdk_root)},
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("SDK/NDK 组件下载损坏", result.stdout)
+            self.assertFalse(
+                (sdk_root / "ndk" / "28.2.13676358").exists(),
+                "损坏的组件目录必须在重试前清掉，否则重跑会继续读到同一个坏包",
+            )
+
+
         result = self.run_wrapper(
             """
             echo 'Exception in thread "main" java.io.IOException: Server returned HTTP response code: 429 for URL: https://services.gradle.org/distributions/gradle.zip'
