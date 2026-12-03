@@ -318,7 +318,10 @@
   <string name="citations_count">%1$d استشهادات</string>
   <string name="code_block_collapse">طي</string>
   <string name="code_block_copy">نسخ الكود</string>
+  <string name="code_block_copied">تم نسخ الكود</string>
   <string name="code_block_expand">توسيع</string>
+  <string name="code_block_hidden_lines">%1$d سطر إضافي</string>
+  <string name="code_block_plain_text">نص عادي</string>
   <string name="code_block_preview">معاينة</string>
   <string name="collapse_translation">طي الترجمة</string>
   <string name="common_cancel">إلغاء</string>

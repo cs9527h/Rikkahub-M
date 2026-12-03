@@ -81,6 +81,7 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
+import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.context.Navigator
 import me.rerere.rikkahub.ui.modifier.onClick
 import me.rerere.rikkahub.ui.theme.AtomOneDarkPalette
@@ -88,6 +89,7 @@ import me.rerere.rikkahub.ui.theme.AtomOneLightPalette
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
 import me.rerere.rikkahub.ui.theme.LocalDarkMode
 import me.rerere.rikkahub.utils.toDp
+import me.rerere.ui.toast.ToastType
 import me.rerere.ui.webview.WebView
 import me.rerere.ui.webview.WebViewContentCache
 import me.rerere.ui.webview.rememberWebViewState
@@ -114,7 +116,8 @@ fun HighlightCodeBlock(
     val navController = LocalNavController.current
     val context = LocalContext.current
     val settings = LocalSettings.current
-    val normalizedLanguage = remember(language) { language.lowercase() }
+    val languageInfo = remember(language) { codeBlockLanguage(language) }
+    val normalizedLanguage = languageInfo.key
     val canInlinePreview = completeCodeBlock && normalizedLanguage in PREVIEWABLE_LANGUAGES
     var previewMode by remember(canInlinePreview, code, normalizedLanguage) {
         mutableStateOf(false)
@@ -156,7 +159,7 @@ fun HighlightCodeBlock(
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
             HighlightCodeActions(
-                language = language,
+                language = languageInfo,
                 scope = scope,
                 clipboardManager = clipboardManager,
                 code = code,
@@ -193,7 +196,8 @@ fun HighlightCodeBlock(
                 }
                 else -> {
                     val textStyle = LocalTextStyle.current.merge(style)
-                    val previewEnd = remember(code) { collapsedCodePreviewEnd(code) }
+                    val foldState = remember(code) { codeBlockFoldState(code) }
+                    val previewEnd = foldState.previewEnd
                     val displayCode = remember(code, isExpanded, previewEnd) {
                         if (isExpanded || previewEnd == null) code else code.substring(0, previewEnd)
                     }
@@ -203,7 +207,7 @@ fun HighlightCodeBlock(
                         showLineNumbers && autoWrap -> {
                             CodeBlockWithLineNumbersWrapped(
                                 displayCode = displayCode,
-                                language = language,
+                                language = languageInfo.highlightKey,
                                 textStyle = textStyle,
                                 colorPalette = colorPalette,
                             )
@@ -211,7 +215,7 @@ fun HighlightCodeBlock(
                         else -> {
                             CodeBlockDefault(
                                 displayCode = displayCode,
-                                language = language,
+                                language = languageInfo.highlightKey,
                                 textStyle = textStyle,
                                 colorPalette = colorPalette,
                                 autoWrap = autoWrap,
@@ -251,6 +255,17 @@ fun HighlightCodeBlock(
                                     fontSize = textStyle.fontSize,
                                     lineHeight = textStyle.lineHeight,
                                 )
+                                if (!isExpanded && foldState.hiddenLines > 0) {
+                                    Text(
+                                        text = stringResource(
+                                            id = R.string.code_block_hidden_lines,
+                                            foldState.hiddenLines,
+                                        ),
+                                        fontSize = textStyle.fontSize,
+                                        lineHeight = textStyle.lineHeight,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                    )
+                                }
                             }
                         }
                     }
@@ -363,7 +378,7 @@ private fun codeTextStyle(textStyle: TextStyle): TextStyle = textStyle.merge(
 
 @Composable
 private fun HighlightCodeActions(
-    language: String,
+    language: CodeBlockLanguage,
     scope: CoroutineScope,
     clipboardManager: Clipboard,
     code: String,
@@ -375,12 +390,15 @@ private fun HighlightCodeActions(
     onTogglePreviewMode: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val toaster = LocalToaster.current
+    val copiedMessage = stringResource(id = R.string.code_block_copied)
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = language,
+            // 没有语言、或写的 plaintext 之类，用当前语言的「纯文本」；未知语言原样显示
+            text = language.displayName ?: stringResource(id = R.string.code_block_plain_text),
             fontSize = 12.sp,
             lineHeight = 12.sp,
             fontFamily = JetbrainsMono,
@@ -404,25 +422,7 @@ private fun HighlightCodeActions(
                 modifier = Modifier
                     .clip(RoundedCornerShape(4.dp))
                     .onClick {
-                        val extension = when (language.lowercase()) {
-                            "kotlin" -> "kt"
-                            "java" -> "java"
-                            "python" -> "py"
-                            "javascript" -> "js"
-                            "typescript" -> "ts"
-                            "cpp", "c++" -> "cpp"
-                            "c" -> "c"
-                            "html" -> "html"
-                            "css" -> "css"
-                            "xml" -> "xml"
-                            "json" -> "json"
-                            "yaml", "yml" -> "yml"
-                            "markdown", "md" -> "md"
-                            "sql" -> "sql"
-                            "sh", "bash" -> "sh"
-                            "svg" -> "svg"
-                            else -> "txt"
-                        }
+                        val extension = codeBlockFileExtension(language.key)
                         createDocumentLauncher.launch(
                             "code_${
                                 Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
@@ -437,6 +437,8 @@ private fun HighlightCodeActions(
                 onClick = {
                     scope.launch {
                         clipboardManager.setClipEntry(ClipEntry(ClipData.newPlainText("code", code)))
+                        // 折叠只是渲染层的事，复制的一直是完整原文；提示里也强调一下
+                        toaster.show(copiedMessage, type = ToastType.Success)
                     }
                 }
             ) {
@@ -448,7 +450,7 @@ private fun HighlightCodeActions(
                 )
             }
 
-            val normalizedLanguage = language.lowercase()
+            val normalizedLanguage = language.key
             if (canInlinePreview) {
                 Icon(
                     imageVector = if (previewMode) HugeIcons.Code else HugeIcons.View,

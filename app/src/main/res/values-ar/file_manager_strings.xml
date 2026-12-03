@@ -45,4 +45,12 @@
     <string name="file_manager_clean_warning">تُحذف الملفات المحددة فقط إذا لم تتغير ولم تعد مستخدمة. وتُحفظ الملفات المستخدمة أو التي يتعذر التحقق منها.</string>
     <string name="file_manager_clean_retained">تم الاحتفاظ بعدد %1$d من الملفات لأنها تغيّرت أو أصبحت مستخدمة أو تعذّر التحقق منها.</string>
     <string name="file_manager_deleting">جارٍ تنظيف الملفات…</string>
+    <string name="file_manager_clean_modified">تم التعديل %1$s</string>
+    <string name="file_manager_clean_evidence">لم يتم العثور على مراجع: تم فحص الرسائل والصور الرمزية والنسخ الاحتياطية والمسودات والمحادثات الجارية.</string>
+    <string name="file_manager_clean_candidates_title">سيتم تنظيفه</string>
+    <string name="file_manager_clean_none">لا يوجد شيء لتنظيفه: كل ملف في النطاق لا يزال مرجعًا أو لم يتم التحقق منه.</string>
+    <string name="file_manager_clean_page">الصفحة %1$d / %2$d</string>
+    <string name="file_manager_clean_previous">الصفحة السابقة</string>
+    <string name="file_manager_clean_next">الصفحة التالية</string>
+    <string name="file_manager_clean_backup_active">يتم تنفيذ نسخ احتياطي أو استعادة. لن يتم تنظيف أي ملف حتى ينتهي.</string>
 </resources>

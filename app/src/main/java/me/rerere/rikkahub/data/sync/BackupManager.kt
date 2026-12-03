@@ -24,6 +24,7 @@ import me.rerere.rikkahub.data.datastore.migration.SettingsJsonMigrator
 import me.rerere.rikkahub.data.db.AppDatabase
 import me.rerere.rikkahub.data.db.AppDatabaseFactory
 import me.rerere.rikkahub.data.db.SQLiteConfiguration
+import me.rerere.rikkahub.data.files.BackupFileLease
 import me.rerere.rikkahub.data.files.FileFolders
 import me.rerere.rikkahub.data.files.MediaCreationFiles
 import me.rerere.rikkahub.data.model.Avatar
@@ -85,6 +86,8 @@ class BackupManager(
             val workspace = tempWorkspace()
             val archive = File.createTempFile("backup_${kind.wireName}_${timestamp}_", ".zip", workspace)
             val staging = Files.createTempDirectory(workspace.toPath(), "backup-").toFile()
+            // The archive reads managed folders; a concurrent cleanup would silently drop files from it.
+            val lease = BackupFileLease.acquire()
             try {
                 val settings = settingsStore.awaitLoaded()
                 val backupSettings = kind != BackupKind.CHATS
@@ -194,6 +197,7 @@ class BackupManager(
                 throw e
             } finally {
                 staging.deleteRecursively()
+                lease.close()
             }
         }
     }
@@ -327,7 +331,6 @@ class BackupManager(
                                 restoredLaunchCount = json.launchCountOf(migrated)
                                 json.decodeFromString<Settings>(migrated).also { require(!it.init) }
                             }
-                            restoredSettings = originalSettings?.let(::remapManagedAssets)
                             val coreAssetPaths = originalSettings?.let(::coreAssetUris).orEmpty()
                                 .mapNotNull { BackupFileUris.relativePath(it, ATTACHMENT_FOLDERS.toSet()) }.toSet()
                             for (entry in zip.entries()) {
@@ -376,6 +379,7 @@ class BackupManager(
                                 // Never bind restored settings to an unrelated same-name live file.
                                 BackupFileUris.requireStagedCoreAssets(coreAssetPaths, seen)
                             }
+                            restoredSettings = originalSettings?.let { remapManagedAssets(it, seen) }
                         }
                         require(restoredEntries > 0) { "No selected data found in the backup" }
                         require(
@@ -444,8 +448,9 @@ class BackupManager(
         }
     }
 
-    private fun remapManagedAssets(settings: Settings): Settings {
-        fun relocate(value: String) = BackupFileUris.restoreUri(value, context.filesDir, ATTACHMENT_FOLDERS.toSet())
+    private fun remapManagedAssets(settings: Settings, staged: Set<String>): Settings {
+        val folders = ATTACHMENT_FOLDERS.toSet()
+        fun relocate(value: String) = BackupFileUris.restoreUri(value, context.filesDir, folders, staged)
         fun avatar(value: Avatar): Avatar = if (value is Avatar.Image) value.copy(url = relocate(value.url)) else value
         return settings.copy(
             displaySetting = settings.displaySetting.copy(userAvatar = avatar(settings.displaySetting.userAvatar)),

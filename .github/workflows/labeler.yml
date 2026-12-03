@@ -1,8 +1,13 @@
 name: PR path labels
 
 # RM-080：按路径给 PR 分类打标签。只加标签，不评论、不合并、不改代码。
+#
+# 2026-12-03 排查：`pull_request_target` 触发的运行从 2026-12-03T01:56Z 起 100% 是
+# startup_failure（0 个 job、没有 check-run），PR 列表上一直挂一条红叉；本仓库的 PR 都来自
+# 同仓分支，`pull_request` 拿到的 token 同样能写标签，所以改用 `pull_request`。
+# 外部 fork 的 PR 只有只读 token，这一步会以 notice 跳过而不是失败。
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 permissions:
@@ -19,6 +24,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/labeler@v5
+        continue-on-error: true
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
           configuration-path: .github/labeler.yml

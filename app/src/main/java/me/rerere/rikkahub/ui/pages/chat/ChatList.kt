@@ -277,7 +277,7 @@ private fun ChatListNormal(
     var followingLatest by remember(conversation.id) { mutableStateOf(true) }
     val followingLatestState by rememberUpdatedState(followingLatest)
     // 换数组时先把窗口起点平移到新坐标系，这一步只在 historyStart 变化时写一次状态。
-    messageWindow.rebaseHistory(conversation.historyStart, conversation.messageNodes.size)
+    messageWindow.rebaseHistory(conversation.historyStart, conversation.messageNodes.size, conversation.hasOlderHistory)
     LaunchedEffect(state, conversation.id) {
         state.interactionSource.interactions.collect { interaction ->
             if (interaction is androidx.compose.foundation.interaction.DragInteraction.Start) {
@@ -301,7 +301,8 @@ private fun ChatListNormal(
     // 否则“加载更早”每次都会把 Key 表扩大一页，万条会话又回到线性变慢。
     val windowEnd = (windowStart + messageWindow.pageSize).coerceAtMost(conversation.messageNodes.size)
     val visibleNodes = conversation.messageNodes.subList(windowStart, windowEnd)
-    SideEffect { scrollAnchor.updateWindow(windowStart, messageWindow.topOffset) }
+    val topOffset = messageWindow.topOffset
+    SideEffect { scrollAnchor.updateWindow(windowStart, topOffset, windowEnd) }
     val density = LocalDensity.current
     val activity = androidx.activity.compose.LocalActivity.current as? me.rerere.rikkahub.RouteActivity
 
@@ -370,7 +371,8 @@ private fun ChatListNormal(
     }
     // 用户停在历史里发送新消息时，锚点在全量末尾、窗口还停在旧页；窗口不跟过去，
     // animateScrollToItem 只能在旧页里滚到最后一格，看起来就像“没跳过去”。
-    LaunchedEffect(scrollAnchor.nodeId, conversation.id) {
+    LaunchedEffect(scrollAnchor.nodeId, conversation.id, conversation.historyStart, conversation.messageNodes.size) {
+        if (!scrollAnchor.hasActiveAnchorRequest) return@LaunchedEffect
         val anchorId = scrollAnchor.nodeId ?: return@LaunchedEffect
         val globalIndex = conversationUpdated.messageNodes.indexOfFirst { it.id == anchorId }
         if (globalIndex >= 0) {
@@ -446,7 +448,7 @@ private fun ChatListNormal(
                         .topFadingEdge(innerPadding.calculateTopPadding() + 24.dp)
                         .hazeSource(state = hazeState),
                 ) {
-                    if (windowStart > 0 || conversation.hasOlderHistory) {
+                    if (topOffset != 0) {
                         item(key = LOAD_EARLIER_KEY) {
                             TextButton(
                                 enabled = !loadingOlderHistory,
@@ -456,6 +458,7 @@ private fun ChatListNormal(
                                     val anchor = state.layoutInfo.visibleItemsInfo
                                         .firstOrNull { it.key != LOAD_EARLIER_KEY }
                                     loadingOlderHistory = true
+                                    scrollAnchor.onUserScroll()
                                     scope.launch {
                                         try {
                                             if (conversation.hasOlderHistory && onLoadOlderHistory != null) {
@@ -571,7 +574,10 @@ private fun ChatListNormal(
                     if (windowEnd < conversation.messageNodes.size) {
                         item(key = "LOAD_NEWER") {
                             TextButton(
-                                onClick = { messageWindow.loadNewer(conversation.messageNodes.size) },
+                                onClick = {
+                                    scrollAnchor.onUserScroll()
+                                    messageWindow.loadNewer(conversation.messageNodes.size)
+                                },
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text("加载较新的消息")

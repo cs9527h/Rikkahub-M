@@ -243,7 +243,10 @@
   <string name="citations_count">%1$d 条引用</string>
   <string name="code_block_collapse">折叠</string>
   <string name="code_block_copy">复制代码</string>
+  <string name="code_block_copied">已复制代码</string>
   <string name="code_block_expand">展开</string>
+  <string name="code_block_hidden_lines">还有 %1$d 行</string>
+  <string name="code_block_plain_text">纯文本</string>
   <string name="code_block_preview">预览</string>
   <string name="collapse_translation">折叠翻译</string>
   <string name="confirm">确认</string>

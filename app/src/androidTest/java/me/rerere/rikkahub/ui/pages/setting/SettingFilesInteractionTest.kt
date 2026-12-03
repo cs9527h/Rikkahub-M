@@ -36,7 +36,7 @@ class SettingFilesInteractionTest {
             MaterialExpressiveTheme {
                 SettingFilesContent(state, catalog, emptyMap(), emptyMap(),
                     fileOnDisk = { File(context.cacheDir, "not-opened.txt") }, deleteFile = delete, cleanAttachment = clean,
-                    exportFile = {}, onPreview = {}, onRefresh = {},
+                    exportFile = {}, onPreview = {}, onRefresh = {}, cleanupLastModified = { null },
                     onDeletionResult = { summary, _, _ -> results.add(summary) }, navigationIcon = {})
             }
         }
@@ -92,6 +92,8 @@ class SettingFilesInteractionTest {
             false
         })
         compose.onNodeWithContentDescription(context.getString(R.string.setting_files_page_clean_content_description)).performClick()
+        // The preview stats files on disk, so the candidate list arrives after the sheet opens.
+        awaitText(context.getString(R.string.file_manager_clean_candidates_title))
         compose.onNodeWithText(context.getString(R.string.setting_files_page_clean_action)).performScrollTo().performClick()
         compose.onNodeWithText(context.getString(R.string.file_manager_clean_confirm, 1)).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.setting_files_page_clean_action)).performClick()

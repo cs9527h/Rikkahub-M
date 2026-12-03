@@ -3,6 +3,8 @@ package me.rerere.rikkahub.ui.theme
 import android.os.Build
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
@@ -104,6 +106,17 @@ fun RikkahubTheme(
         }
     }
 
+    // Material 默认的选中底色是 primary 40%，在深色背景上只有 2.2–2.7:1，选中范围几乎看不出来。
+    // 深色模式统一提到 60%（最差的 Claude 主题 3.28:1）；浅色模式保持 Material 的 40%。
+    val textSelectionColors = remember(darkTheme, colorSchemeConverted) {
+        TextSelectionColors(
+            handleColor = colorSchemeConverted.primary,
+            backgroundColor = colorSchemeConverted.primary.copy(
+                alpha = if (darkTheme) Contrast.DARK_TEXT_SELECTION_ALPHA else 0.4f,
+            ),
+        )
+    }
+
     CompositionLocalProvider(
         LocalDarkMode provides darkTheme,
         LocalExtendColors provides extendColors,
@@ -112,9 +125,14 @@ fun RikkahubTheme(
         MaterialExpressiveTheme(
             colorScheme = colorSchemeConverted,
             typography = Typography,
-            content = content,
-            motionScheme = MotionScheme.expressive()
-        )
+            motionScheme = MotionScheme.expressive(),
+        ) {
+            CompositionLocalProvider(
+                LocalTextSelectionColors provides textSelectionColors,
+            ) {
+                content()
+            }
+        }
     }
 }
 
