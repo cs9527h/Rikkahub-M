@@ -18,10 +18,12 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
-# 同一分支上来了新提交就取消旧运行：等待中的 job 不必再占 runner 和缓存写权限。
+# PR 分支上来了新提交就取消旧运行：等待中的 job 不必再占 runner 和缓存写权限。
+# master 上不取消：合并高峰期每个 push 都会打断上一个未跑完的主线门禁，
+# 结果是 master 长期只有 cancelled、没有任何一次完整的编译/单测/Lint 证据。
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
