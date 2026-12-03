@@ -1704,7 +1704,8 @@
   <string name="chat_page_export_failed">Export failed: %1$s</string>
   <string name="chat_page_select_all">Select all</string>
   <string name="chat_page_deselect_all">Deselect all</string>
-  <string name="chat_page_clear_selection">Clear selection</string>
+  <string name="chat_page_cancel_message_selection">Cancel message selection</string>
+  <string name="chat_page_open_message_export_options">Open export options for selected messages</string>
   <string name="assistant_page_local_tools_phone_use_title">Phone Use</string>
   <string name="assistant_page_local_tools_phone_use_desc">Let the AI read the screen and operate other apps on this phone</string>
   <string name="assistant_page_local_tools_phone_use_service_off">The accessibility service is off. Turn this switch off and on again to open the settings. If the system greys the option out, allow restricted settings for this app in App info first.</string>

@@ -1687,7 +1687,8 @@
   <string name="chat_page_export_failed">내보내기 실패: %1$s</string>
   <string name="chat_page_select_all">전체 선택</string>
   <string name="chat_page_deselect_all">모두 선택 해제</string>
-  <string name="chat_page_clear_selection">선택 해제</string>
+  <string name="chat_page_cancel_message_selection">메시지 선택 취소</string>
+  <string name="chat_page_open_message_export_options">선택한 메시지의 내보내기 옵션 열기</string>
   <string name="assistant_page_local_tools_phone_use_title">휴대폰 사용</string>
   <string name="assistant_page_local_tools_phone_use_desc">AI가 화면을 읽고 이 휴대전화의 다른 앱을 조작하도록 허용</string>
   <string name="assistant_page_local_tools_phone_use_service_off">접근성 서비스가 꺼져 있습니다. 설정을 열려면 이 스위치를 껐다가 다시 켜세요. 시스템에서 해당 옵션이 회색으로 비활성화되어 있으면 먼저 앱 정보에서 이 앱의 제한된 설정을 허용하세요.</string>
