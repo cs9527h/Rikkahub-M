@@ -25,6 +25,7 @@ import me.rerere.rikkahub.data.files.saveUploadFromBytes
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.sync.S3BackupItem
 import me.rerere.rikkahub.data.sync.S3Sync
+import me.rerere.rikkahub.data.sync.importer.ChatboxImportPreview
 import me.rerere.rikkahub.data.sync.importer.ChatboxImporter
 import me.rerere.rikkahub.data.sync.importer.CherryStudioProviderImporter
 import me.rerere.rikkahub.data.sync.importer.DeepSeekImportResult
@@ -33,6 +34,7 @@ import me.rerere.rikkahub.data.sync.webdav.WebDavBackupItem
 import me.rerere.rikkahub.data.sync.webdav.WebDavSync
 import me.rerere.rikkahub.utils.UiState
 import java.io.File
+import kotlin.uuid.Uuid
 
 private const val TAG = "BackupVM"
 
@@ -198,7 +200,22 @@ class BackupVM(
         }
     }
 
-    suspend fun restoreFromChatBox(file: File): ChatboxRestoreResult = withContext(Dispatchers.IO) {
+    /** 只读预览：让用户在导入前看清会话、供应商与新资源数量。 */
+    suspend fun previewChatbox(file: File): ChatboxImportPreview =
+        withContext(Dispatchers.IO) {
+            val currentSettings = settingsStore.awaitLoaded()
+            ChatboxImporter.preview(
+                file = file,
+                existingProviders = currentSettings.providers,
+                conversationExists = { conversationRepository.existsConversationById(it) },
+            )
+        }
+
+    suspend fun restoreFromChatBox(
+        file: File,
+        selectedConversationIds: Set<Uuid>? = null,
+        selectedProviderIds: Set<Uuid>? = null,
+    ): ChatboxRestoreResult = withContext(Dispatchers.IO) {
         val currentSettings = settingsStore.awaitLoaded()
         var importedConversations = 0
         var skippedExistingConversations = 0
@@ -207,9 +224,16 @@ class BackupVM(
             assistantId = currentSettings.assistantId,
             providers = currentSettings.providers,
             shouldImportConversation = { conversationId ->
-                val exists = conversationRepository.existsConversationById(conversationId)
-                if (exists) skippedExistingConversations++
-                !exists
+                if (selectedConversationIds != null && conversationId !in selectedConversationIds) {
+                    false
+                } else {
+                    val exists = conversationRepository.existsConversationById(conversationId)
+                    if (exists) skippedExistingConversations++
+                    !exists
+                }
+            },
+            shouldImportProvider = { provider ->
+                selectedProviderIds == null || provider.id in selectedProviderIds
             },
             saveImage = { resource ->
                 val entity = filesManager.saveUploadFromBytes(

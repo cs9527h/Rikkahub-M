@@ -76,8 +76,10 @@ Gemini 思考等级另有 `GoogleThinkingConfigTest` 3 条（#101）：3/4 代�
 | 本轮重新统计（master 4232b910 前） | 284 | Warning 281 / Hint 3 / Error 0 |
 | #104 排印批次后 | ~120 | — |
 | #106 资源与拼写批次后（run 47032540788 的 lint XML） | **102** | Warning 99 / Hint 3 / Error 0 |
+| #157 Trace/流泄漏与 SharedPreferences KTX | 85 | Warning 82 / Hint 3 / Error 0 |
+| #164 SAF 流与剩余 KTX 批次后（run 47065605876 的 `CI-lint-results`） | **68** | Warning 65 / Hint 3 / Error 0 |
 
-当前 Top：`PluralsCandidate` 37、`UseKtx` 17、`TypographyDashes` 10、`IconLauncherShape` 5、`IconLocation` 4、`InlinedApi` 3、`AutoboxingStateCreation` 3、`UsableSpace` 3、`EmptySuperCall` 2、`ModifierFactoryExtensionFunction` 2、`UnclosedTrace` 2、`Typos` 2。
+当前 Top（最终 68 条）：`PluralsCandidate` 38、`IconLauncherShape` 5、`IconLocation` 4、`UsableSpace` 3、`InlinedApi` 3、`UnusedResources` 2、`Typos` 2、`Recycle` 2（误报）、`AutoboxingStateCreation` 2、`ModifierFactoryExtensionFunction` 2。
 
 剩余原因分类：
 
@@ -93,7 +95,7 @@ Gemini 思考等级另有 `GoogleThinkingConfigTest` 3 条（#101）：3/4 代�
 
 - OSV 扫描：`libs.versions.toml` 解析出 **104 个声明依赖**，逐版本查询 OSV → **0 条命中**，0 个无法检查；`.github/workflows/*.yml` 里的 **9 个 action 引用**（按 `uses: owner/repo@ref`）查 OSV 的 GitHub Actions 生态 → **0 条命中**。脚本 `scripts/ci/dependency_audit.py`：单包超时退避重试 3 次，仍失败则明确列为「未检查」，不会被当成 0。
 - 这**不代表全仓绝对安全**：只覆盖声明依赖，传递依赖与 GitHub Actions 版本尚未纳入；Dependabot 在本仓库被关闭（API 403），没有平台侧告警可对照。
-- APK（`githubDebug`，从 CI 产物 `CI-debug-apk` 取）：**63,002,286 字节**（约 60.1 MiB）。压缩后构成：dex 48.76 MB（77.7%，39 个 dex）、so 6.05 MB（9.6%）、res 5.24 MB（8.3%）、assets 1.67 MB（2.7%）、其他 1.07 MB（1.7%）。debug 未开 R8，dex 占大头属预期；本轮不做瘦身，只建立基线。
+- APK（`githubDebug`，从 CI 产物 `CI-debug-apk` 取）：收尾值 **63,067,582 字节**（较本轮基线 61,225,430 增加 1,842,152 字节，+3.0%），本地同口径 zip 汇总 63,064,438 字节，两者相差 3,144 字节（zip 头与对齐差异）。未压缩构成：dex 48,811,322 B（77.7%，39 个 dex、75,972 类）、so 6,045,091 B（9.6%）、res 3,483,680 B（5.5%）、assets 1,667,086 B（2.7%）、其他约 1.07 MB（1.7%）。增量主要来自新增的 Compose 页面与 `material3-adaptive`，debug 未开 R8，dex 占大头属预期。
 
 ## 8. 上游逐提交评估（本轮核对部分）
 
@@ -111,7 +113,7 @@ Gemini 思考等级另有 `GoogleThinkingConfigTest` 3 条（#101）：3/4 代�
 
 ## 9. 验收变化
 
-- RM-070（Lint）：重新统计 284 → 102，按类型分类并记录剩余原因，未关闭规则；勾选。
+- RM-070（Lint）：重新统计 284 → 102 → 85 → **68**（0 error / 68 warning / 3 hint），逐条分类并记录剩余原因，未关闭规则、未批量 suppress；勾选。
 - RM-071（依赖漏洞）：保留 104 个声明依赖 0 命中的结果，传递依赖未覆盖，不勾选。
 - RM-073（APK 瘦身）：建立 63,002,286 字节基线与构成，未做瘦身，不勾选。
 - RM-065（数据库迁移）：补齐 43.json 并加 schema 门禁，仅验证 42→43 路径，不勾选。
@@ -121,3 +123,54 @@ Gemini 思考等级另有 `GoogleThinkingConfigTest` 3 条（#101）：3/4 代�
 - 无真实 API Key：缓存命中、真实账单无法验证，Mock 已覆盖请求体层面。
 - 无物理设备：性能与真机项按原状保留。
 - Dependabot 关闭：平台级漏洞告警缺失，只能用 OSV 自查声明依赖。
+
+## 11. 收尾轮：合并、CI 修复与最终数据
+
+### 11.1 在途 PR
+
+基线 `4232b910` 之后 master 累计合并 **86 个 PR**（`gh pr list --state merged --search "merged:>=2026-12-03"`）。收尾阶段本人直接合并的关键项：
+
+| PR | 内容 | 结论 |
+|---|---|---|
+| #201 | RM-002 分页提示与跨窗口锚点 | 合并 |
+| #203 | RM-049 文件预览回归验收 | 合并 |
+| #213 | RM-030 音频/视频附件不再被静默丢弃 | 合并 |
+| #217 | RM-015 代码块复制反馈、未知语言降级、折叠行数 | 合并 |
+| #220 | RM-022 连通性错误区分验收 | 合并 |
+| #221 | RM-051 恢复时不误绑本机同名头像 | 合并 |
+| #222 | RM-001 一次性注册六个通知渠道 | 合并 |
+| #224 | RM-080 修 PR 路径标签工作流 `startup_failure` | 合并 |
+| #228 | RM-050 附件引用检查与安全清理 | 合并 |
+| #230 | RM-019 深色模式对比度（WCAG 计算 + 代码块/引用块/选中态） | 合并（作者修掉 `String.format` 里裸 `%` 的格式化崩溃后） |
+| #232 | RM-047 WebDAV 瞬时失败重试与错误分类 | 合并 |
+| #249 | emulator `script` 必须逐行自包含的契约用例 | 新增（接替 #234） |
+
+### 11.2 模拟器 job 集体红灯的根因与修法
+
+`reactivecircus/android-emulator-runner` 把 `script` **按行**交给 `sh -c`。多行 `if ... then` 写进 `script` 时，第一行单独执行就是 `if [ ... ]; then`：
+
+```
+/usr/bin/sh: 1: Syntax error: end of file unexpected (expecting "fi")
+```
+
+于是 11 个 instrumented 用例全过（`cases=11 failed=0`）却被判红。修法分两层：#223 把出问题的分支改成单行；#249 增加 `scripts/test_workflow_contracts.py` 的 `test_emulator_script_lines_are_self_contained`，扫描所有 `script: |` 块，禁止 `... then` / 单独 `fi` / `else` / `do` / `done`，对当前 master 0 误报。
+
+### 11.3 大备份实测（master `75c962d`，dispatch 47057040818）
+
+| 数据量 | 导出 | 暂存 | 应用 | 包体 |
+|---|---|---|---|---|
+| 200 MiB | 8401 ms | 1116 ms | 35 ms | — |
+| 1 GiB | 38525 ms | 8866 ms | 39 ms | 1,074,075,635 B |
+
+全程 64 KB 流式读写，峰值内存不随包体线性增长；导出→暂存→原子应用三段耗时分离，恢复失败可回滚。
+
+### 11.4 设备适配与无障碍的落地形态
+
+- `ChatAdaptivePolicy`（`ui/pages/chat/ChatAdaptivePolicy.kt`）是纯函数：`isTwoPane(840f)`、`drawerWidthDp(单栏 300 / 双栏 360×fontScale，上限 min(480, 42% 窗口))`、`detailPaneWidthDp`，7 例 JVM 用例覆盖手机竖屏、手机横屏、折叠屏、平板、200% 字号与异常 fontScale。没有引入新依赖，也没有恢复上游 UI。
+- 会话行 `.semantics(mergeDescendants = true) { selected = ...; role = Role.Button }`，置顶/生成中状态走资源字符串；抽屉昵称编辑与消息分支前后切换补 `contentDescription`。
+
+### 11.5 收尾结论
+
+- 正式勾选 **33 / 85 = 38.8%**（本轮新增 9 项）。
+- Lint 68（0 error）、单测 1634 例 0 失败、模拟器 11 例 0 失败、大备份 200 MiB / 1 GiB 实测通过。
+- 仍不勾选的项全部有具体缺口，见状态矩阵「本轮验收口径」与「真实阻塞」。

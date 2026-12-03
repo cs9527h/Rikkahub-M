@@ -107,6 +107,7 @@ import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.db.entity.ManagedFileEntity
 import me.rerere.rikkahub.data.files.AvatarReferences
 import me.rerere.rikkahub.data.files.AvatarStorage
+import me.rerere.rikkahub.data.files.BackupFileLease
 import me.rerere.rikkahub.data.files.CatalogAssistantFilter
 import me.rerere.rikkahub.data.files.CatalogFile
 import me.rerere.rikkahub.data.files.FileFolders
@@ -138,6 +139,7 @@ internal fun SettingFilesContent(
     exportFile: (ManagedFileEntity) -> Unit,
     onPreview: (ManagedFileEntity) -> Unit,
     onRefresh: () -> Unit,
+    cleanupLastModified: (ManagedFileEntity) -> Long?,
     onDeletionResult: (FileDeletionSummary, Boolean, Boolean) -> Unit,
     navigationIcon: @Composable () -> Unit = { BackButton() },
 ) = with(state) {
@@ -192,7 +194,15 @@ internal fun SettingFilesContent(
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
         )
         ModalBottomSheet(onDismissRequest = { cleanupSnapshot = null }, sheetState = sheetState) {
-            CleanFilesSheet(snapshot) { targets -> cleanupSnapshot = null; confirmedCleanup = targets }
+            CleanFilesSheet(
+                snapshot = snapshot,
+                avatarOwners = avatarOwners,
+                // A backup/restore in flight owns every managed file until it finishes.
+                backupActive = BackupFileLease.isActive,
+                lastModified = cleanupLastModified,
+                onCancel = { cleanupSnapshot = null },
+                onClean = { targets -> cleanupSnapshot = null; confirmedCleanup = targets },
+            )
         }
     }
     confirmedCleanup?.let { targets ->

@@ -107,4 +107,24 @@ class ChatScrollAnchorTest {
         assertEquals(0, chatAnchorLastNodeMinHeight(800, 1200))
         assertEquals(0, chatAnchorLastNodeMinHeight(-1, 0))
     }
+
+    @Test fun anchorIndexRejectsBothSidesOfTheMeasuredWindow() {
+        val anchor = ChatScrollAnchorState()
+        anchor.updateWindow(start = 9_880, topOffset = 1, endExclusive = 10_000)
+        assertEquals(-1, anchor.windowIndex(9_879))
+        assertEquals(1, anchor.windowIndex(9_880))
+        assertEquals(120, anchor.windowIndex(9_999))
+        assertEquals(-1, anchor.windowIndex(10_000))
+    }
+
+    @Test fun manualScrollRevokesTheAbilityToRevealAnOldAnchor() {
+        val user = node(MessageRole.USER)
+        val anchor = ChatScrollAnchorState()
+        anchor.anchorNextUserMessage(emptyList())
+        anchor.onMessagesChanged(listOf(user))
+        assertTrue(anchor.hasActiveAnchorRequest)
+        anchor.onUserScroll()
+        assertEquals(user.id, anchor.nodeId)
+        assertFalse(anchor.hasActiveAnchorRequest)
+    }
 }

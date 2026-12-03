@@ -673,12 +673,22 @@ class ChatCompletionsAPI(
                                 })
                             }
 
+                            // Chat Completions 没有音频/视频内容块：与其静默丢掉附件（用户以为已经发出去），
+                            // 不如留一条确定的占位文本，让模型知道这一轮带了它读不到的内容。
+                            is UIMessagePart.Audio -> add(unsupportedMediaPlaceholder("Audio"))
+                            is UIMessagePart.Video -> add(unsupportedMediaPlaceholder("Video"))
+
                             else -> {}
                         }
                     }
                 }
             }
         })
+    }
+
+    private fun unsupportedMediaPlaceholder(kind: String) = buildJsonObject {
+        put("type", "text")
+        put("text", "[$kind omitted: the current provider does not accept $kind input]")
     }
 
     private fun UIMessagePart.Tool.toToolResultContent(supportInputModalities: List<Modality>): JsonElement {
@@ -837,7 +847,12 @@ class ChatCompletionsAPI(
     }
 
     private fun List<UIMessagePart>.isOnlyTextPart(): Boolean {
-        val gonnaSend = filter { it is UIMessagePart.Text || it is UIMessagePart.Image }.size
+        // 音频/视频现在也会序列化成占位块，必须计入"要发送的 part"，
+        // 否则「文本 + 音频」会被判成纯文本，附件又被整条丢掉。
+        val gonnaSend = filter {
+            it is UIMessagePart.Text || it is UIMessagePart.Image ||
+                it is UIMessagePart.Audio || it is UIMessagePart.Video
+        }.size
         val texts = filter { it is UIMessagePart.Text }.size
         return gonnaSend == texts && texts == 1
     }
