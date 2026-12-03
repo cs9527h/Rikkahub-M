@@ -431,3 +431,41 @@ CI 证据：run `46888682033`（#91，14m6s pass）、run `46910454565`（#92，
 - #97：PR CI success（单测 + Debug APK）；合并后由 master CI 覆盖。
 - master `938b80b9`：run `46927274827` success。
 
+
+## 2026-12-03 第九轮（全量开发与验收加速）
+
+本轮与并行合入的 #99（CI 并行 job）、#100（最终请求体覆盖矩阵）、#101（Gemini 思考参数）一起推进。
+本表只记录本轮新增证据；勾选以 `OPTIMIZATION_PLAN.md` 为准，避免两处口径再次分叉。
+
+| ID | 状态变化 | 本轮证据 | 仍未满足 |
+|---|---|---|---|
+| RM-017 | 部分 → **已勾选** | #103：`UIMessage.interrupted` 落库；`planFailedStepResume()` 截到最后一个已执行工具；有未执行工具时拒绝复用（结果未知，防重复副作用）；`AgentLoop` 依 `isExecuted` 跳过重放；`FailedStepResumeTest` 7 例；入口「从失败步骤继续」只在中断消息上出现 | 真机断网/杀进程后的手势复测 |
+| RM-026 | 部分 → **已勾选** | #102：`TokenUsage.reasoningTokens`（completion 子集）；OpenAI Chat/Responses、Gemini 解析；Claude 无独立字段记 0；DB 42→43 + 迁移用例；`ModelPricing.reasoningPerMillion`，计费拆分不重复；`UsageCostTest` 8 例、`UsageRecorderTest` 落库断言 | 真实账单金额未核对（无 API Key） |
+| RM-043 | 部分 → **已勾选** | 验收复核：`PendingRestoreTest` 覆盖设置写入失败回滚、取消回滚并重抛、日志写入失败、断电后继续、仅文件恢复；`BackupManager.stageRestore` 先暂存再 `publish` | 解压中途断电的真机注入仍未做 |
+| RM-070 | 部分（未勾选） | 实测基线 0 error / 281 warning / 3 hint；修复 161 条排印告警后 120 warning / 3 hint；分类与后续批次见 `docs/audit/2026-12-03-lint-baseline.md`；未关闭规则 | `PluralsCandidate` 37、`UnusedResources` 17、`UseKtx` 17 等剩余 120 条 |
+| RM-025 | 部分（未勾选） | 复核：消息统计只展示 Provider 真实 usage，缺失时只显示耗时，不补 0 不估算（`ChatMessageNerdLine`） | 计划要求「真实与估算区分」，当前没有估算值可区分 |
+| RM-042 | 部分（未勾选） | 复核：备份写入与恢复均为 64KB 流式，不整包进内存；清单含逐文件 SHA-256/CRC/大小/路径校验 | 200MB 与 1GB 实测未做（需模拟器/真机长时任务） |
+| RM-015 | 已实现待真机 | 复核：折叠/展开、行号、自动换行、横向滚动、复制、大代码预览均已在 `HighlightCodeBlock` 实现 | 长代码滚动帧率未实测 |
+| RM-002 | 部分 | 复核：搜索已有 scope（当前助手/全部助手）与排序；#94 命中分支定位 | 时间/角色筛选与万条真机全链路未做 |
+| RM-073 | 部分（未勾选） | 实测 debug APK `61,225,430` 字节（约 58.4 MiB），来自 master CI 产物 `CI-debug-apk`，作为后续瘦身对照基线 | 本轮未做体积裁剪 |
+| RM-020 | 未实现 | 复核：源码无 `WindowSizeClass`/双栏布局 | 平板/折叠屏/横屏布局未开发 |
+
+### 本轮验收口径
+
+- 新增勾选 3 项（RM-017、RM-026、RM-043），正式勾选 **16 / 85 = 18.8%**。
+- 不把「代码已实现、只差真机」的项目提前勾选；相关项统一标注「已实现待真机」。
+- 本轮未再次调整 RM-033：合成集 85% 与 holdout 结果保持不变，不勾选。
+
+### 本轮 CI 与产物
+
+- #102 `47016728540` success：单测、benchmark 编译、Debug APK、lint、模拟器（含 42→43 迁移）。
+- #103 `47021839617` 修复 schema 后 success：单测 7 例新增，模拟器 `cases=18 failed=0`。
+- #104（排印/lint 文档）构建与模拟器均 success；修复后 lint 0 error / 120 warning / 3 hint。
+- master `badb1fbc`：合并 #103 后触发，包含 43 号 schema。
+- APK 基线：`CI-debug-apk` 61,225,430 bytes。
+
+### 真实阻塞
+
+- 无真实 API Key：账单金额、缓存命中计费、推理 Token 实际扣费只能代码级验证。
+- 无真机：断网局部重试手势、200MB/1GB 备份、长代码帧率、折叠屏/平板布局、TalkBack。
+- CI 的 instrumented job 只在 PR 事件运行；master push 会跳过，迁移用例回归依赖 PR。
