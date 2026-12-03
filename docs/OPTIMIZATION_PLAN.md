@@ -17,7 +17,7 @@
 - [ ] RM-005 **图片加载与缓存** — 按尺寸解码；重复加载无异常内存增长。（2026-12-01 审计：Coil 内存缓存 15%、磁盘 256MB 上限；2026-12-02 发送图片长边上限降到 8000px，避免超接口单边限制引发整轮 400；缺重复解码真机数据）
 - [ ] RM-006 **内存占用** — 排查泄漏；压力测试无持续增长。
 - [ ] RM-007 **后台耗电** — 减少轮询唤醒；同场景耗电下降。
-- [ ] RM-008 **动态背景** — 不可见暂停；保持视觉效果。
+- [x] RM-008 **动态背景** — 不可见暂停；保持视觉效果。聊天页的 `AssistantBackground` 使用 `MeshGradientBackground`，生命周期低于 `RESUMED` 或窗口失焦时停止请求动画帧，由 `MeshGradientClock` 保留相位。合并 [#134](https://github.com/cs9527h/Rikkahub-M/pull/134)（`573e830fdcd9f488b3ad2e2523b1b96e616ec44c`）；`MeshGradientVisibilityTest` 在 [API 35 模拟器](https://github.com/cs9527h/Rikkahub-M/actions/runs/47052386707)通过 2/2。
 - [ ] RM-009 **文件扫描与搜索** — 异步增量索引；不卡主线程。
 - [ ] RM-010 **真机基准** — Macrobenchmark/Perfetto；记录设备、P50/P95、掉帧、内存、耗电。（2026-12-01 增加启动帧耗时与 trace 阶段指标，基准模块已由 CI `46617332176` 编译通过，见 `docs/perf/MACROBENCHMARK.md`；尚无新设备样本）
 
