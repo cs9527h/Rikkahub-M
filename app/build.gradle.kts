@@ -65,6 +65,12 @@ android {
             optimization {
                 enable = true
             }
+            // RM-073：R8 额外规则。默认只有 proguard-android-optimize.txt，
+            // 规则文件里只放"不会改变功能"的优化开关（见文件头的说明）。
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             buildConfigField("String", "VERSION_NAME", "\"${android.defaultConfig.versionName}\"")
             buildConfigField("String", "VERSION_CODE", "\"${android.defaultConfig.versionCode}\"")
         }
@@ -119,6 +125,14 @@ android {
         resources {
             // BouncyCastle 的 Picnic 后量子签名查找表（约 1.2MB），JSch 用不到
             excludes += "org/bouncycastle/pqc/crypto/picnic/**"
+            // RM-073：以下条目只服务于 JVM 打包/开发工具，Android 运行时不会读：
+            // jar 类索引、AGP 版本控制信息、GraalVM native-image 配置、
+            // AndroidX 库用来标记 AAR 版本的 *.version 文件。第三方 LICENSE/NOTICE 一律保留。
+            excludes += "META-INF/INDEX.LIST"
+            excludes += "META-INF/version-control-info.textproto"
+            excludes += "META-INF/com/android/build/gradle/app-metadata.properties"
+            excludes += "META-INF/native-image/**"
+            excludes += "META-INF/*.version"
         }
     }
     tasks.withType<KotlinCompile>().configureEach {
