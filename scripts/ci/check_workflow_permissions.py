@@ -79,7 +79,6 @@ ALLOWED_WRITES: dict[str, dict[str, dict[str, str]]] = {
 # 这样“悄悄把 pull_request 加成 workflow_run”这类改动会在 CI 里炸出来。
 # 格式：文件名 -> (触发器集合, 写权限集合 "job:scope")
 WORKFLOW_MANIFEST: dict[str, tuple[frozenset[str], frozenset[str]]] = {
-    "acceptance-ledger.yml": (frozenset({"pull_request", "schedule", "workflow_dispatch"}), frozenset()),
     "apk-size.yml": (frozenset({"workflow_dispatch", "pull_request"}), frozenset()),
     "chat-avatar-layout-test.yml": (frozenset({"pull_request"}), frozenset()),
     "ci-fast.yml": (frozenset({"workflow_dispatch", "pull_request"}), frozenset()),
@@ -87,6 +86,8 @@ WORKFLOW_MANIFEST: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "dependency-audit.yml": (frozenset({"schedule", "workflow_dispatch", "pull_request"}), frozenset()),
     "dead-code.yml": (frozenset({"pull_request", "push", "workflow_dispatch"}), frozenset()),
     "labeler.yml": (frozenset({"pull_request"}), frozenset({"label:pull-requests"})),
+    "rm018-draft-switch-while-generating.yml": (frozenset({"pull_request"}), frozenset()),
+    "rm025-usage-provenance.yml": (frozenset({"pull_request"}), frozenset()),
     "rm001-startup-notification-channels.yml": (frozenset({"pull_request"}), frozenset()),
     "rm002-integrated-anchor-evidence.yml": (frozenset({"pull_request"}), frozenset()),
     "chat-window-regression.yml": (frozenset({"pull_request", "push"}), frozenset()),
