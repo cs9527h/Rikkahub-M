@@ -2,17 +2,18 @@ name: PR path labels
 
 # RM-080：按路径给 PR 分类打标签。只加标签，不评论、不合并、不改代码。
 #
-# 2026-12-03 排查：`pull_request_target` 触发的运行从 2026-12-03T01:56Z 起 100% 是
-# startup_failure（0 个 job、没有 check-run），PR 列表上一直挂一条红叉；本仓库的 PR 都来自
-# 同仓分支，`pull_request` 拿到的 token 同样能写标签，所以改用 `pull_request`。
-# 外部 fork 的 PR 只有只读 token，这一步会以 notice 跳过而不是失败。
+# RM-074 权限隔离约定：
+# - 本仓库的 PR 都来自同仓分支，`pull_request` 拿到的 token 能写标签；外部 fork 只有
+#   只读 token，这一步以 notice 跳过而不是失败（见 2026-12-03 的 startup_failure 排查）。
+# - 不检出 PR 代码（不写 actions/checkout），也不执行仓库里的任何脚本；只有 actions/labeler。
+# - 权限收到 job 级：顶层 permissions 为空，只有 label job 拿到 pull-requests: write。
+# - action 按 SHA 固定（v5 是可移动 tag），写令牌不交给浮动引用。
+# scripts/ci/check_workflow_permissions.py 的 W006 / W011 会守住这三条。
 on:
   pull_request:
     types: [opened, synchronize, reopened]
 
-permissions:
-  contents: read
-  pull-requests: write
+permissions: {}
 
 concurrency:
   group: labeler-${{ github.event.pull_request.number }}
@@ -22,8 +23,12 @@ jobs:
   label:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
-      - uses: actions/labeler@v5
+      # actions/labeler v5.0.0（SHA 固定）
+      - uses: actions/labeler@8558fd74291d67161a8a78ce36a881fa63b766a9
         continue-on-error: true
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
