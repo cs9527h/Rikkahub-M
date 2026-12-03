@@ -347,8 +347,8 @@ class FinalHttpRequestSerializationTest {
         for (targetChars in listOf(20_000, 40_000, 50_000)) {
             // 每条消息 1K 字符左右，按目标总长铺满，最后一条带唯一标记
             val perMessage = "历史上下文内容".repeat(160)
-            // 每轮两条消息，按目标长度铺满并向上取整，保证请求体一定超过目标值
-            val rounds = ((targetChars + perMessage.length * 2 - 1) / (perMessage.length * 2)).coerceAtLeast(1)
+            // 每轮一条 1K 字用户消息，按目标长度铺满并向上取整，保证请求体一定超过目标值
+            val rounds = ((targetChars + perMessage.length - 1) / perMessage.length).coerceAtLeast(1)
             val messages = buildList {
                 add(system())
                 repeat(rounds) { index ->
