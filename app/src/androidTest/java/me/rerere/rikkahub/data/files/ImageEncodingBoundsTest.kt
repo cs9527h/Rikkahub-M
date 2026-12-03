@@ -54,8 +54,9 @@ class ImageEncodingBoundsTest {
 
     @Test fun longScreenshotKeepsTheEntireAspectRatioWithoutCropping() {
         val (width, height) = encode(100, 20000)
-        assertEquals(10000, height)
-        assertEquals(50, width)
+        // 长边上限已从 10000px 降到 8000px（OpenAI 等接口单边 8192px 的限制，见 FileEncoder）。
+        assertEquals(8000, height)
+        assertEquals(40, width)
     }
 
     private fun encode(width: Int, height: Int): Pair<Int, Int> {
