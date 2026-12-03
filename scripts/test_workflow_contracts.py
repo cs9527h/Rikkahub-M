@@ -167,6 +167,20 @@ class WorkflowContractsTest(unittest.TestCase):
         # 纯文档判定只能用在 pull_request 上，master push 必须保持全量
         self.assertIn("github.event_name == 'pull_request'", scope)
 
+    def test_draft_prs_skip_heavy_jobs_and_ready_state_reruns_them(self):
+        """草稿 PR 只跑 Scope；标 ready 必须能重新触发完整门禁，不能出现永远是 skipped 的死角。"""
+        scope = job(CI, "scope")
+        self.assertIn("draft:", scope)
+        self.assertIn("github.event.pull_request.draft", scope)
+        for name in ("build", "instrumented"):
+            body = job(CI, name)
+            self.assertIn("needs: scope", body)
+            self.assertIn("needs.scope.outputs.draft != 'true'", body)
+        # ready_for_review 必须在触发类型里，否则 draft -> ready 不会重跑门禁
+        self.assertIn("ready_for_review", CI)
+        # 草稿判定同样不能影响 master push 的全量门禁
+        self.assertIn("github.event_name == 'pull_request'", scope)
+
     def test_release_body_comes_from_user_facing_notes(self):
         """Release 正文必须由 updates.json 生成，禁止再把技术发布说明整段当正文。"""
         self.assertNotIn('--notes-file "docs/releases/${VERSION}.md"', RELEASE)

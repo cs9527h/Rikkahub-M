@@ -34,7 +34,9 @@ env:
 jobs:
   # 纯文档 PR（只改 docs/ 与 *.md）不需要 Android 编译和模拟器：以前每个这样的 PR 都会
   # 花 14 分钟跑 Build + 8 分钟起模拟器，在多 PR 并行时把 runner 队列堵死。
-  # 这里只跳过 job（检查仍会以 skipped 出现在 PR 上），代码类改动一律照旧全量跑。
+  # 草稿 PR 同理：draft 只是 WIP，作者标 ready 时（ready_for_review 已挂在触发类型上）
+  # 才会进入正式门禁，避免十几个草稿各占一个 runner 半小时。
+  # 这里只跳过 job（检查仍会以 skipped 出现在 PR 上），ready 的代码改动一律照旧全量跑。
   scope:
     name: Scope
     if: github.event_name == 'pull_request'
@@ -42,6 +44,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       docs_only: ${{ steps.detect.outputs.docs_only }}
+      draft: ${{ github.event.pull_request.draft }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -64,7 +67,7 @@ jobs:
     name: Build, test and lint
     needs: scope
     # scope 在 push / dispatch 上不跑（needs 结果为 skipped，条件自然放行）
-    if: needs.scope.outputs.docs_only != 'true'
+    if: needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.draft != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -147,7 +150,7 @@ jobs:
     name: Instrumented tests
     needs: scope
     # 模拟器需要 KVM，只有 PR 事件才给；纯文档 PR 同样跳过；push/dispatch 也跳过但 job 记为 skipped
-    if: github.event_name == 'pull_request' && needs.scope.outputs.docs_only != 'true'
+    if: github.event_name == 'pull_request' && needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.draft != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
