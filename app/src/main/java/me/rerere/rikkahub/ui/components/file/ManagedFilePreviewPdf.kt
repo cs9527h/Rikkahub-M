@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -42,7 +43,7 @@ import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.sqrt
 
-private data class ManagedPdfPage(val bitmap: Bitmap, val index: Int, val pageCount: Int)
+internal data class ManagedPdfPage(val bitmap: Bitmap, val index: Int, val pageCount: Int)
 
 private sealed interface ManagedPdfState {
     data object Loading : ManagedPdfState
@@ -51,7 +52,7 @@ private sealed interface ManagedPdfState {
 }
 
 /** One bounded bitmap at a time; every descriptor/page/renderer is opened and closed on IO. */
-private suspend fun renderManagedPdfPage(source: File, index: Int): ManagedPdfPage = withContext(Dispatchers.IO) {
+internal suspend fun renderManagedPdfPage(source: File, index: Int): ManagedPdfPage = withContext(Dispatchers.IO) {
     currentCoroutineContext().ensureActive()
     ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
         PdfRenderer(descriptor).use { renderer ->
@@ -86,18 +87,30 @@ internal fun managedPdfPreviewDimensions(pageWidth: Int, pageHeight: Int): Pair<
 }
 
 @Composable
-internal fun ManagedFilePreviewPdf(source: File, modifier: Modifier = Modifier) {
+internal fun ManagedFilePreviewPdf(
+    source: File,
+    modifier: Modifier = Modifier,
+    renderPage: suspend (File, Int) -> ManagedPdfPage = ::renderManagedPdfPage,
+) {
     var requestedPage by remember(source) { mutableIntStateOf(0) }
-    val state by produceState<ManagedPdfState>(ManagedPdfState.Loading, source, requestedPage) {
-        value = ManagedPdfState.Loading
-        value = try {
-            ManagedPdfState.Ready(renderManagedPdfPage(source, requestedPage))
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            ManagedPdfState.Failure("PDF 预览失败：${error.localizedMessage ?: "文件损坏或已加密"}")
+    var knownPageCount by remember(source) { mutableIntStateOf(0) }
+    // A prior page's Ready state must not remain interactive after changing the target page.
+    val rendered = key(source, requestedPage) {
+        produceState<ManagedPdfState>(ManagedPdfState.Loading) {
+            value = try {
+                val page = renderPage(source, requestedPage)
+                knownPageCount = page.pageCount
+                ManagedPdfState.Ready(page)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                ManagedPdfState.Failure("PDF 预览失败：${error.localizedMessage ?: "文件损坏或已加密"}")
+            }
         }
     }
+    val state by rendered
+    val currentIndex = (state as? ManagedPdfState.Ready)?.page?.index ?: requestedPage
+    val canNavigate = state != ManagedPdfState.Loading && currentIndex in 0 until knownPageCount
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             when (val current = state) {
@@ -115,20 +128,23 @@ internal fun ManagedFilePreviewPdf(source: File, modifier: Modifier = Modifier) 
                 )
             }
         }
-        val ready = (state as? ManagedPdfState.Ready)?.page
         Row(
             modifier = Modifier.padding(8.dp),
             horizontalArrangement = Arrangement.spacedBy(20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FilledTonalIconButton(
-                onClick = { ready?.let { requestedPage = it.index - 1 } },
-                enabled = ready != null && ready.index > 0,
+                onClick = { requestedPage = currentIndex - 1 },
+                enabled = canNavigate && currentIndex > 0,
             ) { Icon(HugeIcons.ArrowLeft01, contentDescription = "上一页") }
-            Text(ready?.let { "${it.index + 1} / ${it.pageCount}" } ?: "正在读取页面")
+            Text(when {
+                state == ManagedPdfState.Loading -> "正在读取页面"
+                canNavigate -> "${currentIndex + 1} / $knownPageCount"
+                else -> "页数不可用"
+            })
             FilledTonalIconButton(
-                onClick = { ready?.let { requestedPage = it.index + 1 } },
-                enabled = ready != null && ready.index < ready.pageCount - 1,
+                onClick = { requestedPage = currentIndex + 1 },
+                enabled = canNavigate && currentIndex < knownPageCount - 1,
             ) { Icon(HugeIcons.ArrowRight01, contentDescription = "下一页") }
         }
     }
