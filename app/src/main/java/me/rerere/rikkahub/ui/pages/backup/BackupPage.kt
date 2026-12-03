@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,6 +26,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
@@ -49,11 +53,13 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import me.rerere.ai.provider.ProviderSetting
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Clock01
 import me.rerere.hugeicons.stroke.FileExport
@@ -767,13 +773,35 @@ private fun ImportSheet(
     val toaster = LocalToaster.current
     var type by remember { mutableStateOf("chatbox") }
     var busy by remember { mutableStateOf(false) }
-    var busyLabel by remember { mutableStateOf("备份中…") }
+    var cherryPreview by remember { mutableStateOf<List<ProviderSetting>?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
+        val chosenType = type
         scope.launch {
             busy = true
+            if (chosenType == "cherry") {
+                runUiOperation("Backup.previewCherryStudio", { Log.e("BackupPage", it) }, { busy = false }) {
+                    withContext(Dispatchers.IO) {
+                        val temp = File.createTempFile("cherry-preview-", ".zip", context.cacheDir)
+                        try {
+                            requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+                                FileOutputStream(temp).use { copyTo(it, input) }
+                            }
+                            vm.previewCherryStudioProviders(temp)
+                        } finally {
+                            temp.delete()
+                        }
+                    }
+                }.onSuccess {
+                    if (it.isEmpty()) toaster.show("没有可新增的提供商，现有设置未修改。")
+                    else cherryPreview = it
+                }.onFailure {
+                    toaster.show("无法读取 Cherry Studio 提供商备份。", type = ToastType.Error)
+                }
+                return@launch
+            }
             runUiOperation("Backup.import", { Log.e("BackupPage", it) }, { busy = false }) {
-                when (type) {
+                when (chosenType) {
                     "chatbox" -> {
                         val temp = File(context.cacheDir, "chatbox_${System.currentTimeMillis()}.zip")
                         try {
@@ -789,23 +817,11 @@ private fun ImportSheet(
                     }
                     "deepseek" -> vm.restoreFromDeepSeek(uri)
                     "upstream" -> vm.restoreFromStream({ context.contentResolver.openInputStream(uri) })
-                    else -> {
-                        val temp = File(context.cacheDir, "cherry_${System.currentTimeMillis()}.zip")
-                        try {
-                            withContext(Dispatchers.IO) {
-                                context.contentResolver.openInputStream(uri)?.use { input ->
-                                    FileOutputStream(temp).use { copyTo(it, input) }
-                                }
-                            }
-                            vm.restoreFromCherryStudio(temp)
-                        } finally {
-                            temp.delete()
-                        }
-                    }
+                    else -> error("Unsupported backup type")
                 }
             }.onSuccess {
                 toaster.show("导入完成", type = ToastType.Success)
-                if (type != "deepseek") onRestart() else onDone()
+                if (chosenType != "deepseek") onRestart() else onDone()
             }.onFailure {
                 toaster.show("导入失败：" + (it.message ?: "未知错误"), type = ToastType.Error)
             }
@@ -813,7 +829,7 @@ private fun ImportSheet(
         }
     }
     ModalBottomSheet(
-        onDismissRequest = onDone,
+        onDismissRequest = { if (!busy && cherryPreview == null) onDone() },
         sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
     ) {
         Column(
@@ -839,9 +855,80 @@ private fun ImportSheet(
                 onClick = { picker.launch(arrayOf("application/zip", "application/json", "*/*")) },
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text(if (busy) "导入中…" else "选择文件并导入") }
+            ) { Text(if (busy) "处理中…" else if (type == "cherry") "选择文件并预览" else "选择文件并导入") }
         }
     }
+    cherryPreview?.let { providers ->
+        CherryProviderPreview(
+            providers = providers,
+            busy = busy,
+            onDismiss = { if (!busy) cherryPreview = null },
+            onConfirm = { selection ->
+                if (!busy) {
+                    busy = true
+                    scope.launch {
+                        runUiOperation("Backup.importCherryStudio", { Log.e("BackupPage", it) }, { busy = false }) {
+                            vm.importCherryStudioProviders(selection)
+                        }.onSuccess { count ->
+                            cherryPreview = null
+                            toaster.show(if (count > 0) "已导入 $count 个提供商。" else "没有可新增的提供商，现有设置未修改。")
+                            onDone()
+                        }.onFailure {
+                            toaster.show("未能完成 Cherry Studio 提供商导入。", type = ToastType.Error)
+                        }
+                    }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun CherryProviderPreview(
+    providers: List<ProviderSetting>,
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (List<ProviderSetting>) -> Unit,
+) {
+    var selected by remember(providers) { mutableStateOf(emptySet<Int>()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("选择要导入的提供商") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyColumn(Modifier.heightIn(max = 300.dp)) {
+                    items(providers.size) { index ->
+                        val provider = providers[index]
+                        val checked = index in selected
+                        Row(
+                            modifier = Modifier.fillMaxWidth().toggleable(
+                                value = checked,
+                                enabled = !busy,
+                                role = Role.Checkbox,
+                                onValueChange = { selected = if (it) selected + index else selected - index },
+                            ).padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Checkbox(checked = checked, onCheckedChange = null, enabled = !busy)
+                            Column {
+                                Text(provider.name)
+                                Text("${provider.models.size} 个模型")
+                            }
+                        }
+                    }
+                }
+                TextButton(onClick = { selected = providers.indices.toSet() }, enabled = !busy) { Text("全选") }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = selected.isNotEmpty() && !busy,
+                onClick = { onConfirm(providers.filterIndexed { index, _ -> index in selected }) },
+            ) { Text("导入所选项") }
+        },
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("取消") } },
+    )
 }
 
 /** 字节流复制：不解码内容，避免大备份对象在内存里变形。 */
