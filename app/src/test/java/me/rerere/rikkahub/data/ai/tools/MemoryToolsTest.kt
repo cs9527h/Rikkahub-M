@@ -14,6 +14,7 @@ import kotlinx.serialization.json.put
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.repository.FakeMemoryDAO
 import me.rerere.rikkahub.data.repository.MemoryRepository
+import me.rerere.rikkahub.data.repository.MemoryWriteResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -93,6 +94,58 @@ class MemoryToolsTest {
         }
         assertNull(retried["error"])
         assertEquals("- [stated] Likes rice\n", repository.getFile("assistant", "/topics/food.md")?.content)
+    }
+
+    @Test
+    fun `archived content does not escape in conflicts or accept model mutations`() = runBlocking {
+        val path = "/topics/archived.md"
+        val original = "---\noutdated: true\n---\n\n- [stated] synthetic archived evidence\n"
+        repository.writeFile("assistant", path, original)
+        val archived = checkNotNull(repository.getFile("assistant", path))
+        assertTrue(archived.isOutdated)
+
+        val read = call(MemoryToolNames.READ) { put("path", path) }
+        assertTrue(read.getValue("files").jsonArray.isEmpty())
+        assertTrue(call(MemoryToolNames.LIST) {}.getValue("files").jsonArray.isEmpty())
+
+        for (version in listOf(MemoryRepository.NEW_FILE_VERSION, "stale", archived.version)) {
+            for (tool in MemoryToolNames.WRITES) {
+                val result = call(tool) {
+                    put("path", path)
+                    put("if_version", version)
+                    put("content", "synthetic replacement")
+                    put("old_str", "outdated: true")
+                    put("new_str", "outdated: false")
+                }
+                assertNotNull("$tool $version has to refuse an archived note", result["error"])
+                assertNull(result["current_content"])
+                assertNull(result["current_version"])
+                assertFalse(result.toString().contains("synthetic archived evidence"))
+                assertEquals(archived, repository.getFile("assistant", path))
+            }
+        }
+    }
+
+    @Test
+    fun `explicit user re-confirmation makes the note available again`() = runBlocking {
+        val path = "/topics/archived.md"
+        repository.writeFile("assistant", path, "---\noutdated: true\n---\n\n- [stated] synthetic subject\n")
+        val archived = checkNotNull(repository.getFile("assistant", path))
+
+        assertTrue(
+            repository.writeFile("assistant", path, archived.contentWithOutdated(false), archived.version)
+                is MemoryWriteResult.Success
+        )
+        val read = call(MemoryToolNames.READ) { put("path", path) }
+        val restored = read.getValue("files").jsonArray.single().jsonObject
+        assertTrue(restored.string("content")!!.contains("synthetic subject"))
+        val append = call(MemoryToolNames.APPEND) {
+            put("path", path)
+            put("if_version", restored.string("version")!!)
+            put("content", "- [stated] synthetic second line")
+        }
+        assertNull(append["error"])
+        assertFalse(checkNotNull(repository.getFile("assistant", path)).isOutdated)
     }
 
     @Test
