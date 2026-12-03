@@ -708,13 +708,13 @@ private fun AdvancedSheet(
             CardGroup(title = { Text("凭据") }) {
                 // 默认保持 0.9.16 以来的行为：带凭据，换机不用重配
                 switchItem(
-                    checked = !config.excludeCredentialsFromBackup,
+                    checked = config.includeCredentialsInBackup,
                     onCheckedChange = { include ->
                         update { it.copy(excludeCredentialsFromBackup = !include) }
                     },
                     headlineContent = { Text("备份包含 API 凭据") },
                     supportingContent = {
-                        Text("关闭后备份文件不含 API Key、OAuth 和密码，换机恢复时需要重新填写；聊天记录与附件不受影响。")
+                        Text("关闭后，新生成的手动和自动备份会排除设置中的 API Key、OAuth 和密码。已有备份、聊天记录和附件不受影响。")
                     },
                 )
             }
