@@ -1,0 +1,112 @@
+"""CI 辅助脚本的契约测试：重试判定与 lint 汇总不能靠肉眼。"""
+from __future__ import annotations
+
+import subprocess
+import tempfile
+import textwrap
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CI = ROOT / "scripts" / "ci"
+
+
+class GradleRetryTest(unittest.TestCase):
+    def run_wrapper(self, script: str) -> subprocess.CompletedProcess[str]:
+        with tempfile.NamedTemporaryFile("w", suffix=".sh", delete=False) as fh:
+            fh.write(script)
+            helper = Path(fh.name)
+        helper.chmod(0o755)
+        try:
+            return subprocess.run(
+                ["bash", str(CI / "gradle-retry.sh"), "bash", str(helper)],
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+        finally:
+            helper.unlink()
+
+    def test_success_is_not_retried(self):
+        result = self.run_wrapper("echo ok; exit 0")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout.count("ok"), 1)
+
+    def test_network_failure_is_retried_once(self):
+        # 第一次报依赖下载失败，第二次成功：应当整体成功，且只重试一次
+        with tempfile.TemporaryDirectory() as tmp:
+            marker = Path(tmp) / "attempt"
+            script = textwrap.dedent(
+                f"""
+                if [ -f "{marker}" ]; then echo ok; exit 0; fi
+                touch "{marker}"
+                echo "Could not resolve org.junit.platform:junit-platform-launcher:1.13.3"
+                exit 1
+                """
+            )
+            result = self.run_wrapper(script)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("重试一次", result.stdout)
+
+    def test_code_failure_fails_fast_without_retry(self):
+        script = textwrap.dedent(
+            """
+            echo "e: file.kt:12: unresolved reference"
+            echo "Tests FAILED"
+            exit 1
+            """
+        )
+        result = self.run_wrapper(script)
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn("重试一次", result.stdout)
+        self.assertIn("代码失败", result.stdout)
+
+
+class LintSummaryTest(unittest.TestCase):
+    def test_counts_by_severity_and_id(self):
+        xml = textwrap.dedent(
+            """<?xml version="1.0" encoding="UTF-8"?>
+            <issues format="6" by="lint 9">
+              <issue id="UnusedResources" severity="Warning">
+                <location file="app/src/main/res/values/strings.xml" line="3"/>
+              </issue>
+              <issue id="UnusedResources" severity="Warning">
+                <location file="app/src/main/res/values/strings.xml" line="9"/>
+              </issue>
+              <issue id="NewApi" severity="Error">
+                <location file="app/src/main/java/A.kt" line="1"/>
+              </issue>
+            </issues>
+            """
+        )
+        with tempfile.NamedTemporaryFile("w", suffix=".xml", delete=False) as fh:
+            fh.write(xml)
+            path = Path(fh.name)
+        try:
+            result = subprocess.run(
+                ["python3", str(CI / "lint_summary.py"), str(path)],
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+        finally:
+            path.unlink()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("总计 **3** 条", result.stdout)
+        self.assertIn("Warning 2", result.stdout)
+        self.assertIn("Error 1", result.stdout)
+        self.assertIn("`UnusedResources` | 2", result.stdout)
+
+    def test_missing_report_is_reported_not_crashed(self):
+        result = subprocess.run(
+            ["python3", str(CI / "lint_summary.py"), "/nonexistent/lint.xml"],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("读取失败", result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
