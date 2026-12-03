@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -20,14 +21,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.JsonArray
@@ -44,22 +48,44 @@ import me.rerere.hugeicons.stroke.ArrowDown01
 import me.rerere.hugeicons.stroke.ArrowRight01
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
 
+private class JsonTreePalette(scheme: ColorScheme, background: Color) {
+    private val backgroundLuminance = background.luminance()
+    private fun keepReadable(preferred: Color): Color =
+        if (hasReadableJsonTextContrast(preferred.luminance(), backgroundLuminance)) preferred else schemeText
+
+    private val schemeText = scheme.onSurface
+    val key = schemeText
+    val string = keepReadable(scheme.primary)
+    val boolean = keepReadable(scheme.tertiary)
+    val number = keepReadable(scheme.secondary)
+    val structure = keepReadable(scheme.onSurfaceVariant)
+}
+
+private val LocalJsonTreePalette = staticCompositionLocalOf<JsonTreePalette> {
+    error("JsonTreePalette not provided")
+}
+
 @Composable
 fun JsonTree(
     json: JsonElement,
     modifier: Modifier = Modifier,
-    initialExpandLevel: Int = 1
+    initialExpandLevel: Int = 1,
+    containerColor: Color = MaterialTheme.colorScheme.surface,
 ) {
     var selectedString by remember { mutableStateOf<String?>(null) }
+    val scheme = MaterialTheme.colorScheme
+    val palette = remember(scheme, containerColor) { JsonTreePalette(scheme, containerColor) }
 
-    Column(modifier = modifier.horizontalScroll(rememberScrollState())) {
-        JsonNode(
-            element = json,
-            key = null,
-            depth = 0,
-            initialExpandLevel = initialExpandLevel,
-            onStringClick = { selectedString = it }
-        )
+    CompositionLocalProvider(LocalJsonTreePalette provides palette) {
+        Column(modifier = modifier.horizontalScroll(rememberScrollState())) {
+            JsonNode(
+                element = json,
+                key = null,
+                depth = 0,
+                initialExpandLevel = initialExpandLevel,
+                onStringClick = { selectedString = it }
+            )
+        }
     }
 
     selectedString?.let { content ->
@@ -94,8 +120,8 @@ private fun JsonNode(
     when (element) {
         is JsonObject -> JsonObjectNode(element, key, depth, initialExpandLevel, onStringClick)
         is JsonArray -> JsonArrayNode(element, key, depth, initialExpandLevel, onStringClick)
+        JsonNull -> JsonNullNode(key, depth)
         is JsonPrimitive -> JsonPrimitiveNode(element, key, depth, onStringClick)
-        is JsonNull -> JsonNullNode(key, depth)
     }
 }
 
@@ -123,7 +149,7 @@ private fun JsonObjectNode(
                 modifier = Modifier
                     .padding(start = (depth * 16).dp)
                     .size(14.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = LocalJsonTreePalette.current.structure
             )
             if (key != null) {
                 KeyText(key)
@@ -132,7 +158,7 @@ private fun JsonObjectNode(
             Text(
                 text = if (expanded) "{" else "{ ... } (${entries.size})",
                 fontFamily = JetbrainsMono,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = LocalJsonTreePalette.current.structure
             )
         }
 
@@ -155,7 +181,7 @@ private fun JsonObjectNode(
                     Text(
                         text = "}",
                         fontFamily = JetbrainsMono,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = LocalJsonTreePalette.current.structure
                     )
                 }
             }
@@ -186,7 +212,7 @@ private fun JsonArrayNode(
                 modifier = Modifier
                     .padding(start = (depth * 16).dp)
                     .size(14.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = LocalJsonTreePalette.current.structure
             )
             if (key != null) {
                 KeyText(key)
@@ -195,7 +221,7 @@ private fun JsonArrayNode(
             Text(
                 text = if (expanded) "[" else "[ ... ] (${array.size})",
                 fontFamily = JetbrainsMono,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = LocalJsonTreePalette.current.structure
             )
         }
 
@@ -218,7 +244,7 @@ private fun JsonArrayNode(
                     Text(
                         text = "]",
                         fontFamily = JetbrainsMono,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = LocalJsonTreePalette.current.structure
                     )
                 }
             }
@@ -266,7 +292,7 @@ private fun JsonNullNode(
         Text(
             text = "null",
             fontFamily = JetbrainsMono,
-            color = MaterialTheme.colorScheme.outline
+            color = LocalJsonTreePalette.current.structure
         )
     }
 }
@@ -276,12 +302,13 @@ private fun KeyText(key: String) {
     Text(
         text = "\"$key\"",
         fontFamily = JetbrainsMono,
-        color = MaterialTheme.colorScheme.primary
+        color = LocalJsonTreePalette.current.key
     )
 }
 
 @Composable
 private fun ValueText(primitive: JsonPrimitive, onClick: (() -> Unit)? = null) {
+    val palette = LocalJsonTreePalette.current
     val (text, color) = when {
         primitive.isString -> {
             val content = (primitive.contentOrNull ?: "")
@@ -289,19 +316,19 @@ private fun ValueText(primitive: JsonPrimitive, onClick: (() -> Unit)? = null) {
                 .replace("\n", "\\n")
                 .replace("\r", "\\r")
                 .replace("\t", "\\t")
-            "\"$content\"" to Color(0xFF6A8759)
+            "\"$content\"" to palette.string
         }
 
         primitive.booleanOrNull != null -> {
-            primitive.content to Color(0xFFCC7832)
+            primitive.content to palette.boolean
         }
 
         primitive.longOrNull != null || primitive.doubleOrNull != null -> {
-            primitive.content to Color(0xFF6897BB)
+            primitive.content to palette.number
         }
 
         else -> {
-            primitive.content to MaterialTheme.colorScheme.onSurface
+            primitive.content to palette.key
         }
     }
 
