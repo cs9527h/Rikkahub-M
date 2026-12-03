@@ -38,8 +38,12 @@ object CherryStudioProviderImporter {
 
         return llm["providers"]?.jsonArray
             ?.mapNotNull { it.jsonObjectOrNull?.let(::parseProvider) }
-            ?.distinctBy { importedProviderKey(it) }
             .orEmpty()
+            .groupBy(::importedProviderKey)
+            .values
+            .map { copies ->
+                copies.first().copyProvider(models = copies.flatMap { it.models }.distinctBy { it.modelId })
+            }
     }
 
     private fun parseProvider(provider: JsonObject): ProviderSetting? {
@@ -121,13 +125,24 @@ object CherryStudioProviderImporter {
         return if (normalizedHost.endsWith(suffix)) normalizedHost else "$normalizedHost$suffix"
     }
 
-    private fun importedProviderKey(provider: ProviderSetting): String {
-        return when (provider) {
-            is ProviderSetting.OpenAI -> "openai|${provider.baseUrl}|${provider.apiKey}"
-            is ProviderSetting.Google -> "google|${provider.baseUrl}|${provider.apiKey}"
-            is ProviderSetting.Claude -> "claude|${provider.baseUrl}|${provider.apiKey}"
-            // 账号型提供商不会从外部导入，只按 id 区分
-            is ProviderSetting.Account -> "account|${provider.id}"
-        }
+    /** Re-run on latest settings at confirmation to avoid racing another import. */
+    internal fun newProviders(existing: List<ProviderSetting>, selected: List<ProviderSetting>): List<ProviderSetting> {
+        val seen = existing.mapTo(hashSetOf(), ::importedProviderKey)
+        return selected.filter { seen.add(importedProviderKey(it)) }
+    }
+
+    private fun importedProviderKey(provider: ProviderSetting): Any = when (provider) {
+        is ProviderSetting.OpenAI -> EndpointKey(
+            "openai", provider.baseUrl.trim().trimEnd('/'), provider.apiKey.trim(),
+            if (provider.useResponseApi) "responses:${provider.responsesPath}"
+            else "chat:${provider.chatCompletionsPath}",
+        )
+        is ProviderSetting.Google -> EndpointKey("google", provider.baseUrl.trim().trimEnd('/'), provider.apiKey.trim())
+        is ProviderSetting.Claude -> EndpointKey("claude", provider.baseUrl.trim().trimEnd('/'), provider.apiKey.trim())
+        is ProviderSetting.Account -> provider.id
+    }
+
+    private data class EndpointKey(val kind: String, val url: String, val apiKey: String, val mode: String = "") {
+        override fun toString() = "EndpointKey"
     }
 }

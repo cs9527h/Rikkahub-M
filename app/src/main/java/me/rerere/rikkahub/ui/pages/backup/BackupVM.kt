@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import me.rerere.ai.provider.ProviderSetting
 import me.rerere.common.util.formatExceptionForLog
 import me.rerere.common.util.runCatchingCancellable
 import me.rerere.rikkahub.data.datastore.Settings
@@ -274,20 +275,20 @@ class BackupVM(
 
     suspend fun restoreFromDeepSeek(uri: Uri): DeepSeekImportResult = deepSeekMigrator.import(uri)
 
-    fun restoreFromCherryStudio(file: File) {
-        val importProviders = CherryStudioProviderImporter.importProviders(file)
+    suspend fun previewCherryStudioProviders(file: File): List<ProviderSetting> = withContext(Dispatchers.IO) {
+        val imported = CherryStudioProviderImporter.importProviders(file)
+        require(imported.isNotEmpty()) { "No importable providers found in Cherry Studio backup" }
+        CherryStudioProviderImporter.newProviders(settingsStore.awaitLoaded().providers, imported)
+    }
 
-        if (importProviders.isEmpty()) {
-            throw IllegalArgumentException("No importable providers found in Cherry Studio backup")
+    suspend fun importCherryStudioProviders(selected: List<ProviderSetting>): Int {
+        var imported = 0
+        settingsStore.update { latest ->
+            val additions = CherryStudioProviderImporter.newProviders(latest.providers, selected)
+            imported = additions.size
+            if (additions.isEmpty()) latest else latest.copy(providers = additions + latest.providers)
         }
-
-        Log.i(TAG, "restoreFromCherryStudio: import ${importProviders.size} providers")
-
-        updateSettings {
-            it.copy(
-                providers = importProviders + it.providers,
-            )
-        }
+        return imported
     }
 
     // S3 Backup methods
