@@ -2,8 +2,8 @@
   "schema": 1,
   "source": "docs/OPTIMIZATION_PLAN.md",
   "total": 85,
-  "checked": 50,
-  "plan_header_count": 50,
+  "checked": 51,
+  "plan_header_count": 51,
   "items": [
     {
       "id": "RM-001",
@@ -825,12 +825,12 @@
     },
     {
       "id": "RM-061",
-      "checked": false,
+      "checked": true,
       "evidence": {},
       "limits": [],
       "blockers": [],
-      "evidence_gap": false,
-      "note": "**逐文件审计** — 每个源码文件有证据及结论。"
+      "evidence_gap": true,
+      "note": "**逐文件审计** — 每个源码文件有证据及结论。，逐文件产出：行数、列 0 顶层声明、按命名匹配的测试、反向引用数`/`gradle/*.toml` 注册）、TODO 数；产物 `docs/audit/2026-12-03-source-inventory.md` 可重复生成，`.github/workflows/s"
     },
     {
       "id": "RM-062",
