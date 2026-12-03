@@ -28,8 +28,13 @@ object MemoryConflictDetector {
     private const val NEAR_DUPLICATE_SIMILARITY = 0.85
     private const val MAX_CONFLICTS = 5
 
-    /** 规范化后短于这个长度的条目不参与重复判定，避免“是的”“ok”这类短句互相吞掉。 */
-    private const val MIN_DUPLICATE_LENGTH = 4
+    /**
+     * 规范化后短于这个长度的条目不参与重复判定，避免“ok”这类短句互相吞掉。
+     *
+     * 中文实义条目三个字很常见（“事实2”“住北京”），门槛设 4 会把它们漏掉；
+     * 这里是逐字规范化后的完全相等判定，不是近似匹配，3 个字仍然安全。
+     */
+    private const val MIN_DUPLICATE_LENGTH = 3
 
     private val bullet = Regex("""^\s*(?:[-*+]|\d+[.)])\s+""")
     private val stated = Regex("""^\[stated]\s*""", RegexOption.IGNORE_CASE)
