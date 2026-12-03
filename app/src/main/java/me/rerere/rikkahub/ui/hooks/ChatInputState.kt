@@ -27,11 +27,6 @@ class ChatInputState {
     /** 进编辑态之前输入框里的草稿，取消编辑时放回去，不让「改一下某条消息」顺手吃掉没发的话 */
     private var draftBeforeEditing: String? = null
 
-    private companion object {
-        /** 引用太长会把整条消息撑满，截断到一段可读的长度 */
-        const val QUOTE_MAX_CHARS = 1_000
-    }
-
     fun clearInput() {
         textContent.setTextAndPlaceCursorAtEnd("")
         messageContent = emptyList()
@@ -71,24 +66,15 @@ class ChatInputState {
      */
     fun quote(text: String) {
         if (isEditing()) return
-        val normalized = text.trim()
-        if (normalized.isEmpty()) return
-        quotedText = normalized
+        if (text.isBlank()) return
+        quotedText = text
     }
 
     fun clearQuote() {
         quotedText = null
     }
 
-    private fun quotedMarkdown(): String? {
-        val text = quotedText ?: return null
-        val body = if (text.length > QUOTE_MAX_CHARS) {
-            text.take(QUOTE_MAX_CHARS).trimEnd() + "…"
-        } else {
-            text
-        }
-        return body.lines().joinToString("\n") { line -> "> $line" }
-    }
+    private fun quotedMarkdown(): String? = quotedText?.let(::formatChatQuote)
 
     fun setMessageText(text: String) {
         textContent.setTextAndPlaceCursorAtEnd(text)
