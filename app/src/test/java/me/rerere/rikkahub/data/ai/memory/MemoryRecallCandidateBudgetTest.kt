@@ -3,6 +3,7 @@ package me.rerere.rikkahub.data.ai.memory
 import kotlinx.coroutines.test.runTest
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.ai.ui.estimateTokenCount
 import me.rerere.rikkahub.data.ai.prompts.buildRecallDataPrompt
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.MemoryFile
@@ -32,7 +33,7 @@ class MemoryRecallCandidateBudgetTest {
         assertEquals(listOf(RecallExcerpt(viable.path, viable.content)), injection.excerpts)
         val tail = outgoing.last().parts.last() as UIMessagePart.Text
         assertEquals("\n\n" + injection.prompt, tail.text)
-        assertTrue((tail.text.length + 1) / 2 <= 500)
+        assertTrue(estimateTokenCount(tail.text) <= 500)
     }
 
     @Test
