@@ -36,14 +36,15 @@ jobs:
       ((github.event.pull_request.number == 222 &&
         github.head_ref == 'perf/rm001-defer-noncritical-startup') ||
        github.head_ref == 'perf/rm001-first-draw-maintenance' ||
-       github.head_ref == 'test/rm072-api26-startup-smoke')
+       github.head_ref == 'test/rm072-api26-startup-smoke' ||
+       github.head_ref == 'fix/rm001-record-actual-first-draw')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
       STARTUP_API_LEVEL: "${{ github.head_ref == 'test/rm072-api26-startup-smoke' && '26' || '35' }}"
       STARTUP_EMULATOR_TARGET: "${{ github.head_ref == 'test/rm072-api26-startup-smoke' && 'google_apis' || 'default' }}"
-      STARTUP_TEST_CLASS: "${{ github.head_ref == 'perf/rm001-first-draw-maintenance' && 'me.rerere.rikkahub.startup.AfterFirstContentDrawTest' || 'me.rerere.rikkahub.StartupNotificationChannelsTest' }}"
-      STARTUP_TEST_CASE: "${{ github.head_ref == 'perf/rm001-first-draw-maintenance' && 'callbackFollowsContentDrawAndDoesNotUseADetachedView' || 'applicationStartupRegistersAllSixOriginalChannels' }}"
+      STARTUP_TEST_CLASS: "${{ (github.head_ref == 'perf/rm001-first-draw-maintenance' || github.head_ref == 'fix/rm001-record-actual-first-draw') && 'me.rerere.rikkahub.startup.AfterFirstContentDrawTest' || 'me.rerere.rikkahub.StartupNotificationChannelsTest' }}"
+      STARTUP_TEST_CASE: "${{ github.head_ref == 'fix/rm001-record-actual-first-draw' && 'firstContentDrawSampleUsesDrawTimestampAndIsConsumedOnce' || github.head_ref == 'perf/rm001-first-draw-maintenance' && 'callbackFollowsContentDrawAndDoesNotUseADetachedView' || 'applicationStartupRegistersAllSixOriginalChannels' }}"
       GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
     steps:
       - uses: actions/checkout@v4
@@ -90,6 +91,11 @@ jobs:
             fi &&
             bash scripts/ci/gradle-retry.sh ./gradlew :app:connectedGithubDebugAndroidTest
             -Pandroid.testInstrumentationRunnerArguments.class="$STARTUP_TEST_CLASS#$STARTUP_TEST_CASE" --stacktrace --no-daemon
+      - name: Record exact first-draw test checkout
+        if: github.head_ref == 'fix/rm001-record-actual-first-draw'
+        run: |
+          mkdir -p app/build/outputs/rm001-first-draw-evidence
+          git rev-parse HEAD > app/build/outputs/rm001-first-draw-evidence/checkout.txt
       - name: Require the exact successful startup notification channel XML cases
         run: |
           python3 - <<'PY'
@@ -131,5 +137,6 @@ jobs:
             app/build/outputs/androidTest-results/**/TEST-*.xml
             app/build/reports/androidTests/**
             app/build/outputs/rm072-api26-evidence/emulator.txt
+            app/build/outputs/rm001-first-draw-evidence/checkout.txt
           if-no-files-found: warn
           retention-days: 7

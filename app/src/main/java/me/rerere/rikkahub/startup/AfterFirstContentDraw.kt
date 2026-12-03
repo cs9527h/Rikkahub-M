@@ -1,11 +1,15 @@
 package me.rerere.rikkahub.startup
 
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewTreeObserver
 import androidx.core.view.doOnAttach
 
 /** A posted draw callback runs outside the current content traversal, not before it. */
-internal fun View.afterFirstContentDraw(onDrawn: () -> Unit) {
+internal fun View.afterFirstContentDraw(
+    readDrawUptime: () -> Long = SystemClock::uptimeMillis,
+    onDrawn: (drawnAtUptimeMillis: Long) -> Unit,
+) {
     doOnAttach { content ->
         val observer = content.viewTreeObserver
         val handler = content.handler ?: return@doOnAttach
@@ -27,10 +31,11 @@ internal fun View.afterFirstContentDraw(onDrawn: () -> Unit) {
         listener = ViewTreeObserver.OnDrawListener {
             if (!posted && !detached && content.isShown && content.width > 0 && content.height > 0) {
                 posted = true
+                val drawnAt = readDrawUptime()
                 // ViewTreeObserver does not permit removing a listener during the draw callback.
                 handler.post {
                     removeListeners()
-                    if (!detached && content.isAttachedToWindow) onDrawn()
+                    if (!detached && content.isAttachedToWindow) onDrawn(drawnAt)
                 }
             }
         }

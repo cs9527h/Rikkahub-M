@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import android.os.Trace
 import androidx.core.os.TraceCompat
 import android.util.Log
@@ -84,6 +85,7 @@ class RikkaHubApp : Application() {
     )
 
     override fun onCreate() {
+        val applicationStartUptime = SystemClock.uptimeMillis()
         super.onCreate()
         // onCreate 里包含 runBlocking 恢复，同步 Trace 段不能跨挂起点；
         // 改用 async section，Perfetto 里仍能看到完整的冷启动区间，且不会产生未闭合的切片。
@@ -126,9 +128,9 @@ class RikkaHubApp : Application() {
             Trace.endSection()
         }
 
-        // 诊断日志：进程起点在这里记，首帧绘制后由 RouteActivity 补一笔耗时；默认开启。
+        // Forward the earlier start time without initializing diagnostics before restore/Koin.
         Diagnostics.attach(this)
-        Diagnostics.markProcessAttach()
+        Diagnostics.markApplicationStart(applicationStartUptime)
 
         // Retired Mate databases and prior local backups are user data, not dead code.
         // Do not open them for chat, but never delete them implicitly during an upgrade.
