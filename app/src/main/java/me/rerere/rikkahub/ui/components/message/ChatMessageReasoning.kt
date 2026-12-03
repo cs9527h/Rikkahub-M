@@ -35,8 +35,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.flow.map
 import me.rerere.ai.provider.Model
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.hugeicons.HugeIcons
@@ -110,13 +111,16 @@ private fun rememberReasoningState(reasoning: UIMessagePart.Reasoning): Pair<Rea
         }
     }
 
-    LaunchedEffect(loading) {
-        if (loading) {
-            while (isActive) {
-                state.duration = (reasoning.finishedAt ?: Clock.System.now()) - reasoning.createdAt
-                // 标签按 0.1s 展示，100ms 刷新足够；原来 50ms 相当于每秒白跑 20 次重组
-                delay(100)
-            }
+    // RM-007：思考耗时只在界面可见时刷新；后台继续每 100ms 唤醒只是白耗电
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(loading, lifecycle) {
+        runTickerWhileVisible(
+            running = loading,
+            visible = lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.STARTED) },
+            // 标签按 0.1s 展示，100ms 刷新足够；原来 50ms 相当于每秒白跑 20 次重组
+            intervalMillis = 100,
+        ) {
+            state.duration = (reasoning.finishedAt ?: Clock.System.now()) - reasoning.createdAt
         }
     }
 

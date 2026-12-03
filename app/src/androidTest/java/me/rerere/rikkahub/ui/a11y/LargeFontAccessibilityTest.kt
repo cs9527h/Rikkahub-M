@@ -47,6 +47,7 @@ import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceButtons
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceLabel
 import me.rerere.rikkahub.ui.pages.setting.BuiltInToolsSettings
+import me.rerere.rikkahub.ui.pages.setting.WebPasswordVisibilityButton
 import me.rerere.rikkahub.ui.pages.setting.components.textFieldItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -276,6 +277,41 @@ class LargeFontAccessibilityTest {
         search.assertIsOff()
         urlContext.assertIsOn()
         compose.runOnIdle { assertEquals(2, writes) }
+    }
+
+    @Test
+    fun webPasswordVisibilityButtonAnnouncesItsNextAction() {
+        val subject = context.getString(R.string.setting_page_web_server_password)
+        val show = context.getString(R.string.setting_provider_page_show_credential, subject)
+        val hide = context.getString(R.string.setting_provider_page_hide_credential, subject)
+        val visible = mutableStateOf(false)
+        var toggles = 0
+
+        compose.setContent {
+            val density = LocalDensity.current
+            MaterialExpressiveTheme {
+                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
+                    WebPasswordVisibilityButton(visible = visible.value, onClick = {
+                        visible.value = !visible.value
+                        toggles++
+                    })
+                }
+            }
+        }
+
+        val buttonRole = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        compose.onAllNodes(hasClickAction(), useUnmergedTree = true).assertCountEquals(1)
+        compose.onNodeWithContentDescription(show).assertIsDisplayed().assert(buttonRole)
+            .assertHasClickAction().performClick()
+        compose.onNodeWithContentDescription(show).assertDoesNotExist()
+        compose.onNodeWithContentDescription(hide).assertIsDisplayed().assert(buttonRole)
+            .assertHasClickAction().performClick()
+        compose.onNodeWithContentDescription(hide).assertDoesNotExist()
+        compose.onNodeWithContentDescription(show).assertIsDisplayed()
+        compose.runOnIdle {
+            assertEquals(2, toggles)
+            assertEquals(false, visible.value)
+        }
     }
 
     private fun showChoiceGroup(fontScale: Float) {

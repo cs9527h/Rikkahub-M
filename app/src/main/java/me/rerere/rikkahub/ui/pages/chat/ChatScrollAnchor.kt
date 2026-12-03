@@ -21,6 +21,9 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import me.rerere.ai.core.MessageRole
 import me.rerere.rikkahub.data.model.MessageNode
 import me.rerere.rikkahub.ui.hooks.ChatComposerInsetDelta
@@ -43,20 +46,16 @@ class ChatScrollAnchorState {
     private var waitingForNewUserMessage by mutableStateOf(false)
     private var lastUserNodeIdBeforeSend: Uuid? = null
 
-    // 消息窗口化后，列表下标和会话全量下标不再相同，锚点需要跟着窗口换算。
-    private var windowStart by mutableIntStateOf(0)
-    private var windowTopOffset by mutableIntStateOf(0)
-    private var windowEndExclusive by mutableIntStateOf(Int.MAX_VALUE)
+    // 消息窗口化后，列表下标和会话全量下标不再相同；坐标换算复用窗口产出的同一份快照，
+    // 锚点不再自己保存 start/offset 拷贝，避免换数组时两份坐标漂移。
+    private var coordinates by mutableStateOf(ChatWindowCoordinates.Empty)
 
-    internal fun updateWindow(start: Int, topOffset: Int, endExclusive: Int = Int.MAX_VALUE) {
-        if (windowStart != start) windowStart = start
-        if (windowTopOffset != topOffset) windowTopOffset = topOffset
-        if (windowEndExclusive != endExclusive) windowEndExclusive = endExclusive
+    internal fun updateWindow(coordinates: ChatWindowCoordinates) {
+        this.coordinates = coordinates
     }
 
-    /** 全量下标 → 当前 LazyColumn 下标；不在窗口内返回 -1。 */
-    internal fun windowIndex(globalIndex: Int): Int =
-        if (globalIndex in windowStart until windowEndExclusive) globalIndex - windowStart + windowTopOffset else -1
+    /** 数组下标 → 当前 LazyColumn 行号；不在窗口内返回 -1。 */
+    internal fun arrayToLazy(arrayIndex: Int): Int = coordinates.arrayToLazy(arrayIndex)
 
     // Also guards initial bottom positioning when the first message is sent before history/header layout finishes.
     internal val hasScrollTarget: Boolean get() = waitingForNewUserMessage || nodeId != null
@@ -140,7 +139,13 @@ internal fun ChatScrollAnchorState.ImeAutoScroller(
         val insetDelta = ChatComposerInsetDelta()
         snapshotFlow { composerInsets.getBottom(density) }.collect { bottomInset ->
             val delta = insetDelta.update(bottomInset, compensate = !pinned && !selfScrolling && !awaitingUserMessage)
-            if (delta != 0) listState.scrollBy(delta.toFloat())
+            if (delta != 0) {
+                // A user scroll can reject or cancel this Default-priority mutation. Isolate
+                // mutation cancellation from the observer, and never replay the consumed delta.
+                coroutineScope {
+                    launch(start = CoroutineStart.UNDISPATCHED) { listState.scrollBy(delta.toFloat()) }.join()
+                }
+            }
         }
     }
 }
@@ -155,9 +160,9 @@ internal fun ChatScrollAnchorState.rememberLastNodeMinHeight(
     val minHeight = remember(this, listState) { mutableIntStateOf(0) }
     val currentNodes by rememberUpdatedState(nodes)
     val anchorIndex by remember(this) {
-        derivedStateOf { nodeId?.let { id -> windowIndex(currentNodes.indexOfFirst { it.id == id }) } ?: -1 }
+        derivedStateOf { nodeId?.let { id -> arrayToLazy(currentNodes.indexOfFirst { it.id == id }) } ?: -1 }
     }
-    val lastNodeIndex by remember { derivedStateOf { windowIndex(currentNodes.lastIndex) } }
+    val lastNodeIndex by remember { derivedStateOf { arrayToLazy(currentNodes.lastIndex) } }
 
     LaunchedEffect(nodes) { onMessagesChanged(nodes) }
 

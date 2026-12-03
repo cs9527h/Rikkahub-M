@@ -1,5 +1,12 @@
 # 质量与需求台账
 
+## 2026-12-04 · 质量与 CI 分支核对与台账漂移
+
+- **分支核对**：交给「质量与 CI」方向的 6 个分支内容均已在主线（`fix/rm062-063-crash-races` → #365、`docs/rm062-063-check` → #397、`chore/rm072-dead-gates` → #342、`perf/rm073-apk-shrink` → #346、`docs/rm073-apk-size-baseline` → #243、`ci/master-run-not-cancelled` → #337），本轮没有重复 PR；`pr334` 属 RM-020 且断言比主线更松，不建议合入。逐条命令与 SHA 见 [audit/2026-12-04-quality-ci-ledger-audit.md](audit/2026-12-04-quality-ci-ledger-audit.md)。
+- **台账数字不再手写可信**：本台账此前的节里手写的计划书勾选数与计划书实际值不一致（计划书头部与实际勾选均为 **55 / 85**）。新增 `scripts/ci/check_ledger_progress.py` + 12 条单测，接进 `.github/workflows/acceptance-ledger.yml`：每次比对台账**最新一节**里手写的计数与计划书，不一致就出现在 job 摘要里；历史节保留当时原话，不回改。
+- **RM-073 备注按实测改写**：体积口径统一为 Release（同构建类型 / 双 ABI / 同一套一次性自签），`#346` 同口径 18,901,560 B → 18,878,218 B（−0.12%）；0.12% 不构成瘦身，RM-073 保持不勾选，剩余收益（按 ABI 拆包、合并两份 Mermaid 资产）属产品决策。
+- 未验证：本机无 Android SDK，未本地编译；RM-070 的 Lint 计数（计划书头部 68 warning/3 hint 与 RM-070 备注 102 不一致）未复测，只记录不改数字。
+
 ## 2026-12-03 · RM-002 收尾与门禁假红修复（本轮合并）
 
 - RM-002 追加修复 [PR #293](https://github.com/cs9527h/Rikkahub-M/pull/293) 合入 `09dd6aa2`：`ChatMessageWindowState.rebaseHistory` 的早退分支（`historyStart` 未变）此前直接 return，数组变短时保留旧起点，`ChatList` 截断后得到 `subList(size, size)` 空窗口；现把 `start` 夹进 `[0, total-pageSize]`。新增 JVM `ChatMessageWindowLifecycleTest`（发送→流式→裁剪→再发送，1/120/1000/10000/20000）与模拟器 `LongChatSendLifecycleTest`。RM-002 仍不勾选——万条真机全操作链与帧率未测，本次只有模拟器 + JVM 证据：[Build/Instrumented](https://github.com/cs9527h/Rikkahub-M/actions/runs/47120321888)（9m25s / 5m15s）、[滚动门禁](https://github.com/cs9527h/Rikkahub-M/actions/runs/47120321897)（4m49s）。

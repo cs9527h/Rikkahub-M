@@ -27,10 +27,15 @@ artifact=app/build/instrumented-evidence/chat-window
 rm -rf -- "$results" "$reports" "$artifact"
 mkdir -p "$artifact"
 
+failure_marker="$(mktemp)"
+trap 'rm -f -- "$failure_marker"' EXIT
+
 gradle_status=0
 for class_name in "${classes[@]}"; do
   echo "== connected test: $class_name"
   run_status=0
+  : > "$failure_marker"
+  GRADLE_RETRY_SHARED_CLASSPATH_429_MARKER="$failure_marker" \
   bash scripts/ci/gradle-retry.sh ./gradlew :app:connectedGithubDebugAndroidTest \
     "-Pandroid.testInstrumentationRunnerArguments.class=$class_name" \
     --stacktrace --no-daemon || run_status=$?
@@ -45,6 +50,10 @@ for class_name in "${classes[@]}"; do
       cp -a -- "$directory"/. "$artifact/$(basename "$directory")/$class_name"/
     fi
   done
+  if (( run_status != 0 )) && grep -Fqx 'shared-classpath-maven-429-exhausted' "$failure_marker"; then
+    echo "::error title=Chat window infrastructure failure::Shared build-logic classpath is rate limited after retries; remaining batches cannot start. Re-run this job."
+    exit "$run_status"
+  fi
 done
 
 if (( gradle_status != 0 )); then

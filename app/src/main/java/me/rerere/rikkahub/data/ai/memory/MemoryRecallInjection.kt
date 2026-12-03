@@ -7,7 +7,6 @@ import me.rerere.ai.ui.estimateTokenCount
 import me.rerere.rikkahub.data.ai.prompts.buildRecallDataPrompt
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.MemoryFile
-import me.rerere.rikkahub.data.repository.memoryId
 import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 
@@ -53,11 +52,15 @@ internal suspend fun buildRecallInjection(
     query: String,
     hasTools: Boolean,
     store: MemoryRecallStore,
+    conversationId: Uuid? = null,
 ): RecallInjection? {
     if (!assistant.enableMemory) return null
-    val scope = assistant.memoryId
+    val entries = MemoryScopes.visibleScopes(assistant, conversationId)
+    val primaryScope = entries.first().scope
     val clock = TimeSource.Monotonic.markNow()
-    val recall = store.search(scope, query)
+    // 多作用域召回：私有库优先，再并入显式共享 / 项目 / 会话库；同路径只保留最先出现的一条。
+    val recalls = entries.map { entry -> store.search(entry.scope, query) }
+    val merged = mergeRecalls(recalls)
     // 预算按 Token 计，和消息用量共用同一套可解释的本地估算（ai 模块 estimateTokenCount）。
     // 字符上限沿用 #239 的候选准入规则（约两个字符一个 Token），保证超长/转义后放不下的
     // 高排名条目不占后续条目的机会；中文/日文/韩文另受 Token 上限约束——它们在估算里
@@ -65,27 +68,51 @@ internal suspend fun buildRecallInjection(
     val tokenBudget = assistant.memoryRecallTokenBudget.coerceIn(500, 4_000)
     val maxChars = 2 * tokenBudget
     // 偏好每轮都算相关，优先用注入预算。
-    val preferences = store.file(scope, MemoryFile.PREFERENCES_PATH)?.takeUnless { it.isOutdated }
+    val preferences = store.file(primaryScope, MemoryFile.PREFERENCES_PATH)?.takeUnless { it.isOutdated }
     // The renderer owns the aggregate allowance. An earlier candidate may not fit
     // once its path/text is escaped; it must not consume a later candidate's opportunity.
-    val excerpts = (listOfNotNull(preferences) + recall.files.filter { it.path != preferences?.path })
+    val excerpts = (listOfNotNull(preferences) + merged.files.filter { it.path != preferences?.path })
         .mapNotNull { file -> recallExcerpts(listOf(file), maxChars = maxChars).singleOrNull() }
-    val matches = recall.files.map { it.path }
+    val matches = merged.files.map { it.path }
     // 按实际发出的 JSON（说明、转义、路径清单）逐字估算；接在用户消息前的两个换行不占字符上限、
     // 也不计空白 Token。
     val payload = fitRecallDataPrompt(excerpts, matches, hasTools, maxChars - RECALL_SEPARATOR.length, tokenBudget)
         ?: return null
     return RecallInjection(
-        scope = scope,
+        scope = primaryScope,
         prompt = payload.prompt,
         matches = matches,
         excerpts = payload.excerpts,
         elapsedMillis = clock.elapsedNow().inWholeMilliseconds,
-        query = recall.query.take(200),
-        considered = recall.considered,
-        filtered = recall.filtered,
-        broad = recall.broad,
-        filterReasons = recall.filterReasons,
+        query = merged.query.take(200),
+        considered = merged.considered,
+        filtered = merged.filtered,
+        broad = merged.broad,
+        filterReasons = merged.filterReasons,
+    )
+}
+
+/** 把多个作用域的召回结果合并成一份：文件按作用域优先级去重拼接，诊断计数累加。 */
+private fun mergeRecalls(recalls: List<RecallResult>): RecallResult {
+    if (recalls.size == 1) return recalls.single()
+    val seen = HashSet<String>()
+    val files = recalls.flatMap { it.files }.filter { seen.add(it.path) }
+    val considered = recalls.sumOf { it.considered }
+    val filtered = recalls.sumOf { it.filtered }
+    val broad = recalls.any { it.broad }
+    val filterReasons = recalls.fold(mutableMapOf<String, Int>()) { acc, result ->
+        result.filterReasons.forEach { (reason, count) -> acc[reason] = (acc[reason] ?: 0) + count }
+        acc
+    }
+    val decisions = recalls.flatMap { it.decisions }.take(RecallResult.DECISION_LIMIT)
+    return RecallResult(
+        files = files,
+        considered = considered,
+        filtered = filtered,
+        query = recalls.firstOrNull()?.query.orEmpty(),
+        broad = broad,
+        filterReasons = filterReasons,
+        decisions = decisions,
     )
 }
 

@@ -243,13 +243,12 @@ class RouteActivity : ComponentActivity() {
             }
         }
 
-        if (observeMaintenanceDraw) {
-            window.decorView.findViewById<View>(android.R.id.content)
-                .afterFirstContentDraw(maintenance::onRouteDrawn)
+        if (observeMaintenanceDraw || Diagnostics.isAwaitingFirstContentDraw()) {
+            window.decorView.findViewById<View>(android.R.id.content).afterFirstContentDraw { drawnAt ->
+                if (observeMaintenanceDraw) maintenance.onRouteDrawn()
+                Diagnostics.recordFirstFrame(drawnAt)
+            }
         }
-
-        // 首帧绘制完成后再记耗时：只取一次，热启动/旋转不会重复计入
-        window.decorView.post { Diagnostics.recordFirstFrame() }
     }
 
     private fun disableNavigationBarContrast() {

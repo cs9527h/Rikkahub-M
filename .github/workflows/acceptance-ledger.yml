@@ -3,6 +3,8 @@ name: Acceptance ledger
 # RM-085：85 项验收不许再靠手写计数和口头声称。
 # 计划书与 manifest 必须逐条一致，头部计数必须等于实际勾选数；
 # 证据缺口（勾了却没有任何 PR/commit/CI）单列出来，不判红，但每次都会出现在摘要里。
+# 台账（docs/QUALITY_LEDGER.md）里手写的「勾选数」同样会被核对：
+# 计划书已经到 55 项而台账还写着 33 项这种情况，以前两边都是绿的，现在会出现在摘要里。
 
 on:
   pull_request:
@@ -10,8 +12,11 @@ on:
     paths:
       - docs/OPTIMIZATION_PLAN.md
       - docs/acceptance/rm85-manifest.json
+      - docs/QUALITY_LEDGER.md
       - scripts/ci/acceptance_manifest.py
       - scripts/test_acceptance_manifest.py
+      - scripts/ci/check_ledger_progress.py
+      - scripts/test_check_ledger_progress.py
       - .github/workflows/acceptance-ledger.yml
   schedule:
     # 每周一 03:41 UTC：并行开发结束后必须能自动核对一次全量清单
@@ -35,8 +40,10 @@ jobs:
         with:
           # 证据提交是否合入基线需要真实历史；depth=1 会让老提交“查不到”而误报
           fetch-depth: 0
-      - name: Unit-test the checker
-        run: python3 -m unittest scripts.test_acceptance_manifest -v
+      - name: Unit-test the checkers
+        run: |
+          python3 -m unittest scripts.test_acceptance_manifest -v
+          python3 -m unittest scripts.test_check_ledger_progress -v
       - name: Manifest is regenerated from the plan
         # 只改计划书不重新生成 manifest 会让记录和现实脱节，这里直接比对生成结果
         run: |
@@ -56,12 +63,28 @@ jobs:
         # 于是 open PR 的提交能冒充分完成；这里按 master / upstream 的可达集合判定。
         run: |
           git fetch --no-tags origin master || true
-          git fetch --no-tags upstream master || true
+          # 上游提交单独放行，但 checkout 出来的仓库只有 origin；没有 upstream 远程时
+          # 这条 fetch 会静默失败，RM-052/083 引用的上游 SHA 就会被误判成「查不到」。
+          git remote add upstream https://github.com/rikkahub/rikkahub.git 2>/dev/null || true
+          git fetch --no-tags --depth=200 upstream master || true
           python3 scripts/ci/acceptance_manifest.py check --verify-git | tee evidence.md
       - name: Evidence gaps and blockers
         # 勾了但没有证据 = 需要补证据或按证据降级；不判红，但必须出现在摘要里
         continue-on-error: true
         run: python3 scripts/ci/acceptance_manifest.py check --strict
+      - name: Ledger progress matches plan
+        # 台账最新一节手写的勾选数与计划书不一致时不判红（历史节保留当时的真实状态，
+        # 且并行开发中别人正在改计划书），但必须出现在摘要里，不能只靠人肉发现。
+        continue-on-error: true
+        run: |
+          python3 scripts/ci/check_ledger_progress.py | tee ledger-progress.md
+          {
+            echo ""
+            echo "### 台账进度"
+            echo '```'
+            cat ledger-progress.md
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Summary
         if: always()
         run: |

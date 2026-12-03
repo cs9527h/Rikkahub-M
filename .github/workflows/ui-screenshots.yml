@@ -28,6 +28,13 @@ on:
 permissions:
   contents: read
 
+# 同一条 PR/分支上新提交到达时取消上一次模拟器运行：这里没有 concurrency 时，
+# 连点几次 push 就会排出多个 45 分钟的 emulator job，把 runner 池占满。
+# 只取消同一 ref 的旧运行，证据始终对应最新提交，不影响其他分支。
+concurrency:
+  group: ui-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   capture:
     name: Capture UI screenshots
