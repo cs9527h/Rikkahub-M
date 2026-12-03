@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.pages.setting.components
 
 import me.rerere.ai.provider.Model
+import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.registry.ModelRegistry
 
 internal enum class ModelDraftOverride {
@@ -24,6 +25,20 @@ internal fun Model.withListedCapabilityDefaults(listHasCapabilityMetadata: Boole
 /** Existing selected models may contain explicit user overrides; a remote refresh is preview only. */
 internal fun Model.previewCapabilities(saved: Model?, listHasCapabilityMetadata: Boolean): Model =
     saved ?: withListedCapabilityDefaults(listHasCapabilityMetadata)
+
+/** The selected rows belong to one connection; check it again when saving against current settings. */
+internal fun ProviderSetting.withImportedCatalogSelection(
+    catalogSource: ProviderSetting,
+    selected: List<Model>,
+): ProviderSetting {
+    if (copyProvider(models = emptyList()) != catalogSource) return this
+
+    val existingIds = models.mapTo(hashSetOf()) { it.modelId }
+    val additions = selected
+        .filter { existingIds.add(it.modelId) }
+        .map { it.withListedCapabilityDefaults(catalogSource is ProviderSetting.Account) }
+    return if (additions.isEmpty()) this else copyProvider(models = models + additions)
+}
 
 /** Re-detect only untouched fields in the Add Model draft. Explicit empty/default values count as overrides. */
 internal fun Model.withEditedDraftModelId(id: String, overrides: Set<ModelDraftOverride>): Model {

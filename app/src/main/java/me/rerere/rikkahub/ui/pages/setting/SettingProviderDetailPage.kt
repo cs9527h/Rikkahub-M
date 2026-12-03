@@ -60,6 +60,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -136,7 +137,7 @@ import me.rerere.rikkahub.ui.pages.assistant.detail.CustomHeaders
 import me.rerere.rikkahub.ui.pages.setting.components.ModelDraftOverride
 import me.rerere.rikkahub.ui.pages.setting.components.previewCapabilities
 import me.rerere.rikkahub.ui.pages.setting.components.withEditedDraftModelId
-import me.rerere.rikkahub.ui.pages.setting.components.withListedCapabilityDefaults
+import me.rerere.rikkahub.ui.pages.setting.components.withImportedCatalogSelection
 import me.rerere.rikkahub.ui.pages.setting.components.ModelPricingSettings
 import me.rerere.rikkahub.ui.pages.setting.components.ProviderConfigure
 import me.rerere.rikkahub.ui.pages.setting.components.ProviderConnectionTestDialog
@@ -195,6 +196,17 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
                     }
                 }
             )
+        }
+    }
+    val onImportModels = { catalogSource: ProviderSetting, selected: List<Model> ->
+        vm.updateSettings { latest ->
+            latest.copy(providers = latest.providers.map { current ->
+                if (current.id == id) {
+                    current.withImportedCatalogSelection(catalogSource, selected)
+                } else {
+                    current
+                }
+            })
         }
     }
     val onDelete = {
@@ -277,7 +289,8 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
                     ProviderDetailTab.MODELS -> {
                         SettingProviderModelPage(
                             provider = provider,
-                            onEdit = onEdit
+                            onEdit = onEdit,
+                            onImportModels = onImportModels,
                         )
                     }
 
@@ -445,11 +458,13 @@ private fun SettingProviderConfigPage(
 @Composable
 private fun SettingProviderModelPage(
     provider: ProviderSetting,
-    onEdit: (ProviderSetting) -> Unit
+    onEdit: (ProviderSetting) -> Unit,
+    onImportModels: (ProviderSetting, List<Model>) -> Unit,
 ) {
     ModelList(
         providerSetting = provider,
-        onUpdateProvider = onEdit
+        onUpdateProvider = onEdit,
+        onImportModels = onImportModels,
     )
 }
 
@@ -478,25 +493,29 @@ private fun SettingProviderAdvancedPage(
 @Composable
 private fun ModelList(
     providerSetting: ProviderSetting,
-    onUpdateProvider: (ProviderSetting) -> Unit
+    onUpdateProvider: (ProviderSetting) -> Unit,
+    onImportModels: (ProviderSetting, List<Model>) -> Unit,
 ) {
     val providerManager = koinInject<ProviderManager>()
     // 增删、排序已添加的模型不影响远端列表，去掉 models 再作为 key，避免每次编辑都重新请求
     val listKey = remember(providerSetting) { providerSetting.copyProvider(models = emptyList()) }
     var refreshCount by remember { mutableIntStateOf(0) }
-    val remoteModels by produceState(RemoteModels(), listKey, refreshCount) {
-        value = value.copy(loading = true, error = null)
-        value = try {
-            val models = providerManager.getProviderByType(listKey)
-                .listModels(listKey)
-                .sortedBy { it.modelId }
-            RemoteModels(models = models, hasCapabilityMetadata = listKey is ProviderSetting.Account)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            reportSettingsFailure("provider.models.list", e)
-            // 失败时保留上次拿到的列表
-            value.copy(loading = false, error = e)
+    val remoteModels by key(listKey) {
+        produceState(RemoteModels(loading = true), refreshCount) {
+            value = value.copy(loading = true, error = null)
+            value = try {
+                val models = providerManager.getProviderByType(listKey)
+                    .listModels(listKey)
+                    .distinctBy { it.modelId }
+                    .sortedBy { it.modelId }
+                RemoteModels(models = models, hasCapabilityMetadata = listKey is ProviderSetting.Account)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                reportSettingsFailure("provider.models.list", e)
+                // 同一个连接刷新失败时保留上次拿到的列表。
+                value.copy(loading = false, error = e)
+            }
         }
     }
     var expanded by rememberSaveable { mutableStateOf(true) }
@@ -560,6 +579,7 @@ private fun ModelList(
                 onAddModel = {
                     onUpdateProvider(providerSetting.addModel(it))
                 },
+                onImportModels = { onImportModels(listKey, it) },
                 onRemoveModel = {
                     onUpdateProvider(providerSetting.delModel(it))
                 },
@@ -749,6 +769,7 @@ private fun AddModelButton(
     selectedModels: List<Model>,
     expanded: Boolean,
     onAddModel: (Model) -> Unit,
+    onImportModels: (List<Model>) -> Unit,
     onRemoveModel: (Model) -> Unit,
     parentProvider: ProviderSetting,
     onUpdateProvider: (ProviderSetting) -> Unit
@@ -767,20 +788,12 @@ private fun AddModelButton(
             onRefresh = onRefresh,
             selectedModels = selectedModels,
             onModelSelected = { model ->
-                onAddModel(model.withListedCapabilityDefaults(remoteModels.hasCapabilityMetadata))
+                onImportModels(listOf(model))
             },
             onModelDeselected = { model ->
                 onRemoveModel(model)
             },
-            onAllModelSelected = {
-                onUpdateProvider(
-                    parentProvider.copyProvider(
-                        models = parentProvider.models + it.filter { model ->
-                            parentProvider.models.none { existing -> existing.modelId == model.modelId }
-                        }.map { model -> model.withListedCapabilityDefaults(remoteModels.hasCapabilityMetadata) }
-                    )
-                )
-            },
+            onAllModelSelected = onImportModels,
             onAllModelDeselected = { filteredModels ->
                 onUpdateProvider(
                     parentProvider.copyProvider(
@@ -954,6 +967,7 @@ private fun ModelPicker(
                     }
 
                     TextButton(
+                        enabled = filteredModels.isNotEmpty(),
                         onClick = {
                             if (unselectedCount > 0) {
                                 onAllModelSelected(filteredModels)
