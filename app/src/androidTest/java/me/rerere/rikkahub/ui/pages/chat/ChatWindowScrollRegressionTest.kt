@@ -191,12 +191,13 @@ class ChatWindowScrollRegressionTest {
         composeRule.waitForIdle()
 
         assertEquals(0, window.start)
-        // historyStart 已前移到 9881，窗口 start 是局部下标，必须加回全局起点再比较。
-        val firstVisibleGlobal = historyStart + window.start +
-            (listState.firstVisibleItemIndex - window.topOffset).coerceAtLeast(0)
+        // 120 条 × 40dp 超过一屏，贴底时“首条可见”只到 9984 左右；判据应是最新一条已被画出，
+        // 即最后一条可见项换算回全局坐标 ≥ 9999。坐标同样要加回 historyStart 并减掉顶部占位行。
+        val lastVisibleGlobal = historyStart + window.start +
+            (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) - window.topOffset
         assertTrue(
-            "裁剪后应停在最新消息，实际 $firstVisibleGlobal（start=${window.start}）",
-            firstVisibleGlobal >= 9_999,
+            "裁剪后应停在最新消息，实际 last=$lastVisibleGlobal（start=${window.start}）",
+            lastVisibleGlobal >= 9_999,
         )
     }
 
