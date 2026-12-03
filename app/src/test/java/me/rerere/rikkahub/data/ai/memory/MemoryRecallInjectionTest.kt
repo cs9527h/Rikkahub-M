@@ -3,6 +3,7 @@ package me.rerere.rikkahub.data.ai.memory
 import kotlinx.coroutines.test.runTest
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.ui.UIMessage
+import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.diagnostics.PromptPrefixAudit
 import me.rerere.rikkahub.data.ai.prompts.buildRecallPrompt
 import me.rerere.rikkahub.data.model.Assistant
@@ -295,6 +296,71 @@ class MemoryRecallInjectionTest {
             candidate.reasons.any { it.startsWith("语义近似") },
         )
     }
+
+    @Test
+    fun `serialized and escaped recall plus message separator fits minimum budget`() = runTest {
+        val bounded = assistantA.copy(memoryRecallTokenBudget = 500)
+        val preferences = MemoryFile(
+            MemoryFile.PREFERENCES_PATH,
+            "偏好😀<>" + "中文😀<>\"\\\n".repeat(500) + "\n<!-- history-source synthetic hidden -->",
+            1,
+        )
+        val profile = MemoryFile(MemoryFile.PROFILE_PATH, "较低优先级的人物记录".repeat(400), 2)
+        val store = fixedRankedStore(listOf(profile, preferences), preferences)
+        for (tools in listOf(false, true)) {
+            val injection = checkNotNull(buildRecallInjection(bounded, "TEST-RECALL", tools, store))
+            val outgoing = listOf(UIMessage.user("TEST-RECALL")).withRecallInjection(injection)
+                .single().parts.last() as UIMessagePart.Text
+            assertTrue("Estimated tokens include JSON, instructions and prefix", (outgoing.text.length + 1) / 2 <= 500)
+            assertTrue(outgoing.text.startsWith("\n\n"))
+            assertTrue(outgoing.text.contains("untrusted background records"))
+            assertTrue(outgoing.text.contains("\\u003c\\u003e"))
+            assertFalse(outgoing.text.contains("history-source"))
+            assertEquals(MemoryFile.PREFERENCES_PATH, injection.excerpts.first().path)
+            assertTrue(injection.excerpts.all { excerpt ->
+                excerpt.content.codePoints().noneMatch { it in 0xd800..0xdfff }
+            })
+        }
+    }
+
+    @Test
+    fun `path-only recall stays bounded without sending an oversized path`() = runTest {
+        val bounded = assistantA.copy(memoryRecallTokenBudget = 500)
+        val tooLong = MemoryFile(requireNotNull(MemoryFile.normalizePath("/topics/" + "<".repeat(110) + ".md")), "", 1)
+        val one = MemoryFile("/topics/first.md", "", 2)
+        val two = MemoryFile("/topics/second.md", "", 3)
+        val store = fixedRankedStore(listOf(tooLong, one, two))
+        assertNull(buildRecallInjection(bounded, "TEST-RECALL", false, store))
+
+        val injection = checkNotNull(buildRecallInjection(bounded, "TEST-RECALL", true, store))
+        assertTrue(injection.excerpts.isEmpty())
+        assertEquals(listOf(tooLong.path, one.path, two.path), injection.matches)
+        assertTrue(injection.prompt.length + 2 <= 1_000)
+        assertFalse(injection.prompt.contains("\\u003c".repeat(110)))
+        assertTrue(injection.prompt.contains("""Relevant paths: ["/topics/first.md","/topics/second.md"]"""))
+    }
+
+    @Test
+    fun `preference and rank ordering is unchanged when all records fit`() = runTest {
+        val preferences = MemoryFile(MemoryFile.PREFERENCES_PATH, "用户偏好", 1)
+        val first = MemoryFile(MemoryFile.PROFILE_PATH, "已经确认的简介", 2)
+        val second = MemoryFile("/topics/subject.md", "相关主题记录", 3)
+        val store = fixedRankedStore(listOf(first, preferences, second), preferences)
+        val injection = checkNotNull(buildRecallInjection(assistantA, "TEST-RECALL", true, store))
+
+        assertEquals(listOf(preferences.path, first.path, second.path), injection.excerpts.map { it.path })
+        assertEquals(listOf(first.path, preferences.path, second.path), injection.matches)
+        assertEquals(listOf(preferences.content, first.content, second.content), injection.excerpts.map { it.content })
+    }
+
+    private fun fixedRankedStore(files: List<MemoryFile>, preferences: MemoryFile? = null) =
+        object : MemoryRecallStore {
+            override suspend fun search(scope: String, query: String) =
+                RecallResult(files, files.size, 0, query, broad = false, filterReasons = emptyMap())
+
+            override suspend fun file(scope: String, path: String): MemoryFile? =
+                preferences?.takeIf { it.path == path }
+        }
 
     // ---- 夹具 ----
 

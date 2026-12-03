@@ -27,7 +27,7 @@ internal class RecallInjection(
     /** 这次读的是哪个记忆库：助手独立的，还是 useGlobalMemory 打开的全局库 */
     val scope: String,
     val prompt: String,
-    /** 命中的记忆路径，带工具的模型会看到这份清单 */
+    /** 检索命中的原始路径，用于本地诊断；提示词里的路径清单还要经过预算裁剪。 */
     val matches: List<String>,
     val excerpts: List<RecallExcerpt>,
     val elapsedMillis: Long,
@@ -57,20 +57,23 @@ internal suspend fun buildRecallInjection(
     val scope = assistant.memoryId
     val clock = TimeSource.Monotonic.markNow()
     val recall = store.search(scope, query)
-    // 偏好每轮都算相关，放不放得下由下面的字符预算决定
+    // 和现有的本地用量估算一致：约两个 UTF-16 字符一个 Token。不是供应商的精确分词。
+    val maxChars = 2 * assistant.memoryRecallTokenBudget.coerceIn(500, 4_000)
+    // 偏好每轮都算相关，优先用注入预算。
     val preferences = store.file(scope, MemoryFile.PREFERENCES_PATH)?.takeUnless { it.isOutdated }
     val excerpts = recallExcerpts(
         listOfNotNull(preferences) + recall.files.filter { it.path != preferences?.path },
-        maxChars = 2 * assistant.memoryRecallTokenBudget.coerceIn(500, 4_000),
+        maxChars = maxChars,
     )
-    // 没有可注入的数据时返回 null；带工具模型的稳定规则由 ChatRequestFactory 放进系统提示词，
-    // 不能靠每轮伪造一条空召回占位。
-    if (excerpts.isEmpty() && recall.files.isEmpty()) return null
+    val matches = recall.files.map { it.path }
+    // 预留接到最新用户消息的两个换行，按实际发出的 JSON 及其说明和路径清单计费。
+    val payload = fitRecallDataPrompt(excerpts, matches, hasTools, maxChars - RECALL_SEPARATOR.length)
+        ?: return null
     return RecallInjection(
         scope = scope,
-        prompt = buildRecallDataPrompt(excerpts, recall.files.map { it.path }, hasTools),
-        matches = recall.files.map { it.path },
-        excerpts = excerpts,
+        prompt = payload.prompt,
+        matches = matches,
+        excerpts = payload.excerpts,
         elapsedMillis = clock.elapsedNow().inWholeMilliseconds,
         query = recall.query.take(200),
         considered = recall.considered,
@@ -78,6 +81,64 @@ internal suspend fun buildRecallInjection(
         broad = recall.broad,
         filterReasons = recall.filterReasons,
     )
+}
+
+private const val RECALL_SEPARATOR = "\n\n"
+
+private data class FittedRecallData(val prompt: String, val excerpts: List<RecallExcerpt>)
+
+/**
+ * 对最终可发送文本做预算，而不是给尚未转义的正文做预算。保持偏好和检索排名，
+ * 截短正文时不拆 UTF-16 代理对；只有剩余空间才用于补充可供工具读取的路径。
+ */
+private fun fitRecallDataPrompt(
+    excerpts: List<RecallExcerpt>,
+    matches: List<String>,
+    hasTools: Boolean,
+    maxChars: Int,
+): FittedRecallData? {
+    var prompt = buildRecallDataPrompt(emptyList(), emptyList(), hasTools)
+    if (prompt.length > maxChars) return null
+    val fitted = mutableListOf<RecallExcerpt>()
+    for (excerpt in excerpts) {
+        val whole = buildRecallDataPrompt(fitted + excerpt, emptyList(), hasTools)
+        if (whole.length <= maxChars) {
+            fitted.add(excerpt)
+            prompt = whole
+            continue
+        }
+        var low = 1
+        var high = excerpt.content.length - 1
+        var best: RecallExcerpt? = null
+        while (low <= high) {
+            val mid = low + (high - low) / 2
+            val prefix = excerpt.content.take(mid).trimEnd().trimEnd { it.isHighSurrogate() }
+            val shortened = excerpt.copy(content = prefix)
+            val rendered = buildRecallDataPrompt(fitted + shortened, emptyList(), hasTools)
+            if (rendered.length <= maxChars) {
+                if (prefix.isNotBlank()) {
+                    best = shortened
+                    prompt = rendered
+                }
+                low = mid + 1
+            } else {
+                high = mid - 1
+            }
+        }
+        if (best != null) fitted.add(best)
+    }
+    val paths = mutableListOf<String>()
+    if (hasTools) {
+        for (path in matches.distinct()) {
+            val rendered = buildRecallDataPrompt(fitted, paths + path, hasTools)
+            if (rendered.length <= maxChars) {
+                paths.add(path)
+                prompt = rendered
+            }
+        }
+    }
+    // 没有可发送的数据时不附加空召回。稳定的工具规则仍由 ChatRequestFactory 单独提供。
+    return if (fitted.isEmpty() && paths.isEmpty()) null else FittedRecallData(prompt, fitted)
 }
 
 /**
@@ -103,6 +164,6 @@ internal fun List<UIMessage>.withRecallInjection(
     }
     val target = this[index]
     return toMutableList().also {
-        it[index] = target.copy(parts = target.parts + UIMessagePart.Text("\n\n" + injection.prompt))
+        it[index] = target.copy(parts = target.parts + UIMessagePart.Text(RECALL_SEPARATOR + injection.prompt))
     }
 }
