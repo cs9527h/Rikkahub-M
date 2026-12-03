@@ -54,6 +54,7 @@ import me.rerere.hugeicons.stroke.VolumeHigh
 import me.rerere.hugeicons.stroke.WebDesign01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.model.MessageNode
+import me.rerere.rikkahub.service.canResumeFailedStep
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalTTSState
 import me.rerere.rikkahub.utils.copyMessageToClipboard
@@ -188,6 +189,7 @@ fun ChatMessageActionsSheet(
     onToggleFavorite: (() -> Unit)? = null,
     onWebViewPreview: () -> Unit,
     onRequestTranslate: (() -> Unit)? = null,
+    onRetryStep: (() -> Unit)? = null,
     onDismissRequest: () -> Unit
 ) {
     ModalBottomSheet(
@@ -226,6 +228,15 @@ fun ChatMessageActionsSheet(
                 if (onRequestTranslate != null) {
                     add(MessageSheetAction(HugeIcons.Translate, stringResource(R.string.translate), onClick = onRequestTranslate))
                 }
+            }
+            if (onRetryStep != null && message.canResumeFailedStep()) {
+                add(
+                    MessageSheetAction(
+                        icon = HugeIcons.Refresh03,
+                        label = stringResource(R.string.chat_message_retry_step),
+                        onClick = onRetryStep,
+                    )
+                )
             }
             add(MessageSheetAction(HugeIcons.TextSelection, stringResource(R.string.select_and_copy), onClick = onSelectAndCopy))
             if (onQuote != null) {
