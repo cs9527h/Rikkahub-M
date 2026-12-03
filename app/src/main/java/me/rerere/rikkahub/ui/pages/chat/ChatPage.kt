@@ -86,6 +86,8 @@ import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.findProvider
 import me.rerere.rikkahub.data.datastore.getSelectedASRProvider
 import me.rerere.rikkahub.data.files.FilesManager
+import me.rerere.rikkahub.data.files.SharedChatAttachmentFailureKind
+import me.rerere.rikkahub.data.files.SharedChatAttachmentKind
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
@@ -188,29 +190,34 @@ fun ChatPage(
 
     val inputState = vm.inputState
 
+    val shareToaster = LocalToaster.current
+    val shareResources = LocalResources.current
     // 初始化输入状态（处理传入的 files 和 text 参数）
     LaunchedEffect(files, text) {
         if (files.isNotEmpty()) {
-            // LaunchedEffect 默认跑在主线程，复制分享进来的附件必须切到 IO，否则大视频会卡住首帧。
-            val localFiles = withContext(Dispatchers.IO) {
-                filesManager.createChatFilesByContents(files)
-            }
-            val contentTypes = withContext(Dispatchers.IO) {
-                files.mapNotNull { file -> filesManager.getFileMimeType(file) }
-            }
-            val parts = buildList {
-                localFiles.forEachIndexed { index, file ->
-                    val type = contentTypes.getOrNull(index)
-                    if (type?.startsWith("image/") == true) {
-                        add(UIMessagePart.Image(url = file.toString()))
-                    } else if (type?.startsWith("video/") == true) {
-                        add(UIMessagePart.Video(url = file.toString()))
-                    } else if (type?.startsWith("audio/") == true) {
-                        add(UIMessagePart.Audio(url = file.toString()))
+            // 读取并复制分享附件都走 IO；每个 MIME 只跟自己的成功副本关联。
+            val imported = withContext(Dispatchers.IO) { filesManager.prepareSharedChatContents(files) }
+            if (imported.attachments.isNotEmpty()) {
+                inputState.messageContent = imported.attachments.map { attachment ->
+                    when (attachment.kind) {
+                        SharedChatAttachmentKind.Image -> UIMessagePart.Image(url = attachment.localUrl)
+                        SharedChatAttachmentKind.Video -> UIMessagePart.Video(url = attachment.localUrl)
+                        SharedChatAttachmentKind.Audio -> UIMessagePart.Audio(url = attachment.localUrl)
+                        SharedChatAttachmentKind.Document -> UIMessagePart.Document(
+                            url = attachment.localUrl,
+                            fileName = attachment.fileName,
+                            mime = attachment.mime,
+                        )
                     }
                 }
             }
-            inputState.messageContent = parts
+            imported.failures.forEach { failure ->
+                val message = when (failure.kind) {
+                    SharedChatAttachmentFailureKind.UnsupportedType -> R.string.chat_input_unsupported_file_type
+                    SharedChatAttachmentFailureKind.ReadFailed -> R.string.chat_input_file_read_failed
+                }
+                shareToaster.show(shareResources.getString(message, failure.fileName), type = ToastType.Error)
+            }
         }
         text?.base64Decode()?.let { decodedText ->
             if (decodedText.isNotEmpty()) {
