@@ -91,6 +91,7 @@ WORKFLOW_MANIFEST: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "chat-window-regression.yml": (frozenset({"pull_request"}), frozenset()),
     "rm002-paged-anchor-handshake.yml": (frozenset({"pull_request"}), frozenset()),
     "rm051-managed-restore-evidence.yml": (frozenset({"pull_request"}), frozenset()),
+    "source-inventory.yml": (frozenset({"pull_request", "workflow_dispatch"}), frozenset()),
     "release.yml": (frozenset({"workflow_dispatch", "push"}), frozenset({"publish:contents"})),
     "rm005-image-decode.yml": (frozenset({"pull_request"}), frozenset()),
     "rm005-preview-cache-stress.yml": (frozenset({"pull_request"}), frozenset()),
