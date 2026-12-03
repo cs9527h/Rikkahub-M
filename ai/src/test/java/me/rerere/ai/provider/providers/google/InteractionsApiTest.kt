@@ -128,7 +128,11 @@ class InteractionsApiTest {
         assertNull(thinkingLevel("gemini-3.8-flash", ReasoningLevel.AUTO))
         assertEquals("minimal", thinkingLevel("gemini-3-flash-preview", ReasoningLevel.OFF))
         assertEquals("low", thinkingLevel("gemini-2.5-flash", ReasoningLevel.OFF))
-        assertEquals("high", thinkingLevel("gemini-2.5-pro", ReasoningLevel.XHIGH))
+        // XHIGH/MAX 不能被压成 high（上游 6e709e04）：Interactions 与 generateContent 两条路必须同口径
+        assertEquals("high", thinkingLevel("gemini-2.5-pro", ReasoningLevel.HIGH))
+        assertEquals("xhigh", thinkingLevel("gemini-2.5-pro", ReasoningLevel.XHIGH))
+        assertEquals("xhigh", thinkingLevel("gemini-3-pro-preview", ReasoningLevel.XHIGH))
+        assertEquals("xhigh", thinkingLevel("gemini-3-pro-preview", ReasoningLevel.MAX))
     }
 
     @Test

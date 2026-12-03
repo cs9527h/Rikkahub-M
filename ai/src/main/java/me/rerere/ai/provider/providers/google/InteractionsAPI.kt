@@ -261,7 +261,9 @@ internal class InteractionsAPI(
         // safety_settings 只在 Vertex 上可用，Gemini API 的 Interactions 会直接拒绝该参数
     }.mergeCustomBody(params.customBody)
 
-    // Interactions API 只接受 thinking_level，没有 thinkingBudget
+    // Interactions API 只接受 thinking_level，没有 thinkingBudget。
+    // 与 GoogleProvider 的 thinkingLevel 同口径：XHIGH/MAX 必须原样传 xhigh，
+    // 否则会被压成 high，选最深思却只拿到 high 的预算（RM-054，上游 6e709e04）。
     private fun thinkingLevel(params: TextGenerationParams): String? = when (params.reasoningLevel) {
         ReasoningLevel.AUTO -> null
         ReasoningLevel.OFF -> {
@@ -271,7 +273,8 @@ internal class InteractionsAPI(
         }
         ReasoningLevel.LOW -> "low"
         ReasoningLevel.MEDIUM -> "medium"
-        else -> "high" // HIGH, XHIGH, MAX
+        ReasoningLevel.HIGH -> "high"
+        ReasoningLevel.XHIGH, ReasoningLevel.MAX -> "xhigh"
     }
 
     internal fun buildInput(messages: List<UIMessage>): JsonArray = buildJsonArray {
