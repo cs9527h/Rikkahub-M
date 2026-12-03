@@ -57,32 +57,35 @@ jobs:
           arch: x86_64
           script: bash scripts/ci/run_restore_reference_tests.sh
       - name: Require exact passing JUnit evidence
+        if: always()
         run: |
           python3 - <<'PY'
           import os
           from pathlib import Path
           from xml.etree import ElementTree
 
-          root = Path("app/build/outputs/androidTest-results")
+          root = Path("app/build/restore-reference-evidence")
           classname = os.environ["RESTORE_TEST_CLASS"]
-          expected = set(os.environ["RESTORE_CASES"].split(","))
-          observed = set()
-          for report in sorted(root.rglob("TEST-*.xml")):
-              for case in ElementTree.parse(report).iter("testcase"):
-                  key = (case.get("classname"), case.get("name"))
-                  if key[0] != classname or key[1] not in expected:
-                      raise SystemExit(f"Unexpected synthetic restore case: {key}")
-                  if (
-                      any(child.tag in {"failure", "error", "skipped"} for child in case)
-                      or case.get("status", "run") not in {"run", "passed", "success"}
-                  ):
-                      raise SystemExit(f"Synthetic restore case did not pass: {key}")
-                  if key[1] in observed:
-                      raise SystemExit(f"Duplicate synthetic restore evidence: {key}")
-                  observed.add(key[1])
-          if missing := expected - observed:
-              raise SystemExit(f"Missing synthetic restore cases: {', '.join(sorted(missing))}")
-          for name in sorted(observed):
+          expected = os.environ["RESTORE_CASES"].split(",")
+          if len(set(expected)) != len(expected):
+              raise SystemExit("Duplicate expected restore cases")
+          for name in expected:
+              key = (classname, name)
+              cases = [
+                  case
+                  for report in sorted((root / name / "xml").rglob("TEST-*.xml"))
+                  for case in ElementTree.parse(report).iter("testcase")
+              ]
+              if len(cases) != 1:
+                  raise SystemExit(f"Expected exactly one result for {key}, observed {len(cases)}")
+              case = cases[0]
+              if (case.get("classname"), case.get("name")) != key:
+                  raise SystemExit(f"Unexpected synthetic restore case in evidence for {key}")
+              if (
+                  any(child.tag in {"failure", "error", "skipped"} for child in case)
+                  or case.get("status", "run") not in {"run", "passed", "success"}
+              ):
+                  raise SystemExit(f"Synthetic restore case did not pass: {key}")
               print(f"SYNTHETIC_RESTORE_PASSED {classname}#{name}")
           PY
       - name: Preserve synthetic restore evidence
@@ -90,8 +93,6 @@ jobs:
         if: always()
         with:
           name: CI-restore-reference-evidence
-          path: |
-            app/build/reports/androidTests/**
-            app/build/outputs/androidTest-results/**
+          path: app/build/restore-reference-evidence/
           if-no-files-found: warn
           retention-days: 7
