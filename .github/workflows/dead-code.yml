@@ -1,0 +1,67 @@
+name: Dead code scan
+
+# RM-069：仓库没有 detekt，也没有按符号统计引用的检查。这里补一条只读扫描：
+# 找出「列 0 顶层声明 + 除声明自身外没有任何引用」的候选，和基线比对。
+#
+# 设计取舍：
+# - 默认排除框架反射入口（@Serializable、Room、Compose、DI、Android 清单注册的组件），
+#   测试类不参与候选——JUnit 是按类名反射实例化的；
+# - 基线只表示「已知、暂不删除」，不代表可以删；新出现的候选才会失败，
+#   这样不会因为一次性清理 300 条历史候选把主线卡死；
+# - 扫描是启发式的，失败信息给出文件:行，最终是否需要删除由人判断。
+
+on:
+  pull_request:
+    paths:
+      - '**/*.kt'
+      - 'scripts/ci/dead_code_scan.py'
+      - 'scripts/ci/dead_code_baseline.txt'
+      - 'scripts/test_dead_code_scan.py'
+      - '.github/workflows/dead-code.yml'
+  push:
+    branches: [master]
+    paths:
+      - '**/*.kt'
+      - 'scripts/ci/dead_code_scan.py'
+      - 'scripts/ci/dead_code_baseline.txt'
+  workflow_dispatch:
+
+concurrency:
+  group: dead-code-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Unreferenced top-level declarations
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Scanner unit tests
+        run: python3 -m unittest scripts.test_dead_code_scan -v
+      - name: Scan and compare with baseline
+        run: |
+          set +e
+          python3 scripts/ci/dead_code_scan.py --check-baseline | tee dead-code-report.txt
+          status=${PIPESTATUS[0]}
+          {
+            echo "## RM-069 死代码扫描"
+            echo '```'
+            cat dead-code-report.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dead-code-report
+          path: dead-code-report.txt
+          if-no-files-found: warn
+          retention-days: 14
