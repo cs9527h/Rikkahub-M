@@ -11,7 +11,6 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
-import kotlin.test.assertNotNull
 import kotlin.uuid.Uuid
 
 /**
@@ -38,9 +37,10 @@ class ChatboxImportPreviewTest {
         assertEquals(0, preview.skippedSessions)
         assertTrue(preview.sessions.none { it.alreadyExists })
 
-        val first = assertNotNull(preview.sessions.firstOrNull { it.title == "会话一" })
+        val first = preview.sessions.firstOrNull { it.title == "会话一" }
+            ?: error("预览应包含会话一")
         assertEquals(3, first.messageCount)
-        assertEquals(listOf("OpenAI", "DeepSeek"), preview.providers.map { it.name }.sorted())
+        assertEquals(listOf("DeepSeek", "OpenAI"), preview.providers.map { it.name }.sorted())
         assertTrue(preview.providers.all { !it.alreadyExists })
         assertEquals(2, preview.importableSessions.size)
     }
