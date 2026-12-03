@@ -204,7 +204,7 @@ class BackupVM(
     }
 
     suspend fun restoreFromChatBox(file: File): ChatboxRestoreResult = withContext(Dispatchers.IO) {
-        val currentSettings = settings.value
+        val currentSettings = settingsStore.awaitLoaded()
         var importedConversations = 0
         var skippedExistingConversations = 0
         val result = ChatboxImporter.importStreaming(
@@ -231,11 +231,14 @@ class BackupVM(
         )
 
         val targetAssistantId = currentSettings.assistantId
+        var addedProviders = 0
         settingsStore.update { latestSettings ->
+            // The archive can deterministically reuse a provider ID from a previous import.
+            // Resolve against current settings, including user edits made during archive parsing.
+            val additions = chatboxProviderAdditions(latestSettings.providers, result.providers)
+            addedProviders = additions.size
             latestSettings.copy(
-                providers = result.providers + latestSettings.providers.filterNot { existing ->
-                    result.providers.any { imported -> imported.id == existing.id }
-                },
+                providers = latestSettings.providers + additions,
                 assistants = latestSettings.assistants.map { assistant ->
                     if (result.hasConversationSystemPrompt && assistant.id == targetAssistantId) {
                         assistant.copy(allowConversationSystemPrompt = true)
@@ -246,15 +249,17 @@ class BackupVM(
             )
         }
 
+        val skippedConflictingProviders = result.providers.size - addedProviders
         Log.i(
             TAG,
-            "restoreFromChatBox: import ${result.providers.size} providers, " +
+            "restoreFromChatBox: import $addedProviders providers, keep $skippedConflictingProviders conflicts, " +
                 "$importedConversations conversations, skip $skippedExistingConversations existing, " +
                 "import ${result.importedImageParts} images, drop ${result.skippedImageParts} images, " +
                 "skip ${result.skippedForkMessages} fork messages and ${result.skippedSessions} sessions"
         )
         ChatboxRestoreResult(
-            importedProviders = result.providers.size,
+            importedProviders = addedProviders,
+            skippedConflictingProviders = skippedConflictingProviders,
             importedConversations = importedConversations,
             skippedExistingConversations = skippedExistingConversations,
             importedImageParts = result.importedImageParts,
@@ -334,8 +339,28 @@ class BackupVM(
     }
 }
 
+/** Append only profiles whose original provider and model UUIDs cannot shadow existing settings. */
+internal fun chatboxProviderAdditions(
+    existing: List<ProviderSetting>,
+    imported: List<ProviderSetting>,
+): List<ProviderSetting> {
+    val providerIds = existing.mapTo(hashSetOf()) { it.id }
+    val modelIds = existing.flatMapTo(hashSetOf()) { provider -> provider.models.map { it.id } }
+    return imported.filter { candidate ->
+        val candidateModels = candidate.models.map { it.id }
+        if (candidate.id in providerIds || candidateModels.any { it in modelIds }) {
+            false
+        } else {
+            providerIds += candidate.id
+            modelIds += candidateModels
+            true
+        }
+    }
+}
+
 data class ChatboxRestoreResult(
     val importedProviders: Int,
+    val skippedConflictingProviders: Int,
     val importedConversations: Int,
     val skippedExistingConversations: Int,
     val importedImageParts: Int,
