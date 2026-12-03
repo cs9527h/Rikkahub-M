@@ -5,6 +5,8 @@ import me.rerere.ai.provider.Modality
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelAbility
 import me.rerere.ai.provider.ModelPricing
+import me.rerere.ai.provider.OAuthCredential
+import me.rerere.ai.provider.ProviderSetting
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -43,6 +45,38 @@ class ModelCapabilitySelectionTest {
         assertSame(saved, remote.previewCapabilities(saved, listHasCapabilityMetadata = false))
         assertSame(remote, remote.previewCapabilities(null, listHasCapabilityMetadata = true))
         assertTrue(ModelAbility.REASONING in remote.previewCapabilities(null, listHasCapabilityMetadata = false).abilities)
+    }
+
+    @Test
+    fun `catalog import keeps edited models and adds each selected model ID once`() {
+        val source = ProviderSetting.OpenAI(baseUrl = "https://api.example.com/v1")
+        val saved = Model(modelId = "configured", displayName = "My model", pricing = ModelPricing(inputPerMillion = 2.5))
+        val current = source.copy(models = listOf(saved))
+        val candidate = Model(modelId = "gpt-5.6-rm023-fixture", displayName = "Catalog model")
+
+        val result = current.withImportedCatalogSelection(
+            source,
+            listOf(Model(modelId = saved.modelId), candidate, candidate.copy(displayName = "Duplicate row")),
+        )
+
+        assertSame(saved, result.models.first())
+        assertEquals(listOf(saved.modelId, candidate.modelId), result.models.map { it.modelId })
+        assertEquals(candidate.displayName, result.models.last().displayName)
+        assertTrue(ModelAbility.REASONING in result.models.last().abilities)
+        assertSame(result, result.withImportedCatalogSelection(source, listOf(candidate)))
+    }
+
+    @Test
+    fun `catalog import ignores a stale endpoint and a stale signed-in account`() {
+        val source = ProviderSetting.OpenAI(baseUrl = "https://api.example.com/v1")
+        val changedEndpoint = source.copy(baseUrl = "https://other.example.com/v1")
+        val model = Model(modelId = "catalog-model")
+        assertSame(changedEndpoint, changedEndpoint.withImportedCatalogSelection(source, listOf(model)))
+
+        val signedIn = ProviderSetting.Grok(credential = OAuthCredential(accessToken = "synthetic", accountId = "first"))
+        val changedAccount = signedIn.copy(credential = OAuthCredential(accessToken = "synthetic", accountId = "second"))
+        assertSame(changedAccount, changedAccount.withImportedCatalogSelection(signedIn, listOf(model)))
+        assertSame(model, signedIn.withImportedCatalogSelection(signedIn, listOf(model)).models.single())
     }
 
     @Test
