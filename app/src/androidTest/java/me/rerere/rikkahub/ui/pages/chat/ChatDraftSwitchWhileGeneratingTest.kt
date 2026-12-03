@@ -25,7 +25,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.chrisbanes.haze.rememberHazeState
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.asr.ASRState
@@ -80,7 +80,9 @@ class ChatDraftSwitchWhileGeneratingTest {
         val editedText = "Updated earlier sent message"
         // Keep generation independent from the current composer owner, as ChatService does.
         // No real provider, network, or conversation database is needed by the draft path.
-        val generation = Job()
+        // 注意：直接 `Job()` 处于 New 状态，isActive 为 false，输入框会显示“发送”而不是“停止”。
+        // 生成中的行为必须用一个已经启动的 Job 来模拟。
+        val generation = SupervisorJob()
         val partialResponse = mutableStateOf("A reply chunk 1")
         val settings = Settings.dummy()
         val idleAsr = object : CustomAsrState {
