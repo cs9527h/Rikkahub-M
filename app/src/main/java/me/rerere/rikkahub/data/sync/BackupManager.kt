@@ -371,6 +371,11 @@ class BackupManager(
                                 }
                                 restoredEntries++
                             }
+                            if (verified.kind == BackupKind.SETTINGS) {
+                                // Typed settings archives promise to carry their managed visual assets.
+                                // Never bind restored settings to an unrelated same-name live file.
+                                BackupFileUris.requireStagedCoreAssets(coreAssetPaths, seen)
+                            }
                         }
                         require(restoredEntries > 0) { "No selected data found in the backup" }
                         require(

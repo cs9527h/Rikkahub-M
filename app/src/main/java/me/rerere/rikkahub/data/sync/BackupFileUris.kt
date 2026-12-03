@@ -27,6 +27,10 @@ internal object BackupFileUris {
         relative
     }.getOrNull()
 
+    fun requireStagedCoreAssets(required: Set<String>, staged: Set<String>) {
+        require(staged.containsAll(required)) { "设置备份缺少引用的头像或背景文件，请重新导出备份" }
+    }
+
     fun restoreUri(value: String, filesDir: File, folders: Set<String>): String {
         val relative = relativePath(value, folders) ?: return value
         val root = filesDir.canonicalFile
