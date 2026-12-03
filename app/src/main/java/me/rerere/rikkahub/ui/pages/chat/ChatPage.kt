@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -171,10 +172,11 @@ fun ChatPage(
     }
 
     val windowAdaptiveInfo = currentWindowDpSize()
-    // 按 Material 的宽度断点判断，而不是"横屏且 >=1100dp"：
-    // 原来的规则会让竖屏平板（例如 800dp 宽）落回手机布局、抽屉变成要滑出来的浮层；
-    // 而横屏手机上宽度只有 700~900dp，又因为过了 1100dp 门槛才用永久抽屉，等于两头都不合适。
-    val isBigScreen = windowAdaptiveInfo.width >= 840.dp
+    // 断点与抽屉宽度统一放在 ChatAdaptivePolicy，单测覆盖平板、折叠屏与大字号：
+    // 竖屏平板（800dp）用单栏，840dp 起会话列表常驻；横屏手机不会因为宽度过线就挤成双栏。
+    val fontScale = LocalDensity.current.fontScale
+    val isBigScreen = ChatAdaptivePolicy.isTwoPane(windowAdaptiveInfo.width.value)
+    val drawerWidth = ChatAdaptivePolicy.drawerWidthDp(windowAdaptiveInfo.width.value, fontScale).dp
 
     // 进入大屏（永久抽屉）模式时重置抽屉状态为关闭，
     // 避免从横屏旋转回竖屏后，模态抽屉残留为打开状态且无法关闭（#1304）
@@ -268,7 +270,8 @@ fun ChatPage(
                         navController = navController,
                         current = conversation,
                         vm = vm,
-                        settings = setting
+                        settings = setting,
+                        drawerWidth = drawerWidth,
                     )
                 }
             ) {
@@ -302,7 +305,8 @@ fun ChatPage(
                         navController = navController,
                         current = conversation,
                         vm = vm,
-                        settings = setting
+                        settings = setting,
+                        drawerWidth = drawerWidth,
                     )
                 }
             ) {

@@ -812,7 +812,7 @@
   <string name="setting_page_web_server_password">Access password</string>
   <string name="setting_page_web_server_password_desc">Password required for web interface access</string>
   <string name="setting_page_web_server_port">Port</string>
-  <string name="setting_page_web_server_port_desc">Listen port (1024-65535)</string>
+  <string name="setting_page_web_server_port_desc">Listen port (1024–65535)</string>
   <string name="setting_page_web_server_start">Start</string>
   <string name="setting_page_web_server_stop">Stop</string>
   <string name="setting_provider_page_abilities">Abilities</string>
@@ -1226,7 +1226,7 @@
   <string name="chat_page_voice_generation_failed">Model generation failed. Check the error in the chat.</string>
   <string name="chat_page_voice_queue_paused">The message queue is paused. Resolve the issue, then restart voice mode.</string>
   <string name="setting_page_asr_silence_duration">End-of-speech silence duration</string>
-  <string name="setting_page_asr_silence_duration_desc">Silence to end a sentence; 800-1000 ms</string>
+  <string name="setting_page_asr_silence_duration_desc">Silence to end a sentence; 800–1000 ms</string>
   <string name="setting_page_asr_milliseconds">Milliseconds</string>
   <string name="chat_page_queue_resume">Resume sending</string>
   <string name="chat_page_queue_image">[Image]</string>
@@ -1859,4 +1859,9 @@
   <string name="stats_page_reasoning_tokens">Reasoning tokens</string>
   <string name="stats_page_reasoning_share">Reasoning share</string>
   <string name="chat_message_retry_step">Continue from failed step</string>
+  <string name="chat_drawer_edit_nickname">Edit nickname</string>
+  <string name="chat_conversation_pinned">Pinned</string>
+  <string name="chat_conversation_generating">Generating</string>
+  <string name="chat_message_branch_previous">Previous branch</string>
+  <string name="chat_message_branch_next">Next branch</string>
 </resources>
