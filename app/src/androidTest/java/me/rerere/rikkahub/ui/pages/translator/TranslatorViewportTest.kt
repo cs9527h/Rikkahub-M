@@ -31,11 +31,13 @@ class TranslatorViewportTest {
         var measured = IntSize.Zero
         var compactWidthPx = 0
         var capWidthPx = 0
+        var wideCapHeightPx = 0
         compose.setContent {
             MaterialExpressiveTheme {
                 with(LocalDensity.current) {
                     compactWidthPx = 320.dp.roundToPx()
                     capWidthPx = 720.dp.roundToPx()
+                    wideCapHeightPx = 260.dp.roundToPx()
                 }
                 Box(
                     Modifier.requiredSize(
@@ -77,10 +79,9 @@ class TranslatorViewportTest {
         editor.assertTextContains("Synthetic retained translation")
         compose.runOnIdle {
             assertEquals(capWidthPx, measured.width)
-            val expectedWideHeight = 260.dp.roundToPx()
             assertEquals(
                 "宽屏高度应是 260dp（紧凑态 ${originalHeight}px，键盘已收起）",
-                expectedWideHeight,
+                wideCapHeightPx,
                 measured.height,
             )
             assertTrue(
