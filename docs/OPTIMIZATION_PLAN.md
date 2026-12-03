@@ -54,7 +54,7 @@
 - [ ] RM-033 **召回准确率** — 至少100条标注，Recall@5建议85%。（2026-12-02 #91：合成集 Recall@5 85.0%、旧引擎同集 55.0%；但 holdout 同义改写仅 10/16、无答案 0/4 返回空，85% 只在合成集成立。矩阵结论为「部分实现、不勾选」，此处撤回勾选，避免把合成集成绩当成真实用户准确率）
 - [ ] RM-034 **去重合并** — 保留原始来源。
 - [ ] RM-035 **冲突检测** — 不盲目覆盖。
-- [ ] RM-036 **来源追溯** — 会话时间原文。
+- [x] RM-036 **来源追溯** — 会话时间原文。（2026-12-03 [#156](https://github.com/cs9527h/Rikkahub-M/pull/156) 已合入 `c53c1fa`；[API 35 模拟器](https://github.com/cs9527h/Rikkahub-M/actions/runs/47058921347/job/144089190369) [3/3](https://github.com/cs9527h/Rikkahub-M/actions/runs/47058921347/artifacts/15695932546)：点击来源时间显示精确留存原文并打开正确会话；缺失或歧义时显示不可用，不猜测、不借用其他证据，也不承诺补齐旧原文。）
 - [ ] RM-037 **过期管理** — 归档、失效、重新确认。
 - [ ] RM-038 **语义检索** — 关键词与向量混合，离线回退。
 - [ ] RM-039 **项目独立记忆** — 默认隔离、授权共享。
@@ -63,7 +63,7 @@
 
 ### 备份与文件管理（10项）
 
-- [ ] RM-042 **大文件备份恢复** — 流式处理，200MB及1GB测试。
+- [x] RM-042 **大文件备份恢复** — 流式处理，200MB及1GB测试。（2026-12-03 [API 35 复验](https://github.com/cs9527h/Rikkahub-M/actions/runs/47058752201/job/144088625131)：本地合成附件 [200 MiB](https://github.com/cs9527h/Rikkahub-M/actions/runs/47058752201/artifacts/15697341401) 与 [1 GiB](https://github.com/cs9527h/Rikkahub-M/actions/runs/47058752201/artifacts/15696532735) 均通过导出、流式暂存及恢复，验证长度与 SHA-256；未测真机峰值内存或 WebDAV/S3 远端恢复。）
 - [x] RM-043 **失败回滚** — 任意阶段失败保留原数据。（2026-12-03 验收复核：`PendingRestoreTest` 覆盖设置写入失败回滚、取消时回滚并重抛同一取消、日志写入失败、断电后继续、仅文件恢复；`BackupManager` 先写暂存区再原子发布）
 - [x] RM-044 **完整性检查** — `data/sync/BackupManifest.kt`（FORMAT_VERSION、SHA-256、路径/重复/大小上限、CRC、条目上限）；用例 `app/src/test/java/.../sync/BackupManifestTest.kt`，CI run [46230631604](https://github.com/cs9527h/Rikkahub-M/actions/runs/46230631604) 通过。
 - [x] RM-045 **可选排除API凭据** — 保留现有完整备份默认行为。（2026-12-02 #95：`excludeCredentialsFromBackup` 默认 false；本机导出/WebDAV/S3 三条路径统一；旧 settings.json 反序列化与凭据剔除均有 JVM 用例）
