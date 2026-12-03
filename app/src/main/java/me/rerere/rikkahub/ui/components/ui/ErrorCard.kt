@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -102,6 +103,12 @@ fun ErrorCardsDisplay(
     }
 }
 
+// The link shares the error card’s background, not the theme’s normal link surface.
+internal fun errorCardRecoveryLinkStyle(colors: ColorScheme) = SpanStyle(
+    color = colors.onErrorContainer,
+    textDecoration = TextDecoration.Underline,
+)
+
 @Composable
 fun ErrorCard(
     error: ChatError,
@@ -112,7 +119,7 @@ fun ErrorCard(
     val navController = LocalNavController.current
     val scope = rememberCoroutineScope()
     val checkFastModelSettings = stringResource(R.string.chat_page_check_fast_model_settings)
-    val linkColor = MaterialTheme.colorScheme.primary
+    val recoveryLinkStyle = errorCardRecoveryLinkStyle(MaterialTheme.colorScheme)
 
     // 5 秒后自动消失
     LaunchedEffect(error.id) {
@@ -159,10 +166,7 @@ fun ErrorCard(
                                 LinkAnnotation.Clickable(
                                     tag = "check_fast_model_settings",
                                     styles = TextLinkStyles(
-                                        style = SpanStyle(
-                                            color = linkColor,
-                                            textDecoration = TextDecoration.Underline,
-                                        )
+                                        style = recoveryLinkStyle
                                     ),
                                     linkInteractionListener = {
                                         navController.navigate(Screen.SettingModels)

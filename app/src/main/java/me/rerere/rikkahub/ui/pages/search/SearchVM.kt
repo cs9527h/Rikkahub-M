@@ -6,12 +6,8 @@ import androidx.compose.runtime.setValue
 import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.getCurrentAssistant
@@ -29,20 +25,11 @@ enum class MessageSearchScope {
     ALL_ASSISTANTS,
 }
 
-private data class SearchRequest(
-    val query: String,
-    val sort: MessageSearchSort,
-    val scope: MessageSearchScope,
-    val assistantId: Uuid?,
-    val debounce: Boolean,
-)
-
 class SearchVM(
     private val context: Application,
     private val conversationRepo: ConversationRepository,
     private val settingsStore: SettingsStore,
 ) : ViewModel() {
-    private val searchRequests = Channel<SearchRequest>(Channel.CONFLATED)
     private var currentAssistantId: Uuid? = null
 
     var searchQuery by mutableStateOf("")
@@ -66,10 +53,12 @@ class SearchVM(
     var rebuildProgress by mutableStateOf(0 to 0)
         private set
 
+    private val latestSearch = LatestMessageSearch<MessageSearchResult>(viewModelScope) { found, loading ->
+        results = found
+        isLoading = loading
+    }
+
     init {
-        viewModelScope.launch {
-            searchRequests.receiveAsFlow().collectLatest { request -> performSearch(request) }
-        }
         viewModelScope.launch {
             settingsStore.settingsFlow
                 .map { it.getCurrentAssistant().id }
@@ -110,14 +99,17 @@ class SearchVM(
             MessageSearchScope.CURRENT_ASSISTANT -> currentAssistantId
             MessageSearchScope.ALL_ASSISTANTS -> null
         }
-        searchRequests.trySend(
-            SearchRequest(
-                query = searchQuery,
-                sort = sortOrder,
-                scope = searchScope,
-                assistantId = assistantId,
-                debounce = debounce,
-            )
+        val query = searchQuery
+        val sort = sortOrder
+        val canSearch = query.isNotBlank() &&
+            (searchScope == MessageSearchScope.ALL_ASSISTANTS || assistantId != null)
+        latestSearch.submit(
+            debounceMillis = if (debounce) 300 else 0,
+            search = if (canSearch) {
+                { conversationRepo.searchMessages(query, sort, assistantId) }
+            } else {
+                null
+            },
         )
     }
 
@@ -132,22 +124,6 @@ class SearchVM(
             } finally {
                 isRebuilding = false
             }
-        }
-    }
-
-    private suspend fun performSearch(request: SearchRequest) {
-        results = emptyList()
-        if (request.query.isBlank() ||
-            (request.scope == MessageSearchScope.CURRENT_ASSISTANT && request.assistantId == null)
-        ) {
-            return
-        }
-        isLoading = true
-        try {
-            if (request.debounce) delay(300L)
-            results = conversationRepo.searchMessages(request.query, request.sort, request.assistantId)
-        } finally {
-            isLoading = false
         }
     }
 }

@@ -49,6 +49,7 @@ class LongChatSendAnchorTest {
 
     private data class Snapshot(val conversation: Conversation, val loading: Boolean = false, val stage: Stage = Stage.WINDOW)
     private data class Viewport(val stage: Stage, val visibleMessages: List<Uuid>)
+    private data class OlderPage(val previousStart: Int, val newStart: Int, val insertedCount: Int)
 
     private class Fixture(size: Int) {
         val history = List(size) { index -> historyMessage(index) }
@@ -73,7 +74,9 @@ class LongChatSendAnchorTest {
             ),
         )
         val observations = mutableListOf<Viewport>()
+        val olderPages = mutableListOf<OlderPage>()
         lateinit var list: LazyListState
+        lateinit var window: ChatMessageWindowState
 
         private companion object {
             private fun node(index: Int, message: UIMessage): MessageNode = MessageNode(
@@ -110,6 +113,7 @@ class LongChatSendAnchorTest {
             // ChatPage retains this window across refill, and the merged ChatList runs the
             // production rebase from Conversation.historyStart. Do not pre-rebase in the fixture.
             val window = remember { ChatMessageWindowState(fixture.recent.size) }
+            fixture.window = window
             val selection = remember { ChatSelectionState() }
             LaunchedEffect(fixture) {
                 snapshotFlow {
@@ -141,14 +145,26 @@ class LongChatSendAnchorTest {
                             settings = settings,
                             hazeState = rememberHazeState(),
                             onLoadOlderHistory = {
-                                val expanded = fixture.history.takeLast(fixture.recent.size * 2)
-                                fixture.snapshot.value = Snapshot(
-                                    fixture.full.copy(
-                                        messageNodes = expanded,
-                                        historyStart = fixture.history.size - expanded.size,
-                                        historyComplete = false,
-                                    ),
-                                )
+                                // Simulate only the repository's preceding page. The actual ChatList
+                                // callback remains responsible for window rebasing and viewport movement.
+                                val current = fixture.snapshot.value
+                                val previousStart = current.conversation.historyStart
+                                val newStart = (previousStart - fixture.recent.size).coerceAtLeast(0)
+                                val older = fixture.history.subList(newStart, previousStart)
+                                if (older.isEmpty()) {
+                                    false
+                                } else {
+                                    fixture.olderPages += OlderPage(previousStart, newStart, older.size)
+                                    fixture.snapshot.value = current.copy(
+                                        conversation = current.conversation.copy(
+                                            messageNodes = older + current.conversation.messageNodes,
+                                            historyStart = newStart,
+                                            historyTotal = fixture.history.size,
+                                            historyComplete = newStart == 0,
+                                        ),
+                                    )
+                                    true
+                                }
                             },
                         )
                     }
@@ -226,10 +242,27 @@ class LongChatSendAnchorTest {
         compose.waitForIdle()
 
         compose.runOnIdle {
-            val older = fixture.history.dropLast(fixture.recent.size).takeLast(fixture.recent.size).map { it.id }.toSet()
+            val olderStart = fixture.history.size - fixture.recent.size * 2
+            val recentStart = fixture.history.size - fixture.recent.size
+            assertEquals(
+                "the real pagination control must publish exactly one preceding database page",
+                listOf(OlderPage(recentStart, olderStart, fixture.recent.size)),
+                fixture.olderPages,
+            )
+            assertEquals(olderStart, fixture.snapshot.value.conversation.historyStart)
+            val older = fixture.history.subList(olderStart, recentStart).map { it.id }.toSet()
             val visibleKeys = fixture.list.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? Uuid }
-            assertTrue("the real pagination control must place the viewport on the older page", visibleKeys.any { it in older })
-            assertTrue("the new-turn target is beyond the currently rendered slice", visibleKeys.none { it in fixture.visibleTail })
+            val diagnostic = "historyStart=$olderStart, windowStart=${fixture.window.start}, " +
+                "topOffset=${fixture.window.topOffset}, firstLazyIndex=${fixture.list.firstVisibleItemIndex}, " +
+                "visibleGlobalIndices=${visibleKeys.map { key -> fixture.history.indexOfFirst { it.id == key } }}"
+            assertTrue(
+                "the real pagination control must place the viewport on the older page: $diagnostic",
+                visibleKeys.any { it in older },
+            )
+            assertTrue(
+                "the new-turn target is beyond the currently rendered slice: $diagnostic",
+                visibleKeys.none { it in fixture.visibleTail },
+            )
         }
     }
 
