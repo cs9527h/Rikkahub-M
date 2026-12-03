@@ -466,6 +466,10 @@ private fun StorageSheet(
     val toaster = LocalToaster.current
     val resources = LocalResources.current
     var testing by remember { mutableStateOf(false) }
+    // CardGroup 的 item/formItem 是普通 DSL，不是 @Composable 上下文：MaterialTheme 和
+    // ListItemDefaults.colors 都只能在组合期取，所以在这里先算好再传进去。
+    val plaintextWarningColors = webDavPlaintextWarningColors(MaterialTheme.colorScheme)
+    val plaintextWarningItemColors = ListItemDefaults.colors(containerColor = plaintextWarningColors.container)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -524,13 +528,12 @@ private fun StorageSheet(
                         )
                     }
                     if (plaintextWarning) {
-                        val warningColors = webDavPlaintextWarningColors(MaterialTheme.colorScheme)
                         item(
-                            colors = ListItemDefaults.colors(containerColor = warningColors.container),
+                            colors = plaintextWarningItemColors,
                             headlineContent = {
                                 Text(
                                     text = "当前地址是 http://，用户名与密码会以明文传输。建议改用 https:// 地址。",
-                                    color = warningColors.text,
+                                    color = plaintextWarningColors.text,
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                             },
