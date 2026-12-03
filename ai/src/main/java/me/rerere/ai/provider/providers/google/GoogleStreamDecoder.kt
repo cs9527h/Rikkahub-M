@@ -22,6 +22,8 @@ import me.rerere.ai.ui.UIMessageAnnotation
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.toMetadata
 import me.rerere.ai.util.json
+import me.rerere.ai.util.parseErrorDetail
+import me.rerere.common.http.jsonObjectOrNull
 import me.rerere.common.http.jsonPrimitiveOrNull
 import kotlin.time.Clock
 
@@ -38,7 +40,13 @@ internal class GoogleStreamDecoder(
         if (finished) return DecodeResult(completed = true)
         if (event.data == "[DONE]") return DecodeResult(finish(), completed = true)
 
-        val jsonData = json.parseToJsonElement(event.data).jsonObject
+        // 中转和网关会在流里插 `data: ping`、`data: null`、空 data 之类的心跳行。解析不出对象就
+        // 跳过这一行：一条心跳不该把整条回复判死（ChatCompletions 解码器早就这么处理了）。
+        val jsonData = runCatching { json.parseToJsonElement(event.data) }.getOrNull()
+            ?.jsonObjectOrNull ?: return DecodeResult(emptyList())
+        // Gemini / Vertex 与部分中转会在 200 的流里下发错误体。以前这里什么都不做，用户只会看到
+        // 一条「模型没有回复」的空消息，没有任何线索；必须把服务端的错误原文抛出去。
+        jsonData["error"]?.let { throw it.parseErrorDetail() }
         val blockedReason = jsonData["promptFeedback"]?.jsonObject
             ?.get("blockReason")?.jsonPrimitiveOrNull?.contentOrNull
         if (blockedReason != null) error("Prompt feedback: $blockedReason")

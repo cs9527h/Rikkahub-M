@@ -30,7 +30,9 @@ internal class ClaudeStreamDecoder : StreamChunkDecoder {
         if (event.data == "[DONE]") return DecodeResult(finish(), completed = true)
 
         val dataJson = json.parseToJsonElement(event.data).jsonObject
-        if (event.event == "error") {
+        // 有的网关不下发 `event: error`，只把类型塞在 data 的 `type` 字段里。两种写法都要认，
+        // 否则这类错误会被当成一个没有内容的事件跳过，用户最终只看到一条空回复。
+        if (event.event == "error" || dataJson["type"]?.jsonPrimitive?.contentOrNull == "error") {
             throw (dataJson["error"] ?: dataJson).parseErrorDetail()
         }
 
