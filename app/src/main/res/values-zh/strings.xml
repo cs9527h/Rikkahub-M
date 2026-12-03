@@ -23,7 +23,7 @@
   <string name="assistant_importer_import_failed">导入失败</string>
   <string name="assistant_importer_import_tavern_json">导入酒馆角色卡 (JSON)</string>
   <string name="assistant_importer_import_tavern_png">导入酒馆角色卡 (PNG)</string>
-  <string name="assistant_importer_importing">导入中...</string>
+  <string name="assistant_importer_importing">导入中…</string>
   <string name="assistant_importer_missing_data_field">缺少数据字段</string>
   <string name="assistant_importer_missing_name_field">缺少名称字段</string>
   <string name="assistant_importer_missing_spec_field">缺少 spec 字段</string>
@@ -145,9 +145,9 @@
   <string name="backup_page_connection_failed">连接失败: %s</string>
   <string name="backup_page_connection_success">连接成功</string>
   <string name="backup_page_export_desc">导出APP数据为文件</string>
-  <string name="backup_page_exporting">正在导出...</string>
+  <string name="backup_page_exporting">正在导出…</string>
   <string name="backup_page_import_desc">导入本地备份文件</string>
-  <string name="backup_page_importing">正在恢复...</string>
+  <string name="backup_page_importing">正在恢复…</string>
   <string name="backup_page_local_backup_import">备份文件导入</string>
   <string name="backup_page_password">密码</string>
   <string name="backup_page_reminder_dismiss">忽略</string>
@@ -168,7 +168,7 @@
   <string name="backup_page_s3_secret_access_key">秘密访问密钥</string>
   <string name="backup_page_test_connection">测试连接</string>
   <string name="backup_page_username">用户名</string>
-  <string name="calculating">计算中...</string>
+  <string name="calculating">计算中…</string>
   <string name="cancel">取消</string>
   <string name="cancel_edit">取消编辑</string>
   <string name="chain_of_thought_collapse">收起</string>
@@ -208,7 +208,7 @@
   <string name="chat_page_compress_context">压缩历史</string>
   <string name="chat_page_compress_context_desc">将对话压缩为摘要以节省令牌</string>
   <string name="chat_page_compress_context_title">压缩对话历史</string>
-  <string name="chat_page_compressing">正在压缩...</string>
+  <string name="chat_page_compressing">正在压缩…</string>
   <string name="chat_page_conversation_system_prompt">对话系统提示</string>
   <string name="chat_page_conversation_system_prompt_clear">清除</string>
   <string name="chat_page_conversation_system_prompt_hint">覆盖此对话的助手系统提示</string>
@@ -258,7 +258,7 @@
   <string name="delete">删除</string>
   <string name="edit">编辑</string>
   <string name="editing">编辑中</string>
-  <string name="emoji_picker_search_placeholder">搜索表情符号...</string>
+  <string name="emoji_picker_search_placeholder">搜索表情符号…</string>
   <string name="emoji_picker_select_skin_tone">选择肤色</string>
   <string name="error_title_compress_conversation">对话压缩失败</string>
   <string name="error_title_generate_title">自动生成标题失败</string>
@@ -327,7 +327,7 @@
   <string name="imggen_page_generation_count_desc">每次生成的图片数量</string>
   <string name="imggen_page_image_saved_success">图片已保存到相册</string>
   <string name="imggen_page_no_generated_images">暂无生成的图片</string>
-  <string name="imggen_page_prompt_placeholder">描述您想要生成的图片...</string>
+  <string name="imggen_page_prompt_placeholder">描述您想要生成的图片…</string>
   <string name="imggen_page_save">保存</string>
   <string name="imggen_page_save_failed">保存失败: %1$s</string>
   <string name="imggen_page_settings_title">图片生成设置</string>
@@ -341,7 +341,7 @@
   <string name="language_simplified_chinese">🇨🇳 简体中文</string>
   <string name="language_spanish">🇪🇸 西班牙语</string>
   <string name="language_traditional_chinese">🇨🇳 繁體中文</string>
-  <string name="mcp_picker_syncing">正在同步MCP服务器...</string>
+  <string name="mcp_picker_syncing">正在同步MCP服务器…</string>
   <string name="mcp_picker_title">MCP服务器</string>
   <string name="menu_page_afternoon_greeting">下午好👋</string>
   <string name="menu_page_evening_greeting">晚上好👋</string>
@@ -367,7 +367,7 @@
   <string name="notification_live_update_tool">正在运行工具：%s</string>
   <string name="notification_live_update_writing">正在编写回复…</string>
   <string name="notification_web_server_running">Web服务器运行中</string>
-  <string name="notification_web_server_starting">正在启动...</string>
+  <string name="notification_web_server_starting">正在启动…</string>
   <string name="notification_web_server_stop">停止</string>
   <string name="permission_camera">相机</string>
   <string name="permission_camera_desc">需要相机权限以拍摄照片</string>
@@ -871,8 +871,8 @@
   <string name="setting_tts_page_add_provider_content_description">添加TTS提供商</string>
   <string name="setting_tts_page_api_key">API密钥</string>
   <string name="setting_tts_page_api_key_description">您的提供商API密钥</string>
-  <string name="setting_tts_page_api_key_placeholder_gemini">AIza...</string>
-  <string name="setting_tts_page_api_key_placeholder_openai">sk-...</string>
+  <string name="setting_tts_page_api_key_placeholder_gemini">AIza…</string>
+  <string name="setting_tts_page_api_key_placeholder_openai">sk-…</string>
   <string name="setting_tts_page_base_url">基础URL</string>
   <string name="setting_tts_page_base_url_description">API基础URL端点</string>
   <string name="setting_tts_page_base_url_placeholder">https://api.openai.com/v1</string>
@@ -928,7 +928,7 @@
   <string name="skills_page_add_title">添加技能</string>
   <string name="skills_page_delete_message">确定要删除“%s”吗？此操作无法撤销。</string>
   <string name="skills_page_delete_title">删除技能</string>
-  <string name="skills_page_downloading">正在下载...</string>
+  <string name="skills_page_downloading">正在下载…</string>
   <string name="skills_page_empty_hint">点击右下角的 + 按钮以添加技能</string>
   <string name="skills_page_empty_title">无技能</string>
   <string name="skills_page_import_confirm">导入</string>
@@ -967,7 +967,7 @@
   <string name="tag_input_dialog_create_new">创建新标签</string>
   <string name="tag_input_dialog_existing_tags">现有标签</string>
   <string name="tag_input_dialog_label">标签名称</string>
-  <string name="tag_input_dialog_placeholder">请输入标签名称...</string>
+  <string name="tag_input_dialog_placeholder">请输入标签名称…</string>
   <string name="tag_input_dialog_tag_exists">该名称的标签已存在</string>
   <string name="tag_input_dialog_title">添加标签</string>
   <string name="take_picture">拍照</string>
@@ -986,12 +986,12 @@
   <string name="title_activity_safe_mode">安全模式</string>
   <string name="tools_warning">当前模型未开启工具调用，请在设置内启用模型的工具能力，再使用搜索/MCP等功能</string>
   <string name="translate">翻译</string>
-  <string name="translating">翻译中...</string>
+  <string name="translating">翻译中…</string>
   <string name="translation_clear">清空翻译</string>
   <string name="translation_language_selection_title">选择翻译语言</string>
   <string name="translation_text">译文</string>
   <string name="translator_page_cancel">取消</string>
-  <string name="translator_page_input_placeholder">请输入要翻译的文本...</string>
+  <string name="translator_page_input_placeholder">请输入要翻译的文本…</string>
   <string name="translator_page_result_placeholder">翻译结果将显示在这里</string>
   <string name="translator_page_title">翻译</string>
   <string name="translator_page_translate">翻译</string>
@@ -1631,7 +1631,7 @@
   <string name="skills_page_import_error_read_entry">无法读取 %1$s</string>
   <string name="skills_page_import_error_invalid_format">%1$s 的格式无效：%2$s</string>
   <string name="skills_page_import_error_save_failed">保存技能失败：%1$s</string>
-  <string name="skills_page_skill_body_placeholder">指令内容...</string>
+  <string name="skills_page_skill_body_placeholder">指令内容…</string>
   <string name="skills_page_clear_search">清除</string>
   <string name="skills_page_builtin_tag">内置</string>
   <string name="skill_detail_page_close">关闭</string>
