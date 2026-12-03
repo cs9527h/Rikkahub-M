@@ -586,11 +586,14 @@ private fun ChatPageContent(
                     vm.scrollAnchor.release()
                     previewMode = false
                     scope.launch {
-                        if (index >= vm.conversation.value.historyStart) {
-                            val local = messageWindow.ensureVisible(index, vm.conversation.value.messageNodes.size)
-                            repeat(4) { withFrameNanos { } }
-                            chatListState.scrollToItem(local)
-                        }
+                        // 概览给出的 index 是 messageNodes 的数组下标：窗口态下从 0 开始，
+                        // 只有全量态才恰好等于会话全局下标。旧代码拿它和 historyStart 比较，
+                        // 长会话（historyStart≈9880、数组下标 0..119）里所有轮次都不满足，
+                        // 点击概览卡片静默无反应；jumpTarget 只按已加载数组判定。
+                        val local = messageWindow.jumpTarget(index, vm.conversation.value.messageNodes.size)
+                            ?: return@launch
+                        repeat(4) { withFrameNanos { } }
+                        chatListState.scrollToItem(local)
                     }
                 },
                 onToolApproval = { toolCallId, approved, reason ->

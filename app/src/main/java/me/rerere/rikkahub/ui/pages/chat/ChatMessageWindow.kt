@@ -135,6 +135,16 @@ class ChatMessageWindowState(
 
     fun localIndex(globalIndex: Int): Int = globalIndex - start + topOffset
 
+    /**
+     * 概览/搜索跳转的目标列表下标。
+     *
+     * [arrayIndex] 是 `messageNodes` 的数组下标：窗口态下从 0 开始，只有全量态才恰好等于
+     * 会话全局下标。能否跳转只取决于它是否落在已加载的数组里，不能拿它和 `historyStart`
+     * 比较——长会话窗口态下 0..119 全部小于 9880，那样会让概览点击静默失效。
+     */
+    fun jumpTarget(arrayIndex: Int, totalCount: Int): Int? =
+        if (arrayIndex in 0 until totalCount) ensureVisible(arrayIndex, totalCount) else null
+
     companion object {
         const val DEFAULT_PAGE_SIZE = 120
     }
