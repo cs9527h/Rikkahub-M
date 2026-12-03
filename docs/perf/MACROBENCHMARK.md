@@ -28,7 +28,18 @@
   -Pandroid.testInstrumentationRunnerArguments.class=me.rerere.baselineprofile.StartupBenchmarks
 ```
 
-`androidTest` 结果会输出 `timeToInitialDisplayMs`、帧耗时分布和 trace 段落耗时。把同一设备、同一构建类型、同一编译模式的 >=10 次样本写入 `docs/perf/baseline.json`，再计算 P50/P95；单次样本不写成基线。
+`androidTest` 结果会输出 `timeToInitialDisplayMs`、帧耗时分布和 trace 段落耗时。用同一次运行的原始 AndroidX `*-benchmarkData.json` 和 **目标 app** 构建的 `app/build/outputs/apk/github/benchmarkRelease/output-metadata.json` 生成首帧分布：
+
+```bash
+python3 scripts/perf/startup_distribution.py /path/to/app-benchmarkData.json \
+  --apk-metadata /path/to/target-app/output-metadata.json \
+  --device-kind physical --git-sha "$TESTED_COMMIT" --source "$RUN_OR_COLLECTION_REFERENCE" \
+  > startup-distribution.json
+```
+
+只连接已确认的单台物理设备，或把 `--device-kind` 改为 `emulator`。设备类型由采集者记录（JSON 中的型号并非硬件证明），脚本会拒绝明显模拟器被标为真机。报告保留设备/系统指纹、目标 app 变体和版本、两份输入文件的 SHA-256 和测试提交来源。两个编译模式分别读取原始 `runs`，不合并设备或运行；P50 是中位数，P95 是 nearest-rank（10 次时为最大值，须结合原始样本解读）。每个模式不足 10 次会标记样本不足；模拟器仅标为趋势，即使样本数足够。
+
+将报告连同原始 JSON 和 Perfetto trace 存档。真机验收还需要核对同设备、同场景的对比、帧/内存等指标；此工具不写入 `docs/perf/baseline.json`，也不判定发布或性能达标。
 
 ## 记录规则
 
