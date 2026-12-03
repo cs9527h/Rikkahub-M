@@ -27,6 +27,7 @@ class MessageMenuActionsTest {
                 MessageActionId.SelectAndCopy,
                 MessageActionId.Quote,
                 MessageActionId.Edit,
+                MessageActionId.Regenerate,
                 MessageActionId.Share,
                 MessageActionId.Fork,
                 MessageActionId.Favorite,
@@ -77,6 +78,7 @@ class MessageMenuActionsTest {
             listOf(
                 MessageActionId.SelectAndCopy,
                 MessageActionId.Edit,
+                MessageActionId.Regenerate,
                 MessageActionId.Share,
                 MessageActionId.Fork,
                 MessageActionId.Delete,

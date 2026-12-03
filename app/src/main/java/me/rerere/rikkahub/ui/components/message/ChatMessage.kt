@@ -7,9 +7,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -727,19 +726,18 @@ private fun ChatMessageBubble(
         modifier = modifier
             .clipDrawing(shape)
             .background(color)
-            .then(
-                if (onClick != null) {
-                    Modifier.clickable(interactionSource = interactionSource, indication = ripple(), onClick = onClick)
-                } else {
-                    Modifier
-                },
-            )
-            // 长按一段助手回复直接引用这一段，不用先打开菜单再整条引用
+            // 点击与长按必须挂在同一个手势检测器上：两个 pointerInput 抢同一串事件时，
+            // 长按后按下态一直收不到抬起，Compose 的空闲检测会一直等不到静止。
             .then(
                 if (onLongPress != null) {
-                    Modifier.pointerInput(onLongPress) {
-                        detectTapGestures(onLongPress = { onLongPress() })
-                    }
+                    Modifier.combinedClickable(
+                        interactionSource = interactionSource,
+                        indication = ripple(),
+                        onClick = { onClick?.invoke() },
+                        onLongClick = onLongPress,
+                    )
+                } else if (onClick != null) {
+                    Modifier.clickable(interactionSource = interactionSource, indication = ripple(), onClick = onClick)
                 } else {
                     Modifier
                 },
