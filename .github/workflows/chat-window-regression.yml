@@ -16,6 +16,7 @@ on:
       - app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatScrollAnchor.kt
       - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/ChatWindowScrollRegressionTest.kt
       - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/LongChatSendAnchorTest.kt
+      - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/LongChatSendLifecycleTest.kt
       # 改门禁本身也要跑一次，避免“脚本改坏了却没人执行”
       - .github/workflows/chat-window-regression.yml
       - scripts/ci/run_chat_window_regression.sh
