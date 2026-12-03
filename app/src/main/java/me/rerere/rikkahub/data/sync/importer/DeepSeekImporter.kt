@@ -91,6 +91,7 @@ object DeepSeekImporter {
                     val parts = mutableListOf<UIMessagePart>()
                     val citations = mutableListOf<UIMessageAnnotation.UrlCitation>()
                     (message["fragments"] as? JsonArray).orEmpty().forEachIndexed { index, element ->
+                        currentCoroutineContext().ensureActive()
                         val fragment = element as? JsonObject ?: return@forEachIndexed
                         when (val type = fragment["type"].text) {
                             "THINK" -> fragment["content"].text?.takeIf { it.isNotBlank() }?.let { content ->
@@ -104,6 +105,7 @@ object DeepSeekImporter {
                                 )
                             }
                             "FILE" -> (fragment["files"] as? JsonArray).orEmpty().forEach { fileElement ->
+                                currentCoroutineContext().ensureActive()
                                 val attachment = fileElement as? JsonObject ?: return@forEach
                                 val path = attachment["export_path"].text
                                 val name = attachment["file_name"].text ?: "attachment"
@@ -114,7 +116,9 @@ object DeepSeekImporter {
                                     if (!savedFiles.containsKey(path)) {
                                         val binary = zip.getEntry(path)?.takeUnless { it.isDirectory }
                                         savedFiles[path] = binary?.let {
-                                            saveAttachment(DeepSeekAttachment(name, mime, zip.readBytes(it)))
+                                            val bytes = zip.readBytes(it)
+                                            currentCoroutineContext().ensureActive()
+                                            saveAttachment(DeepSeekAttachment(name, mime, bytes))
                                         }
                                     }
                                     savedFiles[path]
@@ -189,6 +193,8 @@ object DeepSeekImporter {
                 if (nodes.isEmpty()) {
                     empty++
                 } else {
+                    // The last attachment callback may have observed cancellation without suspending.
+                    currentCoroutineContext().ensureActive()
                     onConversation(
                         Conversation(
                             id = conversationId,
@@ -223,19 +229,21 @@ object DeepSeekImporter {
         return path.asReversed()
     }
 
-    private fun ZipFile.readObject(path: String): JsonObject {
+    private suspend fun ZipFile.readObject(path: String): JsonObject {
         val entry = getEntry(path) ?: error("Invalid DeepSeek export: $path not found")
         return JsonInstant.parseToJsonElement(readBytes(entry).decodeToString()) as? JsonObject
             ?: error("Invalid DeepSeek export: $path is not an object")
     }
 
-    private fun ZipFile.readBytes(entry: ZipEntry): ByteArray {
+    private suspend fun ZipFile.readBytes(entry: ZipEntry): ByteArray {
         require(entry.size <= MAX_ENTRY_SIZE) { "DeepSeek archive entry is too large: ${entry.name}" }
+        val coroutineContext = currentCoroutineContext()
         return getInputStream(entry).use { input ->
             val output = ByteArrayOutputStream()
             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
             var total = 0
             while (true) {
+                coroutineContext.ensureActive()
                 val count = input.read(buffer)
                 if (count < 0) break
                 total += count

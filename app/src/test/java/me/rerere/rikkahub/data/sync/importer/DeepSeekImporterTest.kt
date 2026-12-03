@@ -1,5 +1,8 @@
 package me.rerere.rikkahub.data.sync.importer
 
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
@@ -302,6 +305,51 @@ class DeepSeekImporterTest {
         val nodeIds = conversations.flatMap { it.messageNodes }.map { it.id }
         assertEquals(nodeIds.size, nodeIds.distinct().size)
         println("DeepSeek archive: $sessionCount sessions, $result, $attachments saved attachments")
+    }
+
+    @Test
+    fun `cancelling attachment save stops the rest of that conversation from being committed`() = runBlocking {
+        for (withSecondFile in listOf(false, true)) {
+            val secondFile = if (withSecondFile) {
+                """,{"file_name":"second.txt","export_path":"chat_sessions/s_files/second.txt"}"""
+            } else {
+                ""
+            }
+            val backup = archive(
+                session(
+                    """
+                    {"id":1,"parent_id":null,"role":"USER","fragments":[{"type":"FILE","files":[
+                      {"file_name":"first.txt","export_path":"chat_sessions/s_files/first.txt"}$secondFile
+                    ]}]}
+                    """.trimIndent(),
+                    current = 1,
+                ),
+                attachments = mapOf(
+                    "chat_sessions/s_files/first.txt" to "synthetic first".encodeToByteArray(),
+                    "chat_sessions/s_files/second.txt" to "synthetic second".encodeToByteArray(),
+                ),
+            )
+            val attemptedAttachments = mutableListOf<String>()
+            val published = mutableListOf<Conversation>()
+            val importJob = launch {
+                DeepSeekImporter.importStreaming(
+                    backup,
+                    Uuid.random(),
+                    saveAttachment = {
+                        attemptedAttachments += it.fileName
+                        currentCoroutineContext().cancel()
+                        // A synchronous callback can return even after cancelling its caller.
+                        "file:///synthetic/${it.fileName}"
+                    },
+                    onConversation = { published += it },
+                )
+            }
+            importJob.join()
+
+            assertTrue(importJob.isCancelled)
+            assertEquals(listOf("first.txt"), attemptedAttachments)
+            assertTrue(published.isEmpty())
+        }
     }
 
     private fun message(id: Int, parent: Int?, role: String, text: String): String =
