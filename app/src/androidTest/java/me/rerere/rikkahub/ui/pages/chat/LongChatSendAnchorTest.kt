@@ -1,0 +1,273 @@
+package me.rerere.rikkahub.ui.pages.chat
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.chrisbanes.haze.rememberHazeState
+import me.rerere.ai.ui.UIMessage
+import me.rerere.ai.ui.UIMessagePart
+import me.rerere.rikkahub.data.datastore.DisplaySetting
+import me.rerere.rikkahub.data.datastore.Settings
+import me.rerere.rikkahub.data.model.Conversation
+import me.rerere.rikkahub.data.model.MessageNode
+import me.rerere.rikkahub.ui.context.LocalNavController
+import me.rerere.rikkahub.ui.context.LocalSettings
+import me.rerere.rikkahub.ui.context.LocalToaster
+import me.rerere.rikkahub.ui.context.Navigator
+import me.rerere.ui.toast.rememberToasterState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import kotlin.uuid.Uuid
+
+@RunWith(AndroidJUnit4::class)
+class LongChatSendAnchorTest {
+    @get:Rule val compose = createComposeRule()
+
+    private enum class Stage { WINDOW, BACKFILLED, SENT, STREAMING, FINISHED }
+
+    private data class Snapshot(val conversation: Conversation, val loading: Boolean = false, val stage: Stage = Stage.WINDOW)
+    private data class Viewport(val stage: Stage, val visibleMessages: List<Uuid>)
+
+    private class Fixture(size: Int) {
+        val history = List(size) { index -> historyMessage(index) }
+        val recent = history.takeLast(ChatMessageWindowState.DEFAULT_PAGE_SIZE)
+        val visibleTail = recent.mapTo(mutableSetOf()) { it.id }
+        val user = node(size, UIMessage.user("Synthetic newly sent user turn"))
+        val response = node(size + 1, UIMessage.assistant("Synthetic streamed reply"))
+        val anchor = ChatScrollAnchorState()
+        val full = Conversation(
+            assistantId = Uuid.fromLongs(3L, 1L),
+            title = "Synthetic long chat",
+            messageNodes = history,
+        )
+        val snapshot = mutableStateOf(
+            Snapshot(
+                full.copy(
+                    messageNodes = recent,
+                    historyStart = size - recent.size,
+                    historyTotal = size,
+                    historyComplete = false,
+                ),
+            ),
+        )
+        val observations = mutableListOf<Viewport>()
+        lateinit var list: LazyListState
+
+        private companion object {
+            private fun node(index: Int, message: UIMessage): MessageNode = MessageNode(
+                id = Uuid.fromLongs(11L, index.toLong()),
+                messages = listOf(message.copy(id = Uuid.fromLongs(12L, index.toLong()))),
+            )
+
+            private fun historyMessage(index: Int): MessageNode = node(
+                index,
+                if (index % 2 == 0) UIMessage.user("Synthetic history turn $index")
+                else UIMessage.assistant("Synthetic history answer $index"),
+            )
+        }
+    }
+
+    private fun show(fixture: Fixture) {
+        compose.setContent {
+            val settings = remember {
+                Settings(
+                    init = true,
+                    assistants = emptyList(),
+                    providers = emptyList(),
+                    displaySetting = DisplaySetting(
+                        enableAutoScroll = true,
+                        showMessageJumper = false,
+                        showUserAvatar = false,
+                        showTokenUsage = false,
+                    ),
+                )
+            }
+            val navigator = remember { Navigator(mutableListOf()) }
+            fixture.list = rememberLazyListState(initialFirstVisibleItemIndex = fixture.recent.size - 4)
+            val previewList = rememberLazyListState()
+            // This object is retained across the database's window → full history transition, like ChatPage.
+            val window = remember {
+                val initial = fixture.snapshot.value.conversation
+                ChatMessageWindowState(initial.messageNodes.size, historyStart = initial.historyStart)
+            }
+            val selection = remember { ChatSelectionState() }
+            LaunchedEffect(fixture) {
+                snapshotFlow {
+                    Viewport(
+                        fixture.snapshot.value.stage,
+                        fixture.list.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? Uuid },
+                    )
+                }.collect { fixture.observations += it }
+            }
+            val current = fixture.snapshot.value
+            MaterialExpressiveTheme {
+                CompositionLocalProvider(
+                    LocalSettings provides settings,
+                    LocalNavController provides navigator,
+                    LocalToaster provides rememberToasterState(),
+                ) {
+                    Box(Modifier.fillMaxSize()) {
+                        ChatList(
+                            innerPadding = PaddingValues(),
+                            conversation = current.conversation,
+                            state = fixture.list,
+                            previewListState = previewList,
+                            messageWindow = window,
+                            selectionState = selection,
+                            scrollAnchor = fixture.anchor,
+                            loading = current.loading,
+                            previewMode = false,
+                            onPreviewModeChange = {},
+                            settings = settings,
+                            hazeState = rememberHazeState(),
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    private fun startSend(fixture: Fixture) {
+        // ChatVM requests a pending user anchor before ChatService refills full history.
+        compose.runOnIdle {
+            fixture.anchor.anchorNextUserMessage(fixture.snapshot.value.conversation.messageNodes)
+            fixture.snapshot.value = Snapshot(fixture.full, loading = true, stage = Stage.BACKFILLED)
+        }
+        compose.waitForIdle()
+        compose.runOnIdle {
+            assertTrue(fixture.anchor.awaitingUserMessage)
+            fixture.snapshot.value = Snapshot(
+                fixture.full.copy(
+                    messageNodes = fixture.history + fixture.user,
+                    historyTotal = fixture.history.size + 1,
+                ),
+                loading = true,
+                stage = Stage.SENT,
+            )
+        }
+        compose.waitForIdle()
+    }
+
+    private fun renderReply(fixture: Fixture, finished: Boolean) {
+        compose.runOnIdle {
+            val text = if (finished) "Final synthetic reply." else
+                List(6) { "Synthetic streaming output grows line $it." }.joinToString("\n\n")
+            val reply = fixture.response.copy(
+                messages = listOf(fixture.response.currentMessage.copy(parts = listOf(UIMessagePart.Text(text)))),
+            )
+            fixture.snapshot.value = Snapshot(
+                fixture.full.copy(
+                    messageNodes = fixture.history + fixture.user + reply,
+                    historyTotal = fixture.history.size + 2,
+                ),
+                loading = !finished,
+                stage = if (finished) Stage.FINISHED else Stage.STREAMING,
+            )
+        }
+        compose.waitForIdle()
+    }
+
+    private fun assertPinned(fixture: Fixture) = compose.runOnIdle {
+        assertEquals(fixture.user.id, fixture.anchor.nodeId)
+        assertTrue("new user turn must own the automatic anchor", fixture.anchor.pinned)
+        assertTrue(
+            "the new user turn must remain visible across response reshaping",
+            fixture.list.layoutInfo.visibleItemsInfo.any { it.key == fixture.user.id },
+        )
+    }
+
+    private fun firstVisibleKey(list: LazyListState): Any? =
+        list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == list.firstVisibleItemIndex }?.key
+
+    @Test
+    fun longHistoryRefillSendStreamAndEndKeepTheNewTurnAndAvoidOldHistory() {
+        val fixture = Fixture(10_000)
+        show(fixture)
+        startSend(fixture)
+        assertPinned(fixture)
+
+        renderReply(fixture, finished = false)
+        assertPinned(fixture)
+        renderReply(fixture, finished = true)
+        assertPinned(fixture)
+
+        compose.runOnIdle {
+            val afterRefill = fixture.observations.filter { it.stage != Stage.WINDOW }
+            assertTrue("assertions must see real laid-out rows", afterRefill.any { it.visibleMessages.isNotEmpty() })
+            val allowed = fixture.visibleTail + fixture.user.id + fixture.response.id
+            assertTrue(
+                "backfill must not momentarily display old-history row keys",
+                afterRefill.flatMap { it.visibleMessages }.all { it in allowed },
+            )
+        }
+    }
+
+    @Test
+    fun anchorInTheLoadedDatabaseWindowIncludesTheLoadEarlierRow() {
+        val fixture = Fixture(10_000)
+        show(fixture)
+        val target = fixture.recent[fixture.recent.lastIndex - 1]
+        compose.runOnIdle {
+            assertEquals("the source still has an unloaded older page", Stage.WINDOW, fixture.snapshot.value.stage)
+            fixture.anchor.anchorTurnOf(fixture.recent, fixture.recent.last().currentMessage.id)
+        }
+        compose.waitForIdle()
+
+        compose.runOnIdle {
+            assertEquals(target.id, fixture.anchor.nodeId)
+            assertTrue(fixture.anchor.pinned)
+            assertEquals(
+                "the earlier-history header must not cause a one-item landing error",
+                target.id,
+                firstVisibleKey(fixture.list),
+            )
+        }
+    }
+
+    @Test
+    fun manualDragWhileStreamingDoesNotSnapBackWhenTheTwentyThousandItemReplyEnds() {
+        val fixture = Fixture(20_000)
+        show(fixture)
+        startSend(fixture)
+        renderReply(fixture, finished = false)
+        assertPinned(fixture)
+
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .performTouchInput { swipeDown(durationMillis = 420) }
+        compose.waitForIdle()
+        val readingKey = compose.runOnIdle {
+            assertFalse("a real drag must relinquish the automatic pin", fixture.anchor.pinned)
+            firstVisibleKey(fixture.list).also {
+                assertTrue("the user should be reading an earlier recent row", it is Uuid && it in fixture.visibleTail)
+                assertNotEquals(fixture.user.id, it)
+            }
+        }
+
+        renderReply(fixture, finished = true)
+        compose.runOnIdle {
+            assertFalse(fixture.anchor.pinned)
+            assertEquals("finishing generation must respect the manual reading position", readingKey, firstVisibleKey(fixture.list))
+        }
+    }
+}

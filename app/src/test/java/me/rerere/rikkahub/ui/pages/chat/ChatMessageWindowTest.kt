@@ -122,4 +122,45 @@ class ChatMessageWindowTest {
         // 始终只保留一页；否则每次新消息都追加，Key 表会重新长到万条。
         assertEquals(120, 10_500 - window.start)
     }
+
+    @Test
+    fun `suffix to full history never presents the oldest page before synchronization`() {
+        for (size in listOf(10_000, 20_000)) {
+            val page = 120
+            val historyStart = size - page
+            val window = ChatMessageWindowState(page, historyStart = historyStart)
+            val suffix = window.renderedRange(historyStart, page, hasOlderHistory = true)
+            assertEquals(ChatMessageWindowRange(0, page, 1), suffix)
+            assertEquals(120, suffix.localIndex(119))
+
+            // ConversationSession publishes this independently, before it appends the next user.
+            val backfill = window.renderedRange(0, size, hasOlderHistory = false)
+            assertEquals(ChatMessageWindowRange(historyStart, size, 1), backfill)
+            assertEquals(size - 1, backfill.start + backfill.localIndex(size - 1) - backfill.topOffset)
+
+            val user = window.renderedRange(0, size + 1, hasOlderHistory = false, targetIndex = size)
+            assertEquals(ChatMessageWindowRange(historyStart + 1, size + 1, 1), user)
+            val streamed = window.renderedRange(0, size + 2, hasOlderHistory = false, targetIndex = size)
+            assertEquals(ChatMessageWindowRange(historyStart + 2, size + 2, 1), streamed)
+            assertEquals(119, streamed.localIndex(size))
+            assertEquals(120, streamed.localIndex(size + 1))
+            assertEquals(-1, streamed.localIndex(0))
+            assertEquals(-1, streamed.localIndex(size + 2))
+        }
+    }
+
+    @Test
+    fun `prepended history and streamed messages do not move an older manual page`() {
+        val size = 20_000
+        val origin = size - 2 * 120
+        val window = ChatMessageWindowState(240, historyStart = origin)
+        window.loadOlder()
+        // New 120 rows arrive in front of an established, manually expanded page.
+        val prepended = window.renderedRange(origin - 120, 360, hasOlderHistory = true)
+        assertEquals(origin, origin - 120 + prepended.start)
+        assertEquals(1, prepended.localIndex(120))
+        window.sync(360, atBottom = false, historyStart = origin - 120)
+        val expanded = window.renderedRange(0, size + 2, hasOlderHistory = false)
+        assertEquals(ChatMessageWindowRange(origin, origin + 120, 1), expanded)
+    }
 }

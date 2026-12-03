@@ -233,7 +233,7 @@ fun ChatPage(
     // 会话内容从空变为有（首次从数据库读出）时重建窗口，确保直接贴到最后 120 条，
     // 而不是先渲染全量再等一帧收窗。
     val messageWindow = remember(conversation.id, conversation.messageNodes.isNotEmpty()) {
-        ChatMessageWindowState(conversation.messageNodes.size)
+        ChatMessageWindowState(conversation.messageNodes.size, historyStart = conversation.historyStart)
     }
     LaunchedEffect(nodeId, messageId, conversation.messageNodes.size, conversation.historyStart) {
         if (!vm.chatListInitialized && conversation.messageNodes.isNotEmpty()) {
@@ -246,9 +246,11 @@ fun ChatPage(
                     if (selectIndex >= 0 && selectIndex != node.selectIndex) {
                         vm.selectMessageNode(node.id, selectIndex)
                     }
-                    val local = messageWindow.ensureVisible(index, conversation.messageNodes.size)
-                    repeat(4) { withFrameNanos { } }
-                    chatListState.scrollToItem(local)
+                    val local = messageWindow.ensureVisible(index, conversation.messageNodes.size, conversation.historyStart)
+                    if (local >= 0) {
+                        repeat(4) { withFrameNanos { } }
+                        chatListState.scrollToItem(local)
+                    }
                 } else if (!conversation.historyComplete) {
                     // 深链目标在更早的页里：补齐后再由 size/historyStart 变化重跑本 effect。
                     vm.ensureFullHistory()
@@ -261,12 +263,6 @@ fun ChatPage(
             }
             vm.chatListInitialized = true
         }
-    }
-    // 锚定的消息可能在窗口之外（例如重新生成很早的一条），先把它所在的页拉进来
-    LaunchedEffect(vm.scrollAnchor.nodeId, conversation.messageNodes.size) {
-        val anchor = vm.scrollAnchor.nodeId ?: return@LaunchedEffect
-        val index = conversation.messageNodes.indexOfFirst { it.id == anchor }
-        if (index >= 0) messageWindow.ensureVisible(index, conversation.messageNodes.size)
     }
 
     when {
@@ -585,8 +581,11 @@ private fun ChatPageContent(
                     vm.scrollAnchor.release()
                     previewMode = false
                     scope.launch {
-                        if (index >= vm.conversation.value.historyStart) {
-                            val local = messageWindow.ensureVisible(index, vm.conversation.value.messageNodes.size)
+                        val current = vm.conversation.value
+                        val local = messageWindow.ensureVisible(
+                            index, current.messageNodes.size, current.historyStart,
+                        )
+                        if (local >= 0) {
                             repeat(4) { withFrameNanos { } }
                             chatListState.scrollToItem(local)
                         }

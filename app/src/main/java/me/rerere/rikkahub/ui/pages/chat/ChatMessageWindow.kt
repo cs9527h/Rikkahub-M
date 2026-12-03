@@ -5,6 +5,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 
+internal data class ChatMessageWindowRange(
+    val start: Int,
+    val endExclusive: Int,
+    val topOffset: Int,
+) {
+    fun localIndex(index: Int): Int =
+        if (index in start until endExclusive) index - start + topOffset else -1
+}
+
 /**
  * 长会话的消息窗口：只把最近 [pageSize] 条交给 LazyColumn，向上翻时再逐页扩。
  *
@@ -17,62 +26,86 @@ import androidx.compose.runtime.setValue
 class ChatMessageWindowState(
     initialCount: Int,
     val pageSize: Int = DEFAULT_PAGE_SIZE,
+    historyStart: Int = 0,
 ) {
-    /** 当前窗口第一条消息在完整会话里的下标。 */
-    var start by mutableIntStateOf((initialCount - pageSize).coerceAtLeast(0))
-        private set
-
-    // 用户主动往上翻过之后，新消息到达时不再把窗口整体往后推，避免正在看的历史被抽走
+    // Stable across a DB prepend/full-history load: these offsets are in the conversation, not the
+    // loaded suffix. Keep the projection synchronous so Compose never sees the wrong keys for a frame.
+    private var absoluteStart by mutableIntStateOf(historyStart + (initialCount - pageSize).coerceAtLeast(0))
+    private var currentHistoryStart by mutableIntStateOf(historyStart)
+    private var currentCount = initialCount
     private var userExpanded = false
 
-    /** 顶部「加载更早」占一行；所有 LazyColumn 下标都要加这个偏移。 */
-    val topOffset: Int get() = if (start > 0) 1 else 0
+    val start: Int get() = absoluteStart - currentHistoryStart
+    val topOffset: Int get() = if (absoluteStart > 0) 1 else 0
+    internal val atLatestPage: Boolean get() = start + pageSize >= currentCount
 
-    /** 跟随会话增长/缩短：没翻过历史时窗口贴着最新一页；条数变少时收回起点。 */
-    fun sync(totalCount: Int, atBottom: Boolean = true) {
+    internal fun renderedRange(
+        historyStart: Int,
+        totalCount: Int,
+        hasOlderHistory: Boolean,
+        targetIndex: Int = -1,
+    ): ChatMessageWindowRange {
         val maxStart = (totalCount - pageSize).coerceAtLeast(0)
-        // 回到列表底部就恢复跟随：否则用户只展开过一次历史，之后窗口永远停在旧起点，
-        // 新消息不断追加，LazyColumn 的 Key 表会重新长到全量，窗口化失效。
+        var windowStart = (absoluteStart - historyStart).coerceIn(0, maxStart)
+        if (targetIndex in 0 until totalCount) {
+            windowStart = when {
+                targetIndex >= maxStart -> maxStart
+                targetIndex !in windowStart until windowStart + pageSize -> (targetIndex / pageSize) * pageSize
+                else -> windowStart
+            }
+        }
+        return ChatMessageWindowRange(
+            start = windowStart,
+            endExclusive = (windowStart + pageSize).coerceAtMost(totalCount),
+            topOffset = if (windowStart > 0 || hasOlderHistory) 1 else 0,
+        )
+    }
+
+    fun sync(
+        totalCount: Int,
+        atBottom: Boolean = true,
+        historyStart: Int = currentHistoryStart,
+        targetIndex: Int = -1,
+    ) {
+        val range = renderedRange(historyStart, totalCount, historyStart > 0, targetIndex)
         if (atBottom) userExpanded = false
-        // 只有停在底部时才跟着最新消息推进窗口；正在翻历史时让窗口原地不动，
-        // 新消息只是追加到窗口尾部，不会把用户正在看的那条抽走。
-        if (!userExpanded && atBottom && maxStart > start) start = maxStart
-        if (start > maxStart) start = maxStart
+        currentHistoryStart = historyStart
+        currentCount = totalCount
+        absoluteStart = historyStart + if (targetIndex < 0 && !userExpanded && atBottom) {
+            (totalCount - pageSize).coerceAtLeast(0)
+        } else {
+            range.start
+        }
     }
 
     fun loadOlder(): Int {
         userExpanded = true
-        val old = start
-        start = (start - pageSize).coerceAtLeast(0)
-        return old - start
+        val old = absoluteStart
+        absoluteStart = (absoluteStart - pageSize).coerceAtLeast(currentHistoryStart)
+        return old - absoluteStart
     }
 
-    /** 数据库刚把更早的一页拼到最前面，视口跳到这一页顶部。 */
-    fun jumpToStart() {
+    /** Database paging explicitly asks to show the newly fetched page, unlike background prepends. */
+    fun jumpToStart(historyStart: Int = currentHistoryStart) {
         userExpanded = true
-        start = 0
+        absoluteStart = historyStart
     }
 
-    /** 数据库分页时从旧页向新页翻，不把中间未展示的页一次性塞进 LazyColumn。 */
     fun loadNewer(totalCount: Int) {
+        val maxStart = currentHistoryStart + (totalCount - pageSize).coerceAtLeast(0)
         userExpanded = true
-        val maxStart = (totalCount - pageSize).coerceAtLeast(0)
-        start = (start + pageSize).coerceAtMost(maxStart)
+        absoluteStart = (absoluteStart + pageSize).coerceAtMost(maxStart)
     }
 
-    /** 窗口态补齐成全量后，如果用户没有主动翻历史，回到最新一页，避免突然停在最旧消息。 */
-    fun completeHistory(totalCount: Int) {
-        if (userExpanded) return
-        start = (totalCount - pageSize).coerceAtLeast(0)
-    }
-
-    /** 保证全局下标落在窗口内；返回映射后的列表下标。 */
-    fun ensureVisible(globalIndex: Int, totalCount: Int): Int {
-        if (globalIndex in 0 until totalCount && globalIndex < start) {
+    /** Bring a user-selected item into the window (overview, deep link, regenerate). */
+    fun ensureVisible(globalIndex: Int, totalCount: Int, historyStart: Int = currentHistoryStart): Int {
+        val original = renderedRange(historyStart, totalCount, historyStart > 0)
+        if (globalIndex in 0 until totalCount && globalIndex !in original.start until original.endExclusive) {
             userExpanded = true
-            start = ((globalIndex / pageSize) * pageSize).coerceAtLeast(0)
+            val target = renderedRange(historyStart, totalCount, historyStart > 0, globalIndex)
+            absoluteStart = historyStart + target.start
         }
-        return localIndex(globalIndex)
+        return renderedRange(historyStart, totalCount, historyStart > 0).localIndex(globalIndex)
     }
 
     fun localIndex(globalIndex: Int): Int = globalIndex - start + topOffset

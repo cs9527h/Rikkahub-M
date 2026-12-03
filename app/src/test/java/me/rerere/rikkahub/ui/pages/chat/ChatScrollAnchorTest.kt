@@ -107,4 +107,27 @@ class ChatScrollAnchorTest {
         assertEquals(0, chatAnchorLastNodeMinHeight(800, 1200))
         assertEquals(0, chatAnchorLastNodeMinHeight(-1, 0))
     }
+
+    @Test fun activeAnchorOnlyMapsNodesThatAreInTheRenderedWindow() {
+        val state = ChatScrollAnchorState()
+        state.updateWindow(start = 9_880, topOffset = 1, endExclusive = 10_000)
+        assertEquals(-1, state.windowIndex(9_879))
+        assertEquals(1, state.windowIndex(9_880))
+        assertEquals(120, state.windowIndex(9_999))
+        assertEquals(-1, state.windowIndex(10_000))
+    }
+
+    @Test fun queuedTargetIsProjectedBeforeAnchorEffectAndNeverForcesAfterManualScroll() {
+        val prior = node(MessageRole.USER)
+        val next = node(MessageRole.USER)
+        val assistant = node(MessageRole.ASSISTANT)
+        val anchor = ChatScrollAnchorState()
+        anchor.anchorNextUserMessage(listOf(prior))
+        assertEquals(-1, anchor.windowTargetIndex(listOf(prior)))
+        assertEquals(1, anchor.windowTargetIndex(listOf(prior, next)))
+        anchor.onMessagesChanged(listOf(prior, next, assistant))
+        assertEquals(1, anchor.windowTargetIndex(listOf(prior, next, assistant)))
+        anchor.onUserScroll()
+        assertEquals(-1, anchor.windowTargetIndex(listOf(prior, next, assistant)))
+    }
 }

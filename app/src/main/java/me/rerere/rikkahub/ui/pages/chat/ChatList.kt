@@ -116,6 +116,15 @@ fun ChatList(
     onLoadOlderHistory: (suspend () -> Unit)? = null,
     onRequestFullHistory: (suspend () -> Unit)? = null,
 ) {
+    val targetIndex = remember(conversation.messageNodes, scrollAnchor) {
+        derivedStateOf { scrollAnchor.windowTargetIndex(conversation.messageNodes) }
+    }.value
+    val renderedRange = messageWindow.renderedRange(
+        historyStart = conversation.historyStart,
+        totalCount = conversation.messageNodes.size,
+        hasOlderHistory = conversation.hasOlderHistory,
+        targetIndex = targetIndex,
+    )
     val previewProgress = rememberPreviewSwipeProgress(previewMode)
     val scope = rememberCoroutineScope()
     val currentPreviewMode by rememberUpdatedState(previewMode)
@@ -159,6 +168,8 @@ fun ChatList(
                 conversation = conversation,
                 state = state,
                 messageWindow = messageWindow,
+                renderedRange = renderedRange,
+                targetIndex = targetIndex,
                 scrollAnchor = scrollAnchor,
                 loading = loading,
                 compressing = compressing,
@@ -203,8 +214,8 @@ fun ChatList(
                     conversation = conversation,
                     chatListState = state,
                     listState = previewListState,
-                    messageStart = messageWindow.start,
-                    messageTopOffset = messageWindow.topOffset,
+                    messageStart = renderedRange.start,
+                    messageTopOffset = renderedRange.topOffset,
                     settings = settings,
                     hazeState = hazeState,
                     onJumpToMessage = onJumpToMessage,
@@ -239,6 +250,8 @@ private fun ChatListNormal(
     conversation: Conversation,
     state: LazyListState,
     messageWindow: ChatMessageWindowState,
+    renderedRange: ChatMessageWindowRange,
+    targetIndex: Int,
     scrollAnchor: ChatScrollAnchorState,
     loading: Boolean,
     compressing: Boolean,
@@ -270,18 +283,16 @@ private fun ChatListNormal(
     val loadingState by rememberUpdatedState(loading)
     var isRecentScroll by remember { mutableStateOf(false) }
     val conversationUpdated by rememberUpdatedState(conversation)
-    LaunchedEffect(conversation.messageNodes.size) {
-        val info = state.layoutInfo
-        val atBottom = info.visibleItemsInfo.lastOrNull()?.index
-            ?.let { it >= info.totalItemsCount - 2 } ?: true
-        messageWindow.sync(conversation.messageNodes.size, atBottom)
+    LaunchedEffect(conversation.historyStart, conversation.messageNodes.size, targetIndex) {
+        val items = state.layoutInfo.visibleItemsInfo
+        val atBottom = messageWindow.atLatestPage &&
+            (items.isEmpty() || (!state.isScrollInProgress && items.any { it.key == SCROLL_BOTTOM_KEY }))
+        messageWindow.sync(conversation.messageNodes.size, atBottom, conversation.historyStart, targetIndex)
     }
-    val windowStart = messageWindow.start.coerceAtMost(conversation.messageNodes.size)
-    // 数据库分页会把更早的页拼到数组前面；窗口仍只交给 LazyColumn 一页，
-    // 否则“加载更早”每次都会把 Key 表扩大一页，万条会话又回到线性变慢。
-    val windowEnd = (windowStart + messageWindow.pageSize).coerceAtMost(conversation.messageNodes.size)
+    val windowStart = renderedRange.start
+    val windowEnd = renderedRange.endExclusive
     val visibleNodes = conversation.messageNodes.subList(windowStart, windowEnd)
-    SideEffect { scrollAnchor.updateWindow(windowStart, messageWindow.topOffset) }
+    SideEffect { scrollAnchor.updateWindow(windowStart, renderedRange.topOffset, windowEnd) }
     val density = LocalDensity.current
     val activity = androidx.activity.compose.LocalActivity.current as? me.rerere.rikkahub.RouteActivity
 
@@ -310,7 +321,7 @@ private fun ChatListNormal(
     }
 
     fun List<LazyListItemInfo>.isAtBottom(): Boolean {
-        val lastItem = lastOrNull() ?: return false
+        val lastItem = lastOrNull { it.key == SCROLL_BOTTOM_KEY } ?: return false
         val inputBarHeight = with(density) { innerPadding.calculateBottomPadding().toPx() }
         val lastPos = lastItem.offset + lastItem.size
         val inputPos = (state.layoutInfo.viewportEndOffset - inputBarHeight.roundToInt())
@@ -348,11 +359,7 @@ private fun ChatListNormal(
     }
     val lastMessageIndex = visibleNodes.lastIndex
     val windowAtLatest = windowEnd == conversation.messageNodes.size
-    LaunchedEffect(conversation.historyComplete, conversation.messageNodes.size) {
-        if (conversation.historyComplete) {
-            messageWindow.completeHistory(conversation.messageNodes.size)
-        }
-    }
+    val latestPageState by rememberUpdatedState(windowAtLatest)
     // 流式输出时会频繁重组，只在相关配置变了才重新查找模型
     val needsSetup =
         remember(
@@ -375,7 +382,7 @@ private fun ChatListNormal(
             LaunchedEffect(state) {
                 snapshotFlow { state.layoutInfo.visibleItemsInfo }.collect { visibleItemsInfo ->
                     // println("is bottom = ${visibleItemsInfo.isAtBottom()}, scroll = ${state.isScrollInProgress}, can_scroll = ${state.canScrollForward}, loading = $loading")
-                    if (!state.isScrollInProgress && loadingState && scrollAnchor.autoFollow) {
+                    if (!state.isScrollInProgress && loadingState && latestPageState && scrollAnchor.autoFollow) {
                         if (visibleItemsInfo.isAtBottom()) {
                             state.requestScrollToItem((state.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
                             // Log.i(TAG, "ChatList: scroll to ${conversationUpdated.messageNodes.lastIndex}")
@@ -415,7 +422,7 @@ private fun ChatListNormal(
                         .topFadingEdge(innerPadding.calculateTopPadding() + 24.dp)
                         .hazeSource(state = hazeState),
                 ) {
-                    if (windowStart > 0 || conversation.hasOlderHistory) {
+                    if (renderedRange.topOffset != 0) {
                         item(key = LOAD_EARLIER_KEY) {
                             TextButton(
                                 enabled = !loadingOlderHistory,
@@ -425,16 +432,19 @@ private fun ChatListNormal(
                                     val anchor = state.layoutInfo.visibleItemsInfo
                                         .firstOrNull { it.key != LOAD_EARLIER_KEY }
                                     loadingOlderHistory = true
+                                    scrollAnchor.onUserScroll()
                                     scope.launch {
                                         try {
                                             if (conversation.hasOlderHistory && onLoadOlderHistory != null) {
                                                 // 数据库里还有更早的页：交给 ChatService 按索引读取。
                                                 onLoadOlderHistory.invoke()
-                                                messageWindow.jumpToStart()
-                                                // 数据库页拼到列表最前面后，直接把视口放到新页顶部；
-                                                // 旧锚点在下一页，强行 scrollToItem 会越界，不能沿用本地扩窗的恢复逻辑。
                                                 withFrameNanos { }
-                                                state.scrollToItem(messageWindow.topOffset)
+                                                val updated = conversationUpdated
+                                                if (updated.historyStart < conversation.historyStart) {
+                                                    messageWindow.jumpToStart(updated.historyStart)
+                                                    withFrameNanos { }
+                                                    state.scrollToItem(if (updated.hasOlderHistory) 1 else 0)
+                                                }
                                             } else {
                                                 messageWindow.loadOlder()
                                                 withFrameNanos { }
@@ -443,7 +453,11 @@ private fun ChatListNormal(
                                                 } ?: -1
                                                 if (nodeIndex >= 0) {
                                                     state.scrollToItem(
-                                                        messageWindow.localIndex(nodeIndex),
+                                                        messageWindow.renderedRange(
+                                                            conversationUpdated.historyStart,
+                                                            conversationUpdated.messageNodes.size,
+                                                            conversationUpdated.hasOlderHistory,
+                                                        ).localIndex(nodeIndex).takeIf { it >= 0 } ?: return@launch,
                                                         anchor?.offset ?: 0,
                                                     )
                                                 }
@@ -540,7 +554,10 @@ private fun ChatListNormal(
                     if (windowEnd < conversation.messageNodes.size) {
                         item(key = "LOAD_NEWER") {
                             TextButton(
-                                onClick = { messageWindow.loadNewer(conversation.messageNodes.size) },
+                                onClick = {
+                                    scrollAnchor.onUserScroll()
+                                    messageWindow.loadNewer(conversation.messageNodes.size)
+                                },
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text("加载较新的消息")

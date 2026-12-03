@@ -46,20 +46,32 @@ class ChatScrollAnchorState {
     // 消息窗口化后，列表下标和会话全量下标不再相同，锚点需要跟着窗口换算。
     private var windowStart by mutableIntStateOf(0)
     private var windowTopOffset by mutableIntStateOf(0)
+    private var windowEndExclusive by mutableIntStateOf(Int.MAX_VALUE)
 
-    internal fun updateWindow(start: Int, topOffset: Int) {
+    internal fun updateWindow(start: Int, topOffset: Int, endExclusive: Int = Int.MAX_VALUE) {
         if (windowStart != start) windowStart = start
         if (windowTopOffset != topOffset) windowTopOffset = topOffset
+        if (windowEndExclusive != endExclusive) windowEndExclusive = endExclusive
     }
 
     /** 全量下标 → 当前 LazyColumn 下标；不在窗口内返回 -1。 */
     internal fun windowIndex(globalIndex: Int): Int =
-        if (globalIndex >= windowStart) globalIndex - windowStart + windowTopOffset else -1
+        if (globalIndex in windowStart until windowEndExclusive) globalIndex - windowStart + windowTopOffset else -1
 
     // Also guards initial bottom positioning when the first message is sent before history/header layout finishes.
     internal val hasScrollTarget: Boolean get() = waitingForNewUserMessage || nodeId != null
     internal val autoFollow: Boolean get() = !hasScrollTarget
     internal val awaitingUserMessage: Boolean get() = waitingForNewUserMessage
+    internal val applyingAnchor: Boolean get() = nodeId != null && scrollRequest == pendingAnchorRequest
+
+    /** A pending send can project its next user node before the message-change effect requests the scroll. */
+    internal fun windowTargetIndex(nodes: List<MessageNode>): Int {
+        if (waitingForNewUserMessage) {
+            val next = nodes.indexOfLast { it.isAnchorable() }
+            if (next >= 0 && nodes[next].id != lastUserNodeIdBeforeSend) return next
+        }
+        return if (applyingAnchor) nodes.indexOfLast { it.id == nodeId } else -1
+    }
 
     fun anchorNextUserMessage(nodes: List<MessageNode>) {
         waitingForNewUserMessage = true
@@ -136,7 +148,7 @@ internal fun ChatScrollAnchorState.ImeAutoScroller(
     LaunchedEffect(this, listState, composerInsets, density) {
         val insetDelta = ChatComposerInsetDelta()
         snapshotFlow { composerInsets.getBottom(density) }.collect { bottomInset ->
-            val delta = insetDelta.update(bottomInset, compensate = !pinned && !selfScrolling && !awaitingUserMessage)
+            val delta = insetDelta.update(bottomInset, compensate = !pinned && !selfScrolling && !awaitingUserMessage && !applyingAnchor)
             if (delta != 0) listState.scrollBy(delta.toFloat())
         }
     }
@@ -152,7 +164,7 @@ internal fun ChatScrollAnchorState.rememberLastNodeMinHeight(
     val minHeight = remember(this, listState) { mutableIntStateOf(0) }
     val currentNodes by rememberUpdatedState(nodes)
     val anchorIndex by remember(this) {
-        derivedStateOf { nodeId?.let { id -> windowIndex(currentNodes.indexOfFirst { it.id == id }) } ?: -1 }
+        derivedStateOf { nodeId?.let { id -> windowIndex(currentNodes.indexOfLast { it.id == id }) } ?: -1 }
     }
     val lastNodeIndex by remember { derivedStateOf { windowIndex(currentNodes.lastIndex) } }
 
@@ -173,9 +185,9 @@ internal fun ChatScrollAnchorState.rememberLastNodeMinHeight(
     }
 
     val request = scrollRequest
-    LaunchedEffect(request, listState) {
+    LaunchedEffect(request, anchorIndex, listState) {
         // onUserScroll/release invalidate the running request without initiating a new animation.
-        if (request == 0 || nodeId == null || !hasScrollTarget) return@LaunchedEffect
+        if (request == 0 || nodeId == null || pinned || !hasScrollTarget) return@LaunchedEffect
         if (request != pendingAnchorRequest) return@LaunchedEffect
         withFrameNanos {}
         withFrameNanos {}
@@ -196,11 +208,12 @@ internal fun ChatScrollAnchorState.rememberLastNodeMinHeight(
                 minHeight.intValue = 0
                 return@collect
             }
-            val height = info.lastNodeMinHeight(index, lastIndex, bottomKey) ?: return@collect
+            val id = nodeId ?: return@collect
+            val height = info.lastNodeMinHeight(id, index, lastIndex, bottomKey) ?: return@collect
             minHeight.intValue = height
             // Removing the loading line, collapsing reasoning and window/header resizes must not push the anchor down.
             if (pinned && !listState.isScrollInProgress) {
-                val anchor = info.visibleItemsInfo.firstOrNull { it.index == index }
+                val anchor = info.visibleItemsInfo.firstOrNull { it.index == index && it.key == id }
                 val bottomVisible = info.visibleItemsInfo.any { it.key == bottomKey }
                 if (anchor != null && bottomVisible && anchor.offset != 0) listState.requestScrollToItem(index)
             }
@@ -215,13 +228,13 @@ internal fun Modifier.chatAnchorMinHeight(minHeight: IntState): Modifier = layou
     layout(placeable.width, height) { placeable.place(0, 0) }
 }
 
-private fun LazyListLayoutInfo.lastNodeMinHeight(anchorIndex: Int, lastNodeIndex: Int, bottomKey: Any): Int? {
+private fun LazyListLayoutInfo.lastNodeMinHeight(anchorId: Uuid, anchorIndex: Int, lastNodeIndex: Int, bottomKey: Any): Int? {
     val items = visibleItemsInfo
     if (items.isEmpty()) return null
     val visibleHeight = (viewportSize.height - beforeContentPadding - afterContentPadding).coerceAtLeast(0)
     if (anchorIndex > items.last().index) return visibleHeight
     // If an endpoint is offscreen the content is already longer than a viewport; keep the previous minimum.
-    val anchor = items.firstOrNull { it.index == anchorIndex } ?: return null
+    val anchor = items.firstOrNull { it.index == anchorIndex && it.key == anchorId } ?: return null
     val last = items.firstOrNull { it.index == lastNodeIndex } ?: return null
     val bottom = items.lastOrNull { it.key == bottomKey }
     val otherHeight = if (bottom != null) {
