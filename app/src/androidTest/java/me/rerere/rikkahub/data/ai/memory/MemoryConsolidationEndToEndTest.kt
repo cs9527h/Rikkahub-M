@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.MessageRole
@@ -55,6 +57,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.nio.file.Files
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 /** 合成事实：不来自任何真实用户对话，也不带任何真实用户信息 */
@@ -93,6 +96,7 @@ class MemoryConsolidationEndToEndTest {
             PreferenceDataStoreFactory.create(scope = diskScope) { File(folder, "e2e.preferences_pb") },
             diskScope,
         )
+        val filesScope = AppScope()
         val db = AppDatabaseFactory.create(context, File(folder, "e2e.db").absolutePath)
         try {
             withTimeout(10_000) { settings.awaitLoaded() }
@@ -104,7 +108,7 @@ class MemoryConsolidationEndToEndTest {
             providers.registerProvider("openai", fixture)
 
             val memory = MemoryRepository(db.memoryDao())
-            val conversations = conversationRepository(context, db)
+            val conversations = conversationRepository(context, db, filesScope)
             val consolidator = MemoryConsolidator(
                 providerManager = providers,
                 usageRecorder = UsageRecorder(db.usageRecordDao(), diskScope),
@@ -235,8 +239,9 @@ class MemoryConsolidationEndToEndTest {
             assertEquals(1, memory.getFiles(autoScope).size)
             assertEquals(1, memory.getFiles(manualScope).size)
         } finally {
-            db.close()
             diskScope.coroutineContext[Job]?.cancelAndJoin()
+            filesScope.coroutineContext[Job]?.cancelAndJoin()
+            db.close()
             folder.deleteRecursively()
         }
         Unit
@@ -299,24 +304,29 @@ class MemoryConsolidationEndToEndTest {
     }
 
     /** 真实 ConversationRepository：整理器要从库里把会话和消息读回来 */
-    private fun conversationRepository(context: Context, db: AppDatabase) = ConversationRepository(
+    private fun conversationRepository(context: Context, db: AppDatabase, filesScope: AppScope) = ConversationRepository(
         conversationDAO = db.conversationDao(),
         messageNodeDAO = db.messageNodeDao(),
         favoriteDAO = db.favoriteDao(),
         database = db,
-        filesManager = FilesManager(context, FilesRepository(db.managedFileDao()), AppScope()),
+        filesManager = FilesManager(context, FilesRepository(db.managedFileDao()), filesScope),
         messageFtsManager = MessageFtsManager(db),
     )
 
     private suspend fun insertConversation(db: AppDatabase, conversationId: Uuid, assistantId: Uuid) {
+        // The stored update time must follow both messages, even if SQL/serialization takes
+        // several milliseconds. Rediscovery compares updateAt to the first user's checkpoint.
         val now = System.currentTimeMillis()
+        val zone = TimeZone.currentSystemDefault()
+        val userTime = Instant.fromEpochMilliseconds(now - 2_000).toLocalDateTime(zone)
+        val replyTime = Instant.fromEpochMilliseconds(now - 1_000).toLocalDateTime(zone)
         db.conversationDao().insert(
             ConversationEntity(
                 id = conversationId.toString(),
                 assistantId = assistantId.toString(),
                 title = "fixture",
                 nodes = "[]",
-                createAt = now,
+                createAt = now - 2_000,
                 updateAt = now,
                 chatSuggestions = "[]",
                 isPinned = false,
@@ -331,14 +341,14 @@ class MemoryConsolidationEndToEndTest {
                     id = Uuid.random().toString(),
                     conversationId = conversationId.toString(),
                     nodeIndex = 0,
-                    messages = JsonInstant.encodeToString(listOf(UIMessage.user(FACT))),
+                    messages = JsonInstant.encodeToString(listOf(UIMessage.user(FACT).copy(createdAt = userTime))),
                     selectIndex = 0,
                 ),
                 MessageNodeEntity(
                     id = Uuid.random().toString(),
                     conversationId = conversationId.toString(),
                     nodeIndex = 1,
-                    messages = JsonInstant.encodeToString(listOf(UIMessage.assistant("好，我记住了"))),
+                    messages = JsonInstant.encodeToString(listOf(UIMessage.assistant("好，我记住了").copy(createdAt = replyTime))),
                     selectIndex = 0,
                 ),
             )

@@ -532,17 +532,6 @@ object FileFolders {
     const val MEDIA_CREATION = "media_creation"
 }
 
-suspend fun FilesManager.saveUploadFromUri(
-    uri: Uri,
-    displayName: String? = null,
-    mimeType: String? = null,
-): ManagedFileEntity = saveManagedFromUri(
-    folder = FileFolders.UPLOAD,
-    uri = uri,
-    displayName = displayName,
-    mimeType = mimeType,
-)
-
 suspend fun FilesManager.saveUploadFromBytes(
     bytes: ByteArray,
     displayName: String,
@@ -550,17 +539,6 @@ suspend fun FilesManager.saveUploadFromBytes(
 ): ManagedFileEntity = saveManagedFromBytes(
     folder = FileFolders.UPLOAD,
     bytes = bytes,
-    displayName = displayName,
-    mimeType = mimeType,
-)
-
-suspend fun FilesManager.saveUploadText(
-    text: String,
-    displayName: String = "pasted_text.txt",
-    mimeType: String = "text/plain",
-): ManagedFileEntity = saveManagedText(
-    folder = FileFolders.UPLOAD,
-    text = text,
     displayName = displayName,
     mimeType = mimeType,
 )
