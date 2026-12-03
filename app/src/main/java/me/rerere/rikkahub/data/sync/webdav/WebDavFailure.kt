@@ -67,18 +67,22 @@ internal fun webDavFailureOfStatus(status: Int): WebDavFailure = when {
 internal fun webDavFailureOf(error: Throwable): WebDavFailure {
     var cursor: Throwable? = error
     var depth = 0
+    // 泛化的 IOException 只作为兜底：`IOException("wrapper", SocketTimeoutException)` 要判成超时，
+    // `IOException("wrapped", WebDavException(401))` 要判成鉴权失败，所以先把整条 cause 链看完，
+    // 找到更具体的类型就以它为准。
+    var fallback: WebDavFailure? = null
     while (cursor != null && depth < MAX_CAUSE_DEPTH) {
         when (cursor) {
             is WebDavException -> return webDavFailureOfStatus(cursor.statusCode)
             is SocketTimeoutException -> return WebDavFailure.TIMEOUT
             is UnknownHostException, is ConnectException, is SSLException -> return WebDavFailure.NETWORK
-            is IOException -> return WebDavFailure.NETWORK
+            is IOException -> if (fallback == null) fallback = WebDavFailure.NETWORK
             else -> Unit
         }
         cursor = cursor.cause
         depth += 1
     }
-    return WebDavFailure.UNKNOWN
+    return fallback ?: WebDavFailure.UNKNOWN
 }
 
 private const val MAX_CAUSE_DEPTH = 8
