@@ -49,7 +49,11 @@ import xml.etree.ElementTree as ET
 root, test_class = Path(sys.argv[1]), sys.argv[2]
 expected_names = (
     "copyFromCollapsedBlockIncludesHiddenLinesAndPreservesSource",
+    "copyReportsThroughToaster",
+    "collapsedBlockReportsHowManyLinesAreHidden",
     "longBlockCanBeCollapsedManuallyWithAutoCollapseDisabledAndRestoresChoice",
+    "unknownLanguageKeepsItsOwnLabelAndPlainTextFallsBackToLocalizedName",
+    "missingLanguageUsesLocalizedPlainTextLabel",
     "unwrappedLongLineScrollsHorizontally",
 )
 expected = Counter((test_class, name) for name in expected_names)
@@ -66,7 +70,10 @@ if seen != expected or nonpassing:
         f"Unexpected code block test evidence: missing={dict(expected - seen)}, "
         f"unexpected or duplicate={dict(seen - expected)}, nonpassing={nonpassing!r}"
     )
-lines = ["### Code block interactions: 3/3 passed", *(f"- `{name}`" for name in expected_names)]
+lines = [
+    f"### Code block interactions: {len(expected_names)}/{len(expected_names)} passed",
+    *(f"- `{name}`" for name in expected_names),
+]
 message = "\n".join(lines) + "\n"
 print(message)
 if summary := os.environ.get("GITHUB_STEP_SUMMARY"):

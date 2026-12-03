@@ -24,6 +24,7 @@ import me.rerere.rikkahub.data.datastore.migration.SettingsJsonMigrator
 import me.rerere.rikkahub.data.db.AppDatabase
 import me.rerere.rikkahub.data.db.AppDatabaseFactory
 import me.rerere.rikkahub.data.db.SQLiteConfiguration
+import me.rerere.rikkahub.data.files.BackupFileLease
 import me.rerere.rikkahub.data.files.FileFolders
 import me.rerere.rikkahub.data.files.MediaCreationFiles
 import me.rerere.rikkahub.data.model.Avatar
@@ -85,6 +86,8 @@ class BackupManager(
             val workspace = tempWorkspace()
             val archive = File.createTempFile("backup_${kind.wireName}_${timestamp}_", ".zip", workspace)
             val staging = Files.createTempDirectory(workspace.toPath(), "backup-").toFile()
+            // The archive reads managed folders; a concurrent cleanup would silently drop files from it.
+            val lease = BackupFileLease.acquire()
             try {
                 val settings = settingsStore.awaitLoaded()
                 val backupSettings = kind != BackupKind.CHATS
@@ -194,6 +197,7 @@ class BackupManager(
                 throw e
             } finally {
                 staging.deleteRecursively()
+                lease.close()
             }
         }
     }

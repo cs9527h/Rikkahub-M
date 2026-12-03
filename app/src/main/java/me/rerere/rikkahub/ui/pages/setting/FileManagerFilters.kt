@@ -1,12 +1,13 @@
 package me.rerere.rikkahub.ui.pages.setting
 
 import me.rerere.rikkahub.data.db.entity.ManagedFileEntity
+import me.rerere.rikkahub.data.files.AttachmentReferenceSnapshot
 import me.rerere.rikkahub.data.files.CatalogAssistantFilter
 import me.rerere.rikkahub.data.files.CatalogFile
 import me.rerere.rikkahub.data.files.FileFolders
 import me.rerere.rikkahub.data.files.ManagedFileType
 import me.rerere.rikkahub.data.files.filterCatalog
-import java.util.concurrent.TimeUnit
+import me.rerere.rikkahub.data.files.planAttachmentCleanup
 
 internal enum class FileManagerSort { NEWEST, OLDEST, LARGEST, NAME }
 
@@ -44,7 +45,9 @@ internal data class FileCatalogFilters(
                 ownerKey == "unassigned" -> CatalogAssistantFilter.Unassigned
                 ownerKey == "shared" -> CatalogAssistantFilter.Shared
                 ownerKey == "unknown" -> CatalogAssistantFilter.Unknown
-                ownerKey.startsWith("assistant:") -> CatalogAssistantFilter.Assistant(ownerKey.removePrefix("assistant:"))
+                ownerKey.startsWith(
+                    "assistant:"
+                ) -> CatalogAssistantFilter.Assistant(ownerKey.removePrefix("assistant:"))
                 else -> CatalogAssistantFilter.All
             }
             filterManagedFiles(files, type, owner, query, sort)
@@ -89,18 +92,20 @@ internal fun filterManagedFiles(
     }
 }
 
-/** Work only on the immutable selection shown when the cleanup sheet opened. */
+/**
+ * Work only on the immutable selection shown when the cleanup sheet opened. Delegates to the single
+ * planner so the preview and this list can never disagree about what counts as unreferenced.
+ */
 internal fun cleanupManagedFiles(
     snapshot: List<CatalogFile>,
     olderThanDays: Int?,
     nowMillis: Long,
-): List<CatalogFile> {
-    require(olderThanDays == null || olderThanDays > 0)
-    val cutoff = olderThanDays?.let { nowMillis - TimeUnit.DAYS.toMillis(it.toLong()) }
-    return snapshot.filter {
-        it.entity.folder == FileFolders.UPLOAD && it.isUnassigned && (cutoff == null || it.entity.createdAt < cutoff)
-    }
-}
+): List<CatalogFile> = planAttachmentCleanup(
+    files = snapshot,
+    snapshot = AttachmentReferenceSnapshot(),
+    olderThanDays = olderThanDays,
+    nowMillis = nowMillis,
+).candidates.map { it.file }
 
 /** Bulk cleanup never falls back to the explicit, destructive single-file action. */
 internal suspend fun cleanConfirmedAttachment(

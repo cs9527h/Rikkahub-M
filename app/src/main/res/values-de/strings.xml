@@ -233,7 +233,10 @@
   <string name="citations_count">%1$d Quellenangaben</string>
   <string name="code_block_collapse">Einklappen</string>
   <string name="code_block_copy">Code kopieren</string>
+  <string name="code_block_copied">Code kopiert</string>
   <string name="code_block_expand">Ausklappen</string>
+  <string name="code_block_hidden_lines">Noch %1$d Zeilen</string>
+  <string name="code_block_plain_text">Reiner Text</string>
   <string name="code_block_preview">Vorschau</string>
   <string name="collapse_translation">Übersetzung einklappen</string>
   <string name="confirm">Bestätigen</string>
