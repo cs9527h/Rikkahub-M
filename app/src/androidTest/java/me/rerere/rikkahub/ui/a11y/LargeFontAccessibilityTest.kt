@@ -14,12 +14,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -30,8 +32,10 @@ import me.rerere.ai.provider.ProviderSetting
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.ai.ModelListState
 import me.rerere.rikkahub.ui.components.ai.ModelSelectorButton
+import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceButtons
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceLabel
+import me.rerere.rikkahub.ui.pages.setting.components.textFieldItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -181,6 +185,52 @@ class LargeFontAccessibilityTest {
             (bounds.right - bounds.left) >= AccessibilityPolicy.MIN_TOUCH_TARGET_DP.dp &&
                 (bounds.bottom - bounds.top) >= AccessibilityPolicy.MIN_TOUCH_TARGET_DP.dp,
         )
+    }
+
+    @Test
+    fun eachCredentialHasAnIndependentLabeledVisibilityActionAtTwoHundredPercent() {
+        val apiKey = context.getString(R.string.setting_provider_page_api_key)
+        val privateKey = context.getString(R.string.setting_provider_page_private_key)
+        val showApiKey = context.getString(R.string.setting_provider_page_show_credential, apiKey)
+        val hideApiKey = context.getString(R.string.setting_provider_page_hide_credential, apiKey)
+        val showPrivateKey = context.getString(R.string.setting_provider_page_show_credential, privateKey)
+        val hidePrivateKey = context.getString(R.string.setting_provider_page_hide_credential, privateKey)
+        var credentialEdits = 0
+
+        compose.setContent {
+            val normal = LocalDensity.current
+            MaterialExpressiveTheme {
+                CompositionLocalProvider(LocalDensity provides Density(normal.density, fontScale = 2f)) {
+                    CardGroup {
+                        textFieldItem(
+                            label = R.string.setting_provider_page_api_key,
+                            value = "synthetic-api-value",
+                            secret = true,
+                            maxLines = 3,
+                            onValueChange = { credentialEdits++ },
+                        )
+                        textFieldItem(
+                            label = R.string.setting_provider_page_private_key,
+                            value = "synthetic-private-value",
+                            secret = true,
+                            minLines = 3,
+                            maxLines = 6,
+                            onValueChange = { credentialEdits++ },
+                        )
+                    }
+                }
+            }
+        }
+
+        compose.onNodeWithContentDescription(showApiKey).assertIsDisplayed().assertHasClickAction().performClick()
+        compose.onNodeWithContentDescription(hideApiKey).assertIsDisplayed().assertHasClickAction()
+        compose.onNodeWithContentDescription(showApiKey).assertDoesNotExist()
+        compose.onNodeWithContentDescription(showPrivateKey).assertIsDisplayed().assertHasClickAction().performClick()
+        compose.onNodeWithContentDescription(hidePrivateKey).assertIsDisplayed().assertHasClickAction()
+        compose.onNodeWithContentDescription(hideApiKey).performClick()
+        compose.onNodeWithContentDescription(showApiKey).assertIsDisplayed()
+        compose.onNodeWithContentDescription(hidePrivateKey).assertIsDisplayed()
+        compose.runOnIdle { assertEquals(0, credentialEdits) }
     }
 
     private fun showChoiceGroup(fontScale: Float) {
