@@ -43,7 +43,10 @@ abstract class ConnectedTestEvidenceReport : DefaultTask() {
                         val detail = details.item(detail) as Element
                         // opt-in 用例用 Assume 退出时，AndroidJUnitRunner 会把它写成 failure；
                         // 那是“本次没开跑”，不是回归，不能把门禁判红。
-                        if (detail.getAttribute("type").contains("AssumptionViolatedException")) {
+                        // AGP 有时不写 type 属性，只把 exception 名放在正文第一行。
+                        if (detail.getAttribute("type").contains("AssumptionViolatedException") ||
+                            detail.textContent.trimStart().startsWith("org.junit.AssumptionViolatedException")
+                        ) {
                             assumptions += 1
                             logger.lifecycle(
                                 "CONNECTED_TEST_SKIPPED {}#{} (assumption)",
