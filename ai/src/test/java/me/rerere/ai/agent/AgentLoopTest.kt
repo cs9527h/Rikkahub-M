@@ -317,8 +317,11 @@ class AgentLoopTest {
         val finished = runToEnd(request(tools = tools)).finished()
 
         val output = finished.message.tool("call-1").outputText()
+        // 只把分类后的短文案交给模型：类型保留，异常正文/堆栈不进入上下文。
         assertTrue(output.contains("IllegalStateException"))
-        assertTrue(output.contains("disk full"))
+        assertTrue(output.contains("invalid arguments"))
+        assertFalse(output.contains("disk full"))
+        assertFalse(output.contains("stackTrace"))
         assertEquals(AgentFinishReason.Completed, finished.reason)
     }
 
@@ -341,8 +344,14 @@ class AgentLoopTest {
 
         val message = runToEnd(request(tools = tools)).finished().message
 
-        assertTrue(message.tool("call-1").outputText().contains("Invalid tool arguments JSON for search"))
-        assertTrue(message.tool("call-2").outputText().contains("Tool missing not found"))
+        // 只给分类后的说明，不回显原始参数（可能含用户数据），也不复制异常正文。
+        val badArgs = message.tool("call-1").outputText()
+        assertTrue(badArgs.contains("search"))
+        assertTrue(badArgs.contains("arguments are not valid JSON"))
+        assertFalse(badArgs.contains("{bad"))
+        val unknown = message.tool("call-2").outputText()
+        assertTrue(unknown.contains("missing"))
+        assertTrue(unknown.contains("not found in this turn"))
         assertFalse(executed)
     }
 
