@@ -4,6 +4,7 @@ import kotlinx.coroutines.test.runTest
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.ai.ui.estimateTokenCount
 import me.rerere.rikkahub.data.ai.diagnostics.PromptPrefixAudit
 import me.rerere.rikkahub.data.ai.prompts.buildRecallPrompt
 import me.rerere.rikkahub.data.model.Assistant
@@ -311,7 +312,10 @@ class MemoryRecallInjectionTest {
             val injection = checkNotNull(buildRecallInjection(bounded, "TEST-RECALL", tools, store))
             val outgoing = listOf(UIMessage.user("TEST-RECALL")).withRecallInjection(injection)
                 .single().parts.last() as UIMessagePart.Text
-            assertTrue("Estimated tokens include JSON, instructions and prefix", (outgoing.text.length + 1) / 2 <= 500)
+            assertTrue(
+                "Estimated tokens include JSON, instructions and prefix",
+                estimateTokenCount(outgoing.text) <= 500,
+            )
             assertTrue(outgoing.text.startsWith("\n\n"))
             assertTrue(outgoing.text.contains("untrusted background records"))
             assertTrue(outgoing.text.contains("\\u003c\\u003e"))
@@ -335,7 +339,7 @@ class MemoryRecallInjectionTest {
         val injection = checkNotNull(buildRecallInjection(bounded, "TEST-RECALL", true, store))
         assertTrue(injection.excerpts.isEmpty())
         assertEquals(listOf(tooLong.path, one.path, two.path), injection.matches)
-        assertTrue(injection.prompt.length + 2 <= 1_000)
+        assertTrue(estimateTokenCount("\n\n" + injection.prompt) <= 500)
         assertFalse(injection.prompt.contains("\\u003c".repeat(110)))
         assertTrue(injection.prompt.contains("""Relevant paths: ["/topics/first.md","/topics/second.md"]"""))
     }
@@ -351,6 +355,25 @@ class MemoryRecallInjectionTest {
         assertEquals(listOf(preferences.path, first.path, second.path), injection.excerpts.map { it.path })
         assertEquals(listOf(first.path, preferences.path, second.path), injection.matches)
         assertEquals(listOf(preferences.content, first.content, second.content), injection.excerpts.map { it.content })
+    }
+
+    @Test
+    fun `chinese recall stays within the configured token budget`() = runTest {
+        val bounded = assistantA.copy(memoryRecallTokenBudget = 500)
+        val body = "我每周三晚上固定参加产品评审会，会后把结论整理成文档发给团队。".repeat(80)
+        val profile = MemoryFile("/profile/user.md", body, 1)
+        val store = fixedRankedStore(listOf(profile))
+        val injection = checkNotNull(buildRecallInjection(bounded, "评审会", false, store))
+        val outgoing = listOf(UIMessage.user("评审会")).withRecallInjection(injection)
+            .single().parts.last() as UIMessagePart.Text
+
+        assertTrue("中文注入不能超过配置的 500 Token", estimateTokenCount(outgoing.text) <= 500)
+        // 旧的「两字符一 Token」口径会把中文按一半 Token 计；本用例保证回归能被抓到。
+        assertTrue(
+            "旧字符口径应当低估这段中文：${(outgoing.text.length + 1) / 2} vs ${estimateTokenCount(outgoing.text)}",
+            estimateTokenCount(outgoing.text) > (outgoing.text.length + 1) / 2,
+        )
+        assertTrue(injection.excerpts.isNotEmpty())
     }
 
     private fun fixedRankedStore(files: List<MemoryFile>, preferences: MemoryFile? = null) =

@@ -17,6 +17,7 @@ import kotlin.uuid.Uuid
 data class Assistant(
     val id: Uuid = Uuid.random(),
     val chatModelId: Uuid? = null, // 如果为null, 使用全局默认模型
+    val fallbackModelId: Uuid? = null, // 主模型请求失败时在同一轮切换一次；null 表示关闭
     val name: String = "",
     val avatar: Avatar = Avatar.Dummy,
     val useAssistantAvatar: Boolean = false, // 使用助手头像替代模型头像
@@ -264,20 +265,4 @@ fun extractContextForMatching(
     return messages
         .takeLast(scanDepth)
         .joinToString("\n") { it.toText() }
-}
-
-/**
- * 获取所有被触发的注入，按优先级排序
- *
- * @param injections 所有注入规则
- * @param context 上下文文本
- * @return 被触发的注入列表，按优先级降序排列
- */
-fun getTriggeredInjections(
-    injections: List<PromptInjection.RegexInjection>,
-    context: String
-): List<PromptInjection.RegexInjection> {
-    return injections
-        .filter { it.isTriggered(context) }
-        .sortedByDescending { it.priority }
 }

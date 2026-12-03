@@ -47,6 +47,9 @@
   <string name="assistant_page_chat_background_desc">アシスタントチャットページの背景画像を設定</string>
   <string name="assistant_page_chat_model">チャットモデル</string>
   <string name="assistant_page_chat_model_desc">アシスタントのデフォルトチャットモデルを設定します。設定しない場合は、グローバルデフォルトチャットモデルが使用されます</string>
+  <string name="assistant_page_fallback_model">予備モデル</string>
+  <string name="assistant_page_fallback_model_desc">メインモデルでネットワーク、レート制限、サーバーエラーが発生した場合に、このモデルへ一度だけ切り替えます。認証エラーや不正なリクエストでは切り替えません。</string>
+  <string name="assistant_page_fallback_model_none">未設定（無効）</string>
   <string name="assistant_page_clone">複製</string>
   <string name="assistant_page_confirm">確認</string>
   <string name="assistant_page_current_assistant">現在のアシスタント</string>
@@ -1170,6 +1173,7 @@
   <string name="workspace_terminal_close_confirm_message">このタブを閉じると、実行中のプロセスは終了します。</string>
   <string name="workspace_terminal_close">閉じる</string>
   <string name="chat_generation_network_retrying">%1$s。再試行中（%2$d/%3$d）…</string>
+  <string name="chat_generation_failover_status">予備モデルに切り替えました：%1$s</string>
   <string name="chat_generation_network_unknown_host">サーバーアドレスを解決できません</string>
   <string name="chat_generation_network_timeout">接続がタイムアウトしました</string>
   <string name="chat_generation_network_unreachable">サーバーに接続できません</string>

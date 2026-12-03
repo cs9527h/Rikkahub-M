@@ -52,6 +52,8 @@ import me.rerere.ai.util.KeyRoulette
 import me.rerere.ai.util.configureReferHeaders
 import me.rerere.ai.util.configureSessionHeaders
 import me.rerere.ai.util.encodeBase64
+import me.rerere.ai.util.encodeDocument
+import me.rerere.ai.util.asTextOrNotice
 import me.rerere.ai.util.json
 import me.rerere.ai.util.logRequestBody
 import me.rerere.ai.util.mergeCustomBody
@@ -678,6 +680,9 @@ class ChatCompletionsAPI(
                             is UIMessagePart.Audio -> add(unsupportedMediaPlaceholder("Audio"))
                             is UIMessagePart.Video -> add(unsupportedMediaPlaceholder("Video"))
 
+                            // 文档同样没有内容块，但文本类附件可以内联正文；PDF/Office 留明确占位。
+                            is UIMessagePart.Document -> add(documentTextBlock(part))
+
                             else -> {}
                         }
                     }
@@ -689,6 +694,15 @@ class ChatCompletionsAPI(
     private fun unsupportedMediaPlaceholder(kind: String) = buildJsonObject {
         put("type", "text")
         put("text", "[$kind omitted: the current provider does not accept $kind input]")
+    }
+
+    private fun documentTextBlock(part: UIMessagePart.Document) = buildJsonObject {
+        put("type", "text")
+        put(
+            "text",
+            part.encodeDocument().getOrNull()?.asTextOrNotice()
+                ?: "[Document omitted: ${part.fileName} (${part.mime}): could not be read]"
+        )
     }
 
     private fun UIMessagePart.Tool.toToolResultContent(supportInputModalities: List<Modality>): JsonElement {
@@ -851,7 +865,8 @@ class ChatCompletionsAPI(
         // 否则「文本 + 音频」会被判成纯文本，附件又被整条丢掉。
         val gonnaSend = filter {
             it is UIMessagePart.Text || it is UIMessagePart.Image ||
-                it is UIMessagePart.Audio || it is UIMessagePart.Video
+                it is UIMessagePart.Audio || it is UIMessagePart.Video ||
+                it is UIMessagePart.Document
         }.size
         val texts = filter { it is UIMessagePart.Text }.size
         return gonnaSend == texts && texts == 1

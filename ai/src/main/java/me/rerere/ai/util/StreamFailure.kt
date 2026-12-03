@@ -24,6 +24,13 @@ internal fun streamFailure(
         // RealEventSource owns the Response; peek keeps that ownership and bounds diagnostics parsing.
         val body = response?.peekBody(16 * 1024)?.string()
         if (!body.isNullOrBlank()) {
+            // 额度 0/0 的 429 不是"稍后重试就好"，而是账号没开通这条通道：必须先于通用解析判掉。
+            // 这个判断本来就接在非流式路径与 Responses 的流式路径上，但 Chat Completions / Claude /
+            // Google 的流式请求走的是这里，漏判的结果是白等三次退避（RM-027 的规则）。
+            // 返回的异常仍然不带状态码：带 429 会被"429 就该重试"的通用规则重新判成可重试。
+            rateLimitEntitlementException(response?.code ?: 0, body)?.let { entitlement ->
+                return entitlement.apply { addSuppressed(failure) }
+            }
             val detail = decode(body)
             if (error == null) failure = detail else failure.addSuppressed(detail)
         }

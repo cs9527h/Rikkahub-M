@@ -2,9 +2,4 @@
 # 格式：模块/源集:种类:名字  # 保留理由
 # 只有新出现的候选才会让门禁失败；删除时请同步删掉对应行。
 
-app/main:class:ForbiddenException  # Web API 预留的 403 异常类型，当前路由直接返回状态码；保留给后续鉴权改造
-app/main:fun:getTriggeredInjections  # 注入排序的旧工具函数，注入已在 Assistant 内部实现；等模式/Lorebook 重构时删除
-app/main:fun:memoryRelevance  # 记忆检索的历史封装，MemoryMatch.score 已经直接算分；等 RM-032/033 在途改动落定后删除
-app/main:fun:saveUploadFromUri  # 上传包装器，调用方已改为 saveManagedFromUri；等导入模块稳定后连同 saveUploadText 一起删除
-app/main:fun:saveUploadText  # 上传包装器，调用方已改为 saveManagedText；同上
 app/main:object:GoogleSansFlex  # Google Sans Flex 字体族资产，Type.kt 里保留注释引用用于后续切换字体；删除会丢掉字重/宽度定义
