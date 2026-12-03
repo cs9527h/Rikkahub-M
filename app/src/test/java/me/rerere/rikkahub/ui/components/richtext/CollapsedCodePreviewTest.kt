@@ -24,7 +24,10 @@ class CollapsedCodePreviewTest {
     fun `counts mixed newline formats and an empty trailing line`() {
         val firstTenLines = "1\r\n2\r3\n4\r\n5\r6\n7\n8\r\n9\r10"
         assertNull(collapsedCodePreviewEnd(firstTenLines))
-        assertEquals(firstTenLines.length, collapsedCodePreviewEnd(firstTenLines + "\n"))
-        assertEquals(firstTenLines.length, collapsedCodePreviewEnd(firstTenLines + "\r\n"))
+        // 末尾只剩换行、没有内容可展开时不折叠，避免出现点了没反应的「展开」
+        assertNull(collapsedCodePreviewEnd(firstTenLines + "\n"))
+        assertNull(collapsedCodePreviewEnd(firstTenLines + "\r\n"))
+        // 真正的第 11 行才折叠
+        assertEquals(firstTenLines.length, collapsedCodePreviewEnd(firstTenLines + "\r\n11"))
     }
 }

@@ -45,4 +45,12 @@
     <string name="file_manager_clean_warning">Ausgewählte Dateien werden nur gelöscht, wenn sie unverändert sind und nicht verwendet werden. Nicht überprüfbare Dateien bleiben erhalten.</string>
     <string name="file_manager_clean_retained">%1$d Dateien blieben erhalten, weil sie geändert wurden, in Verwendung waren oder nicht überprüft werden konnten.</string>
     <string name="file_manager_deleting">Dateien werden bereinigt…</string>
+    <string name="file_manager_clean_modified">Geändert: %1$s</string>
+    <string name="file_manager_clean_evidence">Keine Verweise gefunden: Nachrichten, Avatare, Sicherungen, Entwürfe und laufende Chats wurden geprüft.</string>
+    <string name="file_manager_clean_candidates_title">Wird bereinigt</string>
+    <string name="file_manager_clean_none">Nichts zu bereinigen: Jede Datei im Bereich wird noch verwendet oder konnte nicht geprüft werden.</string>
+    <string name="file_manager_clean_page">Seite %1$d / %2$d</string>
+    <string name="file_manager_clean_previous">Vorherige Seite</string>
+    <string name="file_manager_clean_next">Nächste Seite</string>
+    <string name="file_manager_clean_backup_active">Eine Sicherung oder Wiederherstellung läuft. Dateien werden erst danach bereinigt.</string>
 </resources>

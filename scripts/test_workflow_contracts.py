@@ -137,6 +137,22 @@ class WorkflowContractsTest(unittest.TestCase):
 
 
 
+    def test_emulator_script_lines_are_self_contained(self):
+        """emulator script 按行拆分执行，多行 if/for 会被截断成语法错误。"""
+        # reactivecircus/android-emulator-runner 把 script 逐行交给 sh -c：把多行 if 写进
+        # script 时只会执行到 `if [ ... ]; then`，报 "end of file unexpected (expecting \"fi\")"。
+        for workflow in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+            source = workflow.read_text(encoding="utf-8")
+            for match in re.finditer(r"(?ms)^\s+script: \|\n(.*?)(?=^\s{0,8}- |\Z)", source):
+                for line in match[1].splitlines():
+                    stripped = line.strip()
+                    if not stripped or stripped.startswith("#"):
+                        continue
+                    self.assertFalse(
+                        stripped.endswith("then") or stripped in {"fi", "done", "else", "do"},
+                        f"{workflow.name}: emulator script 里有跨行结构：{stripped!r}",
+                    )
+
     def test_release_body_comes_from_user_facing_notes(self):
         """Release 正文必须由 updates.json 生成，禁止再把技术发布说明整段当正文。"""
         self.assertNotIn('--notes-file "docs/releases/${VERSION}.md"', RELEASE)

@@ -45,4 +45,12 @@
     <string name="file_manager_clean_warning">Selected files are removed only if they are still unchanged and unreferenced. Files that are in use or cannot be checked are kept.</string>
     <string name="file_manager_clean_retained">%1$d files kept because they changed, became referenced, or could not be checked.</string>
     <string name="file_manager_deleting">Cleaning files…</string>
+    <string name="file_manager_clean_modified">Modified %1$s</string>
+    <string name="file_manager_clean_evidence">No references found: messages, avatars, backups, drafts and running chats were all checked.</string>
+    <string name="file_manager_clean_candidates_title">Will be cleaned</string>
+    <string name="file_manager_clean_none">Nothing to clean: every file in range is still referenced or could not be checked.</string>
+    <string name="file_manager_clean_page">%1$d / %2$d</string>
+    <string name="file_manager_clean_previous">Previous page</string>
+    <string name="file_manager_clean_next">Next page</string>
+    <string name="file_manager_clean_backup_active">A backup or restore is running. No file is cleaned until it finishes.</string>
 </resources>
