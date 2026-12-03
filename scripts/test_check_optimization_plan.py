@@ -28,11 +28,11 @@ class CheckOptimizationPlanTest(unittest.TestCase):
             text=True, timeout=10,
         )
 
-    def run_fixture(self, contents: str, format: str = "json") -> subprocess.CompletedProcess[str]:
+    def run_fixture(self, contents: str, format: str = "json", *args: str) -> subprocess.CompletedProcess[str]:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "fixture.md"
             path.write_text(contents, encoding="utf-8")
-            result = self.run_script("--plan", str(path), "--format", format)
+            result = self.run_script("--plan", str(path), "--format", format, *args)
             self.assertEqual(path.read_text(encoding="utf-8"), contents)
             return result
 
@@ -93,6 +93,40 @@ class CheckOptimizationPlanTest(unittest.TestCase):
                 result = self.run_fixture(text)
                 self.assertEqual(result.returncode, 1)
                 self.assertIn("Expected exactly one formal checklist heading", result.stderr)
+
+
+    def test_strict_header_accepts_current_format_and_ignores_historical_summary(self):
+        fixture = (
+            "当前进度：正式勾选 **1 / 85（1.2%）**，最新核对。\n\n" + plan_text() +
+            "\n## 历史审计\n当前进度：正式勾选 **4 / 85（4.7%）**\n"
+        )
+        strict = self.run_fixture(fixture, "json", "--check-header")
+        self.assertEqual(strict.returncode, 0, strict.stderr)
+        self.assertEqual(strict.stdout, self.run_fixture(fixture).stdout)
+
+    def test_strict_header_reported_value_must_match_count_total_and_percentage(self):
+        for summary in ("42 / 85（49.4%）", "1 / 84（1.2%）", "1 / 85（1.1%）"):
+            with self.subTest(summary=summary):
+                fixture = f"当前进度：正式勾选 **{summary}**\n\n" + plan_text()
+                result = self.run_fixture(fixture, "markdown", "--check-header")
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("**1 / 85（1.2%）**", result.stderr)
+                self.assertIn("does not match the formal checkboxes", result.stderr)
+
+    def test_strict_header_rejects_missing_duplicate_and_malformed_summaries(self):
+        canonical = "当前进度：正式勾选 **1 / 85（1.2%）**\n"
+        for preamble, diagnosis in (
+            ("", "found 0"),
+            (canonical * 2, "found 2"),
+            (canonical.replace("：", ":"), "malformed progress summary"),
+            (canonical.replace("1.2%", "1.20%"), "malformed progress summary"),
+        ):
+            with self.subTest(preamble=preamble):
+                result = self.run_fixture(preamble + plan_text(), "summary", "--check-header")
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(diagnosis, result.stderr)
+                self.assertEqual(self.run_fixture(preamble + plan_text()).returncode, 0)
 
 
 if __name__ == "__main__":
