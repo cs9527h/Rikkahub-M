@@ -90,6 +90,9 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          # RM-072 门禁要读 HEAD^1..HEAD 的提交与文件清单
+          fetch-depth: 2
       - uses: actions/setup-java@v4
         if: needs.scope.outputs.docs_only != 'true'
         with:
@@ -121,6 +124,10 @@ jobs:
         # RM-074：仓库 Actions 默认权限是 write，缺 permissions 的 workflow 会拿到
         # 可写令牌。这个脚本对每个 workflow 断言最小权限、危险触发器与发布门禁。
         run: python3 scripts/ci/check_workflow_permissions.py
+      - name: Fix commits must carry regression tests
+        # RM-072：声明为 fix 的提交必须带测试，或用 `No-test: 原因` 说明只能真机复现。
+        if: needs.scope.outputs.docs_only != 'true'
+        run: python3 scripts/ci/require_fix_tests.py --base HEAD^1 --head HEAD
       - name: Docs-only contract checks
         # 只改文档/计划书的 PR 跳过 Gradle，但不能跳过计划书与工作流契约本身。
         if: needs.scope.outputs.docs_only == 'true'
