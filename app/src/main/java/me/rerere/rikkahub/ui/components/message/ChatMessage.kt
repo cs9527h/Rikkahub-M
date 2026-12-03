@@ -111,6 +111,7 @@ import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.webview.WebViewContentCache
 import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.uuid.Uuid
 
 @Composable
 fun ChatMessage(
@@ -266,6 +267,7 @@ fun ChatMessage(
             LocalWorkspaceId provides assistant?.workspaceId?.toString(),
         ) {
             MessagePartsBlock(
+                messageId = message.id,
                 assistant = assistant,
                 role = message.role,
                 parts = message.parts,
@@ -413,6 +415,7 @@ private const val COLLAPSED_VISIBLE_STEPS = 2
 @OptIn(FlowPreview::class)
 @Composable
 private fun MessagePartsBlock(
+    messageId: Uuid,
     assistant: Assistant?,
     role: MessageRole,
     model: Model?,
@@ -532,7 +535,7 @@ private fun MessagePartsBlock(
                         val streamingText = loading && block.index == parts.lastIndex
                         // 每个 token 都换一个新字符串会让 Markdown 整段重解析；流式期间按 ~20fps
                         // 采样显示，停止生成时立即切回完整原文。
-                        val displayText = rememberThrottledStreamingText(part.text, streamingText)
+                        val displayText = rememberThrottledStreamingText(part.text, streamingText, messageId = messageId)
                         // 正则替换会不断产生新的 String，每次都重算会让 Markdown 重新解析；
                         // 只在文本或助手规则变化时算一次，其余重组直接复用。
                         val userVisibleText = remember(displayText, assistant) {
