@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.ui.components.file
 
+import androidx.core.graphics.createBitmap
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
@@ -60,7 +61,7 @@ internal suspend fun renderManagedPdfPage(source: File, index: Int): ManagedPdfP
             val selected = index.coerceIn(0, renderer.pageCount - 1)
             renderer.openPage(selected).use { page ->
                 val (width, height) = managedPdfPreviewDimensions(page.width, page.height)
-                val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                val bitmap = createBitmap(width, height, Bitmap.Config.ARGB_8888)
                 try {
                     bitmap.eraseColor(Color.WHITE)
                     currentCoroutineContext().ensureActive()

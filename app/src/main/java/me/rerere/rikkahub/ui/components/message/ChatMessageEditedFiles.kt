@@ -95,7 +95,7 @@ internal fun EditedFilesList(
                     workspaceRepository.exportAbsoluteFile(workspaceId, path, outputStream)
                 } finally {
                     // 导出可能被取消；无论成功与否都要关掉 SAF 流，避免句柄泄漏。
-                    withContext(Dispatchers.IO) { outputStream.close() }
+                    outputStream.close()
                 }
             }.onFailure { toaster.show("导出失败，请重试", type = ToastType.Error) }
         }

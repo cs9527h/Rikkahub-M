@@ -142,7 +142,6 @@ class ChatVM(
         draft.persist(inputState.draftTextForPersistence(), editing = false)
         chatService.clearDraftAttachmentReferences(draftReferenceOwner)
         voiceSession.stop()
-        super.onCleared()
         // 移除对话引用
         chatService.removeConversationReference(_conversationId)
     }

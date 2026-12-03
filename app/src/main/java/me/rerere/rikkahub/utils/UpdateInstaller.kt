@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.utils
 
+import androidx.core.net.toUri
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -119,7 +120,7 @@ object UpdateInstaller {
     fun openInstallPermissionSettings(context: Context) {
         val withPackage = Intent(
             Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-            Uri.parse("package:${context.packageName}")
+            "package:${context.packageName}".toUri()
         )
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatchingCancellable { context.startActivity(withPackage) }.onFailure {

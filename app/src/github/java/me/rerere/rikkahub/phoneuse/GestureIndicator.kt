@@ -80,6 +80,12 @@ private class IndicatorView(
     gestureMs: Long,
     private val onEnd: () -> Unit,
 ) : View(context) {
+    /**
+     * Lint 要求自定义 View 至少提供 (Context) 构造器；运行期始终使用完整构造器，
+     * 这个入口只为满足布局检查器/工具实例化的约定。
+     */
+    private constructor(context: Context) : this(context, 0f, 0f, 0f, 0f, 0L, {})
+
     private val density = resources.displayMetrics.density
     private val isTap = hypot(toX - fromX, toY - fromY) < TAP_SLOP_DP * density
     private val total = gestureMs + LINGER_MS
