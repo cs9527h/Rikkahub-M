@@ -171,5 +171,15 @@ class WorkflowContractsTest(unittest.TestCase):
                 self.assertNotIn(banned, note.get("body", ""), f"{note['version']} 含开发者细节: {banned}")
 
 
+    def test_master_ci_runs_are_not_cancelled_by_the_next_merge(self):
+        """合并高峰期 master 门禁曾被连续取消，导致主线长期没有完整证据。"""
+        match = re.search(r"(?ms)^concurrency:\n(.*?)(?=^[a-z])", CI)
+        self.assertIsNotNone(match, "CI workflow must declare concurrency")
+        block = match.group(1)
+        self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", block)
+        # PR 仍然保持取消旧运行，避免排队占 runner。
+        self.assertIn("github.event.pull_request.number || github.ref", block)
+
+
 if __name__ == "__main__":
     unittest.main()
