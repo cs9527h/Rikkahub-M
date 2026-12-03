@@ -345,14 +345,17 @@ class ResponseAPI(
             }
             .forEach { message ->
                 if (message.role == MessageRole.ASSISTANT) {
-                    addAssistantItems(message)
+                    addAssistantItems(message, supportsDocumentInput)
                 } else {
                     addUserItems(message, supportsDocumentInput)
                 }
             }
     }
 
-    private fun JsonArrayBuilder.addAssistantItems(message: UIMessage) {
+    private fun JsonArrayBuilder.addAssistantItems(
+        message: UIMessage,
+        supportsDocumentInput: Boolean = true,
+    ) {
         val groups = groupPartsByToolBoundary(message.parts)
         val contentBuffer = mutableListOf<UIMessagePart>()
 
@@ -480,6 +483,7 @@ class ResponseAPI(
                                                 put("type", "input_text")
                                                 put("text", part.text)
                                             })
+                                            is UIMessagePart.Document -> add(documentContentItem(part, supportsDocumentInput))
                                             else -> {}
                                         }
                                     }
@@ -487,8 +491,15 @@ class ResponseAPI(
                             } else {
                                 put(
                                     "output",
-                                    tool.output.filterIsInstance<UIMessagePart.Text>()
-                                        .joinToString("\n") { it.text }
+                                    tool.output.joinToString("\n") { part ->
+                                        when (part) {
+                                            is UIMessagePart.Text -> part.text
+                                            is UIMessagePart.Document -> part.encodeDocument().getOrNull()
+                                                ?.asTextOrNotice()
+                                                ?: "[Document output omitted: ${part.fileName}]"
+                                            else -> ""
+                                        }
+                                    }.trim()
                                 )
                             }
                         })
