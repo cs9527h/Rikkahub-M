@@ -91,7 +91,6 @@ import me.rerere.ai.provider.ProviderManager
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.filterByKeywords
 import me.rerere.ai.provider.supportsQuota
-import me.rerere.ai.registry.ModelRegistry
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Add01
 import me.rerere.hugeicons.stroke.ArrowDown01
@@ -134,6 +133,10 @@ import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.hooks.useEditState
 import me.rerere.rikkahub.ui.pages.assistant.detail.CustomBodies
 import me.rerere.rikkahub.ui.pages.assistant.detail.CustomHeaders
+import me.rerere.rikkahub.ui.pages.setting.components.ModelDraftOverride
+import me.rerere.rikkahub.ui.pages.setting.components.previewCapabilities
+import me.rerere.rikkahub.ui.pages.setting.components.withEditedDraftModelId
+import me.rerere.rikkahub.ui.pages.setting.components.withListedCapabilityDefaults
 import me.rerere.rikkahub.ui.pages.setting.components.ModelPricingSettings
 import me.rerere.rikkahub.ui.pages.setting.components.ProviderConfigure
 import me.rerere.rikkahub.ui.pages.setting.components.ProviderConnectionTestDialog
@@ -487,7 +490,7 @@ private fun ModelList(
             val models = providerManager.getProviderByType(listKey)
                 .listModels(listKey)
                 .sortedBy { it.modelId }
-            RemoteModels(models = models)
+            RemoteModels(models = models, hasCapabilityMetadata = listKey is ProviderSetting.Account)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -577,19 +580,10 @@ private fun ModelSettingsForm(
 ) {
     val pagerState = rememberPagerState { ModelFormTab.entries.size }
 
+    var draftOverrides by remember(model.id) { mutableStateOf(emptySet<ModelDraftOverride>()) }
+
     fun setModelId(id: String) {
-        val inputModality = ModelRegistry.MODEL_INPUT_MODALITIES.getData(id)
-        val outputModality = ModelRegistry.MODEL_OUTPUT_MODALITIES.getData(id)
-        val abilities = ModelRegistry.MODEL_ABILITIES.getData(id)
-        onModelChange(
-            model.copy(
-                modelId = id,
-                displayName = id,
-                inputModalities = inputModality,
-                outputModalities = outputModality,
-                abilities = abilities
-            )
-        )
+        onModelChange(model.withEditedDraftModelId(id, draftOverrides))
     }
 
     Column {
@@ -632,6 +626,7 @@ private fun ModelSettingsForm(
                         OutlinedTextField(
                             value = model.displayName,
                             onValueChange = {
+                                draftOverrides = draftOverrides + ModelDraftOverride.DisplayName
                                 onModelChange(model.copy(displayName = it))
                             },
                             label = { Text(stringResource(if (isEdit) R.string.setting_provider_page_model_name else R.string.setting_provider_page_model_display_name)) },
@@ -654,10 +649,12 @@ private fun ModelSettingsForm(
                             model = model,
                             inputModalities = model.inputModalities,
                             onUpdateInputModalities = {
+                                draftOverrides = draftOverrides + ModelDraftOverride.InputModalities
                                 onModelChange(model.copy(inputModalities = it))
                             },
                             outputModalities = model.outputModalities,
                             onUpdateOutputModalities = {
+                                draftOverrides = draftOverrides + ModelDraftOverride.OutputModalities
                                 onModelChange(model.copy(outputModalities = it))
                             }
                         )
@@ -666,6 +663,7 @@ private fun ModelSettingsForm(
                             ModalAbilitySelector(
                                 abilities = model.abilities,
                                 onUpdateAbilities = {
+                                    draftOverrides = draftOverrides + ModelDraftOverride.Abilities
                                     onModelChange(model.copy(abilities = it))
                                 }
                             )
@@ -739,6 +737,7 @@ private fun ModelSettingsForm(
 /** 提供商远端的可用模型列表，[error] 不为空时 [models] 是上次成功拿到的结果 */
 private data class RemoteModels(
     val models: List<Model> = emptyList(),
+    val hasCapabilityMetadata: Boolean = false,
     val loading: Boolean = false,
     val error: Throwable? = null,
 )
@@ -768,16 +767,7 @@ private fun AddModelButton(
             onRefresh = onRefresh,
             selectedModels = selectedModels,
             onModelSelected = { model ->
-                val inputModalities = ModelRegistry.MODEL_INPUT_MODALITIES.getData(model.modelId)
-                val outputModalities = ModelRegistry.MODEL_OUTPUT_MODALITIES.getData(model.modelId)
-                val abilities = ModelRegistry.MODEL_ABILITIES.getData(model.modelId)
-                onAddModel(
-                    model.copy(
-                        inputModalities = inputModalities,
-                        outputModalities = outputModalities,
-                        abilities = abilities
-                    )
-                )
+                onAddModel(model.withListedCapabilityDefaults(remoteModels.hasCapabilityMetadata))
             },
             onModelDeselected = { model ->
                 onRemoveModel(model)
@@ -787,13 +777,7 @@ private fun AddModelButton(
                     parentProvider.copyProvider(
                         models = parentProvider.models + it.filter { model ->
                             parentProvider.models.none { existing -> existing.modelId == model.modelId }
-                        }.map { model ->
-                            model.copy(
-                                inputModalities = ModelRegistry.MODEL_INPUT_MODALITIES.getData(model.modelId),
-                                outputModalities = ModelRegistry.MODEL_OUTPUT_MODALITIES.getData(model.modelId),
-                                abilities = ModelRegistry.MODEL_ABILITIES.getData(model.modelId)
-                            )
-                        }
+                        }.map { model -> model.withListedCapabilityDefaults(remoteModels.hasCapabilityMetadata) }
                     )
                 )
             },
@@ -929,12 +913,16 @@ private fun ModelPicker(
             val filteredModels = remember(remoteModels.models, filterText) {
                 remoteModels.models.filterByKeywords(filterText)
             }
-            // 已选模型先折成 id 集合：原来 count { selectedModels.none { ... } } 是 O(n*m)。
-            val selectedModelIds = remember(selectedModels) {
-                selectedModels.mapTo(HashSet(selectedModels.size)) { it.modelId }
+            // 按模型 ID 找已保存的配置；标记与取消选择都用它，而不是远端的临时 UUID。
+            val selectedByModelId = remember(selectedModels) {
+                buildMap<String, Model> {
+                    selectedModels.forEach { model ->
+                        if (model.modelId !in this) put(model.modelId, model)
+                    }
+                }
             }
-            val unselectedCount = remember(filteredModels, selectedModelIds) {
-                filteredModels.count { it.modelId !in selectedModelIds }
+            val unselectedCount = remember(filteredModels, selectedByModelId) {
+                filteredModels.count { it.modelId !in selectedByModelId }
             }
             Column(
                 modifier = Modifier
@@ -1018,6 +1006,7 @@ private fun ModelPicker(
                     contentPadding = PaddingValues(8.dp),
                 ) {
                     itemsIndexed(filteredModels) { index, it ->
+                        val saved = selectedByModelId[it.modelId]
                         Surface(
                             shape = cardGroupItemShape(index, filteredModels.size),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -1050,12 +1039,8 @@ private fun ModelPicker(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
-                                        val modelMeta = remember(it) {
-                                            it.copy(
-                                                inputModalities = ModelRegistry.MODEL_INPUT_MODALITIES.getData(it.modelId),
-                                                outputModalities = ModelRegistry.MODEL_OUTPUT_MODALITIES.getData(it.modelId),
-                                                abilities = ModelRegistry.MODEL_ABILITIES.getData(it.modelId),
-                                            )
+                                        val modelMeta = remember(it, saved, remoteModels.hasCapabilityMetadata) {
+                                            it.previewCapabilities(saved, remoteModels.hasCapabilityMetadata)
                                         }
                                         ModelModalityTag(
                                             model = modelMeta,
@@ -1065,7 +1050,7 @@ private fun ModelPicker(
                                         )
                                     }
                                 }
-                                val added = selectedModels.any { model -> model.modelId == it.modelId }
+                                val added = saved != null
                                 FilledTonalIconToggleButton(
                                     checked = added,
                                     onCheckedChange = { checked ->
@@ -1073,8 +1058,7 @@ private fun ModelPicker(
                                             onModelSelected(it)
                                         } else {
                                             // 从selectedModels中计算出要删除的model，因为删除需要id匹配，而不是ModelId
-                                            onModelDeselected(selectedModels.firstOrNull { model -> model.modelId == it.modelId }
-                                                ?: it)
+                                            saved?.let(onModelDeselected)
                                         }
                                     }
                                 ) {
