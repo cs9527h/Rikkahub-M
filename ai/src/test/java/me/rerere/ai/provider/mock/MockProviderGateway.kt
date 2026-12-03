@@ -13,6 +13,7 @@ import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody
+import okhttp3.ResponseBody.Companion.asResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import okio.Source
@@ -135,7 +136,7 @@ private fun stalledBody(call: Call, firstEvent: String): ResponseBody {
             throw IOException("stream canceled by client")
         }
     }
-    return source.buffer().toResponseBody(EVENT_STREAM_TYPE)
+    return source.buffer().asResponseBody(EVENT_STREAM_TYPE)
 }
 
 internal class MockProviderGateway {

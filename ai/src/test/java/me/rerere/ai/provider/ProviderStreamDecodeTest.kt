@@ -51,7 +51,7 @@ class ProviderStreamDecodeTest {
         filterIsInstance<StreamChunk.Finish>().lastOrNull()
 
     @Test
-    fun `chat completions decodes reasoning text tool call usage and finish`() {
+    fun `chat completions decodes reasoning text tool call usage and finish`() = runBlocking<Unit> {
         gateway.respond(
             ScriptedResponse.sse(
                 """
@@ -89,7 +89,7 @@ class ProviderStreamDecodeTest {
     }
 
     @Test
-    fun `responses api decodes text tool call usage and terminal event`() {
+    fun `responses api decodes text tool call usage and terminal event`() = runBlocking<Unit> {
         gateway.respond(
             ScriptedResponse.sse(
                 """
@@ -124,7 +124,7 @@ class ProviderStreamDecodeTest {
     }
 
     @Test
-    fun `claude decodes named events text tool call usage and stop reason`() {
+    fun `claude decodes named events text tool call usage and stop reason`() = runBlocking<Unit> {
         gateway.respond(
             ScriptedResponse.sse(
                 """
@@ -181,7 +181,7 @@ class ProviderStreamDecodeTest {
     }
 
     @Test
-    fun `google decodes text function call usage and finish reason`() {
+    fun `google decodes text function call usage and finish reason`() = runBlocking<Unit> {
         gateway.respond(
             ScriptedResponse.sse(
                 """
@@ -208,7 +208,7 @@ class ProviderStreamDecodeTest {
     }
 
     @Test
-    fun `google tolerates keepalive and non json lines in the middle of the stream`() {
+    fun `google tolerates keepalive and non json lines in the middle of the stream`() = runBlocking<Unit> {
         // 中转与网关会在流里插 `data: ping`、空 data、注释行；一条心跳不该毁掉整条回复
         gateway.respond(
             ScriptedResponse.sse(
@@ -238,7 +238,7 @@ class ProviderStreamDecodeTest {
     }
 
     @Test
-    fun `google surfaces an error payload delivered inside a 200 stream`() {
+    fun `google surfaces an error payload delivered inside a 200 stream`() = runBlocking<Unit> {
         // Gemini / Vertex 与部分中转会在 200 的流里下发错误体；静默忽略只会让用户看到空回复
         gateway.respond(
             ScriptedResponse.sse(
@@ -266,7 +266,7 @@ class ProviderStreamDecodeTest {
     }
 
     @Test
-    fun `claude surfaces an error payload that arrives without the sse event field`() {
+    fun `claude surfaces an error payload that arrives without the sse event field`() = runBlocking<Unit> {
         // 部分网关只下发 data，把事件名塞在 type 字段里；只认 `event: error` 会漏掉它
         gateway.respond(
             ScriptedResponse.sse(
@@ -291,7 +291,7 @@ class ProviderStreamDecodeTest {
     }
 
     @Test
-    fun `chat completions surfaces an error object delivered inside a 200 stream`() {
+    fun `chat completions surfaces an error object delivered inside a 200 stream`() = runBlocking<Unit> {
         gateway.respond(
             ScriptedResponse.sse(
                 "data: {\"error\":{\"message\":\"context length exceeded\",\"type\":\"invalid_request_error\"}}\n\n",
@@ -315,7 +315,7 @@ class ProviderStreamDecodeTest {
     }
 
     @Test
-    fun `assistant text order is preserved across interleaved reasoning and text`() {
+    fun `assistant text order is preserved across interleaved reasoning and text`() = runBlocking<Unit> {
         // 推理与正文交替到达：抓到的正文顺序必须是原样的，不能被重排
         gateway.respond(
             ScriptedResponse.sse(
