@@ -14,6 +14,7 @@ activityCompose = "1.13.0"
 composeBom = "2026.09.00"
 material3 = "1.5.0-rc01"
 media3 = "1.11.1"
+guava = "33.7.2-android"
 nav3Core = "1.2.1"
 material3AdaptiveNav3 = "1.3.0"
 lifecycleViewmodelNav3 = "2.11.0"
@@ -176,6 +177,9 @@ slf4j-android = { module = "uk.uuid.slf4j:slf4j-android", version = "2.0.17-0" }
 sqlite-android = { module = "com.github.rikkahub:sqlite-android", version.ref = "sqlite-android" }
 termux-terminal-view = { module = "com.termux.termux-app:terminal-view", version.ref = "termux" }
 guava-listenablefuture = { module = "com.google.guava:listenablefuture", version = "9999.0-empty-to-avoid-conflict-with-guava" }
+# media3-common 传递引入 guava 33.3.1-android，GHSA-xxph-c9ww-hj94（反序列化可致内存失控）
+# 在 33.7.2-android 修复；同 33.x 小版本，接口兼容，用约束抬版本而不是排除依赖
+guava = { module = "com.google.guava:guava", version.ref = "guava" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
