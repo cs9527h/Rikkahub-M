@@ -37,7 +37,7 @@
 
 ### 模型与 API（10项）
 
-- [ ] RM-022 **连通性测试** — 区分网络、鉴权、模型及协议错误。
+- [x] RM-022 **连通性测试** — 区分网络、鉴权、模型及协议错误。（2026-12-03，[#120](https://github.com/cs9527h/Rikkahub-M/pull/120) 与 [#192](https://github.com/cs9527h/Rikkahub-M/pull/192) 已合入；[JVM 验证](https://github.com/cs9527h/Rikkahub-M/actions/runs/47069062683/job/144123495499) `ProviderConnectionProbeTest` 3/3：生产非流式 OpenAI 兼容探测区分离线/HTTP 408、HTTP 401 鉴权、模型不存在、错误端点及畸形响应；请求由合成拦截器拦截，未验证真实供应商或流式、工具探测。）
 - [ ] RM-023 **批量导入** — 预览、去重、选择导入。
 - [ ] RM-024 **模型能力识别** — 元数据探测及手动覆盖。
 - [ ] RM-025 **Token 统计** — 真实 usage 与估算区分。（2026-12-03 复核：消息统计只展示 Provider 返回的真实 usage，没有 usage 时只显示耗时，不补 0 也不估算；尚未提供「估算值」标注，故不勾选）
