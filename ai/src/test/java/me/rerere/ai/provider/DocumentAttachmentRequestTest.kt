@@ -13,6 +13,7 @@ import me.rerere.ai.provider.providers.claude.ClaudeProvider
 import me.rerere.ai.provider.providers.google.GoogleProvider
 import me.rerere.ai.provider.providers.openai.OpenAIProvider
 import me.rerere.ai.ui.UIMessage
+import kotlinx.coroutines.test.runTest
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.util.json
 import org.junit.Assert.assertEquals
@@ -83,7 +84,7 @@ class DocumentAttachmentRequestTest {
             .getValue("text").jsonPrimitive.content
 
     @Test
-    fun `chat completions inlines a text document with its file name`() {
+    fun `chat completions inlines a text document with its file name`() = runTest {
         gateway.respond(ScriptedResponse.sse("data: [DONE]\n\n"))
         OpenAIProvider(gateway.client)
             .streamText(
@@ -99,7 +100,7 @@ class DocumentAttachmentRequestTest {
     }
 
     @Test
-    fun `responses api sends a pdf as input_file`() {
+    fun `responses api sends a pdf as input_file`() = runTest {
         gateway.respond(ScriptedResponse.sse("data: [DONE]\n\n"))
         OpenAIProvider(gateway.client)
             .streamText(
@@ -125,7 +126,7 @@ class DocumentAttachmentRequestTest {
     }
 
     @Test
-    fun `claude sends a pdf as a base64 document block`() {
+    fun `claude sends a pdf as a base64 document block`() = runTest {
         gateway.respond(ScriptedResponse.sse("event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"))
         ClaudeProvider(gateway.client)
             .streamText(
@@ -149,7 +150,7 @@ class DocumentAttachmentRequestTest {
     }
 
     @Test
-    fun `gemini sends a pdf as inline data`() {
+    fun `gemini sends a pdf as inline data`() = runTest {
         gateway.respond(
             ScriptedResponse.sse(
                 "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"ok\"}]},\"finishReason\":\"STOP\"}]}\n\n",
@@ -171,7 +172,7 @@ class DocumentAttachmentRequestTest {
     }
 
     @Test
-    fun `unreadable document leaves an explicit placeholder instead of dropping the turn`() {
+    fun `unreadable document leaves an explicit placeholder instead of dropping the turn`() = runTest {
         val remote = UIMessagePart.Document(
             url = "https://example.com/secret.docx",
             fileName = "secret.docx",
@@ -192,7 +193,7 @@ class DocumentAttachmentRequestTest {
     }
 
     @Test
-    fun `unsupported spreadsheet type is degraded to an explicit notice in the body`() {
+    fun `unsupported spreadsheet type is degraded to an explicit notice in the body`() = runTest {
         gateway.respond(ScriptedResponse.sse("data: [DONE]\n\n"))
         OpenAIProvider(gateway.client)
             .streamText(
