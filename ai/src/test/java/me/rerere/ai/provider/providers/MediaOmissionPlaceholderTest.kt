@@ -73,7 +73,7 @@ class MediaOmissionPlaceholderTest {
 
     private fun JsonObject.blockTexts(): List<String> =
         this["content"]?.jsonArray?.mapNotNull { block ->
-            block.jsonObject["text"]?.jsonPrimitive?.contentOrNull()
+            block.jsonObject["text"]?.jsonPrimitive?.contentOrNull
         }.orEmpty()
 
     @Test
