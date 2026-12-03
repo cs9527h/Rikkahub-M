@@ -43,12 +43,17 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import me.rerere.rikkahub.ui.theme.RmShapeTokens
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 import androidx.compose.ui.util.fastForEachIndexed
 import me.rerere.rikkahub.ui.theme.CustomColors
 
-private val CardGroupCorner = 20.dp
-private val CardGroupItemSpacing = 2.dp
-private val CardGroupInnerCorner = 4.dp
+// RM-011：分组卡片的圆角与缝隙取自形状/间距标度，非 Composable 上下文里用标度默认值，
+// 保证和 RmTheme 里的定义是同一个数，而不是各自写一份 dp。
+private val CardGroupCorner = RmShapeTokens().lg.dp
+private val CardGroupItemSpacing = RmSpace.Hairline.value
+private val CardGroupInnerCorner = RmShapeTokens().xs.dp
 
 private data class CardGroupItem(
     val onClick: (() -> Unit)?,
@@ -215,7 +220,10 @@ fun CardGroupValue(
     ) {
         Text(
             text = text,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            modifier = Modifier.padding(
+                horizontal = RmTheme.spacing.inlineGap.value,
+                vertical = RmTheme.spacing.messageActionRowPadding.value,
+            ),
             // 等宽数字，拖动滑块时标签宽度不跳
             style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
             maxLines = 1,
@@ -236,19 +244,22 @@ private fun CardGroupFormItem(
         color = CustomColors.listItemColors.containerColor,
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(
+                horizontal = RmTheme.spacing.screenPadding.value,
+                vertical = RmTheme.spacing.cardPadding.value,
+            ),
+            verticalArrangement = Arrangement.spacedBy(RmTheme.spacing.cardPadding.value),
         ) {
             if (item.headlineContent != null || item.leadingContent != null || item.trailingContent != null) {
                 Row(
                     // 和 ListItem 一致：带说明文字时，两侧内容靠上对齐
                     verticalAlignment = if (item.supportingContent != null) Alignment.Top else Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value),
                 ) {
                     item.leadingContent?.invoke()
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalArrangement = Arrangement.spacedBy(CardGroupItemSpacing),
                     ) {
                         item.headlineContent?.let { headline ->
                             ProvideTextStyle(MaterialTheme.typography.bodyLarge, headline)

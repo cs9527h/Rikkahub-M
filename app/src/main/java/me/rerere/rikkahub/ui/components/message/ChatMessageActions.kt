@@ -1,6 +1,8 @@
 package me.rerere.rikkahub.ui.components.message
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -22,9 +24,6 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -44,6 +43,7 @@ import me.rerere.hugeicons.stroke.Delete01
 import me.rerere.hugeicons.stroke.Edit01
 import me.rerere.hugeicons.stroke.FavouriteCircle
 import me.rerere.hugeicons.stroke.GitFork
+import me.rerere.hugeicons.stroke.MessageAdd01
 import me.rerere.hugeicons.stroke.MoreVertical
 import me.rerere.hugeicons.stroke.Refresh03
 import me.rerere.hugeicons.stroke.Share04
@@ -57,28 +57,28 @@ import me.rerere.rikkahub.data.model.MessageNode
 import me.rerere.rikkahub.service.canResumeFailedStep
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalTTSState
+import me.rerere.rikkahub.ui.theme.RmTheme
 import me.rerere.rikkahub.utils.copyMessageToClipboard
 import me.rerere.rikkahub.utils.extractQuotedContentAsText
 import me.rerere.rikkahub.utils.removeBracketedContent
 import me.rerere.rikkahub.utils.toLocalString
 import me.rerere.rikkahub.utils.toMessageTimeString
-import me.rerere.ui.components.RikkaConfirmDialog
-import java.util.Locale
 
 @Composable
 fun ColumnScope.ChatMessageActionButtons(
     message: UIMessage,
     node: MessageNode,
     onUpdate: (MessageNode) -> Unit,
+    /** 已经确认过的重新生成：确认弹窗由 [ChatMessage] 统一持有，两个入口共用 */
     onRegenerate: () -> Unit,
     onOpenActionSheet: () -> Unit,
 ) {
     val context = LocalContext.current
     val settings = LocalSettings.current
-    var showRegenerateConfirm by remember { mutableStateOf(false) }
+    val spacing = RmTheme.spacing
 
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(spacing.messageActionGap.value),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         ChatMessageActionButton(
@@ -90,15 +90,8 @@ fun ColumnScope.ChatMessageActionButtons(
         ChatMessageActionButton(
             icon = HugeIcons.Refresh03,
             contentDescription = stringResource(R.string.regenerate),
-            onClick = {
-                if (message.role == MessageRole.USER) {
-                    showRegenerateConfirm = true
-                } else {
-                    onRegenerate()
-                }
-            },
+            onClick = onRegenerate,
         )
-
 
         ChatMessageActionButton(
             icon = HugeIcons.MoreVertical,
@@ -112,29 +105,19 @@ fun ColumnScope.ChatMessageActionButtons(
         )
 
         if (settings.displaySetting.showDateTimeInMessage) {
+            // RM-013：时间戳单独一层——字号 labelSmall、颜色走 onSurfaceVariant 而不是把正文压暗，
+            // 弱化但不低于 4.5:1（RmMetadataContrastTest 逐主题守着）。
             Text(
                 text = message.createdAt.toJavaLocalDateTime().toMessageTimeString(),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                    alpha = RmTheme.chat.metaTextAlpha,
+                ),
                 maxLines = 1,
-                modifier = Modifier.padding(horizontal = 4.dp),
+                modifier = Modifier.padding(horizontal = spacing.messageActionRowPadding.value),
             )
         }
     }
-
-    // Regenerate confirmation dialog
-    RikkaConfirmDialog(
-        show = showRegenerateConfirm,
-        title = stringResource(R.string.regenerate),
-        confirmText = stringResource(R.string.confirm),
-        dismissText = stringResource(R.string.cancel),
-        onConfirm = {
-            showRegenerateConfirm = false
-            onRegenerate()
-        },
-        onDismiss = { showRegenerateConfirm = false },
-        text = { Text(stringResource(R.string.regenerate_confirm_message)) }
-    )
 }
 
 private val ActionIconSize = 18.dp
@@ -168,23 +151,29 @@ internal fun ChatMessageActionButton(
     }
 }
 
-private class MessageSheetAction(
+/** 菜单项渲染所需的图标、文案和点击回调；顺序与分组由 [messageMenuActions] 决定 */
+private class MessageActionSpec(
     val icon: ImageVector,
     val label: String,
-    val destructive: Boolean = false,
     val onClick: () -> Unit,
 )
 
+/**
+ * 消息操作菜单。长按消息和点「更多」都进这里，动作列表来自 [messageMenuActions]，
+ * 两个入口不会出现两套顺序或漏项。
+ */
 @Composable
 fun ChatMessageActionsSheet(
     message: UIMessage,
     model: Model?,
+    onCopy: () -> Unit,
     onDelete: () -> Unit,
     onEdit: () -> Unit,
     onQuote: (() -> Unit)? = null,
     onShare: () -> Unit,
     onFork: () -> Unit,
     onSelectAndCopy: () -> Unit,
+    onRegenerate: (() -> Unit)? = null,
     isFavorite: Boolean = false,
     onToggleFavorite: (() -> Unit)? = null,
     onWebViewPreview: () -> Unit,
@@ -194,7 +183,10 @@ fun ChatMessageActionsSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
+        sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
     ) {
         // WebView Preview (only show if message has text content)
         val hasTextContent = message.parts.filterIsInstance<UIMessagePart.Text>()
@@ -203,106 +195,171 @@ fun ChatMessageActionsSheet(
         val isTtsAvailable by tts.isAvailable.collectAsStateWithLifecycle()
         val isSpeaking by tts.isSpeaking.collectAsStateWithLifecycle()
         val settings = LocalSettings.current
-        val actions = buildList {
-            if (message.role == MessageRole.ASSISTANT) {
-                if (isTtsAvailable) {
-                    add(MessageSheetAction(
-                        if (isSpeaking) HugeIcons.StopCircle else HugeIcons.VolumeHigh,
-                        stringResource(if (isSpeaking) R.string.stop else R.string.tts),
-                        onClick = {
-                        if (isSpeaking) {
-                            tts.stop()
-                        } else {
-                        val text = message.toText()
-                        var spokenText = text
-                        if (settings.displaySetting.ttsOnlyReadQuoted) {
-                            spokenText = spokenText.extractQuotedContentAsText() ?: spokenText
-                        }
-                        if (settings.displaySetting.ttsOnlyReadOutsideBrackets) {
-                            spokenText = spokenText.removeBracketedContent() ?: spokenText
-                        }
-                        tts.speak(spokenText)
-                        }
-                    }))
-                }
-                if (onRequestTranslate != null) {
-                    add(MessageSheetAction(HugeIcons.Translate, stringResource(R.string.translate), onClick = onRequestTranslate))
-                }
-            }
-            if (onRetryStep != null && message.canResumeFailedStep()) {
-                add(
-                    MessageSheetAction(
-                        icon = HugeIcons.Refresh03,
-                        label = stringResource(R.string.chat_message_retry_step),
-                        onClick = onRetryStep,
-                    )
-                )
-            }
-            add(MessageSheetAction(HugeIcons.TextSelection, stringResource(R.string.select_and_copy), onClick = onSelectAndCopy))
+        val spacing = RmTheme.spacing
+        val canRetryStep = onRetryStep != null && message.canResumeFailedStep()
+
+        val actions = messageMenuActions(
+            MessageMenuAvailability(
+                isAssistantMessage = message.role == MessageRole.ASSISTANT,
+                hasTextContent = hasTextContent,
+                ttsAvailable = isTtsAvailable,
+                canTranslate = onRequestTranslate != null,
+                canQuote = onQuote != null,
+                canToggleFavorite = onToggleFavorite != null,
+                canRetryStep = canRetryStep,
+                canRegenerate = onRegenerate != null,
+            )
+        )
+
+        // 菜单只描述「能做什么」，每一项的图标文案在这里补齐；动作顺序不在这里决定
+        val specs = buildMap {
+            put(
+                MessageActionId.CopyText,
+                MessageActionSpec(HugeIcons.Copy01, stringResource(R.string.copy_all), onCopy),
+            )
+            put(
+                MessageActionId.SelectAndCopy,
+                MessageActionSpec(HugeIcons.TextSelection, stringResource(R.string.select_and_copy), onSelectAndCopy),
+            )
             if (onQuote != null) {
-                add(
-                    MessageSheetAction(
-                        icon = HugeIcons.Copy01,
-                        label = stringResource(R.string.chat_message_quote),
-                        onClick = onQuote,
-                    )
+                put(
+                    MessageActionId.Quote,
+                    MessageActionSpec(HugeIcons.MessageAdd01, stringResource(R.string.chat_message_quote), onQuote),
                 )
             }
-            if (hasTextContent) {
-                add(MessageSheetAction(HugeIcons.WebDesign01, stringResource(R.string.render_with_webview), onClick = onWebViewPreview))
+            put(
+                MessageActionId.Edit,
+                MessageActionSpec(HugeIcons.Edit01, stringResource(R.string.edit), onEdit),
+            )
+            if (onRegenerate != null) {
+                put(
+                    MessageActionId.Regenerate,
+                    MessageActionSpec(HugeIcons.Refresh03, stringResource(R.string.regenerate), onRegenerate),
+                )
             }
-            add(MessageSheetAction(HugeIcons.Edit01, stringResource(R.string.edit), onClick = onEdit))
-            add(MessageSheetAction(HugeIcons.Share04, stringResource(R.string.share), onClick = onShare))
-            add(MessageSheetAction(HugeIcons.GitFork, stringResource(R.string.create_fork), onClick = onFork))
+            put(
+                MessageActionId.Share,
+                MessageActionSpec(HugeIcons.Share04, stringResource(R.string.share), onShare),
+            )
+            put(
+                MessageActionId.Fork,
+                MessageActionSpec(HugeIcons.GitFork, stringResource(R.string.create_fork), onFork),
+            )
             if (onToggleFavorite != null) {
-                add(
-                    MessageSheetAction(
-                        icon = HugeIcons.FavouriteCircle,
-                        label = stringResource(
+                put(
+                    MessageActionId.Favorite,
+                    MessageActionSpec(
+                        HugeIcons.FavouriteCircle,
+                        stringResource(
                             if (isFavorite) R.string.chat_message_remove_favorite
                             else R.string.chat_message_add_favorite
                         ),
-                        onClick = onToggleFavorite,
-                    )
+                        onToggleFavorite,
+                    ),
                 )
             }
-            add(MessageSheetAction(HugeIcons.Delete01, stringResource(R.string.delete), destructive = true, onClick = onDelete))
+            if (isTtsAvailable) {
+                put(
+                    MessageActionId.Speak,
+                    MessageActionSpec(
+                        if (isSpeaking) HugeIcons.StopCircle else HugeIcons.VolumeHigh,
+                        stringResource(if (isSpeaking) R.string.stop else R.string.tts),
+                        onClick = {
+                            if (isSpeaking) {
+                                tts.stop()
+                            } else {
+                                val text = message.toText()
+                                var spokenText = text
+                                if (settings.displaySetting.ttsOnlyReadQuoted) {
+                                    spokenText = spokenText.extractQuotedContentAsText() ?: spokenText
+                                }
+                                if (settings.displaySetting.ttsOnlyReadOutsideBrackets) {
+                                    spokenText = spokenText.removeBracketedContent() ?: spokenText
+                                }
+                                tts.speak(spokenText)
+                            }
+                        },
+                    ),
+                )
+            }
+            if (onRequestTranslate != null) {
+                put(
+                    MessageActionId.Translate,
+                    MessageActionSpec(HugeIcons.Translate, stringResource(R.string.translate), onRequestTranslate),
+                )
+            }
+            if (canRetryStep) {
+                put(
+                    MessageActionId.RetryStep,
+                    MessageActionSpec(
+                        HugeIcons.Refresh03,
+                        stringResource(R.string.chat_message_retry_step),
+                        checkNotNull(onRetryStep),
+                    ),
+                )
+            }
+            if (hasTextContent) {
+                put(
+                    MessageActionId.WebPreview,
+                    MessageActionSpec(
+                        HugeIcons.WebDesign01,
+                        stringResource(R.string.render_with_webview),
+                        onWebViewPreview,
+                    ),
+                )
+            }
+            put(
+                MessageActionId.Delete,
+                MessageActionSpec(HugeIcons.Delete01, stringResource(R.string.delete), onDelete),
+            )
         }
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                // 动作多了以后（平板竖屏、超大字号）整列可能超出屏幕，允许上下滚动
+                .verticalScroll(rememberScrollState())
+                .padding(spacing.screenPadding.value),
+            verticalArrangement = Arrangement.spacedBy(spacing.sectionGap.value),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
             ) {
-                actions.fastForEachIndexed { index, action ->
+                actions.fastForEachIndexed { index, actionId ->
+                    val spec = checkNotNull(specs[actionId]) {
+                        "menu action $actionId has no icon or label"
+                    }
                     SegmentedListItem(
                         onClick = {
                             onDismissRequest()
-                            action.onClick()
+                            spec.onClick()
                         },
                         shapes = ListItemDefaults.segmentedShapes(index = index, count = actions.size),
-                        colors = if (action.destructive) {
+                        colors = if (actionId.isDestructive) {
                             ListItemDefaults.segmentedColors(
                                 containerColor = MaterialTheme.colorScheme.errorContainer,
                                 contentColor = MaterialTheme.colorScheme.onErrorContainer,
                                 leadingContentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                        } else if (actionId.requiresConfirmation(message.role)) {
+                            // 需要再确认一次的动作提前用次要色调标出来，区别于普通菜单项
+                            ListItemDefaults.segmentedColors(
+                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                leadingContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                             )
                         } else {
                             ListItemDefaults.segmentedColors()
                         },
                         leadingContent = {
                             Icon(
-                                imageVector = action.icon,
+                                imageVector = spec.icon,
                                 contentDescription = null,
                             )
                         },
                     ) {
-                        Text(action.label)
+                        Text(spec.label)
                     }
                 }
             }
@@ -310,9 +367,15 @@ fun ChatMessageActionsSheet(
             // Message Info
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 ProvideTextStyle(MaterialTheme.typography.labelSmall) {
-                    Text(message.createdAt.toJavaLocalDateTime().toLocalString())
+                    val metaColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                        alpha = RmTheme.chat.metaTextAlpha,
+                    )
+                    Text(
+                        text = message.createdAt.toJavaLocalDateTime().toLocalString(),
+                        color = metaColor,
+                    )
                     if (model != null) {
-                        Text(model.displayName)
+                        Text(text = model.displayName, color = metaColor)
                     }
                 }
             }

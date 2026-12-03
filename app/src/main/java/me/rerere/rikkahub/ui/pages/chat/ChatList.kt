@@ -71,6 +71,7 @@ import me.rerere.rikkahub.ui.components.message.ChatMessage
 import me.rerere.rikkahub.ui.components.ui.ErrorCardsDisplay
 import me.rerere.rikkahub.ui.pages.quickstart.QuickStartCard
 import me.rerere.rikkahub.ui.theme.ChatFontProvider
+import me.rerere.rikkahub.ui.theme.RmTheme
 import me.rerere.rikkahub.utils.plus
 import me.rerere.ui.components.ListSelectableItem
 import kotlin.math.roundToInt
@@ -268,6 +269,7 @@ private fun ChatListNormal(
     onLoadOlderHistory: (suspend () -> Boolean)? = null,
     onRequestFullHistory: (suspend () -> Unit)? = null,
 ) {
+    val spacing = RmTheme.spacing
     val scope = rememberCoroutineScope()
     val loadingState by rememberUpdatedState(loading)
     var isRecentScroll by remember { mutableStateOf(false) }
@@ -451,12 +453,13 @@ private fun ChatListNormal(
                 LazyColumn(
                     state = state,
                     // 顶部留白放进 contentPadding，让消息可以滚动到透明标题栏下面
-                    contentPadding = PaddingValues(16.dp) + PaddingValues(
+                    contentPadding = PaddingValues(spacing.messageListPadding.value) + PaddingValues(
                         top = innerPadding.calculateTopPadding(),
                         bottom = 32.dp + innerPadding.calculateBottomPadding(),
                     ),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    // RM-013：消息之间的间距由 ChatLayoutRhythm 按角色决定，列表本身不再给统一间距
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
                     modifier = Modifier
                         .widthIn(max = CHAT_CONTENT_MAX_WIDTH)
                         .fillMaxWidth()
@@ -541,9 +544,26 @@ private fun ChatListNormal(
                         // 滚动到几千条时掉帧明显更少（RM-002 的稳定 Key/内容类型部分）。
                         contentType = { _, _ -> "message-node" },
                     ) { index, node ->
+                        // 同角色连续消息贴紧成一组，换人说话拉开距离；窗口外的上一条也要看，
+                        // 否则「加载更早」之后第一条消息的分组会被算错。
+                        val actor = node.currentMessage.role.toChatMessageActor()
+                        val previousActor = conversation.messageNodes
+                            .getOrNull(windowStart + index - 1)
+                            ?.currentMessage
+                            ?.role
+                            ?.toChatMessageActor()
+                        val gapAbove = ChatLayoutRhythm.gapAbove(previousActor, actor, spacing)
                         Column(
-                            modifier = if (windowAtLatest && index == lastMessageIndex) Modifier.chatAnchorMinHeight(lastNodeMinHeight) else Modifier,
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier
+                                .padding(top = gapAbove.value)
+                                .then(
+                                    if (windowAtLatest && index == lastMessageIndex) {
+                                        Modifier.chatAnchorMinHeight(lastNodeMinHeight)
+                                    } else {
+                                        Modifier
+                                    }
+                                ),
+                            verticalArrangement = Arrangement.spacedBy(spacing.messageHeaderGap.value),
                         ) {
                             ListSelectableItem(
                                 key = node.id,

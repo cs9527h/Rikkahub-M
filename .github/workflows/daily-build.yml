@@ -261,6 +261,21 @@ jobs:
             1) echo "run=true" >> "$GITHUB_OUTPUT" ;;
             *) exit "$changed" ;;
           esac
+      - name: Detect message menu changes
+        id: message-menu-scope
+        shell: bash
+        run: |
+          # 只有会话消息菜单的源码或测试变了才开模拟器跑这一批
+          changed=0
+          git diff --quiet --no-renames HEAD^1 HEAD -- \
+            app/src/main/java/me/rerere/rikkahub/ui/components/message/ \
+            app/src/test/java/me/rerere/rikkahub/ui/components/message/ \
+            app/src/androidTest/java/me/rerere/rikkahub/ui/components/message/ || changed=$?
+          case "$changed" in
+            0) echo "run=false" >> "$GITHUB_OUTPUT" ;;
+            1) echo "run=true" >> "$GITHUB_OUTPUT" ;;
+            *) exit "$changed" ;;
+          esac
       - name: Detect file catalog changes
         id: file-catalog-scope
         shell: bash
@@ -318,6 +333,7 @@ jobs:
             bash scripts/ci/run_instrumented_test_batch.sh dao me.rerere.rikkahub.data.db.dao me.rerere.rikkahub.data.db.dao.MessageNodePagingTest
             if [ "${{ steps.code-block-scope.outputs.run }}" = true ]; then bash scripts/ci/run_code_block_interaction_test.sh; fi
             if [ "${{ steps.file-catalog-scope.outputs.run }}" = true ]; then bash scripts/ci/run_instrumented_test_batch.sh file-catalog me.rerere.rikkahub.ui.pages.setting.SettingFilesInteractionTest 'me.rerere.rikkahub.ui.pages.setting.SettingFilesInteractionTest#newestQueryAndStorageAreaWinForTenThousandFiles'; fi
+            if [ "${{ steps.message-menu-scope.outputs.run }}" = true ]; then bash scripts/ci/run_message_menu_test.sh; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -330,5 +346,12 @@ jobs:
         with:
           name: CI-code-block-interaction
           path: app/build/code-block-interaction-evidence/**
+          if-no-files-found: warn
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.message-menu-scope.outputs.run == 'true'
+        with:
+          name: CI-message-menu
+          path: app/build/message-menu-evidence/**
           if-no-files-found: warn
           retention-days: 7
