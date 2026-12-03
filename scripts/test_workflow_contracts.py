@@ -177,8 +177,9 @@ class WorkflowContractsTest(unittest.TestCase):
         self.assertIsNotNone(match, "CI workflow must declare concurrency")
         block = match.group(1)
         self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", block)
-        # PR 仍然保持取消旧运行，避免排队占 runner。
-        self.assertIn("github.event.pull_request.number || github.ref", block)
+        # PR 仍然保持取消旧运行，避免排队占 runner；push 按 SHA 分组，
+        # 这样连续合并时每次 push 都有自己的排队位，不会被下一个 push 顶成 cancelled。
+        self.assertIn("github.event.pull_request.number || github.sha", block)
 
 
 if __name__ == "__main__":

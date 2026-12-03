@@ -46,7 +46,7 @@ class RuleFiresTest(unittest.TestCase):
     def test_clean_minimal_workflow_is_registered_and_passes(self):
         # 用已登记的文件名 + 与清单一致的结构，应当零问题
         text = MINIMAL.replace("name: fixture", "name: CI build").replace(
-            "on:\n  workflow_dispatch:", "on:\n  push:\n    branches: [master]\n  pull_request:\n    branches: [master]\n  workflow_dispatch:"
+            "on:\n  workflow_dispatch:", "on:\n  push:\n    branches: [master]\n  pull_request:\n    branches: [master]\n  workflow_dispatch:\n  schedule:\n    - cron: '30 19 * * *'"
         )
         self.assertEqual(problems_for("daily-build.yml", text), set())
 
