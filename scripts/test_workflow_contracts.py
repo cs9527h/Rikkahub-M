@@ -171,5 +171,21 @@ class WorkflowContractsTest(unittest.TestCase):
                 self.assertNotIn(banned, note.get("body", ""), f"{note['version']} 含开发者细节: {banned}")
 
 
+    def test_ci_is_layered_and_keeps_master_integration_evidence(self):
+        """分层门禁：PR 可以按改动路径裁剪，master 不能丢完整集成证据。"""
+        scope = job(CI, "scope")
+        self.assertIn("docs_only", scope)
+        self.assertIn("instrumented", scope)
+        build = job(CI, "build")
+        self.assertIn("needs: scope", build)
+        self.assertIn("needs.scope.outputs.docs_only", build)
+        instrumented = job(CI, "instrumented")
+        self.assertIn("needs: scope", instrumented)
+        # 只在 PR 跑、master 跳过，会让主线永远没有模拟器证据。
+        self.assertNotIn("if: github.event_name == 'pull_request'", instrumented)
+        self.assertIn("github.event_name != 'pull_request'", instrumented)
+        self.assertIn("ci:full", instrumented)
+
+
 if __name__ == "__main__":
     unittest.main()
