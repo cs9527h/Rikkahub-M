@@ -25,9 +25,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
@@ -178,8 +176,10 @@ fun ChatPage(
     // 600dp（Material 3 medium）起会话列表常驻、聊天内容在右；窄屏保持单栏。
     // 折叠屏展开/合上会跨过这条线，下面用同一份 drawerWidth 保证两种容器切换时列表栏不跳宽。
     val fontScale = LocalDensity.current.fontScale
-    val isTwoPane = ChatAdaptivePolicy.isTwoPane(windowAdaptiveInfo.width.value)
-    val drawerWidth = ChatAdaptivePolicy.drawerWidthDp(windowAdaptiveInfo.width.value, fontScale).dp
+    // 单栏/双栏、列表栏宽度、正文区宽度在同一次调用里算完，跨断点时三者不会各取各的。
+    val layout = ChatAdaptivePolicy.layoutFor(windowAdaptiveInfo.width.value, fontScale)
+    val isTwoPane = layout.twoPane
+    val drawerWidth = layout.drawerWidthDp.dp
 
     // 进入大屏（永久抽屉）模式时重置抽屉状态为关闭，
     // 避免从横屏旋转回竖屏后，模态抽屉残留为打开状态且无法关闭（#1304）
@@ -270,82 +270,42 @@ fun ChatPage(
     val uiState = remember { ChatPageUiState() }
     val selectionState = rememberChatSelectionState()
 
-    when {
-        isTwoPane -> {
-            PermanentNavigationDrawer(
-                drawerContent = {
-                    ChatDrawerContent(
-                        navController = navController,
-                        current = conversation,
-                        vm = vm,
-                        settings = setting,
-                        drawerWidth = drawerWidth,
-                    )
-                }
-            ) {
-                ChatPageContent(
-                    onStartVoiceMode = startVoiceMode,
-                    inputState = inputState,
-                    loadingJob = loadingJob,
-                    processingStatus = processingStatus,
-                    setting = setting,
-                    conversation = conversation,
-                    drawerState = drawerState,
-                    navController = navController,
-                    vm = vm,
-                    chatListState = chatListState,
-                    messageWindow = messageWindow,
-                    uiState = uiState,
-                    selectionState = selectionState,
-                    assistant = assistant,
-                    currentChatModel = currentChatModel,
-                    bigScreen = true,
-                    errors = errors,
-                    onDismissError = { vm.dismissError(it) },
-                    onClearAllErrors = { vm.clearAllErrors() },
-                )
-            }
-        }
-
-        else -> {
-            ModalNavigationDrawer(
-                drawerState = drawerState,
-                drawerContent = {
-                    ChatDrawerContent(
-                        navController = navController,
-                        current = conversation,
-                        vm = vm,
-                        settings = setting,
-                        drawerWidth = drawerWidth,
-                    )
-                }
-            ) {
-                ChatPageContent(
-                    onStartVoiceMode = startVoiceMode,
-                    inputState = inputState,
-                    loadingJob = loadingJob,
-                    processingStatus = processingStatus,
-                    setting = setting,
-                    conversation = conversation,
-                    drawerState = drawerState,
-                    navController = navController,
-                    vm = vm,
-                    chatListState = chatListState,
-                    messageWindow = messageWindow,
-                    uiState = uiState,
-                    selectionState = selectionState,
-                    assistant = assistant,
-                    currentChatModel = currentChatModel,
-                    bigScreen = false,
-                    errors = errors,
-                    onDismissError = { vm.dismissError(it) },
-                    onClearAllErrors = { vm.clearAllErrors() },
-                )
-            }
-            BackHandler(drawerState.isOpen) {
-                scope.launch { drawerState.close() }
-            }
-        }
+    // 单栏/双栏两个容器由 ChatAdaptiveScaffold 统一收口：形态切换只发生在一个组件里，
+    // 两个槽位的内容只写一份，不会出现「一种形态改过、另一种还是老样子」。
+    ChatAdaptiveScaffold(
+        twoPane = isTwoPane,
+        drawerState = drawerState,
+        drawerContent = {
+            ChatDrawerContent(
+                navController = navController,
+                current = conversation,
+                vm = vm,
+                settings = setting,
+                drawerWidth = drawerWidth,
+            )
+        },
+    ) { twoPane ->
+        ChatPageContent(
+            onStartVoiceMode = startVoiceMode,
+            inputState = inputState,
+            loadingJob = loadingJob,
+            processingStatus = processingStatus,
+            setting = setting,
+            conversation = conversation,
+            drawerState = drawerState,
+            navController = navController,
+            vm = vm,
+            chatListState = chatListState,
+            messageWindow = messageWindow,
+            uiState = uiState,
+            selectionState = selectionState,
+            assistant = assistant,
+            currentChatModel = currentChatModel,
+            bigScreen = twoPane,
+            errors = errors,
+            onDismissError = { vm.dismissError(it) },
+            onClearAllErrors = { vm.clearAllErrors() },
+        )
     }
 }
 
