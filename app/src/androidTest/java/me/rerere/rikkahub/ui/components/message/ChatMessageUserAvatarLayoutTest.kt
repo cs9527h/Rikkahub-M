@@ -59,12 +59,12 @@ class ChatMessageUserAvatarLayoutTest {
         val longNameBounds = longNameNode.getUnclippedBoundsInRoot()
 
         // The full nickname is still exposed to accessibility; only the rendered label is clipped.
-        assertTrue(longNameBounds.width <= headerBounds.width - 35.dp)
+        assertTrue((longNameBounds.right - longNameBounds.left) <= (headerBounds.right - headerBounds.left) - 35.dp)
         assertTrue(longNameBounds.right <= avatarBounds.left)
-        assertTrue(avatarBounds.width > 0.dp && avatarBounds.right <= headerBounds.right)
+        assertTrue((avatarBounds.right - avatarBounds.left) > 0.dp && avatarBounds.right <= headerBounds.right)
         compose.runOnIdle { nickname.value = "Lin" }
         val shortNameBounds = compose.onNodeWithText("Lin").assertIsDisplayed().getUnclippedBoundsInRoot()
-        assertTrue(shortNameBounds.width < longNameBounds.width)
+        assertTrue((shortNameBounds.right - shortNameBounds.left) < (longNameBounds.right - longNameBounds.left))
         assertTrue(shortNameBounds.right <= avatarNode.getUnclippedBoundsInRoot().left)
         assertTrue(avatarNode.getUnclippedBoundsInRoot().right == avatarBounds.right)
     }
