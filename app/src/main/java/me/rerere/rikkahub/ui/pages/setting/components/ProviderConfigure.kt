@@ -27,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -244,7 +246,7 @@ private val OFFICIAL_PROVIDER_HOSTS = setOf(
 )
 
 // 标题在上、输入框在下的表单项；secret 为 true 时默认遮住内容，右侧是显示/隐藏按钮
-private fun CardGroupScope.textFieldItem(
+internal fun CardGroupScope.textFieldItem(
     @StringRes label: Int,
     value: String,
     onValueChange: (String) -> Unit,
@@ -275,7 +277,14 @@ private fun CardGroupScope.textFieldItem(
         visualTransformation = if (secret && !visible) PasswordVisualTransformation() else VisualTransformation.None,
         trailingIcon = if (secret) {
             {
-                IconButton(onClick = { visible = !visible }) {
+                val actionLabel = stringResource(
+                    if (visible) R.string.setting_provider_page_hide_credential else R.string.setting_provider_page_show_credential,
+                    stringResource(label),
+                )
+                IconButton(
+                    onClick = { visible = !visible },
+                    modifier = Modifier.semantics { contentDescription = actionLabel },
+                ) {
                     Icon(if (visible) HugeIcons.ViewOff else HugeIcons.View, contentDescription = null)
                 }
             }

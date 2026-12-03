@@ -1880,4 +1880,6 @@
   <string name="model_selector_clear">Modell zurücksetzen</string>
   <string name="about_page_logo_description">App-Logo</string>
   <string name="setting_provider_import_config">Anbieterkonfiguration importieren</string>
+  <string name="setting_provider_page_show_credential">Anzeigen: %1$s</string>
+  <string name="setting_provider_page_hide_credential">Ausblenden: %1$s</string>
 </resources>
