@@ -47,7 +47,7 @@
 - [x] RM-027 **限流及错误** — Retry-After、有限退避、取消。（2026-11-29 完成：`RetryAfter` 解析、抖动退避、408/429/5xx 分类重试、4xx 与额度 0/0 不重试）
 - [ ] RM-028 **故障切换** — 授权备用模型，避免重复扣费及工具执行。
 - [x] RM-029 **余额查询** — 兼容接口，失败不显示假零。（2026-12-04 #176：真实零余额仍判成功；HTTP 200 响应缺失、空值或格式错误的余额判失败；Grok 无效周额度不再显示为零；JVM 用例覆盖上述分支，未调用真实供应商）
-- [ ] RM-030 **多模态** — 验证图片音频视频文档。
+- [x] RM-030 **多模态** — 验证图片音频视频文档。2026-12-04：图片（Chat Completions data URI、Google inlineData、Claude `image/base64` 裸 base64、Responses `input_image`）、音频/视频（`MediaOmissionPlaceholderTest` 四类协议均留显式占位）、文档（`DocumentMessageTest` 覆盖 Chat Completions/Responses/Claude/Gemini 的 PDF/文本/不支持类型）均有最终请求级用例；真实 API Key 调用未做。
 - [ ] RM-031 **供应商兼容** — 协议矩阵及模拟服务测试。
 
 ### 长期记忆（10项）
