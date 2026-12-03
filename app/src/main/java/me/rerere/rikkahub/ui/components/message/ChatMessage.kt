@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
@@ -710,6 +711,7 @@ private fun ChatMessageBubble(
     val contentColor = contentColorFor(color)
     Box(
         modifier = modifier
+            .testTag("chat_message_bubble")
             .clipDrawing(shape)
             .background(color)
             // 点击与长按必须挂在同一个手势检测器上：两个指针处理器抢同一串事件时，

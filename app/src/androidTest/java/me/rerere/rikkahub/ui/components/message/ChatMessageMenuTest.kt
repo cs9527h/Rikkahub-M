@@ -7,6 +7,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -144,7 +146,11 @@ class ChatMessageMenuTest {
     @Test
     fun longPressOpensTheSameMenuAndQuotesThePressedBubble() {
         show(UIMessage.user("Synthetic question"))
-        compose.onNodeWithText("Synthetic question").performTouchInput { longClick() }
+        // 长按气泡本体而不是正文节点：正文由 BetterSelectionContainer 接管长按并进入文本选择，
+        // 选择浮层会一直占着 Compose 的空闲检测（实测 ComposeNotIdleException，run 47225012577）。
+        compose.onNodeWithTag("chat_message_bubble").performTouchInput {
+            longClick(Offset(8f, height / 2f))
+        }
 
         // 长按打开的就是「更多」那份菜单：常用项和危险项都在
         compose.onNodeWithText(label(R.string.copy_all)).assertIsDisplayed()
