@@ -49,8 +49,9 @@ jobs:
           node-version: '22'
       - name: Prepare web-ui build tools
         run: |
-          corepack enable
-          corepack prepare pnpm@10.15.0 --activate
+          # Node 镜像里 corepack 不一定在 PATH 上（实测 exit 127），直接装固定版本 pnpm
+          npm install -g pnpm@10.15.0
+          pnpm --version
           bash scripts/ci/pnpm-install.sh
       - name: Install Android SDK packages
         run: bash scripts/ci/install-android-sdk.sh
