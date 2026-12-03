@@ -50,7 +50,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
 import kotlin.uuid.Uuid
 import me.rerere.ai.provider.Model
-import me.rerere.ai.provider.ProviderSetting
+import me.rerere.ai.registry.ModelProviderKind
+import me.rerere.ai.registry.resolvedCapabilities
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowLeft01
 import me.rerere.hugeicons.stroke.ArrowRight01
@@ -126,6 +127,11 @@ internal fun FilesPicker(
 ) {
     val settings = LocalSettings.current
     val provider = chatModel?.findProvider(providers = settings.providers)
+    // 输入框的附件入口读解析后的能力（用户手动覆盖 > 已有元数据 > id 推断），不再按 provider 类型硬编码
+    val capabilities = chatModel?.resolvedCapabilities(ModelProviderKind.of(provider))
+    val allowVisionAttachments = capabilities?.canVision ?: true
+    val allowAudioAttachments = capabilities?.canAudio ?: true
+    val allowVideoAttachments = capabilities?.canVideo ?: true
     val navController = LocalNavController.current
     val workspaceRepository: WorkspaceRepository = koinInject()
     val workspaces by workspaceRepository.listFlow().collectAsState(initial = emptyList())
@@ -201,11 +207,15 @@ internal fun FilesPicker(
             ) {
                 AttachmentGrid(
                     actions = buildList {
-                        add(AttachmentAction(HugeIcons.Camera01, R.string.take_picture, onTakePic))
-                        add(AttachmentAction(HugeIcons.Image02, R.string.photo, onPickImage))
-                        add(AttachmentAction(HugeIcons.PaintBoard, R.string.sketch, onSketch))
-                        if (provider != null && provider is ProviderSetting.Google) {
+                        if (allowVisionAttachments) {
+                            add(AttachmentAction(HugeIcons.Camera01, R.string.take_picture, onTakePic))
+                            add(AttachmentAction(HugeIcons.Image02, R.string.photo, onPickImage))
+                            add(AttachmentAction(HugeIcons.PaintBoard, R.string.sketch, onSketch))
+                        }
+                        if (allowVideoAttachments) {
                             add(AttachmentAction(HugeIcons.Video01, R.string.video, onPickVideo))
+                        }
+                        if (allowAudioAttachments) {
                             add(AttachmentAction(HugeIcons.MusicNote03, R.string.audio, onPickAudio))
                         }
                         add(AttachmentAction(HugeIcons.Files02, R.string.upload_file, onPickFile))
