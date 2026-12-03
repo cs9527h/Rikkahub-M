@@ -16,6 +16,8 @@ import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.memory.MemoryConflictDetector
+import me.rerere.rikkahub.data.ai.memory.MemoryValueGate
+import me.rerere.rikkahub.data.ai.memory.statedFactKeys
 import me.rerere.rikkahub.data.model.MemoryFile
 import me.rerere.rikkahub.data.repository.MemoryRepository
 import me.rerere.rikkahub.data.repository.MemoryWriteResult
@@ -42,12 +44,17 @@ private const val IF_VERSION_DESCRIPTION =
  * 记忆库的读写工具，[assistantId] 决定操作哪个记忆库（助手自己的或全局的）。
  *
  * 何时读、何时写由 system prompt 里的记忆片段约束，这里只描述每个工具本身。
+ *
+ * @param valueGate 传入 [MemoryValueGate] 时，写入前会先过一遍「值不值得记」的判定
+ *   （RM-032）。后台自动整理用它挡住「帮我查一下」「谢谢」「这是什么？」这类噪声；
+ *   用户明确要求写记忆的聊天路径不传，保持「用户让写就写」。
  */
 fun buildMemoryTools(
     repository: MemoryRepository,
     assistantId: String,
     maxReadChars: Int = Int.MAX_VALUE,
     maxListedFiles: Int = Int.MAX_VALUE,
+    valueGate: MemoryValueGate? = null,
 ): List<Tool> = listOf(
     Tool(
         name = MemoryToolNames.READ,
@@ -121,13 +128,40 @@ fun buildMemoryTools(
                 required = listOf("path", "content", "if_version")
             )
         },
-        execute = { args ->
+        execute = { args -> run {
             val path = args.string("path")
             val content = args.string("content")
+            val ifVersion = args.string("if_version")
+            if (valueGate != null && ifVersion == MemoryRepository.NEW_FILE_VERSION) {
+                // 新建文件是自动整理最常走的路径：整段都是噪声时直接拒绝，别把它变成一份
+                // 以后每轮都会被召回的记忆。已经有正文的文件不动，避免误删用户内容。
+                val stored = repository.getFile(assistantId, path)?.let { statedFactKeys(it.body) }.orEmpty()
+                val judged = valueGate.judgeBody(content, stored)
+                if (judged.kept.isEmpty() && judged.dropped.isNotEmpty()) {
+                    return@run toolOutput {
+                        put("status", "skipped")
+                        put("path", path)
+                        put(
+                            "message",
+                            "Nothing here is durable enough to remember, so the file was not created. " +
+                                "Reason: ${judged.dropped.first().reason?.label ?: "noise"}. " +
+                                "Do not retry with the same text; skip it instead.",
+                        )
+                        put("dropped", buildJsonArray {
+                            judged.dropped.take(5).forEach { verdict ->
+                                add(buildJsonObject {
+                                    put("text", verdict.text)
+                                    put("reason", verdict.reason?.name ?: "")
+                                })
+                            }
+                        })
+                    }
+                }
+            }
             guarded(content) {
-                repository.writeFile(assistantId, path, content, args.string("if_version"), requireActive = true)
+                repository.writeFile(assistantId, path, content, ifVersion, requireActive = true)
             }.toToolOutput(path)
-        }
+        } }
     ),
     Tool(
         name = MemoryToolNames.STR_REPLACE,
@@ -169,10 +203,25 @@ fun buildMemoryTools(
                 required = listOf("path", "content", "if_version")
             )
         },
-        execute = { args ->
+        execute = { args -> run {
             val path = args.string("path")
             val content = args.string("content")
             if (content.isBlank()) error("content must not be blank")
+            if (valueGate != null) {
+                val stored = repository.getFile(assistantId, path)?.let { statedFactKeys(it.body) }.orEmpty()
+                val verdict = valueGate.judgeMemoryLine(content, stored)
+                if (verdict.dropped) {
+                    return@run toolOutput {
+                        put("status", "skipped")
+                        put("path", path)
+                        put(
+                            "message",
+                            "This line was not appended: ${verdict.reason?.label ?: "noise"}. " +
+                                "Only durable, user-stated facts belong in memory; skip it.",
+                        )
+                    }
+                }
+            }
             // 先看旧条目：同一个文件里已经有肯定/否定相反、数字不同或几乎同文的条目时，
             // 不直接追加，而是把旧条目和当前版本交回模型，让它读完后用 str_replace 合并。
             val existing = repository.getFile(assistantId, path)
@@ -228,7 +277,7 @@ fun buildMemoryTools(
                     existing?.let { put("current_version", it.version) }
                 }
             }
-        }
+        } }
     ),
     Tool(
         name = MemoryToolNames.DELETE,
