@@ -18,6 +18,9 @@ on:
     paths:
       - app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatList.kt
       - app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatMessageWindow.kt
+      - app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatMessageNavigation.kt
+      - app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatWindowCoordinates.kt
+      - app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatListPreview.kt
       - app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatScrollAnchor.kt
       - app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatPage.kt
       - app/src/main/java/me/rerere/rikkahub/service/ConversationSession.kt
@@ -59,7 +62,7 @@ jobs:
           git fetch --depth=1 origin "$BASE_SHA"
           changed=$(git diff --name-only FETCH_HEAD HEAD)
           if printf '%s\n' "$changed" | grep -qE \
-            '(ChatList|ChatMessageWindow|ChatScrollAnchor|ChatPage)\.kt|ConversationSession\.kt|ChatService\.kt|ChatWindowScrollRegressionTest|LongChatSendAnchorTest|LongChatSendLifecycleTest|ChatSessionMemoryPssTest|chat-window-regression\.yml|run_chat_window_regression\.sh'; then
+            '(ChatList|ChatListPreview|ChatMessageNavigation|ChatMessageWindow|ChatWindowCoordinates|ChatScrollAnchor|ChatPage)\.kt|ConversationSession\.kt|ChatService\.kt|ChatWindowScrollRegressionTest|LongChatSendAnchorTest|LongChatSendLifecycleTest|ChatSessionMemoryPssTest|chat-window-regression\.yml|run_chat_window_regression\.sh'; then
             echo relevant=true >> "$GITHUB_OUTPUT"
           else
             echo relevant=false >> "$GITHUB_OUTPUT"

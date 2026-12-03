@@ -75,6 +75,10 @@ class LongChatSendAnchorTest {
         )
         val observations = mutableListOf<Viewport>()
         val olderPages = mutableListOf<OlderPage>()
+        val navigationTarget = mutableStateOf<Uuid?>(null)
+        val navigationResults = mutableListOf<Uuid>()
+        var refillRequests = 0
+        var completedNavigations = 0
         lateinit var list: LazyListState
         lateinit var window: ChatMessageWindowState
 
@@ -124,6 +128,21 @@ class LongChatSendAnchorTest {
                 }.collect { fixture.observations += it }
             }
             val current = fixture.snapshot.value
+            ChatMessageNavigation(
+                targetId = fixture.navigationTarget.value,
+                conversation = current.conversation,
+                window = window,
+                listState = fixture.list,
+                loadFullHistory = {
+                    fixture.refillRequests++
+                    fixture.snapshot.value = Snapshot(fixture.full, stage = Stage.BACKFILLED)
+                },
+                onTargetResolved = { fixture.navigationResults += it.id },
+                onComplete = {
+                    fixture.completedNavigations++
+                    fixture.navigationTarget.value = null
+                },
+            )
             MaterialExpressiveTheme {
                 CompositionLocalProvider(
                     LocalSettings provides settings,
@@ -308,6 +327,47 @@ class LongChatSendAnchorTest {
                 target.id,
                 firstVisibleKey(fixture.list),
             )
+        }
+    }
+
+    @Test
+    fun searchDeepLinkWaitsForTheRefillAndKeepsTheExactNodeVisibleOnAppend() {
+        val fixture = Fixture(20_000)
+        val target = fixture.history[8_400]
+        fixture.navigationTarget.value = target.id
+        show(fixture)
+
+        compose.runOnIdle {
+            assertEquals(1, fixture.refillRequests)
+            assertEquals(1, fixture.completedNavigations)
+            assertEquals(listOf(target.id), fixture.navigationResults)
+            assertEquals("refill must land on the stable node key", target.id, firstVisibleKey(fixture.list))
+            fixture.snapshot.value = Snapshot(
+                fixture.full.copy(messageNodes = fixture.history + fixture.user),
+                loading = true,
+                stage = Stage.STREAMING,
+            )
+        }
+        compose.waitForIdle()
+        compose.runOnIdle {
+            assertEquals("an appended node must not replace the reading page", target.id, firstVisibleKey(fixture.list))
+        }
+    }
+
+    @Test
+    fun removedSearchTargetCompletesWithoutScrollingToAnUnrelatedRow() {
+        val fixture = Fixture(1_000)
+        show(fixture)
+        compose.runOnIdle {
+            fixture.navigationTarget.value = Uuid.fromLongs(11L, 20_000L)
+        }
+        compose.waitForIdle()
+        compose.runOnIdle {
+            assertEquals(1, fixture.refillRequests)
+            assertEquals(1, fixture.completedNavigations)
+            assertTrue(fixture.navigationResults.isEmpty())
+            val visible = firstVisibleKey(fixture.list)
+            assertTrue(visible is Uuid && visible in fixture.visibleTail)
         }
     }
 

@@ -19,12 +19,20 @@ class ChatMessageWindowState(
     initialCount: Int,
     val pageSize: Int = DEFAULT_PAGE_SIZE,
 ) {
-    /** 当前窗口第一条消息在完整会话里的下标。 */
+    /** 当前窗口首条消息在已加载 messageNodes 数组中的下标。 */
     var start by mutableIntStateOf((initialCount - pageSize).coerceAtLeast(0))
         private set
 
-    // 用户主动往上翻过之后，新消息到达时不再把窗口整体往后推，避免正在看的历史被抽走
-    private var userExpanded = false
+    internal var followingLatest by mutableStateOf(true)
+        private set
+
+    internal fun pauseFollowing() {
+        followingLatest = false
+    }
+
+    internal fun resumeFollowing() {
+        followingLatest = true
+    }
 
     /**
      * 当前 [start] 所在数组的全局起点，等于会话的 `historyStart`。
@@ -73,20 +81,15 @@ class ChatMessageWindowState(
         start = (globalStart - historyStart).coerceIn(0, maxStart)
     }
 
-    /** 跟随会话增长/缩短：没翻过历史时窗口贴着最新一页；条数变少时收回起点。 */
-    fun sync(totalCount: Int, atBottom: Boolean = true) {
+    /** A single follow preference applies to a refill, append and explicit jump. */
+    fun sync(totalCount: Int, atBottom: Boolean = followingLatest) {
         val maxStart = (totalCount - pageSize).coerceAtLeast(0)
-        // 回到列表底部就恢复跟随：否则用户只展开过一次历史，之后窗口永远停在旧起点，
-        // 新消息不断追加，LazyColumn 的 Key 表会重新长到全量，窗口化失效。
-        if (atBottom) userExpanded = false
-        // 只有停在底部时才跟着最新消息推进窗口；正在翻历史时让窗口原地不动，
-        // 新消息只是追加到窗口尾部，不会把用户正在看的那条抽走。
-        if (!userExpanded && atBottom && maxStart > start) start = maxStart
-        if (start > maxStart) start = maxStart
+        followingLatest = atBottom
+        start = if (atBottom) maxStart else start.coerceAtMost(maxStart)
     }
 
     fun loadOlder(): Int {
-        userExpanded = true
+        pauseFollowing()
         val old = start
         start = (start - pageSize).coerceAtLeast(0)
         return old - start
@@ -94,7 +97,7 @@ class ChatMessageWindowState(
 
     /** 数据库刚把更早的一页拼到最前面，视口跳到这一页顶部。 */
     fun jumpToStart() {
-        userExpanded = true
+        pauseFollowing()
         resetToStart = true
         start = 0
     }
@@ -110,7 +113,7 @@ class ChatMessageWindowState(
         ) {
             return null
         }
-        userExpanded = true
+        pauseFollowing()
         resetToStart = false
         start = 0
         return topOffset
@@ -118,15 +121,9 @@ class ChatMessageWindowState(
 
     /** 数据库分页时从旧页向新页翻，不把中间未展示的页一次性塞进 LazyColumn。 */
     fun loadNewer(totalCount: Int) {
-        userExpanded = true
+        pauseFollowing()
         val maxStart = (totalCount - pageSize).coerceAtLeast(0)
         start = (start + pageSize).coerceAtMost(maxStart)
-    }
-
-    /** 窗口态补齐成全量后，如果用户没有主动翻历史，回到最新一页，避免突然停在最旧消息。 */
-    fun completeHistory(totalCount: Int) {
-        if (userExpanded) return
-        start = (totalCount - pageSize).coerceAtLeast(0)
     }
 
     /**
@@ -137,7 +134,6 @@ class ChatMessageWindowState(
      */
     fun ensureVisible(arrayIndex: Int, totalCount: Int): Int {
         if (arrayIndex in 0 until totalCount && arrayIndex !in start until start + pageSize) {
-            userExpanded = true
             val maxStart = (totalCount - pageSize).coerceAtLeast(0)
             start = ((arrayIndex / pageSize) * pageSize).coerceAtMost(maxStart)
         }
@@ -154,8 +150,12 @@ class ChatMessageWindowState(
      * 会话全局下标。能否跳转只取决于它是否落在已加载的数组里，不能拿它和 `historyStart`
      * 比较——长会话窗口态下 0..119 全部小于 9880，那样会让概览点击静默失效。
      */
-    fun jumpTarget(arrayIndex: Int, totalCount: Int): Int? =
-        if (arrayIndex in 0 until totalCount) ensureVisible(arrayIndex, totalCount) else null
+    fun jumpTarget(arrayIndex: Int, totalCount: Int): Int? {
+        if (arrayIndex !in 0 until totalCount) return null
+        pauseFollowing()
+        ensureVisible(arrayIndex, totalCount)
+        return coordinates(totalCount).arrayToLazy(arrayIndex).takeIf { it >= 0 }
+    }
 
     /**
      * 当前窗口在三个坐标系里的唯一映射快照。锚点、概览、跳转等所有需要换算下标的地方

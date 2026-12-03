@@ -264,4 +264,20 @@ class ChatMessageWindowTest {
         // 越界下标仍然拒绝，避免滚到不存在的行。
         assertEquals(null, window.jumpTarget(120, 120))
     }
+
+    @Test fun explicitJumpPausesFollowingEvenWithinTheCurrentlyRenderedPage() {
+        for (count in listOf(100, 1_000, 10_000, 20_000)) {
+            val window = ChatMessageWindowState(count)
+            val target = window.start + 3
+            val readingStart = window.start
+            assertEquals(window.coordinates(count).arrayToLazy(target), window.jumpTarget(target, count))
+
+            val grownCount = count + window.pageSize
+            window.sync(grownCount)
+            assertEquals("reading page at size $count", readingStart, window.start)
+            window.resumeFollowing()
+            window.sync(grownCount)
+            assertEquals("following page at size $count", grownCount - window.pageSize, window.start)
+        }
+    }
 }

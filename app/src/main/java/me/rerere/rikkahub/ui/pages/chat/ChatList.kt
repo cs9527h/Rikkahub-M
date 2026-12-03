@@ -276,20 +276,18 @@ private fun ChatListNormal(
     // 发送时 ensureFullHistory 会把最近一页(120 条)换成全量(上万条)，LazyColumn 这一帧按
     // index 0 布局，旧写法会把它误判成“用户不在底部”，窗口因此停在 0，屏幕直接跳到最早一页，
     // 生成结束裁回一页后又回到最新一页——就是 RM-002 的“跳回历史再跳回底部”。
-    var followingLatest by remember(conversation.id) { mutableStateOf(true) }
     var loadingOlderHistory by remember(conversation.id) { mutableStateOf(false) }
-    val followingLatestState by rememberUpdatedState(followingLatest)
     // 换数组时先把窗口起点平移到新坐标系，这一步只在 historyStart 变化时写一次状态。
     messageWindow.rebaseHistory(conversation.historyStart, conversation.messageNodes.size, conversation.hasOlderHistory)
     LaunchedEffect(state, conversation.id) {
         state.interactionSource.interactions.collect { interaction ->
             if (interaction is androidx.compose.foundation.interaction.DragInteraction.Start) {
-                followingLatest = false
+                messageWindow.pauseFollowing()
             }
         }
     }
-    LaunchedEffect(conversation.messageNodes.size) {
-        messageWindow.sync(conversation.messageNodes.size, atBottom = followingLatestState && !loadingOlderHistory)
+    LaunchedEffect(conversation.id, conversation.historyStart, conversation.messageNodes.size) {
+        if (!loadingOlderHistory) messageWindow.sync(conversation.messageNodes.size)
     }
     // 坐标映射只由窗口产出这一份快照；锚点从这里读，不再另存 start/offset 拷贝。
     val coordinates = messageWindow.coordinates(conversation.messageNodes.size)
@@ -316,7 +314,7 @@ private fun ChatListNormal(
                 val scrollAmount = (state.layoutInfo.viewportSize.height - coveredPx).coerceAtLeast(0f) *
                     currentSettings.volumeKeyScrollRatio
                 // 用户主动翻页同样退出跟随，否则下一条消息会把窗口和视口一起拽回底部
-                followingLatest = false
+                messageWindow.pauseFollowing()
                 scope.launch { state.scrollBy(if (isVolumeUp) -scrollAmount else scrollAmount) }
                 true
             } else {
@@ -381,7 +379,7 @@ private fun ChatListNormal(
     // 会话坐标整体换掉时（发送前换全量、生成结束裁回最近一页），LazyColumn 的 key 表被替换，
     // 视口会停在新数组的第 0 行。跟随时必须显式落回最后一行，否则用户生成结束就被丢回本页开头。
     LaunchedEffect(conversation.id, conversation.historyStart, messageWindow.start) {
-        if (followingLatestState && windowAtLatestState && !loadingOlderHistory) {
+        if (messageWindow.followingLatest && windowAtLatestState && !loadingOlderHistory && scrollAnchor.autoFollow) {
             state.requestScrollToItem((visibleNodes.lastIndex + topOffset).coerceAtLeast(0))
         }
     }
@@ -391,12 +389,7 @@ private fun ChatListNormal(
             !loadingOlderHistory && windowAtLatestState && !state.isScrollInProgress &&
                 !state.canScrollForward && state.layoutInfo.visibleItemsInfo.any { it.key == SCROLL_BOTTOM_KEY }
         }.collect { atActualBottom ->
-            if (atActualBottom) followingLatest = true
-        }
-    }
-    LaunchedEffect(conversation.historyComplete, conversation.messageNodes.size) {
-        if (conversation.historyComplete) {
-            messageWindow.completeHistory(conversation.messageNodes.size)
+            if (atActualBottom) messageWindow.resumeFollowing()
         }
     }
     // 流式输出时会频繁重组，只在相关配置变了才重新查找模型
@@ -422,7 +415,7 @@ private fun ChatListNormal(
                 snapshotFlow { state.layoutInfo.visibleItemsInfo }.collect { visibleItemsInfo ->
                     // println("is bottom = ${visibleItemsInfo.isAtBottom()}, scroll = ${state.isScrollInProgress}, can_scroll = ${state.canScrollForward}, loading = $loading")
                     if (!state.isScrollInProgress && loadingState && scrollAnchor.autoFollow &&
-                        followingLatestState && windowAtLatestState && !loadingOlderHistory
+                        messageWindow.followingLatest && windowAtLatestState && !loadingOlderHistory
                     ) {
                         if (visibleItemsInfo.isAtBottom()) {
                             state.requestScrollToItem((state.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
@@ -473,7 +466,7 @@ private fun ChatListNormal(
                                     val anchor = state.layoutInfo.visibleItemsInfo
                                         .firstOrNull { it.key != LOAD_EARLIER_KEY }
                                     loadingOlderHistory = true
-                                    followingLatest = false
+                                    messageWindow.pauseFollowing()
                                     scrollAnchor.onUserScroll()
                                     scope.launch {
                                         try {
@@ -616,7 +609,7 @@ private fun ChatListNormal(
                         item(key = "LOAD_NEWER") {
                             TextButton(
                                 onClick = {
-                                    followingLatest = false
+                                    messageWindow.pauseFollowing()
                                     scrollAnchor.onUserScroll()
                                     messageWindow.loadNewer(conversation.messageNodes.size)
                                 },
@@ -720,7 +713,12 @@ private fun ChatListNormal(
                 scope = scope,
                 state = state,
                 onBeforeScroll = { toBottom ->
-                    if (toBottom) scrollAnchor.release() else scrollAnchor.onUserScroll()
+                    if (toBottom) {
+                        scrollAnchor.release()
+                    } else {
+                        messageWindow.pauseFollowing()
+                        scrollAnchor.onUserScroll()
+                    }
                 },
             )
 

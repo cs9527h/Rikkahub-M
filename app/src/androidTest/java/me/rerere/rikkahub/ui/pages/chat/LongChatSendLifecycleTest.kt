@@ -61,9 +61,6 @@ class LongChatSendLifecycleTest {
             val index = nodes.indexOf(anchorId ?: return@LaunchedEffect)
             if (index >= 0) window.ensureVisible(index, nodes.size)
         }
-        if (complete) {
-            LaunchedEffect(nodes.size) { window.completeHistory(nodes.size) }
-        }
         val start = window.start.coerceAtMost(nodes.size)
         val end = (start + window.pageSize).coerceAtMost(nodes.size)
         val topOffset = window.topOffset

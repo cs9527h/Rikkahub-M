@@ -236,29 +236,35 @@ fun ChatPage(
     val messageWindow = remember(conversation.id, conversation.messageNodes.isNotEmpty()) {
         ChatMessageWindowState(conversation.messageNodes.size)
     }
-    LaunchedEffect(nodeId, messageId, conversation.messageNodes.size, conversation.historyStart) {
-        if (!vm.chatListInitialized && conversation.messageNodes.isNotEmpty()) {
-            if (nodeId != null) {
-                val index = conversation.messageNodes.indexOfFirst { it.id == nodeId }
-                if (index >= 0) {
-                    val node = conversation.messageNodes[index]
-                    val selectIndex = branchIndexOf(node, messageId)
-                    // 节点里已经删掉的分支不再切；当前就是这条也不用重复写库
-                    if (selectIndex >= 0 && selectIndex != node.selectIndex) {
-                        vm.selectMessageNode(node.id, selectIndex)
-                    }
-                    val local = messageWindow.ensureVisible(index, conversation.messageNodes.size)
-                    repeat(4) { withFrameNanos { } }
-                    chatListState.scrollToItem(local)
-                } else if (!conversation.historyComplete) {
-                    // 深链目标在更早的页里：补齐后再由 size/historyStart 变化重跑本 effect。
-                    vm.ensureFullHistory()
+    var overviewTarget by remember(conversation.id) { mutableStateOf<Uuid?>(null) }
+    val navigationTarget = overviewTarget ?: nodeId.takeUnless { vm.chatListInitialized }
+    ChatMessageNavigation(
+        targetId = navigationTarget,
+        conversation = conversation,
+        window = messageWindow,
+        listState = chatListState,
+        loadFullHistory = { vm.ensureFullHistory() },
+        onTargetResolved = { node ->
+            if (overviewTarget == null) {
+                val selectIndex = branchIndexOf(node, messageId)
+                if (selectIndex >= 0 && selectIndex != node.selectIndex) {
+                    vm.selectMessageNode(node.id, selectIndex)
                 }
-            } else if (!vm.scrollAnchor.hasScrollTarget) {
+            }
+        },
+        onComplete = {
+            overviewTarget = null
+            vm.chatListInitialized = true
+        },
+    )
+    LaunchedEffect(nodeId, conversation.id, conversation.messageNodes.isNotEmpty()) {
+        if (nodeId == null && !vm.chatListInitialized && conversation.messageNodes.isNotEmpty()) {
+            if (!vm.scrollAnchor.hasScrollTarget) {
                 repeat(4) { withFrameNanos { } }
-                chatListState.scrollToItem(
-                    (chatListState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
-                )
+                // An explicit overview jump takes precedence over the initial bottom positioning.
+                if (overviewTarget == null && !vm.chatListInitialized) {
+                    chatListState.scrollToItem((chatListState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
+                }
             }
             vm.chatListInitialized = true
         }
@@ -297,6 +303,7 @@ fun ChatPage(
             vm = vm,
             chatListState = chatListState,
             messageWindow = messageWindow,
+            onJumpToNode = { overviewTarget = it },
             uiState = uiState,
             selectionState = selectionState,
             assistant = assistant,
@@ -323,6 +330,7 @@ private fun ChatPageContent(
     vm: ChatVM,
     chatListState: LazyListState,
     messageWindow: ChatMessageWindowState,
+    onJumpToNode: (Uuid) -> Unit,
     uiState: ChatPageUiState,
     selectionState: ChatSelectionState,
     assistant: Assistant,
@@ -547,21 +555,7 @@ private fun ChatPageContent(
                 onJumpToMessage = { nodeId ->
                     vm.scrollAnchor.release()
                     previewMode = false
-                    scope.launch {
-                        // 概览只回传稳定消息 id，不带下标：窗口态/全量态、甚至补齐历史前后，
-                        // 同一个 id 都能定位；下标一律在当前已加载数组里现查，避免过期下标跳到错误节点。
-                        var nodes = vm.conversation.value.messageNodes
-                        var arrayIndex = nodes.indexOfFirst { it.id == nodeId }
-                        if (arrayIndex < 0 && !vm.conversation.value.historyComplete) {
-                            vm.ensureFullHistory()
-                            nodes = vm.conversation.value.messageNodes
-                            arrayIndex = nodes.indexOfFirst { it.id == nodeId }
-                        }
-                        if (arrayIndex < 0) return@launch
-                        val local = messageWindow.jumpTarget(arrayIndex, nodes.size) ?: return@launch
-                        repeat(4) { withFrameNanos { } }
-                        chatListState.scrollToItem(local)
-                    }
+                    onJumpToNode(nodeId)
                 },
                 onToolApproval = { toolCallId, approved, reason ->
                     vm.handleToolApproval(toolCallId, approved, reason)
