@@ -96,7 +96,7 @@
 - [x] RM-066 **API密钥泄露** — `common/util/ExceptionDiagnostics.kt` 不输出 message/toString，只留类型、因果链与代码位置；`ExceptionDiagnosticsTest` 断言 secret、路径、URL 不漏。
 - [ ] RM-067 **Web服务文件安全** — 鉴权、路径穿越、XSS、访问控制。
 - [x] RM-068 **Crashlytics** — 已移除 Firebase/Crashlytics 插件与依赖；仓库从未提交 `google-services.json`，CI 用无效占位项目，生产 APK 无法上报。并移除 `di/AppModule.kt` 中无消费方的 `Firebase.crashlytics` 绑定；`scripts/test_no_firebase.py` 增加源码层校验防回退。CI run 46230631604：编译、单测（1355 PASSED / 0 FAILED）、Lint、模拟器迁移全部 success。
-- [ ] RM-069 **废弃代码资源** — 确认无引用及动态加载后清理。
+- [ ] RM-069 **废弃代码资源** — 确认无引用及动态加载后清理。（2026-12-04 新增 `scripts/ci/dead_code_scan.py` 与基线门禁 `dead-code.yml`，补 14 条解析/排除/基线用例；修复解析缺陷后全仓候选 9 条，已删除 `Leaderboard`、`JsonObject.getByKey`、`Throwable.retryAllowed()` 3 条确认无引用项，其余 6 条进基线并逐条写明保留理由；见 [记录](audit/2026-12-04-rm069-dead-code.md)。RM-069 不勾选：剩余候选仍需动态入口复核）
 - [x] RM-070 **Lint警告** — 重新统计并分类处理，不关闭规则。（2026-12-03：实测 284（W281/H3/E0）→ 修排印后约 120 → #106 删 12 个零引用资源与拼写后 **102（W99/H3/E0）**；剩余按中文排版误报、复数规则、品牌图标、推荐性改写、需运行期证据分类记录，未改文案、未 suppress。见 `docs/audit/2026-12-03-round10-evidence.md`）
 - [ ] RM-071 **依赖漏洞** — 依赖清单及高危漏洞处置。（2026-12-03：OSV 扫描 104 个声明依赖 0 命中、0 无法检查；脚本 `scripts/ci/dependency_audit.py`。传递依赖与 GitHub Actions 未覆盖，Dependabot 在本仓库关闭，故不勾选）
 - [ ] RM-072 **自动化回归** — 新增修复均有测试。
