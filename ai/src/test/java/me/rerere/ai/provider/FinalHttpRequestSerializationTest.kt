@@ -232,4 +232,186 @@ class FinalHttpRequestSerializationTest {
         assertTrue("最后一条用户消息必须完整保留", sent.any { it.startsWith("第 7 条：") })
         assertTrue("第一条用户消息必须完整保留", sent.any { it.startsWith("第 0 条：") })
     }
+
+    // ---- 第九轮补齐：提示词稳定、记忆增删恢复、分支、Schema、大上下文、其余协议 ----
+
+    private fun system(text: String = "你是助手，说话简短") =
+        UIMessage(role = MessageRole.SYSTEM, parts = listOf(me.rerere.ai.ui.UIMessagePart.Text(text)))
+
+    private fun prefixUpToLastUser(text: String): String {
+        val index = text.lastIndexOf("\"最后一条")
+        check(index > 0) { "找不到最后一条用户消息" }
+        return text.substring(0, index)
+    }
+
+    @Test
+    fun `system prompt bytes do not change when the new turn differs`() {
+        val history = listOf(system(), UIMessage.user("第一条"), UIMessage.assistant("收到"))
+        val generation = params(sessionId = "fixed-session")
+        val first = captureOpenAiBody(history + UIMessage.user("最后一条 A"), generation)
+        val second = captureOpenAiBody(history + UIMessage.user("最后一条 B"), generation)
+
+        // 换一条新问题，系统提示 + 历史的前缀必须逐字节不变，否则每轮都 miss 缓存
+        assertEquals(prefixUpToLastUser(first), prefixUpToLastUser(second))
+        assertNotEquals(first, second)
+    }
+
+    @Test
+    fun `removing memory restores the exact body it would send without memory`() {
+        val history = listOf(system(), UIMessage.user("第一条"), UIMessage.assistant("收到"))
+        val generation = params(sessionId = "fixed-session")
+        val plain = captureOpenAiBody(history + UIMessage.user("最后一条"), generation)
+        val withMemory = captureOpenAiBody(
+            history + UIMessage.user("最后一条\n\n<memory>用户是 Android 开发者</memory>"),
+            generation,
+        )
+        assertNotEquals(plain, withMemory)
+
+        // 记忆被删掉以后，请求必须回到与从未注入完全一致的状态（不是「差不多」）
+        val afterRemoval = captureOpenAiBody(history + UIMessage.user("最后一条"), generation)
+        assertEquals(plain, afterRemoval)
+    }
+
+    @Test
+    fun `updating memory keeps the prefix and only rewrites the memory block`() {
+        val history = listOf(system(), UIMessage.user("第一条"), UIMessage.assistant("收到"))
+        val generation = params(sessionId = "fixed-session")
+        val oldNote = "最后一条\n\n<memory>用户喜欢 Kotlin</memory>"
+        val newNote = "最后一条\n\n<memory>用户喜欢 Kotlin 和 Compose</memory>"
+        val before = captureOpenAiBody(history + UIMessage.user(oldNote), generation)
+        val after = captureOpenAiBody(history + UIMessage.user(newNote), generation)
+
+        assertEquals(prefixUpToLastUser(before), prefixUpToLastUser(after))
+        assertNotEquals(before, after)
+    }
+
+    @Test
+    fun `regenerated branch is deterministic and leaves the earlier prefix alone`() {
+        // 同一节点上的两个候选回复：选中哪条就发哪条，前缀（系统提示 + 之前的历史）不受影响
+        val history = listOf(system(), UIMessage.user("第一条"), UIMessage.assistant("收到"))
+        val generation = params(sessionId = "fixed-session")
+        val branchA = history + UIMessage.assistant("候选 A") + UIMessage.user("最后一条")
+        val branchB = history + UIMessage.assistant("候选 B") + UIMessage.user("最后一条")
+        val a1 = captureOpenAiBody(branchA, generation)
+        val a2 = captureOpenAiBody(branchA, generation)
+        val b = captureOpenAiBody(branchB, generation)
+
+        assertEquals(a1, a2)
+        assertNotEquals(a1, b)
+        assertEquals(prefixUpToLastUser(a1), prefixUpToLastUser(b))
+    }
+
+    @Test
+    fun `tool parameter schema keeps its structure and required list`() {
+        val schema = InputSchema.Obj(
+            kotlinx.serialization.json.JsonObject(
+                mapOf(
+                    "type" to kotlinx.serialization.json.JsonPrimitive("object"),
+                    "properties" to kotlinx.serialization.json.JsonObject(
+                        mapOf(
+                            "query" to kotlinx.serialization.json.JsonObject(
+                                mapOf(
+                                    "type" to kotlinx.serialization.json.JsonPrimitive("string"),
+                                    "description" to kotlinx.serialization.json.JsonPrimitive("搜索词"),
+                                )
+                            )
+                        )
+                    ),
+                    "required" to kotlinx.serialization.json.JsonArray(
+                        listOf(kotlinx.serialization.json.JsonPrimitive("query"))
+                    ),
+                )
+            )
+        )
+        val tool = Tool(
+            name = "search_conversations",
+            description = "搜索历史会话",
+            parameters = { schema },
+            execute = { emptyList() },
+        )
+        val body = captureOpenAiBody(
+            listOf(UIMessage.user("查一下")),
+            params(model = model(tools = true), tools = listOf(tool)),
+        ).let { json.parseToJsonElement(it).jsonObject }
+
+        val function = body["tools"]!!.jsonArray.first().jsonObject["function"]!!.jsonObject
+        val parameters = function["parameters"]!!.jsonObject
+        assertEquals("object", parameters["type"]!!.jsonPrimitive.content)
+        val properties = parameters["properties"]!!.jsonObject
+        assertTrue("query 参数必须保留", properties.containsKey("query"))
+        val required = parameters["required"]!!.jsonArray.map { it.jsonPrimitive.content }
+        assertEquals(listOf("query"), required)
+    }
+
+    @Test
+    fun `twenty forty fifty kilobyte histories keep every message and order`() {
+        val generation = params(sessionId = "fixed-session")
+        for (targetChars in listOf(20_000, 40_000, 50_000)) {
+            // 每条消息 1K 字符左右，按目标总长铺满，最后一条带唯一标记
+            val perMessage = "历史上下文内容".repeat(160)
+            val rounds = (targetChars / (perMessage.length * 2)).coerceAtLeast(1)
+            val messages = buildList {
+                add(system())
+                repeat(rounds) { index ->
+                    add(UIMessage.user("第 $index 轮：$perMessage"))
+                    add(UIMessage.assistant("收到 $index"))
+                }
+                add(UIMessage.user("最后一条"))
+            }
+            val body = captureOpenAiBody(messages, generation)
+            val parsed = json.parseToJsonElement(body).jsonObject
+            val sent = parsed["messages"]!!.jsonArray
+
+            assertEquals("$targetChars 字符上下文不得丢消息", messages.size, sent.size)
+            assertTrue("请求体应当超过 $targetChars 字符", body.length > targetChars)
+            val contents = sent.mapNotNull {
+                it.jsonObject["content"]?.jsonPrimitive?.content
+            }
+            assertTrue("最后一轮必须在", contents.any { it.startsWith("第 ${rounds - 1} 轮：") })
+            assertTrue("最后一条必须在", contents.contains("最后一条"))
+        }
+    }
+
+    @Test
+    fun `openai responses protocol sends its own body shape`() {
+        val capture = Capture()
+        val provider = OpenAIProvider(client(capture))
+        runCatching {
+            runBlocking {
+                withTimeoutOrNull(3_000) {
+                    provider.streamText(
+                        openAiSetting().copy(useResponseApi = true),
+                        listOf(system(), UIMessage.user("你好")),
+                        params(model = model("gpt-5-codex"), sessionId = "fixed-session"),
+                    ).collect { }
+                }
+            }
+        }
+        val body = json.parseToJsonElement(checkNotNull(capture.body)).jsonObject
+        // Responses 协议用 input 而不是 messages，且 system 走 instructions
+        assertTrue("Responses 必须带 input", body.containsKey("input"))
+        assertTrue("Responses 不应带 messages", !body.containsKey("messages"))
+        assertEquals("true", body["stream"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `google protocol targets generateContent and keeps contents`() {
+        val capture = Capture()
+        val provider = me.rerere.ai.provider.providers.google.GoogleProvider(client(capture))
+        runCatching {
+            runBlocking {
+                withTimeoutOrNull(3_000) {
+                    provider.streamText(
+                        ProviderSetting.Google(apiKey = "test-key"),
+                        listOf(system(), UIMessage.user("你好")),
+                        params(model = model("gemini-2.5-flash"), sessionId = "fixed-session"),
+                    ).collect { }
+                }
+            }
+        }
+        val url = checkNotNull(capture.url) { "请求没有到达 OkHttp 拦截器" }
+        assertTrue("URL 应当指向 generateContent：$url", url.contains(":streamGenerateContent"))
+        val body = json.parseToJsonElement(checkNotNull(capture.body)).jsonObject
+        assertTrue("contents 必须在", body.containsKey("contents"))
+    }
 }
