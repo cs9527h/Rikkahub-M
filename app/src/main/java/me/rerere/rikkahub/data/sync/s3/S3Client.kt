@@ -210,6 +210,9 @@ class S3Client(
                 staging.delete()
                 throw failure
             }
+            // Log.d 返回 Int：块尾不留 Unit 会让 runCatchingCancellable 推成 Result<Int>，
+            // 与声明的 Result<Unit> 冲突（编译错误：Return type mismatch）。
+            Unit
         }
     }
 
