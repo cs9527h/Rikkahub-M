@@ -29,6 +29,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.ReasoningLevel
 import me.rerere.ai.core.TokenUsage
@@ -64,6 +65,10 @@ import me.rerere.ai.util.KeyRoulette
 import me.rerere.ai.util.configureReferHeaders
 import me.rerere.ai.util.configureSessionHeaders
 import me.rerere.ai.util.encodeBase64
+import me.rerere.ai.util.encodeDocument
+import me.rerere.ai.util.EncodedDocument
+import me.rerere.ai.util.MAX_DOCUMENT_TEXT_CHARS
+import me.rerere.ai.util.asTextOrNotice
 import me.rerere.ai.util.json
 import me.rerere.ai.util.logRequestBody
 import me.rerere.ai.util.mergeCustomBody
@@ -745,7 +750,51 @@ class ClaudeProvider(private val client: OkHttpClient, context: Context? = null)
             }
         }
 
-        // Claude Messages 只接受 text/image/document 块：音频和视频留占位文本，避免整段内容消失
+        // Claude Messages 接受 text/image/document 块：PDF 走 base64 document，文本类走 text source，
+        // 音频和视频留占位文本，避免整段内容消失
+        is UIMessagePart.Document -> buildJsonObject {
+            when (val document = encodeDocument().getOrNull()) {
+                is EncodedDocument.Binary -> {
+                    put("type", "document")
+                    putJsonObject("source") {
+                        put("type", "base64")
+                        put("media_type", document.mimeType)
+                        put("data", document.base64)
+                    }
+                    put("title", document.fileName)
+                }
+
+                is EncodedDocument.Text -> {
+                    put("type", "document")
+                    putJsonObject("source") {
+                        put("type", "text")
+                        put("media_type", "text/plain")
+                        put(
+                            "data",
+                            buildString {
+                                append(document.text)
+                                if (document.truncated) {
+                                    append("\n\n[Document truncated at ")
+                                    append(MAX_DOCUMENT_TEXT_CHARS)
+                                    append(" characters]")
+                                }
+                            }
+                        )
+                    }
+                    put("title", document.fileName)
+                }
+
+                else -> {
+                    put("type", "text")
+                    put(
+                        "text",
+                        document?.asTextOrNotice()
+                            ?: "[Document omitted: $fileName ($mime): could not be read]"
+                    )
+                }
+            }
+        }
+
         is UIMessagePart.Audio -> buildJsonObject {
             put("type", "text")
             put("text", "[Audio omitted: Claude does not accept audio input]")

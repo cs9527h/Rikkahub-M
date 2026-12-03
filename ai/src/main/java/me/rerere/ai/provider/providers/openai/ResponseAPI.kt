@@ -55,6 +55,9 @@ import me.rerere.ai.util.KeyRoulette
 import me.rerere.ai.util.configureReferHeaders
 import me.rerere.ai.util.configureSessionHeaders
 import me.rerere.ai.util.encodeBase64
+import me.rerere.ai.util.encodeDocument
+import me.rerere.ai.util.asTextOrNotice
+import me.rerere.ai.util.EncodedDocument
 import me.rerere.ai.util.json
 import me.rerere.ai.util.logRequestBody
 import me.rerere.ai.util.mergeCustomBody
@@ -255,7 +258,7 @@ class ResponseAPI(
                         put("content", systemPrompt)
                     })
                 }
-                buildMessages(messages).forEach { add(it) }
+                buildMessages(messages, capabilities.supportsDocumentInput).forEach { add(it) }
             }
 
             // reasoning
@@ -327,7 +330,10 @@ class ResponseAPI(
         }.mergeCustomBody(params.customBody)
     }
 
-    internal fun buildMessages(messages: List<UIMessage>) = buildJsonArray {
+    internal fun buildMessages(
+        messages: List<UIMessage>,
+        supportsDocumentInput: Boolean = true,
+    ) = buildJsonArray {
         messages
             .filter { message ->
                 message.role != MessageRole.SYSTEM && (
@@ -341,7 +347,7 @@ class ResponseAPI(
                 if (message.role == MessageRole.ASSISTANT) {
                     addAssistantItems(message)
                 } else {
-                    addUserItems(message)
+                    addUserItems(message, supportsDocumentInput)
                 }
             }
     }
@@ -528,17 +534,45 @@ class ResponseAPI(
     private fun unsupportedMediaNotice(kind: String) =
         "[$kind omitted: the current provider does not accept $kind input]"
 
-    private fun JsonArrayBuilder.addUserItems(message: UIMessage) {
+    private fun JsonArrayBuilder.addUserItems(message: UIMessage, supportsDocumentInput: Boolean = true) {
         val contentParts = message.parts.filter {
             it is UIMessagePart.Text || it is UIMessagePart.Image ||
-                it is UIMessagePart.Audio || it is UIMessagePart.Video
+                it is UIMessagePart.Audio || it is UIMessagePart.Video ||
+                it is UIMessagePart.Document
         }
         if (contentParts.isNotEmpty()) {
-            addContentItem(message.role, contentParts)
+            addContentItem(message.role, contentParts, supportsDocumentInput)
         }
     }
 
-    private fun JsonArrayBuilder.addContentItem(role: MessageRole, parts: List<UIMessagePart>) {
+    private fun documentContentItem(
+        part: UIMessagePart.Document,
+        supportsDocumentInput: Boolean,
+    ): JsonObject {
+        val encoded = part.encodeDocument().getOrNull()
+        return if (supportsDocumentInput && encoded is EncodedDocument.Binary) {
+            buildJsonObject {
+                put("type", "input_file")
+                put("filename", encoded.fileName)
+                put("file_data", "data:${encoded.mimeType};base64,${encoded.base64}")
+            }
+        } else {
+            buildJsonObject {
+                put("type", "input_text")
+                put(
+                    "text",
+                    encoded?.asTextOrNotice()
+                        ?: "[Document omitted: ${part.fileName} (${part.mime}): could not be read]"
+                )
+            }
+        }
+    }
+
+    private fun JsonArrayBuilder.addContentItem(
+        role: MessageRole,
+        parts: List<UIMessagePart>,
+        supportsDocumentInput: Boolean = true,
+    ) {
         if (parts.isEmpty()) return
 
         add(buildJsonObject {
@@ -580,6 +614,9 @@ class ResponseAPI(
                                 put("type", "input_text")
                                 put("text", unsupportedMediaNotice("Video"))
                             })
+
+                            // Responses 支持 input_file：PDF 走 base64 data URL，文本类内联，其余占位。
+                            is UIMessagePart.Document -> add(documentContentItem(part, supportsDocumentInput))
 
                             else -> {}
                         }
@@ -788,7 +825,8 @@ private fun List<UIMessagePart>.isOnlyTextPart(): Boolean {
     // 否则「文本 + 音频」会被判成纯文本，附件又被整条丢掉。
     val gonnaSend = filter {
         it is UIMessagePart.Text || it is UIMessagePart.Image ||
-            it is UIMessagePart.Audio || it is UIMessagePart.Video
+            it is UIMessagePart.Audio || it is UIMessagePart.Video ||
+            it is UIMessagePart.Document
     }.size
     val texts = filter { it is UIMessagePart.Text }.size
     return gonnaSend == texts && texts == 1
@@ -803,6 +841,8 @@ internal data class ResponseProviderCapabilities(
     val supportsSamplingParams: Boolean = true,
     // 非推理模型也请求加密推理内容：不保存会话时，自带推理的模型要靠它接上多轮推理
     val alwaysIncludeEncryptedContent: Boolean = false,
+    // 是否接受 input_file 文档块；只有确认支持的 OpenAI Responses 后端才置 true
+    val supportsDocumentInput: Boolean = true,
     // 推理档位对应的 reasoning.effort（参数依次是档位、模型 id），返回 null 时不带
     val reasoningEffort: (
         ReasoningLevel,
