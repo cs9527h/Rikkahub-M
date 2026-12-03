@@ -74,6 +74,7 @@ internal fun webDavFailureOf(error: Throwable): WebDavFailure {
     while (cursor != null && depth < MAX_CAUSE_DEPTH) {
         when (cursor) {
             is WebDavException -> return webDavFailureOfStatus(cursor.statusCode)
+            is WebDavLocalDownloadException -> return WebDavFailure.UNKNOWN
             is SocketTimeoutException -> return WebDavFailure.TIMEOUT
             is UnknownHostException, is ConnectException, is SSLException -> return WebDavFailure.NETWORK
             is IOException -> if (fallback == null) fallback = WebDavFailure.NETWORK

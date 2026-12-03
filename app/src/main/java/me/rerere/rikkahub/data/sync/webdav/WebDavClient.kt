@@ -146,13 +146,7 @@ class WebDavClient(
             val url = config.buildUrl(path)
             Log.d(TAG, "GET (download to file): $url")
 
-            retry.run { attempt ->
-                // 上一次尝试可能已经写了半截文件：重试前必须清掉，
-                // 否则断流重连后会把「旧内容 + 新内容」拼成一个看似完整的备份
-                if (attempt > 1) {
-                    targetFile.delete()
-                }
-
+            retry.run {
                 httpClient.prepareRequest(url) {
                     method = HttpMethod.Get
                     basicAuth(config.username, config.password)
@@ -168,18 +162,10 @@ class WebDavClient(
                     }
 
                     val channel = response.bodyAsChannel()
-                    targetFile.outputStream().use { outputStream ->
-                        val buffer = ByteArray(64 * 1024)
-                        while (true) {
-                            val bytesRead = channel.readAvailable(buffer)
-                            // -1 才是流结束：只等 isClosedForRead 时若该标志没有置位，
-                            // 这里会 100% CPU 空转到用户杀进程。
-                            if (bytesRead < 0) break
-                            if (bytesRead > 0) {
-                                outputStream.write(buffer, 0, bytesRead)
-                            } else if (channel.isClosedForRead) {
-                                break
-                            }
+                    // Opening the file truncates any partial bytes from a previous attempt.
+                    copyWebDavDownload(targetFile::outputStream) { buffer ->
+                        channel.readAvailable(buffer).let { count ->
+                            if (count == 0 && channel.isClosedForRead) -1 else count
                         }
                     }
                     Log.d(TAG, "downloadToFile success: downloaded ${targetFile.length()} bytes")
