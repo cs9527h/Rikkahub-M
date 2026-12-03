@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from dataclasses import dataclass, field, asdict
@@ -116,7 +117,8 @@ def build_manifest(items: list[Item], header_count: int | None) -> dict:
 
 
 def check(plan_items: list[Item], header_count: int | None, manifest: dict,
-          verify_git: bool = False, strict: bool = False) -> list[str]:
+          verify_git: bool = False, strict: bool = False,
+          base_ref: str = "origin/master") -> list[str]:
     problems: list[str] = []
     expected_ids = [f"RM-{n:03d}" for n in range(1, 86)]
 
@@ -158,13 +160,58 @@ def check(plan_items: list[Item], header_count: int | None, manifest: dict,
         problems.append(f"{len(gaps)} 项已勾选但没有任何 PR/commit/CI 证据：{', '.join(gaps)}")
 
     if verify_git:
-        import subprocess
-        have = subprocess.run(["git", "-C", str(ROOT), "log", "--all", "--format=%H"],
-                              capture_output=True, text=True).stdout.split()
-        for i in checked:
-            for sha in i.evidence.get("commits", []):
-                if not any(h.startswith(sha) for h in have):
-                    problems.append(f"{i.id} 的证据提交 {sha} 不在当前仓库历史里")
+        problems.extend(verify_merges_into(checked, base_ref))
+    return problems
+
+
+def reachable_commits(ref: str) -> set[str] | None:
+    """某分支可达的提交集合；ref 不存在时返回 None（由调用方报错，不静默放过）。"""
+    import subprocess
+    result = subprocess.run(
+        ["git", "-C", str(ROOT), "log", ref, "--format=%H"], capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        return None
+    return set(result.stdout.split())
+
+
+def all_known_commits() -> set[str]:
+    import subprocess
+    result = subprocess.run(["git", "-C", str(ROOT), "log", "--all", "--format=%H"],
+                            capture_output=True, text=True)
+    return set(result.stdout.split()) if result.returncode == 0 else set()
+
+
+def classify_evidence(items, master: set[str], upstream: set[str],
+                      known: set[str]) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """把证据提交分三类：可接受 / 只在分支上（未合入）/ 仓库里查不到。
+
+    上游提交（`rikkahub/rikkahub`）在计划书里会被引用来说明「这条上游修复我方已有更稳实现」，
+    它们本来就不该出现在我方 master 上；但分支上未合并的提交必须报出来——用户口径是
+    「只有合入 master 才算完成」，不能拿 open PR 的 SHA 当证据。
+    """
+    branch_only: list[tuple[str, str]] = []
+    unknown: list[tuple[str, str]] = []
+    for item in items:
+        for sha in item.evidence.get("commits", []):
+            prefix_ok = lambda pool: any(h.startswith(sha) for h in pool)  # noqa: E731
+            if prefix_ok(master) or prefix_ok(upstream):
+                continue
+            (branch_only if prefix_ok(known) else unknown).append((item.id, sha))
+    return branch_only, unknown
+
+
+def verify_merges_into(checked, base_ref: str, upstream_ref: str = "upstream/master") -> list[str]:
+    master = reachable_commits(base_ref)
+    if master is None:
+        return [f"无法读取基线 ref `{base_ref}`，证据是否合入无法校验（先 fetch 该分支）"]
+    upstream = reachable_commits(upstream_ref) or set()
+    branch_only, unknown = classify_evidence(checked, master, upstream, all_known_commits())
+    problems: list[str] = []
+    for rid, sha in branch_only:
+        problems.append(f"{rid} 的证据提交 {sha} 不在 `{base_ref}` 上（只有 PR 没有合入）")
+    for rid, sha in unknown:
+        problems.append(f"{rid} 的证据提交 {sha} 在当前仓库和上游历史里都查不到")
     return problems
 
 
@@ -202,7 +249,8 @@ def cmd_import(args) -> int:
 def cmd_check(args) -> int:
     items, header_count, _ = parse_plan(Path(args.plan))
     manifest = load_manifest(Path(args.manifest))
-    problems = check(items, header_count, manifest, verify_git=args.verify_git, strict=args.strict)
+    problems = check(items, header_count, manifest, verify_git=args.verify_git,
+                     strict=args.strict, base_ref=args.base_ref)
     done = sum(1 for i in items if i.checked)
     print(f"## RM-85 验收清单校验\n\n- 条目：{len(items)}/85，已勾选 {done}，头部写 {header_count}\n")
     if problems:
@@ -240,6 +288,8 @@ def main() -> int:
     sub.add_parser("import")
     c = sub.add_parser("check")
     c.add_argument("--verify-git", action="store_true", help="额外校验证据 commit 是否在仓库历史里（需完整历史）")
+    c.add_argument("--base-ref", default=os.environ.get("PLAN_BASE_REF", "origin/master"),
+                   help="证据提交必须在该分支上（默认 origin/master）")
     c.add_argument("--strict", action="store_true", help="证据缺失也算失败（给定时任务/发布前用）")
     r = sub.add_parser("render-header")
     r.add_argument("--fix", action="store_true")

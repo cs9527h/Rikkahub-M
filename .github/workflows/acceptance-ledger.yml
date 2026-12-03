@@ -32,6 +32,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          # 证据提交是否合入基线需要真实历史；depth=1 会让老提交“查不到”而误报
+          fetch-depth: 0
       - name: Unit-test the checker
         run: python3 -m unittest scripts.test_acceptance_manifest -v
       - name: Manifest is regenerated from the plan
@@ -48,6 +51,13 @@ jobs:
           fi
       - name: Check manifest against plan
         run: python3 scripts/ci/acceptance_manifest.py check | tee ledger.md
+      - name: Evidence commits must be on master (or upstream), not only on a PR branch
+        # 用户口径：只有合入 master 才算完成。`git log --all` 会把并行分支上的 SHA 也算命中，
+        # 于是 open PR 的提交能冒充分完成；这里按 master / upstream 的可达集合判定。
+        run: |
+          git fetch --no-tags origin master || true
+          git fetch --no-tags upstream master || true
+          python3 scripts/ci/acceptance_manifest.py check --verify-git | tee evidence.md
       - name: Evidence gaps and blockers
         # 勾了但没有证据 = 需要补证据或按证据降级；不判红，但必须出现在摘要里
         continue-on-error: true
@@ -56,6 +66,7 @@ jobs:
         if: always()
         run: |
           cat ledger.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          cat evidence.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
           gaps=$(jq -r '[.items[] | select(.evidence_gap) | .id] | join(", ")' docs/acceptance/rm85-manifest.json)
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "证据缺口：${gaps:-无}" >> "$GITHUB_STEP_SUMMARY"
