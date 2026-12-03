@@ -10,6 +10,14 @@ data class TokenUsage(
     val totalTokens: Int = 0,
     /** Anthropic 等服务端写入提示词缓存的 Token；OpenAI 等不回报时为 0。 */
     val cacheWriteTokens: Int = 0,
+    /**
+     * 推理（思考）Token，是 [completionTokens] 的子集，不是额外增量。
+     *
+     * 各家的口径不同：OpenAI / Gemini 的 completion 已含推理，Gemini 甚至单独给了 thoughtsTokenCount；
+     * Anthropic 的 output_tokens 已含 thinking，但没有独立字段，只能记 0。
+     * 计费时用 completion - reasoning 按输出价、reasoning 按推理价，避免同一批 Token 算两次。
+     */
+    val reasoningTokens: Int = 0,
 )
 
 /**
@@ -38,12 +46,18 @@ fun TokenUsage?.merge(other: TokenUsage): TokenUsage {
     } else {
         this?.cacheWriteTokens ?: 0
     }
+    val reasoningTokens = if (other.reasoningTokens > 0) {
+        other.reasoningTokens
+    } else {
+        this?.reasoningTokens ?: 0
+    }
     return TokenUsage(
         promptTokens = promptTokens,
         completionTokens = completionTokens,
         totalTokens = totalTokens,
         cachedTokens = cachedTokens,
         cacheWriteTokens = cacheWriteTokens,
+        reasoningTokens = reasoningTokens,
     )
 }
 
@@ -58,6 +72,7 @@ fun TokenUsage?.sum(other: TokenUsage?): TokenUsage? {
         completionTokens = completionTokens + other.completionTokens,
         cachedTokens = cachedTokens + other.cachedTokens,
         cacheWriteTokens = cacheWriteTokens + other.cacheWriteTokens,
+        reasoningTokens = reasoningTokens + other.reasoningTokens,
         totalTokens = totalTokens + other.totalTokens,
     )
 }

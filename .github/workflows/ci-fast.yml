@@ -1,0 +1,124 @@
+name: CI fast
+
+# 专项快速反馈：只跑被点到的一块，不做完整门禁。
+# 合并前仍必须让「CI build」全绿（三个 job），这里只是把一次 10 分钟缩到 2~4 分钟。
+#
+# 用法（gh workflow run）：
+#   gh workflow run ci-fast.yml -f target=provider
+#   gh workflow run ci-fast.yml -f target=app
+#   gh workflow run ci-fast.yml -f target=ai -f filter='me.rerere.ai.provider.*'
+#
+# 也可以在 PR 上打 `ci:fast` 标签触发，标签带 filter 时按 filter 跑。
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "要跑的模块"
+        type: choice
+        default: provider
+        options:
+          - provider
+          - ai
+          - app
+          - telemetry
+          - lint-unit
+      filter:
+        description: "可选 --tests 过滤（留空跑整模块）"
+        type: string
+        default: ""
+  pull_request:
+    types: [labeled]
+
+concurrency:
+  group: ci-fast-${{ github.event.pull_request.number || github.ref }}-${{ github.event.inputs.target || github.event.label.name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  fast:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'ci:fast'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare web-ui build tools
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.15.0 --activate
+          pnpm --dir web-ui install --frozen-lockfile
+      - name: Install Android SDK packages
+        run: bash scripts/ci/install-android-sdk.sh
+      - name: Resolve target
+        id: target
+        env:
+          TARGET: ${{ github.event.inputs.target }}
+          FILTER: ${{ github.event.inputs.filter }}
+          LABEL: ${{ github.event.label.name }}
+        run: |
+          set -euo pipefail
+          target="${TARGET:-}"
+          filter="${FILTER:-}"
+          # 从标签触发时，标签本身不带参数，默认跑 Provider 专项
+          if [ -z "$target" ]; then
+            target=provider
+          fi
+          case "$target" in
+            provider)
+              task=:ai:testDebugUnitTest
+              filter="${filter:-me.rerere.ai.provider.*}"
+              ;;
+            ai) task=:ai:testDebugUnitTest ;;
+            app) task=:app:testGithubDebugUnitTest ;;
+            telemetry) task=:telemetry:testDebugUnitTest ;;
+            lint-unit)
+              # 只跑与代码质量相关的 lint 变体任务，不跑整套 lintGithubDebug
+              task=:app:lintGithubDebug
+              ;;
+            *)
+              echo "未知 target: $target" >&2
+              exit 2
+              ;;
+          esac
+          echo "task=$task" >> "$GITHUB_OUTPUT"
+          echo "filter=$filter" >> "$GITHUB_OUTPUT"
+          echo "::notice title=CI fast::target=$target task=$task filter=${filter:-<all>}"
+      - name: Run targeted tests
+        env:
+          TASK: ${{ steps.target.outputs.task }}
+          FILTER: ${{ steps.target.outputs.filter }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ -n "${FILTER:-}" ]; then
+            args+=(--tests "$FILTER")
+          fi
+          bash scripts/ci/gradle-retry.sh ./gradlew "$TASK" "${args[@]}" --stacktrace --no-daemon
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CI-fast-results
+          path: |
+            ai/build/test-results/**
+            app/build/test-results/**
+            telemetry/build/test-results/**
+            app/build/reports/lint-results*
+          if-no-files-found: warn
+          retention-days: 5

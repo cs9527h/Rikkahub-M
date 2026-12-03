@@ -339,6 +339,12 @@ class ChatVM(
         chatService.regenerateAtMessage(_conversationId, message.id)
     }
 
+    /** 从失败的一步继续：已执行完的工具结果保留，不重复产生副作用 */
+    fun retryFailedStep(message: UIMessage) {
+        scrollAnchor.anchorTurnOf(conversation.value.messageNodes, message.id)
+        chatService.retryFailedStep(_conversationId, message.id)
+    }
+
     /** 引用一条消息或其中一段；发送时作为 Markdown 引用块拼在这条新消息前面。 */
     fun quote(text: String) {
         inputState.quote(text)

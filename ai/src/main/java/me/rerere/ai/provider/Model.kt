@@ -36,11 +36,16 @@ data class ModelPricing(
     val outputPerMillion: Double = 0.0,
     val cacheReadPerMillion: Double = 0.0,
     val cacheWritePerMillion: Double = 0.0,
+    /**
+     * 推理（思考）Token 的单价。推理 Token 已含在输出 Token 里，
+     * 计费时从输出桶中拆出来单独按这个价算；不填就按输出价算。
+     */
+    val reasoningPerMillion: Double = 0.0,
     val currency: Currency = Currency.USD,
 ) {
     val isConfigured: Boolean
         get() = inputPerMillion > 0 || outputPerMillion > 0 ||
-            cacheReadPerMillion > 0 || cacheWritePerMillion > 0
+            cacheReadPerMillion > 0 || cacheWritePerMillion > 0 || reasoningPerMillion > 0
 }
 
 /**
