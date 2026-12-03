@@ -25,6 +25,7 @@ import me.rerere.rikkahub.web.BadRequestException
 import me.rerere.rikkahub.web.NotFoundException
 import me.rerere.rikkahub.web.isTraversalSafeRelativePath
 import me.rerere.rikkahub.web.isWebReadableFile
+import me.rerere.rikkahub.web.userFileResponse
 import me.rerere.rikkahub.web.dto.UploadFilesResponseDto
 import me.rerere.rikkahub.web.dto.UploadedFileDto
 import java.io.ByteArrayOutputStream
@@ -261,30 +262,10 @@ private fun ManagedFileEntity.toUploadedFileDto(filesManager: FilesManager) = Up
     size = sizeBytes,
 )
 
-/**
- * 浏览器里执行脚本的类型：上传方可以自己给 MIME，落在 App 源下内联返回就会被当成页面跑起来，
- * 直接读走前端存在 localStorage 里的访问令牌（web-ui/app/services/api.ts）。这些类型一律改成下载。
- */
-private val SCRIPTABLE_CONTENT_TYPES = setOf(
-    "text/html",
-    "application/xhtml+xml",
-    "image/svg+xml",
-    "text/xml",
-    "application/xml",
-    "text/javascript",
-    "application/javascript",
-)
-
 private suspend fun ApplicationCall.respondUserFile(file: File, contentType: String, fileName: String) {
-    val baseMime = contentType.substringBefore(';').trim().lowercase()
-    val inlineSafe = baseMime !in SCRIPTABLE_CONTENT_TYPES
+    val headers = userFileResponse(contentType, fileName)
     response.header("X-Content-Type-Options", "nosniff")
-    response.header(
-        HttpHeaders.ContentType,
-        if (inlineSafe) contentType else ContentType.Application.OctetStream.toString()
-    )
-    val disposition = if (inlineSafe) "inline" else "attachment"
-    val safeName = fileName.replace("\"", "").replace("\r", "").replace("\n", "").ifBlank { "file" }
-    response.header(HttpHeaders.ContentDisposition, "$disposition; filename=\"$safeName\"")
+    response.header(HttpHeaders.ContentType, headers.contentType)
+    response.header(HttpHeaders.ContentDisposition, "${headers.disposition}; filename=\"${headers.fileName}\"")
     respondFile(file)
 }
