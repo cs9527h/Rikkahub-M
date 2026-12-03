@@ -256,5 +256,125 @@
       }
     ],
     "month": "2026-12"
+  },
+  "observation": {
+    "schema": 1,
+    "observed_at": "2026-12-03 17:44:04",
+    "scope": "数据由本仓库 git 直接计算（git log / git diff --no-renames / git ls-tree），未引用人工填写的数字",
+    "upstream_head": "496c6311d395fefb21458535071ced6bbb694d2e",
+    "upstream_head_committed_at": "2026-12-03 11:52:00",
+    "base_head": "6eac5cd8e5776a7978af13181514580b9d6d83b5",
+    "base_head_committed_at": "2026-12-03 17:44:04",
+    "reviewed_baseline_unchanged": true,
+    "commits_since_reviewed_baseline": 19,
+    "unreviewed_commits": [
+      {
+        "sha": "496c6311d395fefb21458535071ced6bbb694d2e",
+        "committed_at": "2026-12-03 11:52:00",
+        "title": "fix(google): 修复模型列表缺少 supportedGenerationMethods 时崩溃"
+      },
+      {
+        "sha": "4a05c4087a7a1149b8eb46d74443fac5db606b58",
+        "committed_at": "2026-12-02 18:03:15",
+        "title": "chore: bump version to 3.3.4"
+      },
+      {
+        "sha": "7f0a050436a6471792bd0e2678ad259c9ce86e99",
+        "committed_at": "2026-12-02 18:00:29",
+        "title": "feat(asr): OpenAI Realtime 听写停止时提交音频并等待最终转写"
+      },
+      {
+        "sha": "dfcf07dcba22ff80c57c45cf46fd03090a7e0d6c",
+        "committed_at": "2026-12-02 17:15:41",
+        "title": "feat(chat): 发送后滚动方式默认改为跟随回复"
+      },
+      {
+        "sha": "3bb5cf8de4c4c5b7101eb6eac4f6bf47ed56c068",
+        "committed_at": "2026-12-02 15:31:01",
+        "title": "docs(readme): 将云彩 AI 赞助商置顶，CheapAI 排第二"
+      },
+      {
+        "sha": "417545ca001c66f6a9fb6f122237b736a02b23eb",
+        "committed_at": "2026-12-02 15:23:09",
+        "title": "docs(readme): 将 NaAPI 赞助商移至 MaruCode 之前"
+      },
+      {
+        "sha": "6d2b2ba6e5e6ca2b858fbcb3ced14f4867d379d3",
+        "committed_at": "2026-12-02 15:21:55",
+        "title": "docs(readme): 新增 CheapAI、云彩 AI 赞助商并移除真测"
+      },
+      {
+        "sha": "17739023ec1b0785cce58256d09ac0ede3301da8",
+        "committed_at": "2026-12-01 23:08:26",
+        "title": "feat(chat): 自动滚动开关改为发送后滚动方式，可选置顶消息或跟随回复"
+      },
+      {
+        "sha": "c3702e28f2abbead10f7314d2a4fe41c166d9f2c",
+        "committed_at": "2026-12-01 21:03:43",
+        "title": "chore: bump version to 3.3.3"
+      },
+      {
+        "sha": "27f123dafdf3232415ba7b6282189e50250ea8fa",
+        "committed_at": "2026-12-01 21:03:00",
+        "title": "fix(chat): 修复发送后用户消息不置顶，长消息只露出底部"
+      },
+      {
+        "sha": "892854d38aba6ded4df3416869ad62a5516342fa",
+        "committed_at": "2026-12-01 19:28:14",
+        "title": "chore: bump version to 3.3.2"
+      },
+      {
+        "sha": "6e709e04a27d89b6a223e7ed44181d49ce531003",
+        "committed_at": "2026-12-01 14:36:26",
+        "title": "feat: gemini接口支持xhigh推理"
+      },
+      {
+        "sha": "702ee1c1418fe3f6755ba2cd0c848a0fce3cb852",
+        "committed_at": "2026-12-01 10:53:59",
+        "title": "feat(i18n): 新增泰语翻译"
+      },
+      {
+        "sha": "b4d72df22c4bc23cb5f2b305f0d652a54c857a5c",
+        "committed_at": "2026-12-01 10:44:41",
+        "title": "chore(agents): 移除 claude-api 与 gemini-api-dev 技能"
+      },
+      {
+        "sha": "87ab713d9ed74907b905167a00e1df6c40ed3817",
+        "committed_at": "2026-11-30 15:16:33",
+        "title": "refactor(chat): 清理 ChatService 中复述代码的注释"
+      },
+      {
+        "sha": "463ac23c728907bf9de5e48b88858ee1f366aa01",
+        "committed_at": "2026-11-30 15:14:44",
+        "title": "feat(chat): 按会话持久化输入草稿，切换会话或进程被杀后可恢复"
+      },
+      {
+        "sha": "562b9427d83031859b094772b9c2833d769148d1",
+        "committed_at": "2026-11-30 14:56:42",
+        "title": "fix(memory): conversation_search 只搜索当前助手的对话"
+      },
+      {
+        "sha": "a45e436749475155c6acd662c4179f891ec978f9",
+        "committed_at": "2026-11-30 14:53:05",
+        "title": "fix(chat): 发送图片长边上限降到 8000px，避免超出接口单边限制"
+      },
+      {
+        "sha": "c79cc7ef2ae4eccae1f9eadd7df424468e4a55ec",
+        "committed_at": "2026-11-30 14:44:46",
+        "title": "docs(readme): 移除随想AI中转赞助商及其图标"
+      }
+    ],
+    "tree_diff_rb_to_rm": {
+      "rm_tree_entries": 2231,
+      "rb_tree_entries": 1530,
+      "rm_only": 735,
+      "rb_only": 34,
+      "same_path_different": 395,
+      "total_different_paths": 1164,
+      "identical_paths": 1101,
+      "insertions": 120361,
+      "deletions": 14876
+    },
+    "note": "本块只记录观测到的真实 SHA 与差异，不推进 reviewed_upstream：已审基线由人工在完成 manual/conflict 项处理后更新（见 docs/upstream-sync.md）。"
   }
 }
