@@ -50,6 +50,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import me.rerere.ai.ui.ToolApprovalState
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.ai.util.parseToolFailureSummary
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.BubbleChatQuestion
 import me.rerere.hugeicons.stroke.Cancel01
@@ -178,8 +179,19 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
     val images = tool.output.filterIsInstance<UIMessagePart.Image>()
     val duration = rememberToolDuration(tool, loading)
 
-    // 摘要由注册的渲染器决定; 图片输出与拒绝原因为所有工具通用
-    val hasExtraContent = renderer.hasSummary(context) || isDenied || images.isNotEmpty()
+    // RM-056: 工具失败时给用户看「原因 + 下一步」，而不是整段带 type= 的原文（原文仍在详情里）
+    val failure = remember(tool, outputUnparsable) {
+        if (!outputUnparsable) {
+            null
+        } else {
+            parseToolFailureSummary(
+                tool.output.filterIsInstance<UIMessagePart.Text>().joinToString("\n") { it.text }
+            )
+        }
+    }
+
+    // 摘要由注册的渲染器决定; 图片输出、拒绝原因与工具失败为所有工具通用
+    val hasExtraContent = renderer.hasSummary(context) || isDenied || images.isNotEmpty() || failure != null
 
     ControlledChainOfThoughtStep(
         expanded = expanded,
@@ -252,6 +264,25 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
             {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     renderer.Summary(context)
+                    if (failure != null) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = failure.reason,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                            Text(
+                                text = failure.action,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = "type=${failure.type}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            )
+                        }
+                    }
                     if (images.isNotEmpty()) {
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
