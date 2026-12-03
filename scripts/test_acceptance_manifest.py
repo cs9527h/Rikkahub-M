@@ -8,7 +8,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from ci.acceptance_manifest import build_manifest, check, parse_plan, render_header  # noqa: E402
+from ci.acceptance_manifest import (  # noqa: E402
+    Item,
+    build_manifest,
+    check,
+    classify_evidence,
+    parse_plan,
+    render_header,
+)
 
 HEADER = "当前进度：正式勾选 **{n} / 85（{p:.1f}%）**，2026-12-03 复核。"
 
@@ -125,3 +132,43 @@ class ManifestFileTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class EvidenceMergeTest(unittest.TestCase):
+    """证据提交必须在 baseline 分支上：拿 open PR 的 SHA 冒充分完成要被抓住。"""
+
+    def item(self, rid: str, sha: str) -> Item:
+        return Item(id=rid, checked=True, evidence={"commits": [sha]})
+
+    def test_branch_only_commit_is_reported_as_unmerged(self):
+        items = [self.item("RM-010", "aaaabbbb")]
+        branch_only, unknown = classify_evidence(
+            items,
+            master={"11112222"},
+            upstream={"99990000"},
+            known={"11112222", "aaaabbbb"},
+        )
+        self.assertEqual([("RM-010", "aaaabbbb")], branch_only)
+        self.assertEqual([], unknown)
+
+    def test_upstream_commit_is_accepted(self):
+        # 计划书会引用 rikkahub/rikkahub 的提交说明「上游修复我方已有等效实现」
+        items = [self.item("RM-054", "496c6311")]
+        branch_only, unknown = classify_evidence(items, master={"11112222"},
+                                                  upstream={"496c631133"}, known={"11112222"})
+        self.assertEqual([], branch_only)
+        self.assertEqual([], unknown)
+
+    def test_merged_commit_is_accepted(self):
+        items = [self.item("RM-002", "c3179b87d")]
+        branch_only, unknown = classify_evidence(items, master={"c3179b87d00"},
+                                                  upstream=set(), known={"c3179b87d00"})
+        self.assertEqual([], branch_only)
+        self.assertEqual([], unknown)
+
+    def test_unknown_commit_is_reported_separately(self):
+        items = [self.item("RM-046", "deadbeef")]
+        branch_only, unknown = classify_evidence(items, master={"11112222"},
+                                                  upstream=set(), known={"11112222"})
+        self.assertEqual([], branch_only)
+        self.assertEqual([("RM-046", "deadbeef")], unknown)
+

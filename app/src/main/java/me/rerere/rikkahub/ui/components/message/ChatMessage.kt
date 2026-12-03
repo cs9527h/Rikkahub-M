@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -57,14 +56,11 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
@@ -80,7 +76,6 @@ import me.rerere.ai.ui.UIMessageAnnotation
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.isEmptyUIMessage
 import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.File02
 import me.rerere.hugeicons.stroke.MusicNote03
 import me.rerere.hugeicons.stroke.Video01
 import me.rerere.rikkahub.R
@@ -101,8 +96,11 @@ import me.rerere.rikkahub.ui.modifier.shimmer
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalWorkspaceId
 import me.rerere.rikkahub.ui.theme.LocalChatFontFamily
+import me.rerere.rikkahub.ui.theme.RmTheme
+import me.rerere.rikkahub.ui.theme.bubbleShape
 import me.rerere.rikkahub.ui.theme.rememberChatFontFamily
 import me.rerere.rikkahub.utils.JsonInstant
+import me.rerere.rikkahub.utils.copyMessageToClipboard
 import me.rerere.rikkahub.utils.openUrl
 import me.rerere.rikkahub.utils.urlDecode
 import me.rerere.ui.charts.ChartCard
@@ -111,6 +109,7 @@ import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.webview.WebViewContentCache
 import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.uuid.Uuid
 
 @Composable
 fun ChatMessage(
@@ -146,6 +145,15 @@ fun ChatMessage(
     val requestDelete: () -> Unit = {
         if (currentMessageId == message.id) showDeleteConfirm = true
     }
+    // 重新生成在用户消息上会丢掉后面的对话，和删除一样先问一次；助手消息只多一个分支，不打扰
+    var showRegenerateConfirm by remember(message.id) { mutableStateOf(false) }
+    val requestRegenerate: () -> Unit = {
+        if (MessageActionId.Regenerate.requiresConfirmation(message.role)) {
+            showRegenerateConfirm = true
+        } else {
+            onRegenerate()
+        }
+    }
     if (showDeleteConfirm) {
         RikkaConfirmDialog(
             show = true,
@@ -169,6 +177,22 @@ fun ChatMessage(
             },
         )
     }
+    if (showRegenerateConfirm) {
+        RikkaConfirmDialog(
+            show = true,
+            title = stringResource(R.string.regenerate),
+            confirmText = stringResource(R.string.confirm),
+            dismissText = stringResource(R.string.cancel),
+            onConfirm = {
+                if (showRegenerateConfirm && currentMessageId == message.id) {
+                    showRegenerateConfirm = false
+                    onRegenerate()
+                }
+            },
+            onDismiss = { showRegenerateConfirm = false },
+            text = { Text(stringResource(R.string.regenerate_confirm_message)) },
+        )
+    }
 
     if (message.isContextCheckpoint) {
         ChatMessageContextCheckpoint(
@@ -184,7 +208,8 @@ fun ChatMessage(
         ChatMessageNotices(
             message = message,
             // 回复失败时这是最后一个节点，没有助手消息可以点重新生成
-            onRetry = onRegenerate.takeIf { lastMessage && !loading },
+            // 失败重试等于重新生成这条用户消息，同样要过一次确认
+            onRetry = requestRegenerate.takeIf { lastMessage && !loading },
             onDelete = requestDelete,
             modifier = modifier,
         )
@@ -199,23 +224,26 @@ fun ChatMessage(
         fontFamily = chatFontFamily
     )
     var showActionsSheet by remember { mutableStateOf(false) }
+    // 长按消息正文时记住被按下的那一段，菜单里的「引用」用它而不是整条消息
+    var longPressQuote by remember(message.id) { mutableStateOf<String?>(null) }
     var showTranslateDialog by remember { mutableStateOf(false) }
     var showSelectCopySheet by remember { mutableStateOf(false) }
     // 删除在更多菜单里，离开菜单后仍要一次确认：消息删掉就找不回来，误触代价太高
     val navController = LocalNavController.current
     val context = LocalContext.current
     val colorScheme = MaterialTheme.colorScheme
+    val spacing = RmTheme.spacing
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = if (message.role == MessageRole.USER) Alignment.End else Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(spacing.messageVertical.value)
     ) {
         if (!message.parts.isEmptyUIMessage()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                horizontalArrangement = Arrangement.spacedBy(spacing.messageHeaderGap.value, Alignment.End),
             ) {
                 ChatMessageAssistantAvatar(
                     message = message,
@@ -237,6 +265,7 @@ fun ChatMessage(
             LocalWorkspaceId provides assistant?.workspaceId?.toString(),
         ) {
             MessagePartsBlock(
+                messageId = message.id,
                 assistant = assistant,
                 role = message.role,
                 parts = message.parts,
@@ -246,7 +275,10 @@ fun ChatMessage(
                 onToolApproval = onToolApproval,
                 onToolAnswer = onToolAnswer,
                 onUserMessageClick = if (message.role == MessageRole.USER) onEdit else null,
-                onQuote = onQuote,
+                onMessageLongPress = { pressedText ->
+                    longPressQuote = pressedText
+                    showActionsSheet = true
+                },
             )
 
             message.translation?.let { translation ->
@@ -276,12 +308,14 @@ fun ChatMessage(
             ) {
                 ChatMessageActionButtons(
                     message = message,
-                    onRegenerate = onRegenerate,
+                    onRegenerate = requestRegenerate,
                     node = node,
                     onUpdate = onUpdate,
                     onOpenActionSheet = {
+                        // 从「更多」进来没有按下某一段，引用整条消息
+                        longPressQuote = null
                         showActionsSheet = true
-                    }
+                    },
                 )
             }
         }
@@ -300,8 +334,15 @@ fun ChatMessage(
         ChatMessageActionsSheet(
             message = message,
             onEdit = onEdit,
-            onQuote = { onQuote(message.toText()) },
+            onCopy = { context.copyMessageToClipboard(message) },
+            onQuote = {
+                // 长按打开时引用被按下的那一段，从「更多」打开时引用整条消息
+                val quoteText = longPressQuote ?: message.toText()
+                longPressQuote = null
+                onQuote(quoteText)
+            },
             onDelete = requestDelete,
+            onRegenerate = requestRegenerate,
             onShare = onShare,
             onFork = onFork,
             model = model,
@@ -372,6 +413,7 @@ private const val COLLAPSED_VISIBLE_STEPS = 2
 @OptIn(FlowPreview::class)
 @Composable
 private fun MessagePartsBlock(
+    messageId: Uuid,
     assistant: Assistant?,
     role: MessageRole,
     model: Model?,
@@ -381,7 +423,8 @@ private fun MessagePartsBlock(
     onToolApproval: ((toolCallId: String, approved: Boolean, reason: String) -> Unit)? = null,
     onToolAnswer: ((toolCallId: String, answer: String) -> Unit)? = null,
     onUserMessageClick: (() -> Unit)? = null,
-    onQuote: (String) -> Unit = {},
+    /** 长按正文：把被按下的那一段交给上层，由上层打开统一的消息菜单 */
+    onMessageLongPress: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     // 消息输出HapticFeedback
@@ -490,7 +533,7 @@ private fun MessagePartsBlock(
                         val streamingText = loading && block.index == parts.lastIndex
                         // 每个 token 都换一个新字符串会让 Markdown 整段重解析；流式期间按 ~20fps
                         // 采样显示，停止生成时立即切回完整原文。
-                        val displayText = rememberThrottledStreamingText(part.text, streamingText)
+                        val displayText = rememberThrottledStreamingText(part.text, streamingText, messageId = messageId)
                         // 正则替换会不断产生新的 String，每次都重算会让 Markdown 重新解析；
                         // 只在文本或助手规则变化时算一次，其余重组直接复用。
                         val userVisibleText = remember(displayText, assistant) {
@@ -513,7 +556,7 @@ private fun MessagePartsBlock(
                                     role = role,
                                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = settings.displaySetting.bubbleOpacity),
                                     onClick = { onUserMessageClick?.invoke() },
-                                    onLongPress = { onQuote(userVisibleText) },
+                                    onLongPress = { onMessageLongPress(userVisibleText) },
                                     // 用户气泡不占满整行，和助手的回复错开
                                     modifier = Modifier
                                         .padding(start = 24.dp)
@@ -542,7 +585,7 @@ private fun MessagePartsBlock(
                                                 ChatMessageBubble(
                                                     role = role,
                                                     color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = settings.displaySetting.bubbleOpacity),
-                                                    onLongPress = { onQuote(paragraph) },
+                                                    onLongPress = { onMessageLongPress(paragraph) },
                                                     modifier = if (streamingText) Modifier else Modifier.animateContentSize(),
                                                 ) {
                                                     MarkdownBlock(
@@ -603,43 +646,15 @@ private fun MessagePartsBlock(
                                     "${stringResource(R.string.media_kind_image)} ${parts.take(block.index + 1).count { it is UIMessagePart.Image }}",
                                 modifier = Modifier
                                     .clip(MaterialTheme.shapes.large)
-                                    .height(72.dp)
+                                    .height(72.dp),
+                                // RM-005：缩略图按 72dp 解码，不再按布局约束退回原图尺寸
+                                decodeHeight = 72.dp,
                             )
                         }
                     }
 
                     is UIMessagePart.Document -> {
-                        ChatMessageFileChip(
-                            text = part.fileName,
-                            onClick = { context.openLocalFile(part.url) },
-                            icon = {
-                                when (part.mime) {
-                                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> {
-                                        Icon(
-                                            painter = painterResource(R.drawable.docx),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-
-                                    "application/pdf" -> {
-                                        Icon(
-                                            painter = painterResource(R.drawable.pdf),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-
-                                    else -> {
-                                        Icon(
-                                            imageVector = HugeIcons.File02,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
-                            },
-                        )
+                        ChatMessageDocumentChip(part, onClick = { context.openLocalFile(part.url) })
                     }
 
                     else -> {
@@ -656,12 +671,11 @@ private fun MessagePartsBlock(
     }
 }
 
-private val BubbleCorner = 24.dp
-private val BubbleTailCorner = 6.dp
-private val BubblePressedCorner = 12.dp
-
 /**
- * 消息气泡：大圆角，靠头像一侧的顶角收紧；可点击时按下其余圆角也跟着收紧
+ * 消息气泡：大圆角，靠头像一侧的顶角收紧；可点击时按下其余圆角也跟着收紧。
+ *
+ * RM-011/013：圆角数值来自 [me.rerere.rikkahub.ui.theme.RmShapeTokens]，内边距来自
+ * [me.rerere.rikkahub.ui.theme.RmChatTokens]，这里不再写死 dp。
  */
 @Composable
 private fun ChatMessageBubble(
@@ -674,12 +688,12 @@ private fun ChatMessageBubble(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressProgress by animatePressProgress(interactionSource)
-    val corner = lerp(BubbleCorner, BubblePressedCorner, pressProgress)
-    val shape = if (role == MessageRole.USER) {
-        RoundedCornerShape(topStart = corner, topEnd = BubbleTailCorner, bottomEnd = corner, bottomStart = corner)
-    } else {
-        RoundedCornerShape(topStart = BubbleTailCorner, topEnd = corner, bottomEnd = corner, bottomStart = corner)
-    }
+    val shapeTokens = RmTheme.shapes
+    val chatTokens = RmTheme.chat
+    val shape = shapeTokens.bubbleShape(
+        isUser = role == MessageRole.USER,
+        pressProgress = pressProgress,
+    )
     val contentColor = contentColorFor(color)
     Box(
         modifier = modifier
@@ -703,7 +717,10 @@ private fun ChatMessageBubble(
                 },
             )
             // MarkdownBlock 自带 4dp 的水平内边距
-            .padding(horizontal = 10.dp, vertical = 10.dp),
+            .padding(
+                horizontal = chatTokens.bubblePaddingHorizontal.value,
+                vertical = chatTokens.bubblePaddingVertical.value,
+            ),
     ) {
         CompositionLocalProvider(LocalContentColor provides contentColor) { content() }
     }

@@ -133,10 +133,20 @@ data class MediaCreationRecord(
     val status: MediaCreationStatus = MediaCreationStatus.PREPARING,
     val taskId: String? = null,
     val error: String? = null,
+    /** 失败分类，见 [MediaFailureKind]；成功、进行中、旧版本记录的为 null */
+    val failureKind: MediaFailureKind? = null,
     val outputs: List<MediaCreationOutput> = emptyList(),
     val createAt: Instant = Instant.now(),
     val updateAt: Instant = Instant.now(),
 )
+
+/**
+ * 这次失败是否值得「重试」：厂商被删、密钥无效、参数被拒绝、额度用尽都不值得，
+ * 旧记录（没有分类）默认按可重试处理。
+ */
+val MediaCreationRecord.canRetry: Boolean
+    get() = (status == MediaCreationStatus.FAILED || status == MediaCreationStatus.CANCELLED) &&
+        MediaFailureKind.retryable(failureKind)
 
 /**
  * 时间线上的一项：同一个位置上的若干个版本，界面只显示选中的那一个 [record]。

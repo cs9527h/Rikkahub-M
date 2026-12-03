@@ -25,9 +25,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
@@ -104,6 +102,7 @@ import me.rerere.rikkahub.ui.components.ai.rememberChatAttachmentPickerActions
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.context.Navigator
+import me.rerere.rikkahub.ui.hooks.FlushChatDraftOnStop
 import me.rerere.rikkahub.ui.hooks.ChatInputState
 import me.rerere.rikkahub.ui.hooks.EditStateContent
 import me.rerere.rikkahub.ui.hooks.useEditState
@@ -131,6 +130,7 @@ fun ChatPage(
             parametersOf(id.toString())
         }
     )
+    FlushChatDraftOnStop(vm::flushDraftBeforeStop)
     val filesManager: FilesManager = koinInject()
     val navController = LocalNavController.current
     val scope = rememberCoroutineScope()
@@ -176,8 +176,10 @@ fun ChatPage(
     // 600dp（Material 3 medium）起会话列表常驻、聊天内容在右；窄屏保持单栏。
     // 折叠屏展开/合上会跨过这条线，下面用同一份 drawerWidth 保证两种容器切换时列表栏不跳宽。
     val fontScale = LocalDensity.current.fontScale
-    val isTwoPane = ChatAdaptivePolicy.isTwoPane(windowAdaptiveInfo.width.value)
-    val drawerWidth = ChatAdaptivePolicy.drawerWidthDp(windowAdaptiveInfo.width.value, fontScale).dp
+    // 单栏/双栏、列表栏宽度、正文区宽度在同一次调用里算完，跨断点时三者不会各取各的。
+    val layout = ChatAdaptivePolicy.layoutFor(windowAdaptiveInfo.width.value, fontScale)
+    val isTwoPane = layout.twoPane
+    val drawerWidth = layout.drawerWidthDp.dp
 
     // 进入大屏（永久抽屉）模式时重置抽屉状态为关闭，
     // 避免从横屏旋转回竖屏后，模态抽屉残留为打开状态且无法关闭（#1304）
@@ -268,82 +270,42 @@ fun ChatPage(
     val uiState = remember { ChatPageUiState() }
     val selectionState = rememberChatSelectionState()
 
-    when {
-        isTwoPane -> {
-            PermanentNavigationDrawer(
-                drawerContent = {
-                    ChatDrawerContent(
-                        navController = navController,
-                        current = conversation,
-                        vm = vm,
-                        settings = setting,
-                        drawerWidth = drawerWidth,
-                    )
-                }
-            ) {
-                ChatPageContent(
-                    onStartVoiceMode = startVoiceMode,
-                    inputState = inputState,
-                    loadingJob = loadingJob,
-                    processingStatus = processingStatus,
-                    setting = setting,
-                    conversation = conversation,
-                    drawerState = drawerState,
-                    navController = navController,
-                    vm = vm,
-                    chatListState = chatListState,
-                    messageWindow = messageWindow,
-                    uiState = uiState,
-                    selectionState = selectionState,
-                    assistant = assistant,
-                    currentChatModel = currentChatModel,
-                    bigScreen = true,
-                    errors = errors,
-                    onDismissError = { vm.dismissError(it) },
-                    onClearAllErrors = { vm.clearAllErrors() },
-                )
-            }
-        }
-
-        else -> {
-            ModalNavigationDrawer(
-                drawerState = drawerState,
-                drawerContent = {
-                    ChatDrawerContent(
-                        navController = navController,
-                        current = conversation,
-                        vm = vm,
-                        settings = setting,
-                        drawerWidth = drawerWidth,
-                    )
-                }
-            ) {
-                ChatPageContent(
-                    onStartVoiceMode = startVoiceMode,
-                    inputState = inputState,
-                    loadingJob = loadingJob,
-                    processingStatus = processingStatus,
-                    setting = setting,
-                    conversation = conversation,
-                    drawerState = drawerState,
-                    navController = navController,
-                    vm = vm,
-                    chatListState = chatListState,
-                    messageWindow = messageWindow,
-                    uiState = uiState,
-                    selectionState = selectionState,
-                    assistant = assistant,
-                    currentChatModel = currentChatModel,
-                    bigScreen = false,
-                    errors = errors,
-                    onDismissError = { vm.dismissError(it) },
-                    onClearAllErrors = { vm.clearAllErrors() },
-                )
-            }
-            BackHandler(drawerState.isOpen) {
-                scope.launch { drawerState.close() }
-            }
-        }
+    // 单栏/双栏两个容器由 ChatAdaptiveScaffold 统一收口：形态切换只发生在一个组件里，
+    // 两个槽位的内容只写一份，不会出现「一种形态改过、另一种还是老样子」。
+    ChatAdaptiveScaffold(
+        twoPane = isTwoPane,
+        drawerState = drawerState,
+        drawerContent = {
+            ChatDrawerContent(
+                navController = navController,
+                current = conversation,
+                vm = vm,
+                settings = setting,
+                drawerWidth = drawerWidth,
+            )
+        },
+    ) { twoPane ->
+        ChatPageContent(
+            onStartVoiceMode = startVoiceMode,
+            inputState = inputState,
+            loadingJob = loadingJob,
+            processingStatus = processingStatus,
+            setting = setting,
+            conversation = conversation,
+            drawerState = drawerState,
+            navController = navController,
+            vm = vm,
+            chatListState = chatListState,
+            messageWindow = messageWindow,
+            uiState = uiState,
+            selectionState = selectionState,
+            assistant = assistant,
+            currentChatModel = currentChatModel,
+            bigScreen = twoPane,
+            errors = errors,
+            onDismissError = { vm.dismissError(it) },
+            onClearAllErrors = { vm.clearAllErrors() },
+        )
     }
 }
 
@@ -582,16 +544,21 @@ private fun ChatPageContent(
                 onClearTranslation = { message ->
                     vm.clearTranslationField(message.id)
                 },
-                onJumpToMessage = { index ->
+                onJumpToMessage = { nodeId ->
                     vm.scrollAnchor.release()
                     previewMode = false
                     scope.launch {
-                        // 概览给出的 index 是 messageNodes 的数组下标：窗口态下从 0 开始，
-                        // 只有全量态才恰好等于会话全局下标。旧代码拿它和 historyStart 比较，
-                        // 长会话（historyStart≈9880、数组下标 0..119）里所有轮次都不满足，
-                        // 点击概览卡片静默无反应；jumpTarget 只按已加载数组判定。
-                        val local = messageWindow.jumpTarget(index, vm.conversation.value.messageNodes.size)
-                            ?: return@launch
+                        // 概览只回传稳定消息 id，不带下标：窗口态/全量态、甚至补齐历史前后，
+                        // 同一个 id 都能定位；下标一律在当前已加载数组里现查，避免过期下标跳到错误节点。
+                        var nodes = vm.conversation.value.messageNodes
+                        var arrayIndex = nodes.indexOfFirst { it.id == nodeId }
+                        if (arrayIndex < 0 && !vm.conversation.value.historyComplete) {
+                            vm.ensureFullHistory()
+                            nodes = vm.conversation.value.messageNodes
+                            arrayIndex = nodes.indexOfFirst { it.id == nodeId }
+                        }
+                        if (arrayIndex < 0) return@launch
+                        val local = messageWindow.jumpTarget(arrayIndex, nodes.size) ?: return@launch
                         repeat(4) { withFrameNanos { } }
                         chatListState.scrollToItem(local)
                     }

@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import android.os.Trace
 import androidx.core.os.TraceCompat
 import android.util.Log
@@ -29,6 +30,7 @@ import kotlinx.coroutines.runBlocking
 import me.rerere.common.android.appTempFolder
 import me.rerere.common.util.formatExceptionForLog
 import me.rerere.common.util.runCatchingCancellable
+import me.rerere.rikkahub.startup.StartupMaintenanceGate
 import me.rerere.rikkahub.data.ai.MemoryConsolidationScheduler
 import me.rerere.rikkahub.data.ai.memory.HistoryMemoryManager
 import me.rerere.rikkahub.data.datastore.SettingsStore
@@ -67,6 +69,7 @@ private const val TAG = "RikkaHubApp"
 
 /** 首帧之后再开始清理类维护，避免冷启动时与首屏抢 IO。 */
 private const val STARTUP_MAINTENANCE_DELAY_MS = 1_200L
+private const val STARTUP_MAINTENANCE_FALLBACK_MS = 5_000L
 
 const val CHAT_COMPLETED_NOTIFICATION_CHANNEL_ID = "chat_completed"
 const val CHAT_LIVE_UPDATE_NOTIFICATION_CHANNEL_ID = "chat_live_update"
@@ -75,7 +78,14 @@ const val MEDIA_CREATION_NOTIFICATION_CHANNEL_ID = "media_creation"
 const val MEMORY_DREAM_NOTIFICATION_CHANNEL_ID = "memory_dream"
 
 class RikkaHubApp : Application() {
+    internal val startupMaintenanceGate = StartupMaintenanceGate(
+        mainDispatcher = Dispatchers.Main.immediate,
+        minimumDelayMillis = STARTUP_MAINTENANCE_DELAY_MS,
+        fallbackMillis = STARTUP_MAINTENANCE_FALLBACK_MS,
+    )
+
     override fun onCreate() {
+        val applicationStartUptime = SystemClock.uptimeMillis()
         super.onCreate()
         // onCreate 里包含 runBlocking 恢复，同步 Trace 段不能跨挂起点；
         // 改用 async section，Perfetto 里仍能看到完整的冷启动区间，且不会产生未闭合的切片。
@@ -118,9 +128,9 @@ class RikkaHubApp : Application() {
             Trace.endSection()
         }
 
-        // 诊断日志：进程起点在这里记，首帧绘制后由 RouteActivity 补一笔耗时；默认开启。
+        // Forward the earlier start time without initializing diagnostics before restore/Koin.
         Diagnostics.attach(this)
-        Diagnostics.markProcessAttach()
+        Diagnostics.markApplicationStart(applicationStartUptime)
 
         // Retired Mate databases and prior local backups are user data, not dead code.
         // Do not open them for chat, but never delete them implicitly during an upgrade.
@@ -247,7 +257,7 @@ class RikkaHubApp : Application() {
     /** 首帧之后串行执行的启动维护：清理临时文件、校准文件表、解压内置技能。 */
     private fun startDeferredMaintenance() {
         get<AppScope>().launch(Dispatchers.IO) {
-            delay(STARTUP_MAINTENANCE_DELAY_MS)
+            startupMaintenanceGate.awaitStart()
             runMaintenanceStep("incrementLaunchCount") { get<SettingsStore>().incrementLaunchCount() }
             // 头像清理/监听不参与首屏；放到维护队列里，避免设置流和首次磁盘读同时抢 IO。
             runMaintenanceStep("avatarWatcher") { get<AvatarStorage>().start(get<AppScope>()) }

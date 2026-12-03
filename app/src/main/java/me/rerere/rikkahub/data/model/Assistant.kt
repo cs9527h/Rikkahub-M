@@ -56,6 +56,8 @@ data class Assistant(
     val allowConversationSystemPrompt: Boolean = false, // 允许对话单独重写 system prompt
     val memoryRecallTokenBudget: Int = 2_000,
     val recordMemoryUsage: Boolean = true,
+    /** 显式授权共享进来的记忆库标识；未列入的私有库默认不可见（RM-039） */
+    val sharedMemoryGrants: List<Uuid> = emptyList(),
 )
 
 @Serializable

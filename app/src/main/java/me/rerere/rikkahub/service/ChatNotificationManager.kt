@@ -26,7 +26,6 @@ import me.rerere.rikkahub.data.model.generationPhase
 import me.rerere.rikkahub.utils.NotificationAvatar
 import me.rerere.rikkahub.utils.cancelNotification
 import me.rerere.rikkahub.utils.sendNotification
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.uuid.Uuid
 
 // Live Update 通知节流间隔：流式输出每个chunk都会触发一次更新，
@@ -36,6 +35,10 @@ private const val DONE_NOTIFICATION_DEDUPE_MS = 5_000L
 
 // RM-006/RM-064：完成通知去重状态的硬上限；超出按 LRU 淘汰，避免长时间运行后只增不减。
 private const val MAX_DONE_NOTIFICATION_ENTRIES = 256
+
+// RM-006：实时更新节流的会话条目上限。旧实现是只增不删的 map，
+// 聊过的会话越多常驻内存越大；条目封顶后最坏情况与使用时长无关。
+private const val MAX_LIVE_UPDATE_THROTTLE_ENTRIES = 128
 
 /**
  * 订阅 [AppEventBus] 上的聊天生成事件，负责后台生成相关的系统通知
@@ -48,7 +51,13 @@ class ChatNotificationManager(
     private val settingsStore: SettingsStore,
 ) {
     private val isForeground = MutableStateFlow(false)
-    private val liveUpdateLastSentAt = ConcurrentHashMap<Uuid, Long>()
+
+    // 会话 -> 上次发送时间：有界（[MAX_LIVE_UPDATE_THROTTLE_ENTRIES]），不会随会话数量增长
+    private val liveUpdateThrottle = LiveUpdateNotificationThrottle(
+        windowMillis = LIVE_UPDATE_NOTIFICATION_THROTTLE_MS,
+        maxEntries = MAX_LIVE_UPDATE_THROTTLE_ENTRIES,
+        clock = SystemClock::elapsedRealtime,
+    )
 
     // 同一会话只有一条完成通知；重复事件按预览内容与时间去重，避免刷屏。
     private val doneNotificationDedupe = DoneNotificationDedupe(
@@ -87,10 +96,7 @@ class ChatNotificationManager(
         if (!displaySetting.enableNotificationOnMessageGeneration) return
         if (!displaySetting.enableLiveUpdateNotification) return
 
-        val now = SystemClock.elapsedRealtime()
-        val lastSentAt = liveUpdateLastSentAt[event.conversationId]
-        if (lastSentAt != null && now - lastSentAt < LIVE_UPDATE_NOTIFICATION_THROTTLE_MS) return
-        liveUpdateLastSentAt[event.conversationId] = now
+        if (!liveUpdateThrottle.tryAcquire(event.conversationId)) return
 
         sendLiveUpdateNotification(
             event.conversationId,
@@ -199,7 +205,7 @@ class ChatNotificationManager(
         raw.takeIf { it.isNotBlank() } ?: context.getString(R.string.app_name)
 
     private fun cancelLiveUpdateNotification(conversationId: Uuid) {
-        liveUpdateLastSentAt.remove(conversationId)
+        liveUpdateThrottle.forget(conversationId)
         // 前台服务持有通知时系统会保留它；启动失败时则清理普通 ongoing 通知。
         context.cancelNotification(ChatGenerationForegroundService.NOTIFICATION_ID)
     }

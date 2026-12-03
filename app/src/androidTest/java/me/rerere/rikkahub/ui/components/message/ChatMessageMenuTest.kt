@@ -1,0 +1,156 @@
+package me.rerere.rikkahub.ui.components.message
+
+import android.content.Context
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import me.rerere.ai.ui.UIMessage
+import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.datastore.Settings
+import me.rerere.rikkahub.data.model.MessageNode
+import me.rerere.rikkahub.ui.context.LocalNavController
+import me.rerere.rikkahub.ui.context.LocalSettings
+import me.rerere.rikkahub.ui.context.LocalTTSState
+import me.rerere.rikkahub.ui.context.LocalToaster
+import me.rerere.rikkahub.ui.context.Navigator
+import me.rerere.rikkahub.ui.hooks.CustomTtsState
+import me.rerere.tts.model.PlaybackState
+import me.rerere.ui.toast.rememberToasterState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import kotlin.uuid.Uuid
+
+class ChatMessageMenuTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val deleted = mutableListOf<Uuid>()
+    private val quoted = mutableListOf<String>()
+    private var regenerateCount = 0
+
+    private fun label(id: Int) = context.getString(id)
+
+    /** 菜单里没有可用的朗读 provider，避免 Speak 项随环境变化 */
+    private class SilentTtsState : CustomTtsState {
+        override val isAvailable: StateFlow<Boolean> = MutableStateFlow(false)
+        override val isSpeaking: StateFlow<Boolean> = MutableStateFlow(false)
+        override val error: StateFlow<String?> = MutableStateFlow(null)
+        override val currentChunk: StateFlow<Int> = MutableStateFlow(0)
+        override val totalChunks: StateFlow<Int> = MutableStateFlow(0)
+        override val playbackState: StateFlow<PlaybackState> = MutableStateFlow(PlaybackState())
+        override fun speak(text: String, flushCalled: Boolean) = Unit
+        override fun stop() = Unit
+        override fun pause() = Unit
+        override fun resume() = Unit
+        override fun skipNext() = Unit
+        override fun fastForward(ms: Long) = Unit
+        override fun setSpeed(speed: Float) = Unit
+        override fun cleanup() = Unit
+    }
+
+    private fun show(message: UIMessage) {
+        compose.setContent {
+            val node = remember { MessageNode(messages = listOf(message)) }
+            val settings = remember { Settings() }
+            val ttsState = remember { SilentTtsState() }
+            MaterialExpressiveTheme {
+                CompositionLocalProvider(
+                    LocalSettings provides settings,
+                    LocalToaster provides rememberToasterState(),
+                    LocalNavController provides remember { Navigator(mutableListOf()) },
+                    LocalTTSState provides ttsState,
+                ) {
+                    ChatMessage(
+                        node = node,
+                        lastMessage = true,
+                        onFork = {},
+                        onRegenerate = { regenerateCount++ },
+                        onEdit = {},
+                        onQuote = { quoted += it },
+                        onShare = {},
+                        onDelete = { deleted += it.id },
+                        onUpdate = {},
+                    )
+                }
+            }
+        }
+    }
+
+    private fun openMoreMenu() {
+        compose.onNodeWithContentDescription(label(R.string.more_options)).performClick()
+        compose.onNodeWithText(label(R.string.copy_all)).assertIsDisplayed()
+    }
+
+    @Test
+    fun menuOffersFrequentActionsBeforeDangerousOnes() {
+        show(UIMessage.assistant("Synthetic answer"))
+        openMoreMenu()
+        val copyTop = compose.onNodeWithText(label(R.string.copy_all)).fetchSemanticsNode().boundsInRoot.top
+        val editTop = compose.onNodeWithText(label(R.string.edit)).fetchSemanticsNode().boundsInRoot.top
+        val deleteTop = compose.onNodeWithText(label(R.string.delete)).fetchSemanticsNode().boundsInRoot.top
+        assertTrue("copy must sit above edit", copyTop <= editTop)
+        assertTrue("delete must sit below the frequent actions", editTop < deleteTop)
+        compose.onNodeWithText(label(R.string.delete)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun deleteFromMenuRequiresConfirmationAndCancelKeepsTheMessage() {
+        show(UIMessage.assistant("Synthetic answer"))
+        openMoreMenu()
+        compose.onNodeWithText(label(R.string.delete)).performScrollTo().performClick()
+        compose.onNodeWithText(label(R.string.chat_page_delete_message_confirm)).assertIsDisplayed()
+        compose.runOnIdle { assertTrue(deleted.isEmpty()) }
+
+        compose.onNodeWithText(label(R.string.cancel)).performClick()
+        compose.runOnIdle { assertTrue(deleted.isEmpty()) }
+        compose.onNodeWithText("Synthetic answer").assertIsDisplayed()
+
+        openMoreMenu()
+        compose.onNodeWithText(label(R.string.delete)).performScrollTo().performClick()
+        compose.onNodeWithText(label(R.string.confirm)).performClick()
+        compose.runOnIdle { assertEquals(1, deleted.size) }
+    }
+
+    @Test
+    fun regenerateOverUserMessageAsksFirstAndCancelRunsNothing() {
+        show(UIMessage.user("Synthetic question"))
+        openMoreMenu()
+        compose.onNodeWithText(label(R.string.regenerate)).performScrollTo().performClick()
+        compose.onNodeWithText(label(R.string.regenerate_confirm_message)).assertIsDisplayed()
+        compose.runOnIdle { assertEquals(0, regenerateCount) }
+
+        compose.onNodeWithText(label(R.string.cancel)).performClick()
+        compose.runOnIdle { assertEquals(0, regenerateCount) }
+
+        openMoreMenu()
+        compose.onNodeWithText(label(R.string.regenerate)).performScrollTo().performClick()
+        compose.onNodeWithText(label(R.string.confirm)).performClick()
+        compose.runOnIdle { assertEquals(1, regenerateCount) }
+    }
+
+    @Test
+    fun longPressOpensTheSameMenuAndQuotesThePressedBubble() {
+        show(UIMessage.user("Synthetic question"))
+        compose.onNodeWithText("Synthetic question").performTouchInput { longClick() }
+
+        // 长按打开的就是「更多」那份菜单：常用项和危险项都在
+        compose.onNodeWithText(label(R.string.copy_all)).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.delete)).performScrollTo().assertIsDisplayed()
+
+        compose.onNodeWithText(label(R.string.chat_message_quote)).performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(listOf("Synthetic question"), quoted) }
+    }
+}

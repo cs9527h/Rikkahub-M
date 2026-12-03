@@ -1,5 +1,12 @@
 package me.rerere.rikkahub.ui.components.message
 
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+
 /**
  * 流式文本的纯状态机：上游到得再快，显示值每次 tick 只追到最新完整字符串，
  * 不会截断、不会丢尾部；停止流式时直接对齐最终文本。
@@ -24,6 +31,40 @@ internal class StreamingTextSampler(initial: String = "") {
         if (current == latest) return false
         current = latest
         return true
+    }
+
+    /**
+     * Wait only after an observed change. Keep collecting while its display window is open.
+     * Never publish an unobserved snapshot: the source could revert before Flow emits it.
+     */
+    suspend fun collectChanges(
+        changes: Flow<String>,
+        intervalMillis: Long,
+        waitForInterval: suspend (Long) -> Unit = { delay(it) },
+        publish: (String) -> Unit,
+    ): Unit = coroutineScope {
+        val pending = Channel<String>(Channel.CONFLATED)
+        val producer = launch {
+            try {
+                changes.collect { pending.send(it) }
+            } finally {
+                pending.close()
+            }
+        }
+        try {
+            for (first in pending) {
+                if (first == current) continue
+
+                waitForInterval(intervalMillis.coerceAtLeast(1L))
+                // The conflated mailbox retains only the latest emission while we waited.
+                val sampled = pending.tryReceive().getOrNull() ?: first
+                accept(sampled, streaming = true)
+                if (tick()) publish(current)
+            }
+        } finally {
+            producer.cancel()
+            pending.cancel()
+        }
     }
 
     /** 停止流式或切换到另一条消息时强制对齐。 */

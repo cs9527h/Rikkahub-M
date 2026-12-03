@@ -8,6 +8,7 @@
 # 75s → 150s → 300s 递增退避，最多 4 次尝试。可用环境变量覆盖：
 #   GRADLE_RETRY_RATE_BACKOFF / GRADLE_RETRY_NETWORK_BACKOFF（空格分隔的秒数）
 #   GRADLE_RETRY_RATE_ATTEMPTS / GRADLE_RETRY_NETWORK_ATTEMPTS
+# Batch callers can opt into a private file marking exhausted shared build-logic classpath 429s.
 set -uo pipefail
 
 LOG="$(mktemp)"
@@ -100,6 +101,14 @@ while :; do
 
   if [ "$attempt" -ge "$limit" ]; then
     echo "::error title=基础设施失败::重试 ${attempt} 次后仍无法下载依赖（${reason}），本次失败与代码无关，请重跑"
+    # An exact build-logic classpath failure happens before any class-specific test.
+    # Do not mark generic 429s or a failure already recognized as deterministic.
+    if [[ -n ${GRADLE_RETRY_SHARED_CLASSPATH_429_MARKER:-} ]] &&
+       grep -Eq "problem occurred configuring (root )?project ':build-logic'" <<< "$failure_details" &&
+       grep -Eq "Could not resolve all (files|artifacts|dependencies) for configuration 'classpath'" <<< "$failure_details" &&
+       grep -Eq "https://(repo\.maven\.apache\.org|repo1\.maven\.org)/maven2/.*($rate_error)" <<< "$failure_details"; then
+      printf '%s\n' 'shared-classpath-maven-429-exhausted' > "$GRADLE_RETRY_SHARED_CLASSPATH_429_MARKER"
+    fi
     exit "$status"
   fi
 

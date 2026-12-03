@@ -598,7 +598,17 @@ class BackupManager(
         )
 
         /** Must finish before Koin, Room, SettingsStore or any background consumers are initialized. */
-        suspend fun applyPendingRestore(context: Context, json: Json): Boolean = withContext(Dispatchers.IO) {
+        suspend fun applyPendingRestore(context: Context, json: Json): Boolean =
+            applyPendingRestore(context, json) { settings, launchCount ->
+                SettingsStore.restoreBeforeInitialization(context, settings, launchCount)
+            }
+
+        // Explicit destination for isolated installs; production uses the context's startup settings store.
+        internal suspend fun applyPendingRestore(
+            context: Context,
+            json: Json,
+            writeSettings: suspend (Settings, Int) -> Unit,
+        ): Boolean = withContext(Dispatchers.IO) {
             try {
                 PartialMemoryRestore.prepare(context)
             } catch (error: Exception) {
@@ -611,10 +621,9 @@ class BackupManager(
                 throw error
             }
             pendingRestore(context).apply { settingsJson ->
-                SettingsStore.restoreBeforeInitialization(
-                    context = context,
-                    settings = json.decodeFromString<Settings>(settingsJson),
-                    launchCount = CrossDeviceRestore.launchCountAfterRestore(json.launchCountOf(settingsJson)),
+                writeSettings(
+                    json.decodeFromString<Settings>(settingsJson),
+                    CrossDeviceRestore.launchCountAfterRestore(json.launchCountOf(settingsJson)),
                 )
             }
         }
