@@ -292,11 +292,11 @@ private fun InputThumbnail(
             Text(
                 text = asset.role.label,
                 style = MaterialTheme.typography.labelSmall,
-                color = Color.White,
+                color = MediaThumbnailLabelForeground,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .background(Color.Black.copy(alpha = 0.5f))
+                    .background(MediaThumbnailLabelScrim)
                     .padding(vertical = 1.dp),
                 textAlign = TextAlign.Center,
             )
@@ -438,11 +438,11 @@ private fun OutputTile(
             Text(
                 text = "%d:%02d".format(duration.toInt() / 60, duration.toInt() % 60),
                 style = MaterialTheme.typography.labelSmall,
-                color = Color.White,
+                color = MediaThumbnailLabelForeground,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(8.dp)
-                    .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
+                    .background(MediaThumbnailLabelScrim, RoundedCornerShape(4.dp))
                     .padding(horizontal = 4.dp, vertical = 1.dp),
             )
         }
@@ -785,3 +785,9 @@ private fun ActionIcon(
         }
     }
 }
+
+
+// Small overlay labels sit directly above arbitrary image pixels; ordinary-text contrast
+// must hold even when the thumbnail is white (the brightest sRGB background).
+internal val MediaThumbnailLabelForeground = Color.White
+internal val MediaThumbnailLabelScrim = Color.Black.copy(alpha = 0.60f)

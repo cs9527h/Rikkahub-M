@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -64,6 +65,7 @@ import me.rerere.ui.toast.Toaster
 import me.rerere.ui.toast.rememberToasterState
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import me.rerere.rikkahub.startup.afterFirstContentDraw
 import me.rerere.rikkahub.mate.MateChangelogPage
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.db.DatabaseMigrationTracker
@@ -197,6 +199,8 @@ class RouteActivity : ComponentActivity() {
             finish()
             return
         }
+        val maintenance = (application as RikkaHubApp).startupMaintenanceGate
+        val observeMaintenanceDraw = maintenance.onRouteStarting()
         if (savedInstanceState == null) {
             handleIntent(intent)
         }
@@ -237,6 +241,11 @@ class RouteActivity : ComponentActivity() {
                 }
                 AppRoutes()
             }
+        }
+
+        if (observeMaintenanceDraw) {
+            window.decorView.findViewById<View>(android.R.id.content)
+                .afterFirstContentDraw(maintenance::onRouteDrawn)
         }
 
         // 首帧绘制完成后再记耗时：只取一次，热启动/旋转不会重复计入

@@ -4,6 +4,13 @@ name: RM-005 preview cache stress evidence
 on:
   pull_request:
     branches: [master]
+    # 专项证据用例只在相关代码变动时跑；其余情况用 workflow_dispatch 按需取证，
+    # 避免每个 PR 都重复启动 12 个模拟器任务把 runner 排队拉满。
+    paths:
+      - app/src/androidTest/java/me/rerere/rikkahub/ui/components/ui/ImagePreviewCacheStressTest.kt
+      - app/src/main/java/me/rerere/rikkahub/ui/components/ui/
+      - .github/workflows/rm005-preview-cache-stress.yml
+  workflow_dispatch:
 
 permissions:
   contents: read

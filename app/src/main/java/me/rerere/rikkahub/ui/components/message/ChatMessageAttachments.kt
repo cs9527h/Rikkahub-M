@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
@@ -32,6 +33,10 @@ import androidx.compose.ui.util.lerp
 import androidx.core.content.FileProvider
 import androidx.core.net.toFile
 import androidx.core.net.toUri
+import me.rerere.ai.ui.UIMessagePart
+import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.File02
+import me.rerere.rikkahub.R
 
 /**
  * 按压进度：按下趋向 1，松开回到 0，用来让容器的圆角在按下时收紧。
@@ -99,6 +104,7 @@ internal fun ChatMessageFileChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.tertiaryContainer,
+    maxLines: Int = 1,
     icon: (@Composable () -> Unit)? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -119,10 +125,31 @@ internal fun ChatMessageFileChip(
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
+                maxLines = maxLines,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = 200.dp),
             )
         }
     }
+}
+
+
+@Composable
+internal fun ChatMessageDocumentChip(document: UIMessagePart.Document, onClick: () -> Unit) {
+    ChatMessageFileChip(
+        text = document.fileName,
+        onClick = onClick,
+        // One line can hide the only distinguishing segment of a filename on narrow screens.
+        maxLines = 2,
+        icon = {
+            val modifier = Modifier.size(20.dp)
+            when (document.mime) {
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ->
+                    Icon(painterResource(R.drawable.docx), contentDescription = null, modifier = modifier)
+                "application/pdf" ->
+                    Icon(painterResource(R.drawable.pdf), contentDescription = null, modifier = modifier)
+                else -> Icon(HugeIcons.File02, contentDescription = null, modifier = modifier)
+            }
+        },
+    )
 }

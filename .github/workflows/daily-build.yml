@@ -152,6 +152,10 @@ jobs:
       - name: Database schema gate
         # 记录 BEFORE 42→43 的教训：版本提了但 schema 没提，仪器化用例全挂且和代码无关
         run: python3 scripts/ci/check_db_schemas.py
+      - name: Optimization plan gate
+        # 计划书正文与勾选数必须一致：并行代理各自改勾选时，标题很容易停在旧数字。
+        # 只校验计数与结构，不推断任何任务状态。
+        run: python3 scripts/ci/check_optimization_plan.py --check-header
       - name: Workflow permission gate
         # RM-074：仓库 Actions 默认权限是 write，缺 permissions 的 workflow 会拿到
         # 可写令牌。这个脚本对每个 workflow 断言最小权限、危险触发器与发布门禁。

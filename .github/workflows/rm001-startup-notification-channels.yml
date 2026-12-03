@@ -1,10 +1,24 @@
 name: RM-001 startup notification channel evidence
 
-# Temporary acceptance run for PR #222. It does not change the daily-build gates
-# or start an emulator for any other PR, master push, or dispatch.
+# Scoped startup acceptance for the original notification and first-content-draw PRs.
+# No change to the daily-build gates.
 on:
   pull_request:
     branches: [master]
+    # 专项证据用例只在相关代码变动时跑；其余情况用 workflow_dispatch 按需取证，
+    # 避免每个 PR 都重复启动 12 个模拟器任务把 runner 排队拉满。
+    paths:
+      - app/src/main/java/me/rerere/rikkahub/RikkaHubApp.kt
+      - app/src/main/java/me/rerere/rikkahub/RouteActivity.kt
+      - app/src/main/java/me/rerere/rikkahub/startup/**
+      - app/src/androidTest/java/me/rerere/rikkahub/startup/AfterFirstContentDrawTest.kt
+      - app/src/main/java/me/rerere/rikkahub/service/ChatNotificationManager.kt
+      - app/src/main/java/me/rerere/rikkahub/service/ChatGenerationForegroundService.kt
+      - app/src/main/java/me/rerere/rikkahub/service/MediaCreationForegroundService.kt
+      - app/src/main/java/me/rerere/rikkahub/service/BackgroundShellForegroundService.kt
+      - app/src/androidTest/java/me/rerere/rikkahub/StartupNotificationChannelsTest.kt
+      - .github/workflows/rm001-startup-notification-channels.yml
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -18,12 +32,15 @@ jobs:
     name: Startup notification channel registration tests
     if: >-
       github.repository == 'cs9527h/Rikkahub-M' &&
-      github.event.pull_request.number == 222 &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.head_ref == 'perf/rm001-defer-noncritical-startup'
+      ((github.event.pull_request.number == 222 &&
+        github.head_ref == 'perf/rm001-defer-noncritical-startup') ||
+       github.head_ref == 'perf/rm001-first-draw-maintenance')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
+      STARTUP_TEST_CLASS: "${{ github.head_ref == 'perf/rm001-first-draw-maintenance' && 'me.rerere.rikkahub.startup.AfterFirstContentDrawTest' || 'me.rerere.rikkahub.StartupNotificationChannelsTest' }}"
+      STARTUP_TEST_CASE: "${{ github.head_ref == 'perf/rm001-first-draw-maintenance' && 'callbackFollowsContentDrawAndDoesNotUseADetachedView' || 'applicationStartupRegistersAllSixOriginalChannels' }}"
       GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
     steps:
       - uses: actions/checkout@v4
@@ -58,7 +75,7 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          script: bash scripts/ci/gradle-retry.sh ./gradlew :app:connectedGithubDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=me.rerere.rikkahub.StartupNotificationChannelsTest#applicationStartupRegistersAllSixOriginalChannels --stacktrace --no-daemon
+          script: bash scripts/ci/gradle-retry.sh ./gradlew :app:connectedGithubDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class="$STARTUP_TEST_CLASS#$STARTUP_TEST_CASE" --stacktrace --no-daemon
       - name: Require the exact successful startup notification channel XML cases
         run: |
           python3 - <<'PY'
@@ -67,8 +84,8 @@ jobs:
           from pathlib import Path
           import xml.etree.ElementTree as ET
 
-          class_name = "me.rerere.rikkahub.StartupNotificationChannelsTest"
-          cases = ("applicationStartupRegistersAllSixOriginalChannels",)
+          class_name = os.environ["STARTUP_TEST_CLASS"]
+          cases = (os.environ["STARTUP_TEST_CASE"],)
           expected = Counter((class_name, name) for name in cases)
           seen = Counter()
           nonpassing = []
@@ -85,7 +102,7 @@ jobs:
               )
 
           summary = "\n".join(
-              ["### Startup notification channel registration: 1/1 passed", *(f"- `{name}`" for name in cases)]
+              ["### Startup scoped Android test: 1/1 passed", *(f"- `{name}`" for name in cases)]
           ) + "\n"
           print(summary)
           with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as stream:
