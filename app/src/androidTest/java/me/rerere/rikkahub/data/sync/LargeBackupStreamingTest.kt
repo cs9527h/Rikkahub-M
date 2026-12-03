@@ -33,10 +33,16 @@ import java.util.Random
 @RunWith(AndroidJUnit4::class)
 class LargeBackupStreamingTest {
     @Test
-    fun generatedAttachmentRoundTrip(): Unit = runBlocking {
+    fun generatedAttachmentRoundTrip() {
+        // 退出条件必须在 runBlocking 之外判定：在协程体内抛 AssumptionViolatedException
+        // 会被包裹成普通失败，整条全量 connected 门禁因此长期红着，看不出真实回归。
         val sizeArg = InstrumentationRegistry.getArguments().getString("rm042_mib")
         assumeTrue("Opt in with rm042_mib=200 or rm042_mib=1024", sizeArg != null)
-        val mib = requireNotNull(sizeArg).toInt()
+        runBlocking { runOptInRoundTrip(sizeArg!!) }
+    }
+
+    private fun runOptInRoundTrip(sizeArg: String): Unit = runBlocking {
+        val mib = sizeArg.toInt()
         require(mib == 200 || mib == 1024) { "rm042_mib must be 200 or 1024" }
         val size = mib * MIB
         val app = InstrumentationRegistry.getInstrumentation().targetContext

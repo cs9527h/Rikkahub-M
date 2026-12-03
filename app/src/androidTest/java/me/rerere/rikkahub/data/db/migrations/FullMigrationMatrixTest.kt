@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.data.db.migrations
 
 import androidx.room.testing.MigrationTestHelper
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.requery.android.database.sqlite.RequerySQLiteOpenHelperFactory
@@ -70,8 +71,12 @@ class FullMigrationMatrixTest {
             context.deleteDatabase(databaseName)
             // 用该版本自己的 schema 建库，模拟"老用户装的是这一版"
             helper.createDatabase(databaseName, start).use { db ->
+                // v1..v6 的会话表用 `messages` 存正文，v7 之后换成 `nodes`。按该版本真实 schema
+                // 选列名：写死 `messages` 会让 v7+ 的插入报 "no column named messages"，
+                // 矩阵用例变成假失败，看不出迁移本身有没有问题。
+                val bodyColumn = if ("nodes" in db.columnNames("ConversationEntity")) "nodes" else "messages"
                 db.execSQL(
-                    "INSERT INTO ConversationEntity (id, title, messages, create_at, update_at) " +
+                    "INSERT INTO ConversationEntity (id, title, $bodyColumn, create_at, update_at) " +
                         "VALUES ('conv-$start', 'title-$start', '[]', 1000, 2000)",
                 )
             }
@@ -136,10 +141,12 @@ class FullMigrationMatrixTest {
                 }
                 hasUsageTable = "usage_record" in tables
                 if (hasUsageTable) {
+                    // usage_record 从 v31 起才有，且 cached_tokens 是 NOT NULL 且无默认值，
+                    // 必须显式给值；cache_write_tokens / reasoning_tokens 有默认 0，留给迁移补。
                     db.execSQL(
                         "INSERT INTO usage_record (created_at, source, provider_id, model_id, model_name, " +
-                            "assistant_id, conversation_id, prompt_tokens, completion_tokens) " +
-                            "VALUES (1000, 'CHAT', 'p', 'm', 'n', 'a', 'c', 10, 20)",
+                            "assistant_id, conversation_id, prompt_tokens, completion_tokens, cached_tokens) " +
+                            "VALUES (1000, 'CHAT', 'p', 'm', 'n', 'a', 'c', 10, 20, 0)",
                     )
                 }
             }
@@ -172,5 +179,14 @@ class FullMigrationMatrixTest {
 
         assertTrue("没有找到任何带 usage_record 的历史版本，用例本身失效", checked > 0)
         assertTrue("用量流水升级失败:\n" + failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    /** 该版本 schema 里某张表实际有哪些列；老库不能按当前列名插入。 */
+    private fun SupportSQLiteDatabase.columnNames(table: String): Set<String> {
+        val columns = mutableSetOf<String>()
+        query("PRAGMA table_info($table)").use { cursor ->
+            while (cursor.moveToNext()) columns += cursor.getString(1)
+        }
+        return columns
     }
 }
