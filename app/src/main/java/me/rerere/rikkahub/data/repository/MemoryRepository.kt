@@ -318,7 +318,10 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
         path: String,
         content: String,
         ifVersion: String? = null,
-    ): MemoryWriteResult = update(assistantId, path, ifVersion, allowCreate = true) { Edit.Content(content) }
+        requireActive: Boolean = false,
+    ): MemoryWriteResult = update(assistantId, path, ifVersion, allowCreate = true, requireActive = requireActive) {
+        Edit.Content(content)
+    }
 
     /** 把唯一匹配的 [oldStr] 换成 [newStr]，[newStr] 为空即删除 */
     suspend fun replaceInFile(
@@ -327,7 +330,8 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
         oldStr: String,
         newStr: String,
         ifVersion: String?,
-    ): MemoryWriteResult = update(assistantId, path, ifVersion) { current ->
+        requireActive: Boolean = false,
+    ): MemoryWriteResult = update(assistantId, path, ifVersion, requireActive = requireActive) { current ->
         if (oldStr.isEmpty()) return@update Edit.Reject("old_str must not be empty.")
         val index = current.indexOf(oldStr)
         when {
@@ -347,7 +351,8 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
         path: String,
         line: String,
         ifVersion: String?,
-    ): MemoryWriteResult = update(assistantId, path, ifVersion) { current ->
+        requireActive: Boolean = false,
+    ): MemoryWriteResult = update(assistantId, path, ifVersion, requireActive = requireActive) { current ->
         val separator = if (current.isEmpty() || current.endsWith("\n")) "" else "\n"
         Edit.Content(current + separator + line.trimEnd('\n', '\r') + "\n")
     }
@@ -357,9 +362,11 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
         assistantId: String,
         path: String,
         ifVersion: String? = null,
+        requireActive: Boolean = false,
     ): MemoryWriteResult = writeLock.withLock {
         val normalized = MemoryFile.normalizePath(path) ?: return invalidPath(path)
         val current = memoryDAO.getFile(assistantId, normalized)?.toMemoryFile()
+        if (requireActive && current?.isOutdated == true) return rejectOutdatedToolChange()
         if (current == null || (ifVersion != null && ifVersion != current.version)) {
             return MemoryWriteResult.Conflict(current)
         }
@@ -443,6 +450,7 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
         path: String,
         ifVersion: String?,
         allowCreate: Boolean = false,
+        requireActive: Boolean = false,
         edit: (current: String) -> Edit,
     ): MemoryWriteResult = writeLock.withLock {
         val normalized = MemoryFile.normalizePath(path) ?: return invalidPath(path)
@@ -451,6 +459,9 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
             return MemoryWriteResult.Rejected("该路径的记忆仍在最近删除中，请先恢复或永久删除；未覆盖原内容。")
         }
         val current = existing?.toMemoryFile()
+        // Model tools cannot read an outdated note. Check before returning a version
+        // conflict (which includes the current note) and in the same lock as the write.
+        if (requireActive && current?.isOutdated == true) return rejectOutdatedToolChange()
         val versionMatches = when (ifVersion) {
             null -> current != null || allowCreate
             NEW_FILE_VERSION -> current == null && allowCreate
@@ -479,6 +490,10 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
         memoryDAO.upsertFile(entity)
         MemoryWriteResult.Success(entity.toMemoryFile())
     }
+
+    private fun rejectOutdatedToolChange() = MemoryWriteResult.Rejected(
+        "This path is unavailable to memory tools. Review the file in the Memory page; no changes were made."
+    )
 
     private fun invalidPath(path: String) = MemoryWriteResult.Rejected(
         "Invalid path \"$path\". Use an absolute path ending in .md, e.g. /topics/food.md."

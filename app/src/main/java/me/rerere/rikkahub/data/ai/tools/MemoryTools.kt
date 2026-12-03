@@ -124,7 +124,7 @@ fun buildMemoryTools(
             val path = args.string("path")
             val content = args.string("content")
             guarded(content) {
-                repository.writeFile(assistantId, path, content, args.string("if_version"))
+                repository.writeFile(assistantId, path, content, args.string("if_version"), requireActive = true)
             }.toToolOutput(path)
         }
     ),
@@ -149,7 +149,9 @@ fun buildMemoryTools(
             val path = args.string("path")
             val newStr = args.string("new_str")
             guarded(newStr) {
-                repository.replaceInFile(assistantId, path, args.string("old_str"), newStr, args.string("if_version"))
+                repository.replaceInFile(
+                    assistantId, path, args.string("old_str"), newStr, args.string("if_version"), requireActive = true,
+                )
             }.toToolOutput(path)
         }
     ),
@@ -171,7 +173,7 @@ fun buildMemoryTools(
             val content = args.string("content")
             if (content.isBlank()) error("content must not be blank")
             guarded(content) {
-                repository.appendToFile(assistantId, path, content, args.string("if_version"))
+                repository.appendToFile(assistantId, path, content, args.string("if_version"), requireActive = true)
             }.toToolOutput(path)
         }
     ),
@@ -190,7 +192,7 @@ fun buildMemoryTools(
         },
         execute = { args ->
             val path = args.string("path")
-            repository.deleteFile(assistantId, path, args.string("if_version")).toToolOutput(path)
+            repository.deleteFile(assistantId, path, args.string("if_version"), requireActive = true).toToolOutput(path)
         }
     ),
     Tool(
