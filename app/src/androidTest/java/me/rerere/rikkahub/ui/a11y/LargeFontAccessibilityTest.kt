@@ -247,7 +247,7 @@ class LargeFontAccessibilityTest {
 
     @Test
     fun builtInToolRowsExposeOneLabeledSwitchEach() {
-        val selected = mutableStateOf(setOf(BuiltInTools.UrlContext))
+        val selected = mutableStateOf<Set<BuiltInTools>>(setOf(BuiltInTools.UrlContext))
         var writes = 0
         compose.setContent {
             MaterialExpressiveTheme {
