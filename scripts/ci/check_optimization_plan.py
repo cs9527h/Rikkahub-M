@@ -3,6 +3,7 @@
 
 Examples:
     python3 scripts/ci/check_optimization_plan.py
+    python3 scripts/ci/check_optimization_plan.py --check-header
     python3 scripts/ci/check_optimization_plan.py --format json
     python3 scripts/ci/check_optimization_plan.py --format markdown
 """
@@ -27,6 +28,13 @@ TASK = re.compile(
 )
 # Catch recognizable but incorrectly formatted task rows within the formal section.
 TASK_LIKE = re.compile(r"^(?:[-*+]|[0-9]+[.)])\s*(?:\[|\**RM-)|^\[|^RM-")
+# Only the progress line above the formal checklist is authoritative.
+PROGRESS_LABEL = re.compile(r"^当前进度\s*[：:]")
+PROGRESS = re.compile(
+    r"当前进度：正式勾选 \*\*(?P<checked>0|[1-9][0-9]*) / "
+    r"(?P<total>[1-9][0-9]*)（(?P<percentage>[0-9]+\.[0-9]%)）\*\*"
+    r"(?:[，。].*)?"
+)
 UNCHECKED_NOTE = "Unchecked records only the absence of formal acceptance; it does not mean unstarted."
 
 
@@ -76,19 +84,57 @@ def load_tasks(source: str) -> list[WorkItem]:
     return [tasks[task_id] for task_id in EXPECTED]
 
 
+def check_progress_header(source: str, checked: int, total: int) -> None:
+    headers = []
+    for number, line in enumerate(source.splitlines(), 1):
+        line = line.strip()
+        if line == HEADING:
+            break
+        if PROGRESS_LABEL.match(line):
+            headers.append((number, line))
+
+    expected_percentage = f"{checked * 100 / total:.1f}%"
+    expected = f"当前进度：正式勾选 **{checked} / {total}（{expected_percentage}）**"
+    if len(headers) != 1:
+        raise ValueError(
+            f"Expected exactly one progress summary above {HEADING!r}; found {len(headers)}. "
+            f"Expected: {expected}"
+        )
+
+    number, line = headers[0]
+    match = PROGRESS.fullmatch(line)
+    if not match:
+        raise ValueError(f"line {number}: malformed progress summary. Expected: {expected}")
+    if (match["checked"], match["total"], match["percentage"]) != (
+        str(checked), str(total), expected_percentage
+    ):
+        raise ValueError(
+            f"line {number}: progress summary does not match the formal checkboxes "
+            f"(found {match['checked']}/{match['total']} = {match['percentage']}). "
+            f"Expected: {expected}"
+        )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--plan", type=Path, default=PLAN, help="Read-only input (defaults to the canonical repository plan).")
     parser.add_argument("--format", choices=("summary", "json", "markdown"), default="summary")
+    parser.add_argument(
+        "--check-header", action="store_true",
+        help="Require the canonical progress summary to match the formal checkboxes.",
+    )
     args = parser.parse_args()
     try:
         raw = args.plan.read_bytes()
-        tasks = load_tasks(raw.decode("utf-8"))
+        source = raw.decode("utf-8")
+        tasks = load_tasks(source)
+        checked = sum(item.checked for item in tasks)
+        if args.check_header:
+            check_progress_header(source, checked, len(tasks))
     except (OSError, ValueError) as error:
         print(f"{args.plan}: {error}", file=sys.stderr)
         return 1
 
-    checked = sum(item.checked for item in tasks)
     unchecked = len(tasks) - checked
     totals = {"total": len(tasks), "checked": checked, "unchecked": unchecked}
     summary = f"{checked}/{len(tasks)} checked, {unchecked} unchecked."
