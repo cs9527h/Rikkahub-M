@@ -493,7 +493,7 @@ private fun ChatPageContent(
                         } else {
                             vm.handleMessageSend(inputState.getContents())
                         }
-                        inputState.clearInput()
+                        inputState.resetAfterSubmit()
                     },
                     onLongSendClick = {
                         if (inputState.isEditing()) {
@@ -504,7 +504,7 @@ private fun ChatPageContent(
                         } else {
                             vm.handleMessageSend(content = inputState.getContents(), answer = false)
                         }
-                        inputState.clearInput()
+                        inputState.resetAfterSubmit()
                     },
                     onUpdateChatModel = vm::setChatModel,
                     onUpdateAssistant = vm::updateAssistant,
