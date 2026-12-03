@@ -62,8 +62,6 @@ dependencies {
     api(libs.ktor.server.cio)
 
     testImplementation(libs.junit)
-    testImplementation(libs.ktor.server.test.host)
-    testImplementation(libs.ktor.client.content.negotiation)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
 }
