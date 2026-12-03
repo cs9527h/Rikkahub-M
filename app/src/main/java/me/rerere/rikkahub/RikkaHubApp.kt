@@ -113,7 +113,7 @@ class RikkaHubApp : Application() {
         }
         Trace.beginSection("RM.NotificationChannels")
         try {
-            this.createNotificationChannel()
+            this.createStartupNotificationChannels()
         } finally {
             Trace.endSection()
         }
@@ -326,7 +326,7 @@ class RikkaHubApp : Application() {
         }
     }
 
-    private fun createNotificationChannel() {
+    private fun createStartupNotificationChannels() {
         val notificationManager = NotificationManagerCompat.from(this)
         val chatCompletedChannel = NotificationChannelCompat
             .Builder(
@@ -336,7 +336,6 @@ class RikkaHubApp : Application() {
             .setName(getString(R.string.notification_channel_chat_completed))
             .setVibrationEnabled(true)
             .build()
-        notificationManager.createNotificationChannel(chatCompletedChannel)
 
         val chatLiveUpdateChannel = NotificationChannelCompat
             .Builder(
@@ -346,7 +345,6 @@ class RikkaHubApp : Application() {
             .setName(getString(R.string.notification_channel_chat_live_update))
             .setVibrationEnabled(false)
             .build()
-        notificationManager.createNotificationChannel(chatLiveUpdateChannel)
 
         val webServerChannel = NotificationChannelCompat
             .Builder(WEB_SERVER_NOTIFICATION_CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
@@ -354,13 +352,11 @@ class RikkaHubApp : Application() {
             .setVibrationEnabled(false)
             .setShowBadge(false)
             .build()
-        notificationManager.createNotificationChannel(webServerChannel)
 
         val mediaCreationChannel = NotificationChannelCompat
             .Builder(MEDIA_CREATION_NOTIFICATION_CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_DEFAULT)
             .setName(getString(R.string.media_creation_title))
             .build()
-        notificationManager.createNotificationChannel(mediaCreationChannel)
 
         val memoryDreamChannel = NotificationChannelCompat
             .Builder(MEMORY_DREAM_NOTIFICATION_CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
@@ -368,7 +364,6 @@ class RikkaHubApp : Application() {
             .setVibrationEnabled(false)
             .setShowBadge(false)
             .build()
-        notificationManager.createNotificationChannel(memoryDreamChannel)
 
         val appUpdatesChannel = NotificationChannelCompat
             .Builder(
@@ -378,7 +373,17 @@ class RikkaHubApp : Application() {
             .setName(getString(R.string.update_channel_app_updates))
             .setDescription(getString(R.string.update_channel_app_updates_desc))
             .build()
-        notificationManager.createNotificationChannel(appUpdatesChannel)
+        // Keep all channels available before any service posts, without six synchronous IPCs.
+        notificationManager.createNotificationChannelsCompat(
+            listOf(
+                chatCompletedChannel,
+                chatLiveUpdateChannel,
+                webServerChannel,
+                mediaCreationChannel,
+                memoryDreamChannel,
+                appUpdatesChannel,
+            )
+        )
     }
 
     override fun onTerminate() {
