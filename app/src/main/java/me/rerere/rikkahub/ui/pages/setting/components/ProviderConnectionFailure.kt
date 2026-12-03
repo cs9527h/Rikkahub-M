@@ -33,8 +33,8 @@ internal fun classifyConnectionFailure(error: Throwable): ConnectionFailure {
         status == 429 || chain.any { it is HttpException && !it.retryable && it.statusCode == null } ->
             ConnectionFailureKind.RateLimit
         status != null && status >= 500 -> ConnectionFailureKind.Server
-        chain.any { MODEL_FAILURE.containsMatchIn(it.message.orEmpty().take(1024)) } -> ConnectionFailureKind.Model
         status == 408 -> ConnectionFailureKind.Network
+        chain.any { MODEL_FAILURE.containsMatchIn(it.message.orEmpty().take(1024)) } -> ConnectionFailureKind.Model
         status != null -> ConnectionFailureKind.Protocol
         chain.any {
             it is EmptyConnectionProbeReply || it is SerializationException || it is ProtocolException ||
