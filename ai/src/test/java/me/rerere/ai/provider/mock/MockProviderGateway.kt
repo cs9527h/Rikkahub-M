@@ -52,6 +52,12 @@ internal class RecordedExchange(
  * - [failure] 不为 null 时在拦截器里直接抛，模拟连接层失败（超时、DNS、断流）；
  * - [body] 每次请求调用一次，用 [Call] 可以知道客户端是否已经取消。
  */
+private fun String.withEventStreamTerminator(): String = when {
+    endsWith("\n\n") -> this
+    endsWith("\n") -> this + "\n"
+    else -> this + "\n\n"
+}
+
 internal class ScriptedResponse(
     val code: Int = 200,
     val message: String = "OK",
@@ -68,7 +74,10 @@ internal class ScriptedResponse(
         ): ScriptedResponse = ScriptedResponse(
             code = code,
             headers = headers,
-            body = { text.toResponseBody(EVENT_STREAM_TYPE) },
+            // SSE 只在遇到空行时派发一个事件；正文若以单个换行结尾，最后一个事件会在
+            // 流结束时被丢弃（okhttp 的 EventSource 不会 flush 半截事件），于是
+            // “终止事件 / 最后一个 data 行”这类断言会看到空列表。补齐结束空行。
+            body = { text.withEventStreamTerminator().toResponseBody(EVENT_STREAM_TYPE) },
         )
 
         /** 任意 JSON 正文（错误体、非流式响应） */
