@@ -1410,6 +1410,8 @@
   <string name="search_picker_off_description">The model answers only from what it already knows and will not access the web.</string>
   <string name="chat_page_compress_checkpoint_title">Earlier messages compressed into a summary</string>
   <string name="chat_page_compress_checkpoint_hint">Messages above this line are no longer sent to the model; this summary replaces them. Delete the summary to send the full history again.</string>
+  <string name="chat_page_delete_message_confirm">Delete this message? This cannot be undone.</string>
+  <string name="chat_page_delete_checkpoint_message">Delete this summary? Earlier messages may be sent to the model again. This cannot be undone.</string>
   <string name="chat_page_compress_blocked_generating">Stop the generation before compressing the context</string>
   <string name="chat_page_compress_nothing_to_compress">No new messages to compress since the last summary</string>
   <string name="chat_page_compress_keep_recent">Keep recent messages</string>

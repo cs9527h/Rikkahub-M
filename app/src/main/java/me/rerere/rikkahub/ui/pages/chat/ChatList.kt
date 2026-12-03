@@ -501,9 +501,7 @@ private fun ChatListNormal(
                                     onFork = {
                                         onForkMessage(node.currentMessage)
                                     },
-                                    onDelete = {
-                                        onDelete(node.currentMessage)
-                                    },
+                                    onDelete = onDelete,
                                     onShare = {
                                         // 默认选中从第一条到这一条；窗口态先补齐，避免“分享”只包含最近一页。
                                         scope.launch {

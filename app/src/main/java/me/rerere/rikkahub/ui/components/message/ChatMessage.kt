@@ -127,7 +127,7 @@ fun ChatMessage(
     onRetryStep: (() -> Unit)? = null,
     onQuote: (String) -> Unit = {},
     onShare: () -> Unit,
-    onDelete: () -> Unit,
+    onDelete: (UIMessage) -> Unit,
     onUpdate: (MessageNode) -> Unit,
     isFavorite: Boolean = false,
     onToggleFavorite: (() -> Unit)? = null,
@@ -140,11 +140,41 @@ fun ChatMessage(
     val toaster = LocalToaster.current
     var preparingPreview by remember { mutableStateOf(false) }
     val message = node.messages[node.selectIndex]
+    // Every message surface requests confirmation here, including those that return early.
+    var showDeleteConfirm by remember(message.id) { mutableStateOf(false) }
+    val currentMessageId by rememberUpdatedState(message.id)
+    val requestDelete: () -> Unit = {
+        if (currentMessageId == message.id) showDeleteConfirm = true
+    }
+    if (showDeleteConfirm) {
+        RikkaConfirmDialog(
+            show = true,
+            title = stringResource(R.string.delete),
+            confirmText = stringResource(R.string.confirm),
+            dismissText = stringResource(R.string.cancel),
+            onConfirm = {
+                if (showDeleteConfirm && currentMessageId == message.id) {
+                    showDeleteConfirm = false
+                    onDelete(message)
+                }
+            },
+            onDismiss = { showDeleteConfirm = false },
+            text = {
+                val warning = if (message.isContextCheckpoint) {
+                    R.string.chat_page_delete_checkpoint_message
+                } else {
+                    R.string.chat_page_delete_message_confirm
+                }
+                Text(stringResource(warning))
+            },
+        )
+    }
+
     if (message.isContextCheckpoint) {
         ChatMessageContextCheckpoint(
             message = message,
             onEdit = onEdit,
-            onDelete = onDelete,
+            onDelete = requestDelete,
             modifier = modifier,
         )
         return
@@ -155,7 +185,7 @@ fun ChatMessage(
             message = message,
             // 回复失败时这是最后一个节点，没有助手消息可以点重新生成
             onRetry = onRegenerate.takeIf { lastMessage && !loading },
-            onDelete = onDelete,
+            onDelete = requestDelete,
             modifier = modifier,
         )
         return
@@ -172,7 +202,6 @@ fun ChatMessage(
     var showTranslateDialog by remember { mutableStateOf(false) }
     var showSelectCopySheet by remember { mutableStateOf(false) }
     // 删除在更多菜单里，离开菜单后仍要一次确认：消息删掉就找不回来，误触代价太高
-    var showDeleteConfirm by remember { mutableStateOf(false) }
     val navController = LocalNavController.current
     val context = LocalContext.current
     val colorScheme = MaterialTheme.colorScheme
@@ -272,7 +301,7 @@ fun ChatMessage(
             message = message,
             onEdit = onEdit,
             onQuote = { onQuote(message.toText()) },
-            onDelete = { showDeleteConfirm = true },
+            onDelete = requestDelete,
             onShare = onShare,
             onFork = onFork,
             model = model,
@@ -323,21 +352,6 @@ fun ChatMessage(
                 onClearTranslation(message)
             },
             onDismissRequest = { showTranslateDialog = false },
-        )
-    }
-
-    if (showDeleteConfirm) {
-        RikkaConfirmDialog(
-            show = true,
-            title = stringResource(R.string.delete),
-            confirmText = stringResource(R.string.confirm),
-            dismissText = stringResource(R.string.cancel),
-            onConfirm = {
-                showDeleteConfirm = false
-                onDelete()
-            },
-            onDismiss = { showDeleteConfirm = false },
-            text = { Text("删除后无法恢复。") },
         )
     }
 

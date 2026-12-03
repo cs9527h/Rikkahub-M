@@ -1401,6 +1401,8 @@
   <string name="search_picker_off_description">Модель отвечает только на основе того, что уже знает, и не будет обращаться к интернету.</string>
   <string name="chat_page_compress_checkpoint_title">Ранние сообщения сжаты в сводку</string>
   <string name="chat_page_compress_checkpoint_hint">Сообщения над этой линией больше не отправляются модели; эта сводка заменяет их. Удалите сводку, чтобы снова отправлять всю историю.</string>
+  <string name="chat_page_delete_message_confirm">Удалить это сообщение? Действие нельзя отменить.</string>
+  <string name="chat_page_delete_checkpoint_message">Удалить эту сводку? Предыдущие сообщения могут снова отправляться модели. Действие нельзя отменить.</string>
   <string name="chat_page_compress_blocked_generating">Остановите генерацию перед сжатием контекста</string>
   <string name="chat_page_compress_conversation_changed">Диалог изменился во время сжатия. Повторите попытку.</string>
   <string name="sketch">Эскиз</string>
