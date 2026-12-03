@@ -105,6 +105,19 @@ class FilesManager(
     fun getFile(entity: ManagedFileEntity): File =
         File(context.filesDir, entity.relativePath)
 
+    /** The share entry point needs type and display name tied to the same successful managed copy. */
+    internal fun prepareSharedChatContents(uris: List<Uri>): SharedChatAttachmentBatch =
+        prepareSharedChatAttachments(
+            sources = uris,
+            metadata = { uri ->
+                SharedChatAttachmentMetadata(
+                    fileName = getFileNameFromUri(uri)?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment ?: "file",
+                    mime = getFileMimeType(uri),
+                )
+            },
+            copy = { uri -> createChatFilesByContents(listOf(uri)).singleOrNull()?.toString() },
+        )
+
     fun createChatFilesByContents(uris: List<Uri>): List<Uri> {
         val newUris = mutableListOf<Uri>()
         val dir = context.filesDir.resolve(FileFolders.UPLOAD)
