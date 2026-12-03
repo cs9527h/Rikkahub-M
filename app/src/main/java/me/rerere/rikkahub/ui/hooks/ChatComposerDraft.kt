@@ -1,6 +1,9 @@
 package me.rerere.rikkahub.ui.hooks
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.collect
@@ -22,7 +25,8 @@ internal class ChatComposerDraft(
         scope.launch {
             snapshotFlow { input.draftTextForPersistence() }
                 .debounce(400)
-                .collect { text -> persist(text) }
+                // A stop flush may have written a newer value while this emission was queued.
+                .collect { persist(input.draftTextForPersistence()) }
         }
     }
 
@@ -31,6 +35,16 @@ internal class ChatComposerDraft(
         persist(input.draftTextForPersistence())
     }
 
+    fun flushBeforeStop() {
+        session.persistBeforeStop(input.draftTextForPersistence())
+    }
+
     // draftTextForPersistence already resolves the normal draft when editing a sent message.
     private fun persist(text: String) = session.persist(text, editing = false)
+}
+
+
+@Composable
+internal fun FlushChatDraftOnStop(flush: () -> Unit) {
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { flush() }
 }

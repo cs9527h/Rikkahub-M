@@ -28,6 +28,12 @@ class ChatDraftSession(
         store.write(conversationId, text)
     }
 
+    /** Persist the resolved new-message text before the background lifecycle callback returns. */
+    fun persistBeforeStop(text: String) {
+        if (sanitizeDraft(text) == store.read(conversationId)) return
+        store.writeNow(conversationId, text)
+    }
+
     /** 发送成功或会话被删除后，草稿不该再留着 */
     fun clear() = store.clear(conversationId)
 }
