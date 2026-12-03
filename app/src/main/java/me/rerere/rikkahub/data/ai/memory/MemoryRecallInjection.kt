@@ -61,10 +61,10 @@ internal suspend fun buildRecallInjection(
     val maxChars = 2 * assistant.memoryRecallTokenBudget.coerceIn(500, 4_000)
     // 偏好每轮都算相关，优先用注入预算。
     val preferences = store.file(scope, MemoryFile.PREFERENCES_PATH)?.takeUnless { it.isOutdated }
-    val excerpts = recallExcerpts(
-        listOfNotNull(preferences) + recall.files.filter { it.path != preferences?.path },
-        maxChars = maxChars,
-    )
+    // The renderer owns the aggregate allowance. An earlier candidate may not fit
+    // once its path/text is escaped; it must not consume a later candidate's opportunity.
+    val excerpts = (listOfNotNull(preferences) + recall.files.filter { it.path != preferences?.path })
+        .mapNotNull { file -> recallExcerpts(listOf(file), maxChars = maxChars).singleOrNull() }
     val matches = recall.files.map { it.path }
     // 预留接到最新用户消息的两个换行，按实际发出的 JSON 及其说明和路径清单计费。
     val payload = fitRecallDataPrompt(excerpts, matches, hasTools, maxChars - RECALL_SEPARATOR.length)
@@ -100,10 +100,13 @@ private fun fitRecallDataPrompt(
     var prompt = buildRecallDataPrompt(emptyList(), emptyList(), hasTools)
     if (prompt.length > maxChars) return null
     val fitted = mutableListOf<RecallExcerpt>()
+    val includedBodies = mutableSetOf<String>()
     for (excerpt in excerpts) {
+        if (excerpt.content in includedBodies) continue
         val whole = buildRecallDataPrompt(fitted + excerpt, emptyList(), hasTools)
         if (whole.length <= maxChars) {
             fitted.add(excerpt)
+            includedBodies.add(excerpt.content)
             prompt = whole
             continue
         }
@@ -125,7 +128,10 @@ private fun fitRecallDataPrompt(
                 high = mid - 1
             }
         }
-        if (best != null) fitted.add(best)
+        if (best != null) {
+            fitted.add(best)
+            includedBodies.add(excerpt.content)
+        }
     }
     val paths = mutableListOf<String>()
     if (hasTools) {
