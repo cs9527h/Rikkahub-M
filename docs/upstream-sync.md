@@ -102,3 +102,17 @@ python3 -B -m unittest discover -s scripts -p test_upstream_review.py -v
 本轮实际代码改动 1 处，属于 RM 自己的边界修复（上游同缺陷，不是移植）：`WorkspaceFileSystem.glob()` 现在和 `grep()` 同口径过滤越界软链，不再把指向工作区外的文件/目录当成正常结果返回；用例 `WorkspaceFileSystemBoundaryTest.globOnlyReturnsPathsThatResolveInsideTheWorkspaceRoot`。详情与证据见 [2026-12-03 四域复核](audit/2026-12-03-rm053-059-upstream-domains.md)。
 
 `reviewed_upstream` 仍为 `c08d7200`，本轮不自动前移；`last_review` 的 `base_head` 已更新到 `48e729f`。本机无 JDK/Android SDK，编译与用例结论以 PR 的 Actions 运行为准，台账不写未实测的验收结论。
+
+## 2026-12-04 RM-053~055 全量复核：`eb417de21` → `496c6311`（27 条）
+
+前几轮只覆盖 `17739023..496c6311` 的 7 条；本轮从分叉基点 `eb417de21175a55d9b6096d9c1d8bef1465c81df` 起把 **27 条全部**逐条 `git log`/`git show`，再对每个改动文件用 `git rev-parse <sha>:<path>` 与 RM `origin/master` 同路径比对（三态 SAME/DIFF/ABSENT）后人工读语义。RM 基线 `d632fe29cc3ed067c585845f8f4bbb896eafe3a4`。
+
+分类结果：**需要移植 4 ／ 已等价 12 ／ 不适用 8 ／ 冲突 3**，逐条证据（上游行号 + RM `file:line`）在 [全量差异矩阵](audit/2026-12-04-rm053-055-upstream-full-matrix.md)，机器状态见 `upstream-sync-state.json` 的 `full_range_review`。
+
+- 本轮实际落地 2 条：`6e709e04a`（Interactions API 的 XHIGH/MAX 仍被压成 `high`，与同模块 `GoogleProvider` 不同口径）、`702ee1c14`（泰语，按 RM 自有 key 集生成 1777/30/5/15 条，并在 `app/build.gradle.kts` 的 `localeFilters` 加 `th`，否则新语言会被裁掉）。
+- 2 条判定「需要移植」但落在并行执行者目录，只给补丁点不在本分支改：`87ab713d9`（`service/ChatService.kt:217/659/677` 的复述注释，纯整理）、`27f123daf`（IME 门闩已等价，缺长消息 Peek/偏移/二次校正，文件在 `ui/pages/chat/`）。
+- 3 条冲突按产品红线拒绝：`c08d72003`（保留快速导入卡片）、`17739023e` 与 `dfcf07dcb`（不引入可关闭置顶的滚动模式，且不接受「默认跟随回复」）。
+- 8 条不适用：4 个上游版本号 + 3 个赞助商文档（`NO_ADS_POLICY.md`、独立版本线）+ `b4d72df22`（删上游自己的 `.agents/skills` 文档；RM 侧同目录 96 个文件是 RM 自己跟踪的内容，不在同步范围，本轮曾照搬删除后已全量恢复）。
+- `463ac23c7` 判为已等价（RM 自有 `data/chat/ChatDraftStore`），但 RM 有意只持久化文本、不恢复附件与编辑态，理由写在 `ChatDraftStore.kt:6-11`；这是 RM-018 的既有决定，不计为缺失。
+
+`reviewed_upstream` 仍停在 `c08d7200`，本轮不自动前移：27 条结论需要人工确认，其中 2 条待他人模块配合。
