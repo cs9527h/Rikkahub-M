@@ -156,11 +156,19 @@ git diff --shortstat eb417de21..496c6311d
 
 ## 5. 验证与边界
 
-- JVM 单测：`:ai:testDebugUnitTest`（本分支实测通过数与失败数见 PR 正文），其中
-  `InteractionsApiTest.reasoning level maps to thinking level only` 覆盖本次 xhigh 改动。
-- 仪器化：泰语与滚动相关只有编译要求；`LongChatSendAnchorTest` 需真机/模拟器，未在本机执行。
-- 泰语未做真人审校：译文来自上游已审校的 `values-th`，但 RM 自有字符串仍是英文回退（103 条），
-  且本机没有 Android 资源打包验证（未跑 `assembleGithubDebug`，内存不允许），首次打包/切语言需复验。
+本机实测（proot Ubuntu，约 3G 可用内存，Gradle 走 `rm-build.sh` 串行包装）：
+
+| 命令 | 结果 |
+|---|---|
+| `rm-build.sh wt-up :ai:testDebugUnitTest` | 477 例 0 失败（63 个结果文件） |
+| 同上，把 `InteractionsAPI.kt` 回退成 `else -> "high"` 后重跑 | 1 例失败：`expected:<[x]high> but was:<[]high>`（证明新断言真的抓得住回退） |
+| `python3 -m unittest discover -s scripts -p 'test_*.py'` | 223 例 OK |
+| `rm-build.sh wt-up :app:processGithubDebugResources -x :web:buildWebUi` | BUILD SUCCESSFUL；`app/build/generated/res/localeConfig/github/debug/xml/_generated_res_locale_config.xml` 生成结果含 `<locale android:name="th"/>`，`merged_res` 里有 `values-th`（165 个资源文件在 `mergeGithubDebugResources` 内合并） |
+
+- 未验证：完整 `assembleGithubDebug`/`assembleGithubRelease`（本机内存不足，且 `:web:buildWebUi` 需要 `pnpm install` 联网），
+  因此 APK 体积门禁（`apk-size` 工作流）与真机语言切换、泰语字形显示都没在本机复验；以 PR 的 CI 为准。
+- 仪器化：`LongChatSendAnchorTest`、`ChatDraftPersistenceTest` 等需真机/模拟器，本机未执行。
+- 泰语未做真人审校：译文来自上游已审校的 `values-th`，但 RM 自有字符串仍是英文回退（103 条）。
 - `463ac23c7` 的附件与编辑态草稿：按 RM-018 决定不持久化（见 #12 边界），不作为缺失修复处理。
 - 本矩阵只对「这 27 条提交」负责，不代表 `c08d7200` 之前的历史提交已全部回归；
   `reviewed_upstream` 是否前移由 Lead 决定。
