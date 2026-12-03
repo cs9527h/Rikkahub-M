@@ -240,7 +240,10 @@
   <string name="citations_count">%1$d 출처</string>
   <string name="code_block_collapse">접기</string>
   <string name="code_block_copy">코드 복사</string>
+  <string name="code_block_copied">코드를 복사했습니다</string>
   <string name="code_block_expand">펼치기</string>
+  <string name="code_block_hidden_lines">%1$d줄 더</string>
+  <string name="code_block_plain_text">일반 텍스트</string>
   <string name="code_block_preview">미리보기</string>
   <string name="collapse_translation">번역 접기</string>
   <string name="confirm">확인</string>

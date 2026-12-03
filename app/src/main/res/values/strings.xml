@@ -243,7 +243,10 @@
   <string name="citations_count">%1$d Citations</string>
   <string name="code_block_collapse">Collapse</string>
   <string name="code_block_copy">Copy Code</string>
+  <string name="code_block_copied">Code copied</string>
   <string name="code_block_expand">Expand</string>
+  <string name="code_block_hidden_lines">%1$d more lines</string>
+  <string name="code_block_plain_text">Plain text</string>
   <string name="code_block_preview">Preview</string>
   <string name="collapse_translation">Collapse Translation</string>
   <string name="confirm">Confirm</string>
