@@ -1,0 +1,71 @@
+package me.rerere.rikkahub.ui.pages.translator
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class TranslatorViewportTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun editorKeepsItsDraftWhenViewportWidensAndShortens() {
+        val wide = mutableStateOf(false)
+        var measured = IntSize.Zero
+        var compactWidthPx = 0
+        var capWidthPx = 0
+        compose.setContent {
+            MaterialExpressiveTheme {
+                with(LocalDensity.current) {
+                    compactWidthPx = 320.dp.roundToPx()
+                    capWidthPx = 720.dp.roundToPx()
+                }
+                Box(
+                    Modifier.requiredSize(
+                        width = if (wide.value) 960.dp else 320.dp,
+                        height = if (wide.value) 260.dp else 420.dp,
+                    ),
+                ) {
+                    TranslatorViewport {
+                        Box(Modifier.fillMaxSize().onSizeChanged { measured = it }) {
+                            var draft by remember { mutableStateOf("") }
+                            InputCard(text = draft, onTextChange = { draft = it }, onPaste = {})
+                        }
+                    }
+                }
+            }
+        }
+        val editor = compose.onNode(hasSetTextAction())
+        editor.performTextReplacement("Synthetic retained translation")
+        var originalHeight = 0
+        compose.runOnIdle {
+            assertEquals(compactWidthPx, measured.width)
+            originalHeight = measured.height
+            wide.value = true
+        }
+        editor.assertTextContains("Synthetic retained translation")
+        compose.runOnIdle {
+            assertEquals(capWidthPx, measured.width)
+            assertTrue(measured.height in 1 until originalHeight)
+            wide.value = false
+        }
+        editor.assertTextContains("Synthetic retained translation")
+        compose.runOnIdle { assertEquals(compactWidthPx, measured.width) }
+    }
+}

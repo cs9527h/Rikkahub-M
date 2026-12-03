@@ -13,6 +13,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ButtonDefaults
@@ -139,11 +141,8 @@ fun TranslatorPage(vm: TranslatorVM = koinViewModel()) {
             )
         },
     ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding)
+        TranslatorViewport(
+            modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
         ) {
             LazyColumn(
                 state = listState,
@@ -226,10 +225,26 @@ fun TranslatorPage(vm: TranslatorVM = koinViewModel()) {
                 onCancel = vm::cancelTranslation,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .imePadding()
                     .offset(y = -ScreenOffset),
             )
         }
+    }
+}
+
+@Composable
+internal fun TranslatorViewport(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    // Keep the same composition across size changes; the editor, result and history share the IME-safe viewport.
+    Box(
+        modifier = modifier.fillMaxSize().imePadding(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Box(
+            modifier = Modifier.widthIn(max = 720.dp).fillMaxSize(),
+            content = content,
+        )
     }
 }
 
@@ -254,7 +269,7 @@ private fun ModelMissingTip(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun InputCard(
+internal fun InputCard(
     text: String,
     onTextChange: (String) -> Unit,
     onPaste: () -> Unit,
