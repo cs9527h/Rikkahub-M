@@ -73,7 +73,6 @@ import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.hooks.rememberColorMode
 import me.rerere.rikkahub.ui.theme.ColorMode
 import me.rerere.rikkahub.ui.theme.CustomColors
-import me.rerere.rikkahub.utils.openUrl
 import me.rerere.rikkahub.utils.plus
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -289,12 +288,6 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
                         leadingContent = { CardGroupIcon(HugeIcons.Rocket01, containerColor = containerColor, contentColor = contentColor) },
                         supportingContent = { Text("快速上手指南") },
                         headlineContent = { Text(stringResource(R.string.setting_page_quick_start)) },
-                    )
-                    item(
-                        onClick = { context.openUrl("https://qm.qq.com/q/Yvc3ugiCoE") },
-                        leadingContent = { CardGroupIcon(HugeIcons.Share04, containerColor = containerColor, contentColor = contentColor) },
-                        supportingContent = { Text("通过QQ联系") },
-                        headlineContent = { Text("联系作者") },
                     )
                     item(
                         onClick = {
