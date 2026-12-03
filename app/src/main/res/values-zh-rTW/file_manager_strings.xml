@@ -45,4 +45,12 @@
     <string name="file_manager_clean_warning">僅刪除未變更且仍未被引用的選取檔案。使用中或無法驗證的檔案會保留。</string>
     <string name="file_manager_clean_retained">已保留 %1$d 個已變更、已被引用或無法驗證的檔案。</string>
     <string name="file_manager_deleting">正在清理檔案…</string>
+    <string name="file_manager_clean_modified">修改於 %1$s</string>
+    <string name="file_manager_clean_evidence">未發現引用：已核對訊息、頭像、備份、草稿與進行中的會話。</string>
+    <string name="file_manager_clean_candidates_title">將被清理</string>
+    <string name="file_manager_clean_none">沒有可清理的檔案：範圍內每個檔案仍被引用或無法核驗。</string>
+    <string name="file_manager_clean_page">第 %1$d / %2$d 頁</string>
+    <string name="file_manager_clean_previous">上一頁</string>
+    <string name="file_manager_clean_next">下一頁</string>
+    <string name="file_manager_clean_backup_active">備份或還原正在進行，完成前不會清理任何檔案。</string>
 </resources>
