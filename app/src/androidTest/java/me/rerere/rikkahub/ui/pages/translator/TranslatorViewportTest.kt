@@ -23,6 +23,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
+// 回归来源：release 全量门禁 run 47131520257 里这条用例是本轮唯一真实失败。
 class TranslatorViewportTest {
     @get:Rule val compose = createComposeRule()
 
