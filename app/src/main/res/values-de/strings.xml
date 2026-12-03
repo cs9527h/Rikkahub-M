@@ -7,7 +7,7 @@
   <string name="assistant_importer_import_failed">Import fehlgeschlagen</string>
   <string name="assistant_importer_import_tavern_json">Tavern-Charakterkarte importieren (JSON)</string>
   <string name="assistant_importer_import_tavern_png">Tavern-Charakterkarte importieren (PNG)</string>
-  <string name="assistant_importer_importing">Wird importiert...</string>
+  <string name="assistant_importer_importing">Wird importiert…</string>
   <string name="assistant_importer_missing_data_field">Feld \"data\" fehlt</string>
   <string name="assistant_importer_missing_name_field">Feld \"name\" fehlt</string>
   <string name="about_page_license">Lizenz</string>
@@ -90,7 +90,7 @@
   <string name="backup_page_connection_failed">Verbindung fehlgeschlagen: %s</string>
   <string name="backup_page_connection_success">Verbindung erfolgreich</string>
   <string name="backup_page_export_desc">App-Daten in eine Datei exportieren</string>
-  <string name="backup_page_exporting">Exportieren...</string>
+  <string name="backup_page_exporting">Exportieren…</string>
   <string name="assistant_page_recent_chats">Letzte Chats referenzieren</string>
   <string name="assistant_page_recent_chats_desc">Wenn aktiviert, kann der Assistent frühere Unterhaltungen nach relevanten Informationen durchsuchen</string>
   <string name="assistant_page_regex_affecting_scopes">Betroffene Bereiche:</string>
@@ -131,7 +131,7 @@
   <string name="backup_page_restore_success">Wiederherstellung erfolgreich</string>
   <string name="backup_page_s3_access_key_id">Access Key ID</string>
   <string name="backup_page_import_desc">Lokale Backup-Datei importieren</string>
-  <string name="backup_page_importing">Wird importiert...</string>
+  <string name="backup_page_importing">Wird importiert…</string>
   <string name="backup_page_local_backup_import">Aus Datei importieren</string>
   <string name="backup_page_password">Passwort</string>
   <string name="assistant_page_tab_extensions">Erweiterungen</string>
@@ -152,7 +152,7 @@
   <string name="backup_page_s3_secret_access_key">Geheimer Zugriffsschlüssel</string>
   <string name="backup_page_test_connection">Verbindung testen</string>
   <string name="backup_page_username">Benutzername</string>
-  <string name="calculating">Wird berechnet...</string>
+  <string name="calculating">Wird berechnet…</string>
   <string name="cancel">Abbrechen</string>
   <string name="cancel_edit">Bearbeiten abbrechen</string>
   <string name="chain_of_thought_collapse">Einklappen</string>
@@ -252,7 +252,7 @@
   <string name="extension_selector_go_to_skills">Skills verwalten</string>
   <string name="copy_all">Alle kopieren</string>
   <string name="create_fork">Fork erstellen</string>
-  <string name="db_migrating">Datenbank wird migriert...</string>
+  <string name="db_migrating">Datenbank wird migriert…</string>
   <string name="deep_thinking">Tiefes Denken</string>
   <string name="deep_thinking_seconds">%1$.1f Sekunden nachgedacht</string>
   <string name="delete">Löschen</string>
@@ -280,7 +280,7 @@
   <string name="chat_page_compress_context">Verlauf komprimieren</string>
   <string name="chat_page_compress_context_desc">Komprimiere die Unterhaltung zu einer Zusammenfassung, um Tokens zu sparen</string>
   <string name="chat_page_compress_context_title">Unterhaltungsverlauf komprimieren</string>
-  <string name="chat_page_compressing">Wird komprimiert...</string>
+  <string name="chat_page_compressing">Wird komprimiert…</string>
   <string name="chat_page_conversation_system_prompt">Systemprompt der Unterhaltung</string>
   <string name="chat_page_conversation_system_prompt_clear">Leeren</string>
   <string name="chat_page_conversation_system_prompt_hint">Überschreibe den Systemprompt des Assistenten für diese Unterhaltung</string>
@@ -291,7 +291,7 @@
   <string name="imggen_page_cancel_generation_title">Generierung abbrechen</string>
   <string name="edit">Bearbeiten</string>
   <string name="editing">Bearbeitung</string>
-  <string name="emoji_picker_search_placeholder">Emojis suchen...</string>
+  <string name="emoji_picker_search_placeholder">Emojis suchen…</string>
   <string name="emoji_picker_select_skin_tone">Hautfarbe auswählen</string>
   <string name="error_title_compress_conversation">Komprimierung der Unterhaltung fehlgeschlagen</string>
   <string name="error_title_generate_title">Automatische Titelerstellung fehlgeschlagen</string>
@@ -308,7 +308,7 @@
   <string name="imggen_page_generation_count_desc">Anzahl der Bilder, die jeweils generiert werden</string>
   <string name="imggen_page_image_saved_success">Bild in Galerie gespeichert</string>
   <string name="imggen_page_no_generated_images">Keine generierten Bilder</string>
-  <string name="imggen_page_prompt_placeholder">Beschreibe das Bild, das du generieren möchtest...</string>
+  <string name="imggen_page_prompt_placeholder">Beschreibe das Bild, das du generieren möchtest…</string>
   <string name="imggen_page_save">Speichern</string>
   <string name="imggen_page_save_failed">Speichern fehlgeschlagen: %1$s</string>
   <string name="imggen_page_settings_title">Einstellungen für die Bildgenerierung</string>
@@ -322,7 +322,7 @@
   <string name="language_simplified_chinese">🇨🇳 简体中文</string>
   <string name="language_spanish">🇪🇸 Español</string>
   <string name="language_traditional_chinese">🇨🇳 繁體中文</string>
-  <string name="mcp_picker_syncing">MCP-Server werden synchronisiert...</string>
+  <string name="mcp_picker_syncing">MCP-Server werden synchronisiert…</string>
   <string name="mcp_picker_title">MCP-Server</string>
   <string name="menu_page_afternoon_greeting">Guten Tag👋</string>
   <string name="menu_page_evening_greeting">Guten Abend👋</string>
@@ -343,10 +343,10 @@
   <string name="notification_live_update_chip_thinking">Denken</string>
   <string name="notification_live_update_chip_tool">Tool</string>
   <string name="notification_live_update_chip_writing">Schreiben</string>
-  <string name="notification_live_update_thinking">Denken...</string>
-  <string name="notification_live_update_title">Antwort wird generiert...</string>
+  <string name="notification_live_update_thinking">Denken…</string>
+  <string name="notification_live_update_title">Antwort wird generiert…</string>
   <string name="notification_live_update_tool">Tool wird ausgeführt: %s</string>
-  <string name="notification_live_update_writing">Antwort wird geschrieben...</string>
+  <string name="notification_live_update_writing">Antwort wird geschrieben…</string>
   <string name="error_title_send_message">Nachricht konnte nicht gesendet werden</string>
   <string name="error_title_tool_approval">Tool-Aufruf konnte nicht verarbeitet werden</string>
   <string name="error_title_tool_unavailable">Tool nicht verfügbar</string>
@@ -358,7 +358,7 @@
   <string name="export_import_failed">Import fehlgeschlagen: %s</string>
   <string name="export_import_success">Erfolgreich importiert</string>
   <string name="notification_web_server_running">Webserver läuft</string>
-  <string name="notification_web_server_starting">Wird gestartet...</string>
+  <string name="notification_web_server_starting">Wird gestartet…</string>
   <string name="notification_web_server_stop">Stoppen</string>
   <string name="permission_camera">Kamera</string>
   <string name="permission_camera_desc">Die Kamera-Berechtigung ist erforderlich, um Fotos aufzunehmen</string>
@@ -485,12 +485,12 @@
   <string name="search_detail_username">Benutzername</string>
   <string name="search_page_hint">Gib Stichwörter ein und tippe auf Suchen, um Nachrichten zu finden</string>
   <string name="search_page_no_results">Keine Ergebnisse</string>
-  <string name="search_page_placeholder">Nachrichteninhalt durchsuchen...</string>
+  <string name="search_page_placeholder">Nachrichteninhalt durchsuchen…</string>
   <string name="search_page_rebuild_button">Index neu erstellen</string>
   <string name="search_page_rebuild_index">Nachrichten-Index neu erstellen</string>
   <string name="search_page_rebuild_index_desc">Dadurch wird der vorhandene Index gelöscht und der gesamte Chatverlauf neu durchsucht. Je mehr Nachrichten, desto länger dauert es. Fortfahren?</string>
-  <string name="search_page_rebuilding">Index wird neu erstellt (%1$d / %2$d)...</string>
-  <string name="search_page_rebuilding_simple">Index wird neu erstellt...</string>
+  <string name="search_page_rebuilding">Index wird neu erstellt (%1$d / %2$d)…</string>
+  <string name="search_page_rebuilding_simple">Index wird neu erstellt…</string>
   <string name="search_page_sort">Sortieren</string>
   <string name="search_page_sort_newest">Neueste zuerst</string>
   <string name="search_page_sort_oldest">Älteste zuerst</string>
@@ -528,7 +528,7 @@
   <string name="setting_asr_configure_resource_id_desc">X-Api-Resource-Id für die Abrechnung</string>
   <string name="setting_asr_configure_silence_duration">Dauer der Stille</string>
   <string name="setting_asr_configure_silence_duration_desc">Dauer der Stille in Millisekunden, die einen Redebeitrag beendet</string>
-  <string name="setting_asr_configure_vad_desc">VAD-Empfindlichkeit, meist 0.3 - 0.8</string>
+  <string name="setting_asr_configure_vad_desc">VAD-Empfindlichkeit, meist 0.3 – 0.8</string>
   <string name="setting_asr_configure_vad_threshold">VAD-Schwelle</string>
   <string name="setting_asr_configure_step_timestamp">Zeitstempel aktivieren</string>
   <string name="setting_asr_configure_step_timestamp_desc">Wort-Zeitstempel, derzeit ungenutzt</string>
@@ -644,15 +644,12 @@
   <string name="setting_display_page_message_jumper_position_title">Position der Nachrichten-Sprungleiste</string>
   <string name="setting_display_page_notification_message_generated">Benachrichtigung nach generierter Nachricht aktivieren</string>
   <string name="setting_display_page_notification_message_generated_desc">Benachrichtigung bei Nachricht im Hintergrund</string>
-  <string name="setting_files_page_clean_range_description">Wähle Dateien aus, die dauerhaft gelöscht werden sollen. Diese Aktion kann nicht rückgängig gemacht werden.</string>
   <string name="setting_files_page_clean_title">Dateien bereinigen?</string>
   <string name="setting_files_page_cleaned_toast">Dateien bereinigt</string>
   <string name="setting_files_page_delete_action">Löschen</string>
-  <string name="setting_files_page_delete_content_description">Löschen</string>
   <string name="setting_files_page_delete_failed_toast">Löschen fehlgeschlagen</string>
   <string name="setting_files_page_delete_file_title">Datei löschen</string>
   <string name="setting_files_page_deleted_toast">Gelöscht</string>
-  <string name="setting_files_page_folder_upload">Hochladen</string>
   <string name="setting_files_page_no_files">Keine Dateien</string>
   <string name="setting_mcp_page_header_name_placeholder">z. B.: Authorization</string>
   <string name="setting_mcp_page_header_value">Header-Wert</string>
@@ -870,6 +867,14 @@
   <string name="setting_provider_page_service_account_email">Service-Account-E-Mail</string>
   <string name="setting_provider_page_test">Testen</string>
   <string name="setting_provider_page_test_connection">Verbindung testen</string>
+  <string name="setting_provider_test_error_network">Netzwerkfehler. Prüfe Verbindung, Proxy und Serveradresse.</string>
+  <string name="setting_provider_test_error_authentication">Authentifizierung fehlgeschlagen. Prüfe API-Schlüssel, Anmeldung und Kontoberechtigungen.</string>
+  <string name="setting_provider_test_error_model">Modell nicht verfügbar. Prüfe die Modell-ID und deinen Zugriff darauf.</string>
+  <string name="setting_provider_test_error_protocol">Unerwartete Antwort. Prüfe die Basis-URL und das ausgewählte API-Protokoll.</string>
+  <string name="setting_provider_test_error_rate_limit">Anfrage- oder Nutzungslimit erreicht. Prüfe die Kontolimits vor einem erneuten Versuch.</string>
+  <string name="setting_provider_test_error_server">Fehler beim Anbieter. Prüfe den Dienststatus oder versuche es später erneut.</string>
+  <string name="setting_provider_test_error_unknown">Nicht klassifizierter Fehler. Prüfe die Anbietereinstellungen und die bereinigte Diagnose.</string>
+  <string name="setting_provider_test_http_status">HTTP-Status: %1$d</string>
   <string name="setting_provider_page_text">Text</string>
   <string name="setting_provider_page_title">Anbieter</string>
   <string name="setting_provider_page_tool">Tool</string>
@@ -899,26 +904,26 @@
   <string name="share">Teilen</string>
   <string name="share_handler_page_title">Assistenten auswählen</string>
   <string name="setting_tts_page_stability">Stabilität</string>
-  <string name="setting_tts_page_stability_description">Stabilität 0.0 - 1.0, niedriger = lebhafter</string>
+  <string name="setting_tts_page_stability_description">Stabilität 0.0 – 1.0, niedriger = lebhafter</string>
   <string name="setting_tts_page_temperature">Temperatur</string>
-  <string name="setting_tts_page_temperature_description">Zufall 0.0 - 1.0, höher = lebhafter</string>
-  <string name="setting_tts_page_fish_audio_speed_description">Tempo 0.5 - 2.0, 1.0 = normal</string>
-  <string name="setting_tts_page_speech_rate_description">Sprechtempo 0.1 - 3.0, 1.0 = normal</string>
+  <string name="setting_tts_page_temperature_description">Zufall 0.0 – 1.0, höher = lebhafter</string>
+  <string name="setting_tts_page_fish_audio_speed_description">Tempo 0.5 – 2.0, 1.0 = normal</string>
+  <string name="setting_tts_page_speech_rate_description">Sprechtempo 0.1 – 3.0, 1.0 = normal</string>
   <string name="setting_tts_page_speed">Geschwindigkeit</string>
-  <string name="setting_tts_page_speed_description">Synthesetempo 0.25 - 4.0</string>
+  <string name="setting_tts_page_speed_description">Synthesetempo 0.25 – 4.0</string>
   <string name="setting_tts_page_test_text">Hallo, dies ist ein Test der Text-zu-Sprache-Funktion.</string>
   <string name="tag_input_dialog_create_new">Neuen Tag erstellen</string>
   <string name="tag_input_dialog_existing_tags">Vorhandene Tags</string>
   <string name="tag_input_dialog_label">Tag-Name</string>
-  <string name="tag_input_dialog_placeholder">Tag-Namen eingeben...</string>
+  <string name="tag_input_dialog_placeholder">Tag-Namen eingeben…</string>
   <string name="tag_input_dialog_tag_exists">Ein Tag mit diesem Namen existiert bereits</string>
   <string name="tag_input_dialog_title">Tag hinzufügen</string>
   <string name="take_picture">Foto aufnehmen</string>
   <string name="test_tts">TTS testen</string>
   <string name="text_area_fullscreen_edit">Vollbildbearbeitung</string>
   <string name="text_area_import_failed">Datei konnte nicht importiert werden</string>
-  <string name="setting_tts_page_api_key_placeholder_gemini">AIza...</string>
-  <string name="setting_tts_page_api_key_placeholder_openai">sk-...</string>
+  <string name="setting_tts_page_api_key_placeholder_gemini">AIza…</string>
+  <string name="setting_tts_page_api_key_placeholder_openai">sk-…</string>
   <string name="setting_tts_page_base_url">Basis-URL</string>
   <string name="setting_tts_page_base_url_description">API-Basis-URL-Endpunkt</string>
   <string name="setting_tts_page_base_url_placeholder">https://api.openai.com/v1</string>
@@ -966,7 +971,7 @@
   <string name="stats_page_dow_fri">Fr</string>
   <string name="stats_page_dow_mon">Mo</string>
   <string name="stats_page_dow_wed">Mi</string>
-  <string name="setting_tts_page_pitch_description">Tonhöhe 0.1 - 2.0, 1.0 = normal</string>
+  <string name="setting_tts_page_pitch_description">Tonhöhe 0.1 – 2.0, 1.0 = normal</string>
   <string name="setting_tts_page_provider_gemini">Gemini</string>
   <string name="setting_tts_page_provider_openai">OpenAI</string>
   <string name="setting_tts_page_provider_system">System-TTS</string>
@@ -974,7 +979,7 @@
   <string name="setting_tts_page_provider_type_description">Wähle den Typ des TTS-Anbieters</string>
   <string name="setting_tts_page_selected">Ausgewählt</string>
   <string name="setting_tts_page_similarity_boost">Ähnlichkeits-Boost</string>
-  <string name="setting_tts_page_similarity_boost_description">Ähnlichkeit zur Originalstimme 0.0 - 1.0</string>
+  <string name="setting_tts_page_similarity_boost_description">Ähnlichkeit zur Originalstimme 0.0 – 1.0</string>
   <string name="setting_tts_page_speech_rate">Sprechgeschwindigkeit</string>
   <string name="skills_page_import_failed">Import fehlgeschlagen: %s</string>
   <string name="skills_page_import_from_github">Aus GitHub importieren</string>
@@ -1026,12 +1031,12 @@
   <string name="title_activity_safe_mode">Sicherer Modus</string>
   <string name="tools_warning">Das aktuelle Modell hat Tool-Aufrufe nicht aktiviert. Bitte aktiviere die Tool-Fähigkeiten des Modells in den Einstellungen, um Funktionen wie Suche/MCP zu nutzen.</string>
   <string name="translate">Übersetzen</string>
-  <string name="translating">Wird übersetzt...</string>
+  <string name="translating">Wird übersetzt…</string>
   <string name="translation_clear">Übersetzung löschen</string>
   <string name="translation_language_selection_title">Übersetzungssprache auswählen</string>
   <string name="translation_text">Übersetzung</string>
   <string name="translator_page_cancel">Abbrechen</string>
-  <string name="translator_page_input_placeholder">Text zum Übersetzen eingeben...</string>
+  <string name="translator_page_input_placeholder">Text zum Übersetzen eingeben…</string>
   <string name="translator_page_result_placeholder">Das Übersetzungsergebnis wird hier angezeigt</string>
   <string name="workspace_detail_tool_read_file">Datei lesen</string>
   <string name="workspace_detail_tool_write_file">Datei schreiben</string>
@@ -1586,7 +1591,7 @@
   <string name="skills_page_import_error_read_entry">%1$s konnte nicht gelesen werden</string>
   <string name="skills_page_import_error_invalid_format">%1$s hat ein ungültiges Format: %2$s</string>
   <string name="skills_page_import_error_save_failed">Skill konnte nicht gespeichert werden: %1$s</string>
-  <string name="skills_page_skill_body_placeholder">Anweisungen...</string>
+  <string name="skills_page_skill_body_placeholder">Anweisungen…</string>
   <string name="workspace_ssh_editor_test">Verbindung testen</string>
   <string name="workspace_ssh_editor_connected">Verbunden</string>
   <string name="workspace_ssh_editor_shell">Shell</string>
@@ -1766,7 +1771,6 @@
   <string name="quick_start_page_deepseek_export_title">Daten aus DeepSeek exportieren</string>
   <string name="quick_start_page_deepseek_export_desc">Öffne die DeepSeek-Website in einem Browser und melde dich an, gehe zu Einstellungen → Datenverwaltung, wähle den Export aller Chats und speichere die heruntergeladene ZIP-Datei. Du musst sie nicht entpacken.</string>
   <string name="quick_start_page_deepseek_open_web">DeepSeek-Website öffnen</string>
-  <string name="quick_start_page_deepseek_import_title">In Rikkahub-M importieren</string>
   <string name="quick_start_page_deepseek_import_desc">Wähle die ZIP-Datei aus dem vorherigen Schritt. Für jeden Chat wird der aktuell angezeigte Branch einschließlich Reasoning und Anhängen in den aktuellen Assistenten importiert. Bereits importierte Chats werden übersprungen, ein erneuter Import ist also sicher.</string>
   <string name="quick_start_page_deepseek_importing">Wird importiert…</string>
   <string name="quick_start_page_deepseek_import_another">Weitere ZIP importieren</string>
@@ -1790,7 +1794,7 @@
   <string name="quick_start_card_desc">Configure an independent AI provider to chat in Mate. Li Yu server chat is still in development.</string>
   <string name="setting_page_quick_start">Schnellstart</string>
   <string name="setting_page_share_text">Rikkahub-M · Open-source Android AI client\nSource: https://github.com/cs9527h/Rikkahub-M</string>
-  <string name="backup_page_auto_backup">Automatische verschlüsselte Backups</string>
+  <string name="backup_page_auto_backup">Automatische Backups</string>
   <string name="backup_page_auto_chats_interval">Chatverlauf prüfen</string>
   <string name="backup_page_auto_retention">Automatische Versionen aufbewahren</string>
   <string name="backup_page_auto_settings_interval">Einstellungen, Personas, lokales Gedächtnis und wichtige Assets prüfen</string>

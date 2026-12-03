@@ -6,7 +6,7 @@ import kotlinx.serialization.json.jsonObject
 import me.rerere.ai.util.fetchBody
 import me.rerere.ai.util.json
 import me.rerere.ai.util.mergeCustomHeaders
-import me.rerere.common.http.getByKey
+import me.rerere.common.http.evaluateJsonExpr
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -68,6 +68,8 @@ internal suspend fun OkHttpClient.runQuotaQuery(
             }
         }
         .build()
-    val value = json.parseToJsonElement(fetchBody(request)).jsonObject.getByKey(query.resultPath)
+    // Do not turn error-shaped 2xx responses or invalid operands into a successful zero balance.
+    val payload = json.parseToJsonElement(fetchBody(request)).jsonObject
+    val value = evaluateJsonExpr(query.resultPath, payload, strict = true)
     ProviderQuota.Balance(formatQuotaValue(value, query))
 }

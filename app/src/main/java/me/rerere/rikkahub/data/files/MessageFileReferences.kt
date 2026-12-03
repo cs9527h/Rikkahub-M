@@ -1,11 +1,18 @@
 package me.rerere.rikkahub.data.files
 
+import android.annotation.SuppressLint
+
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.File
 import java.net.URI
 
-/** The only private-storage alias Android guarantees for the primary user. Never match basenames. */
+/**
+ * The only private-storage alias Android guarantees for the primary user. Never match basenames.
+ *
+ * 这里必须硬编码 `/data/data/`：它就是要识别的旧别名，换成 getFilesDir() 反而拿不到这个字符串本身。
+ */
+@SuppressLint("SdCardPath")
 internal fun normalizePrivateFilePath(path: String): String {
     val normalized = File(path).toPath().normalize().toString()
     return if (normalized.startsWith("/data/data/")) {

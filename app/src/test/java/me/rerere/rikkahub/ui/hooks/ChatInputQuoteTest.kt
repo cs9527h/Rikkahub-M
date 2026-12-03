@@ -50,14 +50,26 @@ class ChatInputQuoteTest {
     }
 
     @Test
-    fun `long quotes are truncated to keep the bubble readable`() {
+    fun `the entire selection is sent even beyond the preview`() {
         val state = ChatInputState()
         state.setMessageText("继续")
-        state.quote("字".repeat(1_200))
+        val selection = "字".repeat(1_200) + "👩‍💻（末尾）"
+        state.quote(selection)
 
-        val sent = textOf(state)
-        assertTrue(sent.contains("…"))
-        assertTrue(sent.length < 1_100)
+        assertEquals(selection, state.quotedText)
+        assertEquals("> $selection\n\n继续", textOf(state))
+    }
+
+    @Test
+    fun `quote keeps source whitespace and line endings without changing draft`() {
+        val state = ChatInputState()
+        state.setMessageText("草稿")
+        val selection = "  第一行  \r\n\r\n\t第二行 \n"
+        state.quote(selection)
+        state.quote(" \n\t")
+
+        assertEquals(selection, state.quotedText)
+        assertEquals(">   第一行  \r\n> \r\n> \t第二行 \n> \n\n草稿", textOf(state))
     }
 
     @Test

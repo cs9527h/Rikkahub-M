@@ -4,11 +4,16 @@ import me.rerere.ai.core.MessageRole
 import me.rerere.ai.ui.ToolApprovalState
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.rikkahub.data.model.Conversation
+import me.rerere.rikkahub.data.model.MessageNode
+import me.rerere.rikkahub.data.model.toMessageNode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.uuid.Uuid
 
 /**
  * RM-017：失败后从断点继续，已执行完的工具不能再次执行。
@@ -108,5 +113,60 @@ class FailedStepResumeTest {
         )
 
         assertNull(message.planFailedStepResume())
+    }
+
+    @Test
+    fun `stale candidate cannot truncate the selected variant or regenerate it`() {
+        val stale = assistant(tool("stale"), UIMessagePart.Text("old partial"))
+        val selected = assistant(tool("selected"), UIMessagePart.Text("new partial"))
+        val tail = MessageNode(messages = listOf(stale, selected), selectIndex = 1)
+        val current = Conversation.ofId(Uuid.random(), messages = listOf(tail))
+
+        assertNull(current.resumeFailedStep(stale.id))
+        assertSame(selected, current.currentMessages.single())
+    }
+
+    @Test
+    fun `advanced conversation rejects resume of a previously eligible reply`() {
+        val reply = assistant(tool("call-1"), UIMessagePart.Text("partial"))
+        val current = Conversation.ofId(
+            Uuid.random(),
+            messages = listOf(reply.toMessageNode(), UIMessage.user("a new request").toMessageNode()),
+        )
+
+        assertNull(current.resumeFailedStep(reply.id))
+        assertSame(reply, current.currentMessages.first())
+    }
+
+    @Test
+    fun `resume truncates the eligible selected tail without changing other variants`() {
+        val other = assistant(tool("other"))
+        val reply = assistant(tool("call-1"), UIMessagePart.Text("partial"))
+        val tail = MessageNode(messages = listOf(other, reply), selectIndex = 1)
+        val current = Conversation.ofId(Uuid.random(), messages = listOf(tail))
+
+        val prepared = checkNotNull(current.resumeFailedStep(reply.id))
+        val preparedTail = prepared.messageNodes.single()
+        assertEquals(tail.id, preparedTail.id)
+        assertEquals(tail.selectIndex, preparedTail.selectIndex)
+        assertSame(other, preparedTail.messages.first())
+        assertEquals(reply.id, preparedTail.currentMessage.id)
+        assertEquals(reply.parts.take(1), preparedTail.currentMessage.parts)
+        assertTrue(preparedTail.currentMessage.interrupted)
+    }
+
+    @Test
+    fun `successful resume can clear its own marker without changing another selected candidate`() {
+        val reply = assistant(tool("call-1"), UIMessagePart.Text("completed output"))
+        val other = assistant(tool("other"))
+        val tail = MessageNode(messages = listOf(reply, other), selectIndex = 1)
+        val current = Conversation.ofId(Uuid.random(), messages = listOf(tail))
+
+        val settled = checkNotNull(current.clearFailedStepInterruption(tail.id, reply.id))
+        assertSame(other, settled.currentMessages.single())
+        assertFalse(settled.messageNodes.single().messages.first().interrupted)
+        assertTrue(settled.currentMessages.single().interrupted)
+        assertNull(settled.clearFailedStepInterruption(tail.id, reply.id))
+        assertNull(settled.clearFailedStepInterruption(Uuid.random(), reply.id))
     }
 }
