@@ -31,6 +31,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ModalBottomSheet
@@ -85,6 +86,7 @@ import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.pages.backup.components.BackupDialog
 import me.rerere.rikkahub.ui.pages.backup.components.backupContentItem
+import me.rerere.rikkahub.ui.pages.backup.components.webDavPlaintextWarningColors
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.UiState
 import me.rerere.rikkahub.utils.fileSizeToString
@@ -522,13 +524,17 @@ private fun StorageSheet(
                         )
                     }
                     if (plaintextWarning) {
-                        item(headlineContent = {
-                            Text(
-                                text = "当前地址是 http://，用户名与密码会以明文传输。建议改用 https:// 地址。",
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        })
+                        val warningColors = webDavPlaintextWarningColors(MaterialTheme.colorScheme)
+                        item(
+                            colors = ListItemDefaults.colors(containerColor = warningColors.container),
+                            headlineContent = {
+                                Text(
+                                    text = "当前地址是 http://，用户名与密码会以明文传输。建议改用 https:// 地址。",
+                                    color = warningColors.text,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            },
+                        )
                     }
                     formItem(headlineContent = { Text("用户名") }) {
                         OutlinedTextField(
