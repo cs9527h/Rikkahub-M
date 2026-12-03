@@ -120,7 +120,9 @@ class ChatWindowScrollRegressionTest {
         }
 
         assertEquals(120, nodes.size - window.start)
-        val firstVisibleGlobal = window.start + listState.firstVisibleItemIndex
+        // window.start 是 messageNodes 里的局部下标：这个用例从 9_880 开始装载，换算全局要加 historyStart，
+        // 否则 start=5 会被读成“全局第 5 条”，看起来像掉到了最早的历史页。
+        val firstVisibleGlobal = historyStart + window.start + listState.firstVisibleItemIndex
         assertTrue(
             "流式追加期间不应离开最近一页，实际 $firstVisibleGlobal（start=${window.start}）",
             firstVisibleGlobal >= 9_878,
