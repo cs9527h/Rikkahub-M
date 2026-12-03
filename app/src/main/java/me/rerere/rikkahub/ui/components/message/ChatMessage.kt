@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -687,6 +688,19 @@ private fun ChatMessageBubble(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressProgress by animatePressProgress(interactionSource)
+    // 长按在手指按下约 500ms 就触发；如果这时立刻弹出底部菜单，新窗口会在手指抬起前
+    // 抢走后续的 up 事件，按下态与涟漪永远收不到抬起，Compose 的空闲检测也就一直等不到
+    // 静止（ChatMessageMenuTest#longPress 实测为 pending recompositions）。这里先记住
+    // “已经长按”，等手指真正抬起后再打开菜单。
+    val pressed by interactionSource.collectIsPressedAsState()
+    val latestOnLongPress by rememberUpdatedState(onLongPress)
+    var longPressPending by remember { mutableStateOf(false) }
+    LaunchedEffect(longPressPending, pressed) {
+        if (longPressPending && !pressed) {
+            longPressPending = false
+            latestOnLongPress?.invoke()
+        }
+    }
     val shapeTokens = RmTheme.shapes
     val chatTokens = RmTheme.chat
     val shape = shapeTokens.bubbleShape(
@@ -707,7 +721,7 @@ private fun ChatMessageBubble(
                         interactionSource = interactionSource,
                         indication = ripple(),
                         onClick = { onClick?.invoke() },
-                        onLongClick = onLongPress,
+                        onLongClick = { longPressPending = true },
                     )
                 } else if (onClick != null) {
                     Modifier.clickable(interactionSource = interactionSource, indication = ripple(), onClick = onClick)
