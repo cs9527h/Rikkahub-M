@@ -17,12 +17,20 @@ on:
     # “PR 已 ready 但主门禁从没跑过、也永远等不到结果”的空档。
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
+  schedule:
+    # 每天 UTC 19:30（北京 03:30）跑一次完整基线：合并高峰过去后必须有一次
+    # 属于主线自身的、没有被任何后续 push 顶掉的完整证据。
+    - cron: '30 19 * * *'
 
 # PR 分支上来了新提交就取消旧运行：等待中的 job 不必再占 runner 和缓存写权限。
-# master 上不取消：合并高峰期每个 push 都会打断上一个未跑完的主线门禁，
-# 结果是 master 长期只有 cancelled、没有任何一次完整的编译/单测/Lint 证据。
+#
+# push（master）改成按 SHA 分组：只要 group 相同，GitHub 只保留一个"排队中"的运行，
+# 新 push 到达时会把还在排队的旧运行直接置为 cancelled——这才是 master 长期只有
+# cancelled、没有任何一次完整证据的真正原因（不是 cancel-in-progress，那个已经关了）。
+# 按 SHA 分组后每次 push 都有自己的排队位，再由 preflight 把"已经有更新提交"的运行
+# 在 30 秒内主动跳过，既不会互相顶掉，也不会让过期提交白占 20 分钟 runner。
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -32,8 +40,36 @@ env:
   GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
 
 jobs:
+  preflight:
+    name: Commit is still the tip
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      superseded: ${{ steps.check.outputs.superseded }}
+    steps:
+      - id: check
+        # 只对 master push 生效：PR 的 head 本来就不该和 master 比。
+        # 用 ls-remote 而不是 API，省一个 token 依赖；失败时按"不算过期"处理，
+        # 宁可多跑一次，也不能因为网络抖动把主线证据丢掉。
+        run: |
+          set +e
+          latest=$(git ls-remote https://github.com/${{ github.repository }} refs/heads/master 2>/dev/null | cut -f1)
+          if [ -z "$latest" ]; then
+            echo "无法确认主线 tip，按未过期处理"
+            echo "superseded=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "${{ github.event_name }}" = "push" ] && [ "$latest" != "${{ github.sha }}" ]; then
+            echo "主线已前进到 $latest，本次 ${{ github.sha }} 不再完整执行" >> "$GITHUB_STEP_SUMMARY"
+            echo "superseded=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "superseded=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
     name: Build, test and lint
+    needs: preflight
+    if: needs.preflight.outputs.superseded != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

@@ -1,0 +1,44 @@
+name: Source inventory
+
+# RM-061：源码清单脚本与产物的一致性门禁。
+# 只跑 Python，不装 Android SDK，几十秒结束；改脚本、产物或测试时触发。
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'scripts/ci/source_inventory.py'
+      - 'scripts/test_source_inventory.py'
+      - 'docs/audit/*source-inventory*'
+      - '.github/workflows/source-inventory.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: source-inventory-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  inventory:
+    name: Inventory evidence matches the tree
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Unit tests
+        run: python3 -m unittest scripts.test_source_inventory -v
+      - name: Inventory self-check
+        run: python3 scripts/ci/source_inventory.py --check
+      - name: Generator is deterministic
+        run: |
+          # 只校验同一输入两次输出一致；仓库代码变化后产物需要人工重新生成，
+          # 不在无关 PR 上因为“清单过期”报红。
+          python3 scripts/ci/source_inventory.py --format markdown > /tmp/inventory-a.md
+          python3 scripts/ci/source_inventory.py --format markdown > /tmp/inventory-b.md
+          diff -u /tmp/inventory-a.md /tmp/inventory-b.md

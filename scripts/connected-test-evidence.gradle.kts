@@ -24,6 +24,7 @@ abstract class ConnectedTestEvidenceReport : DefaultTask() {
         var total = 0
         var failures = 0
         var errors = 0
+        var assumptions = 0
         for (report in reports.sortedBy { it.path }) {
             val factory = DocumentBuilderFactory.newInstance().apply {
                 setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
@@ -38,9 +39,21 @@ abstract class ConnectedTestEvidenceReport : DefaultTask() {
                 val case = cases.item(index) as Element
                 for (tag in listOf("failure", "error")) {
                     val details = case.getElementsByTagName(tag)
-                    if (tag == "failure") failures += details.length else errors += details.length
                     for (detail in 0 until details.length) {
-                        val text = details.item(detail).textContent.take(6000).replace(
+                        val detail = details.item(detail) as Element
+                        // opt-in 用例用 Assume 退出时，AndroidJUnitRunner 会把它写成 failure；
+                        // 那是“本次没开跑”，不是回归，不能把门禁判红。
+                        if (detail.getAttribute("type").contains("AssumptionViolatedException")) {
+                            assumptions += 1
+                            logger.lifecycle(
+                                "CONNECTED_TEST_SKIPPED {}#{} (assumption)",
+                                case.getAttribute("classname"),
+                                case.getAttribute("name")
+                            )
+                            continue
+                        }
+                        if (tag == "failure") failures += 1 else errors += 1
+                        val text = detail.textContent.take(6000).replace(
                             Regex(
                                 "(?i)(authorization|api[_-]?key|access[_-]?token|secret[_-]?access[_-]?key|password|passphrase)\\s*[:=]\\s*\\S+"
                             ),
@@ -57,10 +70,11 @@ abstract class ConnectedTestEvidenceReport : DefaultTask() {
             }
         }
         logger.lifecycle(
-            "CONNECTED_TEST_EVIDENCE cases={} failed={} errors={} reports={}",
+            "CONNECTED_TEST_EVIDENCE cases={} failed={} errors={} assumptions={} reports={}",
             total,
             failures,
             errors,
+            assumptions,
             reports.size
         )
         if (reports.isEmpty()) logger.warn("No connected JUnit XML was produced; this is not passing test evidence.")

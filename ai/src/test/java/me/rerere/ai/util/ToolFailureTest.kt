@@ -68,6 +68,15 @@ class ToolFailureTest {
     }
 
     @Test
+    fun `mcp unavailable points at reconnecting instead of echoing the exception`() {
+        val message = mcpUnavailableMessage("mcp__server__search")
+        assertTrue(message.contains("mcp__server__search"))
+        assertTrue(message.contains("MCP server is not connected"))
+        assertTrue(message.contains("Reconnect"))
+        assertFalse(message.contains("Exception"))
+    }
+
+    @Test
     fun `unknown tool names are replaced and output stays bounded`() {
         val message = toolFailureMessage(
             "bad name/../../x<script>${"a".repeat(200)}",
