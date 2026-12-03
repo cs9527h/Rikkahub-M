@@ -9,14 +9,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import me.rerere.ai.ui.UIMessage
+import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.model.Avatar
 import me.rerere.rikkahub.ui.context.LocalSettings
@@ -24,6 +29,8 @@ import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.ui.toast.rememberToasterState
 import org.junit.Rule
 import org.junit.Test
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 
 class ChatMessageUserAvatarLayoutTest {
@@ -70,5 +77,52 @@ class ChatMessageUserAvatarLayoutTest {
         assertTrue((shortNameBounds.right - shortNameBounds.left) < (longNameBounds.right - longNameBounds.left))
         assertTrue(shortNameBounds.right <= avatarNode.getUnclippedBoundsInRoot().left)
         assertTrue(avatarNode.getUnclippedBoundsInRoot().right == avatarBounds.right)
+    }
+
+    @Test fun largeFontDocumentChipWrapsWithoutLosingTheFilenameOrClickAction() {
+        val document = UIMessagePart.Document(
+            url = "content://synthetic/documents/notes",
+            fileName = "Daily Notes.pdf",
+            mime = "application/pdf",
+        )
+        val width = mutableStateOf(172.dp)
+        var clicks = 0
+        compose.setContent {
+            val density = LocalDensity.current
+            MaterialExpressiveTheme {
+                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
+                    Box(Modifier.width(width.value).testTag("document-chip-host")) {
+                        ChatMessageDocumentChip(document, onClick = { clicks++ })
+                    }
+                }
+            }
+        }
+
+        fun labelLayout(): TextLayoutResult {
+            val results = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(document.fileName, useUnmergedTree = true)
+                .assertIsDisplayed()
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { read ->
+                    assertTrue(read(results))
+                }
+            return results.single()
+        }
+
+        val narrow = labelLayout()
+        assertEquals(2, narrow.lineCount)
+        assertFalse(narrow.hasVisualOverflow)
+        assertEquals(document.fileName.length, narrow.getLineEnd(1, visibleEnd = true))
+        val host = compose.onNodeWithTag("document-chip-host").getUnclippedBoundsInRoot()
+        val label = compose.onNodeWithText(document.fileName, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(label.left >= host.left && label.right <= host.right)
+        compose.onNodeWithText(document.fileName).performClick()
+        compose.runOnIdle {
+            assertEquals(1, clicks)
+            width.value = 300.dp
+        }
+
+        val wide = labelLayout()
+        assertEquals(1, wide.lineCount)
+        assertFalse(wide.hasVisualOverflow)
     }
 }
