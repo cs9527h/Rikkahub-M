@@ -284,22 +284,10 @@ class WebDavClient(
         return head(path).isSuccess
     }
 
-    suspend fun ensureCollectionExists(path: String = ""): Result<Unit> = withContext(Dispatchers.IO) {
-        runCatchingCancellable {
-            val targetUrl = config.buildUrl(path)
-            Log.d(TAG, "Ensuring collection exists: $targetUrl")
-
-            // Try propfind first to check if it exists
-            val propfindResult = propfind(path, depth = 0)
-            if (propfindResult.isSuccess) {
-                Log.d(TAG, "Collection already exists: $targetUrl")
-                return@runCatchingCancellable
-            }
-
-            // Create collection if not exists
-            mkcol(path).getOrThrow()
-        }
-    }
+    suspend fun ensureCollectionExists(path: String = ""): Result<Unit> = ensureWebDavCollection(
+        probe = { propfind(path, depth = 0) },
+        create = { mkcol(path) },
+    )
 
     suspend fun list(path: String = ""): Result<List<WebDavResourceInfo>> = withContext(Dispatchers.IO) {
         runCatchingCancellable {
@@ -420,6 +408,19 @@ class WebDavException(
     val statusCode: Int,
     val responseBody: String,
 ) : Exception(message)
+
+/** Only an explicit not-found response permits a follow-up write to create the collection. */
+internal suspend fun ensureWebDavCollection(
+    probe: suspend () -> Result<List<WebDavResourceInfo>>,
+    create: suspend () -> Result<Unit>,
+): Result<Unit> = runCatchingCancellable {
+    val failure = probe().exceptionOrNull() ?: return@runCatchingCancellable
+    if (failure is WebDavException && failure.statusCode == HttpStatusCode.NotFound.value) {
+        create().getOrThrow()
+    } else {
+        throw failure
+    }
+}
 
 /**
  * Removes only the collection being listed. WebDAV servers may put its response
