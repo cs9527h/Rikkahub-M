@@ -335,6 +335,55 @@ class BackupManagerTest {
         assertEquals("live", probe(liveDatabase))
     }
 
+    @Test fun settingsArchiveCannotBindMissingAvatarToAnUnrelatedLiveFile() = runBlocking {
+        val liveAvatar = File(context.filesDir, "upload/collision.png").apply {
+            parentFile!!.mkdirs()
+            writeText("unrelated live pixels")
+        }
+        val archivedAvatar = me.rerere.rikkahub.data.model.Avatar.Image(
+            "file:///data/user/10/com.synthetic.old/files/upload/collision.png",
+        )
+        val original = settingsStore.awaitLoaded()
+        val settings = original.copy(displaySetting = original.displaySetting.copy(userAvatar = archivedAvatar))
+        val payloads = mapOf(
+            "settings.json" to JsonInstant.encodeToString(settings).toByteArray(),
+            MemoryBackupCodec.FILE_NAME to MemoryBackupCodec.encode(emptyList()).toByteArray(),
+        )
+        val archive = File(directory, "missing-avatar.zip")
+        ZipOutputStream(archive.outputStream()).use { zip ->
+            for ((path, bytes) in payloads) {
+                zip.putNextEntry(ZipEntry(path))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+            zip.putNextEntry(ZipEntry(BackupManifest.FILE_NAME))
+            zip.write(BackupManifest.encode(
+                payloads.map { BackupManifest.entry(it.key, it.value) },
+                1234,
+                "synthetic",
+                BackupKind.SETTINGS,
+            ).toByteArray())
+            zip.closeEntry()
+        }
+        ZipFile(archive).use { assertEquals(BackupKind.SETTINGS, BackupManifest.verifyDetailed(it).kind) }
+        val error = runCatching { manager.stageRestore(archive, false, false) }.exceptionOrNull()
+        assertTrue(error is IllegalArgumentException && error.message.orEmpty().contains("头像或背景"))
+        assertFalse(File(context.noBackupFilesDir, "backup-restore/pending").exists())
+        assertEquals("unrelated live pixels", liveAvatar.readText())
+        assertEquals("live", probe(liveDatabase))
+
+        // Upstream/legacy settings-only exports had no typed manifest or asset guarantee.
+        val legacy = File(directory, "legacy-settings.zip")
+        ZipOutputStream(legacy.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("settings.json"))
+            zip.write(payloads.getValue("settings.json"))
+            zip.closeEntry()
+        }
+        manager.stageRestore(legacy, false, false)
+        assertTrue(File(context.noBackupFilesDir, "backup-restore/pending/settings.json").isFile)
+        assertEquals("unrelated live pixels", liveAvatar.readText())
+    }
+
     @Test fun settingsOnlyArchiveCarriesNativeMemoryWithoutReplacingConversations() = runBlocking {
         val dao = liveDatabase.memoryDao()
         val archived = me.rerere.rikkahub.data.db.entity.MemoryFileEntity(

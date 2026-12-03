@@ -2,6 +2,7 @@ package me.rerere.rikkahub.data.sync
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.File
 import java.net.URI
@@ -62,6 +63,18 @@ class BackupFileUrisTest {
             "media_creation/session/output.png",
             BackupFileUris.relativePath("file:///old/files/media_creation/session/output.png", folders)
         )
+    }
+
+    @Test fun settingsRestoreRequiresTheExactManagedAssetPath() {
+        val original = "file:///data/user/10/com.example.old/files/upload/avatar.png"
+        val required = setOf(requireNotNull(BackupFileUris.relativePath(original, folders)))
+        BackupFileUris.requireStagedCoreAssets(required, setOf("settings.json", "upload/avatar.png"))
+        assertThrows(IllegalArgumentException::class.java) {
+            BackupFileUris.requireStagedCoreAssets(required, setOf("settings.json", "avatars/avatar.png"))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            BackupFileUris.requireStagedCoreAssets(required, setOf("settings.json"))
+        }
     }
 
     @Test fun plainTextAndPromptsAreNotTreatedAsFileReferences() {
