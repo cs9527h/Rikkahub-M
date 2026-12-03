@@ -20,18 +20,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -121,6 +117,7 @@ import me.rerere.rikkahub.ui.context.LocalASRState
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.pages.chat.CHAT_CONTENT_MAX_WIDTH
+import me.rerere.rikkahub.ui.hooks.rememberChatComposerInsets
 import me.rerere.rikkahub.ui.hooks.ChatInputState
 import me.rerere.rikkahub.utils.SoundEffectPlayer
 import org.koin.compose.koinInject
@@ -218,16 +215,16 @@ fun ChatInput(
         }
     }
 
-    // 底部渐变遮罩：从输入区顶部一直过渡到屏幕底部（键盘弹出时到键盘上沿），避免消息透到系统导航栏
+    // 底部渐变与输入区使用同一个遮挡边界，避免消息透到系统导航栏。
     val scrimColor = MaterialTheme.colorScheme.background
-    val imeInsets = WindowInsets.ime
+    val composerInsets = rememberChatComposerInsets()
     Surface(
         color = Color.Transparent,
         modifier = Modifier.drawWithCache {
             val brush = Brush.verticalGradient(
                 colors = listOf(scrimColor.copy(alpha = 0f), scrimColor),
                 startY = 0f,
-                endY = (size.height - imeInsets.getBottom(this)).coerceAtLeast(1f),
+                endY = (size.height - composerInsets.getBottom(this)).coerceAtLeast(1f),
             )
             onDrawBehind { drawRect(brush) }
         },
@@ -238,10 +235,7 @@ fun ChatInput(
                 modifier = modifier
                     .widthIn(max = CHAT_CONTENT_MAX_WIDTH)
                     .fillMaxWidth()
-                    // 键盘弹出时导航栏被 IME 盖住，imePadding + navigationBarsPadding 会把两段 inset
-                    // 相加，输入框和键盘之间多出一条空白带（最后一条消息被顶得更高）。
-                    // 取两者的并集（各自按较大的一侧）后只会留一段。
-                    .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
+                    .windowInsetsPadding(composerInsets)
                     .padding(horizontal = 8.dp)
                     .padding(bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)

@@ -3,7 +3,6 @@ package me.rerere.rikkahub.ui.pages.chat
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
@@ -24,7 +23,8 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import me.rerere.ai.core.MessageRole
 import me.rerere.rikkahub.data.model.MessageNode
-import me.rerere.rikkahub.ui.hooks.imeScrollDelta
+import me.rerere.rikkahub.ui.hooks.ChatComposerInsetDelta
+import me.rerere.rikkahub.ui.hooks.rememberChatComposerInsets
 import kotlin.uuid.Uuid
 
 /** UI-only scroll state; conversation messages still come exclusively from ConversationSession. */
@@ -124,22 +124,20 @@ private fun MessageNode.isAnchorable(): Boolean = currentMessage.let {
 }
 
 /**
- * Keep the 1.1.4 IME delta/zero-frame behavior when reading normally. While pinned, resize the
- * anchor's measured space instead of scrolling the user message under the title bar. Always track
- * IME height, including pinned frames, so releasing the anchor never replays an old keyboard delta.
+ * Follow changes to the same obstruction that pads the composer. While pinned, its measured
+ * space resizes instead; never move the pinned message or replay skipped frames after release.
  */
 @Composable
-internal fun ChatScrollAnchorState.ImeAutoScroller(listState: LazyListState) {
-    val ime = WindowInsets.ime
+internal fun ChatScrollAnchorState.ImeAutoScroller(
+    listState: LazyListState,
+    composerInsets: WindowInsets = rememberChatComposerInsets(),
+) {
     val density = LocalDensity.current
-    var previousHeight by remember(listState) { mutableIntStateOf(0) }
-    LaunchedEffect(listState, ime, density) {
-        snapshotFlow { ime.getBottom(density) }.collect { height ->
-            val delta = imeScrollDelta(previousHeight, height)
-            previousHeight = height
-            if (delta != 0 && !pinned && !selfScrolling && !awaitingUserMessage) {
-                listState.scrollBy(delta.toFloat())
-            }
+    LaunchedEffect(this, listState, composerInsets, density) {
+        val insetDelta = ChatComposerInsetDelta()
+        snapshotFlow { composerInsets.getBottom(density) }.collect { bottomInset ->
+            val delta = insetDelta.update(bottomInset, compensate = !pinned && !selfScrolling && !awaitingUserMessage)
+            if (delta != 0) listState.scrollBy(delta.toFloat())
         }
     }
 }
