@@ -14,6 +14,7 @@ import me.rerere.rikkahub.data.model.MemoryHistorySource
 import me.rerere.rikkahub.data.model.MemoryFile
 import me.rerere.rikkahub.data.repository.MemoryRepository
 import me.rerere.rikkahub.data.repository.MemoryWriteResult
+import java.time.LocalDate
 
 sealed interface MemoryFileState {
     data object Loading : MemoryFileState
@@ -82,6 +83,20 @@ class MemoryFileVM(
     fun setOutdated(file: MemoryFile, onResult: (MemoryWriteResult) -> Unit) {
         viewModelScope.launch {
             onResult(memoryRepository.writeFile(memoryId, file.path, file.contentWithOutdated(!file.isOutdated), file.version))
+        }
+    }
+
+    /** 用户确认这条记忆仍然有效：写入确认日期，其他内容不动。 */
+    fun confirm(file: MemoryFile, onResult: (MemoryWriteResult) -> Unit) {
+        viewModelScope.launch {
+            onResult(
+                memoryRepository.writeFile(
+                    memoryId,
+                    file.path,
+                    file.contentWithConfirmed(LocalDate.now()),
+                    file.version,
+                )
+            )
         }
     }
 

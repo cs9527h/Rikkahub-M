@@ -37,7 +37,9 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import me.rerere.ai.core.ReasoningLevel
 import me.rerere.ai.core.Tool
+import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelType
+import me.rerere.ai.provider.Provider
 import me.rerere.ai.provider.ProviderManager
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.TextGenerationParams
@@ -129,25 +131,9 @@ fun ProviderConnectionTestDialog(
                         launch {
                             runCatchingCancellable {
                                 nonStreamingState = UiState.Loading
-                                val result = provider.generateText(
-                                    providerSetting = providerSetting,
-                                    messages = listOf(
-                                        UIMessage.system("You are a helpful assistant"),
-                                        UIMessage.user("hello"),
-                                    ),
-                                    params = TextGenerationParams(
-                                        model = testModel,
-                                        customHeaders = testModel.customHeaders,
-                                        customBody = testModel.customBodies,
-                                        reasoningLevel = ReasoningLevel.AUTO,
-                                        privateRequest = true,
-                                    )
+                                nonStreamingState = UiState.Success(
+                                    probeNonStreamingConnection(provider, providerSetting, testModel)
                                 )
-                                val text = result.message.parts
-                                    .filterIsInstance<UIMessagePart.Text>()
-                                    .joinToString("") { it.text }
-                                if (text.isBlank()) throw EmptyConnectionProbeReply()
-                                nonStreamingState = UiState.Success(text)
                             }.onFailure {
                                 me.rerere.rikkahub.ui.pages.setting.reportSettingsFailure("provider.test.nonstream", it)
                                 nonStreamingState = UiState.Error(it)
@@ -239,6 +225,31 @@ fun ProviderConnectionTestDialog(
             }
         }
     )
+}
+
+internal suspend fun <T : ProviderSetting> probeNonStreamingConnection(
+    provider: Provider<T>,
+    providerSetting: T,
+    model: Model,
+): String {
+    val reply = provider.generateText(
+        providerSetting = providerSetting,
+        messages = listOf(
+            UIMessage.system("You are a helpful assistant"),
+            UIMessage.user("hello"),
+        ),
+        params = TextGenerationParams(
+            model = model,
+            customHeaders = model.customHeaders,
+            customBody = model.customBodies,
+            reasoningLevel = ReasoningLevel.AUTO,
+            privateRequest = true,
+        ),
+    )
+    return reply.message.parts
+        .filterIsInstance<UIMessagePart.Text>()
+        .joinToString("") { it.text }
+        .ifBlank { throw EmptyConnectionProbeReply() }
 }
 
 @Composable

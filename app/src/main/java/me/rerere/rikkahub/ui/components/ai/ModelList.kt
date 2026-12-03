@@ -55,6 +55,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAny
@@ -78,7 +80,9 @@ import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.DragDropHorizontal
 import me.rerere.hugeicons.stroke.Favourite
 import me.rerere.hugeicons.stroke.Image03
+import me.rerere.hugeicons.stroke.MusicNote03
 import me.rerere.hugeicons.stroke.Search01
+import me.rerere.hugeicons.stroke.Video01
 import me.rerere.hugeicons.stroke.Text
 import me.rerere.hugeicons.stroke.Tools
 import me.rerere.rikkahub.R
@@ -235,16 +239,26 @@ internal fun ModelSelectorButton(
                 ) {
                     Icon(
                         imageVector = HugeIcons.Cancel01,
-                        contentDescription = "Clear"
+                        contentDescription = stringResource(R.string.model_selector_clear)
                     )
                 }
             }
         }
     } else {
+        // 图标单独放时按钮里没有任何文字，AutoAIIcon 也不带语义，必须由按钮自己说出「选择模型，当前 X」
+        val selectorLabel = if (model != null) {
+            stringResource(
+                R.string.model_selector_open_action_current,
+                model.displayName.ifBlank { model.modelId },
+            )
+        } else {
+            stringResource(R.string.model_selector_open_action)
+        }
         IconButton(
             onClick = {
                 state.open()
             },
+            modifier = modifier.semantics { contentDescription = selectorLabel },
         ) {
             if (model != null) {
                 AutoAIIcon(
@@ -879,6 +893,8 @@ fun ModelModalityTag(model: Model) {
                 imageVector = when (modality) {
                     Modality.TEXT -> HugeIcons.Text
                     Modality.IMAGE -> HugeIcons.Image03
+                    Modality.AUDIO -> HugeIcons.MusicNote03
+                    Modality.VIDEO -> HugeIcons.Video01
                 },
                 contentDescription = null,
                 modifier = Modifier
@@ -896,6 +912,8 @@ fun ModelModalityTag(model: Model) {
                 imageVector = when (modality) {
                     Modality.TEXT -> HugeIcons.Text
                     Modality.IMAGE -> HugeIcons.Image03
+                    Modality.AUDIO -> HugeIcons.MusicNote03
+                    Modality.VIDEO -> HugeIcons.Video01
                 },
                 contentDescription = null,
                 modifier = Modifier

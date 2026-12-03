@@ -71,6 +71,7 @@ import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 import java.time.Instant
+import java.time.LocalDate
 
 /**
  * 记忆文件的详情页：查看时按「更新时间 / 摘要 / 别名 / 正文」分段展示，编辑时也是这几项各填各的，
@@ -245,6 +246,7 @@ fun MemoryFilePage(memoryId: String, path: String?) {
                 innerPadding = innerPadding,
                 file = file,
                 onToggleOutdated = { vm.setOutdated(file, ::onSaved) },
+                onConfirmValid = { vm.confirm(file, ::onSaved) },
                 openSource = { conversationId -> navController.navigate(Screen.Chat(conversationId)) },
                 loadExcerpt = vm::sourceExcerpt,
             )
@@ -289,11 +291,15 @@ internal fun MemoryFileDetail(
     innerPadding: PaddingValues,
     file: MemoryFile,
     onToggleOutdated: () -> Unit,
+    onConfirmValid: () -> Unit,
     openSource: (String) -> Unit,
     loadExcerpt: suspend (MemoryHistorySource) -> String?,
 ) {
     var selectedSource by remember(file.version) { mutableStateOf<MemoryHistorySource?>(null) }
     val historySources = remember(file.version) { file.historySources }
+    // 只在内容版本变化时重算：日期和“是否该重新确认”不随每帧重组变化
+    val needsReconfirmation = remember(file.version) { file.needsReconfirmation(LocalDate.now()) }
+    val lastConfirmed = remember(file.version) { file.lastConfirmedDate }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -307,6 +313,25 @@ internal fun MemoryFileDetail(
                 headlineContent = { Text(if (file.isOutdated) "已过时 · 恢复召回" else "标记为已过时") },
                 supportingContent = { Text("保留正文和来源，停止自动召回。") },
                 onClick = onToggleOutdated,
+            )
+            item(
+                overlineContent = { Text("上次确认") },
+                headlineContent = { Text(lastConfirmed.toString()) },
+                supportingContent = {
+                    Text(
+                        if (needsReconfirmation) {
+                            "超过 ${MemoryFile.RECONFIRM_AFTER_DAYS} 天没有确认，点这里确认这条记忆仍然有效。"
+                        } else {
+                            "点一下把确认日期更新为今天。"
+                        }
+                    )
+                },
+                trailingContent = if (needsReconfirmation) {
+                    { Text("待确认", color = MaterialTheme.colorScheme.error) }
+                } else {
+                    null
+                },
+                onClick = onConfirmValid,
             )
             item(
                 overlineContent = { Text(stringResource(R.string.memory_file_page_last_updated)) },

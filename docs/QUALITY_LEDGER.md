@@ -521,3 +521,19 @@
 | 中文别名、1000 条记忆、预算裁剪、近期删除与恢复、过时标记 | JVM 单元测试 |
 | Room 35 → 36 升级保留旧聊天节点、旧记忆和软删除状态 | 模拟器迁移测试 |
 | Android 页面交互、进程终止后的 WorkManager 恢复、实际模型计费、换模型后新聊天召回、低端机滚动和延迟 | 真机验收待执行 |
+
+## 2026-12-04 · RM-037 记忆重新确认（本地验证）
+
+- 实现：`MemoryFile.confirmedAt/lastConfirmedDate/needsReconfirmation/contentWithConfirmed`；`MemoryFileVM.confirm` 用乐观锁版本写回；记忆列表与详情页显示「待确认」并提供确认入口。
+- 口径：过期只提示，不自动停召回、不改召回文本，避免动到 prompt 前缀与缓存；已过时（`outdated`）与已删除文件不提示。
+- 测试：`MemoryFileTest` 14 条通过（新增 5 条），本机 `:app:testGithubDebugUnitTest` 实测；CI 结果以 PR 检查为准。
+- 未做：真机界面与 TalkBack 验收；跨设备/多助手记忆库的批量确认入口。
+
+## 2026-12-04 · 主线合入（#164 / #165 / #174 / #176 / #177）
+
+- #164（`80ebd7d37`）RM-070：关闭 SAF 流并清理剩余低风险告警；PR 的 `Build, test and lint` 与 `Instrumented tests` 均 SUCCESS 后合入。
+- #165（`c3179b87d`）RM-002 P0：长会话发送消息后跳回早期历史。根因、修复与回归用例见 [P0 记录](audit/2026-12-04-p0-scroll-jump.md)；真机万条复测未做，RM-002 不勾选。
+- #174（`a1fc44c18`）RM-041：`ConversationToolIsolationTest` 在真实 Room 上验证跨助手会话检索隔离，勾选。
+- #176（`52717e921`）RM-029：真实零余额与无效订阅额度分开处理，勾选；未调用真实供应商接口。
+- #177（`19bbc96a5`）RM-009：文件目录筛选/排序移到后台，10,000 文件用例通过；异步增量索引未实现，不勾选。
+- 重复实现清理：P0 的两个修复 PR（#165 / #184）只保留 #165 合入，#184 关闭并说明理由，避免两套窗口坐标换算同时进主线。
