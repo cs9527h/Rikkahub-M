@@ -58,6 +58,7 @@ internal val GROK_CAPABILITIES = ResponseProviderCapabilities(
     supportsReasoningSummary = false,
     systemMessageRole = "system",
     alwaysIncludeEncryptedContent = true,
+    supportsDocumentInput = false,
     reasoningEffort = ::grokEffort,
 )
 
