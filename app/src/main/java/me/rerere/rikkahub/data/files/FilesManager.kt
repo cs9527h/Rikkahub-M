@@ -320,38 +320,32 @@ class FilesManager(
             emptyList()
         }
 
-        // 磁盘 -> 数据库：补录尚未登记的文件
+        val indexed = repository.listByFolder(folder).first()
+        val candidates = planManagedFolderRepair(folder, diskFiles, indexed)
         var inserted = 0
-        val diskRelativePaths = HashSet<String>()
-        diskFiles.forEach { file ->
+        for (file in candidates.unindexedFiles) {
             val relativePath = "$folder/${file.name}"
-            diskRelativePaths.add(relativePath)
-            val existing = repository.getByPath(relativePath)
-            if (existing == null) {
-                val now = System.currentTimeMillis()
-                val displayName = file.name
-                val mimeType = guessMimeType(file, displayName)
-                repository.insert(
-                    ManagedFileEntity(
-                        folder = folder,
-                        relativePath = relativePath,
-                        displayName = displayName,
-                        mimeType = mimeType,
-                        sizeBytes = file.length(),
-                        createdAt = file.lastModified().takeIf { it > 0 } ?: now,
-                        updatedAt = now,
-                    )
+            // A concurrent writer may have registered this path after the snapshot.
+            if (repository.getByPath(relativePath) != null) continue
+            val now = System.currentTimeMillis()
+            repository.insert(
+                ManagedFileEntity(
+                    folder = folder,
+                    relativePath = relativePath,
+                    displayName = file.name,
+                    mimeType = guessMimeType(file, file.name),
+                    sizeBytes = file.length(),
+                    createdAt = file.lastModified().takeIf { it > 0 } ?: now,
+                    updatedAt = now,
                 )
-                inserted += 1
-            }
+            )
+            inserted += 1
         }
 
-        // 数据库 -> 磁盘：清理文件已不存在的孤儿记录
         var removed = 0
-        repository.listByFolder(folder).first().forEach { entity ->
-            if (entity.relativePath !in diskRelativePaths && !getFile(entity).isFile) {
-                removed += repository.deleteByPath(entity.relativePath)
-            }
+        for (entity in candidates.staleEntries) {
+            // A file absent from the earlier listing may now exist (or be temporarily hidden).
+            if (!getFile(entity).isFile) removed += repository.deleteByPath(entity.relativePath)
         }
 
         SyncResult(inserted = inserted, removed = removed)
@@ -557,3 +551,24 @@ suspend fun FilesManager.saveUploadText(
     displayName = displayName,
     mimeType = mimeType,
 )
+
+internal data class ManagedFolderRepairCandidates(
+    val unindexedFiles: List<File>,
+    val staleEntries: List<ManagedFileEntity>,
+)
+
+/** Select only differences, so an indexed folder needs no per-file database lookup. */
+internal fun planManagedFolderRepair(
+    folder: String,
+    diskFiles: List<File>,
+    indexed: List<ManagedFileEntity>,
+): ManagedFolderRepairCandidates {
+    val indexedPaths = indexed.mapTo(HashSet()) { it.relativePath }
+    val diskPaths = HashSet<String>()
+    val unindexedFiles = diskFiles.filter { file ->
+        val path = "$folder/${file.name}"
+        diskPaths.add(path)
+        path !in indexedPaths
+    }
+    return ManagedFolderRepairCandidates(unindexedFiles, indexed.filter { it.relativePath !in diskPaths })
+}
