@@ -79,6 +79,6 @@ jobs:
           path: |
             app/build/outputs/androidTest-results/**
             app/build/reports/androidTests/**
-            app/build/instrumented-evidence/chat-window/**
+            app/build/instrumented-evidence/**
           if-no-files-found: warn
           retention-days: 7

@@ -7,7 +7,7 @@ shift 2
 
 case "$batch" in
   memory|dao) selector=package ;;
-  file-catalog) selector=class ;;
+  file-catalog|chat-window|chat-anchor) selector=class ;;
   *) echo "Unknown instrumented test batch: $batch" >&2; exit 1 ;;
 esac
 
@@ -32,4 +32,9 @@ if (( gradle_status != 0 )); then
   exit "$gradle_status"
 fi
 
-python3 scripts/ci/verify_android_test_results.py "$artifact/androidTest-results" "$@"
+# 没有显式期望用例时，退回校验传入的类/包本身；避免“过滤条件对了但证据校验没参数”而失败。
+if (( $# > 0 )); then
+  python3 scripts/ci/verify_android_test_results.py "$artifact/androidTest-results" "$@"
+else
+  python3 scripts/ci/verify_android_test_results.py "$artifact/androidTest-results" "$target"
+fi
