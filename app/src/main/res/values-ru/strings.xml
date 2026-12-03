@@ -1880,4 +1880,6 @@
   <string name="model_selector_clear">Сбросить модель</string>
   <string name="about_page_logo_description">Логотип приложения</string>
   <string name="setting_provider_import_config">Импорт настроек провайдера</string>
+  <string name="setting_provider_page_show_credential">Показать: %1$s</string>
+  <string name="setting_provider_page_hide_credential">Скрыть: %1$s</string>
 </resources>

@@ -1880,4 +1880,6 @@
   <string name="model_selector_clear">모델 지우기</string>
   <string name="about_page_logo_description">앱 로고</string>
   <string name="setting_provider_import_config">공급자 설정 가져오기</string>
+  <string name="setting_provider_page_show_credential">%1$s 표시</string>
+  <string name="setting_provider_page_hide_credential">%1$s 숨기기</string>
 </resources>
