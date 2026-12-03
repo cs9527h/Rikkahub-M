@@ -1,5 +1,8 @@
 package me.rerere.rikkahub.data.ai.transformers
 
+import kotlinx.coroutines.runBlocking
+import me.rerere.ai.core.MessageRole
+import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -169,6 +172,93 @@ class DocumentAsPromptTransformerTest {
         cache.put(file, "y".repeat(200))
 
         assertNull(cache.get(file))
+    }
+
+    @Test
+    fun `文本与 docx 由转换器抽一次并从请求里移除附件`() {
+        val txt = UIMessagePart.Document(url = "file:///upload/a.txt", fileName = "a.txt", mime = "text/plain")
+        val docx = UIMessagePart.Document(
+            url = "file:///upload/b.docx",
+            fileName = "b.docx",
+            mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        )
+
+        val plan = planDocumentInlining(listOf(txt, docx), providerSupportsNativePdf = true)
+
+        assertEquals("文本与 docx 应交给转换器，Provider 不再重复编码", listOf(txt, docx), plan.inline)
+        assertTrue(plan.keep.isEmpty())
+    }
+
+    @Test
+    fun `原生支持 PDF 的 Provider 保留附件不抽文本`() {
+        val pdf = UIMessagePart.Document(url = "file:///upload/r.pdf", fileName = "r.pdf", mime = "application/pdf")
+
+        val plan = planDocumentInlining(listOf(pdf), providerSupportsNativePdf = true)
+
+        assertTrue("原生 PDF 不应再进一段抽取文本", plan.inline.isEmpty())
+        assertEquals(listOf(pdf), plan.keep)
+    }
+
+    @Test
+    fun `不支持原生 PDF 的 Provider 抽文本并移除附件`() {
+        val pdf = UIMessagePart.Document(url = "file:///upload/r.pdf", fileName = "r.pdf", mime = "application/pdf")
+
+        val plan = planDocumentInlining(listOf(pdf), providerSupportsNativePdf = false)
+
+        assertEquals(listOf(pdf), plan.inline)
+        assertTrue("抽过正文的 PDF 不能被 Provider 再发一次或补占位", plan.keep.isEmpty())
+    }
+
+    @Test
+    fun `pptx 与 epub 由转换器展开，未知二进制保留给 Provider 占位`() {
+        val pptx = UIMessagePart.Document(
+            url = "file:///upload/s.pptx",
+            fileName = "s.pptx",
+            mime = "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        )
+        val epub = UIMessagePart.Document(url = "file:///upload/b.epub", fileName = "b.epub", mime = "application/epub+zip")
+        val xls = UIMessagePart.Document(url = "file:///upload/x.xls", fileName = "x.xls", mime = "application/vnd.ms-excel")
+
+        val plan = planDocumentInlining(listOf(pptx, epub, xls), providerSupportsNativePdf = false)
+
+        assertEquals(listOf(pptx, epub), plan.inline)
+        assertEquals("xls 没有可靠文本解析，不能把二进制当正文", listOf(xls), plan.keep)
+    }
+
+    @Test
+    fun `展开后的文本附件从请求里只出现一次`() = runBlocking {
+        val doc = document("notes.txt")
+        val message = UIMessage(role = MessageRole.USER, parts = listOf(doc, UIMessagePart.Text("请总结这份文档")))
+
+        val out = transformDocumentMessages(
+            messages = listOf(message),
+            providerSupportsNativePdf = true,
+            readContent = { "唯一一份正文" },
+            workspacePathOf = { null },
+        ).single()
+
+        assertTrue("原附件应被移除，否则 Provider 会再编码一次", out.parts.none { it is UIMessagePart.Document })
+        assertEquals(
+            "正文只能出现一次",
+            1,
+            out.parts.filterIsInstance<UIMessagePart.Text>().count { it.text.contains("唯一一份正文") },
+        )
+        assertEquals(2, out.parts.size)
+    }
+
+    @Test
+    fun `原生 PDF 保留附件且不抽文本`() = runBlocking {
+        val pdf = UIMessagePart.Document(url = "file:///upload/r.pdf", fileName = "r.pdf", mime = "application/pdf")
+        val message = UIMessage(role = MessageRole.USER, parts = listOf(pdf))
+
+        val out = transformDocumentMessages(
+            messages = listOf(message),
+            providerSupportsNativePdf = true,
+            readContent = { error("原生 PDF 不应读文本") },
+            workspacePathOf = { null },
+        ).single()
+
+        assertEquals(listOf<UIMessagePart>(pdf), out.parts)
     }
 
     private fun nameOf(prompt: String): String =

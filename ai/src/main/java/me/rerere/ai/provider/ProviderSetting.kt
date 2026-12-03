@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
+import me.rerere.ai.provider.providers.openai.resolveResponseProviderCapabilities
+import java.net.URI
 import kotlin.uuid.Uuid
 
 /** 账号登录得到的 OAuth 凭据 */
@@ -46,6 +48,29 @@ val ProviderSetting.supportsBuiltInSearch: Boolean
         is ProviderSetting.Google -> true
         is ProviderSetting.Claude -> true
         is ProviderSetting.Account -> true
+        is ProviderSetting.ChatGPT -> true
+        is ProviderSetting.Grok -> true
+    }
+
+/**
+ * 是否能把 PDF 作为原生二进制文档块发送。
+ *
+ * 与「能读文本附件」不同：Chat Completions 没有任何文档内容块，只能靠输入侧抽文本；
+ * Responses 的 `input_file` 也不是所有兼容后端都接受（见 [resolveResponseProviderCapabilities]）。
+ * 输入转换器据此决定「抽文本并移除原附件」还是「保留附件交给 Provider」，
+ * 避免同一份 PDF 既进一段抽取文本、又进一份 base64。
+ */
+val ProviderSetting.supportsNativePdfDocument: Boolean
+    get() = when (this) {
+        is ProviderSetting.Claude -> true
+        is ProviderSetting.Google -> true
+        is ProviderSetting.OpenAI -> useResponseApi && runCatching {
+            val host = URI(baseUrl).host.orEmpty()
+            resolveResponseProviderCapabilities(host).supportsDocumentInput
+        }.getOrDefault(false)
+        is ProviderSetting.ChatGPT -> false
+        is ProviderSetting.Grok -> false
+        is ProviderSetting.Account -> false
     }
 
 @Serializable

@@ -7,13 +7,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import me.rerere.ai.provider.supportsNativePdfDocument
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.ai.util.isPdfDocument
+import me.rerere.ai.util.isProviderTextDocument
 import me.rerere.document.DocxParser
 import me.rerere.document.EpubParser
 import me.rerere.document.PdfParser
 import me.rerere.document.PptxParser
+import me.rerere.rikkahub.data.datastore.findProvider
 import java.io.File
+import java.util.Locale
 
 /**
  * 一份待注入的附件文本。
@@ -104,32 +109,104 @@ private fun fitDocumentContent(content: String, allowance: Int, workspacePath: S
     return prefix + marker
 }
 
+/**
+ * 一条消息里的文档该怎么进请求。
+ *
+ * 输入转换器与 Provider 都能读附件，谁读必须有唯一归属，否则同一份正文会进两次：
+ * - PDF 且 Provider 原生支持（Claude / Gemini / Responses）→ 保留附件，Provider 发二进制；
+ * - 其它 Provider 读不了的文档（非原生 PDF / pptx / epub）与文本、docx → 转换器抽正文，
+ *   并把原附件从本次请求里移除，Provider 不再重复编码或补「看不到」的占位；
+ * - xls 等未知二进制 → 保留附件，由 Provider 给明确占位，避免把二进制当正文。
+ */
+internal data class DocumentInlinePlan(
+    val inline: List<UIMessagePart.Document>,
+    val keep: List<UIMessagePart.Document>,
+)
+
+internal fun planDocumentInlining(
+    documents: List<UIMessagePart.Document>,
+    providerSupportsNativePdf: Boolean,
+): DocumentInlinePlan {
+    val inline = mutableListOf<UIMessagePart.Document>()
+    val keep = mutableListOf<UIMessagePart.Document>()
+    for (document in documents) {
+        when {
+            document.isPdfDocument() -> if (providerSupportsNativePdf) keep += document else inline += document
+            document.isProviderTextDocument() -> inline += document
+            document.isPptxOrEpub() -> inline += document
+            else -> keep += document
+        }
+    }
+    return DocumentInlinePlan(inline = inline, keep = keep)
+}
+
+private fun UIMessagePart.Document.isPptxOrEpub(): Boolean {
+    val resolvedMime = mime.trim().lowercase(Locale.ROOT).substringBefore(';')
+    if (resolvedMime == "application/vnd.openxmlformats-officedocument.presentationml.presentation" ||
+        resolvedMime == "application/epub+zip"
+    ) {
+        return true
+    }
+    return fileName.substringAfterLast('.', "").lowercase(Locale.ROOT) in setOf("pptx", "epub")
+}
+
+/**
+ * 纯消息变换，读文件的能力通过参数注入，便于在 JVM 上直接断言「只注入一次」。
+ */
+internal suspend fun transformDocumentMessages(
+    messages: List<UIMessage>,
+    providerSupportsNativePdf: Boolean,
+    readContent: suspend (UIMessagePart.Document) -> String,
+    workspacePathOf: (UIMessagePart.Document) -> String?,
+): List<UIMessage> {
+    return messages.map { message ->
+        val documents = message.parts.filterIsInstance<UIMessagePart.Document>()
+        if (documents.isEmpty()) {
+            message
+        } else {
+            val plan = planDocumentInlining(documents, providerSupportsNativePdf)
+            if (plan.inline.isEmpty()) {
+                message
+            } else {
+                val payloads = plan.inline.map { document ->
+                    DocumentPayload(
+                        document = document,
+                        content = readContent(document),
+                        workspacePath = workspacePathOf(document),
+                    )
+                }
+                val prompts = buildDocumentPrompts(payloads)
+                if (prompts.isEmpty()) {
+                    message
+                } else {
+                    // 抽过正文的附件必须从请求里移除：Provider 再编码一次就是双份 Token，
+                    // 对 Chat Completions 还会额外补一句「看不到文档」的自相矛盾占位。
+                    val inlinedUrls = plan.inline.map { it.url }.toSet()
+                    val remaining = message.parts.filterNot {
+                        it is UIMessagePart.Document && it.url in inlinedUrls
+                    }
+                    message.copy(parts = prompts + remaining)
+                }
+            }
+        }
+    }
+}
+
 object DocumentAsPromptTransformer : InputMessageTransformer {
     override suspend fun transform(
         ctx: TransformerContext,
         messages: List<UIMessage>,
     ): List<UIMessage> {
         return withContext(Dispatchers.IO) {
-            messages.map { message ->
-                val documents = message.parts.filterIsInstance<UIMessagePart.Document>()
-                if (documents.isEmpty()) {
-                    message
-                } else {
-                    val payloads = documents.map { document ->
-                        DocumentPayload(
-                            document = document,
-                            content = readDocumentContent(document),
-                            workspacePath = resolveWorkspacePath(document),
-                        )
-                    }
-                    val prompts = buildDocumentPrompts(payloads)
-                    if (prompts.isEmpty()) {
-                        message
-                    } else {
-                        message.copy(parts = prompts + message.parts)
-                    }
-                }
-            }
+            val providerSupportsNativePdf = ctx.model
+                .findProvider(ctx.settings.providers)
+                ?.supportsNativePdfDocument == true
+            transformDocumentMessages(
+                messages = messages,
+                providerSupportsNativePdf = providerSupportsNativePdf,
+                readContent = { readDocumentContent(it) },
+                workspacePathOf = { resolveWorkspacePath(it) },
+            )
         }
     }
 
