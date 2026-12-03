@@ -1,5 +1,32 @@
 # 质量与需求台账
 
+## 2026-12-04 · 集成轮：10 个已绿 PR 合入主线，状态仍按验收口径计数
+
+本轮由集成角色统一合并「CI 全绿且改动落在 85 项范围内」的 PR，不做任何勾选变更——
+这些 PR 的验收条件里都还有真机、真机帧率或真实服务一节，按计划书口径只能记「自动化通过、待真机」。
+
+合并清单（逐个核对 PR 自身 head 的 Build / Instrumented 结论后才合，未合 pending 或失败项）：
+
+- [#441](https://github.com/cs9527h/Rikkahub-M/pull/441) → `22a23b9eb`：`check_ledger_progress.py` 把「台账勾选数」与计划书实际值做成机器比对，12 条单测；RM-073 备注从 debug 63MB 口径改成 Release 同口径 18,878,218 B（−0.12%），仍不勾选。
+- [#436](https://github.com/cs9527h/Rikkahub-M/pull/436) → `0d137f182`：RM-019 备份页 WebDAV 明文警告改 `onErrorContainer`/`errorContainer`，7 套主题 × light/dark/OLED 断言 ≥4.5:1；只覆盖这一处，RM-019 仍不勾选。
+- [#442](https://github.com/cs9527h/Rikkahub-M/pull/442) → `40b3698d0`：RM-020 单栏/双栏收进 `ChatAdaptiveScaffold`，`layoutFor` 一次算完三者，+2 例；作者明确建议保持未勾选（旋转、折叠、分屏拖拽未实测）。
+- [#455](https://github.com/cs9527h/Rikkahub-M/pull/455) → `1d12df4fb`：RM-005 按显示尺寸解码（`ImageDecodeSizing`，183MB → 373KB 的换算用例）、RM-006 通知节流与后台任务记录有界、RM-007 `runTickerWhileVisible` 只在 STARTED 唤醒、RM-064 有界持有；新增 23 例 JVM。RM-005/006/007/064 仍不勾选：重复解码真机数据、真机 PSS 趋势、耗电与 Activity 级进出未测。
+- [#456](https://github.com/cs9527h/Rikkahub-M/pull/456) → `c48b5ea22`：RM-032 `MemoryValueGate` 纯函数判定接到后台整理与历史提取两条真实写入路径，拒绝时给稳定原因码且不写，聊天里用户明确要求写记忆的路径不拦；23 例新用例。RM-032 仍不勾选：自动提取在真实会话上的准确率与噪声率没有标注集。
+- [#457](https://github.com/cs9527h/Rikkahub-M/pull/457) → `b1989a58a`：RM-057 工作区根名 `..`、宿主 shell 环境清空与命令白名单、`WorkspaceTaskRegistry` 断电半行恢复；RM-059 `MediaFailureKind` 10 类可重试 / 4 类不可重试、DB 43→44 迁移、不可重试不显示重试。RM-057 已勾选，RM-059 仍不勾选（真机图像视频生成整链未走）。
+- [#483](https://github.com/cs9527h/Rikkahub-M/pull/483) → `6743c1133`：RM-004 把单次键盘补偿放进结构化子协程，拖动拒绝后不重放已消耗位移；真实 LazyColumn 回归用合成 inset。RM-004 仍不勾选：物理键盘弹出/收起未录屏验收。
+- [#459](https://github.com/cs9527h/Rikkahub-M/pull/459) → `f2e0c98a0`：RM-011 `RmTokens`（间距/形状/弹簧/排版 token 一层）+ `RmShapeSpecs`，RM-013 `ChatLayoutRhythm` 按角色 8/20dp 与时间戳层级；不动 RM-002/004 的窗口与 IME 逻辑。RM-011/013 仍不勾选：全页面覆盖与真机视觉核对未做。
+- [#396](https://github.com/cs9527h/Rikkahub-M/pull/396) → `c4e594fc0`、[#387](https://github.com/cs9527h/Rikkahub-M/pull/387) → `553c0af04`：主线门禁漂移修复与滚动回归常驻 gate、发布门禁同 SHA 只跑一次。
+- [#486](https://github.com/cs9527h/Rikkahub-M/pull/486) → `1e0d9f3d1`：验收证据必须落在 master 或上游，分支上的 PR 提交不再算完成。
+
+本轮另修两处只挡 CI 的真实缺陷（都在原 PR 分支上补提交，未另开重复 PR）：
+
+- [#437](https://github.com/cs9527h/Rikkahub-M/pull/437)：`app.js` 经 `webContentTypeFor` 报成 `text/plain`（源码要能直接看），内联策略只按 MIME 判定，于是把它当安全类型内联，`WebFilePolicyTest` 的降级断言实测失败。改为 MIME + 扩展名双重判定（`.html/.htm/.xhtml/.svg/.xml/.js/.mjs` 一律 `octet-stream` + `attachment`），补 4 条断言与 3 条反例。
+- [#434](https://github.com/cs9527h/Rikkahub-M/pull/434)：只改 RM-038 备注未同步 `docs/acceptance/rm85-manifest.json`，`Manifest matches plan and evidence` 判红；`acceptance_manifest.py import` 重新生成，勾选数不变。
+
+状态口径：计划书勾选仍为 **55 / 85**。上述合并让 20 个未勾选条目中的 9 个有了主线代码与自动化证据（RM-004/005/006/007/011/013/019/020/032/064/072），但每一项的原始验收条件都还差设备或真实服务一节，因此不勾选、也不调整计划书头部数字。master 最终 SHA 与各 PR 的 CI 运行号在合并后的验收报告里给出，本台账不预填尚未跑完的结论。
+
+未验证：本机无 Android SDK 与 17 以上 JDK（`java -version` 为 11），本轮所有编译、单测、仪器测试结论仅来自 GitHub Actions；未下载 APK 复测体积，未在真机安装。
+
 ## 2026-12-04 · 质量与 CI 分支核对与台账漂移
 
 - **分支核对**：交给「质量与 CI」方向的 6 个分支内容均已在主线（`fix/rm062-063-crash-races` → #365、`docs/rm062-063-check` → #397、`chore/rm072-dead-gates` → #342、`perf/rm073-apk-shrink` → #346、`docs/rm073-apk-size-baseline` → #243、`ci/master-run-not-cancelled` → #337），本轮没有重复 PR；`pr334` 属 RM-020 且断言比主线更松，不建议合入。逐条命令与 SHA 见 [audit/2026-12-04-quality-ci-ledger-audit.md](audit/2026-12-04-quality-ci-ledger-audit.md)。
