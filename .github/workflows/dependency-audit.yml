@@ -50,9 +50,17 @@ jobs:
       - name: Resolve runtime classpath
         # release 运行期依赖是实际打进 APK 的那一份，比 debug 少测试库、更接近线上
         run: |
+          set +e
+          # 输出同时进文件和 job 日志：上一次把 stderr 也重定向进文件，失败原因只有
+          # "Process completed with exit code 1"，看不出是插件仓库抖动还是真的解析失败。
           bash scripts/ci/gradle-retry.sh ./gradlew :app:dependencies \
             --configuration githubReleaseRuntimeClasspath \
-            --console=plain --no-daemon > deps-tree.txt
+            --console=plain --no-daemon 2>&1 | tee deps-tree.txt
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            echo "Gradle 解析失败，退出码 $status" >&2
+            exit "$status"
+          fi
           echo "解析树行数: $(wc -l < deps-tree.txt)"
           grep -cE '^[|+\\ ]*[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+:' deps-tree.txt || true
       - name: OSV scan and SBOM
