@@ -83,13 +83,10 @@ internal fun ChatSelectionToolbar(
         HorizontalFloatingToolbar(
             expanded = true,
         ) {
-            Tooltip(
-                tooltip = {
-                    Text(stringResource(R.string.chat_page_clear_selection))
-                }
-            ) {
+            val cancelLabel = stringResource(R.string.chat_page_cancel_message_selection)
+            Tooltip(tooltip = { Text(cancelLabel) }) {
                 IconButton(onClick = { state.cancel() }) {
-                    Icon(HugeIcons.Cancel01, null)
+                    Icon(HugeIcons.Cancel01, contentDescription = cancelLabel)
                 }
             }
             // 图标看不出是全选，直接写文字；全部选中时变成取消全选
@@ -101,13 +98,10 @@ internal fun ChatSelectionToolbar(
                     )
                 )
             }
-            Tooltip(
-                tooltip = {
-                    Text(stringResource(R.string.confirm))
-                }
-            ) {
+            val exportLabel = stringResource(R.string.chat_page_open_message_export_options)
+            Tooltip(tooltip = { Text(exportLabel) }) {
                 FilledIconButton(onClick = onConfirm) {
-                    Icon(HugeIcons.Tick01, null)
+                    Icon(HugeIcons.Tick01, contentDescription = exportLabel)
                 }
             }
         }

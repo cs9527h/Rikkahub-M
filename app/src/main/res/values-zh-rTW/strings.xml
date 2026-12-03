@@ -1687,7 +1687,8 @@
   <string name="chat_page_export_failed">匯出失敗：%1$s</string>
   <string name="chat_page_select_all">全選</string>
   <string name="chat_page_deselect_all">取消全選</string>
-  <string name="chat_page_clear_selection">清除選取</string>
+  <string name="chat_page_cancel_message_selection">取消訊息選取</string>
+  <string name="chat_page_open_message_export_options">開啟所選訊息的匯出選項</string>
   <string name="assistant_page_local_tools_phone_use_title">Phone Use</string>
   <string name="assistant_page_local_tools_phone_use_desc">讓 AI 讀取螢幕並操作此手機上的其他應用程式</string>
   <string name="assistant_page_local_tools_phone_use_service_off">無障礙服務已關閉。將此開關關閉再開啟，即可開啟設定。若系統將該選項反灰，請先在「應用程式資訊」中允許此應用程式的受限設定。</string>

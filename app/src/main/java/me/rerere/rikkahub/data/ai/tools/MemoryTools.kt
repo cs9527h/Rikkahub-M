@@ -15,6 +15,7 @@ import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.rikkahub.data.ai.memory.MemoryConflictDetector
 import me.rerere.rikkahub.data.model.MemoryFile
 import me.rerere.rikkahub.data.repository.MemoryRepository
 import me.rerere.rikkahub.data.repository.MemoryWriteResult
@@ -172,9 +173,36 @@ fun buildMemoryTools(
             val path = args.string("path")
             val content = args.string("content")
             if (content.isBlank()) error("content must not be blank")
-            guarded(content) {
-                repository.appendToFile(assistantId, path, content, args.string("if_version"), requireActive = true)
-            }.toToolOutput(path)
+            // 先看旧条目：同一个文件里已经有肯定/否定相反、数字不同或几乎同文的条目时，
+            // 不直接追加，而是把旧条目和当前版本交回模型，让它读完后用 str_replace 合并。
+            val existing = repository.getFile(assistantId, path)
+            val conflicts = existing
+                ?.let { MemoryConflictDetector.findConflicts(content, it.body) }
+                .orEmpty()
+            if (conflicts.isEmpty()) {
+                guarded(content) {
+                    repository.appendToFile(assistantId, path, content, args.string("if_version"), requireActive = true)
+                }.toToolOutput(path)
+            } else {
+                toolOutput {
+                    put(
+                        "error",
+                        "Possible conflict: $path already contains an entry about the same thing. " +
+                            "Read the file, then merge with ${MemoryToolNames.STR_REPLACE} using the current_version. " +
+                            "Do not append a contradictory line."
+                    )
+                    put("conflicts", buildJsonArray {
+                        conflicts.forEach { conflict ->
+                            add(buildJsonObject {
+                                put("existing", conflict.existing)
+                                put("incoming", conflict.incoming)
+                                put("reason", conflict.reason)
+                            })
+                        }
+                    })
+                    existing?.let { put("current_version", it.version) }
+                }
+            }
         }
     ),
     Tool(

@@ -24,8 +24,8 @@ class ChatInputState {
     private var editingParts: List<UIMessagePart>? = null
     private var editingAttachmentUrls: Set<String> = emptySet()
 
-    /** 进编辑态之前输入框里的草稿，取消编辑时放回去，不让「改一下某条消息」顺手吃掉没发的话 */
-    private var draftBeforeEditing: String? = null
+    /** 进编辑态之前输入框里的草稿，结束编辑时放回去，不让「改一下某条消息」顺手吃掉没发的话 */
+    private var draftBeforeEditing by mutableStateOf<String?>(null)
 
     fun clearInput() {
         textContent.setTextAndPlaceCursorAtEnd("")
@@ -56,6 +56,15 @@ class ChatInputState {
         clearInput()
         if (!draft.isNullOrBlank()) setMessageText(draft)
     }
+
+    /** 提交旧消息编辑与取消编辑都保留原来的新消息草稿；只有发送新消息才清空它。 */
+    fun resetAfterSubmit() {
+        if (isEditing()) cancelEdit() else clearInput()
+    }
+
+    /** 单独读取可持久化的新消息草稿，不能把历史消息正文误存成草稿。 */
+    fun draftTextForPersistence(): String =
+        if (isEditing()) draftBeforeEditing.orEmpty() else textContent.text.toString()
 
     fun isEditing() = editingMessage != null
 
