@@ -147,10 +147,15 @@ internal fun SettingFilesContent(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val gridState = rememberLazyStaggeredGridState()
     val filters = catalogFilters
+    // One incremental order cache per page: a new upload patches the cached sort instead of
+    // re-sorting the whole library, and filter edits scan that order without sorting again.
+    val catalogIndex = remember { FileCatalogIndex() }
     val selectionKey = remember(catalogResult, filters, avatarOwners, assistantNames) { Any() }
     val calculatedSelection by produceState<Pair<Any, FileCatalogSelection>?>(null, selectionKey) {
         val files = catalogResult?.getOrNull() ?: return@produceState
-        val selection = withContext(Dispatchers.Default) { filters.select(files, avatarOwners, assistantNames) }
+        val selection = withContext(Dispatchers.Default) {
+            catalogIndex.select(files, avatarOwners, assistantNames, filters)
+        }
         value = selectionKey to selection
     }
     // Clear pending rows and cleanup actions until the result for this exact selection arrives.
