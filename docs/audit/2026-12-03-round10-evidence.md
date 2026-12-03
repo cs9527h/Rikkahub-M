@@ -91,7 +91,7 @@ Gemini 思考等级另有 `GoogleThinkingConfigTest` 3 条（#101）：3/4 代�
 
 ## 7. 依赖漏洞与 APK 体积
 
-- OSV 扫描：`libs.versions.toml` 解析出 **104 个声明依赖**，逐版本查询 OSV → **0 条命中**，0 个无法检查。脚本 `scripts/ci/dependency_audit.py`，网络失败时明确输出「未检查」而不是 0。
+- OSV 扫描：`libs.versions.toml` 解析出 **104 个声明依赖**，逐版本查询 OSV → **0 条命中**，0 个无法检查；`.github/workflows/*.yml` 里的 **9 个 action 引用**（按 `uses: owner/repo@ref`）查 OSV 的 GitHub Actions 生态 → **0 条命中**。脚本 `scripts/ci/dependency_audit.py`：单包超时退避重试 3 次，仍失败则明确列为「未检查」，不会被当成 0。
 - 这**不代表全仓绝对安全**：只覆盖声明依赖，传递依赖与 GitHub Actions 版本尚未纳入；Dependabot 在本仓库被关闭（API 403），没有平台侧告警可对照。
 - APK（`githubDebug`，从 CI 产物 `CI-debug-apk` 取）：**63,002,286 字节**（约 60.1 MiB）。压缩后构成：dex 48.76 MB（77.7%，39 个 dex）、so 6.05 MB（9.6%）、res 5.24 MB（8.3%）、assets 1.67 MB（2.7%）、其他 1.07 MB（1.7%）。debug 未开 R8，dex 占大头属预期；本轮不做瘦身，只建立基线。
 
