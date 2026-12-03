@@ -223,12 +223,32 @@ internal object MemoryRecallEngine {
     private fun isConcreteTerm(term: String): Boolean =
         term !in broadHintBigrams && term.any { it !in functionChars }
 
-    fun rank(files: List<MemoryFile>, query: RecallQuery, limit: Int = 10): List<RecallCandidate> {
+    /**
+     * 排序并返回召回结果。
+     *
+     * [vectors] 与 [queryVector] 都为 null 时就是纯关键词召回，行为和加向量之前完全一致
+     * （离线场景、还没接 embedding 的调用方都走这条路径）。两者都给出时，向量只做两件事：
+     * 给关键词已经命中的记忆加分、把「关键词零命中但语义很近」的记忆补进结果，见 [fuseVectors]。
+     */
+    fun rank(
+        files: List<MemoryFile>,
+        query: RecallQuery,
+        limit: Int = 10,
+        vectors: MemoryVectorIndex? = null,
+        queryVector: FloatArray? = null,
+    ): List<RecallCandidate> {
         // limit <= 0 表示「不要结果」，绝不能因为走了弱命中兜底又吐出两条
         if (limit <= 0) return emptyList()
         val weights = RecallWeights.of(files, query)
-        val strong = files.asSequence()
+        val keyword = files.asSequence()
             .mapNotNull { score(it, query, weights) }
+            .toList()
+        val candidates = if (vectors != null && queryVector != null) {
+            fuseVectors(keyword, files, vectors, queryVector)
+        } else {
+            keyword
+        }
+        val strong = candidates
             .sortedWith(
                 compareByDescending<RecallCandidate> { it.score }
                     .thenByDescending { it.file.importance * 3 + recencyBonus(it.file.updatedAt) }
@@ -244,6 +264,53 @@ internal object MemoryRecallEngine {
             .sortedWith(compareByDescending<RecallCandidate> { it.score }.thenBy { it.file.path })
             .take(minOf(WEAK_FALLBACK_LIMIT, limit))
             .toList()
+    }
+
+    /**
+     * 把向量结果并进关键词结果。
+     *
+     * 两条规则，都只做加法不做替换：
+     * 1. 关键词已经命中的记忆，按相似度加 [MemoryVectorIndex.KEYWORD_VECTOR_BOOST] 分，排序仍然以
+     *    关键词为主——不能让向量把一条只是「语义相近」的记忆顶到明确命中的前面；
+     * 2. 关键词零命中、但相似度达到 [MemoryVectorIndex.MIN_COSINE] 的记忆，以
+     *    `相似度 × VECTOR_ONLY_SCALE` 作为基础分补进结果，stage 记 6，reason 记向量分值。
+     *    这就是「换一种说法也能召回」；阈值保证泛相关的记忆进不来。
+     *
+     * 已删除、已标记过时、正文改过导致向量过期的记忆由 [MemoryVectorIndex.similarities] 过滤，
+     * 这里不再重复判断，避免两处规则漂移。
+     */
+    private fun fuseVectors(
+        keyword: List<RecallCandidate>,
+        files: List<MemoryFile>,
+        vectors: MemoryVectorIndex,
+        queryVector: FloatArray,
+    ): List<RecallCandidate> {
+        val similarities = vectors.similarities(files, queryVector)
+        if (similarities.isEmpty()) return keyword
+        val filesByPath = files.associateBy { it.path }
+        val merged = LinkedHashMap<String, RecallCandidate>()
+        for (candidate in keyword) {
+            val similarity = similarities[candidate.file.path]
+            merged[candidate.file.path] = if (similarity == null) {
+                candidate
+            } else {
+                candidate.copy(
+                    score = candidate.score + (similarity * MemoryVectorIndex.KEYWORD_VECTOR_BOOST).toInt(),
+                    reasons = candidate.reasons + MemoryVectorIndex.reasonOf(similarity),
+                )
+            }
+        }
+        for ((path, similarity) in similarities) {
+            if (merged.containsKey(path)) continue
+            val file = filesByPath[path] ?: continue
+            merged[path] = RecallCandidate(
+                file = file,
+                score = (similarity * MemoryVectorIndex.VECTOR_ONLY_SCALE).toInt(),
+                stage = MemoryVectorIndex.VECTOR_STAGE,
+                reasons = listOf(MemoryVectorIndex.reasonOf(similarity)),
+            )
+        }
+        return merged.values.toList()
     }
 
     fun score(file: MemoryFile, query: RecallQuery, weights: RecallWeights = RecallWeights.NONE): RecallCandidate? {
