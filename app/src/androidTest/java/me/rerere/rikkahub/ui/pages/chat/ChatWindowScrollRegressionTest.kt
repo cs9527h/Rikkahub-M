@@ -55,6 +55,10 @@ class ChatWindowScrollRegressionTest {
         }
         val start = window.start.coerceAtMost(nodes.size)
         val end = (start + window.pageSize).coerceAtMost(nodes.size)
+        // 与 ChatList 的跟随契约一致：跟随时数组一换就显式落回最后一行，否则视口停在新的第 0 行。
+        LaunchedEffect(historyStart, nodes.size) {
+            if (following) listState.scrollToItem((end - 1).coerceAtLeast(0))
+        }
         LazyColumn(
             state = listState,
             modifier = Modifier
