@@ -111,4 +111,42 @@ class ModelCapabilitySelectionTest {
         val untouched = draft.withEditedDraftModelId("gpt-5.6-rm024-fixture", emptySet())
         assertTrue(Modality.IMAGE in untouched.inputModalities)
     }
+
+    @Test
+    fun `listed defaults detect audio and video by id and provider`() {
+        val gemini = Model(modelId = "gemini-2.5-flash")
+            .withListedCapabilityDefaults(
+                listHasCapabilityMetadata = false,
+                providerType = ProviderSetting.Google(),
+            )
+        assertTrue(Modality.IMAGE in gemini.inputModalities)
+        assertTrue(Modality.AUDIO in gemini.inputModalities)
+        assertTrue(Modality.VIDEO in gemini.inputModalities)
+        assertTrue(ModelAbility.REASONING in gemini.abilities)
+
+        val audio = Model(modelId = "gpt-4o-audio-preview")
+            .withListedCapabilityDefaults(listHasCapabilityMetadata = false)
+        assertTrue(Modality.IMAGE in audio.inputModalities)
+        assertTrue(Modality.AUDIO in audio.inputModalities)
+    }
+
+    @Test
+    fun `unknown model id falls back to text only without abilities`() {
+        val unknown = Model(modelId = "acme-unknown-9000")
+            .withListedCapabilityDefaults(listHasCapabilityMetadata = false)
+        assertEquals(listOf(Modality.TEXT), unknown.inputModalities)
+        assertEquals(emptyList<ModelAbility>(), unknown.abilities)
+    }
+
+    @Test
+    fun `manual modalities are not replaced when the draft id changes`() {
+        val draft = Model(modelId = "original", inputModalities = listOf(Modality.TEXT), abilities = emptyList())
+        val edited = draft.withEditedDraftModelId(
+            id = "gemini-2.5-flash",
+            overrides = setOf(ModelDraftOverride.InputModalities, ModelDraftOverride.Abilities),
+            providerType = ProviderSetting.Google(),
+        )
+        assertEquals(listOf(Modality.TEXT), edited.inputModalities)
+        assertEquals(emptyList<ModelAbility>(), edited.abilities)
+    }
 }
