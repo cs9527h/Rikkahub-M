@@ -40,6 +40,9 @@ fun ChatMessageUserAvatar(
                 text = nickname.ifEmpty { stringResource(R.string.user_default_name) },
                 style = MaterialTheme.typography.labelLargeEmphasized,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                // Measure the fixed avatar before allocating the remaining width to the nickname.
+                modifier = Modifier.weight(1f, fill = false),
             )
             UIAvatar(
                 name = nickname,
