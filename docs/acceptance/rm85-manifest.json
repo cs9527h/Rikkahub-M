@@ -2,8 +2,8 @@
   "schema": 1,
   "source": "docs/OPTIMIZATION_PLAN.md",
   "total": 85,
-  "checked": 54,
-  "plan_header_count": 54,
+  "checked": 55,
+  "plan_header_count": 55,
   "items": [
     {
       "id": "RM-001",
@@ -786,12 +786,19 @@
     },
     {
       "id": "RM-057",
-      "checked": false,
-      "evidence": {},
+      "checked": true,
+      "evidence": {
+        "prs": [
+          417
+        ],
+        "commits": [
+          "128ce3af"
+        ]
+      },
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
-      "note": "**Workspace** — 文件终端权限隔离。"
+      "note": "**Workspace** — 文件终端权限隔离。 合入 `128ce3af` 补上伪文件系统边界：`/proc`、`/sys`、`/dev` 经词法归一化后一律拒绝，`WorkspacePathGuardTest` 覆盖 7 条拒绝 / 5 条放行 / 1 条归一化放行。）"
     },
     {
       "id": "RM-058",

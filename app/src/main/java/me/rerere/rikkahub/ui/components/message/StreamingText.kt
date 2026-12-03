@@ -9,6 +9,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlin.uuid.Uuid
 
 /**
  * 流式输出时把文本更新限到约 20fps，结束后立刻返回完整文本。
@@ -22,15 +23,14 @@ internal fun rememberThrottledStreamingText(
     text: String,
     streaming: Boolean,
     intervalMillis: Long = 50L,
+    messageId: Uuid? = null,
 ): String {
     if (!streaming) return text
     val latest by rememberUpdatedState(text)
-    val sampler = remember { StreamingTextSampler(text) }
-    var displayed by remember { mutableStateOf(text) }
-    LaunchedEffect(streaming) {
-        // 进入流式时先对齐当前内容，避免沿用上一条消息的旧文本
-        sampler.accept(text, streaming = true)
-        displayed = sampler.current
+    // Regeneration can change the selected message while its node stays in the same lazy row.
+    val sampler = remember(messageId) { StreamingTextSampler(text) }
+    var displayed by remember(messageId) { mutableStateOf(text) }
+    LaunchedEffect(streaming, messageId) {
         while (isActive) {
             delay(intervalMillis)
             // 定时取最新值：上游停止变化后也能把最后一小段补上，不依赖 Flow 的尾部语义

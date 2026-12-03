@@ -1,30 +1,17 @@
 name: Chat window scroll regression
 
 # 长会话窗口 / 分页 / 锚点的真实 LazyColumn 回归。
-# 只在窗口相关源码或该回归用例本身变化时启动模拟器，占用一次 KVM；
-# 不跟随无关 PR，也不把“跳过”当通过。
 #
-# 背景：2026-12-03 合入的 RM-002 P0 修复（#201）在专项证据 job 为红的情况下进入 master，
-# 因为该 job 只对固定的 fix/rm002-incomplete-anchor-bounds 分支运行，合入即失效；
-# 而日常 Instrumented job 只跑 memory / dao 两个批次，窗口用例从未进入常规门禁。
+# 设计要点（RM-002 / RM-072 / Issue #294）：
+# 1. PR 上这条检查**永远存在**：不再用 paths 让 workflow 消失，否则它无法作为必需检查，
+#    也会出现“上次是绿的、这次没跑，merge 按钮照样可点”的假绿。
+# 2. 是否真的启动模拟器由 scope job 的 diff 决定：改动与窗口无关时 regression 跳过，
+#    由 gate 明确判为“不适用”，不是“通过”。
+# 3. push 到 master 仍保留 paths 过滤（#344）：只有碰到窗口相关文件才需要补跑。
+# 4. gate job 名字固定；分支保护只勾它 + Build, test and lint，红了就不能合。
 on:
   pull_request:
     branches: [master]
-    paths:
-      - app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatList.kt
-      - app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatMessageWindow.kt
-      - app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatScrollAnchor.kt
-      - app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatPage.kt
-      - app/src/main/java/me/rerere/rikkahub/service/ConversationSession.kt
-      - app/src/main/java/me/rerere/rikkahub/service/ChatService.kt
-      - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/ChatWindowScrollRegressionTest.kt
-      - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/LongChatSendAnchorTest.kt
-      - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/LongChatSendLifecycleTest.kt
-      # 改门禁本身也要跑一次，避免“脚本改坏了却没人执行”
-      - .github/workflows/chat-window-regression.yml
-      - scripts/ci/run_chat_window_regression.sh
-  # 直接 push 到 master（含“合并后补提交”）同样要过这道门禁：
-  # 只靠 pull_request 触发时，绕过 PR 的改动不会跑模拟器，红着也能进主线（#294）。
   push:
     branches: [master]
     paths:
@@ -36,8 +23,10 @@ on:
       - app/src/main/java/me/rerere/rikkahub/service/ChatService.kt
       - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/ChatWindowScrollRegressionTest.kt
       - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/LongChatSendAnchorTest.kt
+      - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/LongChatSendLifecycleTest.kt
       - .github/workflows/chat-window-regression.yml
       - scripts/ci/run_chat_window_regression.sh
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -47,12 +36,43 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # 只用一次 diff 判断 PR 是否真的动了窗口相关代码；不装 SDK、不起模拟器。
+  scope:
+    name: Chat window scope
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      relevant: ${{ steps.diff.outputs.relevant }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - id: diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin "$BASE_SHA"
+          changed=$(git diff --name-only FETCH_HEAD HEAD)
+          if printf '%s\n' "$changed" | grep -qE \
+            '(ChatList|ChatMessageWindow|ChatScrollAnchor|ChatPage)\.kt|ConversationSession\.kt|ChatService\.kt|ChatWindowScrollRegressionTest|LongChatSendAnchorTest|LongChatSendLifecycleTest|chat-window-regression\.yml|run_chat_window_regression\.sh'; then
+            echo relevant=true >> "$GITHUB_OUTPUT"
+          else
+            echo relevant=false >> "$GITHUB_OUTPUT"
+          fi
+          printf '%s\n' "$changed" | sed 's/^/  changed: /'
+
   chat-window-regression:
     name: Chat window scroll regression (real LazyColumn)
+    needs: scope
     if: >-
+      always() &&
       github.repository == 'cs9527h/Rikkahub-M' &&
       (github.event_name == 'push' ||
-       github.event.pull_request.head.repo.full_name == github.repository)
+       (needs.scope.outputs.relevant == 'true' &&
+        github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -77,7 +97,7 @@ jobs:
         run: |
           corepack enable
           corepack prepare pnpm@10.15.0 --activate
-          pnpm --dir web-ui install --frozen-lockfile
+          bash scripts/ci/pnpm-install.sh
       - name: Install Android SDK packages
         run: bash scripts/ci/install-android-sdk.sh
       - name: Enable KVM
@@ -102,3 +122,19 @@ jobs:
             app/build/instrumented-evidence/**
           if-no-files-found: warn
           retention-days: 7
+
+  # 稳定名字的汇总检查：跑没跑、跳过、失败都给出明确结论。
+  gate:
+    name: Chat window regression gate
+    needs: [scope, chat-window-regression]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail when regression failed or was cancelled
+        if: needs.chat-window-regression.result == 'failure' || needs.chat-window-regression.result == 'cancelled'
+        run: |
+          echo "::error::Chat window regression result=${{ needs.chat-window-regression.result }}"
+          exit 1
+      - name: Pass when green or not applicable
+        run: echo "scope=${{ needs.scope.outputs.relevant }} regression=${{ needs.chat-window-regression.result }}"

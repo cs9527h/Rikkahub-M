@@ -36,9 +36,9 @@ class TranslatorViewportTest {
         compose.setContent {
             MaterialExpressiveTheme {
                 with(LocalDensity.current) {
-                    compactWidthPx = 320.dp.roundToPx()
-                    capWidthPx = 720.dp.roundToPx()
-                    wideCapHeightPx = 260.dp.roundToPx()
+                    compactWidthPx = (320 * density).roundToInt()
+                    capWidthPx = (720 * density).roundToInt()
+                    wideCapHeightPx = (260 * density).roundToInt()
                 }
                 Box(
                     Modifier.requiredSize(

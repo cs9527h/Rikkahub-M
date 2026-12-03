@@ -19,7 +19,9 @@ jobs:
       (
         (github.event.pull_request.number == 142 &&
          github.event.pull_request.head.ref == 'fix/rm013-chat-avatar-narrow-layout') ||
-        github.event.pull_request.head.ref == 'fix/rm013-chat-transcript-hierarchy'
+        github.event.pull_request.head.ref == 'fix/rm013-chat-transcript-hierarchy' ||
+        (github.repository == 'cs9527h/Rikkahub-M' &&
+         github.event.pull_request.head.ref == 'fix/rm013-chat-content-layout')
       )
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -31,6 +33,8 @@ jobs:
       CHAT_AVATAR_TEST_CASE: >-
         ${{ github.event.pull_request.head.ref == 'fix/rm013-chat-transcript-hierarchy'
             && 'narrowLargeFontHeaderEllipsizesLongAssistantNameAndKeepsAvatar'
+            || (github.event.pull_request.head.ref == 'fix/rm013-chat-content-layout'
+                && 'largeFontDocumentChipWrapsWithoutLosingTheFilenameOrClickAction')
             || 'narrowHeaderKeepsAvatarVisibleWithAnOversizedNickname' }}
     steps:
       - uses: actions/checkout@v4
@@ -51,7 +55,7 @@ jobs:
         run: |
           corepack enable
           corepack prepare pnpm@10.15.0 --activate
-          pnpm --dir web-ui install --frozen-lockfile
+          bash scripts/ci/pnpm-install.sh
       - name: Install Android SDK packages
         run: bash scripts/ci/install-android-sdk.sh
       - name: Enable KVM

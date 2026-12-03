@@ -57,7 +57,6 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.buildAnnotatedString
@@ -80,7 +79,6 @@ import me.rerere.ai.ui.UIMessageAnnotation
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.isEmptyUIMessage
 import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.File02
 import me.rerere.hugeicons.stroke.MusicNote03
 import me.rerere.hugeicons.stroke.Video01
 import me.rerere.rikkahub.R
@@ -111,6 +109,7 @@ import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.webview.WebViewContentCache
 import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.uuid.Uuid
 
 @Composable
 fun ChatMessage(
@@ -237,6 +236,7 @@ fun ChatMessage(
             LocalWorkspaceId provides assistant?.workspaceId?.toString(),
         ) {
             MessagePartsBlock(
+                messageId = message.id,
                 assistant = assistant,
                 role = message.role,
                 parts = message.parts,
@@ -372,6 +372,7 @@ private const val COLLAPSED_VISIBLE_STEPS = 2
 @OptIn(FlowPreview::class)
 @Composable
 private fun MessagePartsBlock(
+    messageId: Uuid,
     assistant: Assistant?,
     role: MessageRole,
     model: Model?,
@@ -490,7 +491,7 @@ private fun MessagePartsBlock(
                         val streamingText = loading && block.index == parts.lastIndex
                         // 每个 token 都换一个新字符串会让 Markdown 整段重解析；流式期间按 ~20fps
                         // 采样显示，停止生成时立即切回完整原文。
-                        val displayText = rememberThrottledStreamingText(part.text, streamingText)
+                        val displayText = rememberThrottledStreamingText(part.text, streamingText, messageId = messageId)
                         // 正则替换会不断产生新的 String，每次都重算会让 Markdown 重新解析；
                         // 只在文本或助手规则变化时算一次，其余重组直接复用。
                         val userVisibleText = remember(displayText, assistant) {
@@ -609,37 +610,7 @@ private fun MessagePartsBlock(
                     }
 
                     is UIMessagePart.Document -> {
-                        ChatMessageFileChip(
-                            text = part.fileName,
-                            onClick = { context.openLocalFile(part.url) },
-                            icon = {
-                                when (part.mime) {
-                                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> {
-                                        Icon(
-                                            painter = painterResource(R.drawable.docx),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-
-                                    "application/pdf" -> {
-                                        Icon(
-                                            painter = painterResource(R.drawable.pdf),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-
-                                    else -> {
-                                        Icon(
-                                            imageVector = HugeIcons.File02,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
-                            },
-                        )
+                        ChatMessageDocumentChip(part, onClick = { context.openLocalFile(part.url) })
                     }
 
                     else -> {

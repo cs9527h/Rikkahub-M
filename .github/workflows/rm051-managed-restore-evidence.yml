@@ -5,6 +5,13 @@ name: RM-051 managed asset restore evidence
 on:
   pull_request:
     branches: [master]
+    # 专项证据用例只在相关代码变动时跑；其余情况用 workflow_dispatch 按需取证，
+    # 避免每个 PR 都重复启动 12 个模拟器任务把 runner 排队拉满。
+    paths:
+      - app/src/androidTest/java/me/rerere/rikkahub/data/sync/BackupManagerTest.kt
+      - app/src/main/java/me/rerere/rikkahub/data/sync/
+      - .github/workflows/rm051-managed-restore-evidence.yml
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -67,7 +74,7 @@ jobs:
         run: |
           corepack enable
           corepack prepare pnpm@10.15.0 --activate
-          pnpm --dir web-ui install --frozen-lockfile
+          bash scripts/ci/pnpm-install.sh
       - name: Install Android SDK packages
         run: bash scripts/ci/install-android-sdk.sh
       - name: Enable KVM

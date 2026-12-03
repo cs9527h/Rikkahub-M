@@ -463,6 +463,26 @@ class SshWorkspaceBackendTest {
     }
 
     @Test
+    fun idleSweepIsOnlyScheduledWhileConnectionsExist() {
+        SshConnectionPool(idleTimeoutMillis = 500, sweepIntervalMillis = 30).use { idlePool ->
+            assertFalse(idlePool.hasScheduledIdleSweep())
+            assertFalse(idlePool.isConnected(WORKSPACE_ID))
+            val backend = backend(pool = idlePool)
+
+            assertEquals(0, backend.executeCommand("true", "", 10_000, null).exitCode)
+            assertTrue(idlePool.hasScheduledIdleSweep())
+            assertTrue(waitUntil(5_000) { !idlePool.hasScheduledIdleSweep() })
+            assertFalse(idlePool.isConnected(WORKSPACE_ID))
+
+            assertEquals(0, backend.executeCommand("true", "", 10_000, null).exitCode)
+            assertTrue(idlePool.isConnected(WORKSPACE_ID))
+            assertTrue(idlePool.hasScheduledIdleSweep())
+            idlePool.close(WORKSPACE_ID)
+            assertFalse(idlePool.hasScheduledIdleSweep())
+        }
+    }
+
+    @Test
     fun connectionInUseIsNotClosedAsIdle() {
         SshConnectionPool(idleTimeoutMillis = 100, sweepIntervalMillis = 20).use { idlePool ->
             val result = backend(pool = idlePool)
@@ -476,11 +496,12 @@ class SshWorkspaceBackendTest {
     fun closedPoolReleasesConnectionsAndSweeperThread() {
         val existingSweepers = sweeperThreads()
         val closingPool = SshConnectionPool(sweepIntervalMillis = 20)
-        // 调度器在创建连接池时就启动线程, 找出属于这个连接池的那一个
-        val sweeper = (sweeperThreads() - existingSweepers).single()
+        assertFalse(closingPool.hasScheduledIdleSweep())
         val backend = backend(pool = closingPool)
         backend.executeCommand("true", "", 10_000, null)
         assertTrue(closingPool.isConnected(WORKSPACE_ID))
+        // A sweep thread is created only after the first registered connection.
+        val sweeper = (sweeperThreads() - existingSweepers).single()
 
         closingPool.close()
 
