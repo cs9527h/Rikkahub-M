@@ -1,6 +1,7 @@
 package me.rerere.ai.util
 
 import me.rerere.ai.ui.UIMessagePart
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
@@ -8,6 +9,7 @@ import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import java.util.Base64
 import java.util.Locale
+import java.util.zip.ZipInputStream
 
 /**
  * 文档附件在发请求前的归一化结果。
@@ -49,6 +51,9 @@ internal const val MAX_DOCUMENT_TEXT_CHARS = 200_000
 
 /** 读文本文件时最多读取的字节数；超过部分截断并标记。 */
 private const val MAX_DOCUMENT_TEXT_BYTES = 8L * 1024 * 1024
+
+private const val DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+private const val DOCX_DOCUMENT_ENTRY = "word/document.xml"
 
 private val TEXTUAL_MIME_TYPES = setOf(
     "application/json",
@@ -163,6 +168,15 @@ private fun UIMessagePart.Document.decodeDataUrl(resolvedMime: String): EncodedD
         .takeIf { it.isNotEmpty() && it != "text/*" && it != "*/*" }
     val mimeType = declared ?: resolvedMime
     val isBase64 = meta.contains(";base64", ignoreCase = true)
+    if (isDocx(mimeType, fileName)) {
+        if (!isBase64) {
+            return EncodedDocument.Unsupported(fileName, mimeType, "data URL is not base64 encoded")
+        }
+        if (payload.length / 4 * 3 > MAX_DOCUMENT_BYTES) {
+            return EncodedDocument.Unsupported(fileName, mimeType, "file is larger than 20 MB")
+        }
+        return decodeDocx(fileName, mimeType, Base64.getDecoder().decode(payload))
+    }
     if (!isTextLike(mimeType)) {
         if (mimeType != "application/pdf") {
             return EncodedDocument.Unsupported(fileName, mimeType, "provider cannot read this file type")
@@ -193,6 +207,12 @@ private fun UIMessagePart.Document.decodeFile(resolvedMime: String): EncodedDocu
             return EncodedDocument.Unsupported(fileName, resolvedMime, "file is larger than 20 MB")
         }
         return EncodedDocument.Binary(fileName, resolvedMime, encodeFileToBase64(file))
+    }
+    if (isDocx(resolvedMime, fileName)) {
+        if (file.length() > MAX_DOCUMENT_BYTES) {
+            return EncodedDocument.Unsupported(fileName, resolvedMime, "file is larger than 20 MB")
+        }
+        return decodeDocx(fileName, resolvedMime, file.readBytes())
     }
     return EncodedDocument.Unsupported(fileName, resolvedMime, "provider cannot read this file type")
 }
@@ -236,4 +256,116 @@ private fun encodeFileToBase64(file: File): String {
     }
     encoder.close()
     return output.toString(StandardCharsets.UTF_8.name())
+}
+
+private fun isDocx(mimeType: String, fileName: String): Boolean =
+    mimeType == DOCX_MIME || fileName.substringAfterLast('.', "").equals("docx", ignoreCase = true)
+
+/**
+ * 把 docx 的 `word/document.xml` 抽成纯文本。
+ *
+ * Word 正文是 OOXML：`<w:p>` 是段落，`<w:br>` 换行，`<w:t>` 才是可见文本，
+ * 其余标签（样式、批注、域代码）都不该出现在给模型的上下文里。这里只保留文本节点，
+ * 因此不需要引入完整的 XML 解析器，也不会把样式表或嵌入对象当成正文。
+ */
+private fun decodeDocx(fileName: String, mimeType: String, bytes: ByteArray): EncodedDocument {
+    val text = extractDocxText(bytes)
+        ?: return EncodedDocument.Unsupported(fileName, mimeType, "docx archive is missing word/document.xml")
+    val (bounded, truncated) = truncate(text)
+    return EncodedDocument.Text(fileName, bounded, truncated)
+}
+
+private fun extractDocxText(bytes: ByteArray): String? {
+    ZipInputStream(ByteArrayInputStream(bytes), StandardCharsets.UTF_8).use { zip ->
+        while (true) {
+            val entry = zip.nextEntry ?: return null
+            if (entry.name == DOCX_DOCUMENT_ENTRY) {
+                val xml = readZipEntryLimited(zip) ?: return null
+                return docxXmlToPlainText(xml)
+            }
+            zip.closeEntry()
+        }
+    }
+}
+
+/** 单个 zip 条目最多读 8MB，避免压缩炸弹把内存吃满；截断后仍能给出部分正文。 */
+private fun readZipEntryLimited(zip: ZipInputStream): String? {
+    val output = ByteArrayOutputStream()
+    val buffer = ByteArray(8 * 1024)
+    var remaining = MAX_DOCUMENT_TEXT_BYTES
+    while (remaining > 0) {
+        val read = zip.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+        if (read <= 0) break
+        output.write(buffer, 0, read)
+        remaining -= read
+    }
+    if (output.size() == 0) return null
+    return String(output.toByteArray(), StandardCharsets.UTF_8)
+}
+
+private fun docxXmlToPlainText(xml: String): String {
+    val text = StringBuilder()
+    var index = 0
+    var insideText = false
+    while (index < xml.length) {
+        val char = xml[index]
+        if (char == '<') {
+            val tagEnd = xml.indexOf('>', index)
+            if (tagEnd < 0) break
+            val rawTag = xml.substring(index + 1, tagEnd)
+            val closing = rawTag.startsWith("/")
+            val selfClosing = rawTag.endsWith("/")
+            val name = rawTag.trimStart('/').substringBefore(' ').substringBefore('/').trim()
+            when {
+                name == "w:t" -> insideText = !closing && !selfClosing
+                name == "w:p" && closing -> appendParagraphBreak(text)
+                name == "w:br" -> appendParagraphBreak(text)
+                name == "w:tab" -> if (text.isNotEmpty() && text.last() != '\n') text.append('\t')
+            }
+            index = tagEnd + 1
+            continue
+        }
+        if (insideText) {
+            if (char == '&') {
+                index = appendXmlEntity(text, xml, index)
+                continue
+            }
+            text.append(char)
+        }
+        index++
+    }
+    return text.toString().replace(Regex("\n{3,}"), "\n\n").trim()
+}
+
+private fun appendParagraphBreak(text: StringBuilder) {
+    if (text.isNotEmpty() && text.last() != '\n') text.append('\n')
+}
+
+/** 解码 XML 实体；不是实体时原样保留 `&`，不吞字符。 */
+private fun appendXmlEntity(text: StringBuilder, xml: String, start: Int): Int {
+    val semicolon = xml.indexOf(';', start)
+    if (semicolon in (start + 1)..(start + 10)) {
+        val entity = xml.substring(start + 1, semicolon)
+        val decoded = when {
+            entity == "amp" -> "&"
+            entity == "lt" -> "<"
+            entity == "gt" -> ">"
+            entity == "quot" -> "\""
+            entity == "apos" -> "'"
+            entity.startsWith("#x") -> decodeCodePoint(entity.drop(2).toIntOrNull(16))
+            entity.startsWith("#") -> decodeCodePoint(entity.drop(1).toIntOrNull())
+            else -> null
+        }
+        if (decoded != null) {
+            text.append(decoded)
+            return semicolon + 1
+        }
+    }
+    text.append('&')
+    return start + 1
+}
+
+private fun decodeCodePoint(code: Int?): String? {
+    if (code == null || code < 0 || code > 0x10FFFF) return null
+    return Character.toChars(code).concatToString()
 }
