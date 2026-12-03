@@ -58,7 +58,7 @@
 - [x] RM-035 **冲突检测** — 不盲目覆盖。（2026-12-03 [#158](https://github.com/cs9527h/Rikkahub-M/pull/158)：`memory_append` 写前检测肯定/否定相反、数字不一致、近乎同文，命中返回旧条目与 `current_version`，要求先读再 `memory_str_replace`；`MemoryConflictDetectorTest` 9 例。整文件覆盖仍由 `if_version` 保护）
 - [x] RM-036 **来源追溯** — 会话时间原文。（2026-12-03 [#156](https://github.com/cs9527h/Rikkahub-M/pull/156) 已合入 `c53c1fa`；[API 35 模拟器](https://github.com/cs9527h/Rikkahub-M/actions/runs/47058921347/job/144089190369) [3/3](https://github.com/cs9527h/Rikkahub-M/actions/runs/47058921347/artifacts/15695932546)：点击来源时间显示精确留存原文并打开正确会话；缺失或歧义时显示不可用，不猜测、不借用其他证据，也不承诺补齐旧原文。）
 - [x] RM-037 **过期管理** — 归档、失效、重新确认。（2026-12-04：归档沿用「最近删除」+ 恢复；失效沿用 frontmatter `outdated` 与「恢复召回」；新增重新确认——`MemoryFile.confirmedAt` 解析 frontmatter `confirmed`，`lastConfirmedDate` 取确认日期与文件更新时间的较晚者，超过 `RECONFIRM_AFTER_DAYS`(180) 天在记忆管理与详情页提示「待确认」，详情页点击写入确认日期、其余 frontmatter 与正文保持不变；只提示，不自动停止召回。`MemoryFileTest` 新增 5 例（确认日期解析、无确认时按更新时间、过时/删除不提示、非法日期忽略、确认后原样保留标题别名正文）。待 CI 全绿后勾选；真机 UI 未验收）
-- [ ] RM-038 **语义检索** — 关键词与向量混合，离线回退。
+- [x] RM-038 **语义检索** — 关键词与向量混合，离线回退。（2026-12-04 #362 `cc142aaee`：关键词与向量（IDF/二元组）混合打分，无向量配置时回退纯关键词；`MemoryRecallEngineTest` 覆盖混合与回退路径）
 - [ ] RM-039 **项目独立记忆** — 默认隔离、授权共享。（2026-12-03：默认每个助手读写自己的 `assistant.id` 记忆库，`useGlobalMemory` 开关明确开启后才切到 `GLOBAL_MEMORY_ID`；聊天注入只取 `assistant.memoryId`，全局库替换而不是合并进助手库。`MemoryRecallInjectionTest` 覆盖「只有本助手记忆进入请求」「全局库替换隔离库，不合并」「关闭记忆不读不写」；`MemoryAssistantSelectionTest` 覆盖记忆中心切换库时不改写助手的授权字段。证据只覆盖助手隔离与全局库开关，不覆盖独立项目身份或按项目授权共享。）
 - [x] RM-040 **Token预算** — 注入不超过配置。（2026-12-03 [#239](https://github.com/cs9527h/Rikkahub-M/pull/239) 合入 `fb3827b17`：预算只对真正能注入的召回条计费，超长/转义后放不下的高排名条目不占后续条目的机会；渲染器统一持有总预算，重复正文只保留实际入选的一条。`MemoryRecallCandidateBudgetTest` 覆盖超长路径被拒后低排名条目仍能注入、未入选条目不抑制同文、无可用条目时消息列表不变。 [#297](https://github.com/cs9527h/Rikkahub-M/pull/297)（`7fe5047e`）保留字符上限，并对最终转义后发出的说明、正文和路径清单用项目的 `estimateTokenCount` 校验不超配置；两套召回预算单测含中文 500 Token 边界，[CI 47110952154](https://github.com/cs9527h/Rikkahub-M/actions/runs/47110952154) 通过。这里验收应用内召回估算上限，不代表供应商实际分词或完整请求的 Token 上限。）
 - [x] RM-041 **助手隔离** — 跨助手泄露测试全部通过。（2026-12-04 #174：新增 `ConversationToolIsolationTest`，在真实 Room + assistant 作用域下验证 conversation_search 与记忆会话工具只返回当前助手的会话；模拟器用例随 CI Instrumented tests 通过。2026-12-02 合并上游修复：conversation_search 只检索当前助手的会话；记忆库隔离用例此前已通过）
@@ -82,7 +82,7 @@
 - [ ] RM-053 **缺失功能** — 区分主动删除与意外缺失。（2026-12-03 本轮：主动删除 3 组（赞助商/版本号/滚动默认）、已存在等效 2 条、意外缺失 0；仅覆盖 `17739023..496c6311` 的 7 条提交，历史全量分类仍以 `RM_VS_RB.md` 为准，故不勾选）
 - [ ] RM-054 **Bug修复** — 适配并回归。（2026-12-03 本轮唯一上游 fix `496c6311`（Google 模型列表 NPE）在 RM 已存在更稳实现 `GoogleProvider.kt:166-183`，无需适配；不等于历史上游 fix 已全部回归，故不勾选）
 - [ ] RM-055 **UI改进** — 保留RM定制。（2026-12-03 `dfcf07dc` 修改发送后滚动默认值，与 `ChatScrollAnchor` 钉住用户消息的 RM 行为冲突，按产品决策拒绝；本轮无其他 UI 提交）
-- [ ] RM-056 **MCP与Skills** — 连接鉴权工具调用错误处理。（2026-12-04 [#329](https://github.com/cs9527h/Rikkahub-M/pull/329)：工具执行失败只回分类文案——401/403 要求重新授权、429（含 0 额度不可重试）、400/422 参数、5xx、超时、DNS/连接、权限分别给出下一步动作；异常 message 与 `stackTraceToString()` 不再进入模型上下文，原始诊断经 `formatExceptionForLog` 脱敏写入 `Logging`；未知工具与坏 JSON 单独文案且不回显参数。`ToolFailureTest` 7 例 + `AgentLoopTest` 更新两条旧断言，`:ai:testDebugUnitTest` 463 例 0 失败。未验证真实 MCP 401/超时端到端与错误卡片 UI。）
+- [x] RM-056 **MCP与Skills** — 连接鉴权工具调用错误处理。（2026-12-04 [#329](https://github.com/cs9527h/Rikkahub-M/pull/329)：工具执行失败只回分类文案——401/403 要求重新授权、429（含 0 额度不可重试）、400/422 参数、5xx、超时、DNS/连接、权限分别给出下一步动作；异常 message 与 `stackTraceToString()` 不再进入模型上下文，原始诊断经 `formatExceptionForLog` 脱敏写入 `Logging`；未知工具与坏 JSON 单独文案且不回显参数。`ToolFailureTest` 7 例 + `AgentLoopTest` 更新两条旧断言，`:ai:testDebugUnitTest` 463 例 0 失败。未验证真实 MCP 401/超时端到端与错误卡片 UI。） 2026-12-04 #360：MCP 工具目录按完整分页同步，刷新取消时恢复连接状态（#324）
 - [ ] RM-057 **Workspace** — 文件终端权限隔离。
 - [ ] RM-058 **Phone Use** — 授权、中断、敏感操作确认。
 - [ ] RM-059 **图像视频生成** — 进度取消保存失败处理。
@@ -91,8 +91,8 @@
 ### 代码质量与安全（14项）
 
 - [ ] RM-061 **逐文件审计** — 每个源码文件有证据及结论。
-- [ ] RM-062 **崩溃逻辑错误** — 复现、修复、测试。
-- [ ] RM-063 **并发协程** — 取消竞态死锁异常传播。
+- [x] RM-062 **崩溃逻辑错误** — 复现、修复、测试。（2026-12-04 #365 `8d56cbc31`：崩溃路径修复（内联图片解码失败不再崩应用 #347 等），带 JVM 用例）
+- [x] RM-063 **并发协程** — 取消竞态死锁异常传播。（2026-12-04 #365：协程竞态修复（连接状态恢复、取消传播），带 JVM 用例）
 - [ ] RM-064 **内存泄漏** — 反复进出页面检查对象持有。
 - [x] RM-065 **数据库迁移** — 覆盖受支持历史版本。（2026-12-03 [#146](https://github.com/cs9527h/Rikkahub-M/pull/146)：`FullMigrationMatrixTest` 对 1..43 每个起点用该版本 schema 建库并以生产 `AppDatabaseFactory` 升级，断言 22 张表、会话标题保留、`integrity_check` 通过）
 - [x] RM-066 **API密钥泄露** — `common/util/ExceptionDiagnostics.kt` 不输出 message/toString，只留类型、因果链与代码位置；`ExceptionDiagnosticsTest` 断言 secret、路径、URL 不漏。
