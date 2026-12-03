@@ -13,6 +13,9 @@ on:
     branches: [master]
   pull_request:
     branches: [master]
+    # 草稿转正式不会触发 opened/synchronize，缺了 ready_for_review 就会出现
+    # “PR 已 ready 但主门禁从没跑过、也永远等不到结果”的空档。
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 # 同一分支上来了新提交就取消旧运行：等待中的 job 不必再占 runner 和缓存写权限。
