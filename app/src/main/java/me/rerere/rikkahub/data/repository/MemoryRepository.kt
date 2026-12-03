@@ -14,6 +14,7 @@ import me.rerere.rikkahub.data.ai.memory.RecallDecision
 import me.rerere.rikkahub.data.ai.memory.RecallOutcome
 import me.rerere.rikkahub.data.ai.memory.RecallWeights
 import me.rerere.rikkahub.data.ai.memory.RecallResult
+import me.rerere.rikkahub.data.ai.memory.containsRecallLexeme
 import me.rerere.rikkahub.data.ai.memory.filteringReason
 import me.rerere.rikkahub.data.ai.memory.headingText
 import me.rerere.rikkahub.data.ai.memory.recallTerms
@@ -145,7 +146,7 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
                 }
                 val text = file.headingText + " " + file.recallBody.lowercase(Locale.ROOT)
                 for (term in recallQuery.allTerms) {
-                    if (term in text) documentFrequency[term] = (documentFrequency[term] ?: 0) + 1
+                    if (text.containsRecallLexeme(term)) documentFrequency[term] = (documentFrequency[term] ?: 0) + 1
                 }
                 if (file.importance >= 2) offerBounded(fallback, file, FALLBACK_LIMIT) { a, b -> compareFallback(a, b) < 0 }
             }
