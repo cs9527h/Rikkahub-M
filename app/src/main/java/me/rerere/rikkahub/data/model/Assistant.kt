@@ -88,6 +88,7 @@ data class AssistantRegex(
 // 否则长回复期间会重复编译上万次；编译失败也缓存，避免反复构造异常
 private val regexCache = SimpleCache.builder<String, Result<Regex>>()
     .expireAfterWrite(10, TimeUnit.MINUTES)
+    .maximumSize(128)
     .build()
 
 private fun compileRegexCached(pattern: String): Regex? {
