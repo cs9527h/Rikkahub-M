@@ -43,6 +43,8 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -288,12 +290,10 @@ fun SettingWebPage() {
                                     PasswordVisualTransformation()
                                 },
                                 trailingIcon = {
-                                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                                        Icon(
-                                            imageVector = if (passwordVisible) HugeIcons.ViewOff else HugeIcons.View,
-                                            contentDescription = null
-                                        )
-                                    }
+                                    WebPasswordVisibilityButton(
+                                        visible = passwordVisible,
+                                        onClick = { passwordVisible = !passwordVisible },
+                                    )
                                 },
                                 singleLine = true,
                                 isError = settings.webServerJwtEnabled && accessPasswordText.isBlank(),
@@ -370,5 +370,23 @@ fun SettingWebPage() {
                 }
             }
         }
+    }
+}
+
+
+@Composable
+internal fun WebPasswordVisibilityButton(visible: Boolean, onClick: () -> Unit) {
+    val actionLabel = stringResource(
+        if (visible) R.string.setting_provider_page_hide_credential else R.string.setting_provider_page_show_credential,
+        stringResource(R.string.setting_page_web_server_password),
+    )
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.semantics { contentDescription = actionLabel },
+    ) {
+        Icon(
+            imageVector = if (visible) HugeIcons.ViewOff else HugeIcons.View,
+            contentDescription = null,
+        )
     }
 }
