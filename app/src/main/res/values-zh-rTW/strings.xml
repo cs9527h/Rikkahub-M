@@ -47,6 +47,9 @@
   <string name="assistant_page_chat_background_desc">設定助手聊天頁面的背景圖片</string>
   <string name="assistant_page_chat_model">聊天模型</string>
   <string name="assistant_page_chat_model_desc">設定助手的預設聊天模型，如果不設定，則使用全域預設聊天模型</string>
+  <string name="assistant_page_fallback_model">備用模型</string>
+  <string name="assistant_page_fallback_model_desc">主模型遇到網路、限流或伺服器錯誤時，本輪自動切換一次；驗證失敗或請求本身有誤時不切換。</string>
+  <string name="assistant_page_fallback_model_none">未設定（關閉）</string>
   <string name="assistant_page_clone">複製</string>
   <string name="assistant_page_confirm">確定</string>
   <string name="assistant_page_current_assistant">當前助手</string>
@@ -1170,6 +1173,7 @@
   <string name="workspace_terminal_close_confirm_message">關閉此分頁將終止仍在其中執行的任何程序。</string>
   <string name="workspace_terminal_close">關閉</string>
   <string name="chat_generation_network_retrying">%1$s，正在重試（%2$d/%3$d）…</string>
+  <string name="chat_generation_failover_status">已切換到備用模型：%1$s</string>
   <string name="chat_generation_network_unknown_host">無法解析伺服器位址</string>
   <string name="chat_generation_network_timeout">連線逾時</string>
   <string name="chat_generation_network_unreachable">無法連線到伺服器</string>

@@ -90,6 +90,7 @@ import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.data.datastore.findProvider
+import me.rerere.rikkahub.ui.a11y.minimumTouchTarget
 import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
 import me.rerere.rikkahub.ui.components.ui.Tag
 import me.rerere.rikkahub.ui.components.ui.TagType
@@ -258,7 +259,11 @@ internal fun ModelSelectorButton(
             onClick = {
                 state.open()
             },
-            modifier = modifier.semantics { contentDescription = selectorLabel },
+            // 只有图标时按钮里没有文字，M3 IconButton 默认 40dp 命中区域低于无障碍下限，
+            // 这里按 AccessibilityPolicy 补到 48dp；图标本身仍是 36dp，排版不变。
+            modifier = modifier
+                .minimumTouchTarget()
+                .semantics { contentDescription = selectorLabel },
         ) {
             if (model != null) {
                 AutoAIIcon(

@@ -29,12 +29,14 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
@@ -49,6 +51,7 @@ import me.rerere.rikkahub.data.chat.ChatDraftSession
 import me.rerere.rikkahub.data.chat.SharedPreferencesChatDraftStore
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.getCurrentAssistant
+import me.rerere.rikkahub.ui.a11y.AccessibilityPolicy
 import me.rerere.rikkahub.ui.components.ai.ChatInput
 import me.rerere.rikkahub.ui.context.LocalASRState
 import me.rerere.rikkahub.ui.context.LocalSettings
@@ -169,6 +172,10 @@ class ChatDraftSwitchWhileGeneratingTest {
 
             assertTrue(generation.isActive)
             assertComposerAction(R.string.stop).assertIsEnabled()
+            // Fixing Stop must not make the neighboring compact More action disappear.
+            compose.onNodeWithContentDescription(context.getString(R.string.more_options))
+                .assertIsDisplayed()
+                .assertIsEnabled()
             compose.onNodeWithTag("chat_input").performTextReplacement(nextForA)
             assertInput(nextForA)
             assertComposerAction(R.string.send).assertIsEnabled()
@@ -225,7 +232,15 @@ class ChatDraftSwitchWhileGeneratingTest {
             .assertExists()
             .assert(hasContentDescription(context.getString(label)))
         try {
-            return action.assertIsDisplayed()
+            action.assertIsDisplayed()
+            val bounds = action.getUnclippedBoundsInRoot()
+            // Allow one dp for converting from device pixels back to dp.
+            assertTrue(
+                "Composer action target is too small: $bounds",
+                bounds.right - bounds.left >= (AccessibilityPolicy.MIN_TOUCH_TARGET_DP - 1f).dp &&
+                    bounds.bottom - bounds.top >= (AccessibilityPolicy.MIN_TOUCH_TARGET_DP - 1f).dp,
+            )
+            return action
         } catch (failure: AssertionError) {
             var viewport = "unavailable"
             compose.activityRule.scenario.onActivity { activity ->

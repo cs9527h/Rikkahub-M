@@ -480,7 +480,9 @@ private fun ActionIconButton(
 ) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.minimumTouchTarget(),
+        // The centered child fills this surface. A minimum-only size lets it consume the row
+        // before the neighboring Send/Stop action is measured.
+        modifier = Modifier.size(AccessibilityPolicy.MIN_TOUCH_TARGET_DP.dp),
         shape = CircleShape,
         tonalElevation = 0.dp,
         color = Color.Transparent,

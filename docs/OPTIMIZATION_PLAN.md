@@ -2,7 +2,7 @@
 
 用户确认范围：85 项，8 个领域。基线 v1.1.8（versionCode 65，`d26009f9`）。所有任务初始为待源码核对，未声称已实现或已验收。逐项真实状态见 [2026-11-29 状态矩阵](audit/2026-11-29-rm85-status-matrix.md)。
 
-当前进度：正式勾选 **33 / 85（38.8%）**，最后更新 2026-12-03 第十轮收尾；Lint 0 error / 68 warning / 3 hint，单测 1634 例 0 失败。
+当前进度：正式勾选 **42 / 85（49.4%）**，2026-12-03 按清单逐项复核。第十轮收尾记录：Lint 0 error / 68 warning / 3 hint，单测 1634 例 0 失败（历史快照）。
 
 ## 永久原则
 
@@ -33,16 +33,16 @@
 - [x] RM-016 **段落引用回复** — 准确引用选中文本。（2026-12-02 #95 整段/整条引用；2026-12-03 [#152](https://github.com/cs9527h/Rikkahub-M/pull/152)：消息内任意选区引用，新增 `SelectedMessageQuoteTest` 与 `ChatMessageSelectionQuoteTest`，含跨段落选择）
 - [x] RM-017 **失败消息局部重试** — 不重复成功工具操作。（2026-12-03 #103：生成失败时给助手消息打 `interrupted` 并落库；`planFailedStepResume` 截到最后一个已执行工具，存在未执行工具时拒绝局部重试；`AgentLoop` 依 `isExecuted` 跳过重放，只把结果交给模型；`FailedStepResumeTest` 7 例；真机断网复测待做）
 - [ ] RM-018 **生成期间草稿** — 可编辑且切换会话不丢失。（2026-12-02 输入框草稿按会话持久化，切换会话与进程被杀后可恢复；编辑已发消息时不覆盖；真机未验收）
-- [x] RM-019 **深色模式** — 全页面对比度及高亮检查。（2026-12-03 [#230](https://github.com/cs9527h/Rikkahub-M/pull/230) 合入 `bfbaf6580`：新增 `Contrast` 纯 Kotlin WCAG 2.2 计算（相对亮度、比值、半透明合成）；`DarkContrastTest` 对 7 套预设深色方案逐对断言正文 ≥4.5:1、图标/边框/选中态 ≥3:1；修正选中态 primary 40%→60%（2.19→3.28 起）、Atom One Dark 注释与 property 色、Claude/Minimal outline、引用块标记 outlineVariant→onSurfaceVariant。检查范围为配色 token 与代码块/引用/选中态，未逐页截图。）
+- [ ] RM-019 **深色模式** — 全页面对比度及高亮检查。（2026-12-03 [#230](https://github.com/cs9527h/Rikkahub-M/pull/230) 合入 `bfbaf6580`：新增 `Contrast` 纯 Kotlin WCAG 2.2 计算（相对亮度、比值、半透明合成）；`DarkContrastTest` 对 7 套预设深色方案逐对断言正文 ≥4.5:1、图标/边框/选中态 ≥3:1；修正选中态 primary 40%→60%（2.19→3.28 起）、Atom One Dark 注释与 property 色、Claude/Minimal outline、引用块标记 outlineVariant→onSurfaceVariant。检查范围为配色 token 与代码块/引用/选中态，尚未覆盖所有页面及状态的深色对比度，不勾选全页面验收。）
 - [ ] RM-020 **平板折叠屏横屏** — 布局连续、状态保留。
-- [x] RM-021 **大字号与无障碍** — TalkBack、200%字号、触控区域。（2026-12-03 [#219](https://github.com/cs9527h/Rikkahub-M/pull/219) 合入 `82a6111f4`：`AccessibilityPolicy` 统一 48dp 命中区域、留白与选项组换行；聊天发送/操作按钮视觉 30dp、命中 48dp，模型选择补「选择模型，当前 X」语义；主题页标题与按钮改 FlowRow，200% 字号不截断；`ConnectedChoiceButtons` 在 fontScale ≥1.5 或选项 >4 时竖排且不缩小字号；关于页 Logo 补 Button 角色。`AccessibilityPolicyTest` + Compose androidTest（fontScale 2.0）+ `rm021-accessibility` API 35 工作流。）
+- [ ] RM-021 **大字号与无障碍** — TalkBack、200%字号、触控区域。（2026-12-03 [#219](https://github.com/cs9527h/Rikkahub-M/pull/219) 合入 `82a6111f4`：`AccessibilityPolicy` 统一 48dp 命中区域、留白与选项组换行；聊天发送/操作按钮视觉 30dp、命中 48dp，模型选择补「选择模型，当前 X」语义；主题页标题与按钮改 FlowRow，200% 字号不截断；`ConnectedChoiceButtons` 在 fontScale ≥1.5 或选项 >4 时竖排且不缩小字号；关于页 Logo 补 Button 角色。`AccessibilityPolicyTest` + Compose androidTest（fontScale 2.0）+ `rm021-accessibility` API 35 工作流；自动化语义和字号测试不等同于直接使用 TalkBack 的验收，仍待补测。）
 
 ### 模型与 API（10项）
 
 - [x] RM-022 **连通性测试** — 区分网络、鉴权、模型及协议错误。（2026-12-03，[#120](https://github.com/cs9527h/Rikkahub-M/pull/120) 与 [#192](https://github.com/cs9527h/Rikkahub-M/pull/192) 已合入；[JVM 验证](https://github.com/cs9527h/Rikkahub-M/actions/runs/47069062683/job/144123495499) `ProviderConnectionProbeTest` 3/3：生产非流式 OpenAI 兼容探测区分离线/HTTP 408、HTTP 401 鉴权、模型不存在、错误端点及畸形响应；请求由合成拦截器拦截，未验证真实供应商或流式、工具探测。）
-- [x] RM-023 **批量导入** — 预览、去重、选择导入。（2026-12-03 [#242](https://github.com/cs9527h/Rikkahub-M/pull/242) 合入 `864321a0f`：导入前只读预览会话/供应商/图片数量，标记已存在会话与供应商为重复，按选择逐条导入；预览不写数据库、不落文件。`ChatboxImportPreviewTest` 覆盖预览计数、重复标记、选择过滤与导入后 ID 稳定。）
+- [x] RM-023 **批量导入** — 预览、去重、选择导入。（2026-12-03 [#242](https://github.com/cs9527h/Rikkahub-M/pull/242) 合入 `864321a0f`：导入前只读预览会话/供应商/图片数量，标记已存在会话与供应商为重复，按选择逐条导入；预览不写数据库、不落文件。`ChatboxImportPreviewTest` 覆盖预览计数、重复标记、选择过滤与导入后 ID 稳定。供应商模型目录是独立入口，由 [#186](https://github.com/cs9527h/Rikkahub-M/pull/186)（`b5fe7a02e`）覆盖按模型 ID 去重、选择导入、保留已有配置，以及保存前核对账号与端点；不把 Chatbox 预览证据归到模型目录。）
 - [x] RM-024 **模型能力识别** — 元数据探测及手动覆盖。（`ModelRegistry` 探测模态/工具/推理能力，编辑页可手动改；2026-12-03 [#129](https://github.com/cs9527h/Rikkahub-M/pull/129) 保留账号元数据与手动选择）
-- [x] RM-025 **Token 统计** — 真实 usage 与估算区分。（2026-12-03 [#198](https://github.com/cs9527h/Rikkahub-M/pull/198) 合入 `571d5c0e7`：Provider 未回报 usage 时给出本地估算，并在行内用 `≈` 与「估算」标注；真实 usage 路径与既有断言不变；`UsageEstimationTest` 覆盖真实/估算/不可用三态及缺失字段不补 0。）
+- [x] RM-025 **Token 统计** — 真实 usage 与估算区分。（2026-12-03 [#198](https://github.com/cs9527h/Rikkahub-M/pull/198) 合入 `571d5c0e7`：Provider 未回报 usage 时给出本地估算，并在行内用 `≈` 与「估算」标注；真实 usage 路径与既有断言不变；`UsageEstimationTest` 覆盖真实/估算/不可用三态及缺失字段不补 0。[#279](https://github.com/cs9527h/Rikkahub-M/pull/279)（`c90b0550f`）的 [API 35 合成用例 1/1](https://github.com/cs9527h/Rikkahub-M/actions/runs/47105638965/artifacts/15721101253) 走实际用量组件，覆盖生成中不显示估算、完成后估算、实报 0 优先、纯媒体未报告；不等同于真实 API 账单验证。）
 - [x] RM-026 **费用统计** — 自定义价格币种、缓存及推理 Token。（2026-12-03 #102：`ModelPricing.reasoningPerMillion`；推理 Token 固定为 completion 子集，计费时拆分、缺省回退输出价；OpenAI/Responses/Gemini 解析，Claude 无独立字段记 0；DB 42→43 与迁移用例；`UsageCostTest` 8 例。真实账单仍需 API Key 核对）
 - [x] RM-027 **限流及错误** — Retry-After、有限退避、取消。（2026-11-29 完成：`RetryAfter` 解析、抖动退避、408/429/5xx 分类重试、4xx 与额度 0/0 不重试）
 - [ ] RM-028 **故障切换** — 授权备用模型，避免重复扣费及工具执行。
@@ -59,8 +59,8 @@
 - [x] RM-036 **来源追溯** — 会话时间原文。（2026-12-03 [#156](https://github.com/cs9527h/Rikkahub-M/pull/156) 已合入 `c53c1fa`；[API 35 模拟器](https://github.com/cs9527h/Rikkahub-M/actions/runs/47058921347/job/144089190369) [3/3](https://github.com/cs9527h/Rikkahub-M/actions/runs/47058921347/artifacts/15695932546)：点击来源时间显示精确留存原文并打开正确会话；缺失或歧义时显示不可用，不猜测、不借用其他证据，也不承诺补齐旧原文。）
 - [x] RM-037 **过期管理** — 归档、失效、重新确认。（2026-12-04：归档沿用「最近删除」+ 恢复；失效沿用 frontmatter `outdated` 与「恢复召回」；新增重新确认——`MemoryFile.confirmedAt` 解析 frontmatter `confirmed`，`lastConfirmedDate` 取确认日期与文件更新时间的较晚者，超过 `RECONFIRM_AFTER_DAYS`(180) 天在记忆管理与详情页提示「待确认」，详情页点击写入确认日期、其余 frontmatter 与正文保持不变；只提示，不自动停止召回。`MemoryFileTest` 新增 5 例（确认日期解析、无确认时按更新时间、过时/删除不提示、非法日期忽略、确认后原样保留标题别名正文）。待 CI 全绿后勾选；真机 UI 未验收）
 - [ ] RM-038 **语义检索** — 关键词与向量混合，离线回退。
-- [x] RM-039 **项目独立记忆** — 默认隔离、授权共享。（2026-12-03：默认每个助手读写自己的 `assistant.id` 记忆库，`useGlobalMemory` 是显式授权后才切到 `GLOBAL_MEMORY_ID`；聊天注入只取 `assistant.memoryId`，全局库替换而不是合并进助手库。`MemoryRecallInjectionTest` 覆盖「只有本助手记忆进入请求」「全局库替换隔离库，不合并」「关闭记忆不读不写」；`MemoryAssistantSelectionTest` 覆盖记忆中心切换库时不改写助手的授权字段。）
-- [x] RM-040 **Token预算** — 注入不超过配置。（2026-12-03 [#239](https://github.com/cs9527h/Rikkahub-M/pull/239) 合入 `fb3827b17`：预算只对真正能注入的召回条计费，超长/转义后放不下的高排名条目不占后续条目的机会；渲染器统一持有总预算，重复正文只保留实际入选的一条。`MemoryRecallCandidateBudgetTest` 覆盖超长路径被拒后低排名条目仍能注入、未入选条目不抑制同文、无可用条目时消息列表不变。）
+- [ ] RM-039 **项目独立记忆** — 默认隔离、授权共享。（2026-12-03：默认每个助手读写自己的 `assistant.id` 记忆库，`useGlobalMemory` 开关明确开启后才切到 `GLOBAL_MEMORY_ID`；聊天注入只取 `assistant.memoryId`，全局库替换而不是合并进助手库。`MemoryRecallInjectionTest` 覆盖「只有本助手记忆进入请求」「全局库替换隔离库，不合并」「关闭记忆不读不写」；`MemoryAssistantSelectionTest` 覆盖记忆中心切换库时不改写助手的授权字段。证据只覆盖助手隔离与全局库开关，不覆盖独立项目身份或按项目授权共享。）
+- [x] RM-040 **Token预算** — 注入不超过配置。（2026-12-03 [#239](https://github.com/cs9527h/Rikkahub-M/pull/239) 合入 `fb3827b17`：预算只对真正能注入的召回条计费，超长/转义后放不下的高排名条目不占后续条目的机会；渲染器统一持有总预算，重复正文只保留实际入选的一条。`MemoryRecallCandidateBudgetTest` 覆盖超长路径被拒后低排名条目仍能注入、未入选条目不抑制同文、无可用条目时消息列表不变。 [#297](https://github.com/cs9527h/Rikkahub-M/pull/297)（`7fe5047e`）保留字符上限，并对最终转义后发出的说明、正文和路径清单用项目的 `estimateTokenCount` 校验不超配置；两套召回预算单测含中文 500 Token 边界，[CI 47110952154](https://github.com/cs9527h/Rikkahub-M/actions/runs/47110952154) 通过。这里验收应用内召回估算上限，不代表供应商实际分词或完整请求的 Token 上限。）
 - [x] RM-041 **助手隔离** — 跨助手泄露测试全部通过。（2026-12-04 #174：新增 `ConversationToolIsolationTest`，在真实 Room + assistant 作用域下验证 conversation_search 与记忆会话工具只返回当前助手的会话；模拟器用例随 CI Instrumented tests 通过。2026-12-02 合并上游修复：conversation_search 只检索当前助手的会话；记忆库隔离用例此前已通过）
 
 ### 备份与文件管理（10项）
@@ -100,10 +100,10 @@
 - [x] RM-068 **Crashlytics** — 已移除 Firebase/Crashlytics 插件与依赖；仓库从未提交 `google-services.json`，CI 用无效占位项目，生产 APK 无法上报。并移除 `di/AppModule.kt` 中无消费方的 `Firebase.crashlytics` 绑定；`scripts/test_no_firebase.py` 增加源码层校验防回退。CI run 46230631604：编译、单测（1355 PASSED / 0 FAILED）、Lint、模拟器迁移全部 success。
 - [ ] RM-069 **废弃代码资源** — 确认无引用及动态加载后清理。
 - [x] RM-070 **Lint警告** — 重新统计并分类处理，不关闭规则。（2026-12-03：实测 284（W281/H3/E0）→ 修排印后约 120 → #106 删 12 个零引用资源与拼写后 **102（W99/H3/E0）**；剩余按中文排版误报、复数规则、品牌图标、推荐性改写、需运行期证据分类记录，未改文案、未 suppress。见 `docs/audit/2026-12-03-round10-evidence.md`）
-- [x] RM-071 **依赖漏洞** — 依赖清单及高危漏洞处置。（2026-12-03 [#147](https://github.com/cs9527h/Rikkahub-M/pull/147) 合入 `c5405c70e`：#147 起按 `githubReleaseRuntimeClasspath` 的实际解析树扫描（传递依赖 + 版本仲裁），同时扫 GitHub Actions 引用并产出 CycloneDX 1.5 SBOM；网络不可达的包单列「未检查」，不折算为 0。CI [47107494429](https://github.com/cs9527h/Rikkahub-M/actions/runs/47107494429)：451 个坐标（声明 105）、0 条漏洞、10 个 Actions 引用 0 命中，SBOM 451 组件。基线无高危，故无升级处置。）
+- [x] RM-071 **依赖漏洞** — 依赖清单及高危漏洞处置。（2026-12-03 [#147](https://github.com/cs9527h/Rikkahub-M/pull/147) 合入 `c5405c70e`：#147 起按 `githubReleaseRuntimeClasspath` 的实际解析树扫描（传递依赖 + 版本仲裁），同时扫 GitHub Actions 引用并产出 CycloneDX 1.5 SBOM；网络不可达的包单列「未检查」，不折算为 0。CI [47107494429](https://github.com/cs9527h/Rikkahub-M/actions/runs/47107494429)：451 个坐标（声明 105）、0 条漏洞、10 个 Actions 引用 0 命中，SBOM 451 组件。该次扫描范围内未报告高危，不推断未检查包、其他构建变体或全仓绝对无漏洞。）
 - [ ] RM-072 **自动化回归** — 新增修复均有测试。
 - [ ] RM-073 **APK瘦身** — 保留功能语言及ABI，按实测决定目标。（2026-12-03：githubDebug APK 63,002,286 字节，dex 77.7%（39 个）、so 9.6%、res 8.3%、assets 2.7%；仅建基线未瘦身）
-- [x] RM-074 **CI/CD** — 测试构建签名发布权限隔离。（2026-12-03 [#260](https://github.com/cs9527h/Rikkahub-M/pull/260) 合入 `9f1d662b5`：全部 workflow 顶层权限收到 `contents: read` 或 `{}`，写权限只留在 job 级并登记理由；`scripts/ci/check_workflow_permissions.py` 断言最小权限、危险触发器、发布三重门禁、PR 不引用签名 secrets、action 固定 SHA，并对新增 workflow 做清单比对；18 条单测通过；脚本接入 `daily-build.yml` 常规门禁。）
+- [x] RM-074 **CI/CD** — 测试构建签名发布权限隔离。（2026-12-03 [#260](https://github.com/cs9527h/Rikkahub-M/pull/260) 合入 `9f1d662b5`：全部 workflow 顶层权限收到 `contents: read` 或 `{}`，写权限只留在 job 级并登记理由；`scripts/ci/check_workflow_permissions.py` 断言最小权限、危险触发器、发布三重门禁、PR 不引用签名 secrets、外部触发且具有写权限的 job 须固定 action SHA，并对新增 workflow 做清单比对；18 条单测通过；脚本接入 `daily-build.yml` 常规门禁。）
 
 ### GitHub与开源建设（11项）
 

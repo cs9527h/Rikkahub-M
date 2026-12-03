@@ -48,6 +48,8 @@ import me.rerere.ai.ui.toMetadata
 import me.rerere.ai.util.configureReferHeaders
 import me.rerere.ai.util.configureSessionHeaders
 import me.rerere.ai.util.encodeBase64
+import me.rerere.ai.util.encodeDocument
+import me.rerere.ai.util.asTextOrNotice
 import me.rerere.ai.util.json
 import me.rerere.ai.util.logRequestBody
 import me.rerere.ai.util.mergeCustomBody
@@ -422,6 +424,17 @@ internal class InteractionsAPI(
                 put("mime_type", "audio/mp3")
                 put("data", base64Data)
             }
+        }
+
+        // Interactions 没有稳定的文档内容块：文本类内联正文，其余留明确说明，避免附件整条消失。
+        is UIMessagePart.Document -> encodeDocument().getOrNull()?.let { document ->
+            buildJsonObject {
+                put("type", "text")
+                put("text", document.asTextOrNotice())
+            }
+        } ?: buildJsonObject {
+            put("type", "text")
+            put("text", "[Document omitted: $fileName ($mime): could not be read]")
         }
 
         else -> null
