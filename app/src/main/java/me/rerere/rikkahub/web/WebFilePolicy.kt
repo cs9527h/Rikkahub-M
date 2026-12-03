@@ -77,8 +77,11 @@ internal fun webContentTypeFor(fileName: String, managedMime: String?): String {
         "yml", "yaml" -> ContentType("text", "yaml").toString()
         "ini", "toml", "env" -> ContentType.Text.Plain.toString()
         "go", "py", "rs", "java", "kt", "c", "cpp", "h", "cs", "rb", "php",
-        "swift", "dart", "scala", "sh", "bash", "zsh", "js", "ts", "tsx",
+        "swift", "dart", "scala", "sh", "bash", "zsh", "ts", "tsx",
         "jsx", "vue", "scss", "less", "sql", "graphql", "proto" -> ContentType.Text.Plain.toString()
+        // 脚本类型显式声明成可执行类型，交给 userFileResponse 统一降级成下载；
+        // 若在这里当 text/plain 内联返回，浏览器虽多不执行，但策略与 RM-067 的清单不一致。
+        "js", "mjs", "cjs" -> ContentType.Text.JavaScript.toString()
         "mp4" -> ContentType("video", "mp4").toString()
         "webm" -> ContentType("video", "webm").toString()
         "mp3" -> ContentType.Audio.MPEG.toString()
