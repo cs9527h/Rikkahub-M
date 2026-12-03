@@ -1427,6 +1427,11 @@
   <string name="memory_file_page_path_conflict">이 경로에 이미 기억이 존재합니다</string>
   <string name="memory_file_page_new">새 기억</string>
   <string name="memory_file_page_missing">이 기억은 더 이상 존재하지 않습니다</string>
+  <string name="memory_source_title">대화 기록 출처</string>
+  <string name="memory_source_view_excerpt">원문 발췌 보기</string>
+  <string name="memory_source_loading">원문 발췌를 불러오는 중…</string>
+  <string name="memory_source_unavailable">확인된 발췌문이 없습니다. 출처 대화를 열어 확인할 수 있습니다.</string>
+  <string name="memory_source_open_chat">출처 대화 열기</string>
   <string name="memory_file_page_last_updated">마지막 업데이트</string>
   <string name="memory_file_page_summary">요약</string>
   <string name="memory_dream_title">꿈꾸기</string>

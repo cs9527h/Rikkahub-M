@@ -1443,6 +1443,11 @@
   <string name="memory_file_page_path_conflict">A memory already exists at this path</string>
   <string name="memory_file_page_new">New memory</string>
   <string name="memory_file_page_missing">This memory no longer exists</string>
+  <string name="memory_source_title">History source</string>
+  <string name="memory_source_view_excerpt">View original excerpt</string>
+  <string name="memory_source_loading">Loading original excerpt…</string>
+  <string name="memory_source_unavailable">No confirmed excerpt is available. You can try opening the source chat.</string>
+  <string name="memory_source_open_chat">Open source chat</string>
   <string name="memory_file_page_last_updated">Last updated</string>
   <string name="memory_file_page_summary">Summary</string>
   <string name="memory_file_page_aliases">Also known as</string>

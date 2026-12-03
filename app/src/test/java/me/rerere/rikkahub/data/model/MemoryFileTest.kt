@@ -15,6 +15,22 @@ class MemoryFileTest {
     ) = file(contentWith(title, description, aliases, body), path)
 
     @Test
+    fun `merged memory keeps ordered unique origins and recall omits provenance`() {
+        val first = "<!-- history-source 00000000-0000-0000-0000-0000000000a1 " +
+            "00000000-0000-0000-0000-0000000000b1 2026-01-01T00:00:00Z -->"
+        val last = "<!-- history-source 00000000-0000-0000-0000-0000000000a2 " +
+            "00000000-0000-0000-0000-0000000000b2 2026-02-01T00:00:00Z job-2 -->"
+        val original = file("- [stated] Original fact\n\n$first")
+        val merged = file(original.appendedHistoryFact("Other fact", last) + "$last\n<!-- history-source bad -->")
+
+        assertEquals(listOf("2026-02-01T00:00:00Z", "2026-01-01T00:00:00Z"), merged.historySources.map { it.time })
+        assertEquals(listOf("job-2", null), merged.historySources.map { it.jobId })
+        assertEquals(listOf("00000000-0000-0000-0000-0000000000b2", "00000000-0000-0000-0000-0000000000b1"),
+            merged.historySources.map { it.messageId.toString() })
+        assertEquals("- [stated] Original fact\n\n- [stated] Other fact", merged.recallBody)
+    }
+
+    @Test
     fun `composed content uses the layout the memory format describes`() {
         val content = file("").contentWith(
             title = "饮食",

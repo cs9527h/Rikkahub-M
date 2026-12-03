@@ -73,6 +73,27 @@ class HistoryMemoryCandidateScopeTest {
             assertEquals(1, saved.saved)
             assertEquals(1, memory.getFiles(scope).size)
 
+            // The actual save entry point must leave an anchor that resolves the original evidence.
+            val origin = memory.getFiles(scope).single().historySources.single()
+            val dao = db.historyMemoryDao()
+            suspend fun savedEvidence(owner: String = scope) = dao.savedEvidence(
+                owner, requireNotNull(origin.jobId), origin.conversationId.toString(),
+                origin.messageId.toString(), origin.time,
+            )
+            assertEquals(conversation, origin.conversationId.toString())
+            assertEquals(message, origin.messageId.toString())
+            assertEquals("2026-01-01T00:00:00Z", origin.time)
+            assertEquals(listOf(fact), savedEvidence())
+            assertEquals(emptyList<String>(), savedEvidence(owner = "another-memory-library"))
+
+            // Different saved evidence in the same original message is ambiguous; never pick a quote.
+            dao.addCandidates(listOf(candidate("job-first", "different", scope, "另一段原话", conversation, message)
+                .copy(status = "saved")))
+            assertEquals(setOf(fact, "另一段原话"), savedEvidence().toSet())
+            assertEquals(null, savedEvidence().singleOrNull())
+            dao.setStatus("job-first", "different", "duplicate")
+            assertEquals(listOf(fact), savedEvidence())
+
             // 第二轮任务又提取到同一句话：新的一行，主键不同
             putJob(db, scope, "job-second")
             db.historyMemoryDao().addCandidates(listOf(candidate("job-second", key, scope, fact, conversation, message)))

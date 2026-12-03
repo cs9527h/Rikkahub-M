@@ -137,6 +137,19 @@ interface HistoryMemoryDAO {
     @Query("SELECT * FROM history_memory_candidate WHERE jobId = :id AND `key` = :key AND status = 'pending'")
     suspend fun candidate(id: String, key: String): HistoryMemoryCandidate?
 
+    @Query(
+        "SELECT DISTINCT evidence FROM history_memory_candidate WHERE scope = :scope AND jobId = :jobId " +
+            "AND conversationId = :conversationId AND messageId = :messageId AND sourceTime = :time " +
+            "AND status = 'saved' AND evidence <> '' LIMIT 2"
+    )
+    suspend fun savedEvidence(
+        scope: String,
+        jobId: String,
+        conversationId: String,
+        messageId: String,
+        time: String,
+    ): List<String>
+
     @Query("UPDATE history_memory_candidate SET status = :status, evidence = '', fact = '' WHERE jobId = :id AND `key` = :key")
     suspend fun resolve(id: String, key: String, status: String)
 

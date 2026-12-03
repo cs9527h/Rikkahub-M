@@ -16,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,7 +32,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -51,6 +54,7 @@ import me.rerere.hugeicons.stroke.PencilEdit01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.model.MemoryFile
+import me.rerere.rikkahub.data.model.MemoryHistorySource
 import me.rerere.rikkahub.data.model.memoryTitleOf
 import me.rerere.rikkahub.data.repository.MemoryWriteResult
 import me.rerere.rikkahub.ui.components.nav.BackButton
@@ -242,6 +246,7 @@ fun MemoryFilePage(memoryId: String, path: String?) {
                 file = file,
                 onToggleOutdated = { vm.setOutdated(file, ::onSaved) },
                 openSource = { conversationId -> navController.navigate(Screen.Chat(conversationId)) },
+                loadExcerpt = vm::sourceExcerpt,
             )
 
             state is MemoryFileState.Missing -> Box(
@@ -285,7 +290,10 @@ private fun MemoryFileDetail(
     file: MemoryFile,
     onToggleOutdated: () -> Unit,
     openSource: (String) -> Unit,
+    loadExcerpt: suspend (MemoryHistorySource) -> String?,
 ) {
+    var selectedSource by remember(file.version) { mutableStateOf<MemoryHistorySource?>(null) }
+    val historySources = remember(file.version) { file.historySources }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -304,12 +312,12 @@ private fun MemoryFileDetail(
                 overlineContent = { Text(stringResource(R.string.memory_file_page_last_updated)) },
                 headlineContent = { Text(Instant.ofEpochMilli(file.updatedAt).toLocalDateTime()) },
             )
-            file.historySource?.let { source ->
+            historySources.forEach { source ->
                 item(
-                    overlineContent = { Text("历史来源") },
+                    overlineContent = { Text(stringResource(R.string.memory_source_title)) },
                     headlineContent = { Text(source.time.replace('T', ' ')) },
-                    supportingContent = { Text("打开来源会话") },
-                    onClick = { openSource(source.conversationId.toString()) },
+                    supportingContent = { Text(stringResource(R.string.memory_source_view_excerpt)) },
+                    onClick = { selectedSource = source },
                 )
             }
             if (file.description.isNotEmpty()) {
@@ -342,6 +350,43 @@ private fun MemoryFileDetail(
                     }
                 }
             }
+        }
+    }
+    selectedSource?.let { source ->
+        key(source) {
+            val excerpt by produceState<String?>(initialValue = null) {
+                value = loadExcerpt(source).orEmpty()
+            }
+            AlertDialog(
+                onDismissRequest = { selectedSource = null },
+                title = { Text(stringResource(R.string.memory_source_title)) },
+                text = {
+                    Column(
+                        Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(source.time.replace('T', ' '))
+                        SelectableContent {
+                            Text(when (val text = excerpt) {
+                                null -> stringResource(R.string.memory_source_loading)
+                                "" -> stringResource(R.string.memory_source_unavailable)
+                                else -> text
+                            })
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        selectedSource = null
+                        openSource(source.conversationId.toString())
+                    }) { Text(stringResource(R.string.memory_source_open_chat)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { selectedSource = null }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                },
+            )
         }
     }
 }

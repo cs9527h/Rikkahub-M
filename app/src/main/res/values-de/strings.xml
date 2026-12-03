@@ -1390,6 +1390,11 @@
   <string name="memory_file_page_path_conflict">Unter diesem Pfad existiert bereits eine Erinnerung</string>
   <string name="memory_file_page_new">Neue Erinnerung</string>
   <string name="memory_file_page_missing">Diese Erinnerung existiert nicht mehr</string>
+  <string name="memory_source_title">Quelle aus dem Chatverlauf</string>
+  <string name="memory_source_view_excerpt">Originalauszug anzeigen</string>
+  <string name="memory_source_loading">Originalauszug wird geladen…</string>
+  <string name="memory_source_unavailable">Kein bestätigter Auszug verfügbar. Du kannst versuchen, den ursprünglichen Chat zu öffnen.</string>
+  <string name="memory_source_open_chat">Ursprünglichen Chat öffnen</string>
   <string name="memory_file_page_last_updated">Zuletzt aktualisiert</string>
   <string name="memory_file_page_summary">Zusammenfassung</string>
   <string name="memory_file_page_aliases">Auch bekannt als</string>

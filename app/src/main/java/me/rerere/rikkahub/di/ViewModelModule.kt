@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.di
 
+import me.rerere.rikkahub.data.db.AppDatabase
 import me.rerere.rikkahub.ui.pages.assistant.AssistantVM
 import me.rerere.rikkahub.ui.pages.assistant.detail.AssistantDetailVM
 import me.rerere.rikkahub.ui.pages.backup.BackupVM
@@ -74,6 +75,7 @@ val viewModelModule = module {
             memoryId = it[0],
             path = it[1],
             memoryRepository = get(),
+            historyMemoryDao = get<AppDatabase>().historyMemoryDao(),
         )
     }
     viewModelOf(::TranslatorVM)
