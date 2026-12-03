@@ -16,14 +16,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import me.rerere.rikkahub.ui.components.message.rememberThrottledStreamingText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.uuid.Uuid
 
 /**
  * RM-002 / RM-004 全回合回归：进入长会话 → 发送（尾窗换全量）→ 流式追加 → 生成结束裁回一页。
@@ -154,5 +158,46 @@ class LongChatSendLifecycleTest {
         }
         composeRule.waitForIdle()
         assertNearLatest(window, nodes.size, historyStart, listState, "再次发送后")
+    }
+
+    @Test
+    fun regeneratedMessageDiscardsPreviousSampleAndFinalTextBypassesNextTick() {
+        val original = Uuid.random()
+        val regenerated = Uuid.random()
+        val selectedMessage = mutableStateOf(original)
+        val rawText = mutableStateOf("old branch")
+        val loading = mutableStateOf(true)
+        composeRule.setContent {
+            // The outer composition slot stays the same, like the node-keyed LazyColumn row.
+            Text(
+                rememberThrottledStreamingText(
+                    text = rawText.value,
+                    streaming = loading.value,
+                    intervalMillis = 1_000L,
+                    messageId = selectedMessage.value,
+                )
+            )
+        }
+        composeRule.onNodeWithText("old branch").assertIsDisplayed()
+        composeRule.mainClock.autoAdvance = false
+
+        composeRule.runOnIdle { rawText.value = "old branch sampled text" }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.onNodeWithText("old branch").assertIsDisplayed()
+
+        composeRule.runOnIdle {
+            selectedMessage.value = regenerated
+            rawText.value = "new branch first chunk"
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.onNodeWithText("new branch first chunk").assertIsDisplayed()
+        composeRule.onNodeWithText("old branch").assertDoesNotExist()
+
+        composeRule.runOnIdle {
+            rawText.value = "new branch first chunk and final suffix"
+            loading.value = false
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.onNodeWithText("new branch first chunk and final suffix").assertIsDisplayed()
     }
 }
