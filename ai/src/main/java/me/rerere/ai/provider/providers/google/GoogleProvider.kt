@@ -754,29 +754,17 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
             }
         }
 
-        is UIMessagePart.Video -> {
-            encodeBase64(false).getOrNull()?.let { base64Data ->
-                buildJsonObject {
-                    put("inlineData", buildJsonObject {
-                        put("mimeType", "video/mp4")
-                        put("data", base64Data)
-                    })
-                }
-            }
-        }
-
-        is UIMessagePart.Audio -> {
-            encodeBase64(false).getOrNull()?.let { base64Data ->
-                buildJsonObject {
-                    put("inlineData", buildJsonObject {
-                        put("mimeType", "audio/mp3")
-                        put("data", base64Data)
-                    })
-                }
-            }
-        }
+        is UIMessagePart.Video -> encodeGoogleLocalMedia(url, GoogleLocalMediaKind.VIDEO)?.toInlineData()
+        is UIMessagePart.Audio -> encodeGoogleLocalMedia(url, GoogleLocalMediaKind.AUDIO)?.toInlineData()
 
         else -> null
+    }
+
+    private fun GoogleLocalMedia.toInlineData() = buildJsonObject {
+        put("inlineData", buildJsonObject {
+            put("mimeType", mimeType)
+            put("data", base64)
+        })
     }
 
     private fun UIMessagePart.Tool.toFunctionCallPart() = buildJsonObject {
