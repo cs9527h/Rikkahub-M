@@ -847,7 +847,12 @@ class ChatCompletionsAPI(
     }
 
     private fun List<UIMessagePart>.isOnlyTextPart(): Boolean {
-        val gonnaSend = filter { it is UIMessagePart.Text || it is UIMessagePart.Image }.size
+        // 音频/视频现在也会序列化成占位块，必须计入"要发送的 part"，
+        // 否则「文本 + 音频」会被判成纯文本，附件又被整条丢掉。
+        val gonnaSend = filter {
+            it is UIMessagePart.Text || it is UIMessagePart.Image ||
+                it is UIMessagePart.Audio || it is UIMessagePart.Video
+        }.size
         val texts = filter { it is UIMessagePart.Text }.size
         return gonnaSend == texts && texts == 1
     }
