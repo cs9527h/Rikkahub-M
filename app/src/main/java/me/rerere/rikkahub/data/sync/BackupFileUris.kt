@@ -31,8 +31,10 @@ internal object BackupFileUris {
         require(staged.containsAll(required)) { "设置备份缺少引用的头像或背景文件，请重新导出备份" }
     }
 
-    fun restoreUri(value: String, filesDir: File, folders: Set<String>): String {
+    fun restoreUri(value: String, filesDir: File, folders: Set<String>, staged: Set<String>): String {
         val relative = relativePath(value, folders) ?: return value
+        // Rebase only content from this archive. A same-name live file is not proof of identity.
+        if (relative !in staged) return value
         val root = filesDir.canonicalFile
         val target = File(root, relative).canonicalFile
         require(target.path.startsWith(root.path + File.separator)) { "备份文件引用超出托管目录" }
