@@ -2,7 +2,9 @@ package me.rerere.rikkahub.ui.components.richtext
 
 import androidx.compose.ui.text.AnnotatedString
 import me.rerere.bettertext.highlight.CodeHighlighter
+import me.rerere.bettertext.highlight.HighlightTextColorPalette
 import me.rerere.rikkahub.ui.theme.AtomOneDarkPalette
+import me.rerere.rikkahub.ui.theme.AtomOneLightPalette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,6 +28,16 @@ class HighlightedCodeLinesTest {
     }
 
     @Test
+    fun `wrapped multiline highlight uses the active light palette`() {
+        assertMultilineStyle(
+            "javascript",
+            "/* first\ncontinuation\nlast */",
+            AtomOneLightPalette.comment,
+            palette = AtomOneLightPalette,
+        )
+    }
+
+    @Test
     fun `preserves empty trailing lines and all newline formats`() {
         assertEquals(listOf("one", "", "two", "three", ""),
             splitHighlightedCodeLines(AnnotatedString("one\r\n\r\ntwo\rthree\n")).map { it.text })
@@ -40,8 +52,13 @@ class HighlightedCodeLinesTest {
         assertEquals(code, lines.joinToString("\n") { it.text })
     }
 
-    private fun assertMultilineStyle(language: String, code: String, expectedColor: androidx.compose.ui.graphics.Color) {
-        val highlighted = highlighter.highlightToAnnotatedString(code, language, AtomOneDarkPalette)
+    private fun assertMultilineStyle(
+        language: String,
+        code: String,
+        expectedColor: androidx.compose.ui.graphics.Color,
+        palette: HighlightTextColorPalette = AtomOneDarkPalette,
+    ) {
+        val highlighted = highlighter.highlightToAnnotatedString(code, language, palette)
         val lines = splitHighlightedCodeLines(highlighted)
         assertEquals(code.lines(), lines.map { it.text })
         assertTrue("Continuation must retain its whole-block lexical style", lines[1].spanStyles.any {
