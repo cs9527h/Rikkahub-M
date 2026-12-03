@@ -187,7 +187,9 @@ class ChatWindowScrollRegressionTest {
         composeRule.waitForIdle()
 
         assertEquals(0, window.start)
-        val firstVisibleGlobal = window.start + listState.firstVisibleItemIndex
+        // 这里 historyStart 已经前移到 9881，窗口 start 是局部下标，必须加回全局起点。
+        val firstVisibleGlobal = historyStart + window.start +
+            (listState.firstVisibleItemIndex - window.topOffset).coerceAtLeast(0)
         assertTrue(
             "裁剪后应停在最新消息，实际 $firstVisibleGlobal（start=${window.start}）",
             firstVisibleGlobal >= 9_999,
