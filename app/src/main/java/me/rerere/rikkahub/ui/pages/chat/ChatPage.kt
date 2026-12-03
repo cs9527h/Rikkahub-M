@@ -553,7 +553,7 @@ private fun ChatPageContent(
                     if (loadingJob != null) {
                         vm.showDeleteBlockedWhileGeneratingError()
                     } else {
-                        // 消息菜单已经是一次显式操作，不再叠一层确认对话框。
+                        // 所有消息入口均在 ChatMessage 中确认，此处仍检查生成状态。
                         vm.deleteMessage(it)
                     }
                 },

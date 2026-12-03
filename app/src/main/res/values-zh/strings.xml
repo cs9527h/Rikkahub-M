@@ -1418,6 +1418,8 @@
   <string name="search_picker_off_description">模型只根据已有知识回答，不会访问网络。</string>
   <string name="chat_page_compress_checkpoint_title">以上内容已压缩为摘要</string>
   <string name="chat_page_compress_checkpoint_hint">分隔线以上的消息不再发送给模型，由这份摘要代替。删除摘要即可恢复发送完整历史。</string>
+  <string name="chat_page_delete_message_confirm">删除这条消息？此操作无法撤销。</string>
+  <string name="chat_page_delete_checkpoint_message">删除这份摘要？之前的消息可能会再次发送给模型。此操作无法撤销。</string>
   <string name="chat_page_compress_blocked_generating">请先停止生成再压缩上下文</string>
   <string name="chat_page_compress_conversation_changed">对话在压缩期间发生变化，请重试</string>
   <string name="sketch">草图</string>

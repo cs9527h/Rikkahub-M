@@ -1365,6 +1365,8 @@
   <string name="search_picker_off_description">Das Modell antwortet nur aus seinem vorhandenen Wissen und greift nicht auf das Web zu.</string>
   <string name="chat_page_compress_checkpoint_title">Frühere Nachrichten zu einer Zusammenfassung komprimiert</string>
   <string name="chat_page_compress_checkpoint_hint">Nachrichten oberhalb dieser Linie werden nicht mehr an das Modell gesendet; diese Zusammenfassung ersetzt sie. Lösche die Zusammenfassung, um den vollständigen Verlauf erneut zu senden.</string>
+  <string name="chat_page_delete_message_confirm">Diese Nachricht löschen? Das kann nicht rückgängig gemacht werden.</string>
+  <string name="chat_page_delete_checkpoint_message">Diese Zusammenfassung löschen? Frühere Nachrichten werden möglicherweise erneut an das Modell gesendet. Das kann nicht rückgängig gemacht werden.</string>
   <string name="chat_page_compress_blocked_generating">Stoppe die Generierung, bevor du den Kontext komprimierst</string>
   <string name="chat_page_compress_nothing_to_compress">Keine neuen Nachrichten seit der letzten Zusammenfassung zum Komprimieren</string>
   <string name="chat_page_compress_keep_recent">Aktuelle Nachrichten behalten</string>

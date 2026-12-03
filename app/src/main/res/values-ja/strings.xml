@@ -1409,6 +1409,8 @@
   <string name="search_picker_off_description">モデルは既に知っている情報のみから回答し、ウェブにはアクセスしません。</string>
   <string name="chat_page_compress_checkpoint_title">以前のメッセージが要約に圧縮されました</string>
   <string name="chat_page_compress_checkpoint_hint">この行より上のメッセージはモデルに送信されなくなり、代わりにこの要約が使用されます。要約を削除すると、履歴全体が再び送信されます。</string>
+  <string name="chat_page_delete_message_confirm">このメッセージを削除しますか？この操作は元に戻せません。</string>
+  <string name="chat_page_delete_checkpoint_message">この要約を削除しますか？以前のメッセージが再びモデルに送信される可能性があります。この操作は元に戻せません。</string>
   <string name="chat_page_compress_blocked_generating">コンテキストを圧縮する前に生成を停止してください</string>
   <string name="chat_page_compress_conversation_changed">圧縮中に会話が変更されました。もう一度お試しください。</string>
   <string name="sketch">スケッチ</string>
