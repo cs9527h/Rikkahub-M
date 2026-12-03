@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 VERSIONS = ROOT / "gradle" / "libs.versions.toml"
 OSV_QUERY = "https://api.osv.dev/v1/query"
 TIMEOUT = 20
+ATTEMPTS = 3
 
 
 def load_dependencies() -> list[tuple[str, str]]:
@@ -46,16 +47,25 @@ def load_dependencies() -> list[tuple[str, str]]:
     return sorted(set(deps))
 
 
-def query(module: str, version: str) -> list[dict]:
+def query(module: str, version: str, ecosystem: str = "Maven") -> list[dict]:
+    """查一次 OSV，超时就退避重试；重试仍失败才抛给调用方记为「未检查」。"""
+    import time
+
     payload = json.dumps(
-        {"package": {"name": module, "ecosystem": "Maven"}, "version": version}
+        {"package": {"name": module, "ecosystem": ecosystem}, "version": version}
     ).encode()
-    request = urllib.request.Request(
-        OSV_QUERY, data=payload, headers={"Content-Type": "application/json"}
-    )
-    with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
-        body = json.loads(response.read().decode())
-    return body.get("vulns", [])
+    last: Exception | None = None
+    for attempt in range(ATTEMPTS):
+        request = urllib.request.Request(
+            OSV_QUERY, data=payload, headers={"Content-Type": "application/json"}
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+                return json.loads(response.read().decode()).get("vulns", [])
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+            last = exc
+            time.sleep(2 * (attempt + 1))
+    raise last if last else RuntimeError("OSV 查询失败")
 
 
 def severity_of(vuln: dict) -> str:
@@ -66,6 +76,19 @@ def severity_of(vuln: dict) -> str:
     for item in vuln.get("database_specific", {}).get("severity", "")[:1]:
         return str(item)
     return vuln.get("database_specific", {}).get("severity", "UNKNOWN")
+
+
+def load_actions() -> list[tuple[str, str]]:
+    """workflow 里出现的 `uses: owner/repo@ref`，同一 action 只查一次。"""
+    import re
+
+    seen: dict[tuple[str, str], None] = {}
+    for workflow in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+        for line in workflow.read_text(encoding="utf-8").splitlines():
+            match = re.search(r"uses:\s*([\w.-]+/[\w.-]+)@([\w.\-/]+)", line)
+            if match:
+                seen[(match.group(1), match.group(2))] = None
+    return sorted(seen)
 
 
 def main() -> int:
@@ -112,6 +135,38 @@ def main() -> int:
             print(
                 f"| `{item['module']}` | {item['version']} | {item['id']} | {item['severity']} | {summary} |"
             )
+
+    actions = load_actions()
+    action_findings: list[dict] = []
+    for action, ref in actions:
+        try:
+            vulns = query(action, ref, "GitHub Actions")
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+            unreachable.append(f"{action}@{ref} ({exc})")
+            continue
+        for vuln in vulns:
+            action_findings.append(
+                {
+                    "module": action,
+                    "version": ref,
+                    "id": vuln.get("id"),
+                    "aliases": vuln.get("aliases", []),
+                    "summary": (vuln.get("summary") or "").strip(),
+                    "severity": severity_of(vuln),
+                }
+            )
+    findings.extend(action_findings)
+
+    print()
+    print("### GitHub Actions 依赖自查（OSV）")
+    print()
+    print(f"检查 {len(actions)} 个 action 引用，命中 {len(action_findings)} 条。")
+    if action_findings:
+        print()
+        print("| Action | ref | 漏洞 | 严重度 |")
+        print("| --- | --- | --- | --- |")
+        for item in action_findings:
+            print(f"| `{item['module']}` | {item['version']} | {item['id']} | {item['severity']} |")
 
     if args.json:
         Path(args.json).write_text(
