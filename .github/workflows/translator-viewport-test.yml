@@ -1,6 +1,7 @@
 name: RM-020 translator resize evidence
 
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - '.github/workflows/translator-viewport-test.yml'
@@ -13,10 +14,12 @@ permissions:
 jobs:
   translator-viewport:
     if: >-
-      github.event_name == 'pull_request' &&
-      github.event.pull_request.number == 138 &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.head.ref == 'fix/rm020-translator-adaptive-viewport'
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event.pull_request.number == 138 &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        github.event.pull_request.head.ref == 'fix/rm020-translator-adaptive-viewport'
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:

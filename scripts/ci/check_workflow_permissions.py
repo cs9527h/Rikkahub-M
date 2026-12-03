@@ -103,7 +103,10 @@ WORKFLOW_MANIFEST: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "rm042-streaming.yml": (frozenset({"pull_request", "workflow_dispatch"}), frozenset()),
     "rm049-managed-file-preview.yml": (frozenset({"pull_request"}), frozenset()),
     "sync-readme.yml": (frozenset({"workflow_run", "workflow_dispatch"}), frozenset({"sync:contents"})),
-    "translator-viewport-test.yml": (frozenset({"pull_request"}), frozenset()),
+    "translator-viewport-test.yml": (
+        frozenset({"workflow_dispatch", "pull_request"}),
+        frozenset(),
+    ),
     "ui-screenshots.yml": (frozenset({"push", "workflow_dispatch"}), frozenset()),
     "upstream-review.yml": (frozenset({"schedule", "workflow_dispatch"}), frozenset({"review:contents", "review:pull-requests"})),
 }
