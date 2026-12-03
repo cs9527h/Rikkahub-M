@@ -401,7 +401,7 @@ private fun HighlightCodeActions(
             text = language.displayName ?: stringResource(id = R.string.code_block_plain_text),
             fontSize = 12.sp,
             lineHeight = 12.sp,
-            fontFamily = JetBrainsMono,
+            fontFamily = JetbrainsMono,
             color = MaterialTheme.colorScheme.onSurfaceVariant
                 .copy(alpha = 0.5f),
             maxLines = 1,
