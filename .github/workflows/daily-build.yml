@@ -157,19 +157,15 @@ jobs:
           api-level: 35
           arch: x86_64
           script: |
-            bash scripts/ci/gradle-retry.sh ./gradlew :app:connectedGithubDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=me.rerere.rikkahub.data.ai.memory --stacktrace --no-daemon
-            grep -R -q --include='TEST-*.xml' 'HistoryMemoryMigrationTest' app/build/outputs/androidTest-results
-            grep -R -q --include='TEST-*.xml' 'HistoryMemoryIntegrationTest' app/build/outputs/androidTest-results
-            bash scripts/ci/gradle-retry.sh ./gradlew :app:connectedGithubDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=me.rerere.rikkahub.data.db.dao --stacktrace --no-daemon
-            grep -R -q --include='TEST-*.xml' 'MessageNodePagingTest' app/build/outputs/androidTest-results
+            bash scripts/ci/run_instrumented_test_batch.sh memory me.rerere.rikkahub.data.ai.memory me.rerere.rikkahub.data.ai.memory.HistoryMemoryMigrationTest me.rerere.rikkahub.data.ai.memory.HistoryMemoryIntegrationTest 'me.rerere.rikkahub.data.ai.memory.UsageReasoningMigrationTest#addsReasoningColumnAndKeepsExistingRows'
+            bash scripts/ci/run_instrumented_test_batch.sh dao me.rerere.rikkahub.data.db.dao me.rerere.rikkahub.data.db.dao.MessageNodePagingTest
             if [ "${{ steps.code-block-scope.outputs.run }}" = true ]; then bash scripts/ci/run_code_block_interaction_test.sh; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: CI-memory-verification
           path: |
-            app/build/reports/androidTests/**
-            app/build/outputs/androidTest-results/**
+            app/build/instrumented-evidence/**
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         if: always() && steps.code-block-scope.outputs.run == 'true'

@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+batch=${1:?batch name required}
+package=${2:?test package required}
+shift 2
+
+case "$batch" in
+  memory|dao) ;;
+  *) echo "Unknown instrumented test batch: $batch" >&2; exit 1 ;;
+esac
+
+results=app/build/outputs/androidTest-results
+reports=app/build/reports/androidTests
+artifact="app/build/instrumented-evidence/$batch"
+# Archive each batch before the next Gradle invocation replaces its output.
+# Keep reports on failed runs too, but never let them pass the evidence gate.
+rm -rf -- "$results" "$reports" "$artifact"
+mkdir -p "$artifact"
+gradle_status=0
+bash scripts/ci/gradle-retry.sh ./gradlew :app:connectedGithubDebugAndroidTest \
+  "-Pandroid.testInstrumentationRunnerArguments.package=$package" \
+  --stacktrace --no-daemon || gradle_status=$?
+
+for directory in "$results" "$reports"; do
+  if [[ -d "$directory" ]]; then
+    cp -a -- "$directory" "$artifact/"
+  fi
+done
+if (( gradle_status != 0 )); then
+  exit "$gradle_status"
+fi
+
+python3 scripts/ci/verify_android_test_results.py "$artifact/androidTest-results" "$@"
