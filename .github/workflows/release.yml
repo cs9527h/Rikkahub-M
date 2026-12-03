@@ -39,8 +39,43 @@ env:
   EXPECTED_CERT_SHA256: 'e4b90a5f274074e2d8dbfa4d68226c0941635b6792716b89fd805a2318f2c94a'
 
 jobs:
+  preflight:
+    # push（改到构建配置）只是日常完整集成证据：如果主线已经前进到别的提交，
+    # 再花 30 分钟跑一次没人会用的签名构建就纯属浪费（47127435358 排队 18 分钟后
+    # 已是过期提交，仍要占用一台 runner 和一次全量模拟器）。
+    # tag push 与 workflow_dispatch 是主动动作，一律不跳过。
+    name: Commit is still the tip
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      superseded: ${{ steps.check.outputs.superseded }}
+    steps:
+      - id: check
+        shell: bash
+        env:
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -u
+          latest="$(git ls-remote "https://github.com/$REPO" refs/heads/master 2>/dev/null | cut -f1)"
+          if [ -z "$latest" ]; then
+            echo "superseded=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=release preflight::无法确认主线 tip，按未过期处理"
+            exit 0
+          fi
+          if [ "$latest" != "$SHA" ]; then
+            echo "superseded=true" >> "$GITHUB_OUTPUT"
+            echo "::notice title=release preflight::主线已前进到 $latest，本次 $SHA 不再签名"
+          else
+            echo "superseded=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
     name: Build signed Rikkahub-M APKs
+    needs: preflight
+    # preflight 被跳过（workflow_dispatch / tag）时 outputs 为空，条件为真，照常构建。
+    if: always() && needs.preflight.outputs.superseded != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 70
     outputs:

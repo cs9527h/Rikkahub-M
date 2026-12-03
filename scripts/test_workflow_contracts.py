@@ -54,6 +54,18 @@ class WorkflowContractsTest(unittest.TestCase):
         self.assertIn("needs.upgrade.result == 'success'", publish)
         self.assertIn("inputs.publish_release == true", publish)
 
+    def test_release_push_runs_skip_when_the_commit_is_already_superseded(self):
+        """过期的主线提交不该再花 30 分钟签名构建（47127435358 排队 18 分钟后已过期）。"""
+        preflight = job(RELEASE, "preflight")
+        self.assertIn("github.event_name == 'push'", preflight)
+        self.assertIn("refs/heads/master", preflight)
+        self.assertIn("ls-remote", preflight)
+        build = job(RELEASE, "build")
+        self.assertIn("needs: preflight", build)
+        self.assertIn("needs.preflight.outputs.superseded != 'true'", build)
+        # tag push 与手动 dispatch 是主动动作，不能因为这条 guard 被跳过。
+        self.assertNotIn("refs/tags", preflight)
+
     def test_release_gate_runs_are_deduped_per_commit(self):
         """同一 SHA 曾经在一分钟内起过三次发布门禁（45563124007/45563129372/45563130984），
         每次 30 分钟签名构建 + 全量模拟器；push 与 tag 重复触发必须折成一次。"""
