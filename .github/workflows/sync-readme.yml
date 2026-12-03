@@ -11,8 +11,8 @@ on:
     types: [completed]
   workflow_dispatch:
 
-permissions:
-  contents: write
+# 顶层只读：只有真正提交 README 的 job 才需要写权限。
+permissions: {}
 
 concurrency:
   group: readme-sync
@@ -23,8 +23,10 @@ jobs:
     name: Update README blocks
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: master
           fetch-depth: 0
