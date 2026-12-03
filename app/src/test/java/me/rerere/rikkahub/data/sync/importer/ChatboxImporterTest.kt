@@ -129,6 +129,62 @@ class ChatboxImporterTest {
         assertNotNull(assistantNode.currentMessage.modelId)
     }
 
+    @Test
+    fun `legacy text survives image and reasoning parts without duplicating inline text`() = runBlocking {
+        val backup = temporaryFolder.newFile("chatbox-mixed-content.zip")
+        ZipOutputStream(backup.outputStream()).use { zip ->
+            zip.writeEntry(
+                "manifest.json",
+                """
+                {
+                  "format":"chatbox-backup", "formatVersion":2,
+                  "sessions":[{"id":"mixed","path":"sessions/mixed/session.json"}],
+                  "resources":[{
+                    "path":"sessions/mixed/picture.png", "mimeType":"image/png",
+                    "kind":"image", "originalStorageKeys":["mixed:picture"]
+                  }]
+                }
+                """.trimIndent().encodeToByteArray(),
+            )
+            zip.writeEntry(
+                "sessions/mixed/session.json",
+                """
+                {
+                  "id":"mixed",
+                  "messages":[
+                    {"id":"user","role":"user","content":"legacy caption",
+                     "contentParts":[{"type":"image","storageKey":"mixed:picture"}]},
+                    {"id":"assistant","role":"assistant","content":"legacy answer",
+                     "contentParts":[{"type":"reasoning","text":"synthetic reasoning"},{"type":"text","text":" "}]},
+                    {"id":"inline","role":"user","content":"obsolete duplicate text",
+                     "contentParts":[{"type":"text","text":"authoritative inline text"}]}
+                  ]
+                }
+                """.trimIndent().encodeToByteArray(),
+            )
+            zip.writeEntry("sessions/mixed/picture.png", byteArrayOf(1, 2, 3))
+        }
+        val conversations = mutableListOf<Conversation>()
+        val result = ChatboxImporter.importStreaming(
+            file = backup,
+            assistantId = Uuid.random(),
+            providers = emptyList(),
+            saveImage = { "file:///synthetic/picture.png" },
+            onConversation = { conversations += it },
+        )
+
+        assertEquals(1, result.parsedConversations)
+        assertEquals(1, result.importedImageParts)
+        assertEquals(0, result.skippedEmptyMessages)
+        val messages = conversations.single().messageNodes.map { it.currentMessage }
+        assertEquals(3, messages.size)
+        assertTrue(messages[0].parts.first() is UIMessagePart.Image)
+        assertEquals(listOf("legacy caption"), messages[0].parts.filterIsInstance<UIMessagePart.Text>().map { it.text })
+        assertTrue(messages[1].parts.first() is UIMessagePart.Reasoning)
+        assertEquals(listOf("legacy answer"), messages[1].parts.filterIsInstance<UIMessagePart.Text>().map { it.text })
+        assertEquals(listOf("authoritative inline text"), messages[2].parts.filterIsInstance<UIMessagePart.Text>().map { it.text })
+    }
+
     private fun ZipOutputStream.writeEntry(path: String, bytes: ByteArray) {
         putNextEntry(ZipEntry(path))
         write(bytes)
