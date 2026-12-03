@@ -2,8 +2,8 @@
   "schema": 1,
   "source": "docs/OPTIMIZATION_PLAN.md",
   "total": 85,
-  "checked": 51,
-  "plan_header_count": 51,
+  "checked": 54,
+  "plan_header_count": 54,
   "items": [
     {
       "id": "RM-001",
@@ -796,11 +796,21 @@
     {
       "id": "RM-058",
       "checked": false,
-      "evidence": {},
+      "evidence": {
+        "prs": [
+          393
+        ],
+        "commits": [
+          "6040b46c1"
+        ]
+      },
       "limits": [],
-      "blockers": [],
+      "blockers": [
+        "device",
+        "uiflow"
+      ],
       "evidence_gap": false,
-      "note": "**Phone Use** — 授权、中断、敏感操作确认。"
+      "note": "**Phone Use** — 授权、中断、敏感操作确认。 合入 `6040b46c1`：支付/付款/购买/下单/转账/删除/清空/卸载/格式化/注销/解绑/重置等按钮按元素文字强制拒绝，`tap`/`long_press` 不发手势，要求用户自己确认并按下；`type`+`submit` 与 `press enter"
     },
     {
       "id": "RM-059",
@@ -834,21 +844,33 @@
     },
     {
       "id": "RM-062",
-      "checked": false,
-      "evidence": {},
+      "checked": true,
+      "evidence": {
+        "prs": [
+          347,
+          365
+        ],
+        "commits": [
+          "fc700d71"
+        ]
+      },
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
-      "note": "**崩溃逻辑错误** — 复现、修复、测试。"
+      "note": "**崩溃逻辑错误** — 复现、修复、测试。 合入 `fc700d71`：`FilesManager` 三个入口把可能失败的内联图片解码当成功——`Base64.decode` 抛 `IllegalArgumentException`、`BitmapFactory.decodeByteArray` 对 SVG/损坏数据"
     },
     {
       "id": "RM-063",
-      "checked": false,
-      "evidence": {},
+      "checked": true,
+      "evidence": {
+        "prs": [
+          365
+        ]
+      },
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
-      "note": "**并发协程** — 取消竞态死锁异常传播。"
+      "note": "**并发协程** — 取消竞态死锁异常传播。 合入：`ConversationSession.ensureFullHistory` 读库期间被并发 `update` 的标题/配置/文件夹/收藏会在整份替换时被旧快照覆盖，且 `lastWritten` 被误标为一致，改动既回退又落不了库。修复为读库前记录窗口帧、返回后把"
     },
     {
       "id": "RM-064",
@@ -883,12 +905,25 @@
     },
     {
       "id": "RM-067",
-      "checked": false,
-      "evidence": {},
-      "limits": [],
+      "checked": true,
+      "evidence": {
+        "prs": [
+          251,
+          333,
+          366,
+          367
+        ],
+        "commits": [
+          "0266a40c",
+          "956ec62c"
+        ]
+      },
+      "limits": [
+        "未覆盖：真实浏览器点击上传 HTML/SVG 直链的行为、公网暴露下的渗透测试"
+      ],
       "blockers": [],
       "evidence_gap": false,
-      "note": "**Web服务文件安全** — 鉴权、路径穿越、XSS、访问控制。"
+      "note": "**Web服务文件安全** — 鉴权、路径穿越、XSS、访问控制。 合入 `956ec62c`：`userFileResponse` 把脚本类型降级为 `application/octet-stream` + `attachment`，文件名取 basename、去控制字符与引号，空 MIME 视为二进制；[#333]"
     },
     {
       "id": "RM-068",
