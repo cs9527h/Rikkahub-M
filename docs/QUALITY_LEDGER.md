@@ -1,5 +1,18 @@
 # 质量与需求台账
 
+## 2026-12-03 · 主线验收证据（RM-085）
+
+- [#112](https://github.com/cs9527h/Rikkahub-M/pull/112) 合入 `4232b910` 后，[优化计划](OPTIMIZATION_PLAN.md) 标为完成 **16 / 85** 项，其中本轮勾选 RM-017、RM-026、RM-043。以下记录追加证据和待复验范围，不改勾选，也不代表正式版已发布。
+- RM-070：[#104](https://github.com/cs9527h/Rikkahub-M/pull/104) 已合入主线；排印批次的 Lint 警告从 281 降至 120（0 错误、3 提示），见 [Lint 基线](audit/2026-12-03-lint-baseline.md)和 [CI](https://github.com/cs9527h/Rikkahub-M/actions/runs/47027496834)。[#106](https://github.com/cs9527h/Rikkahub-M/pull/106) 清理确认无引用的资源后，[Android Lint](https://github.com/cs9527h/Rikkahub-M/actions/runs/47032540788/job/144000669844)通过，尚未合入；剩余警告仍待分类处理。
+- RM-082：[#107](https://github.com/cs9527h/Rikkahub-M/pull/107) 更新备份、覆盖恢复和凭据风险说明；[CI](https://github.com/cs9527h/Rikkahub-M/actions/runs/47027967129) 通过，尚未合入主线。
+- RM-065：[#108](https://github.com/cs9527h/Rikkahub-M/pull/108) 尚未合入；[模拟器日志](https://github.com/cs9527h/Rikkahub-M/actions/runs/47027981916/job/143985561768) 单独确认 `UsageReasoningMigrationTest#addsReasoningColumnAndKeepsExistingRows` 通过，覆盖 42→43 迁移，不覆盖全部受支持的历史版本。
+- RM-045 自动备份补测：[#109](https://github.com/cs9527h/Rikkahub-M/pull/109) 尚未合入；[JVM 日志](https://github.com/cs9527h/Rikkahub-M/actions/runs/47028090723/job/143985934435) 中 5 条凭据策略用例通过；尚未实测 WebDAV/S3 自动备份上传和恢复。
+- RM-015：[#110](https://github.com/cs9527h/Rikkahub-M/pull/110) 尚未合入。[首次 JVM 测试](https://github.com/cs9527h/Rikkahub-M/actions/runs/47028131599/job/143986060096)通过 3 条代码预览用例；[第二次 CI 的模拟器](https://github.com/cs9527h/Rikkahub-M/actions/runs/47032609035/job/144000891629)通过 3 条 `CodeBlockInteractionTest`：折叠时复制完整源码、关闭自动折叠后仍可手动折叠且选择得到恢复、未换行的长行横向滚动。XML 已保存为 `CI-code-block-interaction` 产物。
+- RM-017 边界复验：[#111](https://github.com/cs9527h/Rikkahub-M/pull/111) 尚未合入；[JVM 日志](https://github.com/cs9527h/Rikkahub-M/actions/runs/47028144233/job/143986100630) 确认新增的过期候选拒绝、选中末尾截断和成功后清标志等分支通过；真机断网及进程终止恢复不在本次验证范围。
+- RM-042：[#113](https://github.com/cs9527h/Rikkahub-M/pull/113) 的 [Android API 35 独立模拟器](https://github.com/cs9527h/Rikkahub-M/actions/runs/47036985151/job/144015539875)通过两组本地合成附件往返测试，均校验恢复文件长度和 SHA-256。导出／恢复暂存／应用耗时分别为：[200 MiB](https://github.com/cs9527h/Rikkahub-M/actions/runs/47036985151/artifacts/15687790108)（ZIP 209785451 字节）6693／948／45 ms；[1 GiB](https://github.com/cs9527h/Rikkahub-M/actions/runs/47036985151/artifacts/15687360564)（ZIP 1074075635 字节）31977／5695／277 ms。未测真机、峰值常驻内存或真实远端备份与恢复。
+- RM-029：[#115](https://github.com/cs9527h/Rikkahub-M/pull/115) 的 [JVM 日志](https://github.com/cs9527h/Rikkahub-M/actions/runs/47032738941/job/144001328687)确认真实零余额仍成功，HTTP 200 响应中缺失、空值或格式错误的余额会报失败，Grok 返回的无效周额度不再显示为零。未调用真实供应商接口。
+- RM-016：[#116](https://github.com/cs9527h/Rikkahub-M/pull/116) 的 [CI](https://github.com/cs9527h/Rikkahub-M/actions/runs/47037049377)通过；[JVM 日志](https://github.com/cs9527h/Rikkahub-M/actions/runs/47037049377/job/144015752079)中 `MarkdownParagraphsTest` 10 条、`ChatInputQuoteTest` 7 条、`ChatQuoteFormatTest` 2 条均通过。仍不支持任意选区引用。
+
 ## 2026-12-01 · 1.2.19：统计页整理
 
 - 版本号按数字段比较排序，修复 `1.2.8` 排在 `1.2.18` 前的问题。
