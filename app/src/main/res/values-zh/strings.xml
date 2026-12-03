@@ -1433,6 +1433,11 @@
   <string name="memory_file_page_path_conflict">该路径下已存在记忆</string>
   <string name="memory_file_page_new">新建记忆</string>
   <string name="memory_file_page_missing">此记忆已不存在</string>
+  <string name="memory_source_title">历史来源</string>
+  <string name="memory_source_view_excerpt">查看来源原文</string>
+  <string name="memory_source_loading">正在读取原文…</string>
+  <string name="memory_source_unavailable">没有可确认的已保存原文，可尝试打开来源会话。</string>
+  <string name="memory_source_open_chat">打开来源会话</string>
   <string name="memory_file_page_last_updated">最后更新</string>
   <string name="memory_file_page_summary">摘要</string>
   <string name="memory_file_page_aliases">别名</string>

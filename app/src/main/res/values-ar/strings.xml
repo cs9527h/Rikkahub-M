@@ -1424,6 +1424,11 @@
   <string name="memory_file_page_path_conflict">توجد ذاكرة بالفعل في هذا المسار</string>
   <string name="memory_file_page_new">ذاكرة جديدة</string>
   <string name="memory_file_page_missing">لم تعد هذه الذاكرة موجودة</string>
+  <string name="memory_source_title">مصدر من سجل المحادثات</string>
+  <string name="memory_source_view_excerpt">عرض المقتطف الأصلي</string>
+  <string name="memory_source_loading">جارٍ تحميل المقتطف الأصلي…</string>
+  <string name="memory_source_unavailable">لا يتوفر مقتطف موثّق. يمكنك محاولة فتح المحادثة الأصلية.</string>
+  <string name="memory_source_open_chat">فتح المحادثة الأصلية</string>
   <string name="memory_file_page_last_updated">آخر تحديث</string>
   <string name="memory_file_page_summary">الملخص</string>
   <string name="memory_file_page_aliases">المعروف أيضًا باسم</string>

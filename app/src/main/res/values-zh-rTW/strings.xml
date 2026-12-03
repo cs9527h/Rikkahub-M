@@ -1424,6 +1424,11 @@
   <string name="memory_file_page_path_conflict">此路徑已有記憶</string>
   <string name="memory_file_page_new">新增記憶</string>
   <string name="memory_file_page_missing">此記憶已不存在</string>
+  <string name="memory_source_title">歷史來源</string>
+  <string name="memory_source_view_excerpt">查看來源原文</string>
+  <string name="memory_source_loading">正在讀取原文…</string>
+  <string name="memory_source_unavailable">沒有可確認的已儲存原文，可嘗試開啟來源對話。</string>
+  <string name="memory_source_open_chat">開啟來源對話</string>
   <string name="memory_file_page_last_updated">上次更新</string>
   <string name="memory_file_page_summary">摘要</string>
   <string name="memory_file_page_aliases">別名</string>

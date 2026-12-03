@@ -66,14 +66,19 @@ data class MemoryFile(
         }
     }
 
-    val historySource: MemoryHistorySource? get() {
-        val line = body.lineSequence().lastOrNull { it.startsWith("<!-- history-source ") } ?: return null
-        val fields = line.removePrefix("<!-- history-source ").removeSuffix(" -->").split(' ')
-        if (fields.size < 3) return null
-        val conversation = runCatching { Uuid.parse(fields[0]) }.getOrNull() ?: return null
-        val message = runCatching { Uuid.parse(fields[1]) }.getOrNull() ?: return null
-        return MemoryHistorySource(conversation, message, fields[2])
-    }
+    /** Existing local anchors; one memory file may merge facts from several messages. */
+    val historySources: List<MemoryHistorySource> get() = body.lineSequence()
+        .filter { it.startsWith("<!-- history-source ") && it.endsWith(" -->") }
+        .mapNotNull { line ->
+            val fields = line.removePrefix("<!-- history-source ").removeSuffix(" -->").split(' ')
+            if (fields.size !in 3..4 || fields.any { it.isBlank() }) return@mapNotNull null
+            val conversation = runCatching { Uuid.parse(fields[0]) }.getOrNull() ?: return@mapNotNull null
+            val message = runCatching { Uuid.parse(fields[1]) }.getOrNull() ?: return@mapNotNull null
+            MemoryHistorySource(conversation, message, fields[2], fields.getOrNull(3))
+        }
+        .distinct()
+        .toList()
+        .asReversed()
 
     /**
      * 编辑页里的正文。frontmatter 读不出来时（比如某个值里有没加引号的冒号）整段原文都算正文：
@@ -114,7 +119,12 @@ data class MemoryFile(
     }
 }
 
-data class MemoryHistorySource(val conversationId: Uuid, val messageId: Uuid, val time: String)
+data class MemoryHistorySource(
+    val conversationId: Uuid,
+    val messageId: Uuid,
+    val time: String,
+    val jobId: String?,
+)
 
 // 编辑页有对应输入框的键，加上跟着路径走的 name
 private val editableKeys = setOf("name", "title", "description", "aliases")

@@ -1429,6 +1429,11 @@
   <string name="memory_file_page_path_conflict">このパスにはすでに記憶が存在します</string>
   <string name="memory_file_page_new">新しい記憶</string>
   <string name="memory_file_page_missing">この記憶はもう存在しません</string>
+  <string name="memory_source_title">履歴の出典</string>
+  <string name="memory_source_view_excerpt">元の抜粋を表示</string>
+  <string name="memory_source_loading">元の抜粋を読み込み中…</string>
+  <string name="memory_source_unavailable">確認できる抜粋はありません。元のチャットを開いて確認できます。</string>
+  <string name="memory_source_open_chat">元のチャットを開く</string>
   <string name="memory_file_page_last_updated">最終更新</string>
   <string name="memory_file_page_summary">概要</string>
   <string name="memory_dream_title">夢を見る</string>

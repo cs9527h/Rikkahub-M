@@ -1424,6 +1424,11 @@
   <string name="memory_file_page_path_conflict">По этому пути уже существует запись памяти</string>
   <string name="memory_file_page_new">Новая запись памяти</string>
   <string name="memory_file_page_missing">Эта запись памяти больше не существует</string>
+  <string name="memory_source_title">Источник из истории</string>
+  <string name="memory_source_view_excerpt">Показать исходный фрагмент</string>
+  <string name="memory_source_loading">Загрузка исходного фрагмента…</string>
+  <string name="memory_source_unavailable">Нет подтверждённого фрагмента. Можно попробовать открыть исходный чат.</string>
+  <string name="memory_source_open_chat">Открыть исходный чат</string>
   <string name="memory_file_page_last_updated">Последнее обновление</string>
   <string name="memory_file_page_summary">Сводка</string>
   <string name="memory_dream_title">Сновидение</string>
