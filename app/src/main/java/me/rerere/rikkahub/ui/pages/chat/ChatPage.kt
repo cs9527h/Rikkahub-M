@@ -261,12 +261,6 @@ fun ChatPage(
             vm.chatListInitialized = true
         }
     }
-    // 锚定的消息可能在窗口之外（例如重新生成很早的一条），先把它所在的页拉进来
-    LaunchedEffect(vm.scrollAnchor.nodeId, conversation.messageNodes.size) {
-        val anchor = vm.scrollAnchor.nodeId ?: return@LaunchedEffect
-        val index = conversation.messageNodes.indexOfFirst { it.id == anchor }
-        if (index >= 0) messageWindow.ensureVisible(index, conversation.messageNodes.size)
-    }
 
     when {
         isBigScreen -> {
