@@ -1,0 +1,73 @@
+name: RM-021 accessibility evidence
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/rm021-accessibility.yml'
+      - 'app/src/main/java/me/rerere/rikkahub/ui/a11y/**'
+      - 'app/src/main/java/me/rerere/rikkahub/ui/components/ui/ConnectedChoiceButtons.kt'
+      - 'app/src/main/java/me/rerere/rikkahub/ui/components/ai/ChatInput.kt'
+      - 'app/src/main/java/me/rerere/rikkahub/ui/components/ai/ModelList.kt'
+      - 'app/src/androidTest/java/me/rerere/rikkahub/ui/a11y/**'
+
+permissions:
+  contents: read
+
+jobs:
+  rm021-accessibility:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      A11Y_TEST_CLASS: me.rerere.rikkahub.ui.a11y.LargeFontAccessibilityTest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare web-ui build tools
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.15.0 --activate
+          pnpm --dir web-ui install --frozen-lockfile
+      - name: Install Android SDK packages
+        run: bash scripts/ci/install-android-sdk.sh
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run accessibility cases on API 35
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          script: >-
+            bash scripts/ci/gradle-retry.sh ./gradlew :app:connectedGithubDebugAndroidTest
+            -Pandroid.testInstrumentationRunnerArguments.class=${{ env.A11Y_TEST_CLASS }}
+            --stacktrace --no-daemon
+      - name: Verify every accessibility case passed
+        run: |
+          python3 scripts/ci/verify_android_test_results.py \
+            app/build/outputs/androidTest-results \
+            "$A11Y_TEST_CLASS"
+      - name: Preserve accessibility evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CI-rm021-accessibility
+          path: |
+            app/build/reports/androidTests/**
+            app/build/outputs/androidTest-results/**
+          if-no-files-found: warn
+          retention-days: 7

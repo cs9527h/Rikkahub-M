@@ -1487,7 +1487,7 @@
   <string name="chat_message_usage_not_reported">Данные о токенах не получены</string>
   <string name="chat_message_usage_context_not_reported">Размер контекста не сообщён</string>
   <string name="chat_message_usage_last_reported_context">Последний сообщённый контекст</string>
-  <string name="chat_message_usage_recorded_only">Показаны только записанные количества токенов. Пропуски не оцениваются.</string>
+  <string name="chat_message_usage_recorded_only">Показаны только значения, полученные от сервера. Пропущенные поля в этих панелях не оцениваются.</string>
   <string name="chat_message_usage_steps">%1$d шагов</string>
   <string name="chat_message_usage_context_short">%1$s конт.</string>
   <string name="chat_message_usage_context">Контекст</string>
@@ -1869,4 +1869,11 @@
   <string name="chat_conversation_generating">Генерация</string>
   <string name="chat_message_branch_previous">Предыдущая ветка</string>
   <string name="chat_message_branch_next">Следующая ветка</string>
+  <string name="chat_message_usage_estimated">≈ %1$s токенов вывода (оценка)</string>
+  <string name="chat_input_quick_messages">Быстрые сообщения</string>
+  <string name="model_selector_open_action">Выбрать модель</string>
+  <string name="model_selector_open_action_current">Выбрать модель, текущая: %1$s</string>
+  <string name="model_selector_clear">Сбросить модель</string>
+  <string name="about_page_logo_description">Логотип приложения</string>
+  <string name="setting_provider_import_config">Импорт настроек провайдера</string>
 </resources>

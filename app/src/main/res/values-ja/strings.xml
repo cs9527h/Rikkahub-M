@@ -1487,7 +1487,7 @@
   <string name="chat_message_usage_not_reported">トークン使用量は未報告</string>
   <string name="chat_message_usage_context_not_reported">コンテキストのトークン数は未報告</string>
   <string name="chat_message_usage_last_reported_context">最後に報告されたコンテキスト</string>
-  <string name="chat_message_usage_recorded_only">記録済みのトークン数のみを表示します。未報告の値は推定しません。</string>
+  <string name="chat_message_usage_recorded_only">サーバーが報告した数値のみを表示します。このパネル内で欠けている項目は推定しません。</string>
   <string name="chat_message_usage_steps">%1$d ステップ</string>
   <string name="chat_message_usage_context_short">%1$s コンテキスト</string>
   <string name="chat_message_usage_context">コンテキスト</string>
@@ -1869,4 +1869,11 @@
   <string name="chat_conversation_generating">生成中</string>
   <string name="chat_message_branch_previous">前のブランチ</string>
   <string name="chat_message_branch_next">次のブランチ</string>
+  <string name="chat_message_usage_estimated">≈ %1$s 出力トークン（推定）</string>
+  <string name="chat_input_quick_messages">クイックメッセージ</string>
+  <string name="model_selector_open_action">モデルを選択</string>
+  <string name="model_selector_open_action_current">モデルを選択（現在: %1$s）</string>
+  <string name="model_selector_clear">モデルをクリア</string>
+  <string name="about_page_logo_description">アプリのロゴ</string>
+  <string name="setting_provider_import_config">プロバイダー設定をインポート</string>
 </resources>

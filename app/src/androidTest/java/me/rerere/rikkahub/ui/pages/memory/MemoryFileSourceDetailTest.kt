@@ -107,6 +107,7 @@ class MemoryFileSourceDetailTest {
                         innerPadding = PaddingValues(),
                         file = file,
                         onToggleOutdated = {},
+                        onConfirmValid = {},
                         openSource = { opened += it },
                         loadExcerpt = {
                             loadRequests += it

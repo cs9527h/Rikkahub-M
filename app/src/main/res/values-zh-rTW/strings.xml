@@ -1487,7 +1487,7 @@
   <string name="chat_message_usage_not_reported">Token 用量未回報</string>
   <string name="chat_message_usage_context_not_reported">上下文 Token 未回報</string>
   <string name="chat_message_usage_last_reported_context">最近一次已回報的上下文</string>
-  <string name="chat_message_usage_recorded_only">僅顯示已記錄的 Token；缺少的用量不作估算。</string>
+  <string name="chat_message_usage_recorded_only">僅顯示伺服器回報的數值；本面板內缺少的欄位不作估算。</string>
   <string name="chat_message_usage_steps">%1$d 個步驟</string>
   <string name="chat_message_usage_context_short">%1$s 上下文</string>
   <string name="chat_message_usage_context">上下文</string>
@@ -1855,4 +1855,11 @@
   <string name="chat_conversation_generating">正在產生</string>
   <string name="chat_message_branch_previous">上一條分支</string>
   <string name="chat_message_branch_next">下一條分支</string>
+  <string name="chat_message_usage_estimated">≈ %1$s 輸出 Token（估算）</string>
+  <string name="chat_input_quick_messages">快捷訊息</string>
+  <string name="model_selector_open_action">選擇模型</string>
+  <string name="model_selector_open_action_current">選擇模型，目前：%1$s</string>
+  <string name="model_selector_clear">清除模型</string>
+  <string name="about_page_logo_description">應用程式圖示</string>
+  <string name="setting_provider_import_config">匯入供應商設定</string>
 </resources>

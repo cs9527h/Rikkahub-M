@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -34,7 +36,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
+import me.rerere.rikkahub.ui.a11y.AccessibilityPolicy
 
 // 连接式单选按钮组，选中项更宽；选项不多（两到四个）时用来代替下拉框
 @Composable
@@ -98,32 +102,57 @@ private fun <T> ConnectedButtons(
     minHeight: Dp,
     content: @Composable (option: T, selected: Boolean) -> Unit,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-    ) {
-        options.fastForEachIndexed { index, option ->
-            val selected = isSelected(option)
-            val weight by animateFloatAsState(
-                targetValue = if (selected && growSelected) 1.3f else 1f,
-                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-            )
-            ToggleButton(
-                checked = selected,
-                onCheckedChange = { onClick(option, selected) },
-                modifier = Modifier
-                    .weight(weight)
-                    .heightIn(min = minHeight)
-                    .semantics { this.role = role },
-                shapes = when (index) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
-                colors = ToggleButtonDefaults.colors(containerColor = containerColor),
-                contentPadding = PaddingValues(horizontal = 8.dp),
-            ) {
-                content(option, selected)
+    val fontScale = LocalDensity.current.fontScale
+    if (AccessibilityPolicy.shouldStackChoiceGroup(fontScale, options.size)) {
+        // 大字号或选项太多时横排放不下：每个按钮占满一整行，标签保持系统字号、不出现省略号
+        Column(
+            modifier = modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        ) {
+            options.fastForEach { option ->
+                val selected = isSelected(option)
+                ToggleButton(
+                    checked = selected,
+                    onCheckedChange = { onClick(option, selected) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = minHeight)
+                        .semantics { this.role = role },
+                    colors = ToggleButtonDefaults.colors(containerColor = containerColor),
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                ) {
+                    content(option, selected)
+                }
+            }
+        }
+    } else {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        ) {
+            options.fastForEachIndexed { index, option ->
+                val selected = isSelected(option)
+                val weight by animateFloatAsState(
+                    targetValue = if (selected && growSelected) 1.3f else 1f,
+                    animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                )
+                ToggleButton(
+                    checked = selected,
+                    onCheckedChange = { onClick(option, selected) },
+                    modifier = Modifier
+                        .weight(weight)
+                        .heightIn(min = minHeight)
+                        .semantics { this.role = role },
+                    shapes = when (index) {
+                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                    },
+                    colors = ToggleButtonDefaults.colors(containerColor = containerColor),
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                ) {
+                    content(option, selected)
+                }
             }
         }
     }

@@ -291,7 +291,10 @@ private fun ImportProviderButton(
             showImportDialog = true
         }
     ) {
-        Icon(HugeIcons.FileImport, null)
+        Icon(
+            imageVector = HugeIcons.FileImport,
+            contentDescription = stringResource(R.string.setting_provider_import_config),
+        )
     }
 
     if (showImportDialog) {
@@ -470,7 +473,7 @@ private fun AddButton(onAdd: (ProviderSetting) -> Unit) {
     IconButton(
         onClick = { showSheet = true }
     ) {
-        Icon(HugeIcons.Add01, "Add")
+        Icon(HugeIcons.Add01, stringResource(R.string.add))
     }
 
     if (showSheet) {

@@ -1496,7 +1496,7 @@
   <string name="chat_message_usage_not_reported">Token usage not reported</string>
   <string name="chat_message_usage_context_not_reported">Context count not reported</string>
   <string name="chat_message_usage_last_reported_context">Last reported context</string>
-  <string name="chat_message_usage_recorded_only">Recorded token counts only. Missing counts are not estimated.</string>
+  <string name="chat_message_usage_recorded_only">Server-reported counts only. Fields missing inside these panels are not estimated.</string>
   <string name="chat_message_usage_steps">%1$d steps</string>
   <string name="chat_message_usage_context_short">%1$s ctx</string>
   <string name="chat_message_usage_context">Context</string>
@@ -1868,4 +1868,11 @@
   <string name="chat_conversation_generating">Generating</string>
   <string name="chat_message_branch_previous">Previous branch</string>
   <string name="chat_message_branch_next">Next branch</string>
+  <string name="chat_message_usage_estimated">≈ %1$s output tokens (estimated)</string>
+  <string name="chat_input_quick_messages">Quick messages</string>
+  <string name="model_selector_open_action">Select model</string>
+  <string name="model_selector_open_action_current">Select model, current: %1$s</string>
+  <string name="model_selector_clear">Clear model</string>
+  <string name="about_page_logo_description">App logo</string>
+  <string name="setting_provider_import_config">Import provider configuration</string>
 </resources>

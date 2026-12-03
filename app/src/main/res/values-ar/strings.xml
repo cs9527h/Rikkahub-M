@@ -1487,7 +1487,7 @@
   <string name="chat_message_usage_not_reported">لم يُبلّغ عن استخدام الرموز</string>
   <string name="chat_message_usage_context_not_reported">لم يُبلّغ عن عدد رموز السياق</string>
   <string name="chat_message_usage_last_reported_context">آخر سياق أُبلغ عنه</string>
-  <string name="chat_message_usage_recorded_only">تُعرض أعداد الرموز المسجّلة فقط، ولا تُقدّر الأعداد الناقصة.</string>
+  <string name="chat_message_usage_recorded_only">تُعرض الأعداد التي أبلغ عنها الخادم فقط، ولا تُقدَّر الحقول الناقصة داخل هذه اللوحات.</string>
   <string name="chat_message_usage_steps">%1$d خطوات</string>
   <string name="chat_message_usage_context_short">%1$s سياق</string>
   <string name="chat_message_usage_context">السياق</string>
@@ -1869,4 +1869,11 @@
   <string name="chat_conversation_generating">جارٍ الإنشاء</string>
   <string name="chat_message_branch_previous">الفرع السابق</string>
   <string name="chat_message_branch_next">الفرع التالي</string>
+  <string name="chat_message_usage_estimated">≈ %1$s من رموز الإخراج (تقديري)</string>
+  <string name="chat_input_quick_messages">رسائل سريعة</string>
+  <string name="model_selector_open_action">اختيار النموذج</string>
+  <string name="model_selector_open_action_current">اختيار النموذج، الحالي: %1$s</string>
+  <string name="model_selector_clear">مسح النموذج</string>
+  <string name="about_page_logo_description">شعار التطبيق</string>
+  <string name="setting_provider_import_config">استيراد إعدادات المزوّد</string>
 </resources>
