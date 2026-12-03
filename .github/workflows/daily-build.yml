@@ -32,8 +32,39 @@ env:
   GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
 
 jobs:
+  # 纯文档 PR（只改 docs/ 与 *.md）不需要 Android 编译和模拟器：以前每个这样的 PR 都会
+  # 花 14 分钟跑 Build + 8 分钟起模拟器，在多 PR 并行时把 runner 队列堵死。
+  # 这里只跳过 job（检查仍会以 skipped 出现在 PR 上），代码类改动一律照旧全量跑。
+  scope:
+    name: Scope
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.detect.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Detect docs-only change set
+        id: detect
+        shell: bash
+        run: |
+          # pull_request 的 checkout 是合成 merge 提交，第一父提交就是 base。
+          files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+          code=$(printf '%s\n' "$files" | grep -vE '^(docs/|.*\.md$)|^$' || true)
+          if [ -z "$code" ]; then
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
     name: Build, test and lint
+    needs: scope
+    # scope 在 push / dispatch 上不跑（needs 结果为 skipped，条件自然放行）
+    if: needs.scope.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -114,8 +145,9 @@ jobs:
 
   instrumented:
     name: Instrumented tests
-    # 模拟器需要 KVM，只有 PR 事件才给；push/dispatch 跳过但 job 记为 skipped
-    if: github.event_name == 'pull_request'
+    needs: scope
+    # 模拟器需要 KVM，只有 PR 事件才给；纯文档 PR 同样跳过；push/dispatch 也跳过但 job 记为 skipped
+    if: github.event_name == 'pull_request' && needs.scope.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

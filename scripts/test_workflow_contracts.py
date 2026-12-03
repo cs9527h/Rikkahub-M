@@ -153,6 +153,20 @@ class WorkflowContractsTest(unittest.TestCase):
                         f"{workflow.name}: emulator script 里有跨行结构：{stripped!r}",
                     )
 
+    def test_docs_only_prs_skip_android_and_emulator_jobs(self):
+        """纯文档 PR 不应占用 Build/Instrumented 的 runner：检查必须保留（skipped），不能整体移除。"""
+        scope = job(CI, "scope")
+        self.assertIn("docs_only", scope)
+        self.assertIn("grep -vE '^(docs/|.*\\.md$)", scope)
+        build = job(CI, "build")
+        self.assertIn("needs: scope", build)
+        self.assertIn("needs.scope.outputs.docs_only != 'true'", build)
+        instrumented = job(CI, "instrumented")
+        self.assertIn("needs: scope", instrumented)
+        self.assertIn("needs.scope.outputs.docs_only != 'true'", instrumented)
+        # 纯文档判定只能用在 pull_request 上，master push 必须保持全量
+        self.assertIn("github.event_name == 'pull_request'", scope)
+
     def test_release_body_comes_from_user_facing_notes(self):
         """Release 正文必须由 updates.json 生成，禁止再把技术发布说明整段当正文。"""
         self.assertNotIn('--notes-file "docs/releases/${VERSION}.md"', RELEASE)
