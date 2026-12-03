@@ -16,6 +16,14 @@ on:
     # 草稿转正式不会触发 opened/synchronize，缺了 ready_for_review 就会出现
     # “PR 已 ready 但主门禁从没跑过、也永远等不到结果”的空档。
     types: [opened, synchronize, reopened, ready_for_review]
+    # 纯文档/模板改动不需要编译证据，却会和代码 PR 抢同一批 runner。
+    # 只有在「全部改动都命中列表」时才跳过；任何源码改动仍跑完整门禁。
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+      - 'LICENSE'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/PULL_REQUEST_TEMPLATE.md'
   workflow_dispatch:
 
 # 同一分支上来了新提交就取消旧运行：等待中的 job 不必再占 runner 和缓存写权限。

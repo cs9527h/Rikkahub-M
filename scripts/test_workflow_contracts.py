@@ -28,6 +28,15 @@ class WorkflowContractsTest(unittest.TestCase):
         self.assertNotIn("assembleGithubRelease", CI)
         self.assertIn(":app:assembleGithubDebug", CI)
 
+    def test_docs_only_pull_requests_skip_the_android_build(self):
+        """纯文档 PR 不该占用 Android runner：合并高峰期它们把代码 PR 挤在队列里。"""
+        match = re.search(r"(?ms)^on:\n(.*?)(?=^[a-z])", CI)
+        self.assertIsNotNone(match, "CI workflow must declare triggers")
+        block = match.group(1)
+        self.assertIn("paths-ignore:", block)
+        for pattern in ("docs/**", "**.md", "LICENSE"):
+            self.assertIn(pattern, block)
+
     def test_publish_requires_successful_build_and_upgrade(self):
         publish = job(RELEASE, "publish")
         needs = re.search(r"^    needs: \[([^]]+)\]$", publish, re.M)
