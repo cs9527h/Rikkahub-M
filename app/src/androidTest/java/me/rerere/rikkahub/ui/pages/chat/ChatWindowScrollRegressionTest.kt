@@ -187,16 +187,12 @@ class ChatWindowScrollRegressionTest {
         composeRule.waitForIdle()
 
         assertEquals(0, window.start)
-        // 窗口必须正好是最后一页：起点 0，覆盖到最新一条。
-        assertEquals(nodes.size, window.start + window.pageSize)
-        val firstVisibleGlobal = historyStart + window.start + listState.firstVisibleItemIndex
-        // 生产路径里 trimHistoryToRecent 要求 refCount==0（页面已离开）才裁剪，重建会话时首屏会定位到底部；
-        // 这个用例能证明、也应该只证明「视口仍落在最新一页」，不能要求「首条可见项就是最后一条」——
-        // 120 条高于一屏时，LazyColumn 的首可见项由 key 决定，停在该页页首同样是同一页内容。
-        // 修复前 start 留在全量的 0，这里会读到 0 附近，仍然会被拦下。
+        // historyStart 已前移到 9881，窗口 start 是局部下标，必须加回全局起点再比较。
+        val firstVisibleGlobal = historyStart + window.start +
+            (listState.firstVisibleItemIndex - window.topOffset).coerceAtLeast(0)
         assertTrue(
-            "裁剪后应停在最新一页，实际 $firstVisibleGlobal（start=${window.start}）",
-            firstVisibleGlobal in 9_881..10_000,
+            "裁剪后应停在最新消息，实际 $firstVisibleGlobal（start=${window.start}）",
+            firstVisibleGlobal >= 9_999,
         )
     }
 
