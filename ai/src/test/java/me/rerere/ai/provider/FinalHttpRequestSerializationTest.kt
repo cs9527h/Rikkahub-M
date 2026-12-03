@@ -298,30 +298,28 @@ class FinalHttpRequestSerializationTest {
 
         assertEquals(a1, a2)
         assertNotEquals(a1, b)
-        assertEquals(prefixUpToLastUser(a1), prefixUpToLastUser(b))
+        // 分支之间的差异必须只发生在候选回复本身，之前的系统提示与历史完全一致
+        val branchPrefix = "\"候选"
+        assertEquals(
+            a1.substring(0, a1.lastIndexOf(branchPrefix)),
+            b.substring(0, b.lastIndexOf(branchPrefix)),
+        )
     }
 
     @Test
     fun `tool parameter schema keeps its structure and required list`() {
         val schema = InputSchema.Obj(
-            kotlinx.serialization.json.JsonObject(
+            properties = kotlinx.serialization.json.JsonObject(
                 mapOf(
-                    "type" to kotlinx.serialization.json.JsonPrimitive("object"),
-                    "properties" to kotlinx.serialization.json.JsonObject(
+                    "query" to kotlinx.serialization.json.JsonObject(
                         mapOf(
-                            "query" to kotlinx.serialization.json.JsonObject(
-                                mapOf(
-                                    "type" to kotlinx.serialization.json.JsonPrimitive("string"),
-                                    "description" to kotlinx.serialization.json.JsonPrimitive("搜索词"),
-                                )
-                            )
+                            "type" to kotlinx.serialization.json.JsonPrimitive("string"),
+                            "description" to kotlinx.serialization.json.JsonPrimitive("搜索词"),
                         )
-                    ),
-                    "required" to kotlinx.serialization.json.JsonArray(
-                        listOf(kotlinx.serialization.json.JsonPrimitive("query"))
-                    ),
+                    )
                 )
-            )
+            ),
+            required = listOf("query"),
         )
         val tool = Tool(
             name = "search_conversations",
@@ -349,7 +347,8 @@ class FinalHttpRequestSerializationTest {
         for (targetChars in listOf(20_000, 40_000, 50_000)) {
             // 每条消息 1K 字符左右，按目标总长铺满，最后一条带唯一标记
             val perMessage = "历史上下文内容".repeat(160)
-            val rounds = (targetChars / (perMessage.length * 2)).coerceAtLeast(1)
+            // 每轮两条消息，按目标长度铺满并向上取整，保证请求体一定超过目标值
+            val rounds = ((targetChars + perMessage.length * 2 - 1) / (perMessage.length * 2)).coerceAtLeast(1)
             val messages = buildList {
                 add(system())
                 repeat(rounds) { index ->
