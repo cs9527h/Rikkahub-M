@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -90,7 +92,7 @@ private val themeJson = Json {
     prettyPrint = true
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingThemePage(vm: SettingVM = koinViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -169,36 +171,44 @@ fun SettingThemePage(vm: SettingVM = koinViewModel()) {
                 }
 
                 item("customThemesHeader") {
-                    Row(
+                    // 横排放不下时换行：200% 字号下两个按钮会自动落到第二行，而不是把标签压成省略号
+                    FlowRow(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
                             text = stringResource(R.string.setting_theme_page_custom_themes),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(end = 8.dp),
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilledTonalButton(
-                                onClick = { showImportDialog = true }
-                            ) {
-                                Icon(HugeIcons.FileImport, null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(stringResource(R.string.setting_theme_page_import_theme))
+                        FilledTonalButton(
+                            onClick = { showImportDialog = true }
+                        ) {
+                            Icon(
+                                imageVector = HugeIcons.FileImport,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.setting_theme_page_import_theme))
+                        }
+                        FilledTonalButton(
+                            onClick = {
+                                editingTheme = null
+                                showEditSheet = true
                             }
-                            FilledTonalButton(
-                                onClick = {
-                                    editingTheme = null
-                                    showEditSheet = true
-                                }
-                            ) {
-                                Icon(HugeIcons.PlusSign, null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(stringResource(R.string.setting_theme_page_add_theme))
-                            }
+                        ) {
+                            Icon(
+                                imageVector = HugeIcons.PlusSign,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.setting_theme_page_add_theme))
                         }
                     }
                 }

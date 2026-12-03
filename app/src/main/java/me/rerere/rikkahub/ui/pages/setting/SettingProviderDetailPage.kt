@@ -603,7 +603,7 @@ private fun ModelSettingsForm(
     var draftOverrides by remember(model.id) { mutableStateOf(emptySet<ModelDraftOverride>()) }
 
     fun setModelId(id: String) {
-        onModelChange(model.withEditedDraftModelId(id, draftOverrides))
+        onModelChange(model.withEditedDraftModelId(id, draftOverrides, parentProvider))
     }
 
     Column {
@@ -787,6 +787,7 @@ private fun AddModelButton(
             remoteModels = remoteModels,
             onRefresh = onRefresh,
             selectedModels = selectedModels,
+            providerType = parentProvider,
             onModelSelected = { model ->
                 onImportModels(listOf(model))
             },
@@ -909,6 +910,7 @@ private fun ModelPicker(
     remoteModels: RemoteModels,
     onRefresh: () -> Unit,
     selectedModels: List<Model>,
+    providerType: ProviderSetting,
     onModelSelected: (Model) -> Unit,
     onModelDeselected: (Model) -> Unit,
     onAllModelSelected: (List<Model>) -> Unit,
@@ -1054,7 +1056,7 @@ private fun ModelPicker(
                                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
                                         val modelMeta = remember(it, saved, remoteModels.hasCapabilityMetadata) {
-                                            it.previewCapabilities(saved, remoteModels.hasCapabilityMetadata)
+                                            it.previewCapabilities(saved, remoteModels.hasCapabilityMetadata, providerType)
                                         }
                                         ModelModalityTag(
                                             model = modelMeta,
@@ -1167,6 +1169,8 @@ private fun ModelModalitySelector(
                     when (modality) {
                         Modality.TEXT -> R.string.setting_provider_page_text
                         Modality.IMAGE -> R.string.setting_provider_page_image
+                        Modality.AUDIO -> R.string.audio
+                        Modality.VIDEO -> R.string.video
                     }
                 ),
                 selected = selected,
@@ -1190,6 +1194,8 @@ private fun ModelModalitySelector(
                     when (modality) {
                         Modality.TEXT -> R.string.setting_provider_page_text
                         Modality.IMAGE -> R.string.setting_provider_page_image
+                        Modality.AUDIO -> R.string.audio
+                        Modality.VIDEO -> R.string.video
                     }
                 ),
                 selected = selected,

@@ -48,7 +48,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.center
@@ -188,6 +190,7 @@ fun SettingAboutPage() {
                     )
                     // 每点一次，轮廓变形到下一个形状
                     var shapeIndex by remember { mutableIntStateOf(0) }
+                    val logoDescription = stringResource(R.string.about_page_logo_description)
                     val shapePosition by animateFloatAsState(
                         targetValue = shapeIndex.toFloat(),
                         animationSpec = MaterialTheme.motionScheme.slowSpatialSpec(),
@@ -202,7 +205,10 @@ fun SettingAboutPage() {
                         Box(
                             modifier = Modifier
                                 .size(136.dp)
-                                .semantics { contentDescription = "Logo" }
+                                .semantics {
+                                    contentDescription = logoDescription
+                                    role = Role.Button
+                                }
                                 .onGloballyPositioned { logoCoordinates = it }
                                 .graphicsLayer {
                                     scaleX = logoScale
