@@ -198,6 +198,28 @@ class WorkflowContractsTest(unittest.TestCase):
         self.assertIn("github.event_name != 'pull_request'", instrumented)
         self.assertIn("ci:full", instrumented)
 
+    def test_release_lint_gate_provisions_its_own_toolchain(self):
+        """Lint 是发布必过门禁，即使前面步骤被跳过也必须能真跑。
+
+        回归案例 run 47132575236 / job 144345979816：guard contracts 先失败，
+        setup-node 与 "Prepare web-ui build tools" 因此被跳过，Lint 步骤再跑
+        :app:lintGithubDebug 时 :web:buildWebUi 找不到 pnpm 而失败，最终在
+        Actions 上显示成一条并不存在的 "lint 违规"。所以 Lint 之前必须有一个
+        同样在 !cancelled() 下执行、且自备 pnpm 的准备步骤。
+        """
+        build = job(RELEASE, "build")
+        lint = re.search(r"(?ms)- name: Android Lint.*?(?=\n      - |\Z)", build)
+        self.assertIsNotNone(lint, "release 必须保留必过的 Android Lint 步骤")
+        self.assertIn("!cancelled()", lint.group(0))
+        prep = re.search(r"(?ms)- name: Prepare web-ui toolchain for lint\n(.*?)(?=      - name: Android Lint)", build)
+        self.assertIsNotNone(prep, "Lint 前必须有自备 web-ui 工具链的步骤")
+        self.assertIn("!cancelled()", prep.group(0))
+        self.assertIn("corepack prepare pnpm@", prep.group(0))
+        self.assertIn("pnpm --dir web-ui install", prep.group(0))
+        # 工具链缺失时必须明确标注“这不是 lint 违规”，不能伪装成违规结论。
+        self.assertIn("not a lint violation", lint.group(0))
+
+
 
 if __name__ == "__main__":
     unittest.main()
