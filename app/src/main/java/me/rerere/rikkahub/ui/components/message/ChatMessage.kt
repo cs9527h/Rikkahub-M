@@ -358,6 +358,7 @@ fun ChatMessage(
     if (showSelectCopySheet) {
         ChatMessageCopySheet(
             message = message,
+            onQuoteSelection = onQuote,
             onDismissRequest = {
                 showSelectCopySheet = false
             }
