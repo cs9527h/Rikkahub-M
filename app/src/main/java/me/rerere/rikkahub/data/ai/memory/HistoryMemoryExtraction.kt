@@ -73,13 +73,19 @@ internal fun parseHistoryCandidates(
             evidence !in excerpt.text || fact.length !in 4..600 || subject.length !in 2..80 ||
             findForbiddenMemoryContent(fact) != null || findForbiddenMemoryContent(evidence) != null
         ) return@mapNotNull null
+        // RM-032：模型交上来的每一条都再过一次「值不值得记」——问句、寒暄、临时任务、
+        // 虚构/引用、凭据和批内重复在这里被丢掉，不会变成以后每轮都被召回的噪声。
+        val verdict = MemoryValueGate.judge(
+            MemoryFactInput(fact = fact, evidence = evidence, category = item.category, subject = subject),
+        )
+        if (verdict.dropped) return@mapNotNull null
         HistoryMemoryCandidate(
             jobId = jobId,
             key = factKey(fact),
             // scope 由任务在写库时补上（checkpoint 里 copy(scope = ...)）
             category = item.category,
             subject = subject,
-            fact = fact,
+            fact = verdict.text,
             evidence = evidence,
             conversationId = conversationId,
             messageId = excerpt.messageId,
