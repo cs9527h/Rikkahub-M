@@ -327,7 +327,6 @@ class BackupManager(
                                 restoredLaunchCount = json.launchCountOf(migrated)
                                 json.decodeFromString<Settings>(migrated).also { require(!it.init) }
                             }
-                            restoredSettings = originalSettings?.let(::remapManagedAssets)
                             val coreAssetPaths = originalSettings?.let(::coreAssetUris).orEmpty()
                                 .mapNotNull { BackupFileUris.relativePath(it, ATTACHMENT_FOLDERS.toSet()) }.toSet()
                             for (entry in zip.entries()) {
@@ -376,6 +375,7 @@ class BackupManager(
                                 // Never bind restored settings to an unrelated same-name live file.
                                 BackupFileUris.requireStagedCoreAssets(coreAssetPaths, seen)
                             }
+                            restoredSettings = originalSettings?.let { remapManagedAssets(it, seen) }
                         }
                         require(restoredEntries > 0) { "No selected data found in the backup" }
                         require(
@@ -444,8 +444,9 @@ class BackupManager(
         }
     }
 
-    private fun remapManagedAssets(settings: Settings): Settings {
-        fun relocate(value: String) = BackupFileUris.restoreUri(value, context.filesDir, ATTACHMENT_FOLDERS.toSet())
+    private fun remapManagedAssets(settings: Settings, staged: Set<String>): Settings {
+        val folders = ATTACHMENT_FOLDERS.toSet()
+        fun relocate(value: String) = BackupFileUris.restoreUri(value, context.filesDir, folders, staged)
         fun avatar(value: Avatar): Avatar = if (value is Avatar.Image) value.copy(url = relocate(value.url)) else value
         return settings.copy(
             displaySetting = settings.displaySetting.copy(userAvatar = avatar(settings.displaySetting.userAvatar)),
