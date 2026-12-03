@@ -166,7 +166,7 @@
   <string name="backup_page_s3_secret_access_key">Секретный ключ доступа</string>
   <string name="backup_page_test_connection">Проверить подключение</string>
   <string name="backup_page_username">Имя пользователя</string>
-  <string name="calculating">Вычисление...</string>
+  <string name="calculating">Вычисление…</string>
   <string name="cancel">Отмена</string>
   <string name="cancel_edit">Отменить редактирование</string>
   <string name="chain_of_thought_collapse">Свернуть</string>
@@ -206,7 +206,7 @@
   <string name="chat_page_compress_context">Сжать историю</string>
   <string name="chat_page_compress_context_desc">Сжать переписку в краткое резюме, чтобы сэкономить токены</string>
   <string name="chat_page_compress_context_title">Сжать историю чата</string>
-  <string name="chat_page_compressing">Сжатие...</string>
+  <string name="chat_page_compressing">Сжатие…</string>
   <string name="chat_page_conversation_system_prompt">Системный запрос для беседы</string>
   <string name="chat_page_conversation_system_prompt_clear">Очистить</string>
   <string name="chat_page_conversation_system_prompt_hint">Переопределить системный промпт ассистента для этого разговора</string>
@@ -255,7 +255,7 @@
   <string name="delete">Удалить</string>
   <string name="edit">Редактировать</string>
   <string name="editing">Редактирование</string>
-  <string name="emoji_picker_search_placeholder">Поиск эмодзи...</string>
+  <string name="emoji_picker_search_placeholder">Поиск эмодзи…</string>
   <string name="emoji_picker_select_skin_tone">Выберите тон кожи</string>
   <string name="error_title_compress_conversation">Сжатие переписки не удалось</string>
   <string name="error_title_generate_title">Не удалось автоматически сгенерировать заголовок</string>
@@ -822,8 +822,8 @@
   <string name="setting_tts_page_add_provider_content_description">Добавить поставщика TTS</string>
   <string name="setting_tts_page_api_key">Ключ API</string>
   <string name="setting_tts_page_api_key_description">Ваш ключ API поставщика</string>
-  <string name="setting_tts_page_api_key_placeholder_gemini">AIza...</string>
-  <string name="setting_tts_page_api_key_placeholder_openai">sk-...</string>
+  <string name="setting_tts_page_api_key_placeholder_gemini">AIza…</string>
+  <string name="setting_tts_page_api_key_placeholder_openai">sk-…</string>
   <string name="setting_tts_page_base_url">Базовый URL</string>
   <string name="setting_tts_page_base_url_description">Базовый URL-адрес конечной точки API</string>
   <string name="setting_tts_page_base_url_placeholder">https://api.openai.com/v1</string>
@@ -876,7 +876,7 @@
   <string name="skills_page_add_title">Добавить навык</string>
   <string name="skills_page_delete_message">Вы уверены, что хотите удалить "%s"? Это действие нельзя отменить.</string>
   <string name="skills_page_delete_title">Удалить навык</string>
-  <string name="skills_page_downloading">Загрузка...</string>
+  <string name="skills_page_downloading">Загрузка…</string>
   <string name="skills_page_empty_hint">Нажмите кнопку + в правом нижнем углу, чтобы добавить навык</string>
   <string name="skills_page_empty_title">Навыки отсутствуют</string>
   <string name="skills_page_import_confirm">Импорт</string>
@@ -915,7 +915,7 @@
   <string name="tag_input_dialog_create_new">Создать новый тег</string>
   <string name="tag_input_dialog_existing_tags">Существующие теги</string>
   <string name="tag_input_dialog_label">Название тега</string>
-  <string name="tag_input_dialog_placeholder">Введите имя тега...</string>
+  <string name="tag_input_dialog_placeholder">Введите имя тега…</string>
   <string name="tag_input_dialog_tag_exists">Тег с таким именем уже существует</string>
   <string name="tag_input_dialog_title">Добавить тег</string>
   <string name="take_picture">Сделать фото</string>
@@ -934,12 +934,12 @@
   <string name="title_activity_safe_mode">Безопасный режим</string>
   <string name="tools_warning">Текущая модель не поддерживает вызов инструментов. Чтобы использовать функции поиска/MCP, включите возможности инструментов модели в настройках.</string>
   <string name="translate">Перевести</string>
-  <string name="translating">Перевод...</string>
+  <string name="translating">Перевод…</string>
   <string name="translation_clear">Очистить перевод</string>
   <string name="translation_language_selection_title">Выберите язык перевода</string>
   <string name="translation_text">Перевод</string>
   <string name="translator_page_cancel">Отмена</string>
-  <string name="translator_page_input_placeholder">Введите текст для перевода...</string>
+  <string name="translator_page_input_placeholder">Введите текст для перевода…</string>
   <string name="translator_page_result_placeholder">Результат перевода будет показан здесь</string>
   <string name="translator_page_title">Переводчик</string>
   <string name="translator_page_translate">Перевести</string>
@@ -1614,7 +1614,7 @@
   <string name="skills_page_import_error_read_entry">Не удалось прочитать %1$s</string>
   <string name="skills_page_import_error_invalid_format">%1$s имеет неверный формат: %2$s</string>
   <string name="skills_page_import_error_save_failed">Не удалось сохранить навык: %1$s</string>
-  <string name="skills_page_skill_body_placeholder">Инструкции...</string>
+  <string name="skills_page_skill_body_placeholder">Инструкции…</string>
   <string name="skills_page_clear_search">Очистить</string>
   <string name="skills_page_builtin_tag">Встроенный</string>
   <string name="skill_detail_page_close">Закрыть</string>
