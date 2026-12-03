@@ -66,6 +66,22 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Generate throwaway keystore for benchmark build
+        # benchmarkRelease 走 release 签名配置，没有 keystore 会在 validateSigning 阶段直接失败
+        # （首次运行实测：Keystore file not set for signing config release）。这里只为跑基准
+        # 生成一次性自签证书，产物不上传、不发布。
+        run: |
+          keytool -genkeypair \
+            -keystore "$RUNNER_TEMP/bench.jks" \
+            -storepass bench-only -keypass bench-only \
+            -alias bench -keyalg RSA -keysize 2048 -validity 2 \
+            -dname "CN=benchmark-only" >/dev/null 2>&1
+          {
+            echo "MATE_KEYSTORE_PATH=$RUNNER_TEMP/bench.jks"
+            echo "MATE_KEYSTORE_PASSWORD=bench-only"
+            echo "MATE_KEY_ALIAS=bench"
+            echo "MATE_KEY_PASSWORD=bench-only"
+          } >> "$GITHUB_ENV"
       - name: Run StartupBenchmarks
         uses: reactivecircus/android-emulator-runner@v2
         with:
