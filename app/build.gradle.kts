@@ -195,6 +195,10 @@ configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configu
 }
 
 dependencies {
+    // 只抬传递依赖的版本，不新增直接依赖：guava 由 media3-common 引入
+    constraints {
+        implementation(libs.guava)
+    }
     implementation(libs.quickjs)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -299,7 +303,14 @@ dependencies {
     implementation(libs.reorderable)
 
     // icons
-    implementation(libs.huge.icons)
+    // hugeicons-compose 的 POM 里挂着 appcompat 与 material 1.13（它只是个 Compose 图标库，
+    // 运行时用不到这两套 View 体系）。material 在本仓库只有这一个父依赖，排除后
+    // 少 1355 个类以及整套 Material 主题/颜色/尺寸资源；appcompat 若还有别的模块需要，
+    // 仍会从那条路径进来，不会真的缺类。
+    implementation(libs.huge.icons) {
+        exclude(group = "com.google.android.material")
+        exclude(group = "androidx.appcompat")
+    }
 
     // image viewer
     implementation(libs.image.viewer)

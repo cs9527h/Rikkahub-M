@@ -8,7 +8,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharedFlow
@@ -25,7 +24,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import me.rerere.ai.provider.Model
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
@@ -120,13 +118,11 @@ class ChatVM(
             currentText = inputState.textContent.text.toString(),
             editing = inputState.isEditing(),
         )?.let { inputState.setMessageText(it) }
-        // 边打字边存：防抖 400ms，避免每个字符都写一次偏好文件
+        // 原草稿与编辑正文分开取快照；apply 异步写盘，保持内存更新与退出时的最后一次写入顺序一致。
         viewModelScope.launch {
-            snapshotFlow { inputState.textContent.text.toString() }
+            snapshotFlow { inputState.draftTextForPersistence() }
                 .debounce(400)
-                .collect { text ->
-                    withContext(Dispatchers.IO) { draft.persist(text, inputState.isEditing()) }
-                }
+                .collect { text -> draft.persist(text, editing = false) }
         }
 
         // 添加对话引用
@@ -143,7 +139,7 @@ class ChatVM(
 
     override fun onCleared() {
         // 退出前再存一次：防抖窗口内最后几个字符不能丢
-        draft.persist(inputState.textContent.text.toString(), inputState.isEditing())
+        draft.persist(inputState.draftTextForPersistence(), editing = false)
         chatService.clearDraftAttachmentReferences(draftReferenceOwner)
         voiceSession.stop()
         super.onCleared()
