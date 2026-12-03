@@ -703,12 +703,22 @@ internal class HistoryMemoryManager(
         if (mergeInto != null) {
             check(!mergeInto.isOutdated) { "请先在记忆管理中恢复该记忆的召回" }
             val current = memories.getFile(scope, mergeInto.path)
-            if (current?.containsFact(normalizedKey) == true) {
-                dao.setStatus(id, key, if (source in current.body) "saved" else "duplicate")
+                ?: error("旧记忆已变更，请重新打开候选检查")
+            check(!current.isOutdated) { "请先在记忆管理中恢复该记忆的召回" }
+            val alreadyHasFact = current.containsFact(normalizedKey)
+            if (alreadyHasFact && current.hasHistoryAnchor(source)) {
+                dao.setStatus(id, key, "saved")
                 return@withLock
             }
-            check(current?.version == mergeInto.version) { "旧记忆已变更，请重新打开候选检查" }
-            when (val result = memories.writeFile(scope, mergeInto.path, mergeInto.appendedHistoryFact(fact, source), mergeInto.version)) {
+            check(current.version == mergeInto.version) { "旧记忆已变更，请重新打开候选检查" }
+            val result = if (alreadyHasFact) {
+                // The user explicitly chose this merge. Keep the new message as another
+                // source without repeating the same fact or changing the recall body.
+                memories.appendToFile(scope, current.path, source, current.version)
+            } else {
+                memories.writeFile(scope, current.path, current.appendedHistoryFact(fact, source), current.version)
+            }
+            when (result) {
                 is MemoryWriteResult.Success -> dao.setStatus(id, key, "saved")
                 is MemoryWriteResult.Conflict -> error("旧记忆已变更，请重新打开候选检查")
                 is MemoryWriteResult.Rejected -> error(result.reason)
@@ -740,9 +750,7 @@ internal class HistoryMemoryManager(
             is MemoryWriteResult.Success -> dao.setStatus(id, key, "saved")
             is MemoryWriteResult.Conflict -> {
                 check(result.current?.containsFact(normalizedKey) == true) { "已有记忆内容不同，请在记忆管理中检查" }
-                val recoveredWrite = result.current?.body?.lineSequence()?.any {
-                    it.startsWith("<!-- history-source ") && it.endsWith(" ${candidate.jobId} -->")
-                } == true
+                val recoveredWrite = result.current?.hasHistoryAnchor(source) == true
                 dao.setStatus(id, key, if (recoveredWrite) "saved" else "duplicate")
             }
             is MemoryWriteResult.Rejected -> error(result.reason)
@@ -1149,6 +1157,9 @@ internal class HistoryMemoryManager(
          */
         const val MAX_BATCH_ATTEMPTS = 3
     }
+
+    private fun MemoryFile.hasHistoryAnchor(source: String): Boolean =
+        body.lineSequence().any { it == source }
 
     private fun MemoryFile.containsFact(key: String): Boolean = body.lineSequence().any {
         it.startsWith("- [stated] ") && factKey(it.removePrefix("- [stated] ")) == key
