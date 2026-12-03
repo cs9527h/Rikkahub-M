@@ -1,5 +1,6 @@
 package me.rerere.ai.provider
 
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -87,7 +88,7 @@ class ProviderProtocolMatrixTest {
     private fun sentBody(): JsonObject = json.parseToJsonElement(gateway.lastBody()).jsonObject
 
     @Test
-    fun `chat completions maps system multimodal tools and reasoning`() {
+    fun `chat completions maps system multimodal tools and reasoning`() = runBlocking {
         gateway.respond(ScriptedResponse.sse("data: [DONE]\n\n"))
         OpenAIProvider(gateway.client)
             .streamText(
@@ -122,7 +123,7 @@ class ProviderProtocolMatrixTest {
     }
 
     @Test
-    fun `chat completions drops sampling parameters for models that reject them`() {
+    fun `chat completions drops sampling parameters for models that reject them`() = runBlocking {
         gateway.respond(ScriptedResponse.sse("data: [DONE]\n\n"))
         // GPT-5 系不接受 temperature，带上会被 400
         OpenAIProvider(gateway.client)
@@ -140,7 +141,7 @@ class ProviderProtocolMatrixTest {
     }
 
     @Test
-    fun `responses api moves system into instructions and uses input`() {
+    fun `responses api moves system into instructions and uses input`() = runBlocking {
         gateway.respond(ScriptedResponse.sse("data: [DONE]\n\n"))
         OpenAIProvider(gateway.client)
             .streamText(
@@ -178,7 +179,7 @@ class ProviderProtocolMatrixTest {
     }
 
     @Test
-    fun `claude keeps system at top level and sends bare base64 image data`() {
+    fun `claude keeps system at top level and sends bare base64 image data`() = runBlocking {
         gateway.respond(ScriptedResponse.sse("event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"))
         ClaudeProvider(gateway.client)
             .streamText(
@@ -217,7 +218,7 @@ class ProviderProtocolMatrixTest {
     }
 
     @Test
-    fun `google sends systemInstruction contents and functionDeclarations`() {
+    fun `google sends systemInstruction contents and functionDeclarations`() = runBlocking {
         gateway.respond(
             ScriptedResponse.sse(
                 "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"ok\"}]},\"finishReason\":\"STOP\"}]}\n\n",
@@ -264,7 +265,7 @@ class ProviderProtocolMatrixTest {
     }
 
     @Test
-    fun `every protocol sends the same conversation as the same bytes twice`() {
+    fun `every protocol sends the same conversation as the same bytes twice`() = runBlocking {
         val protocols: List<Pair<String, () -> Unit>> = listOf(
             "chat-completions" to {
                 gateway.respond(ScriptedResponse.sse("data: [DONE]\n\n"))

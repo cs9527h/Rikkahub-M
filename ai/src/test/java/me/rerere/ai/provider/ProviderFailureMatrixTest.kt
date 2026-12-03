@@ -220,7 +220,7 @@ class ProviderFailureMatrixTest {
             assertNotNull("$protocol 的 429 必须抛出", failure)
             assertFalse(
                 "$protocol 的额度 0/0 不该重试",
-                isRetryableFailure(failure),
+                isRetryableFailure(failure!!),
             )
             assertTrue(
                 "$protocol 应当说明是额度问题而不是网络问题：${failure?.message}",
