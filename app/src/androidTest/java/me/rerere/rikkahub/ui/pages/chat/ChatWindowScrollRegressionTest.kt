@@ -153,6 +153,45 @@ class ChatWindowScrollRegressionTest {
     }
 
     @Test
+    fun trimmingAfterGenerationEndStaysOnTheLatestPage() {
+        val window = ChatMessageWindowState(initialCount = 120)
+        lateinit var listState: LazyListState
+        var nodes by mutableStateOf(ids(9_880..9_999))
+        var historyStart by mutableStateOf(9_880)
+        var anchor by mutableStateOf<String?>(null)
+
+        composeRule.setContent {
+            listState = rememberLazyListState()
+            Harness(nodes, historyStart, following = true, window = window, anchorId = anchor, listState = listState)
+        }
+        composeRule.waitForIdle()
+
+        // 发送：ensureFullHistory 换成全量，锚到新消息
+        composeRule.runOnUiThread {
+            nodes = ids(0..9_999) + "m10000"
+            historyStart = 0
+            anchor = "m10000"
+        }
+        composeRule.waitForIdle()
+
+        // 生成结束：会话裁回最近一页（historyStart 前移 120），窗口必须重新落在这一页，
+        // 不能因为全局 start 归零就让 LazyColumn 从 m9881 开始画。
+        composeRule.runOnUiThread {
+            nodes = ids(9_881..10_000)
+            historyStart = 9_881
+            anchor = "m10000"
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(0, window.start)
+        val firstVisibleGlobal = window.start + listState.firstVisibleItemIndex
+        assertTrue(
+            "裁剪后应停在最新消息，实际 $firstVisibleGlobal（start=${window.start}）",
+            firstVisibleGlobal >= 9_999,
+        )
+    }
+
+    @Test
     fun anchorToNewMessageMovesWindowWhenReadingHistory() {
         val window = ChatMessageWindowState(initialCount = 120)
         lateinit var listState: LazyListState
