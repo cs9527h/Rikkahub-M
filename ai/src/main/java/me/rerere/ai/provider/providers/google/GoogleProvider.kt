@@ -365,40 +365,7 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                 })
             }
             if (params.model.abilities.contains(ModelAbility.REASONING)) {
-                put("thinkingConfig", buildJsonObject {
-                    put("includeThoughts", true)
-
-                    val isGeminiPro =
-                        params.model.modelId.contains(Regex("2\\.5.*pro", RegexOption.IGNORE_CASE))
-                    val useThinkingLevel =
-                        ModelRegistry.GEMINI_3_SERIES.match(modelId = params.model.modelId) ||
-                            ModelRegistry.GEMINI_4.match(modelId = params.model.modelId)
-
-                    when (params.reasoningLevel) {
-                        ReasoningLevel.AUTO -> {} // 自动模式，不设置参数
-
-                        ReasoningLevel.OFF -> {
-                            if (useThinkingLevel) {
-                                put("thinkingLevel", "minimal")
-                            } else if (!isGeminiPro) {
-                                put("thinkingBudget", 0)
-                                put("includeThoughts", false)
-                            }
-                        }
-
-                        else -> {
-                            if (useThinkingLevel) {
-                                when (params.reasoningLevel) {
-                                    ReasoningLevel.LOW -> put("thinkingLevel", "low")
-                                    ReasoningLevel.MEDIUM -> put("thinkingLevel", "medium")
-                                    else -> put("thinkingLevel", "high") // HIGH, XHIGH
-                                }
-                            } else {
-                                put("thinkingBudget", params.reasoningLevel.budgetTokens)
-                            }
-                        }
-                    }
-                })
+                put("thinkingConfig", buildThinkingConfig(params.model, params.reasoningLevel))
             }
         })
 
@@ -928,5 +895,44 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
             // thoughtsTokenCount 已经计入 completion，这里只记录拆分，不额外加总
             reasoningTokens = thoughtTokens.coerceIn(0, candidatesTokens + thoughtTokens),
         )
+    }
+}
+
+/**
+ * Gemini 的思考参数：3/4 系按 `thinkingLevel`，2.5 系按 `thinkingBudget`。
+ *
+ * 3/4 系不认识 budget，XHIGH/MAX 必须原样传 `xhigh`，否则会被压成 high 少想一半；
+ * 2.5 系没有 level 概念，按预算传。单独提出来是为了能直接断言这个映射。
+ */
+internal fun buildThinkingConfig(model: Model, reasoningLevel: ReasoningLevel): kotlinx.serialization.json.JsonObject {
+    val modelId = model.modelId
+    val isGeminiPro = modelId.contains(Regex("2\\.5.*pro", RegexOption.IGNORE_CASE))
+    val useThinkingLevel =
+        ModelRegistry.GEMINI_3_SERIES.match(modelId = modelId) ||
+            ModelRegistry.GEMINI_4.match(modelId = modelId)
+
+    return buildJsonObject {
+        put("includeThoughts", true)
+        if (useThinkingLevel) {
+            when (reasoningLevel) {
+                ReasoningLevel.AUTO -> {}
+                ReasoningLevel.OFF -> put("thinkingLevel", "minimal")
+                ReasoningLevel.LOW -> put("thinkingLevel", "low")
+                ReasoningLevel.MEDIUM -> put("thinkingLevel", "medium")
+                ReasoningLevel.HIGH -> put("thinkingLevel", "high")
+                ReasoningLevel.XHIGH, ReasoningLevel.MAX -> put("thinkingLevel", "xhigh")
+            }
+        } else {
+            when (reasoningLevel) {
+                ReasoningLevel.AUTO -> {}
+                ReasoningLevel.OFF -> {
+                    if (!isGeminiPro) {
+                        put("thinkingBudget", 0)
+                        put("includeThoughts", false)
+                    }
+                }
+                else -> put("thinkingBudget", reasoningLevel.budgetTokens)
+            }
+        }
     }
 }
