@@ -55,6 +55,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAny
@@ -235,16 +237,26 @@ internal fun ModelSelectorButton(
                 ) {
                     Icon(
                         imageVector = HugeIcons.Cancel01,
-                        contentDescription = "Clear"
+                        contentDescription = stringResource(R.string.model_selector_clear)
                     )
                 }
             }
         }
     } else {
+        // 图标单独放时按钮里没有任何文字，AutoAIIcon 也不带语义，必须由按钮自己说出「选择模型，当前 X」
+        val selectorLabel = if (model != null) {
+            stringResource(
+                R.string.model_selector_open_action_current,
+                model.displayName.ifBlank { model.modelId },
+            )
+        } else {
+            stringResource(R.string.model_selector_open_action)
+        }
         IconButton(
             onClick = {
                 state.open()
             },
+            modifier = modifier.semantics { contentDescription = selectorLabel },
         ) {
             if (model != null) {
                 AutoAIIcon(

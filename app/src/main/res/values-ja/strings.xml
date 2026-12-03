@@ -1867,4 +1867,10 @@
   <string name="chat_message_branch_previous">前のブランチ</string>
   <string name="chat_message_branch_next">次のブランチ</string>
   <string name="chat_message_usage_estimated">≈ %1$s 出力トークン（推定）</string>
+  <string name="chat_input_quick_messages">クイックメッセージ</string>
+  <string name="model_selector_open_action">モデルを選択</string>
+  <string name="model_selector_open_action_current">モデルを選択（現在: %1$s）</string>
+  <string name="model_selector_clear">モデルをクリア</string>
+  <string name="about_page_logo_description">アプリのロゴ</string>
+  <string name="setting_provider_import_config">プロバイダー設定をインポート</string>
 </resources>

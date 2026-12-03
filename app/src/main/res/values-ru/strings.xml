@@ -1867,4 +1867,10 @@
   <string name="chat_message_branch_previous">Предыдущая ветка</string>
   <string name="chat_message_branch_next">Следующая ветка</string>
   <string name="chat_message_usage_estimated">≈ %1$s токенов вывода (оценка)</string>
+  <string name="chat_input_quick_messages">Быстрые сообщения</string>
+  <string name="model_selector_open_action">Выбрать модель</string>
+  <string name="model_selector_open_action_current">Выбрать модель, текущая: %1$s</string>
+  <string name="model_selector_clear">Сбросить модель</string>
+  <string name="about_page_logo_description">Логотип приложения</string>
+  <string name="setting_provider_import_config">Импорт настроек провайдера</string>
 </resources>
