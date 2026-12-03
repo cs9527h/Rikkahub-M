@@ -121,6 +121,7 @@ import me.rerere.ui.components.RikkaConfirmDialog
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
+import java.time.LocalDate
 import java.util.Locale
 
 private enum class CenterSection { HOME, REVIEW, USAGE, TASK_HISTORY }
@@ -1118,6 +1119,8 @@ private fun GroupHeader(label: String, count: Int, collapsed: Boolean, onClick: 
 
 @Composable
 private fun MemoryRow(memory: MemoryFile, onOpen: () -> Unit, onDelete: () -> Unit) {
+    // 过期只做提示：文件仍在召回里，用户打开详情页确认后就会重新计时
+    val needsReconfirmation = remember(memory.version) { memory.needsReconfirmation(LocalDate.now()) }
     CardGroup {
         item(
             onClick = onOpen,
@@ -1135,7 +1138,11 @@ private fun MemoryRow(memory: MemoryFile, onOpen: () -> Unit, onDelete: () -> Un
             },
             headlineContent = {
                 Text(
-                    text = if (memory.isOutdated) "已过时 · ${memory.title}" else memory.title,
+                    text = when {
+                        memory.isOutdated -> "已过时 · ${memory.title}"
+                        needsReconfirmation -> "待确认 · ${memory.title}"
+                        else -> memory.title
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
