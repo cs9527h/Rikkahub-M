@@ -18,6 +18,7 @@ on:
       - '**/build.gradle.kts'
       - 'gradle/wrapper/**'
       - 'scripts/ci/dependency_audit.py'
+      - 'scripts/ci/audit_workflow_actions.py'
       - '.github/workflows/dependency-audit.yml'
 
 concurrency:
@@ -47,6 +48,18 @@ jobs:
           cache-read-only: ${{ github.event_name == 'pull_request' }}
       - name: Install Android SDK packages
         run: bash scripts/ci/install-android-sdk.sh
+      - name: Unit-test the Actions checker
+        # 解析规则本身也要有门禁：正则写坏了会静默放过未钉住的引用
+        run: python3 -m unittest scripts.test_audit_workflow_actions -v
+      - name: GitHub Actions supply-chain check
+        # OSV 只认包坐标，不认 `uses:` 引用：缺 ref 或钉在可变分支等于把 CI 交给上游随时改写。
+        # 这里只读 workflow，不改引用；tag 钉法单列进报告由人决定是否换 SHA。
+        run: |
+          set +e
+          python3 scripts/ci/audit_workflow_actions.py --json actions-audit.json | tee actions-audit.md
+          status=${PIPESTATUS[0]}
+          cat actions-audit.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
       - name: Resolve runtime classpath
         # release 运行期依赖是实际打进 APK 的那一份，比 debug 少测试库、更接近线上
         run: |
@@ -86,6 +99,8 @@ jobs:
             sbom.cdx.json
             audit.json
             audit-report.md
+            actions-audit.json
+            actions-audit.md
           if-no-files-found: warn
           retention-days: 30
       - name: Fail on unchecked packages
