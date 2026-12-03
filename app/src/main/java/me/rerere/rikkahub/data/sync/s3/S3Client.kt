@@ -82,23 +82,25 @@ class S3Client(
                 contentType = contentType,
             )
 
-            val response: HttpResponse = httpClient.request(signed.url) {
+            httpClient.prepareRequest(signed.url) {
                 method = HttpMethod.Put
                 headers {
                     signed.headers.forEach { (k, v) -> append(k, v) }
                 }
                 // Stream large files to avoid loading backup archives into heap.
                 setBody(file.readChannel())
+            }.execute { response ->
+                // A PUT does not need a response body. Avoid buffering server error pages or
+                // letting a body-read timeout replace a status code we already received.
+                val status = response.status
+                if (!status.isSuccess()) {
+                    throw S3Exception(
+                        message = "Failed to upload file: HTTP ${status.value}",
+                        responseBody = "",
+                        statusCode = status.value,
+                    )
+                }
             }
-
-            if (!response.status.isSuccess()) {
-                val errorBody = response.bodyAsText()
-                Log.e(TAG, "putObject(file) failed: ${response.status}")
-                throw S3Exception("Failed to put object: ${response.status}", errorBody)
-            }
-
-            Log.d(TAG, "putObject(file) success: $key (${file.length()} bytes)")
-            Unit
         }
     }
 
@@ -436,4 +438,5 @@ data class S3ListResult(
 class S3Exception(
     message: String,
     val responseBody: String,
+    val statusCode: Int? = null,
 ) : Exception(message)
