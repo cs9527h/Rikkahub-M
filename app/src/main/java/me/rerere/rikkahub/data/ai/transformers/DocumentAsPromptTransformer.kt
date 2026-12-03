@@ -165,6 +165,8 @@ object DocumentAsPromptTransformer : InputMessageTransformer {
         if (!file.exists() || !file.isFile) {
             return "[ERROR, file not found: ${document.fileName}]"
         }
+        val cached = documentTextCache.get(file)
+        if (cached != null) return cached
         return runCatching {
             when (document.mime) {
                 "application/pdf" -> parsePdfAsText(file)
@@ -173,9 +175,55 @@ object DocumentAsPromptTransformer : InputMessageTransformer {
                 "application/epub+zip" -> parseEpubAsText(file)
                 else -> file.readText()
             }
-        }.getOrElse {
-            if (it is CancellationException) throw it
-            "[ERROR, failed to read file: ${document.fileName}]"
-        }
+        }.onSuccess { documentTextCache.put(file, it) }
+            .getOrElse {
+                if (it is CancellationException) throw it
+                "[ERROR, failed to read file: ${document.fileName}]"
+            }
     }
 }
+
+/**
+ * 解析结果的有界缓存。
+ *
+ * 转换器每一轮都会遍历上下文里的**所有**历史消息，历史附件如果每次都重新解析 PDF，
+ * 一轮请求就要重复几秒 CPU。文件被重新拷贝时长度或修改时间会变，缓存键随之失效。
+ *
+ * 只缓存成功结果；总量按字符数封顶，避免几本大部头 PDF 把常驻内存吃掉。
+ */
+internal class DocumentTextCache(
+    private val maxEntries: Int = 8,
+    private val maxChars: Int = 2_000_000,
+) {
+    private data class Key(val path: String, val length: Long, val lastModified: Long)
+
+    private val entries = object : LinkedHashMap<Key, String>(16, 0.75f, true) {}
+    private var totalChars = 0
+
+    @Synchronized
+    fun get(file: File): String? = entries[keyOf(file)]
+
+    @Synchronized
+    fun put(file: File, text: String) {
+        if (text.length > maxChars) return
+        entries.put(keyOf(file), text)?.let { totalChars -= it.length }
+        totalChars += text.length
+        val iterator = entries.entries.iterator()
+        while (totalChars > maxChars || entries.size > maxEntries) {
+            if (!iterator.hasNext()) break
+            val entry = iterator.next()
+            iterator.remove()
+            totalChars -= entry.value.length
+        }
+    }
+
+    @Synchronized
+    fun clear() {
+        entries.clear()
+        totalChars = 0
+    }
+
+    private fun keyOf(file: File) = Key(file.absolutePath, file.length(), file.lastModified())
+}
+
+internal val documentTextCache = DocumentTextCache()

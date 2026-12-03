@@ -3,8 +3,10 @@ package me.rerere.rikkahub.data.ai.transformers
 import me.rerere.ai.ui.UIMessagePart
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * RM-030 附件注入的边界：顺序、重复、单份与总预算、截断安全。
@@ -109,6 +111,64 @@ class DocumentAsPromptTransformerTest {
     @Test
     fun `没有附件时不产生任何注入片段`() {
         assertTrue(buildDocumentPrompts(emptyList()).isEmpty())
+    }
+
+    @Test
+    fun `解析结果缓存命中后不再重复解析`() {
+        val file = File.createTempFile("doc-cache-hit", ".txt").apply {
+            writeText("第一版正文")
+            deleteOnExit()
+        }
+        val cache = DocumentTextCache(maxEntries = 4, maxChars = 1_000)
+
+        assertNull("第一次还没有缓存", cache.get(file))
+        cache.put(file, "解析结果")
+        assertEquals("第二次应直接命中", "解析结果", cache.get(file))
+    }
+
+    @Test
+    fun `文件被覆盖后缓存失效`() {
+        val file = File.createTempFile("doc-cache-stale", ".txt").apply { deleteOnExit() }
+        file.writeText("短")
+        val cache = DocumentTextCache(maxEntries = 4, maxChars = 1_000)
+        cache.put(file, "旧结果")
+
+        file.writeText("这次写得更长一些")
+
+        assertNull("长度变化后不应再返回旧正文", cache.get(file))
+    }
+
+    @Test
+    fun `超过条目上限时淘汰最久未用的一条`() {
+        val files = (1..3).map {
+            File.createTempFile("doc-cache-$it", ".txt").apply {
+                writeText("内容$it")
+                deleteOnExit()
+            }
+        }
+        val cache = DocumentTextCache(maxEntries = 2, maxChars = 10_000)
+
+        cache.put(files[0], "A")
+        cache.put(files[1], "B")
+        assertEquals("B", cache.get(files[1]))
+        cache.put(files[2], "C")
+
+        assertNull("最久未访问的 A 应被淘汰", cache.get(files[0]))
+        assertEquals("B", cache.get(files[1]))
+        assertEquals("C", cache.get(files[2]))
+    }
+
+    @Test
+    fun `单条超过字符上限的正文不进入缓存`() {
+        val file = File.createTempFile("doc-cache-huge", ".txt").apply {
+            writeText("x")
+            deleteOnExit()
+        }
+        val cache = DocumentTextCache(maxEntries = 4, maxChars = 100)
+
+        cache.put(file, "y".repeat(200))
+
+        assertNull(cache.get(file))
     }
 
     private fun nameOf(prompt: String): String =
