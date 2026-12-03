@@ -1,0 +1,251 @@
+#!/usr/bin/env python3
+"""RM-85 验收清单的机器校验（P0：计划书计数回退与并行覆盖）。
+
+问题背景：85 项靠人手勾选、手写计数，多个 AI 并行改同一份 markdown 时会出现
+「代码回退被撤回勾选」「勾选被覆盖」「头部写 42 而实际勾了 50」这类无法自查的偏差。
+
+做法：
+  * `import` 从 `docs/OPTIMIZATION_PLAN.md` 生成 `docs/acceptance/rm85-manifest.json`，
+    每条记 id / 勾选态 / 证据（PR、commit、CI 链接）/ 原文备注 / 未完成阻塞类别。
+  * `check` 校验清单与计划书一致，并检查「勾选但没有任何证据」的条目：
+      - 85 个 id 恰好各出现一次（不允许重复、缺失、错号）
+      - manifest 与计划书的勾选态逐条一致（防止一边改了另一边没改）
+      - 头部计数必须等于实际勾选数（计数不再手写可信）
+      - 已勾选条目必须有至少一条证据（PR / commit / CI 运行）
+  * `render-header` 按实际勾选数重写头部那行，避免手工算错。
+
+只读本地文件，不联网；证据 SHA 是否真在历史里由 `--verify-git` 在有完整历史时额外查。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from dataclasses import dataclass, field, asdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+PLAN = ROOT / "docs" / "OPTIMIZATION_PLAN.md"
+MANIFEST = ROOT / "docs" / "acceptance" / "rm85-manifest.json"
+
+ITEM_RE = re.compile(r"^- \[(?P<mark>[ xX])\] (?P<id>RM-\d{3})\s*(?P<body>.*)$")
+HEADER_COUNT_RE = re.compile(r"\*\*(\d+)\s*/\s*85")
+PR_RE = re.compile(r"\[#(\d+)\]|#(\d{3,5})")
+SHA_RE = re.compile(r"`([0-9a-f]{7,40})`")
+CI_RE = re.compile(r"https://github\.com/cs9527h/Rikkahub-M/actions/runs/(\d+)")
+
+# 未完成条目的阻塞分类：用于“为什么没勾”可查询，而不是一句“待办”
+BLOCKERS = [
+    ("device", ("真机", "设备", "录屏", "平板", "折叠屏", "横屏", "键盘", "模拟器外")),
+    ("benchmark", ("帧率", "Perfetto", "Macrobenchmark", "P50", "P95", "基准", "掉帧", "耗电", "内存压力", "PSS")),
+    ("credentials", ("真实接口", "凭据", "API key", "扣费", "供应商接口", "真实 API")),
+    ("corpus", ("标注", "语料", "Recall@", "留出", "数据集")),
+    ("upstream", ("上游", "RikkaHub", "移植", "差异")),
+    ("release", ("发布", "Tag", "APK 签名", "versionCode", "候选构建")),
+    ("uiflow", ("点击", "交互", "动画", "布局", "视觉")),
+]
+
+
+@dataclass
+class Item:
+    id: str
+    checked: bool
+    evidence: dict = field(default_factory=dict)
+    limits: list = field(default_factory=list)
+    blockers: list = field(default_factory=list)
+    evidence_gap: bool = False
+    note: str = ""
+
+
+def parse_plan(path: Path = PLAN) -> tuple[list[Item], int | None, str]:
+    text = path.read_text(encoding="utf-8")
+    header = HEADER_COUNT_RE.search(text)
+    header_count = int(header.group(1)) if header else None
+    items: list[Item] = []
+    for line in text.splitlines():
+        m = ITEM_RE.match(line)
+        if not m:
+            continue
+        body = m.group("body")
+        checked = m.group("mark").lower() == "x"
+        prs = sorted({a or b for a, b in PR_RE.findall(body)})
+        shas = sorted(set(SHA_RE.findall(body)))
+        runs = sorted(set(CI_RE.findall(body)))
+        evidence = {}
+        if prs:
+            evidence["prs"] = [int(p) for p in prs]
+        if shas:
+            evidence["commits"] = shas
+        if runs:
+            evidence["ci_runs"] = [int(r) for r in runs]
+        # 原文里的“待…/未测/未做/仍未”就是已知限制，单独留下来给验收人看
+        limits = []
+        for chunk in re.split(r"；|。", body):
+            if re.search(r"未(测|做|验|覆盖|合入|能)|待[^，。]{0,12}|尚未", chunk):
+                cleaned = re.sub(r"[（(][^）)]*[）)]", "", chunk).strip()
+                if cleaned:
+                    limits.append(cleaned[:120])
+        blockers = [name for name, keys in BLOCKERS if any(k in body for k in keys)]
+        gap = checked and not any(evidence.get(k) for k in ("prs", "commits", "ci_runs"))
+        items.append(Item(
+            id=m.group("id"),
+            checked=checked,
+            evidence=evidence,
+            limits=limits[:4],
+            blockers=[] if checked else blockers,
+            evidence_gap=gap,
+            note=re.sub(r"[（(][^）)]*[）)]", "", body).strip()[:160],
+        ))
+    return items, header_count, text
+
+
+def load_manifest(path: Path = MANIFEST) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def build_manifest(items: list[Item], header_count: int | None) -> dict:
+    return {
+        "schema": 1,
+        "source": "docs/OPTIMIZATION_PLAN.md",
+        "total": 85,
+        "checked": sum(1 for i in items if i.checked),
+        "plan_header_count": header_count,
+        "items": [asdict(i) for i in items],
+    }
+
+
+def check(plan_items: list[Item], header_count: int | None, manifest: dict,
+          verify_git: bool = False, strict: bool = False) -> list[str]:
+    problems: list[str] = []
+    expected_ids = [f"RM-{n:03d}" for n in range(1, 86)]
+
+    ids = [i.id for i in plan_items]
+    if ids != expected_ids:
+        missing = sorted(set(expected_ids) - set(ids))
+        dup = sorted({x for x in ids if ids.count(x) > 1})
+        extra = sorted(set(ids) - set(expected_ids))
+        if missing:
+            problems.append(f"计划书缺条目：{missing}")
+        if dup:
+            problems.append(f"计划书重复条目：{dup}")
+        if extra:
+            problems.append(f"计划书越界编号：{extra}")
+        if not (missing or dup or extra):
+            problems.append("计划书条目顺序应与 RM-001..RM-085 一致")
+
+    m_items = manifest.get("items", [])
+    if [i.get("id") for i in m_items] != ids:
+        problems.append("manifest 与计划书的条目序列不一致（有人只改了一边）")
+
+    plan_map = {i.id: i for i in plan_items}
+    for m in m_items:
+        rid = m.get("id")
+        p = plan_map.get(rid)
+        if p is None:
+            continue
+        if bool(m.get("checked")) != p.checked:
+            problems.append(f"{rid} 勾选态不一致：manifest={m.get('checked')} 计划书={p.checked}")
+
+    checked = [i for i in plan_items if i.checked]
+    if header_count is not None and header_count != len(checked):
+        problems.append(f"头部计数 {header_count}/85 与实际勾选 {len(checked)} 不一致")
+    if manifest.get("checked") != len(checked):
+        problems.append(f"manifest 计数 {manifest.get('checked')} 与实际勾选 {len(checked)} 不一致")
+
+    gaps = [i.id for i in checked if i.evidence_gap]
+    if gaps and strict:
+        problems.append(f"{len(gaps)} 项已勾选但没有任何 PR/commit/CI 证据：{', '.join(gaps)}")
+
+    if verify_git:
+        import subprocess
+        have = subprocess.run(["git", "-C", str(ROOT), "log", "--all", "--format=%H"],
+                              capture_output=True, text=True).stdout.split()
+        for i in checked:
+            for sha in i.evidence.get("commits", []):
+                if not any(h.startswith(sha) for h in have):
+                    problems.append(f"{i.id} 的证据提交 {sha} 不在当前仓库历史里")
+    return problems
+
+
+def render_header(plan_path: Path, count: int) -> str:
+    """按实际勾选数重写“当前进度”那一行，保留其后的“最后更新”等后缀。"""
+    text = plan_path.read_text(encoding="utf-8")
+    pct = count / 85 * 100
+    lines, replaced = [], False
+    for line in text.splitlines():
+        if not replaced and line.startswith("当前进度"):
+            close = line.find("）")
+            suffix = line[close + 1:] if close >= 0 else ""
+            # 旧行是 **42 / 85（49.4%）**，右括号后面还带一个闭合的 **，不剥掉会渲染成 ****。
+            while suffix.startswith("**"):
+                suffix = suffix[2:]
+            lines.append(f"当前进度：正式勾选 **{count} / 85（{pct:.1f}%）**" + suffix)
+            replaced = True
+        else:
+            lines.append(line)
+    if not replaced:
+        raise SystemExit("找不到“当前进度”那一行，拒绝猜测位置")
+    return "\n".join(lines) + ("\n" if text.endswith("\n") else "")
+
+
+def cmd_import(args) -> int:
+    items, header_count, _ = parse_plan(Path(args.plan))
+    MANIFEST.parent.mkdir(parents=True, exist_ok=True)
+    MANIFEST.write_text(json.dumps(build_manifest(items, header_count), ensure_ascii=False, indent=2) + "\n",
+                        encoding="utf-8")
+    print(f"写入 {MANIFEST.relative_to(ROOT)}：{len(items)} 条，勾选 {sum(1 for i in items if i.checked)}，"
+          f"头部写 {header_count}")
+    return 0
+
+
+def cmd_check(args) -> int:
+    items, header_count, _ = parse_plan(Path(args.plan))
+    manifest = load_manifest(Path(args.manifest))
+    problems = check(items, header_count, manifest, verify_git=args.verify_git, strict=args.strict)
+    done = sum(1 for i in items if i.checked)
+    print(f"## RM-85 验收清单校验\n\n- 条目：{len(items)}/85，已勾选 {done}，头部写 {header_count}\n")
+    if problems:
+        print("### 需要修正\n")
+        for p in problems:
+            print(f"- {p}")
+        return 1
+    gaps = [i.id for i in items if i.evidence_gap]
+    if gaps:
+        print(f"### 证据缺口（{len(gaps)} 项，需补 PR/commit/CI 链接或按证据降级）\n")
+        print(", ".join(gaps))
+    print("清单、计划书与证据一致。")
+    blocked = [i.id for i in items if not i.checked]
+    if blocked:
+        print(f"\n未完成 {len(blocked)} 项：{', '.join(blocked[:12])}{' …' if len(blocked) > 12 else ''}")
+    return 0
+
+
+def cmd_render_header(args) -> int:
+    items, header_count, _ = parse_plan(Path(args.plan))
+    done = sum(1 for i in items if i.checked)
+    if args.fix:
+        Path(args.plan).write_text(render_header(Path(args.plan), done), encoding="utf-8")
+        print(f"已把头部改成 {done}/85")
+        return 0
+    print(f"实际勾选 {done}，头部写 {header_count}")
+    return 0 if header_count == done else 1
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--plan", default=str(PLAN))
+    ap.add_argument("--manifest", default=str(MANIFEST))
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("import")
+    c = sub.add_parser("check")
+    c.add_argument("--verify-git", action="store_true", help="额外校验证据 commit 是否在仓库历史里（需完整历史）")
+    c.add_argument("--strict", action="store_true", help="证据缺失也算失败（给定时任务/发布前用）")
+    r = sub.add_parser("render-header")
+    r.add_argument("--fix", action="store_true")
+    args = ap.parse_args()
+    return {"import": cmd_import, "check": cmd_check, "render-header": cmd_render_header}[args.cmd](args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

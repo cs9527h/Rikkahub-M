@@ -102,7 +102,7 @@ private fun createReadFileTool(
     },
     needsApproval = { needsApproval("workspace_read_file") },
     execute = {
-        val path = it.jsonObject.absolutePath("path")
+        val path = requireWorkspaceFilePath(it.jsonObject.absolutePath("path"))
         if (path.isImagePath()) {
             workspaceRepository.readImageInRootfs(workspaceId, path)
         } else {
@@ -149,7 +149,7 @@ private fun createWriteFileTool(
     needsApproval = { needsApproval("workspace_write_file") || it.pathOutsideWritableRoots(layout, "path") },
     execute = {
         val params = it.jsonObject
-        val path = params.absolutePath("path")
+        val path = requireWorkspaceFilePath(params.absolutePath("path"))
         val text = params.string("text") ?: error("text is required")
         val overwrite = params["overwrite"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: true
         val entry = workspaceRepository.writeAbsoluteText(workspaceId, path, text, overwrite)
@@ -193,7 +193,7 @@ private fun createEditFileTool(
     needsApproval = { needsApproval("workspace_edit_file") || it.pathOutsideWritableRoots(layout, "path") },
     execute = {
         val params = it.jsonObject
-        val path = params.absolutePath("path")
+        val path = requireWorkspaceFilePath(params.absolutePath("path"))
         val oldText = params.string("old_text") ?: error("old_text is required")
         val newText = params.string("new_text") ?: error("new_text is required")
         val replaceAll = params["replace_all"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false
@@ -397,6 +397,30 @@ private fun BackgroundShellTask.toJson(extra: JsonObjectBuilder.() -> Unit = {})
     exitCode?.let { put("exitCode", it) }
     put("logPath", logPath)
     extra()
+}
+
+/**
+ * /proc、/sys、/dev 是内核伪文件系统, 不属于工作区文件: 文件工具能直接读到进程环境、设备与内核状态,
+ * 绕过文件区隔离; 工作区内的同名路径不受影响。需要排查时可以走 workspace_shell, 由用户看着命令批准。
+ */
+internal fun requireWorkspaceFilePath(path: String): String {
+    val segments = ArrayDeque<String>()
+    path.split('/').forEach { segment ->
+        when (segment) {
+            "", "." -> Unit
+            ".." -> segments.removeLastOrNull()
+            else -> segments.addLast(segment)
+        }
+    }
+    val normalized = "/" + segments.joinToString("/")
+    val blocked = normalized == "/proc" || normalized.startsWith("/proc/") ||
+        normalized == "/sys" || normalized.startsWith("/sys/") ||
+        normalized == "/dev" || normalized.startsWith("/dev/")
+    require(!blocked) {
+        "Path is outside the workspace file area: $path. Kernel pseudo filesystems (/proc, /sys, /dev) " +
+            "are not accessible through file tools; use workspace_shell with user approval if you really need to inspect them."
+    }
+    return path
 }
 
 private fun kotlinx.serialization.json.JsonObject.string(name: String): String? =

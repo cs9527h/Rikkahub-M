@@ -1880,4 +1880,6 @@
   <string name="model_selector_clear">مسح النموذج</string>
   <string name="about_page_logo_description">شعار التطبيق</string>
   <string name="setting_provider_import_config">استيراد إعدادات المزوّد</string>
+  <string name="setting_provider_page_show_credential">إظهار %1$s</string>
+  <string name="setting_provider_page_hide_credential">إخفاء %1$s</string>
 </resources>

@@ -1,5 +1,13 @@
 # 质量与需求台账
 
+## 2026-12-03 · RM-002 收尾与门禁假红修复（本轮合并）
+
+- RM-002 追加修复 [PR #293](https://github.com/cs9527h/Rikkahub-M/pull/293) 合入 `09dd6aa2`：`ChatMessageWindowState.rebaseHistory` 的早退分支（`historyStart` 未变）此前直接 return，数组变短时保留旧起点，`ChatList` 截断后得到 `subList(size, size)` 空窗口；现把 `start` 夹进 `[0, total-pageSize]`。新增 JVM `ChatMessageWindowLifecycleTest`（发送→流式→裁剪→再发送，1/120/1000/10000/20000）与模拟器 `LongChatSendLifecycleTest`。RM-002 仍不勾选——万条真机全操作链与帧率未测，本次只有模拟器 + JVM 证据：[Build/Instrumented](https://github.com/cs9527h/Rikkahub-M/actions/runs/47120321888)（9m25s / 5m15s）、[滚动门禁](https://github.com/cs9527h/Rikkahub-M/actions/runs/47120321897)（4m49s）。
+- **门禁假红修复**：`scripts/ci/run_chat_window_regression.sh` 此前把 3 个测试类用逗号塞进 `android.testInstrumentationRunnerArguments.class`，实测 runner 只执行第一个类（XML 恒为 `cases=4`），`LongChatSendAnchorTest` 从未进入门禁，于是校验长期报 `required class not executed`。改为**逐类 `connectedAndroidTest` + 逐类归档 XML + 统一校验**后，同一次运行实测 `cases=5`、`cases=3`、`cases=1` 三段全跑；合入后滚动门禁 4m49s 通过。
+- RM-071 补 Actions 侧覆盖 [PR #318](https://github.com/cs9527h/Rikkahub-M/pull/318) 合入 `b83a3718b`：OSV 只认包坐标，不认 `uses:`，新增 `scripts/ci/audit_workflow_actions.py`——缺 ref 或钉可变分支（main/master/latest）直接失败，tag 与 commit SHA 钉法分别统计；9 条单测接进 `dependency-audit.yml`。当前实扫 151 条引用、9 个第三方 action、0 条可变/缺 ref（[依赖审计 job](https://github.com/cs9527h/Rikkahub-M/actions/runs/47109643211) 2m36s 通过）。
+- 同期合入（逐个核对 head commit 全绿后才合，未合任何 pending/失败项）：#283 `b0eab1852`（文档）、#252 `f09d5e5d1`（供应商协议矩阵）、#304 `19774164f`（RM-030 文档附件内联）、#306 `2a63cd0f1`（RM-059 相册半成品）、#305 `859b21d44`（附件正文顺序与预算）、#297 `7fe5047ef`（RM-040 召回注入预算）、#302 `01becb38f`（Maven 429 退避）、#308 `888e862cd`（RM-069 无引用声明）。
+- 未合仍开放：#310（窗口断言修正，其内容已在主线，门禁因上面假红而红）、#312（草稿，不代合）、#313（RM-028 备用模型）、#314（Build 失败）、#309/#307 等。计划书勾选数仍为 33/85，本台账不代勾选。
+
 ## 2026-12-03 · 主线验收证据（RM-085）
 - RM-002 P0：[#165](https://github.com/cs9527h/Rikkahub-M/pull/165) 合入 `c3179b87d`，[CI](https://github.com/cs9527h/Rikkahub-M/actions/runs/47066821983) 双作业通过。修复长会话发送后跳到早期历史、生成结束又跳回底部：`ChatMessageWindowState.rebaseHistory` 在 `historyStart` 变化时按全局下标平移窗口；跟随态改由 `DragInteraction` / 音量键 / 真正见底决定；锚点在窗口外时窗口跟到锚点页。回归：`ChatMessageWindowTest` 19 条（含 100/1000/10000 条）、`ChatWindowScrollRegressionTest` 4 条（真实 LazyColumn，换数组后首条可见项仍在最近一页）。RM-002 仍不勾选——万条真机全操作链与帧率未测；RM-004 只补到逻辑层，键盘录屏未验收。
 

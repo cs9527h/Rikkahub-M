@@ -64,6 +64,13 @@ class WebDavRetryTest {
     }
 
     @Test
+    fun `local download write failure is its own non-retryable class`() {
+        val failure = webDavFailureOf(WebDavLocalDownloadException(IOException("synthetic ENOSPC")))
+        assertEquals(WebDavFailure.LOCAL_WRITE, failure)
+        assertFalse("本地写盘失败重试没有意义", failure.transient)
+    }
+
+    @Test
     fun `webdav exception is classified by its status code, not by the wrapper`() {
         val auth = WebDavException("Failed to put: 401", 401, "")
         assertEquals(WebDavFailure.AUTH, webDavFailureOf(auth))

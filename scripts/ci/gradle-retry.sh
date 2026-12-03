@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
 # 在 CI 里包一层 Gradle 调用：把「拉依赖失败」和「代码/测试失败」分开，只对前者重试。
 #
-# 依赖解析失败（Maven 429/502/超时）与真实编译或断言失败在日志上可区分：
-# 前者常出现 Could not resolve / Could not GET / Read timed out / Connection reset，
-# 后者是 Kotlin 编译错误、FAILED 用例或 lint 报错。重试用尽仍失败就按真实失败上报，
-# 不会靠重试把代码问题刷绿。
+# 只重试 Gradle 在失败摘要中报告的瞬时传输错误。缺少依赖、编译、Lint
+# 与测试失败保留原退出码，即使并行任务也出现网络故障。
 #
 # Maven Central 的 429 是网关限流，单次 15 秒退避经常还在限流窗口里：默认按
 # 75s → 150s → 300s 递增退避，最多 4 次尝试。可用环境变量覆盖：
@@ -20,15 +18,46 @@ run_once() {
   return "${PIPESTATUS[0]}"
 }
 
-is_network_failure() {
-  # 插件解析失败也算基础设施问题：runner 第一次下载 Gradle 发行版时，
-  # org.gradle.kotlin.kotlin-dsl 这类插件会从 Plugin Portal 拉，仓库抖动时表现为
-  # "Plugin [...] was not found in any of the following sources"，和代码无关。
-  grep -Eq 'Could not resolve|Could not GET|Could not HEAD|Could not download|Read timed out|Connection reset|Connection refused|429 Too Many Requests|Received status code 429|502 Bad Gateway|503 Service Unavailable|UnknownHostException|No route to host|could not resolve plugin artifact|was not found in any of the following sources' "$LOG"
+read_failure_details() {
+  # Include every numbered failure block when Gradle executes tasks in parallel.
+  # Test output and stack traces can echo HTTP errors that did not fail the build.
+  if grep -Fqx '* What went wrong:' "$LOG"; then
+    awk '/^\* What went wrong:$/ {summary = 1; next} /^\* / {summary = 0} summary' "$LOG"
+  else
+    # Gradle Wrapper may fail to download Gradle before it can print a summary.
+    cat "$LOG"
+  fi
 }
 
-is_rate_limited() {
-  grep -Eq '429 Too Many Requests|Received status code 429' "$LOG"
+has_deterministic_failure() {
+  grep -Eq 'Compilation error|There were failing tests|Lint found ([1-9][0-9]* )?errors?|Could not find [^[:space:]:]+:[^[:space:]:]+:[^[:space:]]+' <<< "$failure_details" ||
+    grep -Eq '^e: .*:[0-9]+:|^[[:space:]]*[0-9]+ tests? (completed, [1-9][0-9]* failed|failed)' "$LOG"
+}
+
+rate_error='Received status code 429|429 Too Many Requests|Server returned HTTP response code: 429'
+other_transport_error='(Received status code |Server returned HTTP response code: )(500|502|503|504)|502 Bad Gateway|503 Service Unavailable|Read timed out|Connect timed out|Connection (reset|refused)|UnknownHostException|SocketTimeoutException|No route to host'
+# AGP 在配置阶段自动补装 NDK/SDK 时，CDN 返回截断包会让整个构建以
+# "InstallFailedException / Archive is not a ZIP archive" 收尾。实测一例
+# （run 47131754709，job 144343040005）：NDK 28.2.13676358 读到 "Error reading Zip
+# content from a SeekableByteChannel"，PR 因此被判红，而代码本身没问题。
+sdk_install_error='com\.android\.builder\.sdk\.InstallFailedException|Failed to install the following SDK components|An error occurred while preparing SDK package|Archive is not a ZIP archive|Error reading Zip content|Install NDK \(Side by side\)'
+
+# 截断的安装包会留在 SDK 目录里，重跑时会继续读到同一个坏包，所以先清理再重试。
+clean_sdk_install_failure() {
+  local sdk_root="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+  [ -d "$sdk_root" ] || return 0
+  rm -rf "$sdk_root/.temp" 2>/dev/null || true
+  # 日志里点名的组件（ndk;28.2.13676358 之类）删掉，其它已装好的组件不动。
+  local component
+  while IFS= read -r component; do
+    [ -n "$component" ] || continue
+    local name="${component%%;*}"
+    local version="${component#*;}"
+    [ "$name" != "$component" ] || continue
+    [ "$name" = "ndk" ] || [ "$name" = "build-tools" ] || [ "$name" = "platforms" ] || continue
+    rm -rf "$sdk_root/$name/$version" 2>/dev/null || true
+    echo "::warning title=清理损坏的 SDK 组件::删除了 $sdk_root/$name/$version"
+  done < <(grep -Eo '[a-z-]+;[0-9][^[:space:]]*' <<< "$failure_details" | sort -u | head -5)
 }
 
 attempt=0
@@ -45,19 +74,28 @@ while :; do
     exit 0
   fi
 
-  if ! is_network_failure; then
-    echo "::error title=代码失败::Gradle 因编译/测试/lint 失败，非网络问题"
+  failure_details="$(read_failure_details)"
+  if has_deterministic_failure; then
+    echo "::error title=Gradle 失败::检测到编译、测试、Lint 或依赖配置错误，保留原始退出码"
     exit "$status"
   fi
 
-  if is_rate_limited; then
+  if grep -Eq "$rate_error" <<< "$failure_details"; then
     limit="$rate_attempts"
     read -r -a sleeps <<< "$rate_backoff"
     reason="Maven 限流(429)"
-  else
+  elif grep -Eq "$sdk_install_error" <<< "$failure_details"; then
+    limit="$network_attempts"
+    read -r -a sleeps <<< "$network_backoff"
+    reason="SDK/NDK 组件下载损坏"
+    clean_sdk_install_failure
+  elif grep -Eq "$other_transport_error" <<< "$failure_details"; then
     limit="$network_attempts"
     read -r -a sleeps <<< "$network_backoff"
     reason="依赖下载/仓库不可达"
+  else
+    echo "::error title=Gradle 失败::未报告可重试的传输故障，保留原始退出码"
+    exit "$status"
   fi
 
   if [ "$attempt" -ge "$limit" ]; then

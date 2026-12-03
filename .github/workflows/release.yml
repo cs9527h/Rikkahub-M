@@ -11,6 +11,10 @@ on:
         description: 'Publish as pre-release (default is stable after all automated checks pass)'
         type: boolean
         default: false
+      skip_instrumented:
+        description: 'Skip emulator verification to build an internal test candidate (publish stays blocked)'
+        type: boolean
+        default: false
   push:
     branches:
       - master
@@ -96,7 +100,7 @@ jobs:
       - name: Unit tests
         run: |
           chmod +x ./gradlew
-          ./gradlew testDebugUnitTest :telemetry:testDebugUnitTest :app:testGithubDebugUnitTest --stacktrace --no-daemon
+          bash scripts/ci/gradle-retry.sh ./gradlew testDebugUnitTest :telemetry:testDebugUnitTest :app:testGithubDebugUnitTest --stacktrace --no-daemon
       - name: Upload unit and static verification reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -112,7 +116,10 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      # 内部测试候选：允许跳过模拟器先把签名包打出来给真机试用。
+      # publish 仍要求 upgrade 成功，而 upgrade 同样受这个开关约束，所以跳过模拟器永远发不了正式版。
       - uses: reactivecircus/android-emulator-runner@v2
+        if: ${{ inputs.skip_instrumented != true }}
         with:
           api-level: 35
           arch: x86_64
@@ -130,7 +137,7 @@ jobs:
             evidence/long-chat-database-perf.log
           if-no-files-found: warn
       - name: Build signed release APKs
-        run: ./gradlew :app:assembleGithubRelease --stacktrace --no-daemon
+        run: bash scripts/ci/gradle-retry.sh ./gradlew :app:assembleGithubRelease --stacktrace --no-daemon
       - name: "Verify universal APK - ABI, package, signature, checksum"
         run: |
           set -euo pipefail
@@ -222,9 +229,36 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      # 这两步都用 !cancelled()：即使前面的检查步骤已经失败、setup-node 与
+      # "Prepare web-ui build tools" 被跳过，Lint 也必须有真实结论。因此它自己准备 pnpm——
+      # 否则 :web:buildWebUi 会以 "Cannot run program pnpm" 失败，看起来像 Lint 违规，
+      # 实际是工具链缺失（真实案例 run 47132575236 / job 144345979816）。
+      - name: Prepare web-ui toolchain for lint
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          if command -v pnpm >/dev/null 2>&1 && [ -d web-ui/node_modules ]; then
+            pnpm --version
+            exit 0
+          fi
+          echo "pnpm/web-ui deps missing (earlier steps were skipped); provisioning for the lint gate"
+          if ! command -v corepack >/dev/null 2>&1; then
+            echo "::error::node/corepack unavailable; cannot provision pnpm for the required lint gate"
+            exit 1
+          fi
+          corepack enable
+          corepack prepare pnpm@10.15.0 --activate
+          pnpm --dir web-ui install --frozen-lockfile
+          pnpm --version
       - name: Android Lint (required; never ignored for publication)
         if: ${{ !cancelled() }}
-        run: ./gradlew :app:lintGithubDebug --stacktrace --no-daemon
+        run: |
+          set -euo pipefail
+          if ! command -v pnpm >/dev/null 2>&1; then
+            echo "::error::Android Lint did not run: web-ui toolchain (pnpm) is unavailable, so :web:buildWebUi cannot be resolved. This is a release-gate infrastructure failure, not a lint violation - do not read it as one."
+            exit 1
+          fi
+          bash scripts/ci/gradle-retry.sh ./gradlew :app:lintGithubDebug --stacktrace --no-daemon
       - name: Upload full lint reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -237,7 +271,7 @@ jobs:
     name: Verify signed upgrade from 0.2.4
     needs: build
     # A verified candidate can be tested even if lint is red; publish still requires build SUCCESS.
-    if: always() && needs.build.outputs.signed_apk_ready == 'true'
+    if: always() && needs.build.outputs.signed_apk_ready == 'true' && inputs.skip_instrumented != true
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

@@ -1,10 +1,10 @@
 # Rikkahub-M（RM）与 RikkaHub（RB）差异说明
 
-核对时间：**2026-12-03 05:56 UTC**。本文比较两个固定的源码树，不代替已发布 APK、真机或服务端验证。
+核对时间：**2026-12-03 13:20 UTC**。本文比较两个固定的源码树，不代替已发布 APK、真机或服务端验证。
 
 | 仓库 | 目标提交 | 提交时间（UTC+08:00） | Android 版本（源码） |
 |---|---|---|---|
-| RM | [`6d4e56ddc61e375ba572221f1100ada5c652b452`](https://github.com/cs9527h/Rikkahub-M/commit/6d4e56ddc61e375ba572221f1100ada5c652b452) | 2026-12-03 13:53:09 | 1.2.22 / 89 |
+| RM | [`859b21d44d92d8c295c3a809f1e5ffe9b598a854`](https://github.com/cs9527h/Rikkahub-M/commit/859b21d44d92d8c295c3a809f1e5ffe9b598a854) | 2026-12-03 13:00:00 | 1.2.22 / 89 |
 | RB | [`496c6311d395fefb21458535071ced6bbb694d2e`](https://github.com/rikkahub/rikkahub/commit/496c6311d395fefb21458535071ced6bbb694d2e) | 2026-12-03 11:52:00 | 3.3.4 / 201 |
 
 ## 有意保留的产品差异
@@ -27,7 +27,7 @@
 从 RM Git 仓库执行以下命令，取得两个固定提交。顺序是 **RB → RM**；`A` 表示 RM 独有、`D` 表示 RB 独有，`M` 表示同路径不同。关闭重命名推断，统计才可复跑。
 
 ```sh
-rm_sha=6d4e56ddc61e375ba572221f1100ada5c652b452
+rm_sha=859b21d44d92d8c295c3a809f1e5ffe9b598a854
 rb_sha=496c6311d395fefb21458535071ced6bbb694d2e
 git fetch https://github.com/cs9527h/Rikkahub-M.git "$rm_sha"
 git fetch https://github.com/rikkahub/rikkahub.git "$rb_sha"

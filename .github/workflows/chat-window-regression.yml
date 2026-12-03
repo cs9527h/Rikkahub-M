@@ -14,10 +14,28 @@ on:
       - app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatList.kt
       - app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatMessageWindow.kt
       - app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatScrollAnchor.kt
+      - app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatPage.kt
+      - app/src/main/java/me/rerere/rikkahub/service/ConversationSession.kt
+      - app/src/main/java/me/rerere/rikkahub/service/ChatService.kt
       - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/ChatWindowScrollRegressionTest.kt
       - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/LongChatSendAnchorTest.kt
       - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/LongChatSendLifecycleTest.kt
       # 改门禁本身也要跑一次，避免“脚本改坏了却没人执行”
+      - .github/workflows/chat-window-regression.yml
+      - scripts/ci/run_chat_window_regression.sh
+  # 直接 push 到 master（含“合并后补提交”）同样要过这道门禁：
+  # 只靠 pull_request 触发时，绕过 PR 的改动不会跑模拟器，红着也能进主线（#294）。
+  push:
+    branches: [master]
+    paths:
+      - app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatList.kt
+      - app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatMessageWindow.kt
+      - app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatScrollAnchor.kt
+      - app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatPage.kt
+      - app/src/main/java/me/rerere/rikkahub/service/ConversationSession.kt
+      - app/src/main/java/me/rerere/rikkahub/service/ChatService.kt
+      - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/ChatWindowScrollRegressionTest.kt
+      - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/LongChatSendAnchorTest.kt
       - .github/workflows/chat-window-regression.yml
       - scripts/ci/run_chat_window_regression.sh
 
@@ -25,7 +43,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: chat-window-regression-${{ github.event.pull_request.number }}
+  group: chat-window-regression-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -33,7 +51,8 @@ jobs:
     name: Chat window scroll regression (real LazyColumn)
     if: >-
       github.repository == 'cs9527h/Rikkahub-M' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      (github.event_name == 'push' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -41,7 +60,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
