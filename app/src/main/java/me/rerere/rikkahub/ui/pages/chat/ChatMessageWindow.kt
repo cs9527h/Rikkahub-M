@@ -93,6 +93,23 @@ class ChatMessageWindowState(
         start = 0
     }
 
+    /** Reveal a database prepend that has already been rebased by ChatList. */
+    internal fun showPrependedPage(
+        previousHistoryStart: Int,
+        newHistoryStart: Int,
+        prependedCount: Int,
+    ): Int? {
+        if (historyStartBase != newHistoryStart || newHistoryStart >= previousHistoryStart ||
+            prependedCount !in 1..pageSize
+        ) {
+            return null
+        }
+        userExpanded = true
+        resetToStart = false
+        start = 0
+        return topOffset
+    }
+
     /** 数据库分页时从旧页向新页翻，不把中间未展示的页一次性塞进 LazyColumn。 */
     fun loadNewer(totalCount: Int) {
         userExpanded = true
