@@ -33,7 +33,7 @@ import java.util.Random
 @RunWith(AndroidJUnit4::class)
 class LargeBackupStreamingTest {
     @Test
-    fun generatedAttachmentRoundTrip() = runBlocking {
+    fun generatedAttachmentRoundTrip(): Unit = runBlocking {
         val sizeArg = InstrumentationRegistry.getArguments().getString("rm042_mib")
         assumeTrue("Opt in with rm042_mib=200 or rm042_mib=1024", sizeArg != null)
         val mib = requireNotNull(sizeArg).toInt()
@@ -67,7 +67,7 @@ class LargeBackupStreamingTest {
                 withTimeout(10_000) { store.awaitLoaded() }
                 val manager = BackupManager(context, db, store, JsonInstant)
                 val file = File(context.filesDir, "upload/rm042-fixture.bin")
-                check(file.parentFile!!.mkdirs())
+                check(file.parentFile!!.let { it.isDirectory || it.mkdirs() })
                 val expectedHash = generateFixture(file, size)
                 val beforeExport = SystemClock.elapsedRealtime()
                 val archive = manager.createBackup(includeDatabase = false, includeFiles = true)
