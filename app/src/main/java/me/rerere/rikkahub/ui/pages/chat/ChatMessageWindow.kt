@@ -161,7 +161,7 @@ class ChatMessageWindowState(
      * 当前窗口在三个坐标系里的唯一映射快照。锚点、概览、跳转等所有需要换算下标的地方
      * 都从这里取，不另存一份 start/offset 拷贝。
      */
-    fun coordinates(totalCount: Int): ChatWindowCoordinates {
+    internal fun coordinates(totalCount: Int): ChatWindowCoordinates {
         val boundedStart = start.coerceAtMost(totalCount)
         val end = (boundedStart + pageSize).coerceAtMost(totalCount)
         return ChatWindowCoordinates(
