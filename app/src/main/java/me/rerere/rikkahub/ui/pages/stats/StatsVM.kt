@@ -48,6 +48,7 @@ data class UsagePoint(
     val completionTokens: Long,
     val cachedTokens: Long,
     val cacheWriteTokens: Long = 0,
+    val reasoningTokens: Long = 0,
 ) {
     val totalTokens get() = promptTokens + completionTokens
 }
@@ -59,6 +60,8 @@ data class ModelUsageItem(
     // 配置了价格才有；null 表示这个模型的费用未知，不计入总费用
     val cost: Double? = null,
     val currency: me.rerere.ai.provider.Currency? = null,
+    // 该模型的推理 Token 合计，是 totalTokens 里输出部分的子集
+    val reasoningTokens: Long = 0,
 )
 
 /** 按币种分别汇总；不做汇率换算，避免给出一个看起来精确其实错误的总额。 */
@@ -166,6 +169,7 @@ class StatsVM(
                             completionTokens = usage.completionTokens,
                             cachedTokens = usage.cachedTokens,
                             cacheWriteTokens = usage.cacheWriteTokens,
+                            reasoningTokens = usage.reasoningTokens,
                             pricing = it,
                         )
                     },
@@ -217,5 +221,6 @@ class StatsVM(
         completionTokens = this?.completionTokens ?: 0,
         cachedTokens = this?.cachedTokens ?: 0,
         cacheWriteTokens = this?.cacheWriteTokens ?: 0,
+        reasoningTokens = this?.reasoningTokens ?: 0,
     )
 }

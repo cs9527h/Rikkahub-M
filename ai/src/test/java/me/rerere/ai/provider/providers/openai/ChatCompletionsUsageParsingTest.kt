@@ -63,4 +63,37 @@ class ChatCompletionsUsageParsingTest {
             usage("""{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}""")?.cachedTokens
         )
     }
+
+    // 推理 Token 是 completion 的子集：OpenAI/DeepSeek 放在 completion_tokens_details，
+    // 少数兼容实现放在顶层；超过 completion 时截断，保证计费不会重复
+    @Test
+    fun `reasoning tokens are parsed as a subset of completion`() {
+        fun usage(jsonStr: String) = parseTokenUsage(Json.parseToJsonElement(jsonStr).jsonObject)
+
+        assertEquals(
+            300,
+            usage(
+                """{"prompt_tokens":10,"completion_tokens":500,"total_tokens":510,""" +
+                    """"completion_tokens_details":{"reasoning_tokens":300}}""",
+            )?.reasoningTokens,
+        )
+        assertEquals(
+            120,
+            usage("""{"prompt_tokens":10,"completion_tokens":500,"total_tokens":510,"reasoning_tokens":120}""")
+                ?.reasoningTokens,
+        )
+        // 没有拆分字段的普通模型记 0，而不是猜一个比例
+        assertEquals(
+            0,
+            usage("""{"prompt_tokens":10,"completion_tokens":500,"total_tokens":510}""")?.reasoningTokens,
+        )
+        // 异常数据（推理比 completion 还大）按 completion 截断
+        assertEquals(
+            500,
+            usage(
+                """{"prompt_tokens":10,"completion_tokens":500,"total_tokens":510,""" +
+                    """"completion_tokens_details":{"reasoning_tokens":900}}""",
+            )?.reasoningTokens,
+        )
+    }
 }

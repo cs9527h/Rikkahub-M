@@ -813,9 +813,10 @@ class ChatCompletionsAPI(
 
     private fun parseTokenUsage(jsonObject: JsonObject?): TokenUsage? {
         if (jsonObject == null) return null
+        val completionTokens = jsonObject["completion_tokens"]?.jsonPrimitive?.intOrNull ?: 0
         return TokenUsage(
             promptTokens = jsonObject["prompt_tokens"]?.jsonPrimitive?.intOrNull ?: 0,
-            completionTokens = jsonObject["completion_tokens"]?.jsonPrimitive?.intOrNull ?: 0,
+            completionTokens = completionTokens,
             totalTokens = jsonObject["total_tokens"]?.jsonPrimitive?.intOrNull ?: 0,
             // 各 provider 汇报缓存命中的字段形状不统一，按方言兜底解析（#1576）：
             // OpenAI 嵌套 -> Moonshot 顶层 cached_tokens -> DeepSeek prompt_cache_hit_tokens
@@ -823,7 +824,15 @@ class ChatCompletionsAPI(
             jsonObject["prompt_tokens_details"]?.jsonObjectOrNull?.get("cached_tokens")?.jsonPrimitive?.intOrNull
                 ?: jsonObject["cached_tokens"]?.jsonPrimitive?.intOrNull
                 ?: jsonObject["prompt_cache_hit_tokens"]?.jsonPrimitive?.intOrNull
-                ?: 0
+                ?: 0,
+            // 推理 Token 是 completion 的子集：OpenAI / DeepSeek 放在 completion_tokens_details，
+            // 少数兼容实现放在顶层 reasoning_tokens。超出 completion 时按 completion 截断，避免重复计费。
+            reasoningTokens = (
+                jsonObject["completion_tokens_details"]?.jsonObjectOrNull
+                    ?.get("reasoning_tokens")?.jsonPrimitive?.intOrNull
+                    ?: jsonObject["reasoning_tokens"]?.jsonPrimitive?.intOrNull
+                    ?: 0
+                ).coerceIn(0, completionTokens),
         )
     }
 

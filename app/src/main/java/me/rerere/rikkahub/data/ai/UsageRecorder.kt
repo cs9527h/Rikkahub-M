@@ -66,6 +66,7 @@ class UsageRecorder(
             completionTokens = usage.completionTokens,
             cachedTokens = usage.cachedTokens,
             cacheWriteTokens = usage.cacheWriteTokens,
+            reasoningTokens = usage.reasoningTokens,
         )
         // Room 的 suspend 写入自己会切到后台线程
         scope.launch {

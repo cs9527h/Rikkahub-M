@@ -924,7 +924,9 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
             promptTokens = promptTokens,
             completionTokens = candidatesTokens + thoughtTokens,
             totalTokens = totalTokens,
-            cachedTokens = cachedTokens
+            cachedTokens = cachedTokens,
+            // thoughtsTokenCount 已经计入 completion，这里只记录拆分，不额外加总
+            reasoningTokens = thoughtTokens.coerceIn(0, candidatesTokens + thoughtTokens),
         )
     }
 }

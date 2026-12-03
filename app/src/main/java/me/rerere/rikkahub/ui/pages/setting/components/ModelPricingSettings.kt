@@ -24,7 +24,7 @@ import me.rerere.ai.provider.ModelPricing
 import kotlin.uuid.Uuid
 
 /**
- * 模型价格编辑：每百万 Token 的输入/缓存读/缓存写/输出单价 + 币种。
+ * 模型价格编辑：每百万 Token 的输入/缓存读/缓存写/输出/推理单价 + 币种。
  *
  * 只影响统计页的费用估算，不参与请求；四项全 0 视为未配置，费用显示为「未知」而不是 0。
  */
@@ -68,9 +68,19 @@ private fun PricingBody(
             onValue = { onChange(pricing.copy(cacheWritePerMillion = it)) },
         )
         PriceField(
-            label = "输出",
+            label = "输出（不含推理）",
             value = pricing.outputPerMillion,
             onValue = { onChange(pricing.copy(outputPerMillion = it)) },
+        )
+        PriceField(
+            label = "推理（思考）Token",
+            value = pricing.reasoningPerMillion,
+            onValue = { onChange(pricing.copy(reasoningPerMillion = it)) },
+        )
+        Text(
+            "推理 Token 已含在输出里，这里只决定它按什么单价算；留空则按输出价。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text("币种", style = MaterialTheme.typography.labelLarge)
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -86,7 +96,7 @@ private fun PricingBody(
         }
         if (!pricing.isConfigured) {
             Text(
-                "四项都填 0 视为未配置，统计页不会为该模型估算费用。",
+                "全部填 0 视为未配置，统计页不会为该模型估算费用。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

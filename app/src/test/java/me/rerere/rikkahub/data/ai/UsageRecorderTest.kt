@@ -39,7 +39,13 @@ class UsageRecorderTest {
     @Test
     fun `generateText records the usage with its tag`() = runTest {
         val provider = FakeProvider(
-            result = TokenUsage(promptTokens = 10, completionTokens = 2, cachedTokens = 4, cacheWriteTokens = 3),
+            result = TokenUsage(
+                promptTokens = 10,
+                completionTokens = 2,
+                cachedTokens = 4,
+                cacheWriteTokens = 3,
+                reasoningTokens = 1,
+            ),
         )
 
         recorder().wrap(provider, tag).generateText(setting, emptyList(), params)
@@ -52,11 +58,12 @@ class UsageRecorderTest {
         assertEquals("gpt-test", record.modelName)
         assertEquals(tag.assistantId.toString(), record.assistantId)
         assertEquals(tag.conversationId.toString(), record.conversationId)
-        assertEquals(listOf(10, 2, 4, 3), listOf(
+        assertEquals(listOf(10, 2, 4, 3, 1), listOf(
             record.promptTokens,
             record.completionTokens,
             record.cachedTokens,
             record.cacheWriteTokens,
+            record.reasoningTokens,
         ))
     }
 
