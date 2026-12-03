@@ -18,15 +18,48 @@ object MemoryConflictDetector {
         val reason: String,
     )
 
+    /** 与旧条目规范化后完全相同的条目：写入前直接拦下，避免同一事实存两份。 */
+    data class Duplicate(
+        val existing: String,
+        val incoming: String,
+    )
+
     private const val MIN_SIMILARITY = 0.55
     private const val NEAR_DUPLICATE_SIMILARITY = 0.85
     private const val MAX_CONFLICTS = 5
+
+    /** 规范化后短于这个长度的条目不参与重复判定，避免“是的”“ok”这类短句互相吞掉。 */
+    private const val MIN_DUPLICATE_LENGTH = 4
 
     private val bullet = Regex("""^\s*(?:[-*+]|\d+[.)])\s+""")
     private val stated = Regex("""^\[stated]\s*""", RegexOption.IGNORE_CASE)
     private val punctuation = Regex("""[\p{P}\p{S}\s]+""")
     private val digits = Regex("""\d+(?:\.\d+)?""")
     private val negations = listOf("不", "没", "无", "未", "别", "never", "not", "no ", "don't", "doesn't", "isn't")
+
+    /**
+     * 找出与旧条目完全相同的条目（只忽略标点、大小写、子弹符与 `[stated]` 前缀）。
+     *
+     * 只处理“同一句话重复写入”的场景：近似但不同的条目仍交给 [findConflicts]，
+     * 由模型读原文后决定覆盖还是合并，不在代码里做有损合并。
+     */
+    fun findDuplicates(incoming: String, existingBody: String): List<Duplicate> {
+        val existingFacts = facts(existingBody)
+        if (existingFacts.isEmpty()) return emptyList()
+        val byNormalized = existingFacts
+            .map { it to normalize(it) }
+            .filter { it.second.length >= MIN_DUPLICATE_LENGTH }
+            .groupBy({ it.second }, { it.first })
+        if (byNormalized.isEmpty()) return emptyList()
+        val result = mutableListOf<Duplicate>()
+        for (fact in facts(incoming)) {
+            val normalized = normalize(fact)
+            if (normalized.length < MIN_DUPLICATE_LENGTH) continue
+            val existing = byNormalized[normalized]?.firstOrNull() ?: continue
+            result += Duplicate(existing = existing, incoming = fact)
+        }
+        return result
+    }
 
     fun findConflicts(incoming: String, existingBody: String): List<Conflict> {
         val incomingFacts = facts(incoming)
