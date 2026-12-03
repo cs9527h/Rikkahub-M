@@ -13,6 +13,13 @@ android {
         buildConfig = true
     }
 
+    testOptions {
+        // JVM 单测里 android.util.Log 之类的桩默认直接抛 "Stub!"。Provider 的错误与取消
+        // 分支会打日志（privateRequest 只关掉请求体日志），桩抛异常会让 close(failure)
+        // 永远走不到，真实 HTTP 错误的分类就没法在 JVM 上验证。这里让桩返回默认值。
+        unitTests.isReturnDefaultValues = true
+    }
+
     defaultConfig {
 //        externalNativeBuild {
 //            cmake {

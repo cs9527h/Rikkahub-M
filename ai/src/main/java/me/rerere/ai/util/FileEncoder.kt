@@ -72,7 +72,13 @@ fun UIMessagePart.Image.encodeBase64(withPrefix: Boolean = true): Result<Encoded
         this.url.startsWith("data:") -> {
             // 从 data URL 提取 mime type
             val mimeType = url.substringAfter("data:").substringBefore(";")
-            EncodedImage(base64 = url, mimeType = mimeType)
+            // withPrefix=false 的调用方（Claude 的 source.data、Gemini 的 inlineData.data）要的是
+            // 裸 base64。以前这里不管开关都原样返回整个 data URI，把 "data:image/png;base64,..."
+            // 当作图片数据发出去，服务端只会判成非法 base64。
+            EncodedImage(
+                base64 = if (withPrefix) url else url.substringAfter("base64,", url),
+                mimeType = mimeType,
+            )
         }
         this.url.startsWith("http") -> {
             // HTTP URL 无法确定 mime type，默认使用 image/png

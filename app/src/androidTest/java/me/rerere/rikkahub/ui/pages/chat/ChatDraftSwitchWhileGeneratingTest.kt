@@ -1,7 +1,12 @@
 package me.rerere.rikkahub.ui.pages.chat
 
 import android.content.Context
+import android.graphics.Rect
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.Scaffold
@@ -16,16 +21,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.text.AnnotatedString
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.chrisbanes.haze.rememberHazeState
@@ -57,7 +68,7 @@ import kotlin.uuid.Uuid
 
 @RunWith(AndroidJUnit4::class)
 class ChatDraftSwitchWhileGeneratingTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val store = SharedPreferencesChatDraftStore(context)
@@ -96,6 +107,11 @@ class ChatDraftSwitchWhileGeneratingTest {
         var capturedEdit: Pair<Uuid, List<UIMessagePart>>? = null
 
         try {
+            // The scaffold alone does not reproduce RouteActivity's window/insets contract.
+            compose.activityRule.scenario.onActivity { activity ->
+                activity.enableEdgeToEdge()
+                activity.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+            }
             compose.setContent {
                 MaterialExpressiveTheme {
                     CompositionLocalProvider(
@@ -114,6 +130,7 @@ class ChatDraftSwitchWhileGeneratingTest {
                             }
                             // ChatPage hosts the real composer in a Scaffold bottom bar.
                             Scaffold(
+                                modifier = Modifier.fillMaxSize(),
                                 bottomBar = {
                                     ChatInput(
                                         state = input,
@@ -175,7 +192,7 @@ class ChatDraftSwitchWhileGeneratingTest {
             assertInput(sentText)
             compose.onNodeWithTag("chat_input").performTextReplacement(editedText)
             assertInput(editedText)
-            compose.onNodeWithTag("chat_send_button").performClick()
+            assertComposerAction(R.string.send).assertIsEnabled().performClick()
             assertInput(nextForA)
             compose.runOnIdle {
                 assertEquals(sentMessage to listOf(UIMessagePart.Text(editedText)), capturedEdit)
@@ -203,10 +220,33 @@ class ChatDraftSwitchWhileGeneratingTest {
         compose.waitForIdle()
     }
 
-    private fun assertComposerAction(label: Int) = compose.onNodeWithTag("chat_send_button")
-        .assertExists()
-        .assert(hasContentDescription(context.getString(label)))
-        .assertIsDisplayed()
+    private fun assertComposerAction(label: Int): SemanticsNodeInteraction {
+        val action = compose.onNodeWithTag("chat_send_button")
+            .assertExists()
+            .assert(hasContentDescription(context.getString(label)))
+        try {
+            return action.assertIsDisplayed()
+        } catch (failure: AssertionError) {
+            var viewport = "unavailable"
+            compose.activityRule.scenario.onActivity { activity ->
+                val decor = activity.window.decorView
+                val frame = Rect().also(decor::getWindowVisibleDisplayFrame)
+                val insets = ViewCompat.getRootWindowInsets(decor)
+                val ime = WindowInsetsCompat.Type.ime()
+                val bars = WindowInsetsCompat.Type.systemBars()
+                viewport = "decor=${decor.width}x${decor.height}, visibleFrame=$frame, " +
+                    "imeVisible=${insets?.isVisible(ime)}, ime=${insets?.getInsets(ime)}, " +
+                    "systemBars=${insets?.getInsets(bars)}"
+            }
+            val bounds = runCatching { action.getUnclippedBoundsInRoot() }.getOrNull()
+            val tree = compose.onRoot(useUnmergedTree = true).printToString(maxDepth = 12)
+            throw AssertionError(
+                "Composer action ${context.getString(label)} not displayed; viewport: $viewport; " +
+                    "unclipped action bounds: $bounds\n$tree",
+                failure,
+            )
+        }
+    }
 
     private fun assertInput(text: String) {
         compose.onNodeWithTag("chat_input").assert(
