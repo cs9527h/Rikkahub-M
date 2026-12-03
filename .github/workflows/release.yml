@@ -27,13 +27,55 @@ on:
 permissions:
   contents: read
 
+# 同一个提交只保留一次发布门禁运行：历史上出现过同一 SHA 在同一分钟起三次（45563124007 /
+# 45563129372 / 45563130984，都是 aa9fd1919），每次都要跑 30 分钟的签名构建 + 全量模拟器。
+# push 与 tag 可能对同一提交重复触发，dispatch 也可能被连点，用 SHA 分组把它们折成一次。
+concurrency:
+  group: release-${{ github.sha }}
+  cancel-in-progress: false
+
 env:
   VERSION: '1.2.22'
   EXPECTED_CERT_SHA256: 'e4b90a5f274074e2d8dbfa4d68226c0941635b6792716b89fd805a2318f2c94a'
 
 jobs:
+  preflight:
+    # push（改到构建配置）只是日常完整集成证据：如果主线已经前进到别的提交，
+    # 再花 30 分钟跑一次没人会用的签名构建就纯属浪费（47127435358 排队 18 分钟后
+    # 已是过期提交，仍要占用一台 runner 和一次全量模拟器）。
+    # tag push 与 workflow_dispatch 是主动动作，一律不跳过。
+    name: Commit is still the tip
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      superseded: ${{ steps.check.outputs.superseded }}
+    steps:
+      - id: check
+        shell: bash
+        env:
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -u
+          latest="$(git ls-remote "https://github.com/$REPO" refs/heads/master 2>/dev/null | cut -f1)"
+          if [ -z "$latest" ]; then
+            echo "superseded=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=release preflight::无法确认主线 tip，按未过期处理"
+            exit 0
+          fi
+          if [ "$latest" != "$SHA" ]; then
+            echo "superseded=true" >> "$GITHUB_OUTPUT"
+            echo "::notice title=release preflight::主线已前进到 $latest，本次 $SHA 不再签名"
+          else
+            echo "superseded=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
     name: Build signed Rikkahub-M APKs
+    needs: preflight
+    # preflight 被跳过（workflow_dispatch / tag）时 outputs 为空，条件为真，照常构建。
+    if: always() && needs.preflight.outputs.superseded != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 70
     outputs:
@@ -271,7 +313,10 @@ jobs:
     name: Verify signed upgrade from 0.2.4
     needs: build
     # A verified candidate can be tested even if lint is red; publish still requires build SUCCESS.
-    if: always() && needs.build.outputs.signed_apk_ready == 'true' && inputs.skip_instrumented != true
+    # 升级截图只有一个用途：publish 的最终门禁。push（或内部候选 dispatch 且跳过模拟器）
+    # 都走不到 publish（publish 要求 workflow_dispatch + publish_release=true 且 build/upgrade 成功），
+    # 再起第二台模拟器纯属浪费（成功运行的实测 2.2~2.7 分钟，且要占一个 KVM 名额）。
+    if: always() && needs.build.outputs.signed_apk_ready == 'true' && inputs.skip_instrumented != true && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
