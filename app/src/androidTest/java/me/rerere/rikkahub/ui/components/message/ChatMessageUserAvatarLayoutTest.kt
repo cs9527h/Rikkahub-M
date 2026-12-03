@@ -123,6 +123,21 @@ class ChatMessageUserAvatarLayoutTest {
 
         val wide = labelLayout()
         assertEquals(1, wide.lineCount)
-        assertFalse(wide.hasVisualOverflow)
+        assertFalse("Wide layout must not ellipsize the filename", wide.isLineEllipsized(0))
+        assertEquals(document.fileName.length, wide.getLineEnd(0, visibleEnd = true))
+        // Compare the rendered line instead of MultiParagraph's raw float extent against rounded IntSize.
+        // Permit one pixel of rounding, not any lost character or hidden line.
+        val left = wide.getLineLeft(0)
+        val right = wide.getLineRight(0)
+        val top = wide.getLineTop(0)
+        val bottom = wide.getLineBottom(0)
+        assertTrue(
+            "Wide line ($left, $top)-($right, $bottom) must fit label ${wide.size}; " +
+                "paragraph=${wide.multiParagraph.width}x${wide.multiParagraph.height}",
+            left >= -1f && top >= -1f && right <= wide.size.width + 1f && bottom <= wide.size.height + 1f,
+        )
+        val wideHost = compose.onNodeWithTag("document-chip-host").getUnclippedBoundsInRoot()
+        val wideLabel = compose.onNodeWithText(document.fileName, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("Wide filename label must fit transcript bounds", wideLabel.left >= wideHost.left && wideLabel.right <= wideHost.right)
     }
 }
