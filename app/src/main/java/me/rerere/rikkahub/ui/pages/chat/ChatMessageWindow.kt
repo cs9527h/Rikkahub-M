@@ -59,6 +59,7 @@ class ChatMessageWindowState(
             // subList(size, size) 是空列表，整段会话直接渲染成空白。起点必须始终落在有效范围内。
             start = start.coerceIn(0, maxStart)
             return
+        }
         if (resetToStart) {
             // 用户刚点了“加载更早”，数据库把新一页拼到了前面：窗口就落在新页开头，
             // 不能按旧全局位置平移回原来那一页。
