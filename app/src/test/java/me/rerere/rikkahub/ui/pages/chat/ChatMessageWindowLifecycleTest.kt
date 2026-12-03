@@ -88,6 +88,52 @@ class ChatMessageWindowLifecycleTest {
     }
 
     @Test
+    fun `four tier matrix follows streaming keeps history position and rebases after trim`() {
+        // 100 / 1,000 / 10,000 / 20,000 四档规模，按生产顺序走一遍：
+        // 窗口态进入 → 补齐全量跟随 → 上滑读历史不被新消息拽回 → 裁回一页 → 坐标三向换算自洽。
+        for (total in listOf(100, 1_000, 10_000, 20_000)) {
+            val loadedPage = pageSize.coerceAtMost(total)
+            val window = ChatMessageWindowState(initialCount = loadedPage)
+
+            // 1. 窗口态进入：只加载最近一页，起点落在数组开头。
+            window.rebaseHistory(historyStart = total - loadedPage, totalCount = loadedPage)
+            assertEquals(0, window.start)
+
+            // 2. 发送补齐全量，跟随态贴住最新一页。窗口容量始终是 pageSize，不是首次加载的条数。
+            window.rebaseHistory(historyStart = 0, totalCount = total + 1)
+            window.sync(total + 1, atBottom = true)
+            val latestStart = (total + 1 - pageSize).coerceAtLeast(0)
+            assertEquals("total=$total 补齐全量后应贴最新一页", latestStart, window.start)
+
+            // 3. 用户主动上滑到历史中段；随后新消息到达，窗口不能被抽回最新一页。
+            val target = total / 2
+            window.ensureVisible(target, total + 1)
+            val readingStart = window.start
+            assertTrue(
+                "total=$total 翻历史后应离开最新一页",
+                readingStart < latestStart || total <= pageSize,
+            )
+            window.sync(total + 2, atBottom = false)
+            assertEquals(
+                "total=$total 读历史时新消息把窗口拽回了底部",
+                readingStart,
+                window.start,
+            )
+
+            // 4. 生成结束裁回最近一页：窗口重新落在这一页开头。
+            window.rebaseHistory(historyStart = latestStart, totalCount = total + 1)
+            assertEquals(0, window.start)
+
+            // 5. 坐标快照的 全局 ↔ 数组 ↔ 行号 三向换算自洽，且与 localIndex 一致。
+            val coords = window.coordinates(total + 1)
+            assertEquals(latestStart, coords.historyStart)
+            val sample = loadedPage / 2
+            assertEquals(sample, coords.globalToArray(coords.arrayToGlobal(sample)))
+            assertEquals(window.localIndex(sample), coords.arrayToLazy(sample))
+        }
+    }
+
+    @Test
     fun `window stays non-empty for any history length`() {
         for (count in listOf(1, 2, 119, 120, 121, 240, 1_000, 10_000, 20_000)) {
             val window = ChatMessageWindowState(initialCount = count)

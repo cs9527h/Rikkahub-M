@@ -117,14 +117,19 @@ fun RikkahubTheme(
         )
     }
 
+    // RM-011：Material 组件的圆角也走同一套形状标度，避免按钮/卡片自己带一套圆角。
+    val shapes = remember { RmTokensShapes.shapes.toMaterialShapes() }
+
     CompositionLocalProvider(
         LocalDarkMode provides darkTheme,
         LocalExtendColors provides extendColors,
         LocalOverscrollFactory provides null,
+        LocalRmTokens provides RmTokensShapes.tokens,
     ) {
         MaterialExpressiveTheme(
             colorScheme = colorSchemeConverted,
             typography = Typography,
+            shapes = shapes,
             motionScheme = MotionScheme.expressive(),
         ) {
             CompositionLocalProvider(
@@ -134,6 +139,11 @@ fun RikkahubTheme(
             }
         }
     }
+}
+
+private object RmTokensShapes {
+    val tokens = RmTokens()
+    val shapes: RmShapeTokens get() = tokens.shapes
 }
 
 val MaterialTheme.extendColors

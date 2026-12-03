@@ -9,10 +9,18 @@ import androidx.compose.ui.text.font.FontWeight
 import me.rerere.rikkahub.R
 
 val base = Typography()
-val Typography = Typography()
+
+/**
+ * RM-011：应用排版层级。
+ *
+ * 数值定义都在 [RmTypeScale]（display/headline/title/body/label 的字号、行高、字重、字距），
+ * 这里只负责套到 Material 的 [Typography] 上，包括 emphasized 变体。
+ * 字体族保持产品默认——GoogleSansFlex 可变字体那段被注释掉的写法是既有产品决策，不在这里恢复。
+ */
+val Typography = RmTypeScale.applyTo(base)
 
 // Set of Material typography styles to start with
-//val Typography = Typography(
+// val Typography = Typography(
 //    displayLargeEmphasized = base.displayLargeEmphasized.copy(
 //        fontFamily = GoogleSansFlex.Display.Emphasized.Large,
 //        fontWeight = FontWeight.Bold
@@ -73,7 +81,7 @@ val Typography = Typography()
 //        fontFamily = GoogleSansFlex.Label.Emphasized.Small,
 //        fontWeight = FontWeight.Bold
 //    ),
-//)
+// )
 
 @OptIn(ExperimentalTextApi::class)
 val JetbrainsMono = FontFamily(

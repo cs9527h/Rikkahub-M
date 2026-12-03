@@ -15,6 +15,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.rerere.rikkahub.BuildConfig
+import me.rerere.rikkahub.startup.FirstContentDrawTiming
 import me.rerere.telemetry.Telemetry
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -49,8 +50,7 @@ object Diagnostics {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    @Volatile
-    private var attachUptime = 0L
+    private val firstContentDrawTiming = FirstContentDrawTiming()
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -61,23 +61,17 @@ object Diagnostics {
         prefs(context).edit { putBoolean(KEY_ENABLED, enabled) }
     }
 
-    /** Application.onCreate 里调用，记下进程起点，用于计算首帧耗时。 */
-    fun markProcessAttach() {
-        if (attachUptime == 0L) attachUptime = SystemClock.uptimeMillis()
-    }
+    fun markApplicationStart(uptimeMillis: Long) = firstContentDrawTiming.markApplicationStart(uptimeMillis)
+
+    fun isAwaitingFirstContentDraw(): Boolean = firstContentDrawTiming.isAwaitingDraw()
 
     /**
-     * 首帧绘制后调用一次：近似「点图标到首帧」的耗时，冷启动对比用它。
-     *
-     * 时间必须在主线程取，但 SharedPreferences 的第一次读取和写入不能留在主线程：
-     * 这段代码正好在首帧之后执行，磁盘慢时会把首屏输入/滚动拖出掉帧。
+     * Measures Application.onCreate entry to the first route content draw on the uptime clock.
+     * Store on IO after the draw; retain the existing collection eligibility check.
      */
-    fun recordFirstFrame() {
-        val start = attachUptime
-        if (start <= 0L) return
-        val cost = SystemClock.uptimeMillis() - start
-        if (cost <= 0L || cost > 120_000L) return
+    fun recordFirstFrame(drawnAtUptimeMillis: Long) {
         val context = appContext ?: return
+        val cost = firstContentDrawTiming.takeSample(drawnAtUptimeMillis) ?: return
         scope.launch {
             // 主开关关闭后连首帧采样也不落盘；读取放 IO，避免首帧后主线程做 SharedPreferences。
             if (!Telemetry.isCollectionAllowed(context)) return@launch

@@ -21,6 +21,7 @@ import me.rerere.rikkahub.data.model.Avatar
 import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.context.LocalSettings
+import me.rerere.rikkahub.ui.theme.RmTheme
 
 @Composable
 fun ChatMessageUserAvatar(
@@ -30,10 +31,11 @@ fun ChatMessageUserAvatar(
     modifier: Modifier = Modifier,
 ) {
     val settings = LocalSettings.current
+    val chatTokens = RmTheme.chat
     if (message.role == MessageRole.USER && !message.parts.isEmptyUIMessage() && settings.displaySetting.showUserAvatar) {
         Row(
             modifier = modifier,
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            horizontalArrangement = Arrangement.spacedBy(chatTokens.avatarTextGap.value, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -46,7 +48,7 @@ fun ChatMessageUserAvatar(
             )
             UIAvatar(
                 name = nickname,
-                modifier = Modifier.size(28.dp),
+                modifier = Modifier.size(chatTokens.avatarSizeDp.dp),
                 value = avatar,
                 loading = false,
             )
@@ -65,9 +67,10 @@ fun ChatMessageAssistantAvatar(
     val settings = LocalSettings.current
     val showIcon = settings.displaySetting.showModelIcon
     val useAssistantAvatar = assistant?.useAssistantAvatar == true
+    val chatTokens = RmTheme.chat
     if (message.role == MessageRole.ASSISTANT && (model != null || useAssistantAvatar)) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(chatTokens.avatarTextGap.value),
             verticalAlignment = Alignment.CenterVertically,
             modifier = modifier
         ) {
@@ -75,7 +78,7 @@ fun ChatMessageAssistantAvatar(
                 if (showIcon) {
                     UIAvatar(
                         name = assistant.name,
-                        modifier = Modifier.size(28.dp),
+                        modifier = Modifier.size(chatTokens.avatarSizeDp.dp),
                         value = assistant.avatar,
                         loading = loading,
                     )
@@ -83,7 +86,7 @@ fun ChatMessageAssistantAvatar(
                 Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(chatTokens.avatarLabelGap.value),
                 ) {
                     if (settings.displaySetting.showModelName) {
                         Text(
@@ -98,14 +101,14 @@ fun ChatMessageAssistantAvatar(
                 if (showIcon) {
                     AutoAIIcon(
                         name = model.modelId,
-                        modifier = Modifier.size(28.dp),
+                        modifier = Modifier.size(chatTokens.avatarSizeDp.dp),
                         loading = loading
                     )
                 }
                 Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(chatTokens.avatarLabelGap.value),
                 ) {
                     if (settings.displaySetting.showModelName) {
                         Text(

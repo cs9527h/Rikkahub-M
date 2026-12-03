@@ -252,6 +252,8 @@ class WorkspaceManager(
         extraMounts: List<WorkspaceBindMount>,
     ): WorkspaceShellContext {
         require(command.isNotBlank()) { "Command is required" }
+        // cwd 是相对文件区的路径；绝对路径（尤其 "/"）会被 resolvePath 归一成工作区根目录，等于悄悄放宽了限制
+        require(!cwd.startsWith("/")) { "Working directory must be relative to the workspace: $cwd" }
         requireMountsAvailable(extraMounts)
         val workingDir = fileSystem.resolve(filesDir(root), cwd)
         require(workingDir.exists()) { "Working directory does not exist: $cwd" }
@@ -297,7 +299,7 @@ class WorkspaceManager(
     }
 
     private fun requireValidRoot(root: String) {
-        require(root.matches(ROOT_NAME_REGEX)) {
+        require(root.matches(ROOT_NAME_REGEX) && root !in RESERVED_ROOT_NAMES) {
             "Invalid workspace root name: $root"
         }
     }
@@ -336,6 +338,12 @@ class WorkspaceManager(
         val KERNEL_FS_MOUNTS = listOf("/dev", "/proc", "/sys")
 
         private val ROOT_NAME_REGEX = Regex("[A-Za-z0-9._-]+")
+
+        /**
+         * 名字本身匹配 [ROOT_NAME_REGEX] 但会把工作区目录指到 [baseDir] 之外的保留名。
+         * `.` 与 `..` 都是合法的目录名，直接用它们拼路径就等于把整个工作区搬到上级目录。
+         */
+        private val RESERVED_ROOT_NAMES = setOf(".", "..")
 
         /** Rootfs 是否可用, 以 /bin/sh 存在为准 */
         fun isUsableRootfs(linuxDir: File): Boolean =
