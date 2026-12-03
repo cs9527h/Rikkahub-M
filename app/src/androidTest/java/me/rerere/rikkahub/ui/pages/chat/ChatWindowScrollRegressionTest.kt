@@ -55,6 +55,10 @@ class ChatWindowScrollRegressionTest {
         }
         val start = window.start.coerceAtMost(nodes.size)
         val end = (start + window.pageSize).coerceAtMost(nodes.size)
+        // 与 ChatList 的跟随契约一致：跟随时数组一换就显式落回最后一行，否则视口停在新的第 0 行。
+        LaunchedEffect(historyStart, nodes.size) {
+            if (following) listState.scrollToItem((end - 1).coerceAtLeast(0))
+        }
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -187,16 +191,13 @@ class ChatWindowScrollRegressionTest {
         composeRule.waitForIdle()
 
         assertEquals(0, window.start)
-        // 窗口必须正好是最后一页：起点 0，覆盖到最新一条。
-        assertEquals(nodes.size, window.start + window.pageSize)
-        val firstVisibleGlobal = historyStart + window.start + listState.firstVisibleItemIndex
-        // 生产路径里 trimHistoryToRecent 要求 refCount==0（页面已离开）才裁剪，重建会话时首屏会定位到底部；
-        // 这个用例能证明、也应该只证明「视口仍落在最新一页」，不能要求「首条可见项就是最后一条」——
-        // 120 条高于一屏时，LazyColumn 的首可见项由 key 决定，停在该页页首同样是同一页内容。
-        // 修复前 start 留在全量的 0，这里会读到 0 附近，仍然会被拦下。
+        // 120 条 × 40dp 超过一屏，贴底时“首条可见”只到 9984 左右；判据应是最新一条已被画出，
+        // 即最后一条可见项换算回全局坐标 ≥ 9999。坐标同样要加回 historyStart 并减掉顶部占位行。
+        val lastVisibleGlobal = historyStart + window.start +
+            (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) - window.topOffset
         assertTrue(
-            "裁剪后应停在最新一页，实际 $firstVisibleGlobal（start=${window.start}）",
-            firstVisibleGlobal in 9_881..10_000,
+            "裁剪后应停在最新消息，实际 last=$lastVisibleGlobal（start=${window.start}）",
+            lastVisibleGlobal >= 9_999,
         )
     }
 

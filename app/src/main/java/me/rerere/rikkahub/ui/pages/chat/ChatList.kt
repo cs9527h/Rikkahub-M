@@ -376,6 +376,13 @@ private fun ChatListNormal(
     val lastMessageIndex = visibleNodes.lastIndex
     val windowAtLatest = windowEnd == conversation.messageNodes.size
     val windowAtLatestState by rememberUpdatedState(windowAtLatest)
+    // 会话坐标整体换掉时（发送前换全量、生成结束裁回最近一页），LazyColumn 的 key 表被替换，
+    // 视口会停在新数组的第 0 行。跟随时必须显式落回最后一行，否则用户生成结束就被丢回本页开头。
+    LaunchedEffect(conversation.id, conversation.historyStart, messageWindow.start) {
+        if (followingLatestState && windowAtLatestState && !loadingOlderHistory) {
+            state.requestScrollToItem((visibleNodes.lastIndex + topOffset).coerceAtLeast(0))
+        }
+    }
     LaunchedEffect(state, conversation.id) {
         snapshotFlow {
             // A locally older page has its own bottom row; it is not the conversation's end.

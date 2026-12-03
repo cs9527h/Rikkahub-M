@@ -52,7 +52,14 @@ class ChatMessageWindowState(
      */
     fun rebaseHistory(historyStart: Int, totalCount: Int, hasOlderHistory: Boolean = historyStart > 0) {
         if (this.hasOlderHistory != hasOlderHistory) this.hasOlderHistory = hasOlderHistory
-        if (historyStart == historyStartBase) return
+        val maxStart = (totalCount - pageSize).coerceAtLeast(0)
+        if (historyStart == historyStartBase) {
+            // 同一坐标系里数组也可能变短（恢复、清理或某个路径丢掉了 transient 的 historyStart，
+            // 把全量换成了只有一页）。这时旧 start 会落在数组之外：ChatList 把 start 截到 size 后
+            // subList(size, size) 是空列表，整段会话直接渲染成空白。起点必须始终落在有效范围内。
+            start = start.coerceIn(0, maxStart)
+            return
+        }
         if (resetToStart) {
             // 用户刚点了“加载更早”，数据库把新一页拼到了前面：窗口就落在新页开头，
             // 不能按旧全局位置平移回原来那一页。
@@ -63,7 +70,6 @@ class ChatMessageWindowState(
         }
         val globalStart = historyStartBase + start
         historyStartBase = historyStart
-        val maxStart = (totalCount - pageSize).coerceAtLeast(0)
         start = (globalStart - historyStart).coerceIn(0, maxStart)
     }
 
@@ -134,6 +140,16 @@ class ChatMessageWindowState(
     }
 
     fun localIndex(globalIndex: Int): Int = globalIndex - start + topOffset
+
+    /**
+     * 概览/搜索跳转的目标列表下标。
+     *
+     * [arrayIndex] 是 `messageNodes` 的数组下标：窗口态下从 0 开始，只有全量态才恰好等于
+     * 会话全局下标。能否跳转只取决于它是否落在已加载的数组里，不能拿它和 `historyStart`
+     * 比较——长会话窗口态下 0..119 全部小于 9880，那样会让概览点击静默失效。
+     */
+    fun jumpTarget(arrayIndex: Int, totalCount: Int): Int? =
+        if (arrayIndex in 0 until totalCount) ensureVisible(arrayIndex, totalCount) else null
 
     companion object {
         const val DEFAULT_PAGE_SIZE = 120

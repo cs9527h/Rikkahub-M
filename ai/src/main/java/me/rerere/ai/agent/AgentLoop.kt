@@ -17,6 +17,11 @@ import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.finishReasoning
 import me.rerere.ai.util.json
+import me.rerere.ai.util.toolArgumentsMessage
+import me.rerere.ai.util.toolFailureMessage
+import me.rerere.ai.util.toolNotFoundMessage
+import me.rerere.common.android.Logging
+import me.rerere.common.util.formatExceptionForLog
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.TimeMark
@@ -280,16 +285,28 @@ internal class AgentLoop(
             ToolApprovalState.Pending -> error("Tool ${tool.toolCallId} is still waiting for approval")
         }
 
-    private suspend fun runTool(tool: UIMessagePart.Tool): List<UIMessagePart> = try {
-        val definition = findTool(tool.toolName) ?: error("Tool ${tool.toolName} not found")
-        val args = runCatching { json.parseToJsonElement(tool.input.ifBlank { "{}" }) }
-            .getOrElse { error("Invalid tool arguments JSON for ${tool.toolName}: ${it.message}") }
-        definition.execute(args).ifEmpty { listOf(UIMessagePart.Text(EMPTY_TOOL_OUTPUT)) }
-    } catch (e: CancellationException) {
-        // 取消必须向上传播，否则停止生成会被误报为工具执行错误
-        throw e
-    } catch (e: Throwable) {
-        errorOutput("[${e.javaClass.name}] ${e.message}\n${e.stackTraceToString()}")
+    private suspend fun runTool(tool: UIMessagePart.Tool): List<UIMessagePart> {
+        val definition = findTool(tool.toolName)
+            ?: return errorOutput(toolNotFoundMessage(tool.toolName))
+        val args = try {
+            json.parseToJsonElement(tool.input.ifBlank { "{}" })
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // 解析失败原文里可能带用户数据；只说明「参数不是合法 JSON」，不回显输入。
+            Logging.log("AgentLoop.tool", formatExceptionForLog("tool.args", e))
+            return errorOutput(toolArgumentsMessage(tool.toolName))
+        }
+        return try {
+            definition.execute(args).ifEmpty { listOf(UIMessagePart.Text(EMPTY_TOOL_OUTPUT)) }
+        } catch (e: CancellationException) {
+            // 取消必须向上传播，否则停止生成会被误报为工具执行错误
+            throw e
+        } catch (e: Throwable) {
+            // 只把分类后的短文案交给模型；异常 message/堆栈可能含响应体、URL 或路径，落日志时也已脱敏。
+            Logging.log("AgentLoop.tool", formatExceptionForLog("tool.execute", e))
+            errorOutput(toolFailureMessage(tool.toolName, e))
+        }
     }
 
     private fun findTool(name: String) = request.tools.find { it.name == name }

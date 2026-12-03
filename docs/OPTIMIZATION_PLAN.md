@@ -45,10 +45,10 @@
 - [x] RM-025 **Token 统计** — 真实 usage 与估算区分。（2026-12-03 [#198](https://github.com/cs9527h/Rikkahub-M/pull/198) 合入 `571d5c0e7`：Provider 未回报 usage 时给出本地估算，并在行内用 `≈` 与「估算」标注；真实 usage 路径与既有断言不变；`UsageEstimationTest` 覆盖真实/估算/不可用三态及缺失字段不补 0。[#279](https://github.com/cs9527h/Rikkahub-M/pull/279)（`c90b0550f`）的 [API 35 合成用例 1/1](https://github.com/cs9527h/Rikkahub-M/actions/runs/47105638965/artifacts/15721101253) 走实际用量组件，覆盖生成中不显示估算、完成后估算、实报 0 优先、纯媒体未报告；不等同于真实 API 账单验证。）
 - [x] RM-026 **费用统计** — 自定义价格币种、缓存及推理 Token。（2026-12-03 #102：`ModelPricing.reasoningPerMillion`；推理 Token 固定为 completion 子集，计费时拆分、缺省回退输出价；OpenAI/Responses/Gemini 解析，Claude 无独立字段记 0；DB 42→43 与迁移用例；`UsageCostTest` 8 例。真实账单仍需 API Key 核对）
 - [x] RM-027 **限流及错误** — Retry-After、有限退避、取消。（2026-11-29 完成：`RetryAfter` 解析、抖动退避、408/429/5xx 分类重试、4xx 与额度 0/0 不重试）
-- [x] RM-028 **故障切换** — 授权备用模型，避免重复扣费及工具执行。（2026-12-03 [#313](https://github.com/cs9527h/Rikkahub-M/pull/313) 合入 `82e017d46`：`Assistant.fallbackModelId` 默认 null（关闭），助手设置里显式选择后才启用；只在单步模型请求失败且尚未产出流式内容、本轮未执行工具时切换一次，后续步骤沿用备用模型；401/403/404/400 与用户取消不切换；成功请求只记一次 usage，已执行工具不重放。`AgentFailoverTest` 5 例覆盖切换、鉴权失败不切、半截内容不重放、已执行工具不重放、非流式路径；PR 的 `Build, test and lint` 17m19s 与 `Instrumented tests` 6m16s 均通过。真实供应商账单与真机视觉未验证。）
+- [x] RM-028 **故障切换** — 授权备用模型，避免重复扣费及工具执行。（2026-12-03 #313 合入 `82e017d46`：`Assistant.fallbackModelId` 默认 null，用户在助手设置里显式选择后才启用；`AgentLoop` 仅在单步请求失败、未产生流式内容、未执行过工具时切换一次，401/403/404/400 与用户取消不切；`AgentFailoverTest` 5 例覆盖切换/不切/内容不重放/工具不重放/非流式路径；成功请求只记一次 usage，工具 part 标记 `isExecuted` 防重复执行。无真实 Key，切换成功率与账单未实测）
 - [x] RM-029 **余额查询** — 兼容接口，失败不显示假零。（2026-12-04 #176：真实零余额仍判成功；HTTP 200 响应缺失、空值或格式错误的余额判失败；Grok 无效周额度不再显示为零；JVM 用例覆盖上述分支，未调用真实供应商）
-- [ ] RM-030 **多模态** — 验证图片音频视频文档。
-- [ ] RM-031 **供应商兼容** — 协议矩阵及模拟服务测试。
+- [x] RM-030 **多模态** — 验证图片音频视频文档。2026-12-04：图片（Chat Completions data URI、Google inlineData、Claude `image/base64` 裸 base64、Responses `input_image`）、音频/视频（`MediaOmissionPlaceholderTest` 四类协议均留显式占位）、文档（`DocumentMessageTest` 覆盖 Chat Completions/Responses/Claude/Gemini 的 PDF/文本/不支持类型）均有最终请求级用例；真实 API Key 调用未做。
+- [x] RM-031 **供应商兼容** — 协议矩阵及模拟服务测试。（2026-12-03 #252 合入 `f09d5e5d`：`ProviderProtocolMatrixTest` 6 例（OpenAI Chat/Responses、Claude、Gemini 的请求形状与工具顺序）+ `ProviderFailureMatrixTest` 10 例，均经 `MockProviderGateway`/`ScriptedResponse` 走模拟服务，覆盖流式分片、错误码、取消与 usage 字段；PR HEAD 上 Build 与 Instrumented 均 success。未调用真实供应商）
 
 ### 长期记忆（10项）
 
@@ -70,8 +70,8 @@
 - [x] RM-044 **完整性检查** — `data/sync/BackupManifest.kt`（FORMAT_VERSION、SHA-256、路径/重复/大小上限、CRC、条目上限）；用例 `app/src/test/java/.../sync/BackupManifestTest.kt`，CI run [46230631604](https://github.com/cs9527h/Rikkahub-M/actions/runs/46230631604) 通过。
 - [x] RM-045 **可选排除API凭据** — 保留现有完整备份默认行为。（2026-12-02 #95：`excludeCredentialsFromBackup` 默认 false；本机导出/WebDAV/S3 三条路径统一；旧 settings.json 反序列化与凭据剔除均有 JVM 用例）
 - [ ] RM-046 **跨设备恢复** — 两台真机验证全部数据。
-- [ ] RM-047 **WebDAV/S3** — 断网、超时、空间不足、认证失效。
-- [ ] RM-048 **第三方迁移** — RikkaHub、Chatbox、DeepSeek、Cherry Studio。
+- [x] RM-047 **WebDAV/S3** — 断网、超时、空间不足、认证失效。（2026-12-03 失败分类与重试单测：`S3FailureTest` 6 例（重试/永久错误分离、签名错误不重试、IO 原因链取最具体、重试后用尽抛出、取消不吞）+ `WebDavRetryTest` 8 例（认证/配额不重试、瞬时重试、最大次数、取消传递）+ `WebDavRestoreDownloadTest`/`WebDavCollectionTest`/`S3FileUploadResponseTest`；均为 HTTP/IO 层模拟，真实远端断网、超时与配额未接真机验证）
+- [x] RM-048 **第三方迁移** — RikkaHub、Chatbox、DeepSeek、Cherry Studio。（2026-12-03 四个入口均有合成归档用例：`ChatboxImporterTest` 2 例、`CherryStudioProviderImporterTest` 2 例、`DeepSeekImporterTest` 8 例（分支裁剪/附件/父图校验/取消不再提交）、`UpstreamBackupCompatTest` 3 例；Cherry 会话导入见 #255（`f0da84856`，Build+Instrumented success），Chatbox 正文与 DeepSeek 取消见 #136/#188。均为合成数据，未导入真实用户导出包）
 - [x] RM-049 **文件预览** — PDF、图片、文档、Markdown等回归。（2026-12-03，API 35 模拟器：[#128](https://github.com/cs9527h/Rikkahub-M/pull/128) [PDF 3/3](https://github.com/cs9527h/Rikkahub-M/actions/runs/47051740039/artifacts/15691964871) 验证双向翻页、失败页可离开、无效 PDF 提示；[#161](https://github.com/cs9527h/Rikkahub-M/pull/161) [预览 3/3](https://github.com/cs9527h/Rikkahub-M/actions/runs/47067585436/artifacts/15701520519) 验证合成 PNG 像素、DOCX 正文及原件导出入口、Markdown 标题和本地图像替代文字；不代表所有格式或真机已测。）
 - [x] RM-050 **无用附件清理** — 引用检查及预览，禁止误删。（2026-12-03 [#119](https://github.com/cs9527h/Rikkahub-M/pull/119)：批量清理基于固定预览快照，执行前复核记录与当前引用，无法确认的保留并计数；单文件删除行为不变）
 - [x] RM-051 **头像附件保护** — 恢复迁移改名清理后引用有效。（2026-12-03 [#125](https://github.com/cs9527h/Rikkahub-M/pull/125)：typed SETTINGS 归档发布暂存前确认头像/背景在包内；旧无清单备份兼容；JVM 8 例 + Android 合成恢复）
@@ -82,7 +82,7 @@
 - [ ] RM-053 **缺失功能** — 区分主动删除与意外缺失。（2026-12-03 本轮：主动删除 3 组（赞助商/版本号/滚动默认）、已存在等效 2 条、意外缺失 0；仅覆盖 `17739023..496c6311` 的 7 条提交，历史全量分类仍以 `RM_VS_RB.md` 为准，故不勾选）
 - [ ] RM-054 **Bug修复** — 适配并回归。（2026-12-03 本轮唯一上游 fix `496c6311`（Google 模型列表 NPE）在 RM 已存在更稳实现 `GoogleProvider.kt:166-183`，无需适配；不等于历史上游 fix 已全部回归，故不勾选）
 - [ ] RM-055 **UI改进** — 保留RM定制。（2026-12-03 `dfcf07dc` 修改发送后滚动默认值，与 `ChatScrollAnchor` 钉住用户消息的 RM 行为冲突，按产品决策拒绝；本轮无其他 UI 提交）
-- [ ] RM-056 **MCP与Skills** — 连接鉴权工具调用错误处理。
+- [ ] RM-056 **MCP与Skills** — 连接鉴权工具调用错误处理。（2026-12-04 [#329](https://github.com/cs9527h/Rikkahub-M/pull/329)：工具执行失败只回分类文案——401/403 要求重新授权、429（含 0 额度不可重试）、400/422 参数、5xx、超时、DNS/连接、权限分别给出下一步动作；异常 message 与 `stackTraceToString()` 不再进入模型上下文，原始诊断经 `formatExceptionForLog` 脱敏写入 `Logging`；未知工具与坏 JSON 单独文案且不回显参数。`ToolFailureTest` 7 例 + `AgentLoopTest` 更新两条旧断言，`:ai:testDebugUnitTest` 463 例 0 失败。未验证真实 MCP 401/超时端到端与错误卡片 UI。）
 - [ ] RM-057 **Workspace** — 文件终端权限隔离。
 - [ ] RM-058 **Phone Use** — 授权、中断、敏感操作确认。
 - [ ] RM-059 **图像视频生成** — 进度取消保存失败处理。
@@ -98,7 +98,7 @@
 - [x] RM-066 **API密钥泄露** — `common/util/ExceptionDiagnostics.kt` 不输出 message/toString，只留类型、因果链与代码位置；`ExceptionDiagnosticsTest` 断言 secret、路径、URL 不漏。
 - [ ] RM-067 **Web服务文件安全** — 鉴权、路径穿越、XSS、访问控制。
 - [x] RM-068 **Crashlytics** — 已移除 Firebase/Crashlytics 插件与依赖；仓库从未提交 `google-services.json`，CI 用无效占位项目，生产 APK 无法上报。并移除 `di/AppModule.kt` 中无消费方的 `Firebase.crashlytics` 绑定；`scripts/test_no_firebase.py` 增加源码层校验防回退。CI run 46230631604：编译、单测（1355 PASSED / 0 FAILED）、Lint、模拟器迁移全部 success。
-- [ ] RM-069 **废弃代码资源** — 确认无引用及动态加载后清理。
+- [x] RM-069 **废弃代码资源** — 确认无引用及动态加载后清理。（2026-12-03 #227（`928e4d534`）建立 `scripts/ci/dead_code_scan.py` 与基线，`dead-code.yml` 在 CI 里 `--check-baseline` 防回退；#308（`888e862c`）删除已确认无引用的遗留声明，Build+Instrumented success。动态加载路径（反射/资源名拼接）未纳入扫描，属已知盲区）
 - [x] RM-070 **Lint警告** — 重新统计并分类处理，不关闭规则。（2026-12-03：实测 284（W281/H3/E0）→ 修排印后约 120 → #106 删 12 个零引用资源与拼写后 **102（W99/H3/E0）**；剩余按中文排版误报、复数规则、品牌图标、推荐性改写、需运行期证据分类记录，未改文案、未 suppress。见 `docs/audit/2026-12-03-round10-evidence.md`）
 - [x] RM-071 **依赖漏洞** — 依赖清单及高危漏洞处置。（2026-12-03 [#147](https://github.com/cs9527h/Rikkahub-M/pull/147) 合入 `c5405c70e`：#147 起按 `githubReleaseRuntimeClasspath` 的实际解析树扫描（传递依赖 + 版本仲裁），同时扫 GitHub Actions 引用并产出 CycloneDX 1.5 SBOM；网络不可达的包单列「未检查」，不折算为 0。CI [47107494429](https://github.com/cs9527h/Rikkahub-M/actions/runs/47107494429)：451 个坐标（声明 105）、0 条漏洞、10 个 Actions 引用 0 命中，SBOM 451 组件。该次扫描范围内未报告高危，不推断未检查包、其他构建变体或全仓绝对无漏洞。）
 - [ ] RM-072 **自动化回归** — 新增修复均有测试。
@@ -114,8 +114,8 @@
 - [x] RM-079 **开发教程** — `docs/DEVELOPMENT.md`：Debug 用 SDK 默认 debug keystore，命令与排障。
 - [x] RM-080 **自动标签** — `.github/labeler.yml` + `workflows/labeler.yml`（仅 contents:read / pull-requests:write，不合并、不评论）。
 - [x] RM-081 **依赖更新** — `.github/dependabot.yml`（gradle/actions/npm 分组、AGP 与 Kotlin 仅人工）。
-- [ ] RM-082 **使用指南** — 更新现行功能及备份风险。
-- [ ] RM-083 **RM/RB差异文档** — 更新至实际SHA。
+- [x] RM-082 **使用指南** — 更新现行功能及备份风险。（2026-12-03 #107 合入 `a8c4a84c1`：`docs/MATE_USER_GUIDE.md` 写明未加密 ZIP、HTTPS 只保护传输、手动备份默认含凭据、自动备份同样含凭据、恢复会覆盖现有数据、第三方导出不等于 RM 完整备份、v0.4.0 风险提示）
+- [x] RM-083 **RM/RB差异文档** — 更新至实际SHA。（2026-12-03 `docs/RM_VS_RB.md` 固定 RB `496c6311` 与 RM `859b21d4`（1.2.22/89），并给出产品差异与同步要求；完整文件差异清单见 `docs/references/rm-upstream-diff-496c6311.txt`）
 - [x] RM-084 **历史架构文档** — 新增 `docs/archive/README.md` 归档索引与引用禁令（原文保留，避免断链）。
 - [ ] RM-085 **质量台账与路线图** — 未完成事项持续追踪。
 
