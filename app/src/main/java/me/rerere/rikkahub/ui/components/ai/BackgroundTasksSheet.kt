@@ -43,7 +43,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import me.rerere.hugeicons.HugeIcons
@@ -65,8 +64,6 @@ import org.koin.compose.koinInject
 import java.io.IOException
 
 private const val TAG = "BackgroundTasksSheet"
-
-private const val LOG_POLL_INTERVAL_MS = 1_000L
 
 /** 会话的后台命令：列表里看状态、终止，点进去看日志 */
 @Composable
@@ -278,16 +275,19 @@ fun BackgroundTaskLog(
     val manager = koinInject<BackgroundShellManager>()
     val running = task.status == BackgroundShellStatus.RUNNING
     var log by remember(task.id) { mutableStateOf<BackgroundShellLogTail?>(null) }
-    LaunchedEffect(task.id, running) {
-        while (true) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(task.id, running, lifecycle) {
+        collectBackgroundTaskLog(
+            running = running,
+            // A visible multi-window pane remains STARTED even if it is not focused.
+            visible = lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.STARTED) },
+        ) {
             try {
                 manager.readLogTail(task.id)?.let { log = it }
             } catch (e: IOException) {
                 // 日志可能正好被截断或删除，保留上一次的内容
                 Log.w(TAG, "read log failed: ${task.id}", e)
             }
-            if (!running) break
-            delay(LOG_POLL_INTERVAL_MS)
         }
     }
     Surface(
