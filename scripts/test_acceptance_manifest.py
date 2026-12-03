@@ -1,0 +1,127 @@
+"""验收清单校验器自身的单测：计数不一致、缺条目、证据缺口、头部重写都要被抓住。"""
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from ci.acceptance_manifest import build_manifest, check, parse_plan, render_header  # noqa: E402
+
+HEADER = "当前进度：正式勾选 **{n} / 85（{p:.1f}%）**，2026-12-03 复核。"
+
+
+def plan_text(checked: set[str], header_n: int | None = None, bodies: dict[str, str] | None = None) -> str:
+    bodies = bodies or {}
+    n = len(checked) if header_n is None else header_n
+    lines = ["# 计划", "", HEADER.format(n=n, p=n / 85 * 100), ""]
+    for i in range(1, 86):
+        rid = f"RM-{i:03d}"
+        body = bodies.get(rid, f"**条目** — 说明。")
+        if rid in checked:
+            body += " [#12](https://github.com/cs9527h/Rikkahub-M/pull/12) 合入 `abcdef1234`。"
+        lines.append(f"- [{'x' if rid in checked else ' '}] {rid} {body}")
+    return "\n".join(lines) + "\n"
+
+
+class ParseTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = Path(self.tmp.name) / "plan.md"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, text):
+        self.path.write_text(text, encoding="utf-8")
+        return parse_plan(self.path)
+
+    def test_extracts_ids_marks_and_evidence(self):
+        items, header, _ = self.write(plan_text({"RM-001", "RM-085"}))
+        self.assertEqual(header, 2)
+        self.assertEqual([i.id for i in items], [f"RM-{n:03d}" for n in range(1, 86)])
+        self.assertTrue(items[0].checked)
+        self.assertEqual(items[0].evidence["prs"], [12])
+        self.assertEqual(items[0].evidence["commits"], ["abcdef1234"])
+        self.assertFalse(items[1].checked)
+
+    def test_out_of_range_id_is_reported_by_check(self):
+        text = plan_text({"RM-001"}).replace("RM-085", "RM-086")
+        items, header, _ = self.write(text)
+        problems = check(items, header, build_manifest(items, header))
+        self.assertTrue(any("缺条目" in p for p in problems))
+
+    def test_duplicate_id_is_reported_by_check(self):
+        text = plan_text({"RM-001"}).replace("- [ ] RM-003", "- [x] RM-002", 1)
+        items, header, _ = self.write(text)
+        problems = check(items, header, build_manifest(items, header))
+        self.assertTrue(any("重复条目" in p for p in problems))
+
+
+class CheckTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = Path(self.tmp.name) / "plan.md"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def plan(self, checked, header_n=None, bodies=None):
+        self.path.write_text(plan_text(set(checked), header_n, bodies), encoding="utf-8")
+        return parse_plan(self.path)
+
+    def test_header_count_mismatch_fails(self):
+        items, header, _ = self.plan({"RM-001", "RM-002"}, header_n=1)
+        problems = check(items, header, build_manifest(items, header))
+        self.assertTrue(any("头部计数 1/85 与实际勾选 2" in p for p in problems))
+
+    def test_manifest_drift_is_detected(self):
+        items, header, _ = self.plan({"RM-001"})
+        m = build_manifest(items, header)
+        m["items"][0]["checked"] = False
+        problems = check(items, header, m)
+        self.assertTrue(any("RM-001 勾选态不一致" in p for p in problems))
+
+    def test_checked_without_evidence_is_gap_only_in_strict_mode(self):
+        text = plan_text({"RM-003"}).replace(
+            " [#12](https://github.com/cs9527h/Rikkahub-M/pull/12) 合入 `abcdef1234`。", "")
+        self.path.write_text(text, encoding="utf-8")
+        items, header, _ = parse_plan(self.path)
+        m = build_manifest(items, header)
+        self.assertEqual([i.id for i in items if i.evidence_gap], ["RM-003"])
+        self.assertFalse(any("证据" in p for p in check(items, header, m)))
+        self.assertTrue(any("没有任何 PR/commit/CI 证据" in p for p in check(items, header, m, strict=True)))
+
+    def test_unchecked_item_keeps_blocker_classification(self):
+        items, _, _ = self.plan({"RM-001"}, bodies={"RM-002": "**长对话** — 真机万条未测。"})
+        item = {i.id: i for i in items}["RM-002"]
+        self.assertEqual(item.blockers, ["device"])
+
+
+class RenderTest(unittest.TestCase):
+    def test_only_progress_line_is_rewritten(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "plan.md"
+            body = plan_text({"RM-001"}, header_n=9) + "\n> 历史快照：正式勾选 **9 / 85**\n"
+            p.write_text(body, encoding="utf-8")
+            out = render_header(p, 50)
+            self.assertIn("正式勾选 **50 / 85（58.8%）**", out)
+            self.assertIn("历史快照：正式勾选 **9 / 85**", out)
+            self.assertIn("2026-12-03 复核。", out)
+
+
+class ManifestFileTest(unittest.TestCase):
+    def test_repo_manifest_is_complete(self):
+        root = Path(__file__).resolve().parent.parent
+        m = json.loads((root / "docs/acceptance/rm85-manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(m["total"], 85)
+        self.assertEqual([i["id"] for i in m["items"]], [f"RM-{n:03d}" for n in range(1, 86)])
+        for i in m["items"]:
+            self.assertIn("checked", i)
+            self.assertIsInstance(i["evidence"], dict)
+
+
+if __name__ == "__main__":
+    unittest.main()
