@@ -112,7 +112,8 @@ class GrokProvider(
         if (weekly != null && !credits.isUnifiedBilling()) return weekly
         // 统一计费账号的按月额度在不带 format 的接口上
         val monthly = parseGrokMonthlyUsage(getJson(providerSetting, "$GROK_CLI_BASE_URL/billing", grokCli = true))
-        return monthly ?: weekly ?: ProviderQuota.UsageLimits(windows = emptyList(), limitReached = false)
+        return monthly?.takeIf { it.windows.isNotEmpty() } ?: weekly ?: monthly
+            ?: error("Grok quota response has no valid billing data")
     }
 
     override suspend fun streamText(
@@ -209,7 +210,7 @@ internal fun parseGrokWeeklyUsage(body: JsonObject, now: Instant = Clock.System.
     val percent = if (reportedPercent == null && now >= start && now < end) {
         0.0
     } else {
-        reportedPercent?.number()?.takeIf { it.isFinite() } ?: return null
+        reportedPercent?.number()?.takeIf { it.isFinite() && it >= 0 } ?: return null
     }
     return ProviderQuota.UsageLimits(
         windows = listOf(
@@ -219,14 +220,19 @@ internal fun parseGrokWeeklyUsage(body: JsonObject, now: Instant = Clock.System.
     )
 }
 
-/** `GET /billing`：统一计费账号的按月额度，没有额度时返回 null */
+/** `GET /billing`：统一计费账号的按月额度，协议不匹配时返回 null */
 internal fun parseGrokMonthlyUsage(body: JsonObject): ProviderQuota.UsageLimits? {
     val config = body["config"] as? JsonObject ?: return null
     val start = config.instant("billingPeriodStart") ?: return null
     val end = config.instant("billingPeriodEnd") ?: return null
     val limit = (config["monthlyLimit"] as? JsonObject)?.get("val")?.number()
+        ?.takeIf { it.isFinite() && it >= 0 } ?: return null
     val used = (config["used"] as? JsonObject)?.get("val")?.number()
-    if (end <= start || limit == null || limit <= 0 || used == null) return null
+        ?.takeIf { it.isFinite() && it >= 0 } ?: return null
+    if (end <= start) return null
+    if (limit == 0.0) {
+        return if (used == 0.0) ProviderQuota.UsageLimits(windows = emptyList(), limitReached = false) else null
+    }
     return ProviderQuota.UsageLimits(
         windows = listOf(
             UsageWindow(

@@ -1,6 +1,7 @@
 package me.rerere.ai.provider.providers.chatgpt
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
@@ -170,20 +171,26 @@ internal fun parseCodexModels(body: String): List<Model> {
 
 /** 解析 `GET /wham/usage`，取 `rate_limit` 下的两个窗口（通常是 5 小时和一周） */
 internal fun parseCodexUsage(body: String): ProviderQuota.UsageLimits {
-    val rateLimit = json.parseToJsonElement(body).jsonObject["rate_limit"] as? JsonObject
-    val windows = listOf("primary_window", "secondary_window").mapNotNull { key ->
-        val window = rateLimit?.get(key) as? JsonObject ?: return@mapNotNull null
-        val usedPercent = window["used_percent"]?.jsonPrimitiveOrNull?.doubleOrNull ?: return@mapNotNull null
+    val rateLimitValue = json.parseToJsonElement(body).jsonObject["rate_limit"]
+    if (rateLimitValue == JsonNull) return ProviderQuota.UsageLimits(windows = emptyList(), limitReached = false)
+    val rateLimit = rateLimitValue as? JsonObject ?: error("Codex quota response has no rate limit data")
+    val reportedWindows = listOfNotNull(rateLimit["primary_window"], rateLimit["secondary_window"])
+        .filterNot { it == JsonNull }
+    val windows = reportedWindows.mapNotNull { value ->
+        val window = value as? JsonObject ?: return@mapNotNull null
+        val usedPercent = window["used_percent"]?.jsonPrimitiveOrNull?.doubleOrNull
+            ?.takeIf { it.isFinite() && it >= 0 } ?: return@mapNotNull null
         val seconds = window["limit_window_seconds"]?.jsonPrimitiveOrNull?.longOrNull
         val resetAt = window["reset_at"]?.jsonPrimitiveOrNull?.longOrNull
         UsageWindow(
-            usedPercent = usedPercent,
+            usedPercent = usedPercent.coerceAtMost(100.0),
             windowMinutes = seconds?.takeIf { it > 0 }?.let { ((it + 59) / 60).toInt() },
             resetsAt = resetAt?.takeIf { it > 0 }?.let { Instant.fromEpochSeconds(it) },
         )
     }
+    if (reportedWindows.isNotEmpty() && windows.isEmpty()) error("Codex quota response has no valid usage windows")
     return ProviderQuota.UsageLimits(
         windows = windows,
-        limitReached = rateLimit?.get("limit_reached")?.jsonPrimitiveOrNull?.booleanOrNull == true,
+        limitReached = rateLimit["limit_reached"]?.jsonPrimitiveOrNull?.booleanOrNull == true,
     )
 }

@@ -1,5 +1,6 @@
 package me.rerere.ai.provider.providers.chatgpt
 
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -16,6 +17,9 @@ import me.rerere.ai.provider.supportsBuiltInSearch
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.util.json
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -242,5 +246,40 @@ class ChatGPTProviderTest {
 
         assertTrue(usage.limitReached)
         assertEquals(listOf(UsageWindow(usedPercent = 100.0, windowMinutes = null, resetsAt = null)), usage.windows)
+    }
+
+    @Test
+    fun `quota request keeps a real zero window and skips invalid percentages`() = runTest {
+        val usage = quotaProvider(
+            """{"rate_limit":{"primary_window":{"used_percent":0},"secondary_window":{"used_percent":"NaN"}}}""",
+        ).getQuota(ProviderSetting.ChatGPT()) as ProviderQuota.UsageLimits
+
+        assertEquals(listOf(UsageWindow(usedPercent = 0.0, windowMinutes = null, resetsAt = null)), usage.windows)
+        assertFalse(usage.limitReached)
+    }
+
+    @Test
+    fun `quota request rejects failed HTTP and invalid successful responses`() = runTest {
+        val replies = listOf(
+            403 to """{"error":"unavailable"}""",
+            200 to """{"error":"unavailable"}""",
+            200 to """{"rate_limit":{"primary_window":{"used_percent":-1}}}""",
+            200 to """{"rate_limit":{"primary_window":{"used_percent":"Infinity"}}}""",
+        )
+        for ((code, body) in replies) {
+            val result = runCatching { quotaProvider(body, code).getQuota(ProviderSetting.ChatGPT()) }
+            assertTrue("Unexpected quota for HTTP $code: $body", result.isFailure)
+        }
+    }
+
+    private fun quotaProvider(body: String, code: Int = 200): ChatGPTProvider {
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            assertEquals("chatgpt.com", request.url.host)
+            assertEquals("/backend-api/wham/usage", request.url.encodedPath)
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                .code(code).message("").body(body.toResponseBody()).build()
+        }.build()
+        return ChatGPTProvider(client) { _, _ -> OAuthCredential(accessToken = "synthetic-test-token") }
     }
 }
