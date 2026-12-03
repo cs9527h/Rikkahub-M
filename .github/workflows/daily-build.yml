@@ -177,9 +177,7 @@ jobs:
             bash scripts/ci/run_instrumented_test_batch.sh memory me.rerere.rikkahub.data.ai.memory me.rerere.rikkahub.data.ai.memory.HistoryMemoryMigrationTest me.rerere.rikkahub.data.ai.memory.HistoryMemoryIntegrationTest 'me.rerere.rikkahub.data.ai.memory.UsageReasoningMigrationTest#addsReasoningColumnAndKeepsExistingRows'
             bash scripts/ci/run_instrumented_test_batch.sh dao me.rerere.rikkahub.data.db.dao me.rerere.rikkahub.data.db.dao.MessageNodePagingTest
             if [ "${{ steps.code-block-scope.outputs.run }}" = true ]; then bash scripts/ci/run_code_block_interaction_test.sh; fi
-            if [ "${{ steps.file-catalog-scope.outputs.run }}" = true ]; then
-              bash scripts/ci/run_instrumented_test_batch.sh file-catalog me.rerere.rikkahub.ui.pages.setting.SettingFilesInteractionTest 'me.rerere.rikkahub.ui.pages.setting.SettingFilesInteractionTest#newestQueryAndStorageAreaWinForTenThousandFiles'
-            fi
+            if [ "${{ steps.file-catalog-scope.outputs.run }}" = true ]; then bash scripts/ci/run_instrumented_test_batch.sh file-catalog me.rerere.rikkahub.ui.pages.setting.SettingFilesInteractionTest 'me.rerere.rikkahub.ui.pages.setting.SettingFilesInteractionTest#newestQueryAndStorageAreaWinForTenThousandFiles'; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
