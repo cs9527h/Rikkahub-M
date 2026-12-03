@@ -82,7 +82,9 @@ WORKFLOW_MANIFEST: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "apk-size.yml": (frozenset({"workflow_dispatch", "pull_request"}), frozenset()),
     "chat-avatar-layout-test.yml": (frozenset({"pull_request"}), frozenset()),
     "ci-fast.yml": (frozenset({"workflow_dispatch", "pull_request"}), frozenset()),
-    "daily-build.yml": (frozenset({"push", "pull_request", "workflow_dispatch"}), frozenset()),
+    # schedule：合并风暴期间 push 运行会被 preflight 判成 superseded，夜间基线保证
+    # 主线每天至少有一次完整证据。
+    "daily-build.yml": (frozenset({"push", "pull_request", "workflow_dispatch", "schedule"}), frozenset()),
     "dependency-audit.yml": (frozenset({"schedule", "workflow_dispatch", "pull_request"}), frozenset()),
     "dead-code.yml": (frozenset({"pull_request", "push", "workflow_dispatch"}), frozenset()),
     "labeler.yml": (frozenset({"pull_request"}), frozenset({"label:pull-requests"})),

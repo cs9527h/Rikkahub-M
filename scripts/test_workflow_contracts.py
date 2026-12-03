@@ -172,13 +172,54 @@ class WorkflowContractsTest(unittest.TestCase):
 
 
     def test_master_ci_runs_are_not_cancelled_by_the_next_merge(self):
-        """合并高峰期 master 门禁曾被连续取消，导致主线长期没有完整证据。"""
+        """合并高峰期 master 门禁曾被连续取消，导致主线长期没有完整证据。
+
+        光把 cancel-in-progress 关掉不够：concurrency 组里只允许一个 pending 运行，
+        按 github.ref 分组时新 push 会把排队中的旧运行顶成 cancelled
+        （实测 47128687071 / 47129455073）。因此 push 必须按 SHA 分组，让每个提交
+        有自己的排队位，再由 preflight 跳过已经过期的提交。
+        """
         match = re.search(r"(?ms)^concurrency:\n(.*?)(?=^[a-z])", CI)
         self.assertIsNotNone(match, "CI workflow must declare concurrency")
         block = match.group(1)
         self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", block)
         # PR 仍然保持取消旧运行，避免排队占 runner。
-        self.assertIn("github.event.pull_request.number || github.ref", block)
+        self.assertIn("github.event.pull_request.number || github.sha", block)
+        self.assertNotIn("github.event.pull_request.number || github.ref", block)
+
+    def test_superseded_master_runs_skip_instead_of_pretending_to_pass(self):
+        """被顶替的主线提交必须显式记为 superseded，而不是靠 skip 冒充通过。"""
+        preflight = job(CI, "preflight")
+        self.assertIn("superseded", preflight)
+        self.assertIn("ls-remote", preflight)
+        self.assertIn("refs/heads/master", preflight)
+        # 取不到 tip 时按“未过期”处理：宁可多跑一次也不能丢主线证据。
+        self.assertIn("按未过期处理", preflight)
+        for name in ("build", "instrumented"):
+            self.assertIn("needs.preflight.outputs.superseded != 'true'", job(CI, name))
+
+    def test_ci_is_layered_and_keeps_master_integration_evidence(self):
+        """分层门禁：PR 可以按改动路径裁剪，master 不能丢完整集成证据。"""
+        scope = job(CI, "scope")
+        self.assertIn("docs_only", scope)
+        self.assertIn("instrumented", scope)
+        build = job(CI, "build")
+        self.assertIn("needs: [preflight, scope]", build)
+        self.assertIn("needs.scope.outputs.docs_only", build)
+        # 纯文档 PR 不能借“跳过 Gradle”连静态门禁一起跳过。
+        self.assertIn("check_optimization_plan.py", build)
+        self.assertIn("test_workflow_contracts.py", build)
+        instrumented = job(CI, "instrumented")
+        self.assertIn("needs: [preflight, scope]", instrumented)
+        # 只在 PR 跑、master 跳过，会让主线永远没有模拟器证据。
+        self.assertNotIn("if: github.event_name == 'pull_request'", instrumented)
+        self.assertIn("github.event_name != 'pull_request'", instrumented)
+        self.assertIn("ci:full", instrumented)
+
+    def test_ci_keeps_a_daily_full_baseline(self):
+        """合并风暴期间 push 都可能被判 superseded，主线仍需要每天一次完整基线。"""
+        self.assertIn("schedule:", CI)
+        self.assertIn("cron:", CI)
 
 
 if __name__ == "__main__":

@@ -6,7 +6,20 @@ name: CI build
 # 编译/单测/Lint 放在同一个 job 里复用编译产物；模拟器用例拆出去并行。
 # 第一次实验把 Lint 也拆成独立 job，结果它得自己重新编译一遍，
 # 单 job 从 6.1 分钟涨到 13.3 分钟，反而成为瓶颈；编译产物共享比 job 并行更值钱。
-# 旧版串行：push 12 分钟、PR 15 分钟（模拟器 2.8 分钟排在最后）。
+#
+# 分层（2026-12-03）：
+# - PR：按改动路径裁剪。纯文档 PR 只跑静态契约，不装 SDK、不跑 Gradle；只有动到
+#   仪器化覆盖面（db / memory / chat / files / richtext / androidTest）的 PR 才起模拟器，
+#   其余由合入后的主线门禁兜底；紧急情况可以打 `ci:full` 标签强制跑全量。
+# - master push / dispatch / 夜间基线：一律完整执行，是正式发布前的集成证据来源。
+#
+# 排队语义（这是“master 门禁被后续提交取消”的真正原因）：
+# GitHub 的 concurrency 组里只允许一个 pending 运行，同组再来新运行会把排队中的旧运行
+# 置为 cancelled。原来按 github.ref 分组，合并高峰期排队中的主线运行被不断顶掉，
+# 实测 47128687071（4.0 分钟 cancelled）、47129455073（0.8 分钟 cancelled）都是这样丢的。
+# 现在 push 按 github.sha 分组：每个提交有自己的排队位，再由图 preflight 在 30 秒内判定
+# “主线已经前进，本提交不再是 tip”并跳过昂贵 job —— 既不互相顶掉，也不让过期提交白占 runner。
+# 过期运行会在 step summary 里明确标注 superseded，不会伪装成通过，最终 tip 一定会有一次完整运行。
 
 on:
   push:
@@ -17,12 +30,14 @@ on:
     # “PR 已 ready 但主门禁从没跑过、也永远等不到结果”的空档。
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
+  schedule:
+    # 每天 UTC 19:30（北京时间 03:30）跑一次完整基线：即使白天合并风暴把每次 push
+    # 都判成 superseded，主线也必须每天有一次属于自己的完整编译 / 单测 / Lint / 模拟器证据。
+    - cron: '30 19 * * *'
 
-# PR 分支上来了新提交就取消旧运行：等待中的 job 不必再占 runner 和缓存写权限。
-# master 上不取消：合并高峰期每个 push 都会打断上一个未跑完的主线门禁，
-# 结果是 master 长期只有 cancelled、没有任何一次完整的编译/单测/Lint 证据。
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # PR 之间互相取消（同一条 PR 的新提交没有必要跑两份）；push 按 SHA 分组，互不顶掉。
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -32,30 +47,148 @@ env:
   GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
 
 jobs:
+  preflight:
+    # 廉价前置判定：只对 push 生效。用 ls-remote 直接问主线 tip，失败时按“未过期”处理——
+    # 宁可多跑一次，也不能因为网络抖动把主线证据丢掉。
+    name: Commit is still the tip
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      superseded: ${{ steps.check.outputs.superseded }}
+    steps:
+      - id: check
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -u
+          if [ "$EVENT" != "push" ]; then
+            echo "superseded=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=CI preflight::非 push 事件，按完整执行"
+            exit 0
+          fi
+          latest="$(git ls-remote "https://github.com/$REPO" refs/heads/master 2>/dev/null | cut -f1)"
+          if [ -z "$latest" ]; then
+            echo "superseded=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=CI preflight::无法确认主线 tip，按未过期处理"
+            exit 0
+          fi
+          if [ "$latest" != "$SHA" ]; then
+            echo "superseded=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "### 本提交已被主线顶替"
+              echo ""
+              echo "- 本次提交: \`$SHA\`"
+              echo "- 主线 tip: \`$latest\`"
+              echo "- 结论: 本次运行不执行编译与模拟器，完整证据由 tip 的运行承担（不是通过，也不是失败）。"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice title=CI preflight::主线已前进到 $latest，跳过昂贵 job"
+          else
+            echo "superseded=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=CI preflight::本提交仍是主线 tip，完整执行"
+          fi
+
+  scope:
+    # 分层判定：哪些改动值得付出 Android 构建 / 模拟器的代价。
+    # 只改文档的 PR 过去也要 15~21 分钟编译（实测 47124148155 Build 15.8 分钟），
+    # 这类 PR 现在只跑计划书与工作流契约，仍保留全部静态门禁。
+    name: Scope changed paths
+    needs: preflight
+    if: needs.preflight.outputs.superseded != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.scope.outputs.docs_only }}
+      instrumented: ${{ steps.scope.outputs.instrumented }}
+      reason: ${{ steps.scope.outputs.reason }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # pull_request 的检出是合成合并提交，第一个父提交才是基线，需要父提交历史
+          fetch-depth: 2
+      - id: scope
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          set -euo pipefail
+          # push（master）/ dispatch / 夜间基线一律跑完整门禁
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            echo "instrumented=true" >> "$GITHUB_OUTPUT"
+            echo "reason=$EVENT 事件按完整门禁执行" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files="$(git diff --name-only HEAD^1 HEAD)"
+          if [ -z "$files" ]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            echo "instrumented=true" >> "$GITHUB_OUTPUT"
+            echo "reason=无法取到改动清单，按完整门禁执行" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          docs_only=true
+          while IFS= read -r path; do
+            [ -z "$path" ] && continue
+            case "$path" in
+              docs/*|*.md|LICENSE|.github/ISSUE_TEMPLATE/*) ;;
+              *) docs_only=false; break ;;
+            esac
+          done <<< "$files"
+          instrumented=false
+          while IFS= read -r path; do
+            [ -z "$path" ] && continue
+            case "$path" in
+              app/src/androidTest/*|app/src/main/java/me/rerere/rikkahub/data/db/*|app/src/main/java/me/rerere/rikkahub/data/ai/memory/*|app/src/main/java/me/rerere/rikkahub/data/files/*|app/src/main/java/me/rerere/rikkahub/ui/pages/chat/*|app/src/main/java/me/rerere/rikkahub/ui/components/chat/*|app/src/main/java/me/rerere/rikkahub/ui/components/richtext/*|scripts/ci/run_instrumented_test_batch.sh|scripts/ci/run_code_block_interaction_test.sh|scripts/ci/run_chat_window_regression.sh|.github/workflows/daily-build.yml|app/build.gradle.kts|gradle/libs.versions.toml)
+                instrumented=true; break ;;
+            esac
+          done <<< "$files"
+          if printf '%s' ",$LABELS," | grep -q ',ci:full,'; then
+            docs_only=false
+            instrumented=true
+            reason="PR 带 ci:full 标签"
+          else
+            reason="按改动路径判定"
+          fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+          echo "instrumented=$instrumented" >> "$GITHUB_OUTPUT"
+          echo "reason=$reason" >> "$GITHUB_OUTPUT"
+          echo "::notice title=CI scope::docs_only=$docs_only instrumented=$instrumented（$reason）"
+
   build:
     name: Build, test and lint
+    needs: [preflight, scope]
+    # 主线上被顶替的提交不再编译；纯文档 PR 只走静态契约（见后面的 docs-only 步骤）。
+    if: needs.preflight.outputs.superseded != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
+        if: needs.scope.outputs.docs_only != 'true'
         with:
           distribution: temurin
           java-version: '17'
           cache: gradle
       - uses: gradle/actions/setup-gradle@v4
+        if: needs.scope.outputs.docs_only != 'true'
         with:
           # PR 只读缓存，避免分支写满并互相污染；master 才写
           cache-read-only: ${{ github.event_name == 'pull_request' }}
       - uses: actions/setup-node@v4
+        if: needs.scope.outputs.docs_only != 'true'
         with:
           node-version: '22'
       - name: Prepare web-ui build tools
+        if: needs.scope.outputs.docs_only != 'true'
         run: |
           corepack enable
           corepack prepare pnpm@10.15.0 --activate
           pnpm --dir web-ui install --frozen-lockfile
       - name: Install Android SDK packages
+        if: needs.scope.outputs.docs_only != 'true'
         run: bash scripts/ci/install-android-sdk.sh
       - name: Database schema gate
         # 记录 BEFORE 42→43 的教训：版本提了但 schema 没提，仪器化用例全挂且和代码无关
@@ -64,10 +197,18 @@ jobs:
         # RM-074：仓库 Actions 默认权限是 write，缺 permissions 的 workflow 会拿到
         # 可写令牌。这个脚本对每个 workflow 断言最小权限、危险触发器与发布门禁。
         run: python3 scripts/ci/check_workflow_permissions.py
+      - name: Docs-only static contracts
+        # 纯文档 PR 跳过 Gradle，但门禁脚本本身不能被跳过：计划书与工作流契约照常校验。
+        if: needs.scope.outputs.docs_only == 'true'
+        run: |
+          python3 scripts/ci/check_optimization_plan.py
+          python3 scripts/test_workflow_contracts.py
+          python3 scripts/ci/check_workflow_permissions.py
       - name: Unit tests
+        if: needs.scope.outputs.docs_only != 'true'
         run: bash scripts/ci/gradle-retry.sh ./gradlew :ai:testDebugUnitTest :speech:testDebugUnitTest :telemetry:testDebugUnitTest :app:testGithubDebugUnitTest --stacktrace --no-daemon
       - name: Upload unit test reports
-        if: always()
+        if: always() && needs.scope.outputs.docs_only != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: CI-unit-results
@@ -78,20 +219,23 @@ jobs:
             telemetry/build/test-results/**
           if-no-files-found: warn
       - name: Assemble benchmark module
+        if: needs.scope.outputs.docs_only != 'true'
         run: bash scripts/ci/gradle-retry.sh ./gradlew :app:baselineprofile:assemble --stacktrace --no-daemon
       - name: Assemble debug APK
+        if: needs.scope.outputs.docs_only != 'true'
         run: bash scripts/ci/gradle-retry.sh ./gradlew :app:assembleGithubDebug --stacktrace --no-daemon
       - name: Android lint
+        if: needs.scope.outputs.docs_only != 'true'
         run: bash scripts/ci/gradle-retry.sh ./gradlew :app:lintGithubDebug --stacktrace --no-daemon
       - name: Summarize lint findings
-        if: always()
+        if: always() && needs.scope.outputs.docs_only != 'true'
         run: |
           REPORT=app/build/reports/lint-results-githubDebug.xml
           if [ -f "$REPORT" ]; then
             python3 scripts/ci/lint_summary.py "$REPORT" >> "$GITHUB_STEP_SUMMARY" || true
           fi
       - name: Upload lint reports
-        if: always()
+        if: always() && needs.scope.outputs.docs_only != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: CI-lint-results
@@ -101,11 +245,12 @@ jobs:
             app/schemas/**
           if-no-files-found: warn
       - name: Record APK size
+        if: needs.scope.outputs.docs_only != 'true'
         run: |
           APK=$(ls app/build/outputs/apk/github/debug/*.apk | head -1)
           echo "### APK: $(basename "$APK") $(du -h "$APK" | cut -f1) ($(stat -c%s "$APK") bytes)" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && needs.scope.outputs.docs_only != 'true'
         with:
           name: CI-debug-apk
           path: app/build/outputs/apk/github/debug/*.apk
@@ -114,8 +259,15 @@ jobs:
 
   instrumented:
     name: Instrumented tests
-    # 模拟器需要 KVM，只有 PR 事件才给；push/dispatch 跳过但 job 记为 skipped
-    if: github.event_name == 'pull_request'
+    # PR 阶段只有打到仪器化覆盖面的改动才起模拟器；master push / dispatch / 夜间基线一定跑，
+    # 这样合并后的主线仍有完整集成证据，普通 PR 不必每台都占一个模拟器。
+    needs: [preflight, scope]
+    if: >-
+      needs.preflight.outputs.superseded != 'true' &&
+      needs.scope.result == 'success' &&
+      (github.event_name != 'pull_request' ||
+       needs.scope.outputs.instrumented == 'true' ||
+       contains(github.event.pull_request.labels.*.name, 'ci:full'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -126,7 +278,14 @@ jobs:
       - name: Detect code block changes
         id: code-block-scope
         shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
         run: |
+          # push / dispatch 没有 PR 基线，直接跑整批，避免漏测。
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           # pull_request checkout is the synthetic merge; its first parent is the base.
           changed=0
           git diff --quiet --no-renames HEAD^1 HEAD -- \
@@ -141,7 +300,13 @@ jobs:
       - name: Detect file catalog changes
         id: file-catalog-scope
         shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
         run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           changed=0
           git diff --quiet --no-renames HEAD^1 HEAD -- \
             app/src/main/java/me/rerere/rikkahub/data/files/ \
@@ -198,6 +363,7 @@ jobs:
         if: always() && steps.code-block-scope.outputs.run == 'true'
         with:
           name: CI-code-block-interaction
-          path: app/build/code-block-interaction-evidence/**
+          path: |
+            app/build/code-block-interaction-evidence/**
           if-no-files-found: warn
           retention-days: 7
