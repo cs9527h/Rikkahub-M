@@ -68,6 +68,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -132,6 +133,7 @@ fun SettingFilesPage(
     chatService: ChatService = koinInject(),
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scope = rememberCoroutineScope()
     val toaster = LocalToaster.current
@@ -256,7 +258,7 @@ fun SettingFilesPage(
             toaster.show(when {
                 batch -> if (result.allDeleted) cleanedMessage else listOfNotNull(
                     result.retained.takeIf { it > 0 }?.let {
-                        context.getString(R.string.file_manager_clean_retained, it)
+                        resources.getString(R.string.file_manager_clean_retained, it)
                     },
                     cleanFailedMessage.takeIf { result.failed > 0 },
                 ).joinToString("\n")
