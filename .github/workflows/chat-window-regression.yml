@@ -12,6 +12,7 @@ name: Chat window scroll regression
 on:
   pull_request:
     branches: [master]
+
   push:
     branches: [master]
     paths:
