@@ -45,7 +45,7 @@ class CodeBlockLanguageTest {
         assertEquals("brainfuck", language.highlightKey)
 
         assertEquals("plantuml", codeBlockLanguage("plantuml diagram").displayName)
-        assertEquals("plantuml", codeBlockLanguage("PlantUML").displayName.lowercase())
+        assertEquals("PlantUML", codeBlockLanguage("PlantUML").displayName)
     }
 
     @Test
