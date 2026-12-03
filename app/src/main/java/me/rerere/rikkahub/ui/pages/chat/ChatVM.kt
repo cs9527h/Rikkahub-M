@@ -8,7 +8,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -16,7 +15,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -48,8 +46,9 @@ import me.rerere.rikkahub.service.BackgroundShellTask
 import me.rerere.rikkahub.service.ChatError
 import me.rerere.rikkahub.service.ChatService
 import me.rerere.rikkahub.service.SessionActivity
-import me.rerere.rikkahub.ui.hooks.writeStringPreference
+import me.rerere.rikkahub.ui.hooks.ChatComposerDraft
 import me.rerere.rikkahub.ui.hooks.ChatInputState
+import me.rerere.rikkahub.ui.hooks.writeStringPreference
 import me.rerere.rikkahub.utils.UiState
 import me.rerere.rikkahub.utils.UpdateChecker
 import me.rerere.rikkahub.web.ApiException
@@ -58,7 +57,6 @@ import kotlin.uuid.Uuid
 
 private const val TAG = "ChatVM"
 
-@OptIn(FlowPreview::class)
 class ChatVM(
     id: String,
     private val context: Application,
@@ -81,7 +79,7 @@ class ChatVM(
 
     // 输入草稿：进程被杀或切换会话后回来，打了一半的文字还在
     private val draftStore: ChatDraftStore = SharedPreferencesChatDraftStore(context)
-    private val draft = ChatDraftSession(_conversationId.toString(), draftStore)
+    private val draft = ChatComposerDraft(inputState, ChatDraftSession(_conversationId.toString(), draftStore))
 
     val voiceSession = VoiceSessionController(viewModelScope, context::getString) {
         chatService.enqueueVoiceMessage(_conversationId, it)
@@ -113,17 +111,7 @@ class ChatVM(
                 chatService.updateDraftAttachmentReferences(draftReferenceOwner, parts)
             }
         }
-        // 恢复上次没发出去的草稿；正在编辑某条消息时不覆盖编辑内容
-        draft.restoreInto(
-            currentText = inputState.textContent.text.toString(),
-            editing = inputState.isEditing(),
-        )?.let { inputState.setMessageText(it) }
-        // 原草稿与编辑正文分开取快照；apply 异步写盘，保持内存更新与退出时的最后一次写入顺序一致。
-        viewModelScope.launch {
-            snapshotFlow { inputState.draftTextForPersistence() }
-                .debounce(400)
-                .collect { text -> draft.persist(text, editing = false) }
-        }
+        draft.restoreAndObserve(viewModelScope)
 
         // 添加对话引用
         chatService.addConversationReference(_conversationId)
@@ -139,7 +127,7 @@ class ChatVM(
 
     override fun onCleared() {
         // 退出前再存一次：防抖窗口内最后几个字符不能丢
-        draft.persist(inputState.draftTextForPersistence(), editing = false)
+        draft.flush()
         chatService.clearDraftAttachmentReferences(draftReferenceOwner)
         voiceSession.stop()
         // 移除对话引用
