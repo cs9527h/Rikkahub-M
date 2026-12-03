@@ -291,6 +291,7 @@ CI 证据：run `46888682033`（#91，14m6s pass）、run `46910454565`（#92，
   锚点落在窗口外时窗口跟到锚点页；`jumpToStart` 用一次性标记保证“加载更早”落在新页开头。
 - **验证**：JVM `ChatMessageWindowTest` 新增 7 条（100/1000/10000、裁回、前置拼接、读历史不被拽走）；
   模拟器 `ChatWindowScrollRegressionTest` 4 条用真实 `LazyColumn` 断言换数组后首条可见项仍在最近一页。
+- **落点**：PR [#165](https://github.com/cs9527h/Rikkahub-M/pull/165) 合入 `c3179b87d`；[CI 47066821983](https://github.com/cs9527h/Rikkahub-M/actions/runs/47066821983) 的 Build（含单元测试、lint）与 Instrumented 双作业通过。
 - **未覆盖**：键盘弹出/收起的录屏级验证，以及万条真机上的帧率。
 
 ## 2026-12-02 RM-002 专项（裁剪后释放完整快照）
