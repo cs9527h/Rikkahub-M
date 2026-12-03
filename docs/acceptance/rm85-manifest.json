@@ -402,10 +402,14 @@
     {
       "id": "RM-027",
       "checked": true,
-      "evidence": {},
+      "evidence": {
+        "commits": [
+          "ecec7e5c3"
+        ]
+      },
       "limits": [],
       "blockers": [],
-      "evidence_gap": true,
+      "evidence_gap": false,
       "note": "**限流及错误** — Retry-After、有限退避、取消。"
     },
     {
@@ -440,12 +444,16 @@
     {
       "id": "RM-030",
       "checked": true,
-      "evidence": {},
+      "evidence": {
+        "commits": [
+          "4b9ff1a99"
+        ]
+      },
       "limits": [
         "真实 API Key 调用未做"
       ],
       "blockers": [],
-      "evidence_gap": true,
+      "evidence_gap": false,
       "note": "**多模态** — 验证图片音频视频文档。2026-12-04：图片、音频/视频、文档均有最终请求级用例；真实 API Key 调用未做。"
     },
     {
@@ -532,14 +540,18 @@
     {
       "id": "RM-037",
       "checked": true,
-      "evidence": {},
+      "evidence": {
+        "commits": [
+          "c089f72ac"
+        ]
+      },
       "limits": [
         "新增重新确认——`MemoryFile.confirmedAt` 解析 frontmatter `confirmed`，`lastConfirmedDate` 取确认日期与文件更新时间的较晚者，超过 `RECONFIRM_AFTER_DAY",
         "待 CI 全绿后勾选",
         "真机 UI 未验收）"
       ],
       "blockers": [],
-      "evidence_gap": true,
+      "evidence_gap": false,
       "note": "**过期管理** — 归档、失效、重新确认。 天在记忆管理与详情页提示「待确认」，详情页点击写入确认日期、其余 frontmatter 与正文保持不变；只提示，不自动停止召回。`MemoryFileTest` 新增 5 例。待 CI 全绿后勾选；真机 UI 未验收）"
     },
     {
@@ -621,10 +633,14 @@
     {
       "id": "RM-043",
       "checked": true,
-      "evidence": {},
+      "evidence": {
+        "commits": [
+          "540b9dfaf"
+        ]
+      },
       "limits": [],
       "blockers": [],
-      "evidence_gap": true,
+      "evidence_gap": false,
       "note": "**失败回滚** — 任意阶段失败保留原数据。"
     },
     {
@@ -643,10 +659,14 @@
     {
       "id": "RM-045",
       "checked": true,
-      "evidence": {},
+      "evidence": {
+        "commits": [
+          "adf44a412"
+        ]
+      },
       "limits": [],
       "blockers": [],
-      "evidence_gap": true,
+      "evidence_gap": false,
       "note": "**可选排除API凭据** — 保留现有完整备份默认行为。"
     },
     {
@@ -663,10 +683,14 @@
     {
       "id": "RM-047",
       "checked": true,
-      "evidence": {},
+      "evidence": {
+        "commits": [
+          "031a40da7"
+        ]
+      },
       "limits": [],
       "blockers": [],
-      "evidence_gap": true,
+      "evidence_gap": false,
       "note": "**WebDAV/S3** — 断网、超时、空间不足、认证失效。+ `WebDavRetryTest` 8 例+ `WebDavRestoreDownloadTest`/`WebDavCollectionTest`/`S3FileUploadResponseTest`；均为 HTTP/IO 层模拟，真实远端断网、超时与"
     },
     {
@@ -844,22 +868,30 @@
     {
       "id": "RM-060",
       "checked": true,
-      "evidence": {},
+      "evidence": {
+        "commits": [
+          "f85e85aab"
+        ]
+      },
       "limits": [
         "**更新追踪** — 待评估、待适配、待测试、已验收及拒绝理由",
         "，见 [上游复核第 4 节]）"
       ],
       "blockers": [],
-      "evidence_gap": true,
+      "evidence_gap": false,
       "note": "**更新追踪** — 待评估、待适配、待测试、已验收及拒绝理由。，见 [上游复核第 4 节]）"
     },
     {
       "id": "RM-061",
       "checked": true,
-      "evidence": {},
+      "evidence": {
+        "commits": [
+          "2eb071f61"
+        ]
+      },
       "limits": [],
       "blockers": [],
-      "evidence_gap": true,
+      "evidence_gap": false,
       "note": "**逐文件审计** — 每个源码文件有证据及结论。，逐文件产出：行数、列 0 顶层声明、按命名匹配的测试、反向引用数`/`gradle/*.toml` 注册）、TODO 数；产物 `docs/audit/2026-12-03-source-inventory.md` 可重复生成，`.github/workflows/s"
     },
     {
@@ -921,10 +953,14 @@
     {
       "id": "RM-066",
       "checked": true,
-      "evidence": {},
+      "evidence": {
+        "commits": [
+          "9f22b1928"
+        ]
+      },
       "limits": [],
       "blockers": [],
-      "evidence_gap": true,
+      "evidence_gap": false,
       "note": "**API密钥泄露** — `common/util/ExceptionDiagnostics.kt` 不输出 message/toString，只留类型、因果链与代码位置；`ExceptionDiagnosticsTest` 断言 secret、路径、URL 不漏。"
     },
     {
@@ -952,10 +988,14 @@
     {
       "id": "RM-068",
       "checked": true,
-      "evidence": {},
+      "evidence": {
+        "commits": [
+          "b409a0191"
+        ]
+      },
       "limits": [],
       "blockers": [],
-      "evidence_gap": true,
+      "evidence_gap": false,
       "note": "**Crashlytics** — 已移除 Firebase/Crashlytics 插件与依赖；仓库从未提交 `google-services.json`，CI 用无效占位项目，生产 APK 无法上报。并移除 `di/AppModule.kt` 中无消费方的 `Firebase.crashlytics` 绑定；`sc"
     },
     {
@@ -1056,66 +1096,94 @@
     {
       "id": "RM-075",
       "checked": true,
-      "evidence": {},
+      "evidence": {
+        "commits": [
+          "854f84047"
+        ]
+      },
       "limits": [],
       "blockers": [],
-      "evidence_gap": true,
+      "evidence_gap": false,
       "note": "**Issue模板** — Bug与功能建议模板。"
     },
     {
       "id": "RM-076",
       "checked": true,
-      "evidence": {},
+      "evidence": {
+        "commits": [
+          "ed89481d2"
+        ]
+      },
       "limits": [
         "**PR模板** — `.github/PULL_REQUEST_TEMPLATE.md`"
       ],
       "blockers": [],
-      "evidence_gap": true,
+      "evidence_gap": false,
       "note": "**PR模板** — `.github/PULL_REQUEST_TEMPLATE.md`。"
     },
     {
       "id": "RM-077",
       "checked": true,
-      "evidence": {},
+      "evidence": {
+        "commits": [
+          "ed89481d2"
+        ]
+      },
       "limits": [],
       "blockers": [],
-      "evidence_gap": true,
+      "evidence_gap": false,
       "note": "**贡献指南** — `CONTRIBUTING.md`。"
     },
     {
       "id": "RM-078",
       "checked": true,
-      "evidence": {},
+      "evidence": {
+        "commits": [
+          "ed89481d2"
+        ]
+      },
       "limits": [],
       "blockers": [],
-      "evidence_gap": true,
+      "evidence_gap": false,
       "note": "**安全反馈** — `SECURITY.md`。"
     },
     {
       "id": "RM-079",
       "checked": true,
-      "evidence": {},
+      "evidence": {
+        "commits": [
+          "ed89481d2"
+        ]
+      },
       "limits": [],
       "blockers": [],
-      "evidence_gap": true,
+      "evidence_gap": false,
       "note": "**开发教程** — `docs/DEVELOPMENT.md`：Debug 用 SDK 默认 debug keystore，命令与排障。"
     },
     {
       "id": "RM-080",
       "checked": true,
-      "evidence": {},
+      "evidence": {
+        "commits": [
+          "ed89481d2"
+        ]
+      },
       "limits": [],
       "blockers": [],
-      "evidence_gap": true,
+      "evidence_gap": false,
       "note": "**自动标签** — `.github/labeler.yml` + `workflows/labeler.yml`。"
     },
     {
       "id": "RM-081",
       "checked": true,
-      "evidence": {},
+      "evidence": {
+        "commits": [
+          "ed89481d2"
+        ]
+      },
       "limits": [],
       "blockers": [],
-      "evidence_gap": true,
+      "evidence_gap": false,
       "note": "**依赖更新** — `.github/dependabot.yml`。"
     },
     {
@@ -1151,10 +1219,14 @@
     {
       "id": "RM-084",
       "checked": true,
-      "evidence": {},
+      "evidence": {
+        "commits": [
+          "ed89481d2"
+        ]
+      },
       "limits": [],
       "blockers": [],
-      "evidence_gap": true,
+      "evidence_gap": false,
       "note": "**历史架构文档** — 新增 `docs/archive/README.md` 归档索引与引用禁令。"
     },
     {
