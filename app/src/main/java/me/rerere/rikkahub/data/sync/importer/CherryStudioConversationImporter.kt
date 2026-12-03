@@ -281,8 +281,20 @@ object CherryStudioConversationImporter {
             }
         }
         // Cherry Studio stores messages append-only; sorting by time also repairs flat lists
-        // that come back from IndexedDB in key order. Ties and missing times keep input order.
-        return merged.sortedBy { it.timeMillis(*TIMESTAMP_KEYS) ?: Long.MAX_VALUE }
+        // that come back from IndexedDB in key order. Ties keep input order, and a message
+        // without a timestamp inherits the previous message's time (or the topic's creation
+        // time for the first one) instead of being pushed to the end — otherwise a leading
+        // system prompt without `createdAt` would be treated as a visible message and lose
+        // the topic prompt.
+        var lastMillis = topic.createdAt ?: 0L
+        return merged
+            .map { message ->
+                val explicit = message.timeMillis(*TIMESTAMP_KEYS)
+                if (explicit != null) lastMillis = explicit
+                message to (explicit ?: lastMillis)
+            }
+            .sortedBy { it.second }
+            .map { it.first }
     }
 
     // ---------------------------------------------------------------------------------------------
