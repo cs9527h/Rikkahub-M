@@ -1,7 +1,13 @@
 package me.rerere.rikkahub.data.sync.webdav
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.time.Instant
 
 class WebDavCollectionTest {
@@ -42,6 +48,50 @@ class WebDavCollectionTest {
         assertEquals(
             listOf(backup),
             excludeCurrentCollection(listOf(backup), "https://storage.example.net/"),
+        )
+    }
+
+    @Test fun onlyNotFoundCreatesCollection() = runBlocking {
+        var writes = 0
+        val create: suspend () -> Result<Unit> = { writes++; Result.success(Unit) }
+        assertTrue(ensureWebDavCollection({ Result.success(emptyList()) }, create).isSuccess)
+        assertEquals(0, writes)
+        val missing = WebDavException("synthetic missing collection", 404, "")
+        assertTrue(ensureWebDavCollection({ Result.failure(missing) }, create).isSuccess)
+        assertEquals(1, writes)
+    }
+
+    @Test fun authTimeoutOfflineAndCapacityFailuresDoNotAttemptCreation() = runBlocking {
+        for (failure in listOf(
+            WebDavException("synthetic authentication failure", 401, ""),
+            WebDavException("synthetic forbidden", 403, ""),
+            WebDavException("synthetic capacity failure", 507, ""),
+            SocketTimeoutException("synthetic timeout"),
+            UnknownHostException("synthetic offline"),
+        )) {
+            val result = ensureWebDavCollection(
+                probe = { Result.failure(failure) },
+                create = { error("WebDAV collection must not be written after this failure") },
+            )
+            assertSame(failure, result.exceptionOrNull())
+        }
+    }
+
+    @Test fun cancellationPropagatesAndCreateFailureIsPreserved() = runBlocking {
+        val cancelled = CancellationException("synthetic cancellation")
+        val probeCancellation = runCatching {
+            ensureWebDavCollection(
+                probe = { Result.failure(cancelled) },
+                create = { error("Cancelled probe must not create a collection") },
+            )
+        }
+        assertSame(cancelled, probeCancellation.exceptionOrNull())
+
+        val missing = WebDavException("synthetic missing collection", 404, "")
+        val failedCreate = WebDavException("synthetic capacity failure", 507, "")
+        assertSame(
+            failedCreate,
+            ensureWebDavCollection({ Result.failure(missing) }, { Result.failure(failedCreate) }).exceptionOrNull(),
         )
     }
 }
