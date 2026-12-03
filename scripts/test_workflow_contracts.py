@@ -228,7 +228,13 @@ class WorkflowContractsTest(unittest.TestCase):
         self.assertIsNotNone(prep, "Lint 前必须有自备 web-ui 工具链的步骤")
         self.assertIn("!cancelled()", prep.group(0))
         self.assertIn("corepack prepare pnpm@", prep.group(0))
-        self.assertIn("pnpm --dir web-ui install", prep.group(0))
+        # 安装入口可以是直接 pnpm 命令，也可以是仓库统一的 pnpm-install.sh（带重试/镜像回退）。
+        # 两者都必须在 !cancelled() 的 lint 前置步骤里真实执行，不能只做版本打印。
+        self.assertTrue(
+            "pnpm --dir web-ui install" in prep.group(0)
+            or "scripts/ci/pnpm-install.sh" in prep.group(0),
+            "Lint 前置步骤必须真实安装 web-ui 依赖",
+        )
         # 工具链缺失时必须明确标注“这不是 lint 违规”，不能伪装成违规结论。
         self.assertIn("not a lint violation", lint.group(0))
 
