@@ -22,7 +22,7 @@ class FileManagerStateTest {
         val result = state.deleteFiles(files, { when (it.entity.id) { 1L -> true; 2L -> false; else -> throw IOException("disk") } }, { logged++ })
         assertEquals(FileDeletionSummary(1, 2), result)
         assertEquals(setOf(1L), state.removedPaths.map { it.substringAfterLast('/').substringBefore('.').toLong() }.toSet())
-        assertEquals(setOf(2L, 3L), state.visibleFiles(files, emptyMap()).map { it.entity.id }.toSet())
+        assertEquals(setOf(2L, 3L), state.catalogFilters.visibleFiles(files, emptyMap()).map { it.entity.id }.toSet())
         assertEquals(1, logged)
         assertFalse(state.busyDeleting)
     }
@@ -35,11 +35,11 @@ class FileManagerStateTest {
         state.reconcile(files)
         state.switchArea(STORAGE_AREA_CHAT)
         state.reconcile(files)
-        assertTrue(state.visibleFiles(files, emptyMap()).isEmpty())
+        assertTrue(state.catalogFilters.visibleFiles(files, emptyMap()).isEmpty())
         state.reconcile(emptyList())
         assertTrue(state.removedPaths.isEmpty())
         // A genuinely reintroduced path after authoritative absence is visible again.
-        assertEquals(files, state.visibleFiles(files, emptyMap()))
+        assertEquals(files, state.catalogFilters.visibleFiles(files, emptyMap()))
     }
 
     @Test fun `batch snapshots deduplicate and reject overlapping deletion`() = runBlocking {
