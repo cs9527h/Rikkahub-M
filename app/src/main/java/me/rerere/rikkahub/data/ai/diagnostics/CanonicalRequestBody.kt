@@ -1,7 +1,7 @@
 package me.rerere.rikkahub.data.ai.diagnostics
 
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import me.rerere.ai.ui.UIMessage
@@ -31,7 +31,7 @@ internal object CanonicalRequestBody {
 
     /** 最终请求体里 `messages` 字段的 JSON 字符串。 */
     fun bodyJson(messages: List<UIMessage>): String =
-        json.encodeToString(JsonArray.serializer(), messagesArray(messages))
+        json.encodeToString(JsonElement.serializer(), messagesArray(messages))
 
     /** 最终请求体字节（UTF-8），用于字节级前缀比对。 */
     fun bodyBytes(messages: List<UIMessage>): ByteArray = bodyJson(messages).toByteArray(Charsets.UTF_8)
