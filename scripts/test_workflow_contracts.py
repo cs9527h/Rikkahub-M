@@ -54,6 +54,24 @@ class WorkflowContractsTest(unittest.TestCase):
         self.assertIn("needs.upgrade.result == 'success'", publish)
         self.assertIn("inputs.publish_release == true", publish)
 
+    def test_release_gate_runs_are_deduped_per_commit(self):
+        """同一 SHA 曾经在一分钟内起过三次发布门禁（45563124007/45563129372/45563130984），
+        每次 30 分钟签名构建 + 全量模拟器；push 与 tag 重复触发必须折成一次。"""
+        match = re.search(r"(?ms)^concurrency:\n(.*?)(?=^[a-z])", RELEASE)
+        self.assertIsNotNone(match, "release workflow must declare concurrency")
+        block = match.group(1)
+        self.assertIn("group: release-${{ github.sha }}", block)
+        self.assertIn("cancel-in-progress: false", block)
+
+    def test_upgrade_verification_only_runs_where_it_can_gate_publication(self):
+        """升级截图只服务于 publish；push 触发的日常完整集成跑不到 publish，
+        再起第二台模拟器是纯浪费（实测 2.2~2.7 分钟/次）。"""
+        upgrade = job(RELEASE, "upgrade")
+        self.assertIn("github.event_name == 'workflow_dispatch'", upgrade)
+        # 门禁本身不能因此放松：publish 仍然要求 build 与 upgrade 都成功。
+        publish = job(RELEASE, "publish")
+        self.assertIn("needs.upgrade.result == 'success'", publish)
+
     def test_stable_release_uses_automated_gates_and_keeps_pinned_source(self):
         publish = job(RELEASE, "publish")
         # 正式版门禁是可复现的自动化检查（build + upgrade + Lint + 签名/校验和），

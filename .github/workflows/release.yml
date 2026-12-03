@@ -27,6 +27,13 @@ on:
 permissions:
   contents: read
 
+# 同一个提交只保留一次发布门禁运行：历史上出现过同一 SHA 在同一分钟起三次（45563124007 /
+# 45563129372 / 45563130984，都是 aa9fd1919），每次都要跑 30 分钟的签名构建 + 全量模拟器。
+# push 与 tag 可能对同一提交重复触发，dispatch 也可能被连点，用 SHA 分组把它们折成一次。
+concurrency:
+  group: release-${{ github.sha }}
+  cancel-in-progress: false
+
 env:
   VERSION: '1.2.22'
   EXPECTED_CERT_SHA256: 'e4b90a5f274074e2d8dbfa4d68226c0941635b6792716b89fd805a2318f2c94a'
@@ -271,7 +278,10 @@ jobs:
     name: Verify signed upgrade from 0.2.4
     needs: build
     # A verified candidate can be tested even if lint is red; publish still requires build SUCCESS.
-    if: always() && needs.build.outputs.signed_apk_ready == 'true' && inputs.skip_instrumented != true
+    # 升级截图只有一个用途：publish 的最终门禁。push（或内部候选 dispatch 且跳过模拟器）
+    # 都走不到 publish（publish 要求 workflow_dispatch + publish_release=true 且 build/upgrade 成功），
+    # 再起第二台模拟器纯属浪费（成功运行的实测 2.2~2.7 分钟，且要占一个 KVM 名额）。
+    if: always() && needs.build.outputs.signed_apk_ready == 'true' && inputs.skip_instrumented != true && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
