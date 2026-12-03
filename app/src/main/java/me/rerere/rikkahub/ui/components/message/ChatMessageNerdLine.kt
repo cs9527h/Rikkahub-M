@@ -41,6 +41,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import kotlinx.datetime.toJavaLocalDateTime
+import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.TokenUsage
 import me.rerere.ai.ui.UIMessage
 import me.rerere.hugeicons.HugeIcons
@@ -58,7 +59,7 @@ import java.time.Duration
 /**
  * 显示消息的技术统计信息（如 token 使用量），点击查看详情
  *
- * 多轮工具调用时 usage 是各步累计值，行内只显示最后一次请求的上下文占用，累计值放在详情里。
+ * 多轮工具调用时 usage 是已回报步骤的累计值，行内只显示最近一次有回报的上下文占用。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,25 +69,23 @@ fun ChatMessageNerdLine(
     color: Color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f),
 ) {
     val settings = LocalSettings.current
-    val usage = message.usage
-    if (!settings.displaySetting.showTokenUsage) return
+    if (!settings.displaySetting.showTokenUsage || message.role != MessageRole.ASSISTANT) return
+    val usage = selectRecordedMessageTokenUsage(message.usage, message.lastUsage, message.stepCount)
     if (usage == null) {
-        // 网关没有返回准确 usage 时仍显示可从消息时间戳计算的真实耗时。
-        // 不将未提供的 Token 数量伪装成 0 或估算计费。
-        val durationMillis = message.finishedAt?.let { finished ->
-            message.generationTimeMs ?: Duration.between(
-                message.createdAt.toJavaLocalDateTime(),
-                finished.toJavaLocalDateTime()
-            ).toMillis()
-        }?.takeIf { it > 0 }
-        if (durationMillis != null) {
-            Text(
-                text = "耗时 " + (durationMillis / 1000f).toFixed(1) + "s",
-                style = MaterialTheme.typography.labelSmall,
-                color = color,
-                modifier = modifier,
-            )
+        // 尚未完成的流式回复可能稍后才有 usage；已结束后则明确显示未上报，不把未知当零。
+        if (message.finishedAt == null) return
+        val label = stringResource(R.string.chat_message_usage_not_reported)
+        val duration = message.usageDurationMillis()
+        val text = if (duration == null) label else {
+            val durationLabel = stringResource(R.string.chat_message_usage_duration)
+            "$label · $durationLabel ${(duration / 1000f).toFixed(1)}s"
         }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = color,
+            modifier = modifier,
+        )
         return
     }
 
@@ -136,8 +135,14 @@ fun ChatMessageNerdLine(
                     StatsItem(
                         icon = { StatsIcon(HugeIcons.Layers01, stringResource(R.string.chat_message_usage_context)) },
                         content = {
-                            // 缓存命中详情在点击后的统计卡片中展示，避免行内堆叠技术文字。
-                            Text(text = stringResource(R.string.chat_message_usage_context_short, stats.contextTokens.formatNumber()))
+                            val contextTokens = stats.contextTokens
+                            Text(
+                                text = if (contextTokens != null) {
+                                    stringResource(R.string.chat_message_usage_context_short, contextTokens.formatNumber())
+                                } else {
+                                    stringResource(R.string.chat_message_usage_context_not_reported)
+                                },
+                            )
                         }
                     )
                 }
@@ -152,14 +157,23 @@ private fun UsageDetails(stats: NerdStats, contextLength: Int?) {
         verticalArrangement = Arrangement.spacedBy(2.dp),
         modifier = Modifier.padding(vertical = 4.dp),
     ) {
-        val total = stats.total
-        ContextUsageBar(
-            lastUsage = stats.lastUsage,
-            contextLength = contextLength,
-            modifier = Modifier.padding(bottom = 8.dp),
+        Text(
+            text = stringResource(R.string.chat_message_usage_recorded_only),
+            style = MaterialTheme.typography.labelSmall,
+            color = LocalContentColor.current.copy(alpha = 0.7f),
         )
+        stats.lastUsage?.let { lastUsage ->
+            ContextUsageBar(
+                lastUsage = lastUsage,
+                contextLength = contextLength,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
+        val total = stats.total
         if (stats.steps > 1) {
             UsageDetailRow(stringResource(R.string.chat_message_usage_step_count), stats.steps.toString())
+        }
+        if (total != null && (stats.steps > 1 || stats.lastUsage == null)) {
             UsageDetailRow(stringResource(R.string.chat_message_usage_total_input), total.promptTokens.exact())
             if (total.cachedTokens > 0) UsageDetailRow(stringResource(R.string.chat_message_usage_total_cached), total.cachedTokens.exact())
             if (total.cacheWriteTokens > 0) UsageDetailRow(stringResource(R.string.chat_message_usage_cache_write), total.cacheWriteTokens.exact())
@@ -173,7 +187,7 @@ private fun UsageDetails(stats: NerdStats, contextLength: Int?) {
 private data class UsageSegment(val label: String, val tokens: Int, val color: Color)
 
 /**
- * 最后一次请求的上下文占用：缓存命中、未命中的输入、输出依次排开，剩下的是窗口里的空余
+ * 最近一次有记录的上下文占用：缓存命中、未命中的输入、输出依次排开，剩下的是窗口里的空余
  */
 @Composable
 private fun ContextUsageBar(
@@ -201,7 +215,7 @@ private fun ContextUsageBar(
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
             Text(
-                text = stringResource(R.string.chat_message_usage_context),
+                text = stringResource(R.string.chat_message_usage_last_reported_context),
                 color = LocalContentColor.current.copy(alpha = 0.7f),
                 modifier = Modifier.weight(1f),
             )
@@ -307,31 +321,33 @@ fun StatsItem(
 }
 
 private data class NerdStats(
-    val total: TokenUsage,
-    val lastUsage: TokenUsage,
+    val total: TokenUsage?,
+    val lastUsage: TokenUsage?,
     val steps: Int,
-    val contextTokens: Int,
+    val contextTokens: Int?,
     val durationMillis: Long?,
     val tps: Float?,
 )
 
-private fun UIMessage.nerdStats(usage: TokenUsage): NerdStats {
-    val last = lastRequestUsage() ?: usage
-    // 旧消息没有记录生成耗时，退回用创建到完成的总时长估算
-    val durationMillis = finishedAt?.let { finishedAt ->
-        generationTimeMs ?: Duration.between(
-            createdAt.toJavaLocalDateTime(),
-            finishedAt.toJavaLocalDateTime()
-        ).toMillis()
-    }?.takeIf { it > 0 }
+private fun UIMessage.nerdStats(usage: RecordedMessageTokenUsage): NerdStats {
+    val last = usage.lastReportedContext
+    val durationMillis = usageDurationMillis()
     return NerdStats(
-        total = usage,
+        total = usage.total,
         lastUsage = last,
         steps = stepCount ?: 1,
-        contextTokens = last.promptTokens + last.completionTokens,
+        contextTokens = last?.let { it.promptTokens + it.completionTokens },
         durationMillis = durationMillis,
-        tps = durationMillis?.let { usage.completionTokens.toFloat() / it * 1000 },
+        tps = durationMillis?.let { duration -> usage.total?.completionTokens?.toFloat()?.div(duration)?.times(1000) },
     )
 }
+
+// 旧消息没有记录生成耗时时可以显示可计算的经过时间，不据此推算 Token 数。
+private fun UIMessage.usageDurationMillis(): Long? = finishedAt?.let { finishedAt ->
+    generationTimeMs ?: Duration.between(
+        createdAt.toJavaLocalDateTime(),
+        finishedAt.toJavaLocalDateTime()
+    ).toMillis()
+}?.takeIf { it > 0 }
 
 private fun Int.exact(): String = NumberFormat.getIntegerInstance().format(this)

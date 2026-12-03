@@ -1466,6 +1466,10 @@
   <string name="chat_page_compress_handle_pending_tools">압축하기 전에 대기 중인 도구 호출을 처리하세요</string>
   <string name="chat_page_compress_tool_call_response">모델이 요약을 작성하는 대신 도구를 호출하려고 했습니다. 다시 시도해 주세요.</string>
   <string name="chat_message_usage_title">사용량</string>
+  <string name="chat_message_usage_not_reported">토큰 사용량이 보고되지 않음</string>
+  <string name="chat_message_usage_context_not_reported">컨텍스트 토큰 수가 보고되지 않음</string>
+  <string name="chat_message_usage_last_reported_context">마지막으로 보고된 컨텍스트</string>
+  <string name="chat_message_usage_recorded_only">기록된 토큰 수만 표시합니다. 누락된 값은 추정하지 않습니다.</string>
   <string name="chat_message_usage_steps">%1$d단계</string>
   <string name="chat_message_usage_context_short">%1$s 컨텍스트</string>
   <string name="chat_message_usage_context">컨텍스트</string>

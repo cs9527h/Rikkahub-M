@@ -1466,6 +1466,10 @@
   <string name="chat_page_compress_handle_pending_tools">圧縮する前に、保留中のツール呼び出しを処理してください</string>
   <string name="chat_page_compress_tool_call_response">モデルが要約を作成する代わりにツールを呼び出そうとしました。もう一度お試しください。</string>
   <string name="chat_message_usage_title">使用量</string>
+  <string name="chat_message_usage_not_reported">トークン使用量は未報告</string>
+  <string name="chat_message_usage_context_not_reported">コンテキストのトークン数は未報告</string>
+  <string name="chat_message_usage_last_reported_context">最後に報告されたコンテキスト</string>
+  <string name="chat_message_usage_recorded_only">記録済みのトークン数のみを表示します。未報告の値は推定しません。</string>
   <string name="chat_message_usage_steps">%1$d ステップ</string>
   <string name="chat_message_usage_context_short">%1$s コンテキスト</string>
   <string name="chat_message_usage_context">コンテキスト</string>

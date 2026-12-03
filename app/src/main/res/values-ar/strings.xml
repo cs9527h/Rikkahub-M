@@ -1466,6 +1466,10 @@
   <string name="chat_page_compress_handle_pending_tools">عالج استدعاءات الأدوات المعلّقة قبل الضغط</string>
   <string name="chat_page_compress_tool_call_response">حاول النموذج استدعاء أداة بدلاً من كتابة الملخّص. يُرجى المحاولة مرة أخرى.</string>
   <string name="chat_message_usage_title">الاستخدام</string>
+  <string name="chat_message_usage_not_reported">لم يُبلّغ عن استخدام الرموز</string>
+  <string name="chat_message_usage_context_not_reported">لم يُبلّغ عن عدد رموز السياق</string>
+  <string name="chat_message_usage_last_reported_context">آخر سياق أُبلغ عنه</string>
+  <string name="chat_message_usage_recorded_only">تُعرض أعداد الرموز المسجّلة فقط، ولا تُقدّر الأعداد الناقصة.</string>
   <string name="chat_message_usage_steps">%1$d خطوات</string>
   <string name="chat_message_usage_context_short">%1$s سياق</string>
   <string name="chat_message_usage_context">السياق</string>

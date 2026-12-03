@@ -1475,6 +1475,10 @@
   <string name="chat_page_compress_handle_pending_tools">压缩前请先处理待处理的工具调用</string>
   <string name="chat_page_compress_tool_call_response">模型试图调用工具，而不是编写摘要。请重试。</string>
   <string name="chat_message_usage_title">用量</string>
+  <string name="chat_message_usage_not_reported">Token 用量未上报</string>
+  <string name="chat_message_usage_context_not_reported">上下文 Token 未上报</string>
+  <string name="chat_message_usage_last_reported_context">最近一次已上报的上下文</string>
+  <string name="chat_message_usage_recorded_only">仅展示已记录的 Token；缺失用量不作估算。</string>
   <string name="chat_message_usage_steps">%1$d 步</string>
   <string name="chat_message_usage_context_short">%1$s 上下文</string>
   <string name="chat_message_usage_context">上下文</string>

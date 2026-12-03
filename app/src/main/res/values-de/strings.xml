@@ -1484,6 +1484,10 @@
   <string name="chat_input_edit_reasoning">Reasoning bearbeiten</string>
   <string name="chat_input_reasoning_placeholder">Reasoning-Inhalt</string>
   <string name="chat_message_usage_title">Nutzung</string>
+  <string name="chat_message_usage_not_reported">Token-Nutzung nicht gemeldet</string>
+  <string name="chat_message_usage_context_not_reported">Kontextumfang nicht gemeldet</string>
+  <string name="chat_message_usage_last_reported_context">Zuletzt gemeldeter Kontext</string>
+  <string name="chat_message_usage_recorded_only">Nur erfasste Token-Zahlen. Fehlende Angaben werden nicht geschätzt.</string>
   <string name="chat_message_usage_steps">%1$d Schritte</string>
   <string name="chat_message_usage_context_short">%1$s Kontext</string>
   <string name="chat_message_usage_context">Kontext</string>
