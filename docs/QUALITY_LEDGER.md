@@ -521,3 +521,11 @@
 | 中文别名、1000 条记忆、预算裁剪、近期删除与恢复、过时标记 | JVM 单元测试 |
 | Room 35 → 36 升级保留旧聊天节点、旧记忆和软删除状态 | 模拟器迁移测试 |
 | Android 页面交互、进程终止后的 WorkManager 恢复、实际模型计费、换模型后新聊天召回、低端机滚动和延迟 | 真机验收待执行 |
+
+## 2026-12-04 · RM-037 记忆重新确认（本地验证）
+
+- 实现：`MemoryFile.confirmedAt/lastConfirmedDate/needsReconfirmation/contentWithConfirmed`；`MemoryFileVM.confirm` 用乐观锁版本写回；记忆列表与详情页显示「待确认」并提供确认入口。
+- 口径：过期只提示，不自动停召回、不改召回文本，避免动到 prompt 前缀与缓存；已过时（`outdated`）与已删除文件不提示。
+- 测试：`MemoryFileTest` 14 条通过（新增 5 条），本机 `:app:testGithubDebugUnitTest` 实测；CI 结果以 PR 检查为准。
+- 未做：真机界面与 TalkBack 验收；跨设备/多助手记忆库的批量确认入口。
+

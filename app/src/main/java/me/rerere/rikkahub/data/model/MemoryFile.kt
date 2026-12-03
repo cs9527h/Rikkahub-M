@@ -2,6 +2,11 @@ package me.rerere.rikkahub.data.model
 
 import me.rerere.rikkahub.data.skills.SkillFrontmatterParser
 import java.security.MessageDigest
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
 import kotlin.uuid.Uuid
 
 /**
@@ -36,6 +41,44 @@ data class MemoryFile(
     }
 
     internal val importance: Int get() = frontmatter.toMap()["importance"]?.toString()?.toIntOrNull()?.coerceIn(0, 5) ?: 0
+
+    /**
+     * 用户最后一次点「确认仍然有效」的日期，写在 frontmatter 的 `confirmed` 里。
+     *
+     * YAML 会把 `confirmed: 2026-12-03` 解析成日期对象，所以这里不能只按字符串取。
+     */
+    val confirmedAt: LocalDate? get() = parseMemoryDate(frontmatter.toMap()["confirmed"])
+
+    /** 最近一次确认：手动确认过取确认日期，否则算文件最后更新时间。 */
+    val lastConfirmedDate: LocalDate
+        get() {
+            val updated = Instant.ofEpochMilli(updatedAt).atZone(ZoneId.systemDefault()).toLocalDate()
+            val confirmed = confirmedAt
+            return if (confirmed != null && confirmed.isAfter(updated)) confirmed else updated
+        }
+
+    /**
+     * 是否需要重新确认：距最近一次确认已超过 [RECONFIRM_AFTER_DAYS] 天。
+     *
+     * 只做提示，不自动停止召回——记忆是否仍然成立只有用户或模型能判断；
+     * 已标记过时（[isOutdated]）和已删除的文件不再提示，它们本来就不参与召回。
+     */
+    fun needsReconfirmation(
+        today: LocalDate,
+        maxAgeDays: Long = RECONFIRM_AFTER_DAYS,
+    ): Boolean {
+        if (isOutdated || isDeleted) return false
+        return ChronoUnit.DAYS.between(lastConfirmedDate, today) >= maxAgeDays
+    }
+
+    /** 写入「今天确认过」；其他 frontmatter 键和正文原样保留。 */
+    fun contentWithConfirmed(date: LocalDate): String {
+        val attributes = frontmatter.toMap().toMutableMap()
+        // frontmatter 解析失败时整段原文都是正文，加字段会把它改坏，直接放弃这次写入
+        if (attributes.isEmpty() && content.trimStart().startsWith("---")) return content
+        attributes["confirmed"] = date.toString()
+        return SkillFrontmatterParser.compose(attributes, editableBody)
+    }
 
     /** 去掉 frontmatter 后的正文 */
     val body: String get() = SkillFrontmatterParser.extractBody(content)
@@ -114,6 +157,9 @@ data class MemoryFile(
         const val PREFERENCES_PATH = "/preferences.md"
         const val MAX_BYTES = 48 * 1024
 
+        /** 超过这个天数没确认，「记忆管理」里提示重新确认。只提示，不影响召回。 */
+        const val RECONFIRM_AFTER_DAYS = 180L
+
         /** 规范化模型或用户给出的路径，不合法时返回 null */
         fun normalizePath(raw: String): String? = MemoryPaths.normalize(raw)
     }
@@ -153,6 +199,14 @@ fun List<MemoryFile>.groupByDirectory(): List<Pair<String, List<MemoryFile>>> =
         .groupBy { it.directory }
         .toList()
         .sortedWith(compareBy({ directoryOrder.orderOf(it.first) }, { it.first }))
+
+private fun parseMemoryDate(value: Any?): LocalDate? = when (value) {
+    null -> null
+    is LocalDate -> value
+    // SnakeYAML 的 SafeConstructor 把 ISO 日期解析成 java.util.Date（UTC 零点）
+    is java.util.Date -> value.toInstant().atZone(ZoneOffset.UTC).toLocalDate()
+    else -> runCatching { LocalDate.parse(value.toString().trim()) }.getOrNull()
+}
 
 private fun memoryVersionOf(content: String): String =
     MessageDigest.getInstance("SHA-256")

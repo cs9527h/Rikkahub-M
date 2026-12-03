@@ -55,7 +55,7 @@
 - [ ] RM-034 **去重合并** — 保留原始来源。
 - [ ] RM-035 **冲突检测** — 不盲目覆盖。
 - [x] RM-036 **来源追溯** — 会话时间原文。（2026-12-03 [#156](https://github.com/cs9527h/Rikkahub-M/pull/156) 已合入 `c53c1fa`；[API 35 模拟器](https://github.com/cs9527h/Rikkahub-M/actions/runs/47058921347/job/144089190369) [3/3](https://github.com/cs9527h/Rikkahub-M/actions/runs/47058921347/artifacts/15695932546)：点击来源时间显示精确留存原文并打开正确会话；缺失或歧义时显示不可用，不猜测、不借用其他证据，也不承诺补齐旧原文。）
-- [ ] RM-037 **过期管理** — 归档、失效、重新确认。
+- [ ] RM-037 **过期管理** — 归档、失效、重新确认。（2026-12-04：归档沿用「最近删除」+ 恢复；失效沿用 frontmatter `outdated` 与「恢复召回」；新增重新确认——`MemoryFile.confirmedAt` 解析 frontmatter `confirmed`，`lastConfirmedDate` 取确认日期与文件更新时间的较晚者，超过 `RECONFIRM_AFTER_DAYS`(180) 天在记忆管理与详情页提示「待确认」，详情页点击写入确认日期、其余 frontmatter 与正文保持不变；只提示，不自动停止召回。`MemoryFileTest` 新增 5 例（确认日期解析、无确认时按更新时间、过时/删除不提示、非法日期忽略、确认后原样保留标题别名正文）。待 CI 全绿后勾选；真机 UI 未验收）
 - [ ] RM-038 **语义检索** — 关键词与向量混合，离线回退。
 - [ ] RM-039 **项目独立记忆** — 默认隔离、授权共享。
 - [ ] RM-040 **Token预算** — 注入不超过配置。

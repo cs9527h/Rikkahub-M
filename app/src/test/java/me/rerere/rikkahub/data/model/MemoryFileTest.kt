@@ -1,7 +1,11 @@
 package me.rerere.rikkahub.data.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 class MemoryFileTest {
     private fun file(content: String, path: String = "/topics/food.md") =
@@ -118,5 +122,86 @@ class MemoryFileTest {
         assertEquals(listOf("a, b", "吃的，喝的"), original.aliases)
 
         assertEquals(listOf("a, b", "吃的，喝的", "c"), original.edited(aliases = original.aliases + "c").aliases)
+    }
+
+    // RM-037：过期只提示、不自动停召回；确认后从当天重新计时。
+    private fun confirmed(content: String, updatedAt: Long = 0) =
+        MemoryFile(path = "/topics/food.md", content = content, updatedAt = updatedAt)
+
+    @Test
+    fun `confirmed date in frontmatter resets the reconfirm clock`() {
+        val file = confirmed(
+            """
+            ---
+            name: food
+            confirmed: 2026-12-03
+            ---
+
+            - [stated] 不吃香菜
+            """.trimIndent()
+        )
+
+        assertEquals(LocalDate.of(2026, 12, 3), file.confirmedAt)
+        assertFalse(file.needsReconfirmation(LocalDate.of(2027, 5, 31)))
+        assertTrue(file.needsReconfirmation(LocalDate.of(2027, 6, 1)))
+    }
+
+    @Test
+    fun `file without explicit confirmation counts from its last update`() {
+        val day = LocalDate.of(2026, 1, 1)
+        val updatedAt = day.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val file = confirmed("---\nname: food\n---\n\n- [stated] 不吃香菜\n", updatedAt = updatedAt)
+
+        assertNull(file.confirmedAt)
+        assertEquals(day, file.lastConfirmedDate)
+        assertFalse(file.needsReconfirmation(LocalDate.of(2026, 6, 29)))
+        assertTrue(file.needsReconfirmation(LocalDate.of(2026, 6, 30)))
+    }
+
+    @Test
+    fun `outdated and deleted memories never ask for reconfirmation`() {
+        val old = confirmed("---\nname: food\nconfirmed: 2020-01-01\n---\n\n- [stated] 不吃香菜\n")
+        assertTrue(old.needsReconfirmation(LocalDate.of(2026, 12, 3)))
+
+        val outdated = confirmed(old.contentWithOutdated(true))
+        assertFalse(outdated.needsReconfirmation(LocalDate.of(2026, 12, 3)))
+
+        val deleted = old.copy(deletedAt = 1L)
+        assertFalse(deleted.needsReconfirmation(LocalDate.of(2026, 12, 3)))
+    }
+
+    @Test
+    fun `an unreadable confirmed value is ignored instead of breaking the file`() {
+        val file = confirmed("---\nname: food\nconfirmed: 昨天\n---\n\n- [stated] 不吃香菜\n")
+
+        assertNull(file.confirmedAt)
+        assertEquals("- [stated] 不吃香菜", file.recallBody.trim())
+    }
+
+    @Test
+    fun `confirming keeps titles aliases body and other frontmatter keys`() {
+        val original = confirmed(
+            """
+            ---
+            name: food
+            title: 饮食
+            description: 口味和忌口
+            aliases: [吃的, food]
+            importance: 3
+            ---
+
+            - [stated] 不吃香菜
+            """.trimIndent()
+        )
+        val confirmedFile = confirmed(original.contentWithConfirmed(LocalDate.of(2026, 12, 3)))
+
+        assertEquals(LocalDate.of(2026, 12, 3), confirmedFile.confirmedAt)
+        assertEquals("饮食", confirmedFile.title)
+        assertEquals("口味和忌口", confirmedFile.description)
+        assertEquals(listOf("吃的", "food"), confirmedFile.aliases)
+        assertEquals("- [stated] 不吃香菜", confirmedFile.recallBody.trim())
+        // 内容变了版本必须变，否则乐观锁会让另一处写入被误判为无冲突
+        assertTrue(original.version != confirmedFile.version)
+        assertFalse(confirmedFile.needsReconfirmation(LocalDate.of(2027, 1, 1)))
     }
 }
