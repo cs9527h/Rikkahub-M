@@ -82,6 +82,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.flowWithLifecycle
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import me.rerere.hugeicons.HugeIcons
@@ -142,20 +144,19 @@ internal fun SettingFilesContent(
     val scope = rememberCoroutineScope()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val gridState = rememberLazyStaggeredGridState()
-    val catalogFiles = remember(catalogResult, storageArea, avatarOwners) {
-        areaFiles(catalogResult?.getOrNull().orEmpty(), avatarOwners.keys)
+    val filters = catalogFilters
+    val selectionKey = remember(catalogResult, filters, avatarOwners, assistantNames) { Any() }
+    val calculatedSelection by produceState<Pair<Any, FileCatalogSelection>?>(null, selectionKey) {
+        val files = catalogResult?.getOrNull() ?: return@produceState
+        val selection = withContext(Dispatchers.Default) { filters.select(files, avatarOwners, assistantNames) }
+        value = selectionKey to selection
     }
+    // Clear pending rows and cleanup actions until the result for this exact selection arrives.
+    val selection = calculatedSelection?.takeIf { it.first === selectionKey }?.second
+    val visible = selection?.visible.orEmpty()
     val catalogLoading = catalogResult == null
     val catalogFailed = catalogResult?.isFailure == true
-    val visible = remember(catalogFiles, avatarArea, avatarOwners, selectedType, ownerKey, query, sort, removedPaths) {
-        visibleFiles(catalogFiles, avatarOwners)
-    }
     LaunchedEffect(catalogResult) { catalogResult?.getOrNull()?.let(::reconcile) }
-    val ownerIds = remember(catalogFiles, assistantNames) {
-        (assistantNames.keys + catalogFiles.flatMap { it.assistantIds }).sortedWith(
-            compareBy<String> { assistantNames[it].orEmpty() }.thenBy { it }
-        )
-    }
     pendingDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
@@ -275,24 +276,26 @@ internal fun SettingFilesContent(
                         query = query, onQuery = { query = it },
                         selectedType = selectedType, onType = { selectedTypeName = it?.name },
                         ownerKey = ownerKey, onOwner = { ownerKey = it },
-                        assistantNames = assistantNames, ownerIds = ownerIds,
+                        assistantNames = assistantNames, ownerIds = selection?.ownerIds.orEmpty(),
                         sort = sort, onSort = { sort = it }, avatarArea = avatarArea,
                     )
-                    Text(stringResource(R.string.file_manager_summary, visible.size, managedFilesSize(visible).fileSizeToString()), Modifier.padding(vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (visible.size != catalogFiles.size) {
-                        Text(stringResource(R.string.file_manager_scope_summary, visible.size, catalogFiles.size), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (selection != null) {
+                        Text(stringResource(R.string.file_manager_summary, visible.size, selection.sizeBytes.fileSizeToString()), Modifier.padding(vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (visible.size != selection.areaCount) {
+                            Text(stringResource(R.string.file_manager_scope_summary, visible.size, selection.areaCount), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                     if (exporting || busyDeleting) {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                         Text(stringResource(if (exporting) R.string.file_manager_exporting else R.string.file_manager_deleting), Modifier.padding(vertical = 4.dp), style = MaterialTheme.typography.labelMedium)
                     }
-                    if (catalogFiles.any { !it.ownershipComplete }) {
+                    if (selection?.incompleteOwnership == true) {
                         Text(stringResource(R.string.file_manager_owner_incomplete), Modifier.padding(vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
             when {
-                catalogLoading -> item(key = "loading", span = StaggeredGridItemSpan.FullLine) {
+                !catalogFailed && selection == null -> item(key = "loading", span = StaggeredGridItemSpan.FullLine) {
                     Box(Modifier.fillMaxWidth().heightIn(min = 200.dp), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             CircularProgressIndicator()
@@ -310,9 +313,9 @@ internal fun SettingFilesContent(
                 }
                 visible.isEmpty() -> item(key = "empty", span = StaggeredGridItemSpan.FullLine) {
                     ExtensionEmptyState(
-                        message = stringResource(if (catalogFiles.isNotEmpty()) R.string.file_manager_no_matches else if (avatarArea) R.string.file_manager_avatar_empty else R.string.setting_files_page_no_files),
+                        message = stringResource(if (selection != null && selection.areaCount > 0) R.string.file_manager_no_matches else if (avatarArea) R.string.file_manager_avatar_empty else R.string.setting_files_page_no_files),
                         icon = HugeIcons.FolderOpen,
-                        buttonText = if (catalogFiles.isNotEmpty()) stringResource(R.string.file_manager_reset) else null,
+                        buttonText = if (selection != null && selection.areaCount > 0) stringResource(R.string.file_manager_reset) else null,
                         onAction = { resetFilters() },
                     )
                 }

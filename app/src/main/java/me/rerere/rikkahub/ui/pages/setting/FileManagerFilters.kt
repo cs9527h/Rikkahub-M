@@ -10,6 +10,57 @@ import java.util.concurrent.TimeUnit
 
 internal enum class FileManagerSort { NEWEST, OLDEST, LARGEST, NAME }
 
+internal data class FileCatalogFilters(
+    val storageArea: String,
+    val type: ManagedFileType?,
+    val ownerKey: String,
+    val query: String,
+    val sort: FileManagerSort,
+    val removedPaths: Set<String>,
+) {
+    fun select(
+        files: List<CatalogFile>,
+        avatarOwners: Map<String, Set<String>>,
+        assistantNames: Map<String, String>,
+    ): FileCatalogSelection {
+        val areaFiles = storageAreaFiles(files, storageArea, avatarOwners.keys)
+        val visible = visibleFiles(areaFiles, avatarOwners)
+        val ownerIds = assistantNames.keys.toMutableSet()
+        areaFiles.forEach { ownerIds.addAll(it.assistantIds) }
+        return FileCatalogSelection(
+            visible = visible,
+            sizeBytes = managedFilesSize(visible),
+            areaCount = areaFiles.size,
+            ownerIds = ownerIds.sortedWith(compareBy<String> { assistantNames[it].orEmpty() }.thenBy { it }),
+            incompleteOwnership = areaFiles.any { !it.ownershipComplete },
+        )
+    }
+
+    fun visibleFiles(files: List<CatalogFile>, avatarOwners: Map<String, Set<String>>): List<CatalogFile> {
+        val matching = if (storageArea == STORAGE_AREA_AVATARS) {
+            filterAvatarFiles(files, avatarOwners, type, ownerKey, query, sort)
+        } else {
+            val owner = when {
+                ownerKey == "unassigned" -> CatalogAssistantFilter.Unassigned
+                ownerKey == "shared" -> CatalogAssistantFilter.Shared
+                ownerKey == "unknown" -> CatalogAssistantFilter.Unknown
+                ownerKey.startsWith("assistant:") -> CatalogAssistantFilter.Assistant(ownerKey.removePrefix("assistant:"))
+                else -> CatalogAssistantFilter.All
+            }
+            filterManagedFiles(files, type, owner, query, sort)
+        }
+        return matching.filterNot { it.entity.relativePath in removedPaths }
+    }
+}
+
+internal data class FileCatalogSelection(
+    val visible: List<CatalogFile>,
+    val sizeBytes: Long,
+    val areaCount: Int,
+    val ownerIds: List<String>,
+    val incompleteOwnership: Boolean,
+)
+
 internal fun filterManagedFiles(
     files: List<CatalogFile>,
     type: ManagedFileType?,

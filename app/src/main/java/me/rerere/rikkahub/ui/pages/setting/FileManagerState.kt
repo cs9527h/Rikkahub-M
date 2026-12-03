@@ -5,7 +5,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
-import me.rerere.rikkahub.data.files.CatalogAssistantFilter
 import me.rerere.rikkahub.data.files.CatalogFile
 import me.rerere.rikkahub.data.files.ManagedFileType
 
@@ -51,24 +50,8 @@ internal class FileManagerState {
         ownerKey = "all"
     }
 
-    fun areaFiles(files: List<CatalogFile>, avatarPaths: Set<String>): List<CatalogFile> =
-        storageAreaFiles(files, storageArea, avatarPaths)
-
-    fun visibleFiles(files: List<CatalogFile>, avatarOwners: Map<String, Set<String>>): List<CatalogFile> {
-        val owner = when {
-            ownerKey == "unassigned" -> CatalogAssistantFilter.Unassigned
-            ownerKey == "shared" -> CatalogAssistantFilter.Shared
-            ownerKey == "unknown" -> CatalogAssistantFilter.Unknown
-            ownerKey.startsWith("assistant:") -> CatalogAssistantFilter.Assistant(ownerKey.removePrefix("assistant:"))
-            else -> CatalogAssistantFilter.All
-        }
-        val matching = if (avatarArea) {
-            filterAvatarFiles(files, avatarOwners, selectedType, ownerKey, query, sort)
-        } else {
-            filterManagedFiles(files, selectedType, owner, query, sort)
-        }
-        return matching.filterNot { it.entity.relativePath in removedPaths }
-    }
+    val catalogFilters: FileCatalogFilters
+        get() = FileCatalogFilters(storageArea, selectedType, ownerKey, query, sort, removedPaths)
 
     /** Reconcile against the full successful catalog, never the current tab or a loading placeholder. */
     fun reconcile(files: List<CatalogFile>) {

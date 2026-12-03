@@ -2,11 +2,12 @@
 set -euo pipefail
 
 batch=${1:?batch name required}
-package=${2:?test package required}
+target=${2:?test package or class required}
 shift 2
 
 case "$batch" in
-  memory|dao) ;;
+  memory|dao) selector=package ;;
+  file-catalog) selector=class ;;
   *) echo "Unknown instrumented test batch: $batch" >&2; exit 1 ;;
 esac
 
@@ -19,7 +20,7 @@ rm -rf -- "$results" "$reports" "$artifact"
 mkdir -p "$artifact"
 gradle_status=0
 bash scripts/ci/gradle-retry.sh ./gradlew :app:connectedGithubDebugAndroidTest \
-  "-Pandroid.testInstrumentationRunnerArguments.package=$package" \
+  "-Pandroid.testInstrumentationRunnerArguments.$selector=$target" \
   --stacktrace --no-daemon || gradle_status=$?
 
 for directory in "$results" "$reports"; do

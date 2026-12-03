@@ -28,11 +28,13 @@ class SettingFilesInteractionTest {
         delete: suspend (CatalogFile) -> Boolean,
         restoration: StateRestorationTester? = null,
         clean: suspend (CatalogFile) -> Boolean = delete,
+        files: List<CatalogFile> = listOf(file),
     ) {
+        val catalog = Result.success(files)
         val content: @androidx.compose.runtime.Composable () -> Unit = {
             state = rememberSaveable(saver = FileManagerState.Saver) { FileManagerState() }
             MaterialExpressiveTheme {
-                SettingFilesContent(state, Result.success(listOf(file)), emptyMap(), emptyMap(),
+                SettingFilesContent(state, catalog, emptyMap(), emptyMap(),
                     fileOnDisk = { File(context.cacheDir, "not-opened.txt") }, deleteFile = delete, cleanAttachment = clean,
                     exportFile = {}, onPreview = {}, onRefresh = {},
                     onDeletionResult = { summary, _, _ -> results.add(summary) }, navigationIcon = {})
@@ -41,7 +43,14 @@ class SettingFilesInteractionTest {
         if (restoration == null) compose.setContent(content) else restoration.setContent(content)
     }
 
+    private fun awaitText(text: String) {
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     private fun deleteThroughUi() {
+        awaitText("report.txt")
         compose.onNodeWithContentDescription(context.getString(R.string.file_manager_actions_named, "report.txt")).performClick()
         compose.onNodeWithText(context.getString(R.string.setting_files_page_delete_action)).performClick()
         compose.onNodeWithText(context.getString(R.string.setting_files_page_delete_file_title)).assertIsDisplayed()
@@ -52,6 +61,7 @@ class SettingFilesInteractionTest {
     @Test fun successfulDeleteDisappearsBeforeUnchangedCatalogRescansAndStaysGoneAcrossTabs() {
         show({ true })
         deleteThroughUi()
+        awaitText(context.getString(R.string.file_manager_no_matches))
         compose.onNodeWithText("report.txt").assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.file_manager_area_avatars)).performClick()
         compose.onNodeWithText(context.getString(R.string.file_manager_area_chat)).performClick()
@@ -102,6 +112,7 @@ class SettingFilesInteractionTest {
         val restoration = StateRestorationTester(compose)
         show({ false }, restoration)
         compose.onNode(hasSetTextAction()).performTextInput("no-match")
+        awaitText(context.getString(R.string.file_manager_no_matches))
         compose.onNodeWithText("report.txt").assertDoesNotExist()
         restoration.emulateSavedInstanceStateRestore()
         compose.onNode(hasSetTextAction()).assertTextContains("no-match")
@@ -109,7 +120,33 @@ class SettingFilesInteractionTest {
         compose.onNodeWithText(context.getString(R.string.file_manager_area_avatars)).performClick()
         compose.onNodeWithText(context.getString(R.string.file_manager_area_chat)).performClick()
         compose.onNode(hasSetTextAction()).assertTextContains("")
+        awaitText("report.txt")
         compose.onNodeWithText("report.txt").assertIsDisplayed()
         compose.runOnIdle { assertEquals("", state.query) }
+    }
+
+    @Test fun newestQueryAndStorageAreaWinForTenThousandFiles() {
+        val files = (1L..10_000L).map { id ->
+            val avatar = id == 10_000L
+            val folder = if (avatar) "avatars" else "upload"
+            val name = if (avatar) "lookup-avatar.png" else "lookup-chat-$id.txt"
+            CatalogFile(
+                ManagedFileEntity(id, folder, "$folder/$id", name, "text/plain", 10, id, id),
+                emptySet(),
+            )
+        }
+        show(delete = { error("Searching must not delete files") }, files = files)
+        compose.runOnIdle { state.query = "lookup-chat-9999" }
+        awaitText("lookup-chat-9999.txt")
+
+        compose.runOnIdle {
+            state.switchArea(STORAGE_AREA_AVATARS)
+            state.query = "lookup-avatar"
+        }
+        awaitText("lookup-avatar.png")
+        compose.onNodeWithText("lookup-chat-9999.txt").assertDoesNotExist()
+        compose.onNodeWithContentDescription(
+            context.getString(R.string.setting_files_page_clean_content_description),
+        ).assertDoesNotExist()
     }
 }
