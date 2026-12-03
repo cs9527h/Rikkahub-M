@@ -76,19 +76,19 @@ internal fun filterManagedFiles(
         needle.isEmpty() || it.entity.displayName.contains(needle, ignoreCase = true) ||
             it.entity.mimeType.contains(needle, ignoreCase = true)
     }
+    return matching.sortedWith(fileComparator(sort))
+}
+
+/** Single source of truth for list order; the incremental index inserts by the same comparator. */
+internal fun fileComparator(sort: FileManagerSort): Comparator<CatalogFile> {
     val nameComparator = compareBy<CatalogFile, String>(String.CASE_INSENSITIVE_ORDER) { it.entity.displayName }
         .thenBy { it.entity.id }
     return when (sort) {
-        FileManagerSort.NEWEST -> matching.sortedWith(
+        FileManagerSort.NEWEST ->
             compareByDescending<CatalogFile> { it.entity.createdAt }.thenByDescending { it.entity.id }
-        )
-        FileManagerSort.OLDEST -> matching.sortedWith(
-            compareBy<CatalogFile> { it.entity.createdAt }.thenBy { it.entity.id }
-        )
-        FileManagerSort.LARGEST -> matching.sortedWith(
-            compareByDescending<CatalogFile> { it.entity.sizeBytes }.then(nameComparator)
-        )
-        FileManagerSort.NAME -> matching.sortedWith(nameComparator)
+        FileManagerSort.OLDEST -> compareBy<CatalogFile> { it.entity.createdAt }.thenBy { it.entity.id }
+        FileManagerSort.LARGEST -> compareByDescending<CatalogFile> { it.entity.sizeBytes }.then(nameComparator)
+        FileManagerSort.NAME -> nameComparator
     }
 }
 

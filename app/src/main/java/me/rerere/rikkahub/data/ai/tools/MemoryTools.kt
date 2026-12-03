@@ -176,10 +176,35 @@ fun buildMemoryTools(
             // 先看旧条目：同一个文件里已经有肯定/否定相反、数字不同或几乎同文的条目时，
             // 不直接追加，而是把旧条目和当前版本交回模型，让它读完后用 str_replace 合并。
             val existing = repository.getFile(assistantId, path)
+            val duplicates = existing
+                ?.let { MemoryConflictDetector.findDuplicates(content, it.body) }
+                .orEmpty()
             val conflicts = existing
                 ?.let { MemoryConflictDetector.findConflicts(content, it.body) }
                 .orEmpty()
-            if (conflicts.isEmpty()) {
+            if (duplicates.isNotEmpty()) {
+                // 同一句话已经存在：不改动文件，把旧条目和版本交回模型，避免同一事实存两份、
+                // 也避免模型为了「更新」而把原有来源行删掉。
+                toolOutput {
+                    put("status", "duplicate")
+                    put("path", existing?.path ?: path)
+                    put(
+                        "message",
+                        "$path already contains the same entry; nothing was appended. " +
+                            "Ask the user before changing it, then use ${MemoryToolNames.STR_REPLACE} " +
+                            "with current_version if it really needs updating."
+                    )
+                    put("duplicates", buildJsonArray {
+                        duplicates.forEach { duplicate ->
+                            add(buildJsonObject {
+                                put("existing", duplicate.existing)
+                                put("incoming", duplicate.incoming)
+                            })
+                        }
+                    })
+                    existing?.let { put("current_version", it.version) }
+                }
+            } else if (conflicts.isEmpty()) {
                 guarded(content) {
                     repository.appendToFile(assistantId, path, content, args.string("if_version"), requireActive = true)
                 }.toToolOutput(path)

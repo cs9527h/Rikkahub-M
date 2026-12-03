@@ -45,4 +45,12 @@
     <string name="file_manager_clean_warning">選択したファイルは、変更されておらず参照もされていない場合にのみ削除されます。使用中または確認できないファイルは保持されます。</string>
     <string name="file_manager_clean_retained">変更、参照、または確認できないため、%1$d 件のファイルを保持しました。</string>
     <string name="file_manager_deleting">ファイルを整理中…</string>
+    <string name="file_manager_clean_modified">%1$s に更新</string>
+    <string name="file_manager_clean_evidence">参照なし：メッセージ、アバター、バックアップ、下書き、進行中のチャットをすべて確認しました。</string>
+    <string name="file_manager_clean_candidates_title">削除対象</string>
+    <string name="file_manager_clean_none">削除できるファイルはありません：範囲内のファイルはすべて参照されているか、確認できませんでした。</string>
+    <string name="file_manager_clean_page">%1$d / %2$d ページ</string>
+    <string name="file_manager_clean_previous">前のページ</string>
+    <string name="file_manager_clean_next">次のページ</string>
+    <string name="file_manager_clean_backup_active">バックアップまたは復元を実行中です。完了するまでファイルは削除されません。</string>
 </resources>

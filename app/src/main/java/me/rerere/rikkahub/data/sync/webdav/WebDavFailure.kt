@@ -1,7 +1,7 @@
 package me.rerere.rikkahub.data.sync.webdav
 
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import me.rerere.rikkahub.data.sync.TransientRetry
 import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
@@ -88,37 +88,19 @@ internal fun webDavFailureOf(error: Throwable): WebDavFailure {
 private const val MAX_CAUSE_DEPTH = 8
 
 /**
- * 只重试 transient 失败。
- *
- * 参与重试的请求（PUT/GET/HEAD/DELETE/MKCOL/PROPFIND）在 HTTP 语义里都幂等，重发不会
- * 多写一份数据；流式下载由调用方负责在每次重试前清掉半截文件。
- *
- * [sleeper] 可注入，测试里不真的睡。
+ * WebDAV 侧的重试入口：判定规则在 [webDavFailureOf]，循环本身和 S3 共用 [TransientRetry]。
  */
 internal class WebDavRetry(
-    private val maxAttempts: Int = 3,
-    private val initialDelayMillis: Long = 400,
-    private val sleeper: suspend (Long) -> Unit = { delay(it) },
+    maxAttempts: Int = 3,
+    initialDelayMillis: Long = 400,
+    sleeper: suspend (Long) -> Unit = { delay(it) },
 ) {
-    init {
-        require(maxAttempts >= 1) { "maxAttempts 至少为 1：$maxAttempts" }
-        require(initialDelayMillis >= 0) { "initialDelayMillis 不能为负：$initialDelayMillis" }
-    }
+    private val inner = TransientRetry(
+        maxAttempts = maxAttempts,
+        initialDelayMillis = initialDelayMillis,
+        isTransient = { webDavFailureOf(it).transient },
+        sleeper = sleeper,
+    )
 
-    suspend fun <T> run(block: suspend (attempt: Int) -> T): T {
-        var attempt = 1
-        while (true) {
-            try {
-                return block(attempt)
-            } catch (e: CancellationException) {
-                // 用户取消备份不是网络故障，必须原样抛出去
-                throw e
-            } catch (e: Throwable) {
-                val failure = webDavFailureOf(e)
-                if (attempt >= maxAttempts || !failure.transient) throw e
-                sleeper(initialDelayMillis shl (attempt - 1))
-                attempt += 1
-            }
-        }
-    }
+    suspend fun <T> run(block: suspend (attempt: Int) -> T): T = inner.run(block)
 }

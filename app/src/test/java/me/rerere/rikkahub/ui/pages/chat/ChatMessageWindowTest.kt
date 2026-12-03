@@ -225,4 +225,26 @@ class ChatMessageWindowTest {
             assertEquals(count - 119, window.start)
         }
     }
+
+    @Test fun revealingAnAlreadyRebasedDatabasePageDoesNotResetTheNextFullRefill() {
+        val window = ChatMessageWindowState(120)
+        window.rebaseHistory(19_880, 120)
+        // The database state can reach composition before the paging coroutine resumes.
+        window.rebaseHistory(19_760, 240)
+        assertEquals(120, window.start)
+        assertEquals(1, window.showPrependedPage(19_880, 19_760, 120))
+        window.sync(240, atBottom = false)
+        assertEquals(0, window.start)
+        window.rebaseHistory(0, 20_000)
+        assertEquals(19_760, window.start)
+    }
+
+    @Test fun anUncommittedOrUnrelatedHistoryReplacementCannotRevealAPage() {
+        val window = ChatMessageWindowState(120)
+        window.rebaseHistory(19_880, 120)
+        assertEquals(null, window.showPrependedPage(19_880, 19_760, 120))
+        window.rebaseHistory(0, 20_000)
+        assertEquals(null, window.showPrependedPage(19_880, 0, -1))
+        assertEquals(19_880, window.start)
+    }
 }
