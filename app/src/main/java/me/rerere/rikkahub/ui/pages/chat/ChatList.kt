@@ -494,9 +494,9 @@ private fun ChatListNormal(
                                     onEdit = {
                                         onEdit(node.currentMessage)
                                     },
-                                    onRetryStep = {
-                                        onRetryStep(node.currentMessage)
-                                    },
+                                    onRetryStep = if (!loading && !compressing && windowAtLatest && index == lastMessageIndex) {
+                                        { onRetryStep(node.currentMessage) }
+                                    } else null,
                                     onQuote = onQuote,
                                     onFork = {
                                         onForkMessage(node.currentMessage)

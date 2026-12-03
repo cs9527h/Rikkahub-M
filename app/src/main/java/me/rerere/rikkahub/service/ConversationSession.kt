@@ -445,6 +445,14 @@ class ConversationSession(
         }
     }
 
+    /** 不替换、更不取消已有任务。只在持有任务槽的锁时创建和注册惰性任务。 */
+    @Synchronized
+    internal fun tryStartJobWhenIdle(create: () -> Job): Boolean {
+        if (stoppingJobs || activeJobs.isNotEmpty() || _generationJob.value != null) return false
+        setJob(create(), cancelPrevious = false)
+        return true
+    }
+
     @Synchronized
     fun setJob(job: Job?, cancelPrevious: Boolean = true, activity: SessionActivity = SessionActivity.Generating) {
         if (job != null && stoppingJobs) {
