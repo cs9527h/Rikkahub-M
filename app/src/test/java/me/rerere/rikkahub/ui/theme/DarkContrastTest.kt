@@ -6,6 +6,7 @@ import me.rerere.bettertext.highlight.HighlightTextColorPalette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 /**
  * RM-019：深色模式对比度。
@@ -241,8 +242,10 @@ class DarkContrastTest {
 
     private fun assertAtLeast(themeId: String, check: Check) {
         val ratio = Contrast.ratio(check.foreground, check.background)
+        // 标签里带 %（如 disabled(onSurface38%)），不能整段丢给 String.format 当格式串
+        val actual = "%.2f".format(Locale.ROOT, ratio)
         assertTrue(
-            "深色主题 $themeId ${check.label} 对比度 %.2f:1，低于要求的 %.1f:1".format(ratio, check.min),
+            "深色主题 $themeId ${check.label} 对比度 $actual:1，低于要求的 ${check.min}:1",
             ratio >= check.min,
         )
     }
