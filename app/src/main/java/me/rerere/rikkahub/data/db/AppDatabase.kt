@@ -72,7 +72,7 @@ import me.rerere.rikkahub.utils.JsonInstant
         TranslationHistoryEntity::class,
         UsageRecordEntity::class,
     ],
-    version = 43,
+    version = 44,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -99,6 +99,8 @@ import me.rerere.rikkahub.utils.JsonInstant
         AutoMigration(from = 29, to = 30),
         AutoMigration(from = 31, to = 32),
         AutoMigration(from = 33, to = 34),
+        // 44: media_creation_record 增加 failure_kind（可空，旧记录为 null 时按「可重试」处理）
+        AutoMigration(from = 43, to = 44),
     ]
 )
 @TypeConverters(TokenUsageConverter::class)

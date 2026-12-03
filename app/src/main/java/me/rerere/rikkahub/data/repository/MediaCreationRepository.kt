@@ -25,6 +25,7 @@ import me.rerere.rikkahub.data.model.MediaCreationParams
 import me.rerere.rikkahub.data.model.MediaCreationRecord
 import me.rerere.rikkahub.data.model.MediaCreationSession
 import me.rerere.rikkahub.data.model.MediaCreationStatus
+import me.rerere.rikkahub.data.model.MediaFailureKind
 import java.io.File
 import java.time.Instant
 import kotlin.uuid.Uuid
@@ -257,6 +258,7 @@ class MediaCreationRepository(
         status = MediaCreationStatus.valueOf(status),
         taskId = taskId,
         error = error,
+        failureKind = MediaFailureKind.fromStorage(failureKind),
         outputs = decodeOrDefault(outputs, emptyList()),
         createAt = Instant.ofEpochMilli(createAt),
         updateAt = Instant.ofEpochMilli(updateAt),
@@ -276,6 +278,7 @@ class MediaCreationRepository(
         status = status.name,
         taskId = taskId,
         error = error,
+        failureKind = failureKind?.name,
         outputs = json.encodeToString(outputs),
         createAt = createAt.toEpochMilli(),
         updateAt = updateAt.toEpochMilli(),

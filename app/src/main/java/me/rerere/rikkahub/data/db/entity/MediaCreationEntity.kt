@@ -99,6 +99,9 @@ data class MediaCreationRecordEntity(
     val taskId: String?,
     @ColumnInfo("error")
     val error: String?,
+    /** MediaFailureKind 的名字；失败分类，决定界面还提不提供「重试」 */
+    @ColumnInfo("failure_kind")
+    val failureKind: String? = null,
     @ColumnInfo("outputs")
     val outputs: String,
     @ColumnInfo("create_at")
