@@ -858,6 +858,14 @@
   <string name="setting_provider_page_service_account_email">服务账户邮箱</string>
   <string name="setting_provider_page_test">测试</string>
   <string name="setting_provider_page_test_connection">测试连接</string>
+  <string name="setting_provider_test_error_network">网络连接失败。请检查网络、代理和服务器地址。</string>
+  <string name="setting_provider_test_error_authentication">鉴权失败。请检查 API Key、登录状态和账号权限。</string>
+  <string name="setting_provider_test_error_model">模型不可用。请核对模型 ID 和账号是否有权使用该模型。</string>
+  <string name="setting_provider_test_error_protocol">响应不符合预期。请核对接口地址和所选 API 协议。</string>
+  <string name="setting_provider_test_error_rate_limit">请求限流或额度不足。请先检查账号额度与请求限制。</string>
+  <string name="setting_provider_test_error_server">服务商服务器出错。请查看服务状态或稍后再试。</string>
+  <string name="setting_provider_test_error_unknown">未能识别错误类型。请检查服务商设置和诊断信息。</string>
+  <string name="setting_provider_test_http_status">HTTP 状态码：%1$d</string>
   <string name="setting_provider_page_text">文本</string>
   <string name="setting_provider_page_title">提供商</string>
   <string name="setting_provider_page_tool">工具</string>

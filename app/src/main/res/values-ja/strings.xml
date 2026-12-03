@@ -810,6 +810,14 @@
   <string name="setting_provider_page_service_account_email">サービスアカウントメール</string>
   <string name="setting_provider_page_test">テスト</string>
   <string name="setting_provider_page_test_connection">接続テスト</string>
+  <string name="setting_provider_test_error_network">ネットワーク接続に失敗しました。接続、プロキシ、サーバーアドレスを確認してください。</string>
+  <string name="setting_provider_test_error_authentication">認証に失敗しました。API キー、ログイン状態、アカウント権限を確認してください。</string>
+  <string name="setting_provider_test_error_model">モデルを利用できません。モデル ID と利用権限を確認してください。</string>
+  <string name="setting_provider_test_error_protocol">想定外の応答です。ベース URL と API プロトコルを確認してください。</string>
+  <string name="setting_provider_test_error_rate_limit">リクエストまたは使用量の上限に達しました。再試行する前にアカウントの上限を確認してください。</string>
+  <string name="setting_provider_test_error_server">プロバイダー側でエラーが発生しました。サービスの状態を確認するか、しばらくしてから再試行してください。</string>
+  <string name="setting_provider_test_error_unknown">分類できないエラーです。プロバイダー設定と安全な診断情報を確認してください。</string>
+  <string name="setting_provider_test_http_status">HTTP ステータス: %1$d</string>
   <string name="setting_provider_page_text">テキスト</string>
   <string name="setting_provider_page_title">プロバイダー</string>
   <string name="setting_provider_page_tool">ツール</string>

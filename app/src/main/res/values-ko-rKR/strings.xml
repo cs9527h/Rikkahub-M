@@ -810,6 +810,14 @@
   <string name="setting_provider_page_service_account_email">서비스 계정 이메일</string>
   <string name="setting_provider_page_test">테스트</string>
   <string name="setting_provider_page_test_connection">연결 테스트</string>
+  <string name="setting_provider_test_error_network">네트워크 연결에 실패했습니다. 연결, 프록시, 서버 주소를 확인하세요.</string>
+  <string name="setting_provider_test_error_authentication">인증에 실패했습니다. API 키, 로그인 상태, 계정 권한을 확인하세요.</string>
+  <string name="setting_provider_test_error_model">모델을 사용할 수 없습니다. 모델 ID와 계정의 사용 권한을 확인하세요.</string>
+  <string name="setting_provider_test_error_protocol">예기치 않은 응답입니다. 기본 URL과 선택한 API 프로토콜을 확인하세요.</string>
+  <string name="setting_provider_test_error_rate_limit">요청 또는 사용량 한도에 도달했습니다. 다시 시도하기 전에 계정 한도를 확인하세요.</string>
+  <string name="setting_provider_test_error_server">제공업체 서버에 오류가 발생했습니다. 서비스 상태를 확인하거나 나중에 다시 시도하세요.</string>
+  <string name="setting_provider_test_error_unknown">분류되지 않은 오류입니다. 제공업체 설정과 안전한 진단 정보를 확인하세요.</string>
+  <string name="setting_provider_test_http_status">HTTP 상태: %1$d</string>
   <string name="setting_provider_page_text">텍스트</string>
   <string name="setting_provider_page_title">제공업체</string>
   <string name="setting_provider_page_tool">도구</string>

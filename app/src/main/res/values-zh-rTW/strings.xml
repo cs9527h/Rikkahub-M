@@ -810,6 +810,14 @@
   <string name="setting_provider_page_service_account_email">服務帳戶郵箱</string>
   <string name="setting_provider_page_test">測試</string>
   <string name="setting_provider_page_test_connection">測試連接</string>
+  <string name="setting_provider_test_error_network">網路連線失敗。請檢查網路、代理和伺服器位址。</string>
+  <string name="setting_provider_test_error_authentication">驗證失敗。請檢查 API Key、登入狀態和帳號權限。</string>
+  <string name="setting_provider_test_error_model">模型無法使用。請核對模型 ID 和帳號是否有使用權限。</string>
+  <string name="setting_provider_test_error_protocol">回應不如預期。請核對介面位址與所選 API 協定。</string>
+  <string name="setting_provider_test_error_rate_limit">已達速率或用量限制。請先檢查帳號額度與請求限制。</string>
+  <string name="setting_provider_test_error_server">服務商伺服器發生錯誤。請查看服務狀態或稍後再試。</string>
+  <string name="setting_provider_test_error_unknown">無法識別錯誤類型。請檢查服務商設定與診斷資訊。</string>
+  <string name="setting_provider_test_http_status">HTTP 狀態碼：%1$d</string>
   <string name="setting_provider_page_text">文字</string>
   <string name="setting_provider_page_title">提供商</string>
   <string name="setting_provider_page_tool">工具</string>

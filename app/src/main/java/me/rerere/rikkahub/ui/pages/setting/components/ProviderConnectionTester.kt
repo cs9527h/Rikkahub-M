@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.ui.pages.setting.components
 
+import me.rerere.common.util.formatExceptionForLog
 import me.rerere.common.util.runCatchingCancellable
 
 import androidx.compose.foundation.clickable
@@ -28,7 +29,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -60,7 +60,6 @@ fun ProviderConnectionTestDialog(
 ) {
     val providerManager = koinInject<ProviderManager>()
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     val resources = LocalResources.current
 
     var model by remember(internalProvider) {
@@ -140,12 +139,14 @@ fun ProviderConnectionTestDialog(
                                         model = testModel,
                                         customHeaders = testModel.customHeaders,
                                         customBody = testModel.customBodies,
-                                        reasoningLevel = ReasoningLevel.AUTO
+                                        reasoningLevel = ReasoningLevel.AUTO,
+                                        privateRequest = true,
                                     )
                                 )
                                 val text = result.message.parts
                                     .filterIsInstance<UIMessagePart.Text>()
                                     .joinToString("") { it.text }
+                                if (text.isBlank()) throw EmptyConnectionProbeReply()
                                 nonStreamingState = UiState.Success(text)
                             }.onFailure {
                                 me.rerere.rikkahub.ui.pages.setting.reportSettingsFailure("provider.test.nonstream", it)
@@ -165,14 +166,18 @@ fun ProviderConnectionTestDialog(
                                         model = testModel,
                                         customHeaders = testModel.customHeaders,
                                         customBody = testModel.customBodies,
-                                        reasoningLevel = ReasoningLevel.AUTO
+                                        reasoningLevel = ReasoningLevel.AUTO,
+                                        privateRequest = true,
                                     )
                                 )
+                                val reply = StringBuilder()
                                 flow.collect { chunk ->
                                     if (chunk is StreamChunk.TextDelta) {
-                                        streamingText += chunk.text
+                                        reply.append(chunk.text)
+                                        streamingText = reply.toString()
                                     }
                                 }
+                                if (reply.isBlank()) throw EmptyConnectionProbeReply()
                                 streamingState = UiState.Success("")
                             }.onFailure {
                                 me.rerere.rikkahub.ui.pages.setting.reportSettingsFailure("provider.test.stream", it)
@@ -198,7 +203,8 @@ fun ProviderConnectionTestDialog(
                                         tools = listOf(testTool),
                                         customHeaders = testModel.customHeaders,
                                         customBody = testModel.customBodies,
-                                        reasoningLevel = ReasoningLevel.AUTO
+                                        reasoningLevel = ReasoningLevel.AUTO,
+                                        privateRequest = true,
                                     )
                                 )
                                 val message = result.message
@@ -242,6 +248,8 @@ private fun TestResultItem(
     resultText: String
 ) {
     var showErrorSheet by remember { mutableStateOf(false) }
+    val failure = (state as? UiState.Error)?.let { remember(it.error) { classifyConnectionFailure(it.error) } }
+    val failureText = failure?.let { stringResource(it.kind.messageId()) }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -282,7 +290,7 @@ private fun TestResultItem(
                 }
             }
             is UiState.Error -> Text(
-                text = state.error.message ?: "Error",
+                text = checkNotNull(failureText),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.extendColors.red6,
                 maxLines = 2,
@@ -294,10 +302,10 @@ private fun TestResultItem(
         }
     }
 
-    if (showErrorSheet && state is UiState.Error) {
+    if (showErrorSheet && state is UiState.Error && failure != null && failureText != null) {
         val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
-        val stackTrace = remember(state.error) {
-            state.error.stackTraceToString()
+        val diagnostics = remember(state.error) {
+            formatExceptionForLog("provider.test", state.error)
         }
         ModalBottomSheet(
             onDismissRequest = { showErrorSheet = false },
@@ -316,16 +324,29 @@ private fun TestResultItem(
                     style = MaterialTheme.typography.titleMediumEmphasized
                 )
                 Text(
-                    text = state.error.message ?: "Error",
+                    text = failureText,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.extendColors.red6
                 )
+                failure.status?.let { status ->
+                    Text(stringResource(R.string.setting_provider_test_http_status, status))
+                }
                 Text(
-                    text = stackTrace,
+                    text = diagnostics,
                     style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
     }
+}
+
+private fun ConnectionFailureKind.messageId(): Int = when (this) {
+    ConnectionFailureKind.Network -> R.string.setting_provider_test_error_network
+    ConnectionFailureKind.Authentication -> R.string.setting_provider_test_error_authentication
+    ConnectionFailureKind.Model -> R.string.setting_provider_test_error_model
+    ConnectionFailureKind.Protocol -> R.string.setting_provider_test_error_protocol
+    ConnectionFailureKind.RateLimit -> R.string.setting_provider_test_error_rate_limit
+    ConnectionFailureKind.Server -> R.string.setting_provider_test_error_server
+    ConnectionFailureKind.Unknown -> R.string.setting_provider_test_error_unknown
 }

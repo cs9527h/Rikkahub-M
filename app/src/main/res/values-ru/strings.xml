@@ -810,6 +810,14 @@
   <string name="setting_provider_page_service_account_email">Электронная почта служебной учётной записи</string>
   <string name="setting_provider_page_test">Тест</string>
   <string name="setting_provider_page_test_connection">Проверить подключение</string>
+  <string name="setting_provider_test_error_network">Ошибка сети. Проверьте подключение, прокси и адрес сервера.</string>
+  <string name="setting_provider_test_error_authentication">Ошибка аутентификации. Проверьте ключ API, вход и права учётной записи.</string>
+  <string name="setting_provider_test_error_model">Модель недоступна. Проверьте идентификатор модели и наличие доступа к ней.</string>
+  <string name="setting_provider_test_error_protocol">Неожиданный ответ. Проверьте базовый URL и выбранный протокол API.</string>
+  <string name="setting_provider_test_error_rate_limit">Достигнут лимит запросов или квоты. Перед повтором проверьте лимиты учётной записи.</string>
+  <string name="setting_provider_test_error_server">Ошибка на сервере поставщика. Проверьте состояние сервиса или повторите попытку позже.</string>
+  <string name="setting_provider_test_error_unknown">Не удалось определить тип ошибки. Проверьте настройки поставщика и безопасную диагностику.</string>
+  <string name="setting_provider_test_http_status">Статус HTTP: %1$d</string>
   <string name="setting_provider_page_text">Текст</string>
   <string name="setting_provider_page_title">Провайдеры</string>
   <string name="setting_provider_page_tool">Инструмент</string>

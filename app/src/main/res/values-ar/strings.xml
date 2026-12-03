@@ -979,6 +979,14 @@
   <string name="setting_provider_page_service_account_email">البريد الإلكتروني لحساب الخدمة</string>
   <string name="setting_provider_page_test">اختبار</string>
   <string name="setting_provider_page_test_connection">اختبار الاتصال</string>
+  <string name="setting_provider_test_error_network">تعذر الاتصال. تحقق من الشبكة والوكيل وعنوان الخادم.</string>
+  <string name="setting_provider_test_error_authentication">فشلت المصادقة. تحقق من مفتاح API وتسجيل الدخول وأذونات الحساب.</string>
+  <string name="setting_provider_test_error_model">النموذج غير متاح. تحقق من معرّف النموذج وصلاحية حسابك لاستخدامه.</string>
+  <string name="setting_provider_test_error_protocol">استجابة غير متوقعة. تحقق من عنوان URL الأساسي وبروتوكول API المحدد.</string>
+  <string name="setting_provider_test_error_rate_limit">تم بلوغ حد الطلبات أو الحصة. تحقق من حدود الحساب قبل المحاولة مجددًا.</string>
+  <string name="setting_provider_test_error_server">حدث خطأ في خادم المزوّد. تحقق من حالة الخدمة أو أعد المحاولة لاحقًا.</string>
+  <string name="setting_provider_test_error_unknown">خطأ غير مصنّف. راجع إعدادات المزوّد ومعلومات التشخيص الآمنة.</string>
+  <string name="setting_provider_test_http_status">حالة HTTP: %1$d</string>
   <string name="setting_provider_page_test_non_streaming">غير متدفق</string>
   <string name="setting_provider_page_test_streaming">متدفق</string>
   <string name="setting_provider_page_test_tool_call">استدعاء الأداة</string>
