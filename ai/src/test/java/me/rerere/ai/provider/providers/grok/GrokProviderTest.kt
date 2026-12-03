@@ -1,5 +1,6 @@
 package me.rerere.ai.provider.providers.grok
 
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -17,6 +18,9 @@ import me.rerere.ai.provider.supportsQuota
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.util.json
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -148,7 +152,7 @@ class GrokProviderTest {
     @Test
     fun `a malformed reported weekly percentage is unavailable rather than zero`() {
         val now = Instant.parse("2026-10-14T00:00:00Z")
-        for (invalid in listOf("null", "\"unknown\"", "\"NaN\"", "false")) {
+        for (invalid in listOf("null", "\"unknown\"", "\"NaN\"", "false", "-1")) {
             val body = json(
                 """{"config":{"creditUsagePercent":$invalid,"currentPeriod":
                     {"start":"2026-10-13T00:00:00Z","end":"2026-10-20T00:00:00Z","type":"WEEKLY"}}}""",
@@ -168,14 +172,64 @@ class GrokProviderTest {
 
         assertEquals(UsageWindow(100.0, 30 * 24 * 60, Instant.parse("2026-10-31T00:00:00Z")), usage.windows.single())
         assertTrue(usage.limitReached)
-        assertNull(
+        assertEquals(
+            ProviderQuota.UsageLimits(windows = emptyList(), limitReached = false),
             parseGrokMonthlyUsage(
-                json(
-                    """{"config":{"billingPeriodStart":"2026-10-01T00:00:00Z","billingPeriodEnd":"2026-10-31T00:00:00Z",
-                        "monthlyLimit":{"val":0},"used":{"val":0}}}"""
-                )
-            )
+                json(monthlyBilling(limit = "0", used = "0")),
+            ),
         )
+    }
+
+    @Test
+    fun `unified billing request reads the monthly window and keeps real zero usage`() = runTest {
+        val (provider, requests) = quotaProvider(monthlyBilling(limit = "2000", used = "0"))
+
+        val quota = provider.getQuota(ProviderSetting.Grok()) as ProviderQuota.UsageLimits
+
+        assertEquals(listOf("credits", null), requests)
+        assertEquals(UsageWindow(0.0, 30 * 24 * 60, Instant.parse("2026-10-31T00:00:00Z")), quota.windows.single())
+        assertFalse(quota.limitReached)
+    }
+
+    @Test
+    fun `unified billing request fails when monthly quota cannot be calculated`() = runTest {
+        val replies = listOf(
+            503 to """{"error":"unavailable"}""",
+            200 to """{"error":"unavailable"}""",
+            200 to monthlyBilling(limit = "\"Infinity\"", used = "8"),
+            200 to monthlyBilling(limit = "2000", used = "\"NaN\""),
+            200 to monthlyBilling(limit = "2000", used = "-8"),
+        )
+        for ((code, body) in replies) {
+            val (provider, requests) = quotaProvider(body, code)
+            val result = runCatching { provider.getQuota(ProviderSetting.Grok()) }
+
+            assertEquals(listOf("credits", null), requests)
+            assertTrue("Unexpected quota for HTTP $code: $body", result.isFailure)
+        }
+    }
+
+    private fun monthlyBilling(limit: String, used: String): String =
+        """{"config":{"billingPeriodStart":"2026-10-01T00:00:00Z","billingPeriodEnd":"2026-10-31T00:00:00Z",
+            "monthlyLimit":{"val":$limit},"used":{"val":$used}}}"""
+
+    private fun quotaProvider(body: String, code: Int = 200): Pair<GrokProvider, List<String?>> {
+        val formats = mutableListOf<String?>()
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val format = request.url.queryParameter("format")
+            assertEquals("cli-chat-proxy.grok.com", request.url.host)
+            assertEquals("/v1/billing", request.url.encodedPath)
+            formats.add(format)
+            val response = Response.Builder().request(request).protocol(Protocol.HTTP_1_1).message("")
+            if (format == "credits") {
+                response.code(200).body("""{"config":{"isUnifiedBillingUser":true}}""".toResponseBody())
+            } else {
+                response.code(code).body(body.toResponseBody())
+            }
+            response.build()
+        }.build()
+        return GrokProvider(client) { _, _ -> OAuthCredential(accessToken = "synthetic-test-token") } to formats
     }
 
     @Test
