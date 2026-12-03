@@ -120,6 +120,22 @@ fun UIMessagePart.Document.encodeDocument(): Result<EncodedDocument> = runCatchi
 /** 该文档能否以文本形式内联给模型。 */
 fun EncodedDocument.isTextLike(): Boolean = this is EncodedDocument.Text
 
+/**
+ * Provider 自己能读成文本的文档：纯文本/源码/CSV 与 docx。
+ *
+ * 这类附件由 [encodeDocument] 在请求体里内联，输入侧的 `DocumentAsPromptTransformer`
+ * 不应再抽一遍正文，否则同一份内容会在上下文里出现两次。
+ */
+fun UIMessagePart.Document.isProviderTextDocument(): Boolean {
+    val resolved = resolveMime()
+    return isTextLike(resolved) || isDocx(resolved, fileName)
+}
+
+/** PDF 是否交给 Provider 原生发送（Claude/Gemini/Responses 的二进制文档块）。 */
+fun UIMessagePart.Document.isPdfDocument(): Boolean =
+    resolveMime() == "application/pdf" ||
+        fileName.substringAfterLast('.', "").equals("pdf", ignoreCase = true)
+
 /** 文本类文档给模型看的内容块：保留文件名，截断时明确标注，不让模型以为读到了全文。 */
 fun EncodedDocument.asModelTextBlock(): String? = when (this) {
     is EncodedDocument.Text -> buildString {

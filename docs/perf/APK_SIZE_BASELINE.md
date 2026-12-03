@@ -60,7 +60,18 @@ Debug 同轮对照：`app-github-debug.apk` = 63,189,186 B（39 个 dex / 76,134
 4. 次要选项（未做）：把 `assets/html/mermaid.min.js` 与 Web 模式的 `static/assets/mermaid-*.js`
    合成一份，预计省 ~0.4MB；需要 web 模式改走同一份资源的路由，属于后续独立任务。
 
-## 四、复现
+## 四、#346 同口径改动前后实测
+
+比较同一 GitHub Actions 体积工作流输出的原始 `app-github-release.apk` 文件字节数（不是下载工件外层 ZIP）。两个 APK 都是 `githubRelease`，ZIP 内均确认保留 `arm64-v8a` 与 `x86_64`。
+
+| 对照 | 构建提交 | 原始 APK | CI 工件 |
+| --- | --- | ---: | --- |
+| 改动前（直接父提交） | [`b83a3718`](https://github.com/cs9527h/Rikkahub-M/commit/b83a3718be6706a6a8d73236247f6ad3f30d0c60) | 18,901,560 B | [run 47119808355](https://github.com/cs9527h/Rikkahub-M/actions/runs/47119808355/artifacts/15731797174) |
+| [PR #346](https://github.com/cs9527h/Rikkahub-M/pull/346) 改动后 | [`9ae9563b`](https://github.com/cs9527h/Rikkahub-M/commit/9ae9563b8ca5f19697bd62951b165a6405f724c6) | 18,878,218 B | [run 47122123475](https://github.com/cs9527h/Rikkahub-M/actions/runs/47122123475/artifacts/15732507169) |
+
+净减 **23,342 B（0.12%，以改动前 APK 为分母）**。PR 合并提交为 `c3de832`；表中测量对象是 PR 提交，而非合并后的另一次构建。两次 CI 各用一次性自签证书，仅比较体积；不是正式发布证书、升级验证或 1.3.0 候选包。v1.2.22 正式历史产物 **18,775,600 B** 仍是单列对照，不计入本次前后差值。
+
+## 五、复现
 
 ```bash
 # CI（推荐，和发布同口径）

@@ -45,6 +45,9 @@ internal enum class WebDavFailure(val transient: Boolean) {
     /** 507：服务端空间不足，重试只会继续失败 */
     QUOTA(false),
 
+    /** 本地磁盘/写入失败：不是远端鉴权或配额问题，重试没有意义，需要提示用户检查存储。 */
+    LOCAL_WRITE(false),
+
     UNKNOWN(false),
 }
 
@@ -74,7 +77,7 @@ internal fun webDavFailureOf(error: Throwable): WebDavFailure {
     while (cursor != null && depth < MAX_CAUSE_DEPTH) {
         when (cursor) {
             is WebDavException -> return webDavFailureOfStatus(cursor.statusCode)
-            is WebDavLocalDownloadException -> return WebDavFailure.UNKNOWN
+            is WebDavLocalDownloadException -> return WebDavFailure.LOCAL_WRITE
             is SocketTimeoutException -> return WebDavFailure.TIMEOUT
             is UnknownHostException, is ConnectException, is SSLException -> return WebDavFailure.NETWORK
             is IOException -> if (fallback == null) fallback = WebDavFailure.NETWORK

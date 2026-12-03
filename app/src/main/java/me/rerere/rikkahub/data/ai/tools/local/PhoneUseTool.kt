@@ -68,6 +68,19 @@ internal val PHONE_USE_BLOCKED_APPS = setOf(
     "com.yitong.mbank.psbc", // 邮储银行
 )
 
+/**
+ * 花钱、删除、卸载这类不可逆按钮只允许用户自己按。
+ * 只按文字判断：无障碍拿不到点击后的结果，宁可让模型多问一句，也不能替用户把钱付了或把数据删了。
+ */
+internal val PHONE_USE_SENSITIVE_LABEL = Regex(
+    listOf(
+        "支付", "付款", "购买", "下单", "提交订单", "确认订单", "立即支付", "转账", "提现", "充值",
+        "删除", "清空", "卸载", "格式化", "注销", "解绑", "重置",
+        "pay", "purchase", "buy now", "place order", "checkout", "transfer", "delete", "uninstall", "erase", "reset",
+    ).joinToString("|"),
+    RegexOption.IGNORE_CASE,
+)
+
 private val ACTIONS = listOf(
     "observe", "screenshot", "tap", "long_press", "swipe", "scroll", "type", "press", "open_app", "list_apps", "wait",
 )
@@ -160,6 +173,18 @@ internal fun buildPhoneUseTool(
                 },
                 required = listOf("action"),
             )
+        },
+        // 把文字提交出去（发消息、搜索、填表）才会真正改变外部状态，交给用户在聊天里确认一次；
+        // 普通点击不弹窗，否则每一步都要点确认，工具没法用
+        needsApproval = { input ->
+            runCatching {
+                val params = input.jsonObject
+                when (params.string("action")) {
+                    "type" -> params.boolean("submit") == true
+                    "press" -> params.string("key")?.equals("enter", ignoreCase = true) == true
+                    else -> false
+                }
+            }.getOrDefault(false)
         },
         execute = { session.execute(it.jsonObject) },
     )
@@ -258,6 +283,15 @@ private class PhoneUseSession(
 
             "tap", "long_press" -> {
                 ensureOperable(controller)
+                // 支付、删除等按钮先看文字再动手，确认这一步只能由用户自己完成
+                params.int("element")?.let { index ->
+                    val screen = lastScreen ?: capture(controller)
+                    val element = screen.element(index)
+                    check(!PHONE_USE_SENSITIVE_LABEL.containsMatchIn(element.label)) {
+                        "The button \"${element.label}\" is a payment or destructive action, so the assistant cannot tap it. " +
+                            "Ask the user to confirm and press it themselves, then continue with the rest of the task."
+                    }
+                }
                 val (x, y) = targetPoint(controller, params)
                 val duration = if (action == "tap") TAP_MS else LONG_PRESS_MS
                 act(controller, action) { controller.gesture(x, y, x, y, duration) }

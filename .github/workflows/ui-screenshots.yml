@@ -62,8 +62,8 @@ jobs:
           chmod +x ./gradlew
           corepack enable
           corepack prepare pnpm@10.15.0 --activate
-          pnpm --dir web-ui install --frozen-lockfile
-          ./gradlew :app:assembleGithubDebug --stacktrace --no-daemon
+          bash scripts/ci/pnpm-install.sh
+          bash scripts/ci/gradle-retry.sh ./gradlew :app:assembleGithubDebug --stacktrace --no-daemon
           mkdir -p dist
           cp app/build/outputs/apk/github/debug/*.apk dist/candidate.apk
       - name: Download published APK

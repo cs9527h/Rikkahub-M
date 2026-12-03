@@ -36,6 +36,29 @@ has_deterministic_failure() {
 
 rate_error='Received status code 429|429 Too Many Requests|Server returned HTTP response code: 429'
 other_transport_error='(Received status code |Server returned HTTP response code: )(500|502|503|504)|502 Bad Gateway|503 Service Unavailable|Read timed out|Connect timed out|Connection (reset|refused)|UnknownHostException|SocketTimeoutException|No route to host'
+# AGP 在配置阶段自动补装 NDK/SDK 时，CDN 返回截断包会让整个构建以
+# "InstallFailedException / Archive is not a ZIP archive" 收尾。实测一例
+# （run 47131754709，job 144343040005）：NDK 28.2.13676358 读到 "Error reading Zip
+# content from a SeekableByteChannel"，PR 因此被判红，而代码本身没问题。
+sdk_install_error='com\.android\.builder\.sdk\.InstallFailedException|Failed to install the following SDK components|An error occurred while preparing SDK package|Archive is not a ZIP archive|Error reading Zip content|Install NDK \(Side by side\)'
+
+# 截断的安装包会留在 SDK 目录里，重跑时会继续读到同一个坏包，所以先清理再重试。
+clean_sdk_install_failure() {
+  local sdk_root="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+  [ -d "$sdk_root" ] || return 0
+  rm -rf "$sdk_root/.temp" 2>/dev/null || true
+  # 日志里点名的组件（ndk;28.2.13676358 之类）删掉，其它已装好的组件不动。
+  local component
+  while IFS= read -r component; do
+    [ -n "$component" ] || continue
+    local name="${component%%;*}"
+    local version="${component#*;}"
+    [ "$name" != "$component" ] || continue
+    [ "$name" = "ndk" ] || [ "$name" = "build-tools" ] || [ "$name" = "platforms" ] || continue
+    rm -rf "$sdk_root/$name/$version" 2>/dev/null || true
+    echo "::warning title=清理损坏的 SDK 组件::删除了 $sdk_root/$name/$version"
+  done < <(grep -Eo '[a-z-]+;[0-9][^[:space:]]*' <<< "$failure_details" | sort -u | head -5)
+}
 
 attempt=0
 rate_attempts="${GRADLE_RETRY_RATE_ATTEMPTS:-4}"
@@ -61,6 +84,11 @@ while :; do
     limit="$rate_attempts"
     read -r -a sleeps <<< "$rate_backoff"
     reason="Maven 限流(429)"
+  elif grep -Eq "$sdk_install_error" <<< "$failure_details"; then
+    limit="$network_attempts"
+    read -r -a sleeps <<< "$network_backoff"
+    reason="SDK/NDK 组件下载损坏"
+    clean_sdk_install_failure
   elif grep -Eq "$other_transport_error" <<< "$failure_details"; then
     limit="$network_attempts"
     read -r -a sleeps <<< "$network_backoff"

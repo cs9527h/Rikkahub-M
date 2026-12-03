@@ -424,7 +424,7 @@ class MediaCreationService(
             val data = output.data
             val url = output.url
             when {
-                data != null -> file.writeBytes(data)
+                data != null && data.isNotEmpty() -> writeResultFile(file) { it.writeBytes(data) }
                 url != null -> {
                     Log.i(TAG, "Downloading output $index (${output.mimeType})")
                     download(setting, url, file)
@@ -496,40 +496,43 @@ class MediaCreationService(
         }
     }
 
-    private suspend fun downloadOnce(request: Request, target: File) {
-        val partial = File(target.parentFile, target.name + MediaCreationFiles.PARTIAL_SUFFIX)
+    private suspend fun writeResultFile(target: File, write: suspend (File) -> Unit) =
+        writeMediaResultFile(
+            target = target,
+            partial = File(target.parentFile, target.name + MediaCreationFiles.PARTIAL_SUFFIX),
+            emptyMessage = { context.getString(R.string.media_creation_error_no_output) },
+            saveFailedMessage = { context.getString(R.string.media_creation_error_save_failed) },
+            write = write,
+        )
+
+    private suspend fun downloadOnce(request: Request, target: File) = writeResultFile(target) { partial ->
         val call = okHttpClient.newCall(request)
-        try {
-            coroutineScope {
-                // 断流时线程卡在 read() 里，走不到 ensureActive()：取消时关掉连接，让 read() 立刻抛出来
-                val canceller = launch(start = CoroutineStart.UNDISPATCHED) {
-                    try {
-                        awaitCancellation()
-                    } finally {
-                        call.cancel()
-                    }
+        coroutineScope {
+            // 断流时线程卡在 read() 里，走不到 ensureActive()：取消时关掉连接，让 read() 立刻抛出来
+            val canceller = launch(start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    awaitCancellation()
+                } finally {
+                    call.cancel()
                 }
-                call.await().use { response ->
-                    check(response.isSuccessful) {
-                        context.getString(R.string.media_creation_error_download_failed, response.code)
-                    }
-                    response.body.byteStream().use { input ->
-                        partial.outputStream().use { output ->
-                            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                            while (true) {
-                                currentCoroutineContext().ensureActive()
-                                val read = input.read(buffer)
-                                if (read < 0) break
-                                output.write(buffer, 0, read)
-                            }
+            }
+            call.await().use { response ->
+                check(response.isSuccessful) {
+                    context.getString(R.string.media_creation_error_download_failed, response.code)
+                }
+                response.body.byteStream().use { input ->
+                    partial.outputStream().use { output ->
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            output.write(buffer, 0, read)
                         }
                     }
                 }
-                canceller.cancel()
             }
-            check(partial.renameTo(target)) { context.getString(R.string.media_creation_error_save_failed) }
-        } finally {
-            partial.delete()
+            canceller.cancel()
         }
     }
 

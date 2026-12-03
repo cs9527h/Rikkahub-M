@@ -34,6 +34,9 @@ import kotlin.uuid.Uuid
 private const val LIVE_UPDATE_NOTIFICATION_THROTTLE_MS = 1000L
 private const val DONE_NOTIFICATION_DEDUPE_MS = 5_000L
 
+// RM-006/RM-064：完成通知去重状态的硬上限；超出按 LRU 淘汰，避免长时间运行后只增不减。
+private const val MAX_DONE_NOTIFICATION_ENTRIES = 256
+
 /**
  * 订阅 [AppEventBus] 上的聊天生成事件，负责后台生成相关的系统通知
  * （Live Update 进度通知和生成完成通知）。
@@ -48,7 +51,11 @@ class ChatNotificationManager(
     private val liveUpdateLastSentAt = ConcurrentHashMap<Uuid, Long>()
 
     // 同一会话只有一条完成通知；重复事件按预览内容与时间去重，避免刷屏。
-    private val doneNotificationAt = ConcurrentHashMap<Uuid, Pair<String, Long>>()
+    private val doneNotificationDedupe = DoneNotificationDedupe(
+        windowMillis = DONE_NOTIFICATION_DEDUPE_MS,
+        maxEntries = MAX_DONE_NOTIFICATION_ENTRIES,
+        clock = SystemClock::elapsedRealtime,
+    )
 
     init {
         // ProcessLifecycleOwner 要求在主线程注册观察者
@@ -99,14 +106,10 @@ class ChatNotificationManager(
         val contentPreview = event.contentPreview?.takeIf { it.isNotBlank() } ?: return
         if (isForeground.value) return
         if (!settingsStore.settingsFlow.value.displaySetting.enableNotificationOnMessageGeneration) return
-        val now = SystemClock.elapsedRealtime()
-        val previous = doneNotificationAt[event.conversationId]
-        if (previous != null && previous.first == contentPreview &&
-            now - previous.second < DONE_NOTIFICATION_DEDUPE_MS
-        ) {
+        if (doneNotificationDedupe.shouldSuppress(event.conversationId, contentPreview)) {
             return
         }
-        doneNotificationAt[event.conversationId] = contentPreview to now
+        doneNotificationDedupe.record(event.conversationId, contentPreview)
         sendGenerationDoneNotification(
             event.conversationId,
             resolveSenderName(event.senderName),

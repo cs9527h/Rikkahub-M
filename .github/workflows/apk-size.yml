@@ -18,6 +18,7 @@ on:
       - 'app/build.gradle.kts'
       - 'gradle/libs.versions.toml'
       - 'scripts/ci/apk_size_report.py'
+      - 'docs/perf/apk-size-baseline.json'
       - '.github/workflows/apk-size.yml'
 
 concurrency:
@@ -52,7 +53,7 @@ jobs:
         run: |
           corepack enable
           corepack prepare pnpm@10.15.0 --activate
-          pnpm --dir web-ui install --frozen-lockfile
+          bash scripts/ci/pnpm-install.sh
       - name: Install Android SDK packages
         run: bash scripts/ci/install-android-sdk.sh
       - name: Build debug
@@ -84,12 +85,26 @@ jobs:
               python3 scripts/ci/apk_size_report.py "$apk"
             done
           } | tee apk-size-report.md >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/ci/apk_size_report.py \
+            --summary-json apk-size-summary.json \
+            app/build/outputs/apk/github/debug/*.apk app/build/outputs/apk/github/release/*.apk \
+            > /dev/null
+      - name: Size regression gate (RM-073)
+        # 与 docs/perf/apk-size-baseline.json 里同变体的记录比较：release 增长超过 2% 直接失败。
+        # 合理增长（新增功能/依赖）应当在同一个 PR 里显式更新基线文件，让体积变化可审阅。
+        run: |
+          python3 scripts/ci/apk_size_report.py \
+            --baseline docs/perf/apk-size-baseline.json \
+            --variant release \
+            --max-growth-percent=2 \
+            app/build/outputs/apk/github/release/*.apk | tee -a apk-size-report.md
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: apk-size-report
           path: |
             apk-size-report.md
+            apk-size-summary.json
             app/build/outputs/apk/github/debug/*.apk
             app/build/outputs/apk/github/release/*.apk
           if-no-files-found: warn

@@ -1,0 +1,61 @@
+name: Acceptance ledger
+
+# RM-085：85 项验收不许再靠手写计数和口头声称。
+# 计划书与 manifest 必须逐条一致，头部计数必须等于实际勾选数；
+# 证据缺口（勾了却没有任何 PR/commit/CI）单列出来，不判红，但每次都会出现在摘要里。
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - docs/OPTIMIZATION_PLAN.md
+      - docs/acceptance/rm85-manifest.json
+      - scripts/ci/acceptance_manifest.py
+      - scripts/test_acceptance_manifest.py
+      - .github/workflows/acceptance-ledger.yml
+  schedule:
+    # 每周一 03:41 UTC：并行开发结束后必须能自动核对一次全量清单
+    - cron: '41 3 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: acceptance-ledger-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ledger:
+    name: Manifest matches plan and evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit-test the checker
+        run: python3 -m unittest scripts.test_acceptance_manifest -v
+      - name: Manifest is regenerated from the plan
+        # 只改计划书不重新生成 manifest 会让记录和现实脱节，这里直接比对生成结果
+        run: |
+          python3 scripts/ci/acceptance_manifest.py import
+          if ! git diff --quiet docs/acceptance/rm85-manifest.json; then
+            echo "manifest 与计划书不一致，请运行：" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            echo "python3 scripts/ci/acceptance_manifest.py import" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            git --no-pager diff --stat docs/acceptance/rm85-manifest.json || true
+            exit 1
+          fi
+      - name: Check manifest against plan
+        run: python3 scripts/ci/acceptance_manifest.py check | tee ledger.md
+      - name: Evidence gaps and blockers
+        # 勾了但没有证据 = 需要补证据或按证据降级；不判红，但必须出现在摘要里
+        continue-on-error: true
+        run: python3 scripts/ci/acceptance_manifest.py check --strict
+      - name: Summary
+        if: always()
+        run: |
+          cat ledger.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          gaps=$(jq -r '[.items[] | select(.evidence_gap) | .id] | join(", ")' docs/acceptance/rm85-manifest.json)
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "证据缺口：${gaps:-无}" >> "$GITHUB_STEP_SUMMARY"
