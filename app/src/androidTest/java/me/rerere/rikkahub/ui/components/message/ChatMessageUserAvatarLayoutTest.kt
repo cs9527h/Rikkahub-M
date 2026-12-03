@@ -20,6 +20,8 @@ import me.rerere.ai.ui.UIMessage
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.model.Avatar
 import me.rerere.rikkahub.ui.context.LocalSettings
+import me.rerere.rikkahub.ui.context.LocalToaster
+import me.rerere.ui.toast.rememberToasterState
 import org.junit.Rule
 import org.junit.Test
 import org.junit.Assert.assertTrue
@@ -39,6 +41,7 @@ class ChatMessageUserAvatarLayoutTest {
                 CompositionLocalProvider(
                     LocalDensity provides Density(density.density, fontScale = 2f),
                     LocalSettings provides Settings(),
+                    LocalToaster provides rememberToasterState(),
                 ) {
                     Box(Modifier.width(124.dp)) {
                         ChatMessageUserAvatar(
