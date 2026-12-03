@@ -6,49 +6,67 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * RM-020 / RM-021：聊天页的宽度决策。
+ * RM-020：聊天页的宽度决策。
  *
- * 覆盖手机竖屏、手机横屏、折叠屏折叠/展开、平板竖屏/横屏以及 200% 字号，
- * 避免以后改断点时把某一形态悄悄挤回单栏，或让抽屉吃掉聊天区。
+ * 覆盖手机竖屏、手机横屏、折叠屏合上/展开、平板竖屏/横屏以及 200% 字号，
+ * 保证三件事：
+ * 1. 600dp（Material 3 medium）起就是双栏，窄屏保持单栏；
+ * 2. 双栏下正文始终留得下（不小于 [ChatAdaptivePolicy.MIN_DETAIL_PANE_WIDTH_DP]）；
+ * 3. 同一窗口宽度在两种容器里用的是同一份列表栏宽度，折叠时不会跳宽。
  */
 class ChatAdaptivePolicyTest {
 
     @Test
-    fun `手机竖屏保持单栏`() {
+    fun `手机竖屏与折叠屏合上保持单栏`() {
         assertFalse(ChatAdaptivePolicy.isTwoPane(360f))
+        assertFalse(ChatAdaptivePolicy.isTwoPane(599f))
         assertEquals(300f, ChatAdaptivePolicy.drawerWidthDp(360f, 1f), 0.01f)
+        assertEquals(300f, ChatAdaptivePolicy.drawerWidthDp(599f, 1f), 0.01f)
     }
 
     @Test
-    fun `手机横屏不因为宽度接近平板就拆成双栏`() {
-        // 大多数手机横屏在 700~839dp；聊天双栏在这个宽度下正文会过窄。
-        assertFalse(ChatAdaptivePolicy.isTwoPane(839f))
+    fun `600dp 起进入双栏且正文仍然可读`() {
+        assertFalse(ChatAdaptivePolicy.isTwoPane(599f))
+        assertTrue(ChatAdaptivePolicy.isTwoPane(600f))
+        // 刚够双栏的窗口里列表栏取下限，把剩下的宽度全留给聊天。
+        assertEquals(240f, ChatAdaptivePolicy.drawerWidthDp(600f, 1f), 0.01f)
+        assertTrue(ChatAdaptivePolicy.detailPaneWidthDp(600f, 1f) >= 360f)
+    }
+
+    @Test
+    fun `折叠屏展开后跨过断点即双栏`() {
+        // 折叠态内屏常见 673dp 左右，展开态 700~840dp：两种都应该是双栏。
+        assertTrue(ChatAdaptivePolicy.isTwoPane(673f))
+        assertTrue(ChatAdaptivePolicy.isTwoPane(720f))
         assertTrue(ChatAdaptivePolicy.isTwoPane(840f))
+        assertTrue(ChatAdaptivePolicy.detailPaneWidthDp(673f, 1f) >= ChatAdaptivePolicy.MIN_DETAIL_PANE_WIDTH_DP)
     }
 
     @Test
-    fun `折叠屏折叠态单栏展开态双栏`() {
-        assertFalse(ChatAdaptivePolicy.isTwoPane(673f))
-        assertTrue(ChatAdaptivePolicy.isTwoPane(841f))
+    fun `手机横屏双栏不会把正文挤成一条`() {
+        // 800x360 这类横屏手机：列表栏按比例取 272dp，右侧还剩 528dp。
+        assertTrue(ChatAdaptivePolicy.isTwoPane(800f))
+        assertEquals(272f, ChatAdaptivePolicy.drawerWidthDp(800f, 1f), 0.01f)
+        assertTrue(ChatAdaptivePolicy.detailPaneWidthDp(800f, 1f) >= 480f)
     }
 
     @Test
-    fun `平板竖屏从 840dp 起会话列表常驻`() {
+    fun `平板扩宽断点后列表栏按 360dp 起步`() {
         assertEquals(360f, ChatAdaptivePolicy.drawerWidthDp(840f, 1f), 0.01f)
         assertEquals(360f, ChatAdaptivePolicy.drawerWidthDp(1024f, 1f), 0.01f)
         assertEquals(360f, ChatAdaptivePolicy.drawerWidthDp(1280f, 1f), 0.01f)
     }
 
     @Test
-    fun `200% 字号下抽屉适度加宽但不挤掉聊天区`() {
+    fun `200% 字号下列表栏适度加宽但不挤掉聊天区`() {
         val drawer = ChatAdaptivePolicy.drawerWidthDp(1280f, 2f)
         assertEquals(480f, drawer, 0.01f)
         assertTrue(ChatAdaptivePolicy.detailPaneWidthDp(1280f, 2f) >= 800f)
 
-        // 840dp 平板放大字体时不能超过窗口 42%，否则正文只剩一半。
+        // 840dp 平板放大字体时不能超过窗口 45%，否则正文只剩一半。
         val narrow = ChatAdaptivePolicy.drawerWidthDp(840f, 2f)
-        assertEquals(360f, narrow, 0.01f)
-        assertTrue(ChatAdaptivePolicy.detailPaneWidthDp(840f, 2f) >= 480f)
+        assertEquals(378f, narrow, 0.01f)
+        assertTrue(ChatAdaptivePolicy.detailPaneWidthDp(840f, 2f) >= ChatAdaptivePolicy.MIN_DETAIL_PANE_WIDTH_DP)
     }
 
     @Test
@@ -59,6 +77,33 @@ class ChatAdaptivePolicyTest {
 
     @Test
     fun `单栏时详情宽度就是窗口宽度`() {
-        assertEquals(720f, ChatAdaptivePolicy.detailPaneWidthDp(720f, 1f), 0.01f)
+        assertEquals(360f, ChatAdaptivePolicy.detailPaneWidthDp(360f, 1f), 0.01f)
+        assertEquals(599f, ChatAdaptivePolicy.detailPaneWidthDp(599f, 2f), 0.01f)
+    }
+
+    @Test
+    fun `600dp 以上任意宽度都留够正文`() {
+        var width = ChatAdaptivePolicy.TWO_PANE_MIN_WIDTH_DP
+        while (width <= 1600f) {
+            for (fontScale in listOf(0.85f, 1f, 1.3f, 1.5f, 2f)) {
+                val drawer = ChatAdaptivePolicy.drawerWidthDp(width, fontScale)
+                val detail = ChatAdaptivePolicy.detailPaneWidthDp(width, fontScale)
+                assertTrue(
+                    "width=$width fontScale=$fontScale drawer=$drawer",
+                    drawer >= ChatAdaptivePolicy.MIN_LIST_PANE_WIDTH_DP,
+                )
+                assertTrue(
+                    "width=$width fontScale=$fontScale detail=$detail",
+                    detail >= ChatAdaptivePolicy.MIN_DETAIL_PANE_WIDTH_DP,
+                )
+                assertEquals(
+                    "width=$width fontScale=$fontScale",
+                    width.toDouble(),
+                    (drawer + detail).toDouble(),
+                    0.01,
+                )
+            }
+            width += 7f
+        }
     }
 }
