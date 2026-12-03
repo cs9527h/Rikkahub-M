@@ -31,6 +31,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ModalBottomSheet
@@ -85,6 +86,7 @@ import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.pages.backup.components.BackupDialog
 import me.rerere.rikkahub.ui.pages.backup.components.backupContentItem
+import me.rerere.rikkahub.ui.pages.backup.components.webDavPlaintextWarningColors
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.UiState
 import me.rerere.rikkahub.utils.fileSizeToString
@@ -464,6 +466,10 @@ private fun StorageSheet(
     val toaster = LocalToaster.current
     val resources = LocalResources.current
     var testing by remember { mutableStateOf(false) }
+    // CardGroup 的 item/formItem 是普通 DSL，不是 @Composable 上下文：MaterialTheme 和
+    // ListItemDefaults.colors 都只能在组合期取，所以在这里先算好再传进去。
+    val plaintextWarningColors = webDavPlaintextWarningColors(MaterialTheme.colorScheme)
+    val plaintextWarningItemColors = ListItemDefaults.colors(containerColor = plaintextWarningColors.container)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -522,13 +528,16 @@ private fun StorageSheet(
                         )
                     }
                     if (plaintextWarning) {
-                        item(headlineContent = {
-                            Text(
-                                text = "当前地址是 http://，用户名与密码会以明文传输。建议改用 https:// 地址。",
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        })
+                        item(
+                            colors = plaintextWarningItemColors,
+                            headlineContent = {
+                                Text(
+                                    text = "当前地址是 http://，用户名与密码会以明文传输。建议改用 https:// 地址。",
+                                    color = plaintextWarningColors.text,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            },
+                        )
                     }
                     formItem(headlineContent = { Text("用户名") }) {
                         OutlinedTextField(
