@@ -169,7 +169,13 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      # 这个 action 会按换行把 script 拆成多条 sh -c 执行，并在收尾阶段启动 logcat 读取；
+      # 模拟器退出时机不稳时，收尾脚本会以 `/usr/bin/sh: Syntax error: ... expecting "fi"`
+      # 结束，而三批用例其实已经全部跑完。这里不让包装器的退出码决定成败，
+      # 改由下一步直接校验 JUnit XML（用例数 > 0 且 failure/error/skipped 均为 0）。
       - uses: reactivecircus/android-emulator-runner@v2
+        id: emulator
+        continue-on-error: true
         env:
           RUN_CODE_BLOCK_INTERACTION: ${{ steps.code-block-scope.outputs.run }}
         with:
@@ -179,6 +185,10 @@ jobs:
             bash scripts/ci/run_instrumented_test_batch.sh memory me.rerere.rikkahub.data.ai.memory me.rerere.rikkahub.data.ai.memory.HistoryMemoryMigrationTest me.rerere.rikkahub.data.ai.memory.HistoryMemoryIntegrationTest 'me.rerere.rikkahub.data.ai.memory.UsageReasoningMigrationTest#addsReasoningColumnAndKeepsExistingRows'
             bash scripts/ci/run_instrumented_test_batch.sh dao me.rerere.rikkahub.data.db.dao me.rerere.rikkahub.data.db.dao.MessageNodePagingTest
             bash scripts/ci/run_code_block_interaction_gate.sh
+      - name: Verify instrumented evidence
+        env:
+          RUN_CODE_BLOCK_INTERACTION: ${{ steps.code-block-scope.outputs.run }}
+        run: bash scripts/ci/verify_instrumented_evidence.sh
             if [ "${{ steps.file-catalog-scope.outputs.run }}" = true ]; then
               bash scripts/ci/run_instrumented_test_batch.sh file-catalog me.rerere.rikkahub.ui.pages.setting.SettingFilesInteractionTest 'me.rerere.rikkahub.ui.pages.setting.SettingFilesInteractionTest#newestQueryAndStorageAreaWinForTenThousandFiles'
             fi
