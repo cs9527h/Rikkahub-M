@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.a11y
 
 import android.content.Context
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import me.rerere.ai.provider.BuiltInTools
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelType
@@ -47,7 +49,6 @@ import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceButtons
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceLabel
 import me.rerere.rikkahub.ui.pages.setting.BuiltInToolsSettings
-import me.rerere.rikkahub.ui.pages.setting.WebPasswordVisibilityButton
 import me.rerere.rikkahub.ui.pages.setting.components.textFieldItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -291,10 +292,14 @@ class LargeFontAccessibilityTest {
             val density = LocalDensity.current
             MaterialExpressiveTheme {
                 CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
-                    WebPasswordVisibilityButton(visible = visible.value, onClick = {
+                    CredentialVisibilityButton(
+                        credentialLabel = R.string.setting_page_web_server_password,
+                        visible = visible.value,
+                        onClick = {
                         visible.value = !visible.value
                         toggles++
-                    })
+                        },
+                    )
                 }
             }
         }
@@ -311,6 +316,56 @@ class LargeFontAccessibilityTest {
         compose.runOnIdle {
             assertEquals(2, toggles)
             assertEquals(false, visible.value)
+        }
+    }
+
+    @Test
+    fun proxyPasswordVisibilityExposesFocusAndClickToAndroidAccessibility() {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val subject = context.getString(R.string.backup_page_password)
+        val show = context.getString(R.string.setting_provider_page_show_credential, subject)
+        val hide = context.getString(R.string.setting_provider_page_hide_credential, subject)
+        val visible = mutableStateOf(false)
+
+        compose.setContent {
+            val density = LocalDensity.current
+            MaterialExpressiveTheme {
+                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
+                    CredentialVisibilityButton(
+                        credentialLabel = R.string.backup_page_password,
+                        visible = visible.value,
+                        onClick = { visible.value = !visible.value },
+                    )
+                }
+            }
+        }
+
+        fun find(label: String) = automation.rootInActiveWindow?.findByDescription(label).orEmpty()
+
+        compose.waitUntil(5_000) { find(show).isNotEmpty() }
+        val button = find(show).single()
+        assertEquals("android.widget.Button", button.className.toString())
+        assertTrue(button.isVisibleToUser)
+        assertTrue(button.isClickable)
+        assertTrue(button.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS))
+        compose.waitUntil(5_000) { find(show).singleOrNull()?.isAccessibilityFocused == true }
+        assertTrue(find(show).single().performAction(AccessibilityNodeInfo.ACTION_CLICK))
+
+        compose.waitUntil(5_000) { find(hide).isNotEmpty() }
+        assertTrue(find(show).isEmpty())
+        assertEquals("android.widget.Button", find(hide).single().className.toString())
+        assertTrue(find(hide).single().performAction(AccessibilityNodeInfo.ACTION_CLICK))
+
+        compose.waitUntil(5_000) { find(show).isNotEmpty() }
+        assertTrue(find(hide).isEmpty())
+        compose.runOnIdle { assertEquals(false, visible.value) }
+    }
+
+    private fun AccessibilityNodeInfo.findByDescription(label: String): List<AccessibilityNodeInfo> = buildList {
+        if (contentDescription?.toString() == label) add(this@findByDescription)
+        for (index in 0 until childCount) {
+            val child = getChild(index) ?: continue
+            addAll(child.findByDescription(label))
         }
     }
 

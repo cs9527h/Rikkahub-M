@@ -16,7 +16,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.OutlinedTextField
@@ -48,11 +47,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowRight01
-import me.rerere.hugeicons.stroke.View
-import me.rerere.hugeicons.stroke.ViewOff
 import me.rerere.rikkahub.BuildConfig
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.remote.toProxyOrNull
+import me.rerere.rikkahub.ui.a11y.CredentialVisibilityButton
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.switchItem
@@ -220,18 +218,11 @@ fun SettingPreferencesNetworkPage(vm: SettingVM = koinViewModel()) {
                             PasswordVisualTransformation()
                         },
                         trailingIcon = {
-                            IconButton(
+                            CredentialVisibilityButton(
+                                credentialLabel = R.string.backup_page_password,
+                                visible = proxyPasswordVisible,
                                 onClick = { proxyPasswordVisible = !proxyPasswordVisible },
-                            ) {
-                                Icon(
-                                    imageVector = if (proxyPasswordVisible) {
-                                        HugeIcons.ViewOff
-                                    } else {
-                                        HugeIcons.View
-                                    },
-                                    contentDescription = null,
-                                )
-                            }
+                            )
                         },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         singleLine = true,

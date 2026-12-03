@@ -4,8 +4,6 @@ import android.content.Intent
 import android.os.Build
 
 import me.rerere.hugeicons.HugeIcons
-import me.rerere.hugeicons.stroke.View
-import me.rerere.hugeicons.stroke.ViewOff
 import me.rerere.hugeicons.stroke.Play
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,7 +18,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -43,8 +40,6 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -55,6 +50,7 @@ import me.rerere.hugeicons.stroke.Stop
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.service.WebServerService
+import me.rerere.rikkahub.ui.a11y.CredentialVisibilityButton
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.permission.PermissionLocalNetwork
@@ -290,7 +286,8 @@ fun SettingWebPage() {
                                     PasswordVisualTransformation()
                                 },
                                 trailingIcon = {
-                                    WebPasswordVisibilityButton(
+                                    CredentialVisibilityButton(
+                                        credentialLabel = R.string.setting_page_web_server_password,
                                         visible = passwordVisible,
                                         onClick = { passwordVisible = !passwordVisible },
                                     )
@@ -370,23 +367,5 @@ fun SettingWebPage() {
                 }
             }
         }
-    }
-}
-
-
-@Composable
-internal fun WebPasswordVisibilityButton(visible: Boolean, onClick: () -> Unit) {
-    val actionLabel = stringResource(
-        if (visible) R.string.setting_provider_page_hide_credential else R.string.setting_provider_page_show_credential,
-        stringResource(R.string.setting_page_web_server_password),
-    )
-    IconButton(
-        onClick = onClick,
-        modifier = Modifier.semantics { contentDescription = actionLabel },
-    ) {
-        Icon(
-            imageVector = if (visible) HugeIcons.ViewOff else HugeIcons.View,
-            contentDescription = null,
-        )
     }
 }
