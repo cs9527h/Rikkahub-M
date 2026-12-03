@@ -42,7 +42,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -61,8 +60,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.ui.toast.ToastType
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowLeft01
@@ -96,7 +96,6 @@ import me.rerere.rikkahub.utils.writeClipboardText
 import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.components.Tooltip
 import java.io.File
-import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 
@@ -307,13 +306,13 @@ private fun InputThumbnail(
 
 @Composable
 private fun RecordProgress(record: MediaCreationRecord) {
-    // 当前阶段已经持续的时间
-    val elapsed by produceState(initialValue = elapsedSeconds(record.updateAt), record.updateAt) {
-        while (true) {
-            value = elapsedSeconds(record.updateAt)
-            delay(1000)
-        }
-    }
+    // Only the display clock stops. Media generation and status updates stay independent.
+    val since = record.updateAt
+    val ticker = remember(since) { mediaProgressElapsedTicker(since) }
+    val elapsed by ticker.collectAsStateWithLifecycle(
+        initialValue = remember(since) { mediaProgressElapsedSeconds(since, Instant.now()) },
+        minActiveState = Lifecycle.State.RESUMED,
+    )
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         shape = RoundedCornerShape(12.dp),
@@ -332,8 +331,6 @@ private fun RecordProgress(record: MediaCreationRecord) {
         }
     }
 }
-
-private fun elapsedSeconds(since: Instant): Long = Duration.between(since, Instant.now()).seconds.coerceAtLeast(0)
 
 @Composable
 private fun RecordFailure(record: MediaCreationRecord) {
