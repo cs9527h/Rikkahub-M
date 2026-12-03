@@ -42,6 +42,7 @@
     <string name="file_manager_clean_unused_hint">Empfohlen: Dateien behalten, auf die in Gesprächen verwiesen wird.</string>
     <string name="file_manager_clean_summary">%1$d Dateien ausgewählt · %2$s</string>
     <string name="file_manager_clean_confirm">Diese %1$d Dateien bereinigen?</string>
-    <string name="file_manager_clean_warning">Die ausgewählten Dateien werden von diesem Gerät gelöscht. Darauf verweisende Anhänge lassen sich nicht mehr öffnen, auch nicht bei anderen Assistenten.</string>
+    <string name="file_manager_clean_warning">Ausgewählte Dateien werden nur gelöscht, wenn sie unverändert sind und nicht verwendet werden. Nicht überprüfbare Dateien bleiben erhalten.</string>
+    <string name="file_manager_clean_retained">%1$d Dateien blieben erhalten, weil sie geändert wurden, in Verwendung waren oder nicht überprüft werden konnten.</string>
     <string name="file_manager_deleting">Dateien werden bereinigt…</string>
 </resources>

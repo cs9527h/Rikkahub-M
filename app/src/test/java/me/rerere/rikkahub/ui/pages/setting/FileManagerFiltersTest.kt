@@ -1,10 +1,12 @@
 package me.rerere.rikkahub.ui.pages.setting
 
+import kotlinx.coroutines.runBlocking
 import me.rerere.rikkahub.data.db.entity.ManagedFileEntity
 import me.rerere.rikkahub.data.files.CatalogAssistantFilter
 import me.rerere.rikkahub.data.files.CatalogFile
 import me.rerere.rikkahub.data.files.ManagedFileType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.TimeUnit
@@ -105,12 +107,12 @@ class FileManagerFiltersTest {
     @Test fun `default cleanup protects owned shared and unconfirmed files`() {
         val files =
             listOf(file(1), file(2, owners = setOf("a")), file(3, owners = setOf("a", "b")), file(4, complete = false))
-        assertEquals(listOf(1L), cleanupManagedFiles(files, null, true, 100).map { it.entity.id })
+        assertEquals(listOf(1L), cleanupManagedFiles(files, null, 100).map { it.entity.id })
     }
 
     @Test fun `explicit cleanup stays inside the supplied filtered snapshot`() {
         val visible = listOf(file(2, owners = setOf("a")), file(5))
-        assertEquals(listOf(2L, 5L), cleanupManagedFiles(visible, null, false, 100).map { it.entity.id })
+        assertEquals(listOf(5L), cleanupManagedFiles(visible, null, 100).map { it.entity.id })
         assertEquals(2, visible.size)
     }
 
@@ -118,7 +120,27 @@ class FileManagerFiltersTest {
         val now = TimeUnit.DAYS.toMillis(100)
         val cutoff = now - TimeUnit.DAYS.toMillis(7)
         val files = listOf(file(1, created = cutoff - 1), file(2, created = cutoff), file(3, created = now))
-        assertEquals(listOf(1L), cleanupManagedFiles(files, 7, true, now).map { it.entity.id })
+        assertEquals(listOf(1L), cleanupManagedFiles(files, 7, now).map { it.entity.id })
+    }
+
+    @Test fun `batch cleanup fails closed for owned unknown and changed files`() = runBlocking {
+        val preview = file(1)
+        var checks = 0
+        suspend fun referenceGuard(path: String): Boolean {
+            assertEquals(preview.entity.relativePath, path)
+            checks++
+            return false // A new reference appeared between preview and confirmation.
+        }
+
+        for (stale in listOf(null, preview.entity.copy(sizeBytes = 11), preview.entity.copy(relativePath = "upload/new.txt"))) {
+            assertFalse(cleanConfirmedAttachment(preview, { stale }, ::referenceGuard))
+        }
+        for (unsafe in listOf(file(1, owners = setOf("a")), file(1, complete = false))) {
+            assertFalse(cleanConfirmedAttachment(unsafe, { error("Unsafe preview must not be looked up") }, ::referenceGuard))
+        }
+        assertEquals(0, checks)
+        assertFalse(cleanConfirmedAttachment(preview, { preview.entity }, ::referenceGuard))
+        assertEquals(1, checks)
     }
 
     @Test fun `export name is a single nonempty component and preserves extension`() {

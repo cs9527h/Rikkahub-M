@@ -9,8 +9,8 @@ import me.rerere.rikkahub.data.files.CatalogAssistantFilter
 import me.rerere.rikkahub.data.files.CatalogFile
 import me.rerere.rikkahub.data.files.ManagedFileType
 
-internal data class FileDeletionSummary(val succeeded: Int, val failed: Int) {
-    val allDeleted: Boolean get() = failed == 0
+internal data class FileDeletionSummary(val succeeded: Int, val failed: Int, val retained: Int = 0) {
+    val allDeleted: Boolean get() = failed == 0 && retained == 0
 }
 
 /** Page-owned business state. Storage IO stays behind the injected, reference-aware deletion port. */
@@ -81,11 +81,13 @@ internal class FileManagerState {
         targets: List<CatalogFile>,
         delete: suspend (CatalogFile) -> Boolean,
         onFailure: (Exception) -> Unit,
+        retainOnFalse: Boolean = false,
     ): FileDeletionSummary? {
         if (busyDeleting) return null
         busyDeleting = true
         var succeeded = 0
         var failed = 0
+        var retained = 0
         try {
             for (target in targets.distinctBy { it.entity.relativePath }) {
                 val deleted = try {
@@ -94,16 +96,19 @@ internal class FileManagerState {
                     throw error
                 } catch (error: Exception) {
                     onFailure(error)
-                    false
+                    failed++
+                    continue
                 }
                 if (deleted) {
                     removedPaths = removedPaths + target.entity.relativePath
                     succeeded++
+                } else if (retainOnFalse) {
+                    retained++
                 } else {
                     failed++
                 }
             }
-            return FileDeletionSummary(succeeded, failed)
+            return FileDeletionSummary(succeeded, failed, retained)
         } finally {
             busyDeleting = false
         }

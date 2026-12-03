@@ -42,6 +42,7 @@
     <string name="file_manager_clean_unused_hint">يُنصح بالاحتفاظ بالملفات التي تشير إليها المحادثات.</string>
     <string name="file_manager_clean_summary">عدد الملفات المحددة: %1$d · %2$s</string>
     <string name="file_manager_clean_confirm">هل تريد تنظيف هذه الملفات وعددها %1$d؟</string>
-    <string name="file_manager_clean_warning">سيؤدي هذا إلى حذف الملفات المحددة من هذا الجهاز. ستتوقف المرفقات التي تشير إليها عن الفتح، بما فيها المرفقات لدى المساعدين الآخرين.</string>
+    <string name="file_manager_clean_warning">تُحذف الملفات المحددة فقط إذا لم تتغير ولم تعد مستخدمة. وتُحفظ الملفات المستخدمة أو التي يتعذر التحقق منها.</string>
+    <string name="file_manager_clean_retained">تم الاحتفاظ بعدد %1$d من الملفات لأنها تغيّرت أو أصبحت مستخدمة أو تعذّر التحقق منها.</string>
     <string name="file_manager_deleting">جارٍ تنظيف الملفات…</string>
 </resources>

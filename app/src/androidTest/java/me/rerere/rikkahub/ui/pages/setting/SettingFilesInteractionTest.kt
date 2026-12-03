@@ -24,12 +24,16 @@ class SettingFilesInteractionTest {
     private val file = CatalogFile(ManagedFileEntity(1, "upload", "upload/1.txt", "report.txt", "text/plain", 10, 1, 1), emptySet())
     private val results = mutableListOf<FileDeletionSummary>()
 
-    private fun show(delete: suspend (CatalogFile) -> Boolean, restoration: StateRestorationTester? = null) {
+    private fun show(
+        delete: suspend (CatalogFile) -> Boolean,
+        restoration: StateRestorationTester? = null,
+        clean: suspend (CatalogFile) -> Boolean = delete,
+    ) {
         val content: @androidx.compose.runtime.Composable () -> Unit = {
             state = rememberSaveable(saver = FileManagerState.Saver) { FileManagerState() }
             MaterialExpressiveTheme {
                 SettingFilesContent(state, Result.success(listOf(file)), emptyMap(), emptyMap(),
-                    fileOnDisk = { File(context.cacheDir, "not-opened.txt") }, deleteFile = delete,
+                    fileOnDisk = { File(context.cacheDir, "not-opened.txt") }, deleteFile = delete, cleanAttachment = clean,
                     exportFile = {}, onPreview = {}, onRefresh = {},
                     onDeletionResult = { summary, _, _ -> results.add(summary) }, navigationIcon = {})
             }
@@ -72,13 +76,17 @@ class SettingFilesInteractionTest {
     }
 
     @Test fun batchCleanupUsesRealSheetAndConfirmationAndKeepsFailedItem() {
-        show({ false })
+        var guardedCalls = 0
+        show(delete = { error("Bulk cleanup must not use single-file deletion") }, clean = {
+            guardedCalls++
+            false
+        })
         compose.onNodeWithContentDescription(context.getString(R.string.setting_files_page_clean_content_description)).performClick()
         compose.onNodeWithText(context.getString(R.string.setting_files_page_clean_action)).performScrollTo().performClick()
         compose.onNodeWithText(context.getString(R.string.file_manager_clean_confirm, 1)).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.setting_files_page_clean_action)).performClick()
         compose.onNodeWithText("report.txt").assertIsDisplayed()
-        compose.runOnIdle { assertEquals(FileDeletionSummary(0, 1), results.single()); assertTrue(state.removedPaths.isEmpty()) }
+        compose.runOnIdle { assertEquals(1, guardedCalls); assertEquals(FileDeletionSummary(0, 0, retained = 1), results.single()); assertTrue(state.removedPaths.isEmpty()) }
     }
 
     @Test fun successfulDeleteTombstoneSurvivesSavedStateWhileCatalogIsStillStale() {

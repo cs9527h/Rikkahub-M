@@ -42,6 +42,7 @@
     <string name="file_manager_clean_unused_hint">Recommended: keep files referenced by conversations.</string>
     <string name="file_manager_clean_summary">%1$d files selected · %2$s</string>
     <string name="file_manager_clean_confirm">Clean these %1$d files?</string>
-    <string name="file_manager_clean_warning">This removes the selected files from this device. Referenced attachments will stop opening, including references from other assistants.</string>
+    <string name="file_manager_clean_warning">Selected files are removed only if they are still unchanged and unreferenced. Files that are in use or cannot be checked are kept.</string>
+    <string name="file_manager_clean_retained">%1$d files kept because they changed, became referenced, or could not be checked.</string>
     <string name="file_manager_deleting">Cleaning files…</string>
 </resources>

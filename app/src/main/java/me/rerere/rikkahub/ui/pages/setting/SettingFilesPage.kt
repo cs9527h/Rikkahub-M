@@ -30,7 +30,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -69,6 +68,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -133,6 +133,7 @@ fun SettingFilesPage(
     chatService: ChatService = koinInject(),
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scope = rememberCoroutineScope()
     val toaster = LocalToaster.current
@@ -247,12 +248,20 @@ fun SettingFilesPage(
         assistantNames = assistantNames,
         fileOnDisk = filesManager::getFile,
         deleteFile = ::deleteFile,
+        cleanAttachment = { preview ->
+            cleanConfirmedAttachment(preview, filesManager::get, avatarStorage::deleteIfUnused)
+        },
         exportFile = exportFile,
         onPreview = { preview = it },
         onRefresh = { refresh++ },
         onDeletionResult = { result, batch, avatar ->
             toaster.show(when {
-                batch -> if (result.allDeleted) cleanedMessage else cleanFailedMessage
+                batch -> if (result.allDeleted) cleanedMessage else listOfNotNull(
+                    result.retained.takeIf { it > 0 }?.let {
+                        resources.getString(R.string.file_manager_clean_retained, it)
+                    },
+                    cleanFailedMessage.takeIf { result.failed > 0 },
+                ).joinToString("\n")
                 result.allDeleted -> deletedMessage
                 avatar -> avatarRetainedMessage
                 else -> deleteFailedMessage
@@ -432,20 +441,12 @@ private enum class CleanRange {
 @Composable
 internal fun CleanFilesSheet(snapshot: List<CatalogFile>, onClean: (List<CatalogFile>) -> Unit) {
     var range by remember { mutableStateOf(CleanRange.DAYS_7) }
-    var onlyUnassigned by remember { mutableStateOf(true) }
     val now = remember { System.currentTimeMillis() }
-    val targets = remember(snapshot, range, onlyUnassigned, now) { cleanupManagedFiles(snapshot, range.days, onlyUnassigned, now) }
+    val targets = remember(snapshot, range, now) { cleanupManagedFiles(snapshot, range.days, now) }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.setting_files_page_clean_title), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.file_manager_clean_scope), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        CardGroup {
-            item(
-                onClick = { onlyUnassigned = !onlyUnassigned },
-                headlineContent = { Text(stringResource(R.string.file_manager_clean_unused)) },
-                supportingContent = { Text(stringResource(R.string.file_manager_clean_unused_hint)) },
-                leadingContent = { Checkbox(checked = onlyUnassigned, onCheckedChange = null) },
-            )
-        }
+        Text(stringResource(R.string.file_manager_clean_unused), style = MaterialTheme.typography.bodyMedium)
         CardGroup(modifier = Modifier.selectableGroup()) {
             CleanRange.entries.forEach { value ->
                 item(
