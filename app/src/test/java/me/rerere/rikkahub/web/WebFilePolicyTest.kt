@@ -2,7 +2,6 @@ package me.rerere.rikkahub.web
 
 import io.ktor.http.HttpStatusCode
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -213,11 +212,10 @@ class WebFilePolicyTest {
         )
         val messages = hostile.map { path ->
             val error = runCatching { resolveWebFile(filesDir, path).orThrow() }.exceptionOrNull()
-            assertNotNull("$path 必须抛错", error)
-            assertTrue("$path 必须是 NotFoundException，实际 $error", error is NotFoundException)
-            error as NotFoundException
-            assertEquals("$path 必须是 404", HttpStatusCode.NotFound, error.status)
-            error.message
+            val notFound = error as? NotFoundException
+            assertNotNull("$path 必须是 NotFoundException，实际 $error", notFound)
+            assertEquals("$path 必须是 404", HttpStatusCode.NotFound, notFound!!.status)
+            notFound.message
         }
         // 越权与不存在必须给出同一句话，否则状态码/正文就成了目录枚举的旁路信号。
         assertEquals(1, messages.toSet().size)
@@ -291,6 +289,5 @@ class WebFilePolicyTest {
         val image = userFileResponse(webContentTypeFor("photo.png", null), "photo.png")
         assertEquals("image/png", image.contentType)
         assertEquals("inline", image.disposition)
-        assertFalse(image.disposition == "attachment")
     }
 }
