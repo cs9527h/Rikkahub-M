@@ -57,7 +57,22 @@ jobs:
         run: bash scripts/ci/install-android-sdk.sh
       - name: Build debug
         run: bash scripts/ci/gradle-retry.sh ./gradlew :app:assembleGithubDebug --stacktrace --no-daemon
-      - name: Build release (unsigned when no keystore)
+      - name: Generate throwaway keystore for release measurement
+        # release buildType 配了 signingConfig，没有 keystore 直接 "Keystore file not set"。
+        # 这里只为量体积生成一次性自签证书，产物仅上传到本次 CI artifact，不发布、不建 Release。
+        run: |
+          keytool -genkeypair \
+            -keystore "$RUNNER_TEMP/measure.jks" \
+            -storepass measure-only -keypass measure-only \
+            -alias measure -keyalg RSA -keysize 2048 -validity 2 \
+            -dname "CN=size-measurement" >/dev/null 2>&1
+          {
+            echo "MATE_KEYSTORE_PATH=$RUNNER_TEMP/measure.jks"
+            echo "MATE_KEYSTORE_PASSWORD=measure-only"
+            echo "MATE_KEY_ALIAS=measure"
+            echo "MATE_KEY_PASSWORD=measure-only"
+          } >> "$GITHUB_ENV"
+      - name: Build release (test-signed, measurement only)
         run: bash scripts/ci/gradle-retry.sh ./gradlew :app:assembleGithubRelease --stacktrace --no-daemon
       - name: Measure
         run: |
