@@ -1,7 +1,9 @@
 package me.rerere.rikkahub.ui.pages.setting
 
+import me.rerere.rikkahub.data.db.entity.ManagedFileEntity
 import me.rerere.rikkahub.data.files.CatalogAssistantFilter
 import me.rerere.rikkahub.data.files.CatalogFile
+import me.rerere.rikkahub.data.files.FileFolders
 import me.rerere.rikkahub.data.files.ManagedFileType
 import me.rerere.rikkahub.data.files.filterCatalog
 import java.util.concurrent.TimeUnit
@@ -40,14 +42,25 @@ internal fun filterManagedFiles(
 internal fun cleanupManagedFiles(
     snapshot: List<CatalogFile>,
     olderThanDays: Int?,
-    onlyUnassigned: Boolean,
     nowMillis: Long,
 ): List<CatalogFile> {
     require(olderThanDays == null || olderThanDays > 0)
     val cutoff = olderThanDays?.let { nowMillis - TimeUnit.DAYS.toMillis(it.toLong()) }
     return snapshot.filter {
-        (!onlyUnassigned || it.isUnassigned) && (cutoff == null || it.entity.createdAt < cutoff)
+        it.entity.folder == FileFolders.UPLOAD && it.isUnassigned && (cutoff == null || it.entity.createdAt < cutoff)
     }
+}
+
+/** Bulk cleanup never falls back to the explicit, destructive single-file action. */
+internal suspend fun cleanConfirmedAttachment(
+    preview: CatalogFile,
+    lookup: suspend (Long) -> ManagedFileEntity?,
+    deleteIfUnused: suspend (String) -> Boolean,
+): Boolean {
+    if (!preview.isUnassigned || preview.entity.folder != FileFolders.UPLOAD) return false
+    val current = lookup(preview.entity.id) ?: return false
+    if (current != preview.entity) return false
+    return deleteIfUnused(current.relativePath)
 }
 
 internal fun managedFilesSize(files: List<CatalogFile>): Long = files.fold(0L) { total, file ->

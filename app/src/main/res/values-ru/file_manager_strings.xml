@@ -42,6 +42,7 @@
     <string name="file_manager_clean_unused_hint">Рекомендуется сохранять файлы, на которые ссылаются беседы.</string>
     <string name="file_manager_clean_summary">Выбрано файлов: %1$d · %2$s</string>
     <string name="file_manager_clean_confirm">Удалить выбранные файлы (%1$d)?</string>
-    <string name="file_manager_clean_warning">Выбранные файлы будут удалены с устройства. Вложения со ссылками на них перестанут открываться, в том числе у других ассистентов.</string>
+    <string name="file_manager_clean_warning">Выбранные файлы удаляются, только если они не изменились и не используются. Файлы, которые не удалось проверить, сохраняются.</string>
+    <string name="file_manager_clean_retained">Сохранено файлов: %1$d. Они изменились, используются или не прошли проверку.</string>
     <string name="file_manager_deleting">Очистка файлов…</string>
 </resources>

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
@@ -30,7 +31,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -132,6 +132,7 @@ internal fun SettingFilesContent(
     assistantNames: Map<String, String>,
     fileOnDisk: (ManagedFileEntity) -> File,
     deleteFile: suspend (CatalogFile) -> Boolean,
+    cleanAttachment: suspend (CatalogFile) -> Boolean,
     exportFile: (ManagedFileEntity) -> Unit,
     onPreview: (ManagedFileEntity) -> Unit,
     onRefresh: () -> Unit,
@@ -192,13 +193,26 @@ internal fun SettingFilesContent(
         AlertDialog(
             onDismissRequest = { confirmedCleanup = null },
             title = { Text(stringResource(R.string.file_manager_clean_confirm, targets.size)) },
-            text = { Text(stringResource(R.string.file_manager_clean_warning)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.file_manager_clean_warning))
+                    LazyColumn(Modifier.heightIn(max = 200.dp)) {
+                        items(targets.size) { index ->
+                            Text(
+                                targets[index].entity.displayName,
+                                modifier = Modifier.padding(vertical = 4.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
                     confirmedCleanup = null
                     val deletingAvatar = avatarArea
                     scope.launch {
-                        deleteFiles(targets, deleteFile, ::reportFileDeletionFailure)?.let {
+                        deleteFiles(targets, cleanAttachment, ::reportFileDeletionFailure, retainOnFalse = true)?.let {
                             onDeletionResult(it, true, deletingAvatar)
                         }
                     }
