@@ -43,7 +43,9 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.toJavaLocalDateTime
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.TokenUsage
+import me.rerere.ai.ui.TokenUsageSource
 import me.rerere.ai.ui.UIMessage
+import me.rerere.ai.ui.resolveUsageSource
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Layers01
 import me.rerere.hugeicons.stroke.Repeat
@@ -60,6 +62,9 @@ import java.time.Duration
  * 显示消息的技术统计信息（如 token 使用量），点击查看详情
  *
  * 多轮工具调用时 usage 是已回报步骤的累计值，行内只显示最近一次有回报的上下文占用。
+ *
+ * Provider 一次都没回报 usage 时，行内改显示本地估算并带 ≈ 标记（见
+ * [me.rerere.ai.ui.resolveUsageSource]）；估算不出来才说未上报，两者不会混在一起。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,9 +77,16 @@ fun ChatMessageNerdLine(
     if (!settings.displaySetting.showTokenUsage || message.role != MessageRole.ASSISTANT) return
     val usage = selectRecordedMessageTokenUsage(message.usage, message.lastUsage, message.stepCount)
     if (usage == null) {
-        // 尚未完成的流式回复可能稍后才有 usage；已结束后则明确显示未上报，不把未知当零。
+        // 尚未完成的流式回复可能稍后才有 usage。已结束后：能本地估算就带 ≈ 标出来，
+        // 估不出来就明确写未上报——不把未知当零，也不让估算冒充服务端回报的数值。
         if (message.finishedAt == null) return
-        val label = stringResource(R.string.chat_message_usage_not_reported)
+        val source = remember(message) { message.resolveUsageSource() }
+        val estimated = source.estimatedTokens?.takeIf { source.source == TokenUsageSource.Estimated }
+        val label = if (estimated != null) {
+            stringResource(R.string.chat_message_usage_estimated, estimated.formatNumber())
+        } else {
+            stringResource(R.string.chat_message_usage_not_reported)
+        }
         val duration = message.usageDurationMillis()
         val text = if (duration == null) label else {
             val durationLabel = stringResource(R.string.chat_message_usage_duration)
