@@ -87,6 +87,8 @@ WORKFLOW_MANIFEST: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "dependency-audit.yml": (frozenset({"schedule", "workflow_dispatch", "pull_request"}), frozenset()),
     "dead-code.yml": (frozenset({"pull_request", "push", "workflow_dispatch"}), frozenset()),
     "labeler.yml": (frozenset({"pull_request"}), frozenset({"label:pull-requests"})),
+    "rm018-draft-switch-while-generating.yml": (frozenset({"pull_request"}), frozenset()),
+    "rm025-usage-provenance.yml": (frozenset({"pull_request"}), frozenset()),
     "rm001-startup-notification-channels.yml": (frozenset({"pull_request"}), frozenset()),
     "rm002-integrated-anchor-evidence.yml": (frozenset({"pull_request"}), frozenset()),
     "chat-window-regression.yml": (frozenset({"pull_request", "push"}), frozenset()),
