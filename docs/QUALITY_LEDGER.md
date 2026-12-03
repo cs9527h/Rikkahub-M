@@ -1,5 +1,15 @@
 # 质量与需求台账
 
+## 2026-12-03 · 主线验收证据（RM-085）
+
+- [#112](https://github.com/cs9527h/Rikkahub-M/pull/112) 合入 `4232b910` 后，[优化计划](OPTIMIZATION_PLAN.md) 标为完成 **16 / 85** 项，其中本轮勾选 RM-017、RM-026、RM-043。以下记录追加证据和待复验范围，不改勾选，也不代表正式版已发布。
+- RM-070：[#104](https://github.com/cs9527h/Rikkahub-M/pull/104) 已合入主线；排印批次的 Lint 警告从 281 降至 120（0 错误、3 提示），见 [Lint 基线](audit/2026-12-03-lint-baseline.md)和 [CI](https://github.com/cs9527h/Rikkahub-M/actions/runs/47027496834)。剩余警告仍待按规则处理。
+- RM-082：[#107](https://github.com/cs9527h/Rikkahub-M/pull/107) 更新备份、覆盖恢复和凭据风险说明；[CI](https://github.com/cs9527h/Rikkahub-M/actions/runs/47027967129) 通过，尚未合入主线。
+- RM-065：[#108](https://github.com/cs9527h/Rikkahub-M/pull/108) 尚未合入；[模拟器日志](https://github.com/cs9527h/Rikkahub-M/actions/runs/47027981916/job/143985561768) 单独确认 `UsageReasoningMigrationTest#addsReasoningColumnAndKeepsExistingRows` 通过，覆盖 42→43 迁移，不覆盖全部受支持的历史版本。
+- RM-045 自动备份补测：[#109](https://github.com/cs9527h/Rikkahub-M/pull/109) 尚未合入；[JVM 日志](https://github.com/cs9527h/Rikkahub-M/actions/runs/47028090723/job/143985934435) 中 5 条凭据策略用例通过；尚未实测 WebDAV/S3 自动备份上传和恢复。
+- RM-015：[#110](https://github.com/cs9527h/Rikkahub-M/pull/110) 尚未合入；[JVM 日志](https://github.com/cs9527h/Rikkahub-M/actions/runs/47028131599/job/143986060096) 中 3 条代码预览用例通过。设备交互用例已编译，但[本次模拟器](https://github.com/cs9527h/Rikkahub-M/actions/runs/47028131599/job/143986060514)只运行记忆和 DAO 测试包，未运行代码块交互用例。
+- RM-017 边界复验：[#111](https://github.com/cs9527h/Rikkahub-M/pull/111) 尚未合入；[JVM 日志](https://github.com/cs9527h/Rikkahub-M/actions/runs/47028144233/job/143986100630) 确认新增的过期候选拒绝、选中末尾截断和成功后清标志等分支通过；真机断网及进程终止恢复不在本次验证范围。
+
 ## 2026-12-01 · 1.2.19：统计页整理
 
 - 版本号按数字段比较排序，修复 `1.2.8` 排在 `1.2.18` 前的问题。
