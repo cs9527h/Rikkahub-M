@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.espresso.Espresso
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -34,8 +35,8 @@ class TranslatorViewportTest {
         compose.setContent {
             MaterialExpressiveTheme {
                 with(LocalDensity.current) {
-                    compactWidthPx = 320.dp.roundToPx()
-                    capWidthPx = 720.dp.roundToPx()
+                    compactWidthPx = (320 * density).roundToInt()
+                    capWidthPx = (720 * density).roundToInt()
                 }
                 Box(
                     Modifier.requiredSize(
