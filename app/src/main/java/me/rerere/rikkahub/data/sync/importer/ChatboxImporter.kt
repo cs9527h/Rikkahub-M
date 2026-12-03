@@ -421,12 +421,16 @@ object ChatboxImporter {
         counters: ImportCounters,
     ): List<UIMessagePart> {
         val parts = arrayListOf<UIMessagePart>()
+        var hasInlineText = false
         message["contentParts"]?.jsonArrayOrNull?.forEach { element ->
             val part = element.jsonObjectOrNull ?: return@forEach
             when (val type = part["type"]?.asString) {
                 "text" -> part["text"]?.asString
                     ?.takeIf { it.isNotBlank() }
-                    ?.let { parts += UIMessagePart.Text(it) }
+                    ?.let {
+                        hasInlineText = true
+                        parts += UIMessagePart.Text(it)
+                    }
 
                 "reasoning" -> part["text"]?.asString
                     ?.takeIf { it.isNotBlank() }
@@ -461,11 +465,14 @@ object ChatboxImporter {
             }
         }
 
-        if (parts.isNotEmpty()) return parts
-        return message["content"]?.asString
-            ?.takeIf { it.isNotBlank() }
-            ?.let { listOf(UIMessagePart.Text(it)) }
-            .orEmpty()
+        // Some exports keep the visible text in the legacy field alongside typed images
+        // or reasoning. Inline text is authoritative when present; other parts are not.
+        if (!hasInlineText) {
+            message["content"]?.asString
+                ?.takeIf { it.isNotBlank() }
+                ?.let { parts += UIMessagePart.Text(it) }
+        }
+        return parts
     }
 
     private fun parseToolPart(part: JsonObject): UIMessagePart.Tool? {
