@@ -120,6 +120,15 @@ internal fun AssistantBasicContent(
         state = modelListState,
         onSelect = { onUpdate(assistant.copy(chatModelId = it.id)) },
     )
+    val fallbackModelListState = rememberModelListState(
+        modelId = assistant.fallbackModelId,
+        providers = providers,
+        type = ModelType.CHAT,
+    )
+    ModelListSheet(
+        state = fallbackModelListState,
+        onSelect = { onUpdate(assistant.copy(fallbackModelId = it.id)) },
+    )
 
     Column(
         modifier = Modifier
@@ -224,6 +233,17 @@ internal fun AssistantBasicContent(
                 ModelField(
                     model = modelListState.currentModel,
                     onClick = { modelListState.open() },
+                )
+            }
+            formItem(
+                headlineContent = { Text(stringResource(R.string.assistant_page_fallback_model)) },
+                supportingContent = { Text(stringResource(R.string.assistant_page_fallback_model_desc)) },
+            ) {
+                ModelField(
+                    model = fallbackModelListState.currentModel,
+                    onClick = { fallbackModelListState.open() },
+                    placeholder = stringResource(R.string.assistant_page_fallback_model_none),
+                    onClear = { onUpdate(assistant.copy(fallbackModelId = null)) },
                 )
             }
             item(

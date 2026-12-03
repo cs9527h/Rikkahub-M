@@ -3,12 +3,14 @@ package me.rerere.ai.agent
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import me.rerere.ai.core.Tool
+import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.Provider
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import java.io.IOException
+import kotlin.uuid.Uuid
 
 /**
  * 一次 agent 运行的输入。
@@ -25,6 +27,24 @@ data class AgentRequest(
     /** 最多请求模型的次数 */
     val maxSteps: Int = 256,
     val retry: RetryPolicy = RetryPolicy.NONE,
+    /**
+     * 备用模型：只对「这一次模型请求」失败后切换，不在整轮重放。
+     *
+     * 为空表示关闭；只有用户在助手设置里显式选过备用模型才会传进来。
+     */
+    val failover: FailoverTarget? = null,
+)
+
+/**
+ * 备用模型的目标：模型、提供商以及已经包好用量记录的 Provider。
+ *
+ * 失败请求没有返回 usage 时才会切换；已经产生部分内容或已经执行过工具的请求不切，
+ * 避免重复计费和重复产生外部副作用。
+ */
+data class FailoverTarget(
+    val provider: Provider<ProviderSetting>,
+    val providerSetting: ProviderSetting,
+    val model: Model,
 )
 
 /** 调用方在循环各个节点上的介入点 */
@@ -77,6 +97,14 @@ sealed interface AgentEvent {
 
     /** 请求失败，即将重试；之后再收到 [MessageUpdated] 说明重试的请求已经返回内容 */
     data class Retrying(val attempt: RetryAttempt) : AgentEvent
+
+    /** 主模型请求失败，已切换到备用模型并重发这一步；之后收到 [MessageUpdated] 即备用模型已开始返回 */
+    data class Failover(
+        val fromModelId: Uuid?,
+        val toModelId: Uuid,
+        val toModelName: String,
+        val cause: Throwable,
+    ) : AgentEvent
 
     /** 运行结束，总是最后一个事件；出错时直接抛出异常，不会发出这个事件 */
     data class Finished(val message: UIMessage, val reason: AgentFinishReason) : AgentEvent

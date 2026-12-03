@@ -47,6 +47,9 @@
   <string name="assistant_page_chat_background_desc">Установить фоновое изображение для страницы чата с ассистентом</string>
   <string name="assistant_page_chat_model">Модель чата</string>
   <string name="assistant_page_chat_model_desc">Установить модель чата по умолчанию для ассистента. Если не задано, будет использована глобальная модель чата по умолчанию</string>
+  <string name="assistant_page_fallback_model">Резервная модель</string>
+  <string name="assistant_page_fallback_model_desc">Один раз переключиться на эту модель при сетевой ошибке, превышении лимита или ошибке сервера основной модели. Не используется при ошибках авторизации или неверных запросах.</string>
+  <string name="assistant_page_fallback_model_none">Не задана (отключено)</string>
   <string name="assistant_page_clone">Клонировать</string>
   <string name="assistant_page_confirm">Подтвердить</string>
   <string name="assistant_page_current_assistant">Текущий ассистент</string>
@@ -1170,6 +1173,7 @@
   <string name="workspace_terminal_close_confirm_message">Закрытие этой вкладки приведет к завершению всех процессов, которые все еще в ней выполняются.</string>
   <string name="workspace_terminal_close">Закрыть</string>
   <string name="chat_generation_network_retrying">%1$s. Повторная попытка (%2$d/%3$d)…</string>
+  <string name="chat_generation_failover_status">Переключено на резервную модель: %1$s</string>
   <string name="chat_generation_network_unknown_host">Не удалось разрешить адрес сервера</string>
   <string name="chat_generation_network_timeout">Тайм-аут соединения</string>
   <string name="chat_generation_network_unreachable">Не удается подключиться к серверу</string>
