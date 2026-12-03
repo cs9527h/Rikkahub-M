@@ -47,6 +47,9 @@
   <string name="assistant_page_chat_background_desc">Set background image for assistant chat page</string>
   <string name="assistant_page_chat_model">Chat Model</string>
   <string name="assistant_page_chat_model_desc">Set the default chat model for the assistant. If not set, the global default chat model will be used</string>
+  <string name="assistant_page_fallback_model">Fallback model</string>
+  <string name="assistant_page_fallback_model_desc">Switch to this model once when the main model hits a network, rate-limit or server error. Not used for auth or invalid-request errors.</string>
+  <string name="assistant_page_fallback_model_none">Not set (disabled)</string>
   <string name="assistant_page_clone">Clone</string>
   <string name="assistant_page_confirm">Confirm</string>
   <string name="assistant_page_current_assistant">Current Assistant</string>
@@ -1195,6 +1198,7 @@
   <string name="setting_provider_page_test_tool_call">Tool Call</string>
   <string name="setting_provider_page_test_tool_called">Called: %1$s  Args: %2$s</string>
   <string name="setting_provider_page_test_tool_not_called">Tool not called, response: %s</string>
+  <string name="chat_generation_failover_status">Switched to fallback model: %1$s</string>
   <string name="chat_generation_network_retrying">%1$s. Retrying (%2$d/%3$d)…</string>
   <string name="chat_generation_network_unknown_host">Unable to resolve server address</string>
   <string name="chat_generation_network_timeout">Connection timed out</string>

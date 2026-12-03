@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.Json
 import me.rerere.ai.agent.AgentHooks
 import me.rerere.ai.agent.AgentRequest
+import me.rerere.ai.agent.FailoverTarget
 import me.rerere.ai.agent.RetryPolicy
 import me.rerere.ai.agent.StepRequest
 import me.rerere.ai.agent.expandNotices
@@ -53,6 +54,7 @@ import me.rerere.rikkahub.data.ai.transformers.transformThinkTags
 import me.rerere.rikkahub.data.ai.transformers.transforms
 import me.rerere.rikkahub.data.ai.transformers.visualTransforms
 import me.rerere.rikkahub.data.datastore.Settings
+import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.data.datastore.findProvider
 import me.rerere.rikkahub.data.db.AppDatabase
 import me.rerere.rikkahub.data.db.entity.MemoryRecallRecord
@@ -167,6 +169,24 @@ class ChatRequestFactory(
         takePendingParts: suspend () -> List<UIMessagePart> = { emptyList() },
         pauseAfterTools: (UIMessage) -> Boolean = { false },
     ): Pair<AgentRequest, AgentHooks> {
+        // 备用模型只在用户显式选过、并且与主模型不同时才生效；模型被删除或提供商不可用时静默关闭。
+        // 用量仍记在同一条 CHAT 账上：失败的请求没有 usage，成功的那次只记一次。
+        val fallbackModel = turn.assistant.fallbackModelId
+            ?.takeIf { it != turn.model.id }
+            ?.let { turn.settings.findModelById(it) }
+        val fallbackProvider = fallbackModel?.findProvider(turn.settings.providers)
+        val failover = if (fallbackModel != null && fallbackProvider != null) {
+            FailoverTarget(
+                provider = usageRecorder.wrap(
+                    providerManager.getProviderByType(fallbackProvider),
+                    UsageTag(UsageSource.CHAT, turn.assistant.id, turn.conversationId),
+                ),
+                providerSetting = fallbackProvider,
+                model = fallbackModel,
+            )
+        } else {
+            null
+        }
         val request = AgentRequest(
             provider = usageRecorder.wrap(
                 providerManager.getProviderByType(turn.providerSetting),
@@ -177,6 +197,7 @@ class ChatRequestFactory(
             tools = turn.tools,
             stream = turn.assistant.streamOutput,
             retry = turn.settings.retryPolicy(),
+            failover = failover,
         )
         val hooks = object : AgentHooks {
             override suspend fun prepareStep(messages: List<UIMessage>): StepRequest {

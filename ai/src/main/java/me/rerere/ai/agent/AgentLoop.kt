@@ -8,6 +8,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.sum
+import me.rerere.ai.provider.Provider
+import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.ui.StreamChunkHandler
 import me.rerere.ai.ui.ToolApprovalState
@@ -88,23 +90,66 @@ internal class AgentLoop(
         return updated.getTools().filter { it.isPending }.mapTo(LinkedHashSet()) { it.toolCallId }
     }
 
+    /** 本轮已经切换到的备用模型；一旦切过去，后续步骤都继续用它，不来回跳。 */
+    private var activeFailover: FailoverTarget? = null
+
+    /** 当前这一步是否已经向界面交付过任何流式块；有内容就不能重放，避免重复计费和重复展示。 */
+    private var partialStepReceived = false
+
     private suspend fun generateStep() {
         appendPendingParts()
         val current = message
         val step = hooks.prepareStep(if (current == null) history else history + current)
-        val params = step.params.copy(tools = request.tools)
-        // 只带着追加内容创建的消息还没有模型 id
-        val base = current?.let { it.copy(modelId = it.modelId ?: params.model.id) } ?: UIMessage(
-            role = MessageRole.ASSISTANT,
-            parts = emptyList(),
-            modelId = params.model.id,
-        )
+        var active = activeFailover
+        var params = if (active != null) {
+            step.params.copy(model = active.model, tools = request.tools)
+        } else {
+            step.params.copy(tools = request.tools)
+        }
+        // 只带着追加内容创建的消息还没有模型 id；切换后消息要显示实际回答的模型
+        var base = current?.let { it.copy(modelId = active?.model?.id ?: it.modelId ?: params.model.id) }
+            ?: UIMessage(
+                role = MessageRole.ASSISTANT,
+                parts = emptyList(),
+                modelId = params.model.id,
+            )
+        var stepProvider = active?.provider ?: request.provider
+        var stepProviderSetting = active?.providerSetting ?: request.providerSetting
+        partialStepReceived = false
         var attempt = 0
         while (true) {
-            val generated = if (request.stream) {
-                stream(step.messages, params, base)
-            } else {
-                generate(step.messages, params, base)
+            val generated = try {
+                if (request.stream) {
+                    stream(step.messages, params, base, stepProvider, stepProviderSetting)
+                } else {
+                    generate(step.messages, params, base, stepProvider, stepProviderSetting)
+                }
+            } catch (error: Throwable) {
+                // 只处理「这一步的模型请求失败」，而且只切一次。鉴权、模型不存在、
+                // 用户取消、已经产生过内容或已经执行过工具的情况都不切：
+                // 前两种换了也没用，后两种重放会重复扣费或重复副作用。
+                val target = request.failover
+                if (active == null && target != null && !partialStepReceived && isRetryableFailure(error)) {
+                    val fromModelId = base.modelId
+                    active = target
+                    activeFailover = target
+                    partialStepReceived = false
+                    attempt = 0
+                    stepProvider = target.provider
+                    stepProviderSetting = target.providerSetting
+                    params = params.copy(model = target.model)
+                    base = base.copy(modelId = target.model.id)
+                    events.emit(
+                        AgentEvent.Failover(
+                            fromModelId = fromModelId,
+                            toModelId = target.model.id,
+                            toModelName = target.model.displayName,
+                            cause = error,
+                        )
+                    )
+                    continue
+                }
+                throw error
             }
             // 只认这一步新加的部件：续写和工具之后的步骤，base 里本来就有正文或工具结果
             if (generated.hasReplyContent(from = base.parts.size)) {
@@ -140,6 +185,8 @@ internal class AgentLoop(
         messages: List<UIMessage>,
         params: TextGenerationParams,
         base: UIMessage,
+        provider: Provider<ProviderSetting>,
+        providerSetting: ProviderSetting,
     ): UIMessage {
         // 多轮工具调用共用同一条助手消息，消息上已有的 usage 和耗时来自之前的步骤。
         // 本步从清空的统计开始（merge 只适合同一次请求内的快照），再与之前的步骤累加。
@@ -151,9 +198,10 @@ internal class AgentLoop(
                 val handler = StreamChunkHandler(params.model)
                 var attempt = stepStart
                 var firstChunk: TimeMark? = null
-                request.provider.streamText(request.providerSetting, messages, params).collect { chunk ->
+                provider.streamText(providerSetting, messages, params).collect { chunk ->
                     try {
                         val mark = firstChunk ?: TimeSource.Monotonic.markNow().also { firstChunk = it }
+                        partialStepReceived = true
                         attempt = handler.handle(listOf(attempt), chunk).single()
                         preview(attempt.withStepStats(base, mark.elapsedNow()), newPartsFrom = base.parts.size)
                     } catch (e: CancellationException) {
@@ -174,12 +222,14 @@ internal class AgentLoop(
         messages: List<UIMessage>,
         params: TextGenerationParams,
         base: UIMessage,
+        provider: Provider<ProviderSetting>,
+        providerSetting: ProviderSetting,
     ): UIMessage {
         // 非流式拿不到首 token 时间，只能统计最后一次尝试的整个请求耗时
         var requestMark = TimeSource.Monotonic.markNow()
         val result = withRetry(request.retry, onRetry = { events.emit(AgentEvent.Retrying(it)) }) {
             requestMark = TimeSource.Monotonic.markNow()
-            request.provider.generateText(request.providerSetting, messages, params)
+            provider.generateText(providerSetting, messages, params)
         }
         val requestTime = requestMark.elapsedNow()
         // 和流式一样只追加 part，不并进之前步骤的文本或推理里，否则 newPartsFrom 之后就不全是这一步的内容了。
