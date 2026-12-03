@@ -283,5 +283,20 @@ class WorkflowContractsTest(unittest.TestCase):
 
 
 
+    def test_every_emulator_workflow_declares_concurrency(self):
+        """没写 concurrency 的模拟器工作流，连点几次 push 就会排出多个 45 分钟的 emulator job；
+        队列被打满之后 master 门禁也要排队十几分钟（实测 17 个排队 / 1 个在跑）。"""
+        missing = []
+        for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+            source = path.read_text(encoding="utf-8")
+            if "android-emulator-runner" not in source:
+                continue
+            if not re.search(r"(?m)^concurrency:\n", source):
+                missing.append(path.name)
+            elif "cancel-in-progress:" not in source:
+                missing.append(path.name + "(无 cancel-in-progress)")
+        self.assertEqual(missing, [], "模拟器工作流缺少 concurrency: " + ", ".join(missing))
+
+
 if __name__ == "__main__":
     unittest.main()
