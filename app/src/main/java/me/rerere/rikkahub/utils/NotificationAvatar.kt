@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.utils
 
+import androidx.core.net.toUri
+import androidx.core.graphics.scale
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -54,7 +56,7 @@ object NotificationAvatar {
     }
 
     private fun loadImage(context: Context, url: String): Bitmap? {
-        val uri = Uri.parse(url)
+        val uri = url.toUri()
         val stream = runCatching {
             when (uri.scheme) {
                 "content", "android.resource" -> context.contentResolver.openInputStream(uri)
@@ -67,7 +69,7 @@ object NotificationAvatar {
         return stream.use { input ->
             val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 }
             android.graphics.BitmapFactory.decodeStream(input, null, options)
-                ?.let { Bitmap.createScaledBitmap(it, SIZE_PX, SIZE_PX, true) }
+                ?.let { it.scale(SIZE_PX, SIZE_PX) }
         }
     }
 }

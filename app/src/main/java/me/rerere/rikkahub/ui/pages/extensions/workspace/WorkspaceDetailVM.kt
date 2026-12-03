@@ -248,7 +248,7 @@ class WorkspaceDetailVM(
                     )
                 } finally {
                     // 取消或远端失败时也要关闭 SAF 流，避免文件句柄一直占着。
-                    withContext(Dispatchers.IO) { outputStream.close() }
+                    outputStream.close()
                 }
             }.onFailure { error ->
                 Log.e("WorkspaceDetailVM", formatExceptionForLog("Workspace.exportFile", error))

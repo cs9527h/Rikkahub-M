@@ -66,11 +66,6 @@ class BackupVM(
     val lastRestoreMessage = MutableStateFlow<String?>(null)
     private val archiveMutex = Mutex()
 
-    /** 离开页面只清提示，不动本机已保存的恢复密钥。 */
-    override fun onCleared() {
-        super.onCleared()
-    }
-
     init {
         viewModelScope.launch {
             localBackupItems.value = awaitLocalBackupItems(settingsStore)
