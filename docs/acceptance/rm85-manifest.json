@@ -94,10 +94,14 @@
       "id": "RM-006",
       "checked": false,
       "evidence": {},
-      "limits": [],
-      "blockers": [],
+      "limits": [
+        "未覆盖图片缓存与真机长时驻留）"
+      ],
+      "blockers": [
+        "device"
+      ],
       "evidence_gap": false,
-      "note": "**内存占用** — 排查泄漏；压力测试无持续增长。"
+      "note": "**内存占用** — 排查泄漏；压力测试无持续增长。；模拟器 `ChatSessionMemoryPssTest` 12 轮万条会话 × 6 次发送的 `totalPss` 序列为 317171/316804/316804/327141/331113/326997/327125/324318/327934/332590"
     },
     {
       "id": "RM-007",
@@ -883,10 +887,14 @@
       "id": "RM-064",
       "checked": false,
       "evidence": {},
-      "limits": [],
-      "blockers": [],
+      "limits": [
+        "缺的是 Activity/Compose 级反复进出，未做，故不勾选）"
+      ],
+      "blockers": [
+        "device"
+      ],
       "evidence_gap": false,
-      "note": "**内存泄漏** — 反复进出页面检查对象持有。"
+      "note": "**内存泄漏** — 反复进出页面检查对象持有。，未做，故不勾选）"
     },
     {
       "id": "RM-065",

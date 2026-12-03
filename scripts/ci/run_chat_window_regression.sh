@@ -2,7 +2,8 @@
 # 长会话窗口/分页/锚点的真实 LazyColumn 回归（模拟器）：
 # 1) ChatWindowScrollRegressionTest：窗口换全量、流式追加、读历史不被拽回、锚点跨窗口；
 # 2) LongChatSendAnchorTest：万/两万条会话发送、流式、结束与“加载更早”视口；
-# 3) LongChatSendLifecycleTest：发送→流式→生成结束裁剪→再次发送的连续回合。
+# 3) LongChatSendLifecycleTest：发送→流式→生成结束裁剪→再次发送的连续回合；
+# 4) ChatSessionMemoryPssTest：万条会话反复开合，PSS 不持续增长。
 #
 # 只由 chat-window-regression.yml 在相关文件变化时调用。
 #
@@ -15,6 +16,8 @@ classes=(
   me.rerere.rikkahub.ui.pages.chat.ChatWindowScrollRegressionTest
   me.rerere.rikkahub.ui.pages.chat.LongChatSendAnchorTest
   me.rerere.rikkahub.ui.pages.chat.LongChatSendLifecycleTest
+  # RM-006/RM-064：万条会话反复开合的进程 PSS 采样
+  me.rerere.rikkahub.ui.pages.chat.ChatSessionMemoryPssTest
 )
 
 results=app/build/outputs/androidTest-results
