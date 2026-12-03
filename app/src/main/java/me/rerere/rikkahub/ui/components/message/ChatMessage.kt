@@ -604,7 +604,9 @@ private fun MessagePartsBlock(
                                     "${stringResource(R.string.media_kind_image)} ${parts.take(block.index + 1).count { it is UIMessagePart.Image }}",
                                 modifier = Modifier
                                     .clip(MaterialTheme.shapes.large)
-                                    .height(72.dp)
+                                    .height(72.dp),
+                                // RM-005：缩略图按 72dp 解码，不再按布局约束退回原图尺寸
+                                decodeHeight = 72.dp,
                             )
                         }
                     }
