@@ -109,6 +109,8 @@ import me.rerere.rikkahub.ui.components.ai.completion.ChatCompletionContext
 import me.rerere.rikkahub.ui.components.ai.completion.ChatCompletionItem
 import me.rerere.rikkahub.ui.components.ai.completion.ChatCompletionList
 import me.rerere.rikkahub.ui.components.ai.completion.ChatCompletionProvider
+import me.rerere.rikkahub.ui.a11y.AccessibilityPolicy
+import me.rerere.rikkahub.ui.a11y.minimumTouchTarget
 import me.rerere.rikkahub.ui.components.ui.KeepScreenOn
 import me.rerere.rikkahub.ui.components.ui.permission.PermissionManager
 import me.rerere.rikkahub.ui.components.ui.permission.PermissionRecordAudio
@@ -422,8 +424,9 @@ private fun SendButton(
     }
     Box(
         contentAlignment = Alignment.Center,
+        // 视觉上还是 30dp 的小圆，命中区域补到 48dp，单手和 TalkBack 才点得中
         modifier = modifier
-            .size(30.dp)
+            .minimumTouchTarget()
             .testTag("chat_send_button")
             .clip(CircleShape)
             .combinedClickable(
@@ -433,7 +436,7 @@ private fun SendButton(
             )
     ) {
         Surface(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.size(AccessibilityPolicy.COMPACT_ICON_BUTTON_VISUAL_DP.dp),
             shape = CircleShape,
             color = containerColor,
             content = {},
@@ -477,7 +480,7 @@ private fun ActionIconButton(
 ) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.size(30.dp),
+        modifier = Modifier.minimumTouchTarget(),
         shape = CircleShape,
         tonalElevation = 0.dp,
         color = Color.Transparent,
@@ -826,7 +829,10 @@ private fun QuickMessageButton(
         onClick = {
             expanded = !expanded
         }) {
-        Icon(HugeIcons.Zap, null)
+        Icon(
+            imageVector = HugeIcons.Zap,
+            contentDescription = stringResource(R.string.chat_input_quick_messages),
+        )
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
