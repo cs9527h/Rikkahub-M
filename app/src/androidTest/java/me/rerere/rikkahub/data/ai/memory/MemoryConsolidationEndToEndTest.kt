@@ -200,6 +200,37 @@ class MemoryConsolidationEndToEndTest {
             assertTrue("关掉记忆后整理不该写任何东西", memory.getFiles(offScope).isEmpty())
             assertEquals(attemptsOff, fixture.attempts)
 
+            // ---- 4) 空回复：自动整理不能把这一轮标成已处理，也不该生成记忆 ----
+            val empty = Assistant(name = "empty", enableMemory = true, autoConsolidateMemory = true)
+            settings.update { it.copy(assistants = listOf(auto, manualOnly, off, empty)) }
+            val emptyConversation = Uuid.random()
+            insertConversation(db, emptyConversation, empty.id)
+            val emptyScope = empty.id.toString()
+            fixture.returnBlank = true
+            scheduler.onTurnFinished(checkNotNull(conversations.getConversationById(emptyConversation)))
+
+            val failed = withTimeout(30_000) {
+                scheduler.statusOf(emptyScope).first { !it.running && it.lastRun != null }
+            }
+            assertTrue(!failed.lastRun?.error.isNullOrBlank())
+            assertEquals(emptySet<Uuid>(), failed.lastRun?.advancedConversations)
+            assertEquals(1, failed.pendingTurns)
+            assertTrue(memory.getFiles(emptyScope).isEmpty())
+            assertEquals(1, consolidator.findPending(emptyScope).single().turns)
+
+            // A deliberate retry with a valid response can still process the same pending turn.
+            fixture.returnBlank = false
+            scheduler.organize(emptyScope)
+            val recovered = withTimeout(30_000) {
+                scheduler.statusOf(emptyScope).first {
+                    !it.running && it.lastRun?.advancedConversations?.contains(emptyConversation) == true
+                }
+            }
+            assertEquals(null, recovered.lastRun?.error)
+            assertEquals(0, recovered.pendingTurns)
+            assertTrue(consolidator.findPending(emptyScope).isEmpty())
+            assertEquals("/topics/e2e.md", awaitFile(memory, emptyScope).path)
+
             // 前两个记忆库里的文件不受影响
             assertEquals(1, memory.getFiles(autoScope).size)
             assertEquals(1, memory.getFiles(manualScope).size)
@@ -216,6 +247,7 @@ class MemoryConsolidationEndToEndTest {
     /** 第一次请求返回一次 memory_write 工具调用；工具执行完后返回普通文本，让 agent 循环收尾 */
     private class MemoryWritingProvider : Provider<ProviderSetting.OpenAI> {
         var attempts = 0
+        @Volatile var returnBlank = false
 
         override suspend fun listModels(providerSetting: ProviderSetting.OpenAI) = emptyList<Model>()
 
@@ -231,6 +263,11 @@ class MemoryConsolidationEndToEndTest {
             params: TextGenerationParams,
         ): TextGenerationResult {
             attempts++
+            if (returnBlank) return TextGenerationResult(
+                id = "fixture-blank",
+                model = params.model.modelId,
+                message = UIMessage.assistant("   "),
+            )
             val alreadyWritten = messages.flatMap { it.getTools() }
                 .any { it.toolName == MemoryToolNames.WRITE && it.isExecuted }
             val message = if (alreadyWritten) {
