@@ -30,6 +30,9 @@
   <string name="assistant_page_chat_background_desc">Hintergrundbild für die Chat-Seite des Assistenten festlegen</string>
   <string name="assistant_page_chat_model">Chat-Modell</string>
   <string name="assistant_page_chat_model_desc">Lege das Standard-Chat-Modell für den Assistenten fest. Wenn nicht festgelegt, wird das globale Standard-Chat-Modell verwendet</string>
+  <string name="assistant_page_fallback_model">Ausweichmodell</string>
+  <string name="assistant_page_fallback_model_desc">Wechselt einmal zu diesem Modell, wenn beim Hauptmodell ein Netzwerk-, Ratenlimit- oder Serverfehler auftritt. Bei Authentifizierungs- oder ungültigen Anfragefehlern nicht verwendet.</string>
+  <string name="assistant_page_fallback_model_none">Nicht festgelegt (deaktiviert)</string>
   <string name="assistant_page_clone">Klonen</string>
   <string name="assistant_page_confirm">Bestätigen</string>
   <string name="assistant_page_current_assistant">Aktueller Assistent</string>
@@ -1181,6 +1184,7 @@
   <string name="setting_provider_page_test_tool_called">Aufgerufen: %1$s  Args: %2$s</string>
   <string name="setting_provider_page_test_tool_not_called">Tool nicht aufgerufen, Antwort: %s</string>
   <string name="chat_generation_network_retrying">%1$s. Neuer Versuch (%2$d/%3$d)…</string>
+  <string name="chat_generation_failover_status">Zum Ausweichmodell gewechselt: %1$s</string>
   <string name="chat_generation_network_unknown_host">Serveradresse kann nicht aufgelöst werden</string>
   <string name="tool_ui_shell">Shell: %s</string>
   <string name="tool_ui_shell_default">Shell</string>
