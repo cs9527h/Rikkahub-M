@@ -120,7 +120,10 @@ class ChatWindowScrollRegressionTest {
         }
 
         assertEquals(120, nodes.size - window.start)
-        val firstVisibleGlobal = window.start + listState.firstVisibleItemIndex
+        // 本用例的 historyStart=9880，窗口 start 与 LazyColumn 下标都是局部坐标，
+        // 必须加回全局起点再比较，否则 start=5、下标=0 会被算成"跳到第 5 条"的假失败。
+        val firstVisibleGlobal = historyStart + window.start +
+            (listState.firstVisibleItemIndex - window.topOffset).coerceAtLeast(0)
         assertTrue(
             "流式追加期间不应离开最近一页，实际 $firstVisibleGlobal（start=${window.start}）",
             firstVisibleGlobal >= 9_878,
