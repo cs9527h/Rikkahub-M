@@ -285,7 +285,7 @@ fun MemoryFilePage(memoryId: String, path: String?) {
 }
 
 @Composable
-private fun MemoryFileDetail(
+internal fun MemoryFileDetail(
     innerPadding: PaddingValues,
     file: MemoryFile,
     onToggleOutdated: () -> Unit,
