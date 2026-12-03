@@ -1,7 +1,7 @@
 # RM-032 自动记忆提取：价值判定与噪声抑制
 
 日期：2026-12-04
-分支：`feat/rm032-auto-extraction`（基于 `origin/master` `d6115b9bb`）
+分支：`feat/rm032-auto-extraction`（rebase 到 `origin/master` `5037cdbb1`）
 范围：`app/src/main/java/me/rerere/rikkahub/data/ai/memory/MemoryValueGate.kt`、
 `data/ai/tools/MemoryTools.kt`、`data/ai/MemoryConsolidator.kt`、
 `data/ai/memory/HistoryMemoryExtraction.kt` 及对应 JVM 用例
@@ -98,7 +98,7 @@ RM_ONLINE=1 /root/workspace/rm-build.sh /root/workspace/wt-mem \
     只有噪声的一段不产出候选、证据不来自原文时仍被拒绝；
   - `MemoryValueGateToolTest` 7 例：后台整理拒绝寒暄/重复追加、拒绝整份噪声新建、
     仍写入真实事实与含一句真事实的文件、聊天路径不受影响、读/列工具不变。
-- 全量 `:app:testGithubDebugUnitTest`（不含 `*Memory*` 过滤）另跑一次，结果见 PR。
+- 全量 `:app:testGithubDebugUnitTest`（不加 `--tests` 过滤）：**236 个测试类 / 1516 个用例 / 0 失败**。
 
 ## 4. 未覆盖 / 边界
 
