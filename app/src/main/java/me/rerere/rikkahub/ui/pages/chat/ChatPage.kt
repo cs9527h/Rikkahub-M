@@ -45,7 +45,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -174,15 +173,16 @@ fun ChatPage(
 
     val windowAdaptiveInfo = currentWindowDpSize()
     // 断点与抽屉宽度统一放在 ChatAdaptivePolicy，单测覆盖平板、折叠屏与大字号：
-    // 竖屏平板（800dp）用单栏，840dp 起会话列表常驻；横屏手机不会因为宽度过线就挤成双栏。
+    // 600dp（Material 3 medium）起会话列表常驻、聊天内容在右；窄屏保持单栏。
+    // 折叠屏展开/合上会跨过这条线，下面用同一份 drawerWidth 保证两种容器切换时列表栏不跳宽。
     val fontScale = LocalDensity.current.fontScale
-    val isBigScreen = ChatAdaptivePolicy.isTwoPane(windowAdaptiveInfo.width.value)
+    val isTwoPane = ChatAdaptivePolicy.isTwoPane(windowAdaptiveInfo.width.value)
     val drawerWidth = ChatAdaptivePolicy.drawerWidthDp(windowAdaptiveInfo.width.value, fontScale).dp
 
     // 进入大屏（永久抽屉）模式时重置抽屉状态为关闭，
     // 避免从横屏旋转回竖屏后，模态抽屉残留为打开状态且无法关闭（#1304）
-    LaunchedEffect(isBigScreen) {
-        if (isBigScreen && drawerState.isOpen) {
+    LaunchedEffect(isTwoPane) {
+        if (isTwoPane && drawerState.isOpen) {
             drawerState.close()
         }
     }
@@ -268,8 +268,14 @@ fun ChatPage(
         if (index >= 0) messageWindow.ensureVisible(index, conversation.messageNodes.size)
     }
 
+    // 折叠屏展开/合上、横竖屏切换会在两个容器之间互换，ChatPageContent 的 composition 会重建。
+    // 会话内容、当前分支和输入草稿在 ChatVM 里，重建也不会丢；这里再把「用户此刻在干什么」
+    // 的界面状态提到容器外面，展开一下不会把多选、概览或附件面板悄悄关掉。
+    val uiState = remember { ChatPageUiState() }
+    val selectionState = rememberChatSelectionState()
+
     when {
-        isBigScreen -> {
+        isTwoPane -> {
             PermanentNavigationDrawer(
                 drawerContent = {
                     ChatDrawerContent(
@@ -293,6 +299,8 @@ fun ChatPage(
                     vm = vm,
                     chatListState = chatListState,
                     messageWindow = messageWindow,
+                    uiState = uiState,
+                    selectionState = selectionState,
                     assistant = assistant,
                     currentChatModel = currentChatModel,
                     bigScreen = true,
@@ -328,6 +336,8 @@ fun ChatPage(
                     vm = vm,
                     chatListState = chatListState,
                     messageWindow = messageWindow,
+                    uiState = uiState,
+                    selectionState = selectionState,
                     assistant = assistant,
                     currentChatModel = currentChatModel,
                     bigScreen = false,
@@ -357,6 +367,8 @@ private fun ChatPageContent(
     vm: ChatVM,
     chatListState: LazyListState,
     messageWindow: ChatMessageWindowState,
+    uiState: ChatPageUiState,
+    selectionState: ChatSelectionState,
     assistant: Assistant,
     currentChatModel: Model?,
     errors: List<ChatError>,
@@ -368,17 +380,16 @@ private fun ChatPageContent(
     val workspaceRepository: WorkspaceRepository = koinInject()
     val sessionActivity by vm.sessionActivity.collectAsStateWithLifecycle()
 
-    var previewMode by rememberSaveable { mutableStateOf(false) }
-    val selectionState = rememberChatSelectionState()
+    var previewMode by uiState.previewMode
     // 选择/导出依赖全会话索引；进入多选时补齐窗口，避免只导出最近一页。
     LaunchedEffect(selectionState.selecting) {
         if (selectionState.selecting && !conversation.historyComplete) {
             vm.ensureFullHistory()
         }
     }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showDeleteConfirm by uiState.showDeleteConfirm
     val hazeState = rememberHazeState()
-    var showFilesSheet by remember { mutableStateOf(false) }
+    var showFilesSheet by uiState.showFilesSheet
     val attachmentPickerActions = rememberChatAttachmentPickerActions(
         inputState = inputState,
         setting = setting,
