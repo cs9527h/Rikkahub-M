@@ -46,6 +46,18 @@ class MarkdownParagraphsTest {
     }
 
     @Test
+    fun `quoted paragraph retains exact source through mixed line endings`() {
+        val paragraph = " 第一行  \r\n\t第二行\r第三行 "
+        assertEquals(listOf("前文", paragraph, "后文"), splitMarkdownParagraphs("前文\n\n$paragraph\r\n\r\n后文"))
+    }
+
+    @Test
+    fun `continued list keeps all source blank lines and indentation`() {
+        val list = "- 第一项  \r\n \r\n\r\n\t补充说明  "
+        assertEquals(listOf(list, "普通段落"), splitMarkdownParagraphs("$list\n\n普通段落"))
+    }
+
+    @Test
     fun `blank text yields nothing`() {
         assertEquals(emptyList<String>(), splitMarkdownParagraphs("\n \n"))
     }

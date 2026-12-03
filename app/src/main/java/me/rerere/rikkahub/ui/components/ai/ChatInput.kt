@@ -970,6 +970,7 @@ private fun QuotedInputRow(state: ChatInputState) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                     maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             IconButton(onClick = { state.clearQuote() }) {
