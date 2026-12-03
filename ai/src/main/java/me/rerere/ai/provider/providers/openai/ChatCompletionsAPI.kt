@@ -714,6 +714,8 @@ class ChatCompletionsAPI(
                 when (part) {
                     is UIMessagePart.Text -> part.text
                     is UIMessagePart.Image -> "[Image output omitted: current model does not support image input]"
+                    is UIMessagePart.Document -> part.encodeDocument().getOrNull()?.asTextOrNotice()
+                        ?: "[Document output omitted: ${part.fileName}]"
                     else -> null
                 }
             }.joinToString("\n"))
@@ -744,6 +746,8 @@ class ChatCompletionsAPI(
                                 }
                             })
                         }
+
+                        is UIMessagePart.Document -> add(documentTextBlock(part))
 
                         else -> {}
                     }
