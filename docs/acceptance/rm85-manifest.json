@@ -1,0 +1,1100 @@
+{
+  "schema": 1,
+  "source": "docs/OPTIMIZATION_PLAN.md",
+  "total": 85,
+  "checked": 51,
+  "plan_header_count": 51,
+  "items": [
+    {
+      "id": "RM-001",
+      "checked": false,
+      "evidence": {},
+      "limits": [
+        "同机 P50 未测）"
+      ],
+      "blockers": [
+        "benchmark"
+      ],
+      "evidence_gap": false,
+      "note": "**冷启动** — 延迟非必要初始化；同机 P50 目标降低15%。"
+    },
+    {
+      "id": "RM-002",
+      "checked": false,
+      "evidence": {
+        "prs": [
+          165
+        ],
+        "commits": [
+          "c3179b87d"
+        ],
+        "ci_runs": [
+          47066821983
+        ]
+      },
+      "limits": [
+        "真机万条复测仍未做",
+        "待万条真机验证",
+        "万条真机与帧率仍未测）"
+      ],
+      "blockers": [
+        "device",
+        "benchmark",
+        "upstream"
+      ],
+      "evidence_gap": false,
+      "note": "**长对话** — 分页及稳定 Key；万条消息无崩溃。改为 `rebaseHistory` 按全局下标平移窗口、跟随态只由手势与真正到停底部决定，并新增 `ChatWindowScrollRegressionTest` 真实 LazyColumn 用例；见 [P0 记录]。真机万条复测仍未做。2026-12-01 已"
+    },
+    {
+      "id": "RM-003",
+      "checked": false,
+      "evidence": {},
+      "limits": [
+        "待帧率实测）"
+      ],
+      "blockers": [
+        "benchmark"
+      ],
+      "evidence_gap": false,
+      "note": "**流式输出与 Markdown** — 增量解析；文本完整、掉帧减少。"
+    },
+    {
+      "id": "RM-004",
+      "checked": false,
+      "evidence": {
+        "prs": [
+          165
+        ],
+        "commits": [
+          "c3179b87d"
+        ]
+      },
+      "limits": [
+        "仍未做录屏级键盘验收）"
+      ],
+      "blockers": [
+        "device",
+        "uiflow"
+      ],
+      "evidence_gap": false,
+      "note": "**键盘动画** — 统一 IME Insets；无跳动遮挡。"
+    },
+    {
+      "id": "RM-005",
+      "checked": false,
+      "evidence": {},
+      "limits": [],
+      "blockers": [
+        "device"
+      ],
+      "evidence_gap": false,
+      "note": "**图片加载与缓存** — 按尺寸解码；重复加载无异常内存增长。"
+    },
+    {
+      "id": "RM-006",
+      "checked": false,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**内存占用** — 排查泄漏；压力测试无持续增长。"
+    },
+    {
+      "id": "RM-007",
+      "checked": false,
+      "evidence": {},
+      "limits": [],
+      "blockers": [
+        "benchmark"
+      ],
+      "evidence_gap": false,
+      "note": "**后台耗电** — 减少轮询唤醒；同场景耗电下降。"
+    },
+    {
+      "id": "RM-008",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          134
+        ],
+        "commits": [
+          "573e830fdcd9f488b3ad2e2523b1b96e616ec44c"
+        ],
+        "ci_runs": [
+          47052386707
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**动态背景** — 不可见暂停；保持视觉效果。聊天页的 `AssistantBackground` 使用 `MeshGradientBackground`，生命周期低于 `RESUMED` 或窗口失焦时停止请求动画帧，由 `MeshGradientClock` 保留相位。合并 [#134]；`MeshGradient"
+    },
+    {
+      "id": "RM-009",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          177,
+          245
+        ],
+        "commits": [
+          "38a79ec13"
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**文件扫描与搜索** — 异步增量索引；不卡主线程。 合入 `38a79ec13`：`FileCatalogIndex` 按存储区/排序缓存一份有序表，新一次目录发射只做差异补丁，筛选/类型/归属变化只扫描缓存顺序不再全量排序；计算仍在 `Dispatchers.Default`。`FileCatalogIndexT"
+    },
+    {
+      "id": "RM-010",
+      "checked": false,
+      "evidence": {
+        "commits": [
+          "46617332176"
+        ]
+      },
+      "limits": [],
+      "blockers": [
+        "device",
+        "benchmark"
+      ],
+      "evidence_gap": false,
+      "note": "**真机基准** — Macrobenchmark/Perfetto；记录设备、P50/P95、掉帧、内存、耗电。"
+    },
+    {
+      "id": "RM-011",
+      "checked": false,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**M3 Expressive** — 统一组件、颜色、字体、间距及动效。"
+    },
+    {
+      "id": "RM-012",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          133
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**冗余设置与文案** — 去重复入口，不删除有效功能。：移除设置首页与关于页重复的「联系作者」，关于页入口、快速入门与分享保留）"
+    },
+    {
+      "id": "RM-013",
+      "checked": false,
+      "evidence": {},
+      "limits": [],
+      "blockers": [
+        "uiflow"
+      ],
+      "evidence_gap": false,
+      "note": "**聊天布局** — 统一视觉层级。"
+    },
+    {
+      "id": "RM-014",
+      "checked": false,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**消息菜单** — 常用操作优先，危险操作确认。"
+    },
+    {
+      "id": "RM-015",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          217
+        ],
+        "commits": [
+          "9fc8d8b34"
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**代码块** — 复制、滚动、折叠、高亮。 合入 `9fc8d8b34`：复制始终取折叠前完整原文并给提示；`CodeBlockLanguage` 归一别名、info string 取首段、未知语言原样显示、纯文本本地化；`CodeBlockFoldState` 状态机按总行数/隐藏行数/预览结束位置计算折叠，末尾空"
+    },
+    {
+      "id": "RM-016",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          152
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**段落引用回复** — 准确引用选中文本。：消息内任意选区引用，新增 `SelectedMessageQuoteTest` 与 `ChatMessageSelectionQuoteTest`，含跨段落选择）"
+    },
+    {
+      "id": "RM-017",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          103
+        ]
+      },
+      "limits": [
+        "真机断网复测待做）"
+      ],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**失败消息局部重试** — 不重复成功工具操作。"
+    },
+    {
+      "id": "RM-018",
+      "checked": false,
+      "evidence": {},
+      "limits": [
+        "真机未验收）"
+      ],
+      "blockers": [
+        "device"
+      ],
+      "evidence_gap": false,
+      "note": "**生成期间草稿** — 可编辑且切换会话不丢失。"
+    },
+    {
+      "id": "RM-019",
+      "checked": false,
+      "evidence": {
+        "prs": [
+          230
+        ],
+        "commits": [
+          "bfbaf6580"
+        ]
+      },
+      "limits": [
+        "检查范围为配色 token 与代码块/引用/选中态，尚未覆盖所有页面及状态的深色对比度，不勾选全页面验收"
+      ],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**深色模式** — 全页面对比度及高亮检查。 合入 `bfbaf6580`：新增 `Contrast` 纯 Kotlin WCAG 2.2 计算；`DarkContrastTest` 对 7 套预设深色方案逐对断言正文 ≥4.5:1、图标/边框/选中态 ≥3:1；修正选中态 primary 40%→60%、Atom "
+    },
+    {
+      "id": "RM-020",
+      "checked": false,
+      "evidence": {},
+      "limits": [],
+      "blockers": [
+        "device",
+        "uiflow"
+      ],
+      "evidence_gap": false,
+      "note": "**平板折叠屏横屏** — 布局连续、状态保留。"
+    },
+    {
+      "id": "RM-021",
+      "checked": false,
+      "evidence": {
+        "prs": [
+          219
+        ],
+        "commits": [
+          "82a6111f4"
+        ]
+      },
+      "limits": [
+        "自动化语义和字号测试不等同于直接使用 TalkBack 的验收，仍待补测"
+      ],
+      "blockers": [
+        "uiflow"
+      ],
+      "evidence_gap": false,
+      "note": "**大字号与无障碍** — TalkBack、200%字号、触控区域。 合入 `82a6111f4`：`AccessibilityPolicy` 统一 48dp 命中区域、留白与选项组换行；聊天发送/操作按钮视觉 30dp、命中 48dp，模型选择补「选择模型，当前 X」语义；主题页标题与按钮改 FlowRow，200"
+    },
+    {
+      "id": "RM-022",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          120,
+          192
+        ],
+        "ci_runs": [
+          47069062683
+        ]
+      },
+      "limits": [
+        "请求由合成拦截器拦截，未验证真实供应商或流式、工具探测"
+      ],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**连通性测试** — 区分网络、鉴权、模型及协议错误。 与 [#192] 已合入；[JVM 验证] `ProviderConnectionProbeTest` 3/3：生产非流式 OpenAI 兼容探测区分离线/HTTP 408、HTTP 401 鉴权、模型不存在、错误端点及畸形响应；请求由合成拦截器拦截，未验证真实"
+    },
+    {
+      "id": "RM-023",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          186,
+          242
+        ],
+        "commits": [
+          "864321a0f",
+          "b5fe7a02e"
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**批量导入** — 预览、去重、选择导入。 合入 `864321a0f`：导入前只读预览会话/供应商/图片数量，标记已存在会话与供应商为重复，按选择逐条导入；预览不写数据库、不落文件。`ChatboxImportPreviewTest` 覆盖预览计数、重复标记、选择过滤与导入后 ID 稳定。供应商模型目录是独立入口，"
+    },
+    {
+      "id": "RM-024",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          129
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**模型能力识别** — 元数据探测及手动覆盖。 保留账号元数据与手动选择）"
+    },
+    {
+      "id": "RM-025",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          198,
+          279
+        ],
+        "commits": [
+          "571d5c0e7",
+          "c90b0550f"
+        ],
+        "ci_runs": [
+          47105638965
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**Token 统计** — 真实 usage 与估算区分。 合入 `571d5c0e7`：Provider 未回报 usage 时给出本地估算，并在行内用 `≈` 与「估算」标注；真实 usage 路径与既有断言不变；`UsageEstimationTest` 覆盖真实/估算/不可用三态及缺失字段不补 0。[#279"
+    },
+    {
+      "id": "RM-026",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          102
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**费用统计** — 自定义价格币种、缓存及推理 Token。"
+    },
+    {
+      "id": "RM-027",
+      "checked": true,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": true,
+      "note": "**限流及错误** — Retry-After、有限退避、取消。"
+    },
+    {
+      "id": "RM-028",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          313
+        ],
+        "commits": [
+          "82e017d46"
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**故障切换** — 授权备用模型，避免重复扣费及工具执行。"
+    },
+    {
+      "id": "RM-029",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          176
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**余额查询** — 兼容接口，失败不显示假零。"
+    },
+    {
+      "id": "RM-030",
+      "checked": true,
+      "evidence": {},
+      "limits": [
+        "真实 API Key 调用未做"
+      ],
+      "blockers": [],
+      "evidence_gap": true,
+      "note": "**多模态** — 验证图片音频视频文档。2026-12-04：图片、音频/视频、文档均有最终请求级用例；真实 API Key 调用未做。"
+    },
+    {
+      "id": "RM-031",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          252
+        ],
+        "commits": [
+          "f09d5e5d"
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**供应商兼容** — 协议矩阵及模拟服务测试。+ `ProviderFailureMatrixTest` 10 例，均经 `MockProviderGateway`/`ScriptedResponse` 走模拟服务，覆盖流式分片、错误码、取消与 usage 字段；PR HEAD 上 Build 与 Instrumen"
+    },
+    {
+      "id": "RM-032",
+      "checked": false,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**自动提取** — 保留有价值信息。"
+    },
+    {
+      "id": "RM-033",
+      "checked": false,
+      "evidence": {},
+      "limits": [],
+      "blockers": [
+        "corpus"
+      ],
+      "evidence_gap": false,
+      "note": "**召回准确率** — 至少100条标注，Recall@5建议85%。"
+    },
+    {
+      "id": "RM-034",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          137
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**去重合并** — 保留原始来源。：仅确认合并时追加新来源，不重复正文；版本过期不写、相同来源重试不新增；`HistoryMemoryDuplicateSourceTest`）"
+    },
+    {
+      "id": "RM-035",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          158
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**冲突检测** — 不盲目覆盖。：`memory_append` 写前检测肯定/否定相反、数字不一致、近乎同文，命中返回旧条目与 `current_version`，要求先读再 `memory_str_replace`；`MemoryConflictDetectorTest` 9 例。整文件覆盖仍由 `if_vers"
+    },
+    {
+      "id": "RM-036",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          156
+        ],
+        "commits": [
+          "c53c1fa"
+        ],
+        "ci_runs": [
+          47058921347
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**来源追溯** — 会话时间原文。 已合入 `c53c1fa`；[API 35 模拟器] [3/3]：点击来源时间显示精确留存原文并打开正确会话；缺失或歧义时显示不可用，不猜测、不借用其他证据，也不承诺补齐旧原文。）"
+    },
+    {
+      "id": "RM-037",
+      "checked": true,
+      "evidence": {},
+      "limits": [
+        "新增重新确认——`MemoryFile.confirmedAt` 解析 frontmatter `confirmed`，`lastConfirmedDate` 取确认日期与文件更新时间的较晚者，超过 `RECONFIRM_AFTER_DAY",
+        "待 CI 全绿后勾选",
+        "真机 UI 未验收）"
+      ],
+      "blockers": [],
+      "evidence_gap": true,
+      "note": "**过期管理** — 归档、失效、重新确认。 天在记忆管理与详情页提示「待确认」，详情页点击写入确认日期、其余 frontmatter 与正文保持不变；只提示，不自动停止召回。`MemoryFileTest` 新增 5 例。待 CI 全绿后勾选；真机 UI 未验收）"
+    },
+    {
+      "id": "RM-038",
+      "checked": false,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**语义检索** — 关键词与向量混合，离线回退。"
+    },
+    {
+      "id": "RM-039",
+      "checked": false,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**项目独立记忆** — 默认隔离、授权共享。"
+    },
+    {
+      "id": "RM-040",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          239,
+          297
+        ],
+        "commits": [
+          "7fe5047e",
+          "fb3827b17"
+        ],
+        "ci_runs": [
+          47110952154
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**Token预算** — 注入不超过配置。 合入 `fb3827b17`：预算只对真正能注入的召回条计费，超长/转义后放不下的高排名条目不占后续条目的机会；渲染器统一持有总预算，重复正文只保留实际入选的一条。`MemoryRecallCandidateBudgetTest` 覆盖超长路径被拒后低排名条目仍能注入、未入"
+    },
+    {
+      "id": "RM-041",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          174
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**助手隔离** — 跨助手泄露测试全部通过。"
+    },
+    {
+      "id": "RM-042",
+      "checked": true,
+      "evidence": {
+        "ci_runs": [
+          47058752201
+        ]
+      },
+      "limits": [
+        "未测真机峰值内存或 WebDAV/S3 远端恢复"
+      ],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**大文件备份恢复** — 流式处理，200MB及1GB测试。：本地合成附件 [200 MiB] 与 [1 GiB] 均通过导出、流式暂存及恢复，验证长度与 SHA-256；未测真机峰值内存或 WebDAV/S3 远端恢复。）"
+    },
+    {
+      "id": "RM-043",
+      "checked": true,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": true,
+      "note": "**失败回滚** — 任意阶段失败保留原数据。"
+    },
+    {
+      "id": "RM-044",
+      "checked": true,
+      "evidence": {
+        "ci_runs": [
+          46230631604
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**完整性检查** — `data/sync/BackupManifest.kt`；用例 `app/src/test/java/.../sync/BackupManifestTest.kt`，CI run [46230631604] 通过。"
+    },
+    {
+      "id": "RM-045",
+      "checked": true,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": true,
+      "note": "**可选排除API凭据** — 保留现有完整备份默认行为。"
+    },
+    {
+      "id": "RM-046",
+      "checked": false,
+      "evidence": {},
+      "limits": [],
+      "blockers": [
+        "device"
+      ],
+      "evidence_gap": false,
+      "note": "**跨设备恢复** — 两台真机验证全部数据。"
+    },
+    {
+      "id": "RM-047",
+      "checked": true,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": true,
+      "note": "**WebDAV/S3** — 断网、超时、空间不足、认证失效。+ `WebDavRetryTest` 8 例+ `WebDavRestoreDownloadTest`/`WebDavCollectionTest`/`S3FileUploadResponseTest`；均为 HTTP/IO 层模拟，真实远端断网、超时与"
+    },
+    {
+      "id": "RM-048",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          136,
+          188,
+          255
+        ],
+        "commits": [
+          "f0da84856"
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**第三方迁移** — RikkaHub、Chatbox、DeepSeek、Cherry Studio。、`UpstreamBackupCompatTest` 3 例；Cherry 会话导入见 #255，Chatbox 正文与 DeepSeek 取消见 #136/#188。均为合成数据，未导入真实用户导出包）"
+    },
+    {
+      "id": "RM-049",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          128,
+          161
+        ],
+        "ci_runs": [
+          47051740039,
+          47067585436
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**文件预览** — PDF、图片、文档、Markdown等回归。 [PDF 3/3] 验证双向翻页、失败页可离开、无效 PDF 提示；[#161] [预览 3/3] 验证合成 PNG 像素、DOCX 正文及原件导出入口、Markdown 标题和本地图像替代文字；不代表所有格式或真机已测。）"
+    },
+    {
+      "id": "RM-050",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          119
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**无用附件清理** — 引用检查及预览，禁止误删。：批量清理基于固定预览快照，执行前复核记录与当前引用，无法确认的保留并计数；单文件删除行为不变）"
+    },
+    {
+      "id": "RM-051",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          125
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**头像附件保护** — 恢复迁移改名清理后引用有效。：typed SETTINGS 归档发布暂存前确认头像/背景在包内；旧无清单备份兼容；JVM 8 例 + Android 合成恢复）"
+    },
+    {
+      "id": "RM-052",
+      "checked": true,
+      "evidence": {
+        "commits": [
+          "496c6311",
+          "b0303745e"
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**全面差异** — 固定双方SHA及完整文件差异。。差异包含 RM 自有文档、品牌、备份与 CI，不等于未同步）"
+    },
+    {
+      "id": "RM-053",
+      "checked": false,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**缺失功能** — 区分主动删除与意外缺失。、已存在等效 2 条、意外缺失 0；仅覆盖 `17739023..496c6311` 的 7 条提交，历史全量分类仍以 `RM_VS_RB.md` 为准，故不勾选）"
+    },
+    {
+      "id": "RM-054",
+      "checked": false,
+      "evidence": {
+        "commits": [
+          "496c6311"
+        ]
+      },
+      "limits": [],
+      "blockers": [
+        "upstream"
+      ],
+      "evidence_gap": false,
+      "note": "**Bug修复** — 适配并回归。在 RM 已存在更稳实现 `GoogleProvider.kt:166-183`，无需适配；不等于历史上游 fix 已全部回归，故不勾选）"
+    },
+    {
+      "id": "RM-055",
+      "checked": false,
+      "evidence": {
+        "commits": [
+          "dfcf07dc"
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**UI改进** — 保留RM定制。"
+    },
+    {
+      "id": "RM-056",
+      "checked": false,
+      "evidence": {
+        "prs": [
+          329
+        ]
+      },
+      "limits": [
+        "未验证真实 MCP 401/超时端到端与错误卡片 UI"
+      ],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**MCP与Skills** — 连接鉴权工具调用错误处理。：工具执行失败只回分类文案——401/403 要求重新授权、429、400/422 参数、5xx、超时、DNS/连接、权限分别给出下一步动作；异常 message 与 `stackTraceToString` 不再进入模型上下文，原始诊断经 `formatEx"
+    },
+    {
+      "id": "RM-057",
+      "checked": false,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**Workspace** — 文件终端权限隔离。"
+    },
+    {
+      "id": "RM-058",
+      "checked": false,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**Phone Use** — 授权、中断、敏感操作确认。"
+    },
+    {
+      "id": "RM-059",
+      "checked": false,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**图像视频生成** — 进度取消保存失败处理。"
+    },
+    {
+      "id": "RM-060",
+      "checked": true,
+      "evidence": {},
+      "limits": [
+        "**更新追踪** — 待评估、待适配、待测试、已验收及拒绝理由",
+        "，见 [上游复核第 4 节]）"
+      ],
+      "blockers": [],
+      "evidence_gap": true,
+      "note": "**更新追踪** — 待评估、待适配、待测试、已验收及拒绝理由。，见 [上游复核第 4 节]）"
+    },
+    {
+      "id": "RM-061",
+      "checked": true,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": true,
+      "note": "**逐文件审计** — 每个源码文件有证据及结论。，逐文件产出：行数、列 0 顶层声明、按命名匹配的测试、反向引用数`/`gradle/*.toml` 注册）、TODO 数；产物 `docs/audit/2026-12-03-source-inventory.md` 可重复生成，`.github/workflows/s"
+    },
+    {
+      "id": "RM-062",
+      "checked": false,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**崩溃逻辑错误** — 复现、修复、测试。"
+    },
+    {
+      "id": "RM-063",
+      "checked": false,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**并发协程** — 取消竞态死锁异常传播。"
+    },
+    {
+      "id": "RM-064",
+      "checked": false,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**内存泄漏** — 反复进出页面检查对象持有。"
+    },
+    {
+      "id": "RM-065",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          146
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**数据库迁移** — 覆盖受支持历史版本。：`FullMigrationMatrixTest` 对 1..43 每个起点用该版本 schema 建库并以生产 `AppDatabaseFactory` 升级，断言 22 张表、会话标题保留、`integrity_check` 通过）"
+    },
+    {
+      "id": "RM-066",
+      "checked": true,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": true,
+      "note": "**API密钥泄露** — `common/util/ExceptionDiagnostics.kt` 不输出 message/toString，只留类型、因果链与代码位置；`ExceptionDiagnosticsTest` 断言 secret、路径、URL 不漏。"
+    },
+    {
+      "id": "RM-067",
+      "checked": false,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**Web服务文件安全** — 鉴权、路径穿越、XSS、访问控制。"
+    },
+    {
+      "id": "RM-068",
+      "checked": true,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": true,
+      "note": "**Crashlytics** — 已移除 Firebase/Crashlytics 插件与依赖；仓库从未提交 `google-services.json`，CI 用无效占位项目，生产 APK 无法上报。并移除 `di/AppModule.kt` 中无消费方的 `Firebase.crashlytics` 绑定；`sc"
+    },
+    {
+      "id": "RM-069",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          227,
+          308
+        ],
+        "commits": [
+          "888e862c",
+          "928e4d534"
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**废弃代码资源** — 确认无引用及动态加载后清理。建立 `scripts/ci/dead_code_scan.py` 与基线，`dead-code.yml` 在 CI 里 `--check-baseline` 防回退；#308删除已确认无引用的遗留声明，Build+Instrumented success。动态加载"
+    },
+    {
+      "id": "RM-070",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          106
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**Lint警告** — 重新统计并分类处理，不关闭规则。→ 修排印后约 120 → #106 删 12 个零引用资源与拼写后 **102**；剩余按中文排版误报、复数规则、品牌图标、推荐性改写、需运行期证据分类记录，未改文案、未 suppress。见 `docs/audit/2026-12-03-round10-ev"
+    },
+    {
+      "id": "RM-071",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          147
+        ],
+        "commits": [
+          "c5405c70e"
+        ],
+        "ci_runs": [
+          47107494429
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**依赖漏洞** — 依赖清单及高危漏洞处置。 合入 `c5405c70e`：#147 起按 `githubReleaseRuntimeClasspath` 的实际解析树扫描，同时扫 GitHub Actions 引用并产出 CycloneDX 1.5 SBOM；网络不可达的包单列「未检查」，不折算为 0。CI [47"
+    },
+    {
+      "id": "RM-072",
+      "checked": false,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**自动化回归** — 新增修复均有测试。"
+    },
+    {
+      "id": "RM-073",
+      "checked": false,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**APK瘦身** — 保留功能语言及ABI，按实测决定目标。、so 9.6%、res 8.3%、assets 2.7%；仅建基线未瘦身）"
+    },
+    {
+      "id": "RM-074",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          260
+        ],
+        "commits": [
+          "9f1d662b5"
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**CI/CD** — 测试构建签名发布权限隔离。 合入 `9f1d662b5`：全部 workflow 顶层权限收到 `contents: read` 或 `{}`，写权限只留在 job 级并登记理由；`scripts/ci/check_workflow_permissions.py` 断言最小权限、危险触发器、发布"
+    },
+    {
+      "id": "RM-075",
+      "checked": true,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": true,
+      "note": "**Issue模板** — Bug与功能建议模板。"
+    },
+    {
+      "id": "RM-076",
+      "checked": true,
+      "evidence": {},
+      "limits": [
+        "**PR模板** — `.github/PULL_REQUEST_TEMPLATE.md`"
+      ],
+      "blockers": [],
+      "evidence_gap": true,
+      "note": "**PR模板** — `.github/PULL_REQUEST_TEMPLATE.md`。"
+    },
+    {
+      "id": "RM-077",
+      "checked": true,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": true,
+      "note": "**贡献指南** — `CONTRIBUTING.md`。"
+    },
+    {
+      "id": "RM-078",
+      "checked": true,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": true,
+      "note": "**安全反馈** — `SECURITY.md`。"
+    },
+    {
+      "id": "RM-079",
+      "checked": true,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": true,
+      "note": "**开发教程** — `docs/DEVELOPMENT.md`：Debug 用 SDK 默认 debug keystore，命令与排障。"
+    },
+    {
+      "id": "RM-080",
+      "checked": true,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": true,
+      "note": "**自动标签** — `.github/labeler.yml` + `workflows/labeler.yml`。"
+    },
+    {
+      "id": "RM-081",
+      "checked": true,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": true,
+      "note": "**依赖更新** — `.github/dependabot.yml`。"
+    },
+    {
+      "id": "RM-082",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          107
+        ],
+        "commits": [
+          "a8c4a84c1"
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**使用指南** — 更新现行功能及备份风险。"
+    },
+    {
+      "id": "RM-083",
+      "checked": true,
+      "evidence": {
+        "commits": [
+          "496c6311",
+          "859b21d4"
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**RM/RB差异文档** — 更新至实际SHA。，并给出产品差异与同步要求；完整文件差异清单见 `docs/references/rm-upstream-diff-496c6311.txt`）"
+    },
+    {
+      "id": "RM-084",
+      "checked": true,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": true,
+      "note": "**历史架构文档** — 新增 `docs/archive/README.md` 归档索引与引用禁令。"
+    },
+    {
+      "id": "RM-085",
+      "checked": false,
+      "evidence": {},
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**质量台账与路线图** — 未完成事项持续追踪。"
+    }
+  ]
+}
