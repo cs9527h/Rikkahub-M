@@ -525,8 +525,14 @@ class ResponseAPI(
         })
     }
 
+    private fun unsupportedMediaNotice(kind: String) =
+        "[$kind omitted: the current provider does not accept $kind input]"
+
     private fun JsonArrayBuilder.addUserItems(message: UIMessage) {
-        val contentParts = message.parts.filter { it is UIMessagePart.Text || it is UIMessagePart.Image }
+        val contentParts = message.parts.filter {
+            it is UIMessagePart.Text || it is UIMessagePart.Image ||
+                it is UIMessagePart.Audio || it is UIMessagePart.Video
+        }
         if (contentParts.isNotEmpty()) {
             addContentItem(message.role, contentParts)
         }
@@ -563,6 +569,17 @@ class ResponseAPI(
                                     }
                                 })
                             }
+
+                            // 音频/视频没有通用的 input_* 内容块：留占位文本，避免附件被整条丢弃。
+                            is UIMessagePart.Audio -> add(buildJsonObject {
+                                put("type", "input_text")
+                                put("text", unsupportedMediaNotice("Audio"))
+                            })
+
+                            is UIMessagePart.Video -> add(buildJsonObject {
+                                put("type", "input_text")
+                                put("text", unsupportedMediaNotice("Video"))
+                            })
 
                             else -> {}
                         }

@@ -673,12 +673,22 @@ class ChatCompletionsAPI(
                                 })
                             }
 
+                            // Chat Completions 没有音频/视频内容块：与其静默丢掉附件（用户以为已经发出去），
+                            // 不如留一条确定的占位文本，让模型知道这一轮带了它读不到的内容。
+                            is UIMessagePart.Audio -> add(unsupportedMediaPlaceholder("Audio"))
+                            is UIMessagePart.Video -> add(unsupportedMediaPlaceholder("Video"))
+
                             else -> {}
                         }
                     }
                 }
             }
         })
+    }
+
+    private fun unsupportedMediaPlaceholder(kind: String) = buildJsonObject {
+        put("type", "text")
+        put("text", "[$kind omitted: the current provider does not accept $kind input]")
     }
 
     private fun UIMessagePart.Tool.toToolResultContent(supportInputModalities: List<Modality>): JsonElement {
