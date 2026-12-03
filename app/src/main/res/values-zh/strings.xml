@@ -647,15 +647,12 @@
   <string name="setting_files_page_clean_content_description">清理文件</string>
   <string name="setting_files_page_clean_failed_toast">部分文件清理失败</string>
   <string name="setting_files_page_clean_older_than_days">%1$d 天前</string>
-  <string name="setting_files_page_clean_range_description">选择要永久删除的文件。此操作无法撤销。</string>
   <string name="setting_files_page_clean_title">清理文件？</string>
   <string name="setting_files_page_cleaned_toast">文件已清理</string>
   <string name="setting_files_page_delete_action">删除</string>
-  <string name="setting_files_page_delete_content_description">删除</string>
   <string name="setting_files_page_delete_failed_toast">删除失败</string>
   <string name="setting_files_page_delete_file_title">删除文件</string>
   <string name="setting_files_page_deleted_toast">已删除</string>
-  <string name="setting_files_page_folder_upload">上传</string>
   <string name="setting_files_page_no_files">无文件</string>
   <string name="setting_files_page_title">文件管理</string>
   <string name="setting_mcp_page_add_header">添加请求头</string>
@@ -1783,7 +1780,6 @@
   <string name="quick_start_page_deepseek_export_title">从 DeepSeek 导出数据</string>
   <string name="quick_start_page_deepseek_export_desc">在浏览器打开 DeepSeek 网页版并登录，进入「设置 → 数据管理」，选择导出全部对话，保存下载到的 ZIP 文件，不需要解压。</string>
   <string name="quick_start_page_deepseek_open_web">打开 DeepSeek 网页版</string>
-  <string name="quick_start_page_deepseek_import_title">导入到 Rikkahub-M</string>
   <string name="quick_start_page_deepseek_import_desc">选择刚才的 ZIP，每个会话导入当前显示的那条分支，包括思考过程和附件，导入的聊天会放进当前助手，已导入的会话会自动跳过，可以放心重复导入。</string>
   <string name="quick_start_page_deepseek_importing">正在导入…</string>
   <string name="quick_start_page_deepseek_import_another">再导入一个 ZIP</string>

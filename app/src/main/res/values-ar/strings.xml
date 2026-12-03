@@ -753,15 +753,12 @@
   <string name="setting_files_page_clean_content_description">تنظيف الملفات</string>
   <string name="setting_files_page_clean_failed_toast">تعذر تنظيف بعض الملفات</string>
   <string name="setting_files_page_clean_older_than_days">أقدم من %1$d يومًا</string>
-  <string name="setting_files_page_clean_range_description">حدد الملفات لحذفها نهائيًا. لا يمكن التراجع عن هذا الإجراء.</string>
   <string name="setting_files_page_clean_title">هل تريد تنظيف الملفات؟</string>
   <string name="setting_files_page_cleaned_toast">تم تنظيف الملفات</string>
   <string name="setting_files_page_delete_action">حذف</string>
-  <string name="setting_files_page_delete_content_description">حذف</string>
   <string name="setting_files_page_delete_failed_toast">فشل الحذف</string>
   <string name="setting_files_page_delete_file_title">حذف الملف</string>
   <string name="setting_files_page_deleted_toast">تم الحذف</string>
-  <string name="setting_files_page_folder_upload">رفع</string>
   <string name="setting_files_page_no_files">لا توجد ملفات</string>
   <string name="setting_files_page_title">إدارة الملفات</string>
   <string name="setting_mcp_page_add_header">إضافة ترويسة</string>
@@ -1746,7 +1743,6 @@
   <string name="quick_start_page_deepseek_export_title">تصدير البيانات من DeepSeek</string>
   <string name="quick_start_page_deepseek_export_desc">افتح موقع DeepSeek في متصفح وسجّل الدخول، ثم انتقل إلى الإعدادات ← إدارة البيانات، واختر تصدير جميع المحادثات، واحفظ ملف ZIP الذي تم تنزيله. لا حاجة لفك ضغطه.</string>
   <string name="quick_start_page_deepseek_open_web">فتح موقع DeepSeek</string>
-  <string name="quick_start_page_deepseek_import_title">الاستيراد إلى Rikkahub-M</string>
   <string name="quick_start_page_deepseek_import_desc">اختر ملف ZIP من الخطوة السابقة. لكل محادثة، يتم استيراد الفرع المعروض حاليًا، بما في ذلك الاستدلال والمرفقات، إلى المساعد الحالي. يتم تخطي المحادثات التي سبق استيرادها، لذا فإن الاستيراد مرة أخرى آمن.</string>
   <string name="quick_start_page_deepseek_importing">جارٍ الاستيراد…</string>
   <string name="quick_start_page_deepseek_import_another">استيراد ملف ZIP آخر</string>

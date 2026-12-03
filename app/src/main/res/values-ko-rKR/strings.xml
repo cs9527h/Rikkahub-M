@@ -607,11 +607,9 @@
   <string name="setting_files_page_clean_title">파일을 정리할까요?</string>
   <string name="setting_files_page_cleaned_toast">파일을 정리했습니다</string>
   <string name="setting_files_page_delete_action">삭제</string>
-  <string name="setting_files_page_delete_content_description">삭제</string>
   <string name="setting_files_page_delete_failed_toast">삭제 실패</string>
   <string name="setting_files_page_delete_file_title">파일 삭제</string>
   <string name="setting_files_page_deleted_toast">삭제됨</string>
-  <string name="setting_files_page_folder_upload">업로드</string>
   <string name="setting_files_page_no_files">파일 없음</string>
   <string name="setting_files_page_title">파일 관리</string>
   <string name="setting_mcp_page_add_header">헤더 추가</string>
@@ -1169,7 +1167,6 @@
   <string name="chat_generation_network_server_error">공급자 서버 오류</string>
   <string name="setting_files_page_clean_all">모든 파일</string>
   <string name="setting_files_page_clean_older_than_days">%1$d일 이상 지난 파일</string>
-  <string name="setting_files_page_clean_range_description">영구적으로 삭제할 파일을 선택하세요. 이 작업은 되돌릴 수 없습니다.</string>
   <string name="setting_page_preferences_network_auto_retry">자동 재시도</string>
   <string name="setting_page_preferences_network_auto_retry_desc">네트워크 오류 시 최대 3회 재시도</string>
   <string name="setting_tts_page_default_playback_speed">기본 재생 속도</string>
@@ -1785,7 +1782,6 @@
   <string name="quick_start_page_deepseek_export_title">DeepSeek에서 데이터 내보내기</string>
   <string name="quick_start_page_deepseek_export_desc">브라우저에서 DeepSeek 웹사이트를 열고 로그인한 뒤 설정 → 데이터 관리로 이동하여 모든 채팅 내보내기를 선택하고 다운로드한 ZIP 파일을 저장하세요. 압축을 풀 필요는 없습니다.</string>
   <string name="quick_start_page_deepseek_open_web">DeepSeek 웹사이트 열기</string>
-  <string name="quick_start_page_deepseek_import_title">Rikkahub-M로 가져오기</string>
   <string name="quick_start_page_deepseek_import_desc">이전 단계의 ZIP을 선택하세요. 각 채팅에 대해 현재 표시된 브랜치가 추론 및 첨부 파일을 포함하여 현재 어시스턴트로 가져와집니다. 이미 가져온 채팅은 건너뛰므로 다시 가져와도 안전합니다.</string>
   <string name="quick_start_page_deepseek_importing">가져오는 중…</string>
   <string name="quick_start_page_deepseek_import_another">다른 ZIP 가져오기</string>

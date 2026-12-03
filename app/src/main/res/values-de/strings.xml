@@ -644,15 +644,12 @@
   <string name="setting_display_page_message_jumper_position_title">Position der Nachrichten-Sprungleiste</string>
   <string name="setting_display_page_notification_message_generated">Benachrichtigung nach generierter Nachricht aktivieren</string>
   <string name="setting_display_page_notification_message_generated_desc">Benachrichtigung bei Nachricht im Hintergrund</string>
-  <string name="setting_files_page_clean_range_description">Wähle Dateien aus, die dauerhaft gelöscht werden sollen. Diese Aktion kann nicht rückgängig gemacht werden.</string>
   <string name="setting_files_page_clean_title">Dateien bereinigen?</string>
   <string name="setting_files_page_cleaned_toast">Dateien bereinigt</string>
   <string name="setting_files_page_delete_action">Löschen</string>
-  <string name="setting_files_page_delete_content_description">Löschen</string>
   <string name="setting_files_page_delete_failed_toast">Löschen fehlgeschlagen</string>
   <string name="setting_files_page_delete_file_title">Datei löschen</string>
   <string name="setting_files_page_deleted_toast">Gelöscht</string>
-  <string name="setting_files_page_folder_upload">Hochladen</string>
   <string name="setting_files_page_no_files">Keine Dateien</string>
   <string name="setting_mcp_page_header_name_placeholder">z. B.: Authorization</string>
   <string name="setting_mcp_page_header_value">Header-Wert</string>
@@ -1766,7 +1763,6 @@
   <string name="quick_start_page_deepseek_export_title">Daten aus DeepSeek exportieren</string>
   <string name="quick_start_page_deepseek_export_desc">Öffne die DeepSeek-Website in einem Browser und melde dich an, gehe zu Einstellungen → Datenverwaltung, wähle den Export aller Chats und speichere die heruntergeladene ZIP-Datei. Du musst sie nicht entpacken.</string>
   <string name="quick_start_page_deepseek_open_web">DeepSeek-Website öffnen</string>
-  <string name="quick_start_page_deepseek_import_title">In Rikkahub-M importieren</string>
   <string name="quick_start_page_deepseek_import_desc">Wähle die ZIP-Datei aus dem vorherigen Schritt. Für jeden Chat wird der aktuell angezeigte Branch einschließlich Reasoning und Anhängen in den aktuellen Assistenten importiert. Bereits importierte Chats werden übersprungen, ein erneuter Import ist also sicher.</string>
   <string name="quick_start_page_deepseek_importing">Wird importiert…</string>
   <string name="quick_start_page_deepseek_import_another">Weitere ZIP importieren</string>
