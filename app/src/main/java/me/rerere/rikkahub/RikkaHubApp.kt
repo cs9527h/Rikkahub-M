@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Trace
+import androidx.core.os.TraceCompat
 import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.ComposeFoundationFlags
@@ -76,13 +77,15 @@ const val MEMORY_DREAM_NOTIFICATION_CHANNEL_ID = "memory_dream"
 class RikkaHubApp : Application() {
     override fun onCreate() {
         super.onCreate()
-        Trace.beginSection("RM.AppOnCreate")
+        // onCreate 里包含 runBlocking 恢复，同步 Trace 段不能跨挂起点；
+        // 改用 async section，Perfetto 里仍能看到完整的冷启动区间，且不会产生未闭合的切片。
+        TraceCompat.beginAsyncSection("RM.AppOnCreate", 0)
         // Restore files and settings before eager Koin singletons or workers can access them.
         // 没有 backup-restore 目录时（绝大多数启动）直接跳过：这里在主线程上 runBlocking，
         // 哪怕只是两次 stat，也会在冷启动阶段和白屏抢时间片。
         val restoreRoot = File(noBackupFilesDir, "backup-restore")
         if (restoreRoot.isDirectory) {
-            Trace.beginSection("RM.RestorePending")
+            TraceCompat.beginAsyncSection("RM.RestorePending", 0)
             try {
                 val restored = runBlocking(Dispatchers.IO) {
                     BackupManager.applyPendingRestore(this@RikkaHubApp, JsonInstant)
@@ -94,7 +97,7 @@ class RikkaHubApp : Application() {
                 Log.e(TAG, formatExceptionForLog("Startup.restoreBackup", e))
                 Toast.makeText(this, "备份恢复失败，已保留原数据。请重新导入备份。", Toast.LENGTH_LONG).show()
             } finally {
-                Trace.endSection()
+                TraceCompat.endAsyncSection("RM.RestorePending", 0)
             }
         }
         Trace.beginSection("RM.Koin")
@@ -187,7 +190,7 @@ class RikkaHubApp : Application() {
         observeMateAutoBackup()
 
         // Composer.setDiagnosticStackTraceMode(ComposeStackTraceMode.Auto)
-        Trace.endSection()
+        TraceCompat.endAsyncSection("RM.AppOnCreate", 0)
     }
 
     private fun resumeMediaCreations() {

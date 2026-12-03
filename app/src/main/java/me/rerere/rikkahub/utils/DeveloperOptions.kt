@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.utils
 
+import androidx.core.content.edit
 import android.content.Context
 
 /**
@@ -19,13 +20,13 @@ object DeveloperOptions {
     fun isVisible(context: Context): Boolean = prefs(context).getBoolean(KEY_VISIBLE, false)
 
     fun setVisible(context: Context, visible: Boolean) {
-        prefs(context).edit().putBoolean(KEY_VISIBLE, visible).apply()
+        prefs(context).edit { putBoolean(KEY_VISIBLE, visible) }
     }
 
     fun adminToken(context: Context): String? =
         prefs(context).getString(KEY_ADMIN_TOKEN, null)?.takeIf { it.isNotBlank() }
 
     fun setAdminToken(context: Context, token: String) {
-        prefs(context).edit().putString(KEY_ADMIN_TOKEN, token.trim()).apply()
+        prefs(context).edit { putString(KEY_ADMIN_TOKEN, token.trim()) }
     }
 }

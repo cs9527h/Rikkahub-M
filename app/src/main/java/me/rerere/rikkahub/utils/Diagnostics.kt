@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.utils
 
+import androidx.core.content.edit
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
@@ -57,7 +58,7 @@ object Diagnostics {
     fun isEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ENABLED, true)
 
     fun setEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
+        prefs(context).edit { putBoolean(KEY_ENABLED, enabled) }
     }
 
     /** Application.onCreate 里调用，记下进程起点，用于计算首帧耗时。 */
@@ -87,7 +88,7 @@ object Diagnostics {
                 .toMutableList()
             samples.add(cost)
             while (samples.size > MAX_SAMPLES) samples.removeAt(0)
-            store.edit().putString(KEY_SAMPLES, samples.joinToString(",")).apply()
+            store.edit { putString(KEY_SAMPLES, samples.joinToString(",")) }
         }
     }
 
@@ -114,7 +115,7 @@ object Diagnostics {
         ) return
         scope.launch {
             runCatching { send(app, appVersion, versionCode, sdk) }
-                .onSuccess { store.edit().putString(KEY_LAST_DAY, day).apply() }
+                .onSuccess { store.edit { putString(KEY_LAST_DAY, day) } }
         }
     }
 
@@ -195,10 +196,10 @@ object Diagnostics {
                 response.code == 429 -> "失败：请求过频"
                 else -> "失败：HTTP ${response.code}"
             }
-            store.edit()
-                .putLong(KEY_LAST_AT, System.currentTimeMillis())
-                .putString(KEY_LAST_RESULT, text)
-                .apply()
+            store.edit {
+                putLong(KEY_LAST_AT, System.currentTimeMillis())
+                putString(KEY_LAST_RESULT, text)
+            }
             if (!ok) throw IllegalStateException(text.removePrefix("失败："))
             return "诊断日志已上传"
         }

@@ -239,12 +239,17 @@ class WorkspaceDetailVM(
                 // 部分 ROM 的 SAF 返回的 Uri 并没有真正创建文件, 打开时会抛 FileNotFoundException
                 val outputStream = withContext(Dispatchers.IO) { resolver.openOutputStream(uri) }
                     ?: error("无法打开目标文件")
-                repository.exportFile(
-                    id = id,
-                    area = state.value.area,
-                    path = entry.path,
-                    outputStream = outputStream,
-                )
+                try {
+                    repository.exportFile(
+                        id = id,
+                        area = state.value.area,
+                        path = entry.path,
+                        outputStream = outputStream,
+                    )
+                } finally {
+                    // 取消或远端失败时也要关闭 SAF 流，避免文件句柄一直占着。
+                    withContext(Dispatchers.IO) { outputStream.close() }
+                }
             }.onFailure { error ->
                 Log.e("WorkspaceDetailVM", formatExceptionForLog("Workspace.exportFile", error))
                 _state.update { it.copy(error = error.message ?: "导出文件失败") }

@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.utils
 
+import androidx.core.content.edit
 import android.Manifest
 import android.app.ActivityManager
 import android.app.PendingIntent
@@ -251,7 +252,7 @@ class UpdateChecker(
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
         NotificationManagerCompat.from(context).notify(UPDATE_NOTIFICATION_ID, notification)
-        prefs.edit().putString(KEY_NOTIFIED_VERSION, info.version).apply()
+        prefs.edit { putString(KEY_NOTIFIED_VERSION, info.version) }
     }
 
     /** 清理上次没下完或校验失败的残留安装包，避免占着缓存却不会被用到。 */
@@ -356,7 +357,7 @@ class UpdateChecker(
                 }
             }
         }
-        prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
+        prefs.edit { putLong(KEY_LAST_CHECK, System.currentTimeMillis()) }
         result
     }
 
@@ -653,7 +654,10 @@ class UpdateChecker(
     }
 
     private fun rememberGoodSource(label: String, url: String) {
-        prefs.edit().putString(KEY_LAST_GOOD_SOURCE, url).putString(KEY_LAST_GOOD_LABEL, label).apply()
+        prefs.edit {
+            putString(KEY_LAST_GOOD_SOURCE, url)
+            putString(KEY_LAST_GOOD_LABEL, label)
+        }
     }
 
     private fun describeDownloadFailure(error: Throwable?): String {
@@ -797,15 +801,15 @@ class UpdateChecker(
             prefs.getString(KEY_IGNORED_VERSION, null) != version
 
     fun markPrompted(version: String) {
-        prefs.edit().putString(KEY_PROMPTED_VERSION, version).apply()
+        prefs.edit { putString(KEY_PROMPTED_VERSION, version) }
     }
 
     /** 用户明确跳过某个版本：不再提示，但在「关于」页仍能看到并手动检查。 */
     fun ignoreVersion(version: String) {
-        prefs.edit()
-            .putString(KEY_IGNORED_VERSION, version)
-            .putString(KEY_PROMPTED_VERSION, version)
-            .apply()
+        prefs.edit {
+            putString(KEY_IGNORED_VERSION, version)
+            putString(KEY_PROMPTED_VERSION, version)
+        }
     }
 
     fun ignoredVersion(): String? = prefs.getString(KEY_IGNORED_VERSION, null)
