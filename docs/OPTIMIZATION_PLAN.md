@@ -92,7 +92,7 @@
 
 - [x] RM-061 **逐文件审计** — 每个源码文件有证据及结论。（2026-12-03 `scripts/ci/source_inventory.py` 遍历 15 个模块 891 个 `.kt/.java`（175,273 行），逐文件产出：行数、列 0 顶层声明、按命名匹配的测试、反向引用数（含 `AndroidManifest.xml`/`*.gradle(.kts)`/`gradle/*.toml` 注册）、TODO 数；产物 `docs/audit/2026-12-03-source-inventory.md` 可重复生成，`.github/workflows/source-inventory.yml` 跑单测 + `--check` + 两次生成 diff。人工结论见 `docs/audit/2026-12-03-source-audit-notes.md`：无引用且无测试 0 个（初版 4 个候选均为清单/构建脚本入口），665 个文件缺同名测试，前十高风险文件逐条给出结论。**边界**：命名匹配会漏掉改名测试、反向引用不等于运行时可调用、无调用图与复杂度、UI 页面未逐页人工通读。）
 - [ ] RM-062 **崩溃逻辑错误** — 复现、修复、测试。
-- [ ] RM-063 **并发协程** — 取消竞态死锁异常传播。
+- [x] RM-063 **并发协程** — 取消竞态死锁异常传播。（2026-12-03 [#365](https://github.com/cs9527h/Rikkahub-M/pull/365) 合入：`ConversationSession.ensureFullHistory` 读库期间被并发 `update` 的标题/配置/文件夹/收藏会在整份替换时被旧快照覆盖，且 `lastWritten` 被误标为一致，改动既回退又落不了库。修复为读库前记录窗口帧、返回后把更新的同 id 节点与会话字段合并进全量快照（`Conversation.withNewerWindow`），`lastWritten` 始终指向数据库全量，下一次 `flush` 才能写回；无并发修改时走原路径，写入基线语义不变。新增 `ConversationSessionTest` 两例（挂起读库期间改标题→内存保留且 `flush()` 写回；无并发修改时不产生多余落库）。取消重抛（`CancellationException`）、删除与并发发送、Flow 收集器写库、`first()`/`!!`/强转四类逐项核对未发现其它可复现缺陷，未改。CI 以 [#365](https://github.com/cs9527h/Rikkahub-M/pull/365) 的 Build/Instrumented 全绿为准。）
 - [ ] RM-064 **内存泄漏** — 反复进出页面检查对象持有。
 - [x] RM-065 **数据库迁移** — 覆盖受支持历史版本。（2026-12-03 [#146](https://github.com/cs9527h/Rikkahub-M/pull/146)：`FullMigrationMatrixTest` 对 1..43 每个起点用该版本 schema 建库并以生产 `AppDatabaseFactory` 升级，断言 22 张表、会话标题保留、`integrity_check` 通过）
 - [x] RM-066 **API密钥泄露** — `common/util/ExceptionDiagnostics.kt` 不输出 message/toString，只留类型、因果链与代码位置；`ExceptionDiagnosticsTest` 断言 secret、路径、URL 不漏。
