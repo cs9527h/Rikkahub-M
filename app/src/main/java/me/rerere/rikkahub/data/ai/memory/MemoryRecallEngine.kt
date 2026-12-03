@@ -407,6 +407,7 @@ internal object MemoryRecallEngine {
         // 或标题命中加一个正文佐证，或正文两处命中，或语义近似够高。
         // 用加权覆盖率替代「数命中个数」，短问法不再因为切出来的词少而被整条丢掉。
         val sparse = query.terms.size <= 6
+        // stage == 1 就是「整句短语或别名命中」，与显式重算短语命中等价
         val relevant = stage == 1 ||
             coverage >= 0.45 ||
             headingHits >= 1 && headingHits + bodyHits >= 2 ||
@@ -433,15 +434,20 @@ internal object MemoryRecallEngine {
         val body = file.recallBody.lowercase(Locale.ROOT)
         var covered = 0.0
         var hits = 0
+        var headingHit = false
         for (term in query.allTerms) {
             val weight = (weights.weights[term] ?: 0.0) * if (term in query.expanded) EXPANDED_WEIGHT else 1.0
-            if (heading.containsRecallLexeme(term) || body.containsRecallLexeme(term)) {
+            val inHeading = heading.containsRecallLexeme(term)
+            val inBody = !inHeading && body.containsRecallLexeme(term)
+            if (inHeading || inBody) {
                 covered += weight
                 hits++
+                if (inHeading) headingHit = true
             }
         }
         val coverage = if (weights.total > 0) covered / weights.total else 0.0
-        if (hits == 0 || coverage < WEAK_MIN_COVERAGE) return null
+        // 弱命中兜底不能凭单个宽泛词就把一条记忆顶出来：要么标题直接佐证，要么至少两个不同词被覆盖。
+        if (hits == 0 || coverage < WEAK_MIN_COVERAGE || (!headingHit && hits < 2)) return null
         val score = 6 + (coverage * 10).toInt() + file.importance * 3
         return RecallCandidate(
             file = file,
@@ -522,9 +528,9 @@ internal val MemoryFile.headingText: String
         .joinToString(" ").lowercase(Locale.ROOT)
 
 /**
- * Word-edge matching for ASCII lexical evidence: "art" isn't "cart", nor "42" inside "142".
- * Hyphens/other punctuation are separators; letters, combining marks, digits and underscores
- * remain part of their word. Han text remains substring-based and may abut an ASCII term.
+ * ASCII 词界匹配（沿用开放 PR #340 的规则）：`art` 不再命中 `cart`，`42` 不会命中 `142`；
+ * 连字符等标点是分隔符，字母、组合标记、数字和下划线属于词的一部分。中文文本仍按子串匹配，
+ * 中英文紧挨时也保持子串语义。
  */
 internal fun String.containsRecallLexeme(needle: String): Boolean {
     if (needle.isEmpty()) return false
