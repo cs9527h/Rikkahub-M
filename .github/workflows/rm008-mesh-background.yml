@@ -1,0 +1,106 @@
+name: RM-008 mesh background visibility evidence
+
+# Temporary acceptance run for PR #134. It does not change the daily-build gates
+# or start an emulator for any other PR, master push, or dispatch.
+on:
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rm008-mesh-background-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  mesh-background:
+    name: Mesh background visibility and resumed rendering
+    if: >-
+      github.repository == 'cs9527h/Rikkahub-M' &&
+      github.event.pull_request.number == 134 &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'perf/rm008-background-visibility'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare web-ui build tools
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.15.0 --activate
+          pnpm --dir web-ui install --frozen-lockfile
+      - name: Install Android SDK packages
+        run: bash scripts/ci/install-android-sdk.sh
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run synthetic mesh background visibility checks on Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          script: bash scripts/ci/gradle-retry.sh ./gradlew :app:connectedGithubDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=me.rerere.rikkahub.ui.pages.chat.MeshGradientVisibilityTest --stacktrace --no-daemon
+      - name: Require the two exact successful XML cases
+        run: |
+          python3 - <<'PY'
+          from collections import Counter
+          import os
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          class_name = "me.rerere.rikkahub.ui.pages.chat.MeshGradientVisibilityTest"
+          cases = (
+              "unfocusedAndPausedBackgroundStaysStillAndResumes",
+              "zeroAnimationScaleLeavesTheDrawnBackgroundStill",
+          )
+          expected = Counter((class_name, name) for name in cases)
+          seen = Counter()
+          nonpassing = []
+          for report in sorted(Path("app/build/outputs/androidTest-results").rglob("TEST-*.xml")):
+              for case in ET.parse(report).iter("testcase"):
+                  key = case.get("classname"), case.get("name")
+                  seen[key] += 1
+                  if any(case.find(tag) is not None for tag in ("failure", "error", "skipped")):
+                      nonpassing.append(key)
+          if seen != expected or nonpassing:
+              raise SystemExit(
+                  f"Invalid mesh background visibility test evidence: missing={dict(expected - seen)}, "
+                  f"unexpected or duplicate={dict(seen - expected)}, nonpassing={nonpassing!r}"
+              )
+
+          summary = "\n".join(
+              ["### Mesh background visibility: 2/2 passed", *(f"- `{name}`" for name in cases)]
+          ) + "\n"
+          print(summary)
+          with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as stream:
+              stream.write(summary)
+          PY
+      - name: Upload mesh background visibility reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CI-RM-008-mesh-background
+          path: |
+            app/build/outputs/androidTest-results/**/TEST-*.xml
+            app/build/reports/androidTests/**
+          if-no-files-found: warn
+          retention-days: 7
