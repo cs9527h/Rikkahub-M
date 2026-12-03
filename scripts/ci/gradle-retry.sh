@@ -19,7 +19,12 @@ is_network_failure() {
   # 插件解析失败也算基础设施问题：runner 第一次下载 Gradle 发行版时，
   # org.gradle.kotlin.kotlin-dsl 这类插件会从 Plugin Portal 拉，仓库抖动时表现为
   # "Plugin [...] was not found in any of the following sources"，和代码无关。
-  grep -Eq 'Could not resolve|Could not GET|Could not HEAD|Could not download|Read timed out|Connection reset|Connection refused|502 Bad Gateway|503 Service Unavailable|UnknownHostException|No route to host|could not resolve plugin artifact|was not found in any of the following sources' "$LOG"
+  grep -Eq 'Could not resolve|Could not GET|Could not HEAD|Could not download|Read timed out|Connection reset|Connection refused|429 Too Many Requests|Received status code 429|502 Bad Gateway|503 Service Unavailable|UnknownHostException|No route to host|could not resolve plugin artifact|was not found in any of the following sources' "$LOG"
+}
+
+is_rate_limited() {
+  # Maven Central 的 429 是网关限流，15 秒后重试往往还在限流窗口里，需要更长的退避。
+  grep -Eq '429 Too Many Requests|Received status code 429' "$LOG"
 }
 
 status=0
@@ -30,7 +35,12 @@ fi
 
 if is_network_failure; then
   echo "::warning title=依赖下载失败::Gradle 因网络/仓库不可达而失败，重试一次；这不是代码失败"
-  sleep 15
+  # 429 是限流，退避要跨过一个窗口；普通网络抖动 15 秒即可。
+  if is_rate_limited; then
+    sleep 75
+  else
+    sleep 15
+  fi
   status=0
   run_once "$@" || status=$?
   if [ "$status" -ne 0 ] && is_network_failure; then
