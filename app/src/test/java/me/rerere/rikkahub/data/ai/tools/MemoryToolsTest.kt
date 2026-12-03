@@ -201,4 +201,43 @@ class MemoryToolsTest {
         assertEquals("true", deleted.string("deleted"))
         assertFalse(call(MemoryToolNames.LIST) {}.toString().contains("/people/mom.md"))
     }
+    @Test
+    fun `appending an existing entry reports duplicate and leaves the file unchanged`() = runBlocking {
+        repository.writeFile("assistant", "/topics/food.md", "- [stated] Likes noodles\n")
+        val before = checkNotNull(repository.getFile("assistant", "/topics/food.md"))
+
+        val duplicate = call(MemoryToolNames.APPEND) {
+            put("path", "/topics/food.md")
+            put("content", "- [stated] likes noodles！")
+            put("if_version", before.version)
+        }
+
+        assertEquals("duplicate", duplicate.string("status"))
+        assertNull(duplicate["error"])
+        assertEquals(before.version, duplicate.string("current_version"))
+        assertEquals(1, duplicate.getValue("duplicates").jsonArray.size)
+        val after = checkNotNull(repository.getFile("assistant", "/topics/food.md"))
+        assertEquals(before.version, after.version)
+        assertEquals("- [stated] Likes noodles\n", after.content)
+    }
+
+    @Test
+    fun `appending a new entry still writes when nothing matches`() = runBlocking {
+        repository.writeFile("assistant", "/topics/food.md", "- [stated] Likes noodles\n")
+        val before = checkNotNull(repository.getFile("assistant", "/topics/food.md"))
+
+        val appended = call(MemoryToolNames.APPEND) {
+            put("path", "/topics/food.md")
+            put("content", "- [stated] Allergic to peanuts")
+            put("if_version", before.version)
+        }
+
+        assertNull(appended["status"])
+        assertNull(appended["error"])
+        assertEquals(
+            "- [stated] Likes noodles\n- [stated] Allergic to peanuts\n",
+            checkNotNull(repository.getFile("assistant", "/topics/food.md")).content,
+        )
+    }
+
 }
