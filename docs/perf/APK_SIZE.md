@@ -18,8 +18,11 @@
 
 | 变体 | 文件大小 | dex（压缩后） | so | assets | res | other | DEX 类数 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| githubRelease | 见 `apk-size-baseline.json` | 47.2% | 29.5% | 7.7% | 3.8% | 11.6% | 16,772 |
-| githubDebug | ≈ 64 MB | 77.8% | 9.5% | 2.6% | 5.6% | 4.5% | 77,663 |
+| githubRelease | 18,890,454 B（18.02 MiB） | 8,885,101 B / 47.2% | 5,559,705 B / 29.5% | 1,437,691 B / 7.6% | 722,135 B / 3.8% | 2,185,310 B / 11.6% | 16,785 |
+| githubDebug | 64,067,590 B（61.10 MiB） | 49,660,367 B / 77.8% | 6,045,091 B / 9.5% | 1,667,086 B / 2.6% | 3,598,808 B / 5.6% | 2,845,659 B / 4.5% | 77,689 |
+
+来源：[apk-size.yml 运行 47147873160](https://github.com/cs9527h/Rikkahub-M/actions/runs/47147873160)，
+提交 `8785b2a5829e9907f9d597582857f79df3ed5df9`，github 渠道、双 ABI、一次性自签测量证书。
 
 release 的 `res` 只有约 0.7 MB：`androidResources.localeFilters` 把依赖库语言收到 app
 自己翻译过的 9 个语言，`res` 已经不构成体积问题。debug 体积大是因为不混淆、39 个 dex，
@@ -29,7 +32,7 @@ release 的 `res` 只有约 0.7 MB：`androidResources.localeFilters` 把依赖�
 
 | 项 | 依据 | 效果口径 |
 | --- | --- | --- |
-| R8 + `proguard-android-optimize.txt` + `-allowaccessmodification` | `app/build.gradle.kts` release `optimization`、`app/proguard-rules.pro` | release dex 16,772 类（debug 77,663 类） |
+| R8 + `proguard-android-optimize.txt` + `-allowaccessmodification` | `app/build.gradle.kts` release `optimization`、`app/proguard-rules.pro` | release dex 16,785 类（debug 77,689 类） |
 | 不启用 `-repackageclasses` | `document` 模块按包相对路径读 `cid-*.bin`/`glyphlist.txt`，挪包会静默失效 | 主动放弃这几十 KB |
 | 排除 `kotlin-reflect` | 只由 ktor-server-core 传递引入，运行时用不到 | 约 0.7 MB dex |
 | 排除 BouncyCastle `pqc/crypto/picnic` 查找表 | JSch 用不到 | 约 1.2 MB 未压缩 |
@@ -51,7 +54,7 @@ release 的 `res` 只有约 0.7 MB：`androidResources.localeFilters` 把依赖�
 | 单 ABI（去掉 `x86_64`） | 计划书要求保留双 ABI | 禁止为体积牺牲设备支持 |
 | `useLegacyPackaging=false`（不压缩 so） | 现在 so 13.1 MB 未压缩 / 5.5 MB 压缩；关掉会把压缩后的 so 直接塞进 APK | 体积反而变大，不采纳 |
 
-结论：release 18.9 MB 的构成里，dex 与 so 都是功能必需，剩下能省的部分都已在前面几轮
+结论：release 18.02 MiB（18,890,454 B）的构成里，dex 与 so 都是功能必需，剩下能省的部分都已在前面几轮
 做过；继续压体积只能靠删语言、删 ABI 或删功能，全部与计划书的硬性约束冲突。
 因此本轮的目标不是「再小一点」，而是**把体积固定在可审阅的基线上，并用 CI 门禁防止回退**。
 
