@@ -11,6 +11,10 @@ on:
         description: 'Publish as pre-release (default is stable after all automated checks pass)'
         type: boolean
         default: false
+      skip_instrumented:
+        description: 'Skip emulator verification to build an internal test candidate (publish stays blocked)'
+        type: boolean
+        default: false
   push:
     branches:
       - master
@@ -112,7 +116,10 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      # 内部测试候选：允许跳过模拟器先把签名包打出来给真机试用。
+      # publish 仍要求 upgrade 成功，而 upgrade 同样受这个开关约束，所以跳过模拟器永远发不了正式版。
       - uses: reactivecircus/android-emulator-runner@v2
+        if: ${{ inputs.skip_instrumented != true }}
         with:
           api-level: 35
           arch: x86_64
@@ -237,7 +244,7 @@ jobs:
     name: Verify signed upgrade from 0.2.4
     needs: build
     # A verified candidate can be tested even if lint is red; publish still requires build SUCCESS.
-    if: always() && needs.build.outputs.signed_apk_ready == 'true'
+    if: always() && needs.build.outputs.signed_apk_ready == 'true' && inputs.skip_instrumented != true
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

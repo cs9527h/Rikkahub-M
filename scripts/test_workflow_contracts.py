@@ -41,6 +41,19 @@ class WorkflowContractsTest(unittest.TestCase):
         self.assertIn("inputs.publish_release == true", publish)
         self.assertIn("github.event_name == 'workflow_dispatch'", publish)
 
+    def test_candidate_build_may_skip_emulator_but_can_never_publish(self):
+        """内部测试候选允许跳过模拟器，但跳过模拟器后必须不可能发布正式版。"""
+        self.assertIn("skip_instrumented", RELEASE)
+        self.assertIn("Skip emulator verification to build an internal test candidate", RELEASE)
+        emulator_step = RELEASE.split("- uses: reactivecircus/android-emulator-runner@v2", 1)[1][:400]
+        self.assertIn("if: ${{ inputs.skip_instrumented != true }}", emulator_step)
+        upgrade = job(RELEASE, "upgrade")
+        self.assertIn("inputs.skip_instrumented != true", upgrade)
+        # 发布链依赖 upgrade 成功，而 upgrade 被同一开关关掉 -> 跳过模拟器的候选永远发不了版
+        publish = job(RELEASE, "publish")
+        self.assertIn("needs.upgrade.result == 'success'", publish)
+        self.assertIn("inputs.publish_release == true", publish)
+
     def test_stable_release_uses_automated_gates_and_keeps_pinned_source(self):
         publish = job(RELEASE, "publish")
         # 正式版门禁是可复现的自动化检查（build + upgrade + Lint + 签名/校验和），
