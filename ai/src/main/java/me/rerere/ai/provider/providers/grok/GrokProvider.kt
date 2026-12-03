@@ -204,8 +204,13 @@ internal fun parseGrokWeeklyUsage(body: JsonObject, now: Instant = Clock.System.
     val start = period.instant("start") ?: return null
     val end = period.instant("end") ?: return null
     if (end <= start || period.string("type")?.uppercase()?.contains("WEEK") != true) return null
-    // 新一周还没有用量时不返回 creditUsagePercent
-    val percent = config["creditUsagePercent"]?.number() ?: if (end > now) 0.0 else return null
+    // 活跃周尚无用量时可能省略整个字段；已返回但无效的值不能冒充零用量。
+    val reportedPercent = config["creditUsagePercent"]
+    val percent = if (reportedPercent == null && now >= start && now < end) {
+        0.0
+    } else {
+        reportedPercent?.number()?.takeIf { it.isFinite() } ?: return null
+    }
     return ProviderQuota.UsageLimits(
         windows = listOf(
             UsageWindow(usedPercent = percent.coerceIn(0.0, 100.0), windowMinutes = WEEK_MINUTES, resetsAt = end)

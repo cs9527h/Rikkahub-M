@@ -158,6 +158,44 @@ class QuotaQueryRunnerTest {
     }
 
     @Test
+    fun `a numeric zero is a successful balance through both a path and arithmetic`() = runTest {
+        val payloads = listOf("""{"data":{"balance":0}}""", """{"data":{"balance":"0.00"}}""")
+        for (resultPath in listOf("data.balance", "data.balance / 100")) {
+            val setting = ProviderSetting.OpenAI(
+                quotaQuery = QuotaQuery(enabled = true, resultPath = resultPath, currencySymbol = "$"),
+            )
+            for (payload in payloads) {
+                assertEquals(
+                    ProviderQuota.Balance("$0.00"),
+                    client(payload).runQuotaQuery(setting) { "synthetic-key" },
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `missing null and malformed balance values are failures even on HTTP 200`() = runTest {
+        val fixtures = listOf(
+            "data.balance" to """{"error":"unsupported"}""",
+            "data.balance / 100" to """{"error":"unsupported"}""",
+            "data.limit - data.balance" to """{"data":{"limit":100,"balance":null}}""",
+            "data.balance / 100" to """{"data":{"balance":"unknown"}}""",
+            "data.balance" to """{"data":{"balance":" "}}""",
+            "data.balance" to """{"data":{"balance":false}}""",
+            "data.balance" to """{"data":{"balance":[]}}""",
+            "data.balance / 0" to """{"data":{"balance":1}}""",
+            "\"balance: \" ++ data.balance" to """{"data":{}}""",
+        )
+        for ((resultPath, payload) in fixtures) {
+            val setting = ProviderSetting.OpenAI(
+                quotaQuery = QuotaQuery(enabled = true, resultPath = resultPath),
+            )
+            val result = runCatching { client(payload).runQuotaQuery(setting) { "synthetic-key" } }
+            assertTrue("Expected an unavailable quota for $resultPath with $payload", result.isFailure)
+        }
+    }
+
+    @Test
     fun `supportsQuota follows the query switch and the account sign in`() {
         assertFalse(ProviderSetting.OpenAI().supportsQuota)
         assertTrue(ProviderSetting.OpenAI(quotaQuery = QuotaQuery(enabled = true)).supportsQuota)

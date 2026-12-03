@@ -140,8 +140,21 @@ class GrokProviderTest {
             parseGrokWeeklyUsage(body, now = Instant.parse("2026-10-14T00:00:00Z"))!!.windows.single().usedPercent,
             0.0
         )
+        assertNull(parseGrokWeeklyUsage(body, now = Instant.parse("2026-10-12T00:00:00Z")))
         assertNull(parseGrokWeeklyUsage(body, now = Instant.parse("2026-10-21T00:00:00Z")))
         assertNull(parseGrokWeeklyUsage(json("""{"config":{"monthlyLimit":{"val":100}}}""")))
+    }
+
+    @Test
+    fun `a malformed reported weekly percentage is unavailable rather than zero`() {
+        val now = Instant.parse("2026-10-14T00:00:00Z")
+        for (invalid in listOf("null", "\"unknown\"", "\"NaN\"", "false")) {
+            val body = json(
+                """{"config":{"creditUsagePercent":$invalid,"currentPeriod":
+                    {"start":"2026-10-13T00:00:00Z","end":"2026-10-20T00:00:00Z","type":"WEEKLY"}}}""",
+            )
+            assertNull(parseGrokWeeklyUsage(body, now = now))
+        }
     }
 
     @Test

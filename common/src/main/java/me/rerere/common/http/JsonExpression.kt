@@ -50,16 +50,23 @@ fun isJsonExprValid(input: String): Boolean = parseExpression(input).success
  *
  * @param input 要评估的表达式。
  * @param root 用于解析路径的根[JsonObject]。
+ * @param strict 在额度查询等场景拒绝缺失值、不支持的数据类型、非数字运算和无效结果，而不是补空串或零。
  * @return 作为字符串的评估值。
  */
-fun evaluateJsonExpr(input: String, root: JsonObject): String {
+fun evaluateJsonExpr(input: String, root: JsonObject, strict: Boolean = false): String {
     val lexer = Lexer(input)
     val parser = Parser(lexer)
     val expr = parser.parse()
-    val value = Evaluator(root).eval(expr)
+    val value = Evaluator(root, strict).eval(expr)
     return when (value) {
-        is Value.Str -> value.value
-        is Value.Num -> formatNumber(value.value)
+        is Value.Str -> {
+            if (strict && value.value.isBlank()) throw ParseException("JSON expression result is blank")
+            value.value
+        }
+        is Value.Num -> {
+            if (strict && !value.value.isFinite()) throw ParseException("JSON expression result is not finite")
+            formatNumber(value.value)
+        }
     }
 }
 
@@ -298,7 +305,7 @@ private sealed interface Value {
     data class Num(val value: Double) : Value
 }
 
-private class Evaluator(private val root: JsonObject) {
+private class Evaluator(private val root: JsonObject, private val strict: Boolean) {
     fun eval(expr: Expr): Value = when (expr) {
         is NumberLiteral -> Value.Num(expr.value)
         is StringLiteral -> Value.Str(expr.value)
@@ -349,20 +356,34 @@ private class Evaluator(private val root: JsonObject) {
     }
 
     private fun fromJson(elem: JsonElement?): Value {
-        if (elem == null || elem is JsonNull) return Value.Str("")
-        return when (elem) {
-            is JsonPrimitive -> {
-                if (elem.isString) Value.Str(elem.content)
-                else elem.doubleOrNull()?.let { Value.Num(it) } ?: Value.Str(elem.content)
+        if (elem == null || elem is JsonNull) {
+            if (strict) throw ParseException("JSON expression path is missing or null")
+            return Value.Str("")
+        }
+        return when {
+            elem is JsonPrimitive && elem.isString -> Value.Str(elem.content)
+            elem is JsonPrimitive -> {
+                val number = elem.doubleOrNull()
+                when {
+                    number != null -> Value.Num(number)
+                    strict -> throw ParseException("JSON expression path does not contain a number or string")
+                    else -> Value.Str(elem.content)
+                }
             }
-            is JsonObject, is JsonArray -> Value.Str(elem.toString())
+            strict -> throw ParseException("JSON expression path does not contain a number or string")
             else -> Value.Str(elem.toString())
         }
     }
 
-    private fun toNumber(v: Value): Double = when (v) {
-        is Value.Num -> v.value
-        is Value.Str -> v.value.toDoubleOrNull() ?: 0.0
+    private fun toNumber(v: Value): Double {
+        val number = when (v) {
+            is Value.Num -> v.value
+            is Value.Str -> v.value.toDoubleOrNull()
+        }
+        if (strict && (number == null || !number.isFinite())) {
+            throw ParseException("JSON expression requires a finite numeric operand")
+        }
+        return number ?: 0.0
     }
 
     private fun toString(v: Value): String = when (v) {
