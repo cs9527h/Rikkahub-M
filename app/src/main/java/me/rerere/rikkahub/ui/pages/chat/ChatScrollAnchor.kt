@@ -181,9 +181,11 @@ internal fun ChatScrollAnchorState.rememberLastNodeMinHeight(
         withFrameNanos {}
         val index = anchorIndex
         if (index < 0 || !beginScroll(request)) return@LaunchedEffect
+        // 窗口刚推进时下标可能比当前列表还大一行；夹到末尾，避免滚到一个不存在的下标。
+        val lastIndex = (listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
         var completed = false
         try {
-            listState.animateScrollToItem(index)
+            listState.animateScrollToItem(index.coerceAtMost(lastIndex))
             completed = true
         } finally {
             finishScroll(request, completed)

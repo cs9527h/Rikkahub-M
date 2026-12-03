@@ -203,8 +203,8 @@ fun ChatList(
                     conversation = conversation,
                     chatListState = state,
                     listState = previewListState,
-                    messageStart = messageWindow.start,
-                    messageTopOffset = messageWindow.topOffset,
+                    messageStart = messageWindow.visibleStart(conversation.messageNodes.size),
+                    messageTopOffset = messageWindow.topOffsetFor(conversation.messageNodes.size),
                     settings = settings,
                     hazeState = hazeState,
                     onJumpToMessage = onJumpToMessage,
@@ -276,12 +276,16 @@ private fun ChatListNormal(
             ?.let { it >= info.totalItemsCount - 2 } ?: true
         messageWindow.sync(conversation.messageNodes.size, atBottom)
     }
-    val windowStart = messageWindow.start.coerceAtMost(conversation.messageNodes.size)
+    val windowStart = messageWindow.visibleStart(conversation.messageNodes.size)
+        .coerceAtMost(conversation.messageNodes.size)
     // 数据库分页会把更早的页拼到数组前面；窗口仍只交给 LazyColumn 一页，
     // 否则“加载更早”每次都会把 Key 表扩大一页，万条会话又回到线性变慢。
     val windowEnd = (windowStart + messageWindow.pageSize).coerceAtMost(conversation.messageNodes.size)
+    // 起点在组合期由当前条数算出，不能再读上一帧的 messageWindow.topOffset：
+    // 否则 ensureFullHistory 把全量塞进来的那一帧会先渲染整段会话最老的一页。
+    val windowTopOffset = if (windowStart > 0) 1 else 0
     val visibleNodes = conversation.messageNodes.subList(windowStart, windowEnd)
-    SideEffect { scrollAnchor.updateWindow(windowStart, messageWindow.topOffset) }
+    SideEffect { scrollAnchor.updateWindow(windowStart, windowTopOffset) }
     val density = LocalDensity.current
     val activity = androidx.activity.compose.LocalActivity.current as? me.rerere.rikkahub.RouteActivity
 
@@ -434,7 +438,9 @@ private fun ChatListNormal(
                                                 // 数据库页拼到列表最前面后，直接把视口放到新页顶部；
                                                 // 旧锚点在下一页，强行 scrollToItem 会越界，不能沿用本地扩窗的恢复逻辑。
                                                 withFrameNanos { }
-                                                state.scrollToItem(messageWindow.topOffset)
+                                                state.scrollToItem(
+                                                    messageWindow.topOffsetFor(conversationUpdated.messageNodes.size)
+                                                )
                                             } else {
                                                 messageWindow.loadOlder()
                                                 withFrameNanos { }
@@ -443,7 +449,10 @@ private fun ChatListNormal(
                                                 } ?: -1
                                                 if (nodeIndex >= 0) {
                                                     state.scrollToItem(
-                                                        messageWindow.localIndex(nodeIndex),
+                                                        messageWindow.localIndexFor(
+                                                            nodeIndex,
+                                                            conversationUpdated.messageNodes.size,
+                                                        ),
                                                         anchor?.offset ?: 0,
                                                     )
                                                 }

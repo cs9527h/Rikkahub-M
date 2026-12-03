@@ -122,4 +122,51 @@ class ChatMessageWindowTest {
         // 始终只保留一页；否则每次新消息都追加，Key 表会重新长到万条。
         assertEquals(120, 10_500 - window.start)
     }
+
+    // P0 回归：长会话发送消息时 ensureFullHistory 先把全量节点塞进 messageNodes，
+    // 此时若渲染起点还读上一帧的 start（0），就会先画出整段会话最老的一页。
+    @Test
+    fun `growing from a partial page never renders the oldest nodes`() {
+        // 首次打开只加载了最近一页时创建的窗口
+        val window = ChatMessageWindowState(initialCount = 120)
+        assertEquals(0, window.start)
+
+        // 全量补齐发生在同一次组合里：起点必须立刻贴住尾部，不能停在 0
+        assertEquals(380, window.visibleStart(500))
+        assertEquals(500, window.visibleEnd(500))
+        assertEquals(1, window.topOffsetFor(500))
+        assertEquals(120, window.localIndexFor(499, 500))
+    }
+
+    @Test
+    fun `appending after the full history rides the tail`() {
+        val window = ChatMessageWindowState(initialCount = 120)
+        window.sync(500)
+        // 新消息追加后窗口跟着前进一行，锚点仍在最后一页
+        assertEquals(381, window.visibleStart(501))
+        assertEquals(501, window.visibleEnd(501))
+        assertEquals(120, window.localIndexFor(500, 501))
+    }
+
+    @Test
+    fun `generation finish trimming keeps the same messages on screen`() {
+        val window = ChatMessageWindowState(initialCount = 500)
+        assertEquals(380, window.visibleStart(500))
+        // trimHistoryToRecent 把内存裁到最近 120 条
+        window.sync(120)
+        assertEquals(0, window.visibleStart(120))
+        assertEquals(120, window.visibleEnd(120))
+        assertEquals(0, window.topOffsetFor(120))
+    }
+
+    @Test
+    fun `expanded window keeps the reading position while messages arrive`() {
+        val window = ChatMessageWindowState(initialCount = 500)
+        window.loadOlder()
+        assertEquals(260, window.visibleStart(500))
+        window.sync(501, atBottom = false)
+        assertEquals(260, window.visibleStart(501))
+        // 窗口长度不变，新消息只是追加在尾部之外
+        assertEquals(380, window.visibleEnd(501))
+    }
 }
