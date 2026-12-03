@@ -119,7 +119,7 @@ class LargeFontAccessibilityTest {
 
         // 默认字号下三个按钮仍然在同一行：中心线一致
         centers.forEach { center ->
-            assertEquals(centers.first(), center.value, 1f)
+            assertEquals(centers.first().value, center.value, 1f)
         }
     }
 
