@@ -7,12 +7,25 @@ import me.rerere.ai.provider.Model
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.skills.SkillMetadata
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 
 class SkillsToolsTest {
+
+    /** tool.execute 是 suspend，JUnit 的 assertThrows 收的是普通 lambda，这里补一个挂起版本。 */
+    private suspend fun <T : Throwable> assertSuspendThrows(type: Class<T>, block: suspend () -> Unit): T {
+        try {
+            block()
+        } catch (t: Throwable) {
+            if (type.isInstance(t)) return type.cast(t)
+            throw t
+        }
+        throw AssertionError("expected ${type.simpleName} but nothing was thrown")
+    }
     @get:Rule
     val tempFolder = TemporaryFolder()
 
@@ -75,5 +88,89 @@ class SkillsToolsTest {
         // 模型照抄转义后的名称也能加载
         val result = tool.execute(buildJsonObject { put("name", "a&amp;b") })
         assertEquals("Escaped body", (result.single() as UIMessagePart.Text).text)
+    }
+
+    @Test
+    fun `disabled skill is not exposed as a tool`() = runBlocking {
+        val enabledDir = tempFolder.newFolder("enabled")
+        enabledDir.resolve("SKILL.md").writeText("---\nname: Enabled\ndescription: On\n---\nmain body")
+        val disabledDir = tempFolder.newFolder("disabled")
+        disabledDir.resolve("SKILL.md").writeText("---\nname: Disabled\ndescription: Off\n---\nsecret body")
+
+        val tools = createSkillTools(
+            enabledSkills = setOf("Enabled"),
+            allSkills = listOf(
+                SkillMetadata(name = "Enabled", description = "On", skillDir = enabledDir),
+                SkillMetadata(name = "Disabled", description = "Off", skillDir = disabledDir),
+            ),
+        )
+
+        assertEquals(1, tools.size)
+        assertEquals("use_skill", tools.single().name)
+    }
+
+    @Test
+    fun `unknown skill name returns available guidance without reading another skill`() = runBlocking {
+        val enabledDir = tempFolder.newFolder("main")
+        enabledDir.resolve("SKILL.md").writeText("---\nname: Main\ndescription: On\n---\nmain body")
+        val otherDir = tempFolder.newFolder("other")
+        otherDir.resolve("SKILL.md").writeText("---\nname: Other\ndescription: Off\n---\nother secret")
+
+        val tool = createSkillTools(
+            enabledSkills = setOf("Main"),
+            allSkills = listOf(
+                SkillMetadata(name = "Main", description = "On", skillDir = enabledDir),
+                SkillMetadata(name = "Other", description = "Off", skillDir = otherDir),
+            ),
+        ).single()
+
+        val failure = assertSuspendThrows(IllegalStateException::class.java) {
+            tool.execute(buildJsonObject { put("name", "Ghost") })
+        }
+        assertTrue(failure.message!!.contains("Main"))
+        assertFalse(failure.message!!.contains("other secret"))
+    }
+
+    @Test
+    fun `reference path traversal and absolute path are rejected`() = runBlocking {
+        val skillDir = tempFolder.newFolder("skill")
+        skillDir.resolve("SKILL.md").writeText("---\nname: Main\ndescription: On\n---\nmain body")
+        val sibling = tempFolder.newFolder("sibling")
+        val secret = File(sibling, "secret.txt").apply { writeText("sibling secret") }
+
+        val tool = createSkillTools(
+            enabledSkills = setOf("Main"),
+            allSkills = listOf(SkillMetadata(name = "Main", description = "On", skillDir = skillDir)),
+        ).single()
+
+        val traversal = assertSuspendThrows(IllegalStateException::class.java) {
+            tool.execute(buildJsonObject { put("name", "Main"); put("path", "../sibling/secret.txt") })
+        }
+        assertTrue(traversal.message!!.contains("outside the skill directory"))
+
+        val absolute = assertSuspendThrows(IllegalStateException::class.java) {
+            tool.execute(buildJsonObject { put("name", "Main"); put("path", "/etc/passwd") })
+        }
+        assertTrue(absolute.message!!.contains("outside the skill directory"))
+
+        assertEquals("sibling secret", secret.readText())
+    }
+
+    @Test
+    fun `oversized referenced skill file is rejected before reading`() = runBlocking {
+        val skillDir = tempFolder.newFolder("big")
+        skillDir.resolve("SKILL.md").writeText("---\nname: Big\ndescription: On\n---\nmain body")
+        val big = File(skillDir, "data.bin").apply { writeBytes(ByteArray(MAX_SKILL_FILE_BYTES.toInt() + 1)) }
+
+        val tool = createSkillTools(
+            enabledSkills = setOf("Big"),
+            allSkills = listOf(SkillMetadata(name = "Big", description = "On", skillDir = skillDir)),
+        ).single()
+
+        val failure = assertSuspendThrows(IllegalArgumentException::class.java) {
+            tool.execute(buildJsonObject { put("name", "Big"); put("path", "data.bin") })
+        }
+        assertTrue(failure.message!!.contains("too large"))
+        assertTrue(big.exists())
     }
 }
