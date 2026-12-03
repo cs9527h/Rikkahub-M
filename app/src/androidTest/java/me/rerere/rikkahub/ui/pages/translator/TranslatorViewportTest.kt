@@ -17,6 +17,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -33,8 +34,9 @@ class TranslatorViewportTest {
         compose.setContent {
             MaterialExpressiveTheme {
                 with(LocalDensity.current) {
-                    compactWidthPx = 320.dp.roundToPx()
-                    capWidthPx = 720.dp.roundToPx()
+                    // 用 density 直接换算，避免依赖 Dp.roundToPx 的接收者解析。
+                    compactWidthPx = (320 * density).roundToInt()
+                    capWidthPx = (720 * density).roundToInt()
                 }
                 Box(
                     Modifier.requiredSize(
