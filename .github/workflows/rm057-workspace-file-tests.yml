@@ -1,0 +1,103 @@
+name: RM-057 workspace file boundary tests
+
+# RM-057（Workspace 文件/终端权限隔离）的 JVM 回归。
+# 之前没有任何 CI 任务跑过 `:workspace:testDebugUnitTest`：workspace 模块的边界用例
+# （软链不跟随删除、根路径守卫、glob/grep 越界过滤）只在本地跑过，PR 上无从验证。
+# 这里只跑这组 JVM 用例，不启动模拟器、不改 daily-build 门禁。
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'workspace/src/**'
+      - 'workspace/build.gradle.kts'
+      - '.github/workflows/rm057-workspace-file-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rm057-workspace-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  workspace-file-tests:
+    name: Workspace file boundary JVM tests
+    if: >-
+      github.repository == 'cs9527h/Rikkahub-M' &&
+      (github.event_name == 'workflow_dispatch' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare web-ui build tools
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.15.0 --activate
+          pnpm --dir web-ui install --frozen-lockfile
+      - name: Install Android SDK packages
+        run: bash scripts/ci/install-android-sdk.sh
+      - name: Run workspace file boundary tests
+        run: |
+          bash scripts/ci/gradle-retry.sh ./gradlew :workspace:testDebugUnitTest \
+            --tests 'me.rerere.workspace.WorkspaceFileSystemBoundaryTest' \
+            --tests 'me.rerere.workspace.FileTreeDeleteTest' \
+            --stacktrace --no-daemon
+      - name: Require the glob boundary case to have actually run
+        # 只认 XML 里的实际执行记录：任务被跳过、用例被改名或没跑到，都不能算绿。
+        run: |
+          python3 - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          class_name = "me.rerere.workspace.WorkspaceFileSystemBoundaryTest"
+          wanted = {
+              "globOnlyReturnsPathsThatResolveInsideTheWorkspaceRoot",
+              "grepSkipsFileAndDirectorySymlinksAndKeepsNormalMatches",
+              "recursiveDeleteDoesNotFollowNestedDirectorySymlinks",
+          }
+          reports = sorted(Path("workspace/build/test-results").rglob("TEST-*.xml"))
+          if not reports:
+              sys.exit("no workspace test-results XML found")
+          seen, failures = set(), []
+          for report in reports:
+              for case in ET.parse(report).getroot().iter("testcase"):
+                  if case.get("classname") != class_name:
+                      continue
+                  name = case.get("name")
+                  seen.add(name)
+                  bad = [child.tag for child in case if child.tag in ("failure", "error", "skipped")]
+                  if bad:
+                      failures.append(f"{name}: {bad}")
+          missing = wanted - seen
+          if missing:
+              sys.exit(f"missing workspace boundary cases: {sorted(missing)}")
+          if failures:
+              sys.exit("workspace boundary cases not clean: " + "; ".join(failures))
+          print(f"ok: {sorted(wanted)} ran and passed")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RM-057-workspace-test-results
+          path: workspace/build/test-results/**
+          if-no-files-found: warn
+          retention-days: 7

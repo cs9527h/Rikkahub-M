@@ -21,13 +21,14 @@ import java.security.MessageDigest
 import java.time.Instant
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import java.util.concurrent.ConcurrentHashMap
+import java.util.Collections
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.toJavaDuration
 
 private const val TAG = "RemoteFileStore"
+private const val MAX_METADATA_ENTRIES = 512
 
 /**
  * 把本地文件传到 S3 换成临时公网地址，供只接受 URL 的接口使用（媒体生成的参考素材、聊天附件等）。
@@ -49,11 +50,11 @@ class RemoteFileStore internal constructor(
     )
 
     private val mutex = Mutex()
-    private val hashes = ConcurrentHashMap<String, FileHash>()
+    private val hashes = Collections.synchronizedMap(recentMetadata<String, FileHash>())
 
     // 以下状态只在持有 mutex 时读写
     private var knownConfig: S3Config? = null
-    private val knownObjects = HashMap<String, KnownObject>()
+    private val knownObjects = recentMetadata<String, KnownObject>()
     private var lastSweepAt: Instant? = null
 
     val isConfigured: Boolean
@@ -169,6 +170,10 @@ class RemoteFileStore internal constructor(
 
     private data class KnownObject(val lastModified: Instant, val checkedAt: Instant)
 
+    internal suspend fun cachedMetadataCounts(): Pair<Int, Int> = mutex.withLock {
+        hashes.size to knownObjects.size
+    }
+
     companion object {
         const val KEY_PREFIX = "rikkahub_uploads/"
 
@@ -181,6 +186,13 @@ class RemoteFileStore internal constructor(
         private val SWEEP_INTERVAL = 24.hours
     }
 }
+
+// Eviction only discards metadata. A later upload recomputes the hash or rechecks the bucket.
+private fun <K, V> recentMetadata(): MutableMap<K, V> =
+    object : LinkedHashMap<K, V>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, V>?): Boolean =
+            size > MAX_METADATA_ENTRIES
+    }
 
 data class RemoteFile(
     val key: String,

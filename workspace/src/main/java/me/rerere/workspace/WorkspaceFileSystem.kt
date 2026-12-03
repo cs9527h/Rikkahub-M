@@ -118,11 +118,15 @@ class WorkspaceFileSystem(
         val start = resolvePath(root, path)
         require(start.exists()) { "Path does not exist: $path" }
         val matcher = FileSystems.getDefault().getPathMatcher("glob:$pattern")
+        val rootPath = root.canonicalFile.toPath()
         return walk(start) { paths ->
             paths
                 .filter { Files.isRegularFile(it) || Files.isDirectory(it) }
+                // 软链解析后必须仍落在工作区内：指向根外的条目（工作区里 ln -s <app 私有目录>）
+                // 一旦列出来，调用方拿到的就是一条读不了、也删不了的路径，和 grep 的策略保持一致。
+                .filter { it.insideRoot(rootPath) }
                 .filter { !it.toFile().name.startsWith(".l2s.") }
-                .filter { matcher.matches(root.toPath().relativize(it).normalizeForMatch()) }
+                .filter { matcher.matches(rootPath.relativize(it).normalizeForMatch()) }
                 .take(config.maxListEntries)
                 .map { it.toFile().toEntry(root) }
                 .toList()
@@ -230,4 +234,8 @@ class WorkspaceFileSystem(
 
     private fun Path.relativeToString(): String =
         joinToString("/") { it.name }
+
+    /** 软链解析后是否仍在 [rootPath] 内；悬空软链和解析失败的条目一并算作在外 */
+    private fun Path.insideRoot(rootPath: Path): Boolean =
+        runCatching { toRealPath() }.getOrNull()?.startsWith(rootPath) == true
 }

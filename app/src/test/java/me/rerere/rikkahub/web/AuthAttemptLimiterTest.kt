@@ -46,6 +46,30 @@ class AuthAttemptLimiterTest {
     }
 
     @Test
+    fun `a blocked source cannot grow the failure queue without bound`() {
+        val limiter = limiter()
+        repeat(1_000) { limiter.recordFailure("10.0.0.6") }
+        assertTrue(limiter.isBlocked("10.0.0.6"))
+        assertTrue(
+            "锁定后同一来源最多保留 5 条时间戳，脚本持续轰炸也不能把内存撑大",
+            limiter.trackedFailureCount("10.0.0.6") <= 5,
+        )
+    }
+
+    @Test
+    fun `hammering during a lockout cannot extend it`() {
+        val limiter = limiter(windowMillis = 60_000L)
+        repeat(5) { limiter.recordFailure("10.0.0.7") }
+        assertTrue(limiter.isBlocked("10.0.0.7"))
+
+        // 锁定后脚本持续轰炸：这些失败不应把锁定窗口一直往后推
+        now = 59_000L
+        repeat(1_000) { limiter.recordFailure("10.0.0.7") }
+        now = 61_000L
+        assertFalse("轰炸结束后应按最初的失败窗口解锁，而不是被无限续期", limiter.isBlocked("10.0.0.7"))
+    }
+
+    @Test
     fun `failures expire after the sliding window`() {
         val limiter = limiter(windowMillis = 60_000L)
         repeat(5) { limiter.recordFailure("10.0.0.3") }

@@ -107,6 +107,43 @@ class PhoneUseToolTest {
     }
 
     @Test
+    fun `payment and destructive buttons are left to the user`() = runTest {
+        manager.attach(controller)
+        call { put("action", "observe") }
+        val error = runCatching {
+            call {
+                put("action", "tap")
+                put("element", 3)
+            }
+        }.exceptionOrNull()
+        assertTrue(error!!.message!!.contains("payment or destructive"))
+        assertTrue(controller.gestures.isEmpty())
+
+        // 普通按钮不受影响
+        call {
+            put("action", "tap")
+            put("element", 0)
+        }
+        assertEquals(1, controller.gestures.size)
+    }
+
+    @Test
+    fun `submitting text needs one user approval but plain taps do not`() {
+        assertTrue(
+            tool.needsApproval(
+                buildJsonObject {
+                    put("action", "type")
+                    put("text", "hi")
+                    put("submit", true)
+                },
+            ),
+        )
+        assertTrue(tool.needsApproval(buildJsonObject { put("action", "press"); put("key", "enter") }))
+        assertFalse(tool.needsApproval(buildJsonObject { put("action", "tap"); put("element", 0) }))
+        assertFalse(tool.needsApproval(buildJsonObject { put("action", "observe") }))
+    }
+
+    @Test
     fun `tap by grid coordinates converts to pixels`() = runTest {
         manager.attach(controller)
         // 模型有时把数字写成字符串
@@ -285,6 +322,7 @@ class PhoneUseToolTest {
                 element(0, "Button", "Send", 440, 1100, 640, 1300, clickable = true),
                 element(1, "EditText", "Message", 0, 2100, 540, 2220, editable = true, focused = true),
                 element(2, "ImageView", "", 900, 100, 1000, 200, clickable = true, resourceId = "btn_more"),
+                element(3, "Button", "立即支付", 100, 300, 300, 400, clickable = true),
             ),
             truncated = false,
         )

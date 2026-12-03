@@ -25,6 +25,10 @@ fun toolFailureMessage(toolName: String, error: Throwable): String {
 fun toolNotFoundMessage(toolName: String): String =
     "Tool \"${safeToolName(toolName)}\" failed: not found in this turn. Refresh the tool list before calling it again."
 
+/** MCP 连接不可用：会话已断或还没完成握手，重发调用不会成功。 */
+fun mcpUnavailableMessage(toolName: String): String =
+    "Tool \"${safeToolName(toolName)}\" failed: the MCP server is not connected. Reconnect it in Settings, then retry."
+
 /** 参数不是合法 JSON：不复制原文（可能含用户数据），只说明要修参数。 */
 fun toolArgumentsMessage(toolName: String): String =
     "Tool \"${safeToolName(toolName)}\" failed: arguments are not valid JSON. Fix the arguments and retry."
