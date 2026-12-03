@@ -52,6 +52,8 @@ import me.rerere.ai.util.KeyRoulette
 import me.rerere.ai.util.configureReferHeaders
 import me.rerere.ai.util.configureSessionHeaders
 import me.rerere.ai.util.encodeBase64
+import me.rerere.ai.util.encodeDocument
+import me.rerere.ai.util.asTextOrNotice
 import me.rerere.ai.util.json
 import me.rerere.ai.util.logRequestBody
 import me.rerere.ai.util.mergeCustomBody
@@ -673,12 +675,34 @@ class ChatCompletionsAPI(
                                 })
                             }
 
+                            // Chat Completions 没有音频/视频内容块：与其静默丢掉附件（用户以为已经发出去），
+                            // 不如留一条确定的占位文本，让模型知道这一轮带了它读不到的内容。
+                            is UIMessagePart.Audio -> add(unsupportedMediaPlaceholder("Audio"))
+                            is UIMessagePart.Video -> add(unsupportedMediaPlaceholder("Video"))
+
+                            // 文档同样没有内容块，但文本类附件可以内联正文；PDF/Office 留明确占位。
+                            is UIMessagePart.Document -> add(documentTextBlock(part))
+
                             else -> {}
                         }
                     }
                 }
             }
         })
+    }
+
+    private fun unsupportedMediaPlaceholder(kind: String) = buildJsonObject {
+        put("type", "text")
+        put("text", "[$kind omitted: the current provider does not accept $kind input]")
+    }
+
+    private fun documentTextBlock(part: UIMessagePart.Document) = buildJsonObject {
+        put("type", "text")
+        put(
+            "text",
+            part.encodeDocument().getOrNull()?.asTextOrNotice()
+                ?: "[Document omitted: ${part.fileName} (${part.mime}): could not be read]"
+        )
     }
 
     private fun UIMessagePart.Tool.toToolResultContent(supportInputModalities: List<Modality>): JsonElement {
@@ -690,6 +714,8 @@ class ChatCompletionsAPI(
                 when (part) {
                     is UIMessagePart.Text -> part.text
                     is UIMessagePart.Image -> "[Image output omitted: current model does not support image input]"
+                    is UIMessagePart.Document -> part.encodeDocument().getOrNull()?.asTextOrNotice()
+                        ?: "[Document output omitted: ${part.fileName}]"
                     else -> null
                 }
             }.joinToString("\n"))
@@ -720,6 +746,8 @@ class ChatCompletionsAPI(
                                 }
                             })
                         }
+
+                        is UIMessagePart.Document -> add(documentTextBlock(part))
 
                         else -> {}
                     }
@@ -837,7 +865,13 @@ class ChatCompletionsAPI(
     }
 
     private fun List<UIMessagePart>.isOnlyTextPart(): Boolean {
-        val gonnaSend = filter { it is UIMessagePart.Text || it is UIMessagePart.Image }.size
+        // 音频/视频现在也会序列化成占位块，必须计入"要发送的 part"，
+        // 否则「文本 + 音频」会被判成纯文本，附件又被整条丢掉。
+        val gonnaSend = filter {
+            it is UIMessagePart.Text || it is UIMessagePart.Image ||
+                it is UIMessagePart.Audio || it is UIMessagePart.Video ||
+                it is UIMessagePart.Document
+        }.size
         val texts = filter { it is UIMessagePart.Text }.size
         return gonnaSend == texts && texts == 1
     }

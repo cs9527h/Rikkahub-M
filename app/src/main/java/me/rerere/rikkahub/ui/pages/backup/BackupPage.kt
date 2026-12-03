@@ -31,6 +31,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ModalBottomSheet
@@ -58,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.withContext
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.hugeicons.HugeIcons
@@ -84,6 +86,7 @@ import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.pages.backup.components.BackupDialog
 import me.rerere.rikkahub.ui.pages.backup.components.backupContentItem
+import me.rerere.rikkahub.ui.pages.backup.components.webDavPlaintextWarningColors
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.UiState
 import me.rerere.rikkahub.utils.fileSizeToString
@@ -463,6 +466,10 @@ private fun StorageSheet(
     val toaster = LocalToaster.current
     val resources = LocalResources.current
     var testing by remember { mutableStateOf(false) }
+    // CardGroup 的 item/formItem 是普通 DSL，不是 @Composable 上下文：MaterialTheme 和
+    // ListItemDefaults.colors 都只能在组合期取，所以在这里先算好再传进去。
+    val plaintextWarningColors = webDavPlaintextWarningColors(MaterialTheme.colorScheme)
+    val plaintextWarningItemColors = ListItemDefaults.colors(containerColor = plaintextWarningColors.container)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -521,13 +528,16 @@ private fun StorageSheet(
                         )
                     }
                     if (plaintextWarning) {
-                        item(headlineContent = {
-                            Text(
-                                text = "当前地址是 http://，用户名与密码会以明文传输。建议改用 https:// 地址。",
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        })
+                        item(
+                            colors = plaintextWarningItemColors,
+                            headlineContent = {
+                                Text(
+                                    text = "当前地址是 http://，用户名与密码会以明文传输。建议改用 https:// 地址。",
+                                    color = plaintextWarningColors.text,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            },
+                        )
                     }
                     formItem(headlineContent = { Text("用户名") }) {
                         OutlinedTextField(
@@ -774,47 +784,58 @@ private fun ImportSheet(
     var type by remember { mutableStateOf("chatbox") }
     var busy by remember { mutableStateOf(false) }
     var cherryPreview by remember { mutableStateOf<List<ProviderSetting>?>(null) }
+    var cherryFile by remember { mutableStateOf<File?>(null) }
+    var chatboxPreview by remember { mutableStateOf<ChatboxPreviewDraft?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         val chosenType = type
         scope.launch {
             busy = true
             if (chosenType == "cherry") {
+                val temp = File.createTempFile("cherry-preview-", ".zip", context.cacheDir)
                 runUiOperation("Backup.previewCherryStudio", { Log.e("BackupPage", it) }, { busy = false }) {
                     withContext(Dispatchers.IO) {
-                        val temp = File.createTempFile("cherry-preview-", ".zip", context.cacheDir)
-                        try {
-                            requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
-                                FileOutputStream(temp).use { copyTo(it, input) }
-                            }
-                            vm.previewCherryStudioProviders(temp)
-                        } finally {
-                            temp.delete()
+                        requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+                            FileOutputStream(temp).use { copyTo(it, input) }
                         }
+                        vm.previewCherryStudioProviders(temp)
                     }
                 }.onSuccess {
-                    if (it.isEmpty()) toaster.show("没有可新增的提供商，现有设置未修改。")
-                    else cherryPreview = it
+                    cherryFile = temp
+                    cherryPreview = it
+                    if (it.isEmpty()) toaster.show("未发现可新增的提供商，确认后将只导入会话。")
                 }.onFailure {
-                    toaster.show("无法读取 Cherry Studio 提供商备份。", type = ToastType.Error)
+                    temp.delete()
+                    toaster.show("无法读取 Cherry Studio 备份。", type = ToastType.Error)
+                }
+                return@launch
+            }
+            if (chosenType == "chatbox") {
+                // 先只读预览，让用户看清会导入哪些会话与供应商，再执行写入。
+                runUiOperation("Backup.previewChatbox", { Log.e("BackupPage", it) }, { busy = false }) {
+                    withContext(Dispatchers.IO) {
+                        val temp = File(context.cacheDir, "chatbox_${System.currentTimeMillis()}.zip")
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            FileOutputStream(temp).use { copyTo(it, input) }
+                        }
+                        val preview = vm.previewChatbox(temp)
+                        ChatboxPreviewDraft(temp, preview)
+                    }
+                }.onSuccess { draft ->
+                    if (draft.preview.sessions.isEmpty() && draft.preview.providers.isEmpty()) {
+                        draft.file.delete()
+                        toaster.show("这个备份里没有可导入的会话或提供商。")
+                    } else {
+                        chatboxPreview = draft
+                    }
+                }.onFailure {
+                    toaster.show("无法读取 Chatbox 备份，现有数据未修改。", type = ToastType.Error)
                 }
                 return@launch
             }
             runUiOperation("Backup.import", { Log.e("BackupPage", it) }, { busy = false }) {
                 when (chosenType) {
-                    "chatbox" -> {
-                        val temp = File(context.cacheDir, "chatbox_${System.currentTimeMillis()}.zip")
-                        try {
-                            withContext(Dispatchers.IO) {
-                                context.contentResolver.openInputStream(uri)?.use { input ->
-                                    FileOutputStream(temp).use { copyTo(it, input) }
-                                }
-                            }
-                            vm.restoreFromChatBox(temp)
-                        } finally {
-                            temp.delete()
-                        }
-                    }
+                    "chatbox" -> error("Chatbox import must be confirmed in the preview dialog")
                     "deepseek" -> vm.restoreFromDeepSeek(uri)
                     "upstream" -> vm.restoreFromStream({ context.contentResolver.openInputStream(uri) })
                     else -> error("Unsupported backup type")
@@ -858,23 +879,84 @@ private fun ImportSheet(
             ) { Text(if (busy) "处理中…" else if (type == "cherry") "选择文件并预览" else "选择文件并导入") }
         }
     }
+    chatboxPreview?.let { draft ->
+        ChatboxImportPreviewDialog(
+            preview = draft.preview,
+            busy = busy,
+            onDismiss = {
+                if (!busy) {
+                    draft.file.delete()
+                    chatboxPreview = null
+                }
+            },
+            onConfirm = { conversationIds, providerIds ->
+                if (!busy) {
+                    busy = true
+                    scope.launch {
+                        runUiOperation("Backup.importChatbox", { Log.e("BackupPage", it) }, { busy = false }) {
+                            try {
+                                vm.restoreFromChatBox(
+                                    file = draft.file,
+                                    selectedConversationIds = conversationIds,
+                                    selectedProviderIds = providerIds,
+                                )
+                            } finally {
+                                draft.file.delete()
+                            }
+                        }.onSuccess { result ->
+                            chatboxPreview = null
+                            toaster.show(
+                                "已导入 ${result.importedConversations} 个会话、${result.importedProviders} 个提供商",
+                                type = ToastType.Success,
+                            )
+                            onRestart()
+                        }.onFailure {
+                            chatboxPreview = null
+                            toaster.show("导入失败：" + (it.message ?: "未知错误"), type = ToastType.Error)
+                        }
+                        busy = false
+                    }
+                }
+            },
+        )
+    }
     cherryPreview?.let { providers ->
         CherryProviderPreview(
             providers = providers,
             busy = busy,
-            onDismiss = { if (!busy) cherryPreview = null },
+            onDismiss = {
+                if (!busy) {
+                    cherryPreview = null
+                    cherryFile?.delete()
+                    cherryFile = null
+                }
+            },
             onConfirm = { selection ->
                 if (!busy) {
                     busy = true
+                    val file = cherryFile
                     scope.launch {
                         runUiOperation("Backup.importCherryStudio", { Log.e("BackupPage", it) }, { busy = false }) {
-                            vm.importCherryStudioProviders(selection)
-                        }.onSuccess { count ->
+                            val providerCount = vm.importCherryStudioProviders(selection)
+                            val conversationResult = file?.let { vm.importCherryStudioConversations(it) }
+                            providerCount to conversationResult
+                        }.onSuccess { (providerCount, conversationResult) ->
                             cherryPreview = null
-                            toaster.show(if (count > 0) "已导入 $count 个提供商。" else "没有可新增的提供商，现有设置未修改。")
+                            cherryFile = null
+                            file?.delete()
+                            val invalidReason = conversationResult?.invalidReason
+                            if (invalidReason != null) {
+                                toaster.show("会话导入失败：$invalidReason", type = ToastType.Error)
+                            } else {
+                                val importedConversations = conversationResult?.importedConversations ?: 0
+                                val skippedConversations = conversationResult?.skippedExistingConversations ?: 0
+                                val skippedSuffix =
+                                    if (skippedConversations > 0) "，跳过 $skippedConversations 个已存在会话" else ""
+                                toaster.show("已导入 $providerCount 个提供商、$importedConversations 个会话$skippedSuffix")
+                            }
                             onDone()
                         }.onFailure {
-                            toaster.show("未能完成 Cherry Studio 提供商导入。", type = ToastType.Error)
+                            toaster.show("未能完成 Cherry Studio 导入。", type = ToastType.Error)
                         }
                     }
                 }
@@ -891,44 +973,175 @@ private fun CherryProviderPreview(
     onConfirm: (List<ProviderSetting>) -> Unit,
 ) {
     var selected by remember(providers) { mutableStateOf(emptySet<Int>()) }
+    val hasProviders = providers.isNotEmpty()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("选择要导入的提供商") },
+        title = { Text("Cherry Studio 导入预览") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LazyColumn(Modifier.heightIn(max = 300.dp)) {
-                    items(providers.size) { index ->
-                        val provider = providers[index]
-                        val checked = index in selected
-                        Row(
-                            modifier = Modifier.fillMaxWidth().toggleable(
-                                value = checked,
-                                enabled = !busy,
-                                role = Role.Checkbox,
-                                onValueChange = { selected = if (it) selected + index else selected - index },
-                            ).padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Checkbox(checked = checked, onCheckedChange = null, enabled = !busy)
-                            Column {
-                                Text(provider.name)
-                                Text("${provider.models.size} 个模型")
+                if (hasProviders) {
+                    LazyColumn(Modifier.heightIn(max = 300.dp)) {
+                        items(providers.size) { index ->
+                            val provider = providers[index]
+                            val checked = index in selected
+                            Row(
+                                modifier = Modifier.fillMaxWidth().toggleable(
+                                    value = checked,
+                                    enabled = !busy,
+                                    role = Role.Checkbox,
+                                    onValueChange = { selected = if (it) selected + index else selected - index },
+                                ).padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Checkbox(checked = checked, onCheckedChange = null, enabled = !busy)
+                                Column {
+                                    Text(provider.name)
+                                    Text("${provider.models.size} 个模型")
+                                }
                             }
                         }
                     }
+                    TextButton(onClick = { selected = providers.indices.toSet() }, enabled = !busy) { Text("全选") }
+                } else {
+                    Text("没有可新增的提供商。")
                 }
-                TextButton(onClick = { selected = providers.indices.toSet() }, enabled = !busy) { Text("全选") }
+                Text("备份中的会话会一并导入；已存在的会话自动跳过。")
             }
         },
         confirmButton = {
             TextButton(
-                enabled = selected.isNotEmpty() && !busy,
+                enabled = (!hasProviders || selected.isNotEmpty()) && !busy,
                 onClick = { onConfirm(providers.filterIndexed { index, _ -> index in selected }) },
-            ) { Text("导入所选项") }
+            ) { Text(if (hasProviders) "导入所选项" else "仅导入会话") }
         },
         dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("取消") } },
     )
+}
+
+private data class ChatboxPreviewDraft(
+    val file: File,
+    val preview: me.rerere.rikkahub.data.sync.importer.ChatboxImportPreview,
+)
+
+/**
+ * 导入前预览：列出会话与供应商、标出已存在的条目，允许按条勾选。
+ * 已存在的会话/供应商默认不勾选，避免重复导入。
+ */
+@Composable
+private fun ChatboxImportPreviewDialog(
+    preview: me.rerere.rikkahub.data.sync.importer.ChatboxImportPreview,
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (Set<Uuid>, Set<Uuid>) -> Unit,
+) {
+    val importableConversations = remember(preview) {
+        preview.sessions.filterNot { it.alreadyExists }.map { it.conversationId }.toSet()
+    }
+    val importableProviders = remember(preview) {
+        preview.providers.filterNot { it.alreadyExists }.map { it.id }.toSet()
+    }
+    var selectedConversations by remember(preview) { mutableStateOf(importableConversations) }
+    var selectedProviders by remember(preview) { mutableStateOf(importableProviders) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("确认导入 Chatbox 备份") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "共 ${preview.sessions.size} 个会话、${preview.providers.size} 个提供商、" +
+                        "${preview.imageResourceCount} 张图片资源，已勾选的新条目会被写入。",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                    if (preview.providers.isNotEmpty()) {
+                        item { Text("提供商", style = MaterialTheme.typography.titleSmall) }
+                        items(preview.providers.size) { index ->
+                            val provider = preview.providers[index]
+                            val checked = provider.id in selectedProviders
+                            PreviewCheckRow(
+                                title = provider.name,
+                                subtitle = if (provider.alreadyExists) "已存在，跳过" else "${provider.modelCount} 个模型",
+                                checked = checked,
+                                enabled = !busy && !provider.alreadyExists,
+                                onCheckedChange = { value ->
+                                    selectedProviders = if (value) selectedProviders + provider.id
+                                    else selectedProviders - provider.id
+                                },
+                            )
+                        }
+                    }
+                    if (preview.sessions.isNotEmpty()) {
+                        item { Text("会话", style = MaterialTheme.typography.titleSmall) }
+                        items(preview.sessions.size) { index ->
+                            val session = preview.sessions[index]
+                            val checked = session.conversationId in selectedConversations
+                            PreviewCheckRow(
+                                title = session.title,
+                                subtitle = if (session.alreadyExists) "已存在，跳过"
+                                else "${session.messageCount} 条消息",
+                                checked = checked,
+                                enabled = !busy && !session.alreadyExists,
+                                onCheckedChange = { value ->
+                                    selectedConversations = if (value) selectedConversations + session.conversationId
+                                    else selectedConversations - session.conversationId
+                                },
+                            )
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        enabled = !busy,
+                        onClick = {
+                            selectedConversations = importableConversations
+                            selectedProviders = importableProviders
+                        },
+                    ) { Text("全选新条目") }
+                    TextButton(
+                        enabled = !busy,
+                        onClick = {
+                            selectedConversations = emptySet()
+                            selectedProviders = emptySet()
+                        },
+                    ) { Text("全不选") }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !busy && (selectedConversations.isNotEmpty() || selectedProviders.isNotEmpty()),
+                onClick = { onConfirm(selectedConversations, selectedProviders) },
+            ) { Text(if (busy) "导入中…" else "导入所选项") }
+        },
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun PreviewCheckRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().toggleable(
+            value = checked,
+            enabled = enabled,
+            role = Role.Checkbox,
+            onValueChange = onCheckedChange,
+        ).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
+        Column {
+            Text(title, style = MaterialTheme.typography.bodyMedium)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall)
+        }
+    }
 }
 
 /** 字节流复制：不解码内容，避免大备份对象在内存里变形。 */

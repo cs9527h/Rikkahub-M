@@ -76,13 +76,16 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.flowWithLifecycle
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.map
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowDown01
@@ -104,13 +107,17 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.db.entity.ManagedFileEntity
 import me.rerere.rikkahub.data.files.AvatarReferences
+import me.rerere.rikkahub.data.files.AttachmentCleanupPlan
 import me.rerere.rikkahub.data.files.AvatarStorage
+import me.rerere.rikkahub.data.files.AttachmentReferenceSnapshot
 import me.rerere.rikkahub.data.files.CatalogAssistantFilter
 import me.rerere.rikkahub.data.files.CatalogFile
 import me.rerere.rikkahub.data.files.FileFolders
 import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.files.ManagedFileType
+import me.rerere.rikkahub.data.files.pageAttachmentCleanup
 import me.rerere.rikkahub.data.files.exportManagedFile
+import me.rerere.rikkahub.data.files.planAttachmentCleanup
 import me.rerere.rikkahub.data.repository.FilesRepository
 import me.rerere.rikkahub.service.ChatService
 import me.rerere.rikkahub.ui.components.ai.ExtensionEmptyState
@@ -122,6 +129,10 @@ import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.fileSizeToString
 import org.koin.compose.koinInject
 import java.io.File
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -254,6 +265,9 @@ fun SettingFilesPage(
         exportFile = exportFile,
         onPreview = { preview = it },
         onRefresh = { refresh++ },
+        cleanupLastModified = { entity ->
+            runCatching { filesManager.getFile(entity).lastModified() }.getOrNull()
+        },
         onDeletionResult = { result, batch, avatar ->
             toaster.show(when {
                 batch -> if (result.allDeleted) cleanedMessage else listOfNotNull(
@@ -439,33 +453,151 @@ private enum class CleanRange {
 }
 
 @Composable
-internal fun CleanFilesSheet(snapshot: List<CatalogFile>, onClean: (List<CatalogFile>) -> Unit) {
+internal fun CleanFilesSheet(
+    snapshot: List<CatalogFile>,
+    avatarOwners: Map<String, Set<String>>,
+    backupActive: Boolean,
+    lastModified: (ManagedFileEntity) -> Long?,
+    onCancel: () -> Unit,
+    onClean: (List<CatalogFile>) -> Unit,
+) {
     var range by remember { mutableStateOf(CleanRange.DAYS_7) }
+    var page by remember { mutableStateOf(0) }
     val now = remember { System.currentTimeMillis() }
-    val targets = remember(snapshot, range, now) { cleanupManagedFiles(snapshot, range.days, now) }
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val references = remember(backupActive, avatarOwners) {
+        AttachmentReferenceSnapshot(backupActive = backupActive, avatarOwners = avatarOwners)
+    }
+    // The plan stats files on disk, so the whole decision runs off the main thread; the rules stay pure.
+    val plan by produceState<AttachmentCleanupPlan?>(null, snapshot, range, references, now) {
+        value = withContext(Dispatchers.IO) {
+            planAttachmentCleanup(
+                files = snapshot,
+                snapshot = references,
+                olderThanDays = range.days,
+                nowMillis = now,
+                lastModifiedMillis = lastModified,
+            )
+        }
+    }
+    val candidates = plan?.candidates.orEmpty()
+    val current = remember(candidates, page) { pageAttachmentCleanup(candidates, page) }
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()
+            .padding(horizontal = 16.dp).padding(bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         Text(stringResource(R.string.setting_files_page_clean_title), style = MaterialTheme.typography.headlineSmall)
-        Text(stringResource(R.string.file_manager_clean_scope), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            stringResource(R.string.file_manager_clean_scope),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (backupActive) Text(stringResource(R.string.file_manager_clean_backup_active), style = MaterialTheme.typography.bodyMedium)
         Text(stringResource(R.string.file_manager_clean_unused), style = MaterialTheme.typography.bodyMedium)
         CardGroup(modifier = Modifier.selectableGroup()) {
             CleanRange.entries.forEach { value ->
                 item(
-                    onClick = { range = value },
+                    onClick = { range = value; page = 0 },
                     modifier = Modifier.semantics { role = Role.RadioButton; selected = range == value },
-                    headlineContent = { Text(value.days?.let { stringResource(R.string.setting_files_page_clean_older_than_days, it) } ?: stringResource(R.string.setting_files_page_clean_all)) },
+                    headlineContent = {
+                        Text(
+                            value.days?.let { stringResource(R.string.setting_files_page_clean_older_than_days, it) }
+                                ?: stringResource(R.string.setting_files_page_clean_all)
+                        )
+                    },
                     leadingContent = { RadioButton(selected = range == value, onClick = null) },
                 )
             }
         }
-        Text(stringResource(R.string.file_manager_clean_summary, targets.size, managedFilesSize(targets).fileSizeToString()), style = MaterialTheme.typography.bodyMedium)
+        val cleanPlan = plan
+        if (cleanPlan == null) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        } else {
+            Text(
+                stringResource(R.string.file_manager_clean_summary, candidates.size, cleanPlan.candidateBytes.fileSizeToString()),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            if (cleanPlan.retained.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.file_manager_clean_retained, cleanPlan.retained.size),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (candidates.isEmpty()) {
+                Text(stringResource(R.string.file_manager_clean_none), style = MaterialTheme.typography.bodySmall)
+            } else {
+                Text(stringResource(R.string.file_manager_clean_candidates_title), style = MaterialTheme.typography.titleSmall)
+                current.items.forEach { entry ->
+                    Column(
+                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                entry.entity.displayName,
+                                Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                entry.sizeBytes.fileSizeToString(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text(
+                            stringResource(R.string.file_manager_clean_modified, cleanupTimestamp(entry.lastModifiedMillis)),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            stringResource(R.string.file_manager_clean_evidence),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (current.pageCount > 1) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { page = current.pageIndex - 1 }, enabled = current.hasPrevious) {
+                            Text(stringResource(R.string.file_manager_clean_previous))
+                        }
+                        Text(
+                            stringResource(R.string.file_manager_clean_page, current.pageIndex + 1, current.pageCount),
+                            Modifier.weight(1f),
+                            style = MaterialTheme.typography.labelMedium,
+                            textAlign = TextAlign.Center,
+                        )
+                        TextButton(onClick = { page = current.pageIndex + 1 }, enabled = current.hasNext) {
+                            Text(stringResource(R.string.file_manager_clean_next))
+                        }
+                    }
+                }
+            }
+        }
         Button(
-            onClick = { onClean(targets.toList()) }, enabled = targets.isNotEmpty(),
+            onClick = { onClean(candidates.map { it.file }) },
+            enabled = candidates.isNotEmpty(),
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.error,
+                contentColor = MaterialTheme.colorScheme.onError,
+            ),
         ) {
             Icon(HugeIcons.Clean, null, Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
             Text(stringResource(R.string.setting_files_page_clean_action))
         }
+        TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.setting_files_page_cancel_action))
+        }
     }
 }
+
+/** Locale-aware day stamp; a corrupt timestamp still renders instead of failing the preview. */
+private fun cleanupTimestamp(millis: Long): String = runCatching {
+    Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
+        .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+}.getOrDefault("—")

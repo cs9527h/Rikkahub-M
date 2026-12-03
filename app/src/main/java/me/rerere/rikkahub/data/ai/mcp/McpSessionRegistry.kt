@@ -21,12 +21,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -69,22 +63,6 @@ private sealed interface ConnectResult {
 }
 
 internal class McpClientUnavailableException(message: String) : IllegalStateException(message)
-
-internal class McpStatusStore {
-    private val _status = MutableStateFlow<Map<Uuid, McpStatus>>(emptyMap())
-    val status: StateFlow<Map<Uuid, McpStatus>> = _status.asStateFlow()
-
-    fun get(configId: Uuid): Flow<McpStatus> =
-        status.map { it[configId] ?: McpStatus.Idle }.distinctUntilChanged()
-
-    fun update(configId: Uuid, status: McpStatus) {
-        _status.update { current -> current + (configId to status) }
-    }
-
-    fun remove(configId: Uuid) {
-        _status.update { current -> current - configId }
-    }
-}
 
 /**
  * MCP 连接运行时注册表。
@@ -281,23 +259,24 @@ internal class McpSessionRegistry(
             session.lifecycleMutex.withLock {
                 val sdkClient = session.client ?: return@withLock
                 val connectedConfig = session.connectedConfig ?: return@withLock
-                statusStore.update(config.id, McpStatus.Connecting)
-                try {
-                    val syncedConfig = syncTools(session, sdkClient, session.config)
-                    session.config = syncedConfig
-                    if (hasSameConnectionParameters(connectedConfig, syncedConfig)) {
-                        session.connectedConfig = syncedConfig
-                        statusStore.update(config.id, McpStatus.Connected)
-                    } else {
-                        reconnectConfig = syncedConfig
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    if (oauthCoordinator.needsAuthorization(config, e)) {
-                        statusStore.update(config.id, McpStatus.NeedsAuthorization)
-                    } else {
-                        statusStore.update(config.id, McpStatus.Error.from(e))
+                statusStore.withSyncFeedback(config.id, isCurrent = { sessions[config.id] === session }) {
+                    try {
+                        val syncedConfig = syncTools(session, sdkClient, session.config)
+                        session.config = syncedConfig
+                        if (hasSameConnectionParameters(connectedConfig, syncedConfig)) {
+                            session.connectedConfig = syncedConfig
+                            statusStore.update(config.id, McpStatus.Connected)
+                        } else {
+                            reconnectConfig = syncedConfig
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        if (oauthCoordinator.needsAuthorization(config, e)) {
+                            statusStore.update(config.id, McpStatus.NeedsAuthorization)
+                        } else {
+                            statusStore.update(config.id, McpStatus.Error.from(e))
+                        }
                     }
                 }
             }
@@ -310,7 +289,7 @@ internal class McpSessionRegistry(
         sdkClient: Client,
         connectionConfig: McpServerConfig,
     ): McpServerConfig {
-        val serverTools = sdkClient.listTools().tools
+        val serverTools = loadMcpToolCatalog { request -> sdkClient.listTools(request) }
         Log.i(TAG, "Synced ${serverTools.size} tools from ${connectionConfig.id}")
         var updatedConfig = connectionConfig
         settingsStore.update { old ->

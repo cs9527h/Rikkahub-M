@@ -49,7 +49,8 @@ class S3FileUploadResponseTest {
 
     @Test fun filePutPreservesNonSuccessHttpStatusWithoutResponsePayload() = runBlocking {
         val file = folder.newFile("fixture.zip").apply { writeText("SYNTHETIC-BACKUP") }
-        for (code in listOf(401, 403, 408, 507)) {
+        // 408 是可重试的超时：三次尝试后仍保留最后一次的 HTTP 状态；401/403/507 立即失败。
+        for ((code, attempts) in listOf(401 to 1, 403 to 1, 408 to 3, 507 to 1)) {
             var requests = 0
             val http = client(code) { requests++ }
             try {
@@ -59,7 +60,7 @@ class S3FileUploadResponseTest {
                 assertEquals(code, failure?.statusCode)
                 assertEquals("Failed to upload file: HTTP $code", failure?.message)
                 assertEquals("", failure?.responseBody)
-                assertEquals(1, requests)
+                assertEquals(attempts, requests)
             } finally {
                 http.close()
             }

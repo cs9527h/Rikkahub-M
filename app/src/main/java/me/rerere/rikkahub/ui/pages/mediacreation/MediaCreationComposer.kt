@@ -47,6 +47,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
@@ -238,21 +239,12 @@ internal fun MediaCreationComposerContent(
             }
             if (capabilities != null && capabilities.acceptsAssets) {
                 if (draft.assets.mixesFramesWithReferences(capabilities)) {
-                    Text(
-                        text = stringResource(R.string.media_creation_page_frames_with_references),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp),
-                    )
+                    MediaComposerWarning(stringResource(R.string.media_creation_page_frames_with_references))
                 }
                 if (capabilities.requiresRemoteInputs && draft.assets.isNotEmpty() && !uploadConfigured) {
-                    Text(
+                    MediaComposerWarning(
                         text = stringResource(R.string.media_creation_page_upload_not_configured_hint),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier
-                            .padding(start = 8.dp, end = 8.dp, top = 4.dp)
-                            .clickable(onClick = onOpenMediaSettings),
+                        onClick = onOpenMediaSettings,
                     )
                 }
             }
@@ -397,4 +389,38 @@ internal fun MediaCreationComposerContent(
         )
     }
 }
+}
+
+
+internal data class MediaComposerWarningColors(val text: Color, val container: Color)
+
+internal fun mediaComposerWarningColors(scheme: ColorScheme) = MediaComposerWarningColors(
+    text = scheme.onErrorContainer,
+    container = scheme.errorContainer,
+)
+
+@Composable
+private fun MediaComposerWarning(text: String, onClick: (() -> Unit)? = null) {
+    val colors = mediaComposerWarningColors(MaterialTheme.colorScheme)
+    val modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp)
+    val shape = MaterialTheme.shapes.small
+    val content: @Composable () -> Unit = {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+        )
+    }
+    if (onClick == null) {
+        Surface(modifier = modifier, shape = shape, color = colors.container, contentColor = colors.text, content = content)
+    } else {
+        Surface(
+            onClick = onClick,
+            modifier = modifier,
+            shape = shape,
+            color = colors.container,
+            contentColor = colors.text,
+            content = content,
+        )
+    }
 }

@@ -3,6 +3,7 @@ package me.rerere.rikkahub.data.sync
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import me.rerere.rikkahub.data.files.BackupFileLease
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.Files
@@ -53,6 +54,8 @@ internal class PendingRestore(
                 throw RestoreFailedException(e)
             }
         }
+        // Installing files touches managed folders that a cleanup preview may be listing right now.
+        val lease = BackupFileLease.acquire()
         try {
             entries.forEach { entry ->
                 val target = targetFile(entry.path)
@@ -81,6 +84,8 @@ internal class PendingRestore(
             if (e is CancellationException) throw e
             move(pending, File(root, "failed-${UUID.randomUUID()}"))
             throw RestoreFailedException(e)
+        } finally {
+            lease.close()
         }
 
         // Commit by removing the pending name atomically before any live connection can be opened.

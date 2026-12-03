@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# 长会话窗口/分页/锚点的真实 LazyColumn 回归（模拟器）：
+# 1) ChatWindowScrollRegressionTest：窗口换全量、流式追加、读历史不被拽回、锚点跨窗口；
+# 2) LongChatSendAnchorTest：万/两万条会话发送、流式、结束与“加载更早”视口；
+# 3) LongChatSendLifecycleTest：发送→流式→生成结束裁剪→再次发送的连续回合。
+#
+# 只由 chat-window-regression.yml 在相关文件变化时调用。
+#
+# 每个类单独跑一次 connectedAndroidTest：实测把三个类用逗号塞进 class 过滤时，runner 只执行
+# 第一个类（XML 恒为 cases=4），后两个类从未真正进入门禁，校验必然报 “required class not
+# executed”。逐类执行、逐类存档 XML，再统一校验每个类都真实跑过。
+set -euo pipefail
+
+classes=(
+  me.rerere.rikkahub.ui.pages.chat.ChatWindowScrollRegressionTest
+  me.rerere.rikkahub.ui.pages.chat.LongChatSendAnchorTest
+  me.rerere.rikkahub.ui.pages.chat.LongChatSendLifecycleTest
+)
+
+results=app/build/outputs/androidTest-results
+reports=app/build/reports/androidTests
+artifact=app/build/instrumented-evidence/chat-window
+
+rm -rf -- "$results" "$reports" "$artifact"
+mkdir -p "$artifact"
+
+gradle_status=0
+for class_name in "${classes[@]}"; do
+  echo "== connected test: $class_name"
+  run_status=0
+  bash scripts/ci/gradle-retry.sh ./gradlew :app:connectedGithubDebugAndroidTest \
+    "-Pandroid.testInstrumentationRunnerArguments.class=$class_name" \
+    --stacktrace --no-daemon || run_status=$?
+  if (( run_status != 0 )); then
+    gradle_status=$run_status
+    echo "::error title=回归失败::$class_name 未通过"
+  fi
+  # 每次 Gradle 调用都会清空 outputs；逐类归档，最后统一校验每个类都执行过。
+  for directory in "$results" "$reports"; do
+    if [[ -d "$directory" ]]; then
+      mkdir -p "$artifact/$(basename "$directory")/$class_name"
+      cp -a -- "$directory"/. "$artifact/$(basename "$directory")/$class_name"/
+    fi
+  done
+done
+
+if (( gradle_status != 0 )); then
+  exit "$gradle_status"
+fi
+
+python3 scripts/ci/verify_android_test_results.py "$artifact/androidTest-results" "${classes[@]}"

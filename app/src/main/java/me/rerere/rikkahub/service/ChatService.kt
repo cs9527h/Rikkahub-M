@@ -988,6 +988,17 @@ class ChatService(
                                 session.processingStatus.value = retryStatus(event.attempt)
                             }
 
+                            is AgentEvent.Failover -> {
+                                // 只切一次；失败的那次请求没有计费，成功后的用量记在备用模型上。
+                                Log.w(
+                                    TAG,
+                                    "runTurn: failover ${event.fromModelId} -> ${event.toModelId}",
+                                    event.cause,
+                                )
+                                session.processingStatus.value =
+                                    context.getString(R.string.chat_generation_failover_status, event.toModelName)
+                            }
+
                             is AgentEvent.Finished -> {
                                 Log.i(TAG, "runTurn: finished (${event.reason})")
                                 finishReason = event.reason

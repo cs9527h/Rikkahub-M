@@ -96,6 +96,7 @@ class MediaCreationService(
     private val okHttpClient: OkHttpClient,
 ) {
     private val jobs = ConcurrentHashMap<Uuid, Job>()
+    private val transitions = MediaCreationTransitions()
 
     /**
      * 新建一条记录并开始生成。提交过程放在应用级作用域里，调用方中途被取消也不会留下半条记录。
@@ -146,35 +147,37 @@ class MediaCreationService(
      * 重新执行失败或已取消的记录。服务端还有任务时接着查询，否则重新提交。
      */
     suspend fun retry(recordId: Uuid) = inAppScope {
-        val sessionId = repository.getRecord(recordId)?.sessionId ?: return@inAppScope
-        // 和 submit 一样先登记任务，再把记录改成进行中
-        val job = register(recordId, sessionId) ?: return@inAppScope
-        var started = false
-        try {
-            val record = repository.updateRecord(recordId) { record ->
-                if (record.status == MediaCreationStatus.SUCCEEDED) {
-                    record
-                } else {
-                    record.copy(
-                        status = if (record.taskId !=
-                            null) {
-                            MediaCreationStatus.RUNNING
-                        } else {
-                            MediaCreationStatus.PREPARING
-                        },
-                        error = null,
-                        outputs = emptyList(),
-                    )
+        transitions.serialize(recordId) {
+            val sessionId = repository.getRecord(recordId)?.sessionId ?: return@serialize
+            // 和 submit 一样先登记任务，再把记录改成进行中
+            val job = register(recordId, sessionId) ?: return@serialize
+            var started = false
+            try {
+                val record = repository.updateRecord(recordId) { record ->
+                    if (record.status == MediaCreationStatus.SUCCEEDED) {
+                        record
+                    } else {
+                        record.copy(
+                            status = if (record.taskId !=
+                                null) {
+                                MediaCreationStatus.RUNNING
+                            } else {
+                                MediaCreationStatus.PREPARING
+                            },
+                            error = null,
+                            outputs = emptyList(),
+                        )
+                    }
                 }
-            }
-            if (record != null && record.status != MediaCreationStatus.SUCCEEDED) {
-                job.start()
-                started = true
-            }
-        } finally {
-            if (!started) {
-                jobs.remove(recordId, job)
-                job.cancel()
+                if (record != null && record.status != MediaCreationStatus.SUCCEEDED) {
+                    job.start()
+                    started = true
+                }
+            } finally {
+                if (!started) {
+                    jobs.remove(recordId, job)
+                    job.cancel()
+                }
             }
         }
     }
@@ -183,11 +186,13 @@ class MediaCreationService(
      * 停止等待一条记录。已经提交给服务端的任务无法撤回，[MediaCreationRecord.taskId] 会保留，之后可以重试接着查询。
      */
     suspend fun cancel(recordId: Uuid) = inAppScope {
-        // 先摘表再 join：协程若在进入函数体前就被取消，body 的 finally 不会执行，
-        // 只 cancelAndJoin 会在表里留下死 Job，之后 retry() 会静默失效。
-        jobs.remove(recordId)?.cancelAndJoin()
-        repository.updateRecord(recordId) { record ->
-            if (record.status.isActive) record.copy(status = MediaCreationStatus.CANCELLED) else record
+        transitions.serialize(recordId) {
+            // Retain ownership of the transition while joining a stopped runner. Startup
+            // recovery or retry must not register a replacement before CANCELLED is stored.
+            jobs.remove(recordId)?.cancelAndJoin()
+            repository.updateRecord(recordId) { record ->
+                if (record.status.isActive) record.copy(status = MediaCreationStatus.CANCELLED) else record
+            }
         }
     }
 
@@ -217,16 +222,25 @@ class MediaCreationService(
     fun resumePending() {
         appScope.launch {
             runCatchingCancellable {
-                repository.getActiveRecords().forEach { record ->
-                    if (jobs.containsKey(record.id)) return@forEach
-                    if (record.taskId != null) {
-                        register(record.id, record.sessionId)?.start()
-                    } else {
-                        repository.updateRecord(record.id) {
-                            it.copy(
-                                status = MediaCreationStatus.FAILED,
-                                error = context.getString(R.string.media_creation_error_interrupted),
-                            )
+                repository.getActiveRecords().forEach { snapshot ->
+                    transitions.resumeActive(
+                        id = snapshot.id,
+                        readActive = { repository.getRecord(snapshot.id)?.takeIf { it.status.isActive } },
+                    ) { record ->
+                        if (jobs.containsKey(record.id)) return@resumeActive
+                        if (record.taskId != null) {
+                            register(record.id, record.sessionId)?.start()
+                        } else {
+                            repository.updateRecord(record.id) { current ->
+                                if (current.status.isActive && current.taskId == null) {
+                                    current.copy(
+                                        status = MediaCreationStatus.FAILED,
+                                        error = context.getString(R.string.media_creation_error_interrupted),
+                                    )
+                                } else {
+                                    current
+                                }
+                            }
                         }
                     }
                 }
@@ -410,7 +424,7 @@ class MediaCreationService(
             val data = output.data
             val url = output.url
             when {
-                data != null -> file.writeBytes(data)
+                data != null && data.isNotEmpty() -> writeResultFile(file) { it.writeBytes(data) }
                 url != null -> {
                     Log.i(TAG, "Downloading output $index (${output.mimeType})")
                     download(setting, url, file)
@@ -482,40 +496,43 @@ class MediaCreationService(
         }
     }
 
-    private suspend fun downloadOnce(request: Request, target: File) {
-        val partial = File(target.parentFile, target.name + MediaCreationFiles.PARTIAL_SUFFIX)
+    private suspend fun writeResultFile(target: File, write: suspend (File) -> Unit) =
+        writeMediaResultFile(
+            target = target,
+            partial = File(target.parentFile, target.name + MediaCreationFiles.PARTIAL_SUFFIX),
+            emptyMessage = { context.getString(R.string.media_creation_error_no_output) },
+            saveFailedMessage = { context.getString(R.string.media_creation_error_save_failed) },
+            write = write,
+        )
+
+    private suspend fun downloadOnce(request: Request, target: File) = writeResultFile(target) { partial ->
         val call = okHttpClient.newCall(request)
-        try {
-            coroutineScope {
-                // 断流时线程卡在 read() 里，走不到 ensureActive()：取消时关掉连接，让 read() 立刻抛出来
-                val canceller = launch(start = CoroutineStart.UNDISPATCHED) {
-                    try {
-                        awaitCancellation()
-                    } finally {
-                        call.cancel()
-                    }
+        coroutineScope {
+            // 断流时线程卡在 read() 里，走不到 ensureActive()：取消时关掉连接，让 read() 立刻抛出来
+            val canceller = launch(start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    awaitCancellation()
+                } finally {
+                    call.cancel()
                 }
-                call.await().use { response ->
-                    check(response.isSuccessful) {
-                        context.getString(R.string.media_creation_error_download_failed, response.code)
-                    }
-                    response.body.byteStream().use { input ->
-                        partial.outputStream().use { output ->
-                            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                            while (true) {
-                                currentCoroutineContext().ensureActive()
-                                val read = input.read(buffer)
-                                if (read < 0) break
-                                output.write(buffer, 0, read)
-                            }
+            }
+            call.await().use { response ->
+                check(response.isSuccessful) {
+                    context.getString(R.string.media_creation_error_download_failed, response.code)
+                }
+                response.body.byteStream().use { input ->
+                    partial.outputStream().use { output ->
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            output.write(buffer, 0, read)
                         }
                     }
                 }
-                canceller.cancel()
             }
-            check(partial.renameTo(target)) { context.getString(R.string.media_creation_error_save_failed) }
-        } finally {
-            partial.delete()
+            canceller.cancel()
         }
     }
 

@@ -74,16 +74,4 @@ internal fun Throwable.withHttpHint(response: Response?): Throwable {
     }
 }
 
-/** 链上任意一层明确标了"不可重试"（例如 429 但额度为 0）就直接放弃 */
-private fun Throwable.retryAllowed(): Boolean {
-    var cursor: Throwable? = this
-    var depth = 0
-    while (cursor != null && depth < MAX_CHAIN_DEPTH) {
-        if (cursor is HttpException && !cursor.retryable) return false
-        cursor = cursor.cause
-        depth++
-    }
-    return true
-}
-
 private const val MAX_CHAIN_DEPTH = 8

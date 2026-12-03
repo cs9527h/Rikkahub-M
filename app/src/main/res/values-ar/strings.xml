@@ -47,6 +47,9 @@
   <string name="assistant_page_chat_background_desc">تعيين صورة خلفية لصفحة دردشة المساعد</string>
   <string name="assistant_page_chat_model">نموذج الدردشة</string>
   <string name="assistant_page_chat_model_desc">تعيين نموذج الدردشة الافتراضي للمساعد. إذا لم يتم تعيينه، فسيتم استخدام نموذج الدردشة الافتراضي العام</string>
+  <string name="assistant_page_fallback_model">نموذج احتياطي</string>
+  <string name="assistant_page_fallback_model_desc">التبديل إلى هذا النموذج مرة واحدة عند تعرض النموذج الرئيسي لخطأ في الشبكة أو تجاوز الحد أو خطأ في الخادم. لا يُستخدم لأخطاء المصادقة أو الطلبات غير الصالحة.</string>
+  <string name="assistant_page_fallback_model_none">غير محدد (معطّل)</string>
   <string name="assistant_page_clone">استنساخ</string>
   <string name="assistant_page_confirm">تأكيد</string>
   <string name="assistant_page_context_message_limit">حد رسائل السياق</string>
@@ -197,6 +200,7 @@
   <string name="chat_generation_network_throttled">الخادم يحدّ من الطلبات</string>
   <string name="chat_generation_network_server_error">خطأ في خادم المزوّد</string>
   <string name="chat_generation_network_retrying">%1$s. إعادة المحاولة (%2$d/%3$d)…</string>
+  <string name="chat_generation_failover_status">تم التبديل إلى النموذج الاحتياطي: %1$s</string>
   <string name="chat_generation_network_timeout">انتهت مهلة الاتصال</string>
   <string name="chat_generation_network_unknown_host">تعذر تحليل عنوان الخادم</string>
   <string name="chat_generation_network_unreachable">تعذر الاتصال بالخادم</string>
@@ -318,7 +322,10 @@
   <string name="citations_count">%1$d استشهادات</string>
   <string name="code_block_collapse">طي</string>
   <string name="code_block_copy">نسخ الكود</string>
+  <string name="code_block_copied">تم نسخ الكود</string>
   <string name="code_block_expand">توسيع</string>
+  <string name="code_block_hidden_lines">%1$d سطر إضافي</string>
+  <string name="code_block_plain_text">نص عادي</string>
   <string name="code_block_preview">معاينة</string>
   <string name="collapse_translation">طي الترجمة</string>
   <string name="common_cancel">إلغاء</string>
@@ -1873,4 +1880,6 @@
   <string name="model_selector_clear">مسح النموذج</string>
   <string name="about_page_logo_description">شعار التطبيق</string>
   <string name="setting_provider_import_config">استيراد إعدادات المزوّد</string>
+  <string name="setting_provider_page_show_credential">إظهار %1$s</string>
+  <string name="setting_provider_page_hide_credential">إخفاء %1$s</string>
 </resources>

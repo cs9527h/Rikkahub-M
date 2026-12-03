@@ -19,4 +19,11 @@ interface FileReferenceDAO {
                 OR meta_json LIKE '%' || :encodedFileName || '%')
     """)
     suspend fun messageReferencesFile(fileName: String, encodedFileName: String): Boolean
+
+    // 记忆条目可能把历史消息里的附件地址抄成正文来源；它们没有外键，只能按同样的字符串证据保留。
+    @Query("""
+        SELECT EXISTS(SELECT 1 FROM memory_file WHERE instr(content, :fileName) > 0
+            OR content LIKE '%' || :encodedFileName || '%')
+    """)
+    suspend fun memoryReferencesFile(fileName: String, encodedFileName: String): Boolean
 }

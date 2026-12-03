@@ -62,6 +62,9 @@ import me.rerere.ai.util.KeyRoulette
 import me.rerere.ai.util.configureReferHeaders
 import me.rerere.ai.util.configureSessionHeaders
 import me.rerere.ai.util.encodeBase64
+import me.rerere.ai.util.encodeDocument
+import me.rerere.ai.util.EncodedDocument
+import me.rerere.ai.util.asTextOrNotice
 import me.rerere.ai.util.json
 import me.rerere.ai.util.logRequestBody
 import me.rerere.ai.util.mergeCustomBody
@@ -756,6 +759,26 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
 
         is UIMessagePart.Video -> encodeGoogleLocalMedia(url, GoogleLocalMediaKind.VIDEO)?.toInlineData()
         is UIMessagePart.Audio -> encodeGoogleLocalMedia(url, GoogleLocalMediaKind.AUDIO)?.toInlineData()
+
+        // PDF 可以直接作为 inlineData；文本类内联正文，其它类型留明确占位，不静默丢弃。
+        is UIMessagePart.Document -> {
+            when (val document = encodeDocument().getOrNull()) {
+                is EncodedDocument.Binary -> buildJsonObject {
+                    put("inlineData", buildJsonObject {
+                        put("mimeType", document.mimeType)
+                        put("data", document.base64)
+                    })
+                }
+
+                else -> buildJsonObject {
+                    put(
+                        "text",
+                        document?.asTextOrNotice()
+                            ?: "[Document omitted: $fileName ($mime): could not be read]"
+                    )
+                }
+            }
+        }
 
         else -> null
     }

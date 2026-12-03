@@ -12,11 +12,11 @@ permissions:
 
 jobs:
   translator-viewport:
+    # 原先写死 PR #138 的分支名，之后任何改动都不会再跑，release 全量门禁才发现回归。
+    # 现在对任何同仓 PR 的路径命中都执行；fork PR 无 secrets 也不跑，避免白耗 runner。
     if: >-
       github.event_name == 'pull_request' &&
-      github.event.pull_request.number == 138 &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.head.ref == 'fix/rm020-translator-adaptive-viewport'
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:

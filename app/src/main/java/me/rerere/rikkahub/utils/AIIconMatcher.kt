@@ -1,6 +1,18 @@
 package me.rerere.rikkahub.utils
 
-private val iconCache = mutableMapOf<String, String>()
+import java.util.Collections
+
+private const val ICON_CACHE_MAX_ENTRIES = 256
+
+// 模型名称来自用户配置和 Web 请求，不能作为无界缓存键；LRU 上限也避免长期运行后只增不减。
+private val iconCache = Collections.synchronizedMap(
+    object : LinkedHashMap<String, String>(ICON_CACHE_MAX_ENTRIES, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean =
+            size > ICON_CACHE_MAX_ENTRIES
+    }
+)
+
+internal fun cachedAIIconCount(): Int = iconCache.size
 
 // https://lobehub.com/zh/icons
 fun computeAIIconByName(name: String): String? {

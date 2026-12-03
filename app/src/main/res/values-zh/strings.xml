@@ -47,6 +47,9 @@
   <string name="assistant_page_chat_background_desc">设置助手聊天页面的背景图片</string>
   <string name="assistant_page_chat_model">聊天模型</string>
   <string name="assistant_page_chat_model_desc">设置助手的默认聊天模型，如果不设置，则使用全局默认聊天模型</string>
+  <string name="assistant_page_fallback_model">备用模型</string>
+  <string name="assistant_page_fallback_model_desc">主模型遇到网络、限流或服务端错误时，本轮自动切换一次；鉴权失败或请求本身有误时不切换。</string>
+  <string name="assistant_page_fallback_model_none">未设置（关闭）</string>
   <string name="assistant_page_clone">复制</string>
   <string name="assistant_page_confirm">确定</string>
   <string name="assistant_page_current_assistant">当前助手</string>
@@ -243,7 +246,10 @@
   <string name="citations_count">%1$d 条引用</string>
   <string name="code_block_collapse">折叠</string>
   <string name="code_block_copy">复制代码</string>
+  <string name="code_block_copied">已复制代码</string>
   <string name="code_block_expand">展开</string>
+  <string name="code_block_hidden_lines">还有 %1$d 行</string>
+  <string name="code_block_plain_text">纯文本</string>
   <string name="code_block_preview">预览</string>
   <string name="collapse_translation">折叠翻译</string>
   <string name="confirm">确认</string>
@@ -1183,6 +1189,7 @@
   <string name="workspace_terminal_close_confirm_title">关闭终端 %1$d？</string>
   <string name="workspace_terminal_close_confirm_message">关闭此标签页将终止其中仍在运行的任何进程。</string>
   <string name="workspace_terminal_close">关闭</string>
+  <string name="chat_generation_failover_status">已切换到备用模型：%1$s</string>
   <string name="chat_generation_network_retrying">%1$s，正在重试（%2$d/%3$d）…</string>
   <string name="chat_generation_network_unknown_host">无法解析服务器地址</string>
   <string name="chat_generation_network_timeout">连接超时</string>
@@ -1872,4 +1879,6 @@
   <string name="model_selector_clear">清除模型</string>
   <string name="about_page_logo_description">应用图标</string>
   <string name="setting_provider_import_config">导入供应商配置</string>
+  <string name="setting_provider_page_show_credential">显示%1$s</string>
+  <string name="setting_provider_page_hide_credential">隐藏%1$s</string>
 </resources>

@@ -25,7 +25,10 @@ import me.rerere.rikkahub.data.files.saveUploadFromBytes
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.sync.S3BackupItem
 import me.rerere.rikkahub.data.sync.S3Sync
+import me.rerere.rikkahub.data.sync.importer.ChatboxImportPreview
 import me.rerere.rikkahub.data.sync.importer.ChatboxImporter
+import me.rerere.rikkahub.data.sync.importer.CherryStudioConversationImportResult
+import me.rerere.rikkahub.data.sync.importer.CherryStudioConversationImporter
 import me.rerere.rikkahub.data.sync.importer.CherryStudioProviderImporter
 import me.rerere.rikkahub.data.sync.importer.DeepSeekImportResult
 import me.rerere.rikkahub.data.sync.importer.DeepSeekMigrator
@@ -33,6 +36,7 @@ import me.rerere.rikkahub.data.sync.webdav.WebDavBackupItem
 import me.rerere.rikkahub.data.sync.webdav.WebDavSync
 import me.rerere.rikkahub.utils.UiState
 import java.io.File
+import kotlin.uuid.Uuid
 
 private const val TAG = "BackupVM"
 
@@ -198,7 +202,22 @@ class BackupVM(
         }
     }
 
-    suspend fun restoreFromChatBox(file: File): ChatboxRestoreResult = withContext(Dispatchers.IO) {
+    /** 只读预览：让用户在导入前看清会话、供应商与新资源数量。 */
+    suspend fun previewChatbox(file: File): ChatboxImportPreview =
+        withContext(Dispatchers.IO) {
+            val currentSettings = settingsStore.awaitLoaded()
+            ChatboxImporter.preview(
+                file = file,
+                existingProviders = currentSettings.providers,
+                conversationExists = { conversationRepository.existsConversationById(it) },
+            )
+        }
+
+    suspend fun restoreFromChatBox(
+        file: File,
+        selectedConversationIds: Set<Uuid>? = null,
+        selectedProviderIds: Set<Uuid>? = null,
+    ): ChatboxRestoreResult = withContext(Dispatchers.IO) {
         val currentSettings = settingsStore.awaitLoaded()
         var importedConversations = 0
         var skippedExistingConversations = 0
@@ -207,9 +226,16 @@ class BackupVM(
             assistantId = currentSettings.assistantId,
             providers = currentSettings.providers,
             shouldImportConversation = { conversationId ->
-                val exists = conversationRepository.existsConversationById(conversationId)
-                if (exists) skippedExistingConversations++
-                !exists
+                if (selectedConversationIds != null && conversationId !in selectedConversationIds) {
+                    false
+                } else {
+                    val exists = conversationRepository.existsConversationById(conversationId)
+                    if (exists) skippedExistingConversations++
+                    !exists
+                }
+            },
+            shouldImportProvider = { provider ->
+                selectedProviderIds == null || provider.id in selectedProviderIds
             },
             saveImage = { resource ->
                 val entity = filesManager.saveUploadFromBytes(
@@ -269,7 +295,7 @@ class BackupVM(
 
     suspend fun previewCherryStudioProviders(file: File): List<ProviderSetting> = withContext(Dispatchers.IO) {
         val imported = CherryStudioProviderImporter.importProviders(file)
-        require(imported.isNotEmpty()) { "No importable providers found in Cherry Studio backup" }
+        if (imported.isEmpty()) return@withContext emptyList()
         CherryStudioProviderImporter.newProviders(settingsStore.awaitLoaded().providers, imported)
     }
 
@@ -282,6 +308,28 @@ class BackupVM(
         }
         return imported
     }
+
+    /**
+     * 导入 Cherry Studio 备份里的会话（topic）。
+     *
+     * 与提供商导入分开：同一个备份文件可能只有会话、没有可新增的提供商；
+     * 重复导入按会话 id 跳过，附件等无法映射的字段由 importer 降级成文本并计数。
+     */
+    suspend fun importCherryStudioConversations(file: File): CherryStudioConversationImportResult =
+        withContext(Dispatchers.IO) {
+            val currentSettings = settingsStore.awaitLoaded()
+            CherryStudioConversationImporter.importStreaming(
+                file = file,
+                assistantId = currentSettings.assistantId,
+                resolveModelId = { _, _ -> null },
+                shouldImportConversation = { conversationId ->
+                    !conversationRepository.existsConversationById(conversationId)
+                },
+                onConversation = { conversation ->
+                    conversationRepository.insertConversation(conversation)
+                },
+            )
+        }
 
     // S3 Backup methods
     fun loadS3BackupFileItems() {

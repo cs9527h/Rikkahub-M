@@ -384,6 +384,55 @@ class BackupManagerTest {
         assertEquals("unrelated live pixels", liveAvatar.readText())
     }
 
+    @Test fun fullArchiveNeverRebindsAnOmittedAvatarToAnUnrelatedLiveFile() = runBlocking {
+        assertOmittedAvatarDoesNotRebind(typed = true)
+    }
+
+    @Test fun legacyArchiveNeverRebindsAnOmittedAvatarToAnUnrelatedLiveFile() = runBlocking {
+        assertOmittedAvatarDoesNotRebind(typed = false)
+    }
+
+    private suspend fun assertOmittedAvatarDoesNotRebind(typed: Boolean) {
+        val live = File(context.filesDir, "upload/collision.png").apply {
+            parentFile!!.mkdirs()
+            writeText("unrelated local pixels")
+        }
+        val foreign = "file:///data/user/10/com.synthetic.old/files/upload/collision.png"
+        val avatar = me.rerere.rikkahub.data.model.Avatar.Image(foreign)
+        val assistant = me.rerere.rikkahub.data.model.Assistant(avatar = avatar, background = foreign)
+        val original = settingsStore.awaitLoaded()
+        val settings = original.copy(
+            assistants = listOf(assistant),
+            assistantId = assistant.id,
+            displaySetting = original.displaySetting.copy(userAvatar = avatar),
+        )
+        val bytes = JsonInstant.encodeToString(settings).toByteArray()
+        val archive = File(directory, "missing-full-asset-$typed.zip")
+        ZipOutputStream(archive.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("settings.json"))
+            zip.write(bytes)
+            zip.closeEntry()
+            if (typed) {
+                zip.putNextEntry(ZipEntry(BackupManifest.FILE_NAME))
+                zip.write(BackupManifest.encode(
+                    listOf(BackupManifest.entry("settings.json", bytes)), 1234, "synthetic", BackupKind.FULL,
+                ).toByteArray())
+                zip.closeEntry()
+            }
+        }
+        manager.stageRestore(archive, includeDatabase = false, includeFiles = true)
+        val pending = File(context.noBackupFilesDir, "backup-restore/pending")
+        val restored = JsonInstant.decodeFromString<me.rerere.rikkahub.data.datastore.Settings>(
+            File(pending, "settings.json").readText(),
+        )
+        assertEquals(avatar, restored.displaySetting.userAvatar)
+        assertEquals(avatar, restored.assistants.single().avatar)
+        assertEquals(foreign, restored.assistants.single().background)
+        assertFalse(File(pending, "payload/files/upload/collision.png").exists())
+        assertEquals("unrelated local pixels", live.readText())
+        assertEquals("live", probe(liveDatabase))
+    }
+
     @Test fun settingsOnlyArchiveCarriesNativeMemoryWithoutReplacingConversations() = runBlocking {
         val dao = liveDatabase.memoryDao()
         val archived = me.rerere.rikkahub.data.db.entity.MemoryFileEntity(

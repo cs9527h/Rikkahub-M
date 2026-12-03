@@ -131,24 +131,14 @@ class WebDavSync(
         Dispatchers.IO
     ) {
         val client = getClient(config)
-        val backupFile = File.createTempFile("restore-", ".zip", context.cacheDir)
-
-        try {
-            // Download backup file directly to file to avoid OOM
-            Log.i(TAG, "restore: Downloading ${item.displayName}")
-            client.downloadToFile(item.displayName, backupFile).getOrThrow()
-
-            Log.i(TAG, "restore: Downloaded ${backupFile.length().fileSizeToString()}")
-
-            // Restore from backup file
-            restoreFromBackupFile(backupFile, config)
-        } finally {
-            // Clean up temp file
-            if (backupFile.exists()) {
-                backupFile.delete()
-                Log.i(TAG, "restore: Cleaned up temporary backup file")
-            }
-        }
+        withWebDavRestoreDownload(
+            cacheDirectory = context.cacheDir,
+            download = { backupFile ->
+                client.downloadToFile(item.displayName, backupFile).getOrThrow()
+            },
+            stage = { backupFile -> restoreFromBackupFile(backupFile, config) },
+            onCleanupFailure = { Log.w(TAG, "restore: Failed to remove temporary backup file") },
+        )
     }
 
     suspend fun deleteBackupFile(config: WebDavConfig, item: WebDavBackupItem) = withContext(Dispatchers.IO) {

@@ -79,3 +79,26 @@ python3 -B -m unittest discover -s scripts -p test_upstream_review.py -v
 1. Lead统一提交/推送本次文件后，实际`workflow_dispatch`，保存Actions运行URL、artifact与PR URL（若有新增提交）。
 2. 同基线无增量时应成功且不建分支/PR；这只能证明取数和无变化路径，PR创建权限仍需后续有增量的真实运行证明。
 3. 仓库Actions开关、分支保护和bot凭据属于真实GitHub环境；本地临时仓库回归未验证这些远端条件，本节不声称月度机制已在远端运行成功。
+
+## 2026-12-03 手动复核：`17739023` → `496c6311`
+
+上游 HEAD 取 `496c6311d395fefb21458535071ced6bbb694d2e`，RM 基线取 `b0303745e4bb72bb16c523665f1497a4a3621595`，新增提交 7 条全部评估：
+
+- `496c6311` Google 模型列表缺 `supportedGenerationMethods` 的 NPE：RM `GoogleProvider.kt:166-183` 已是安全读取并且单个畸形条目只跳过自身，不合入。
+- `7f0a0504` Realtime 听写停止提交音频并等最终转写：RM `OpenAIRealtimeASRController.kt` 已有同等实现（`FINAL_TRANSCRIPT_TIMEOUT_MS`、`PendingTranscription`、`input_audio_buffer.commit`），不合入。
+- `dfcf07dc` 发送后滚动方式默认改为跟随回复：与 RM `ChatScrollAnchor` 的钉住用户消息产品行为冲突，拒绝。
+- `3bb5cf8d` `417545ca` `6d2b2ba6` 赞助商文档与 `4a05c408` 上游版本号：按 `NO_ADS_POLICY.md` 与独立版本号拒绝。
+
+完整文件差异实测 1193 个文件、+124,313 / −15,024 行，目录明细与逐条理由见 [2026-12-04 上游复核](audit/2026-12-04-upstream-496c6311.md)。本轮没有候选需要 cherry-pick，`reviewed_upstream` 不自动前移，等人工确认后再改机器状态。
+
+## 2026-12-03 RM-053~059 四域复核：`17739023` → `496c6311`
+
+上游 HEAD 仍是 `496c6311d395fefb21458535071ced6bbb694d2e`（`compare/17739023...master` 实测 `total_commits=7`，无越界新提交）；RM 基线 `48e729f3957468e6ab8612a363da601b77fd88d2`。本轮不再只看标题，而是把 `workspace/`、`mediagen/`、`app/.../phoneuse/`、`app/.../data/ai/mcp/` 四个域与上游 `--depth 1` 克隆逐文件对比。
+
+逐提交结论：移植 0 ／ 已有等价 2（`496c6311` Google 模型列表空数组、`7f0a0504` Realtime 最终转写）／ 不适用 1（`4a05c408` 上游版本号）／ 拒绝 4（`dfcf07dc` 滚动默认与 `ChatScrollAnchor` 钉住行为冲突；`3bb5cf8d` `417545ca` `6d2b2ba6` 赞助商文档违反 `NO_ADS_POLICY.md`）。
+
+四个域的差异文件数：`workspace/` 5（RM 独有 `FileTreeDelete.kt`，软链不跟随删除）、`mediagen/` 6（RM 改用 `runCatchingCancellable`，取消不再变成失败 Result）、`phoneuse/` 0（逐字节一致）、`data/ai/mcp/` 5（RM 独有 `McpStatusStore.kt`、`McpClientCleanup.kt`）。上游独有的 UI 只有 `McpPickerButton`，RM 的 MCP 选择在输入框「+」面板里，属于聊天页产品分叉，不移植。
+
+本轮实际代码改动 1 处，属于 RM 自己的边界修复（上游同缺陷，不是移植）：`WorkspaceFileSystem.glob()` 现在和 `grep()` 同口径过滤越界软链，不再把指向工作区外的文件/目录当成正常结果返回；用例 `WorkspaceFileSystemBoundaryTest.globOnlyReturnsPathsThatResolveInsideTheWorkspaceRoot`。详情与证据见 [2026-12-03 四域复核](audit/2026-12-03-rm053-059-upstream-domains.md)。
+
+`reviewed_upstream` 仍为 `c08d7200`，本轮不自动前移；`last_review` 的 `base_head` 已更新到 `48e729f`。本机无 JDK/Android SDK，编译与用例结论以 PR 的 Actions 运行为准，台账不写未实测的验收结论。

@@ -24,6 +24,7 @@ import me.rerere.rikkahub.data.datastore.migration.SettingsJsonMigrator
 import me.rerere.rikkahub.data.db.AppDatabase
 import me.rerere.rikkahub.data.db.AppDatabaseFactory
 import me.rerere.rikkahub.data.db.SQLiteConfiguration
+import me.rerere.rikkahub.data.files.BackupFileLease
 import me.rerere.rikkahub.data.files.FileFolders
 import me.rerere.rikkahub.data.files.MediaCreationFiles
 import me.rerere.rikkahub.data.model.Avatar
@@ -85,6 +86,8 @@ class BackupManager(
             val workspace = tempWorkspace()
             val archive = File.createTempFile("backup_${kind.wireName}_${timestamp}_", ".zip", workspace)
             val staging = Files.createTempDirectory(workspace.toPath(), "backup-").toFile()
+            // The archive reads managed folders; a concurrent cleanup would silently drop files from it.
+            val lease = BackupFileLease.acquire()
             try {
                 val settings = settingsStore.awaitLoaded()
                 val backupSettings = kind != BackupKind.CHATS
@@ -194,6 +197,7 @@ class BackupManager(
                 throw e
             } finally {
                 staging.deleteRecursively()
+                lease.close()
             }
         }
     }
@@ -324,10 +328,11 @@ class BackupManager(
                                     entry
                                 ).bufferedReader(Charsets.UTF_8).use { it.readText() }
                                 val migrated = SettingsJsonMigrator.migrate(text)
-                                restoredLaunchCount = json.launchCountOf(migrated)
+                                restoredLaunchCount = CrossDeviceRestore.launchCountAfterRestore(
+                                    json.launchCountOf(migrated)
+                                )
                                 json.decodeFromString<Settings>(migrated).also { require(!it.init) }
                             }
-                            restoredSettings = originalSettings?.let(::remapManagedAssets)
                             val coreAssetPaths = originalSettings?.let(::coreAssetUris).orEmpty()
                                 .mapNotNull { BackupFileUris.relativePath(it, ATTACHMENT_FOLDERS.toSet()) }.toSet()
                             for (entry in zip.entries()) {
@@ -376,6 +381,7 @@ class BackupManager(
                                 // Never bind restored settings to an unrelated same-name live file.
                                 BackupFileUris.requireStagedCoreAssets(coreAssetPaths, seen)
                             }
+                            restoredSettings = originalSettings?.let { restoredSettingsFor(it, seen) }
                         }
                         require(restoredEntries > 0) { "No selected data found in the backup" }
                         require(
@@ -444,16 +450,14 @@ class BackupManager(
         }
     }
 
-    private fun remapManagedAssets(settings: Settings): Settings {
-        fun relocate(value: String) = BackupFileUris.restoreUri(value, context.filesDir, ATTACHMENT_FOLDERS.toSet())
-        fun avatar(value: Avatar): Avatar = if (value is Avatar.Image) value.copy(url = relocate(value.url)) else value
-        return settings.copy(
-            displaySetting = settings.displaySetting.copy(userAvatar = avatar(settings.displaySetting.userAvatar)),
-            assistants = settings.assistants.map { assistant ->
-                assistant.copy(avatar = avatar(assistant.avatar), background = assistant.background?.let(::relocate))
-            },
+    /** 恢复后的设置：托管文件引用与设备相关字段的判定都在 [CrossDeviceRestore] 里（RM-046）。 */
+    private fun restoredSettingsFor(settings: Settings, staged: Set<String>): Settings =
+        CrossDeviceRestore.settingsAfterRestore(
+            settings = settings,
+            filesDir = context.filesDir,
+            folders = ATTACHMENT_FOLDERS.toSet(),
+            staged = staged,
         )
-    }
 
     /**
      * 备份数据库。正常走 Room 的 VACUUM INTO；迁移失败或降级安装时 Room 打不开库，
@@ -583,9 +587,9 @@ class BackupManager(
             return encodeToString(JsonObject(fields))
         }
 
-        // 更早的备份没有这个字段，按 0 恢复，和它还在 Settings 里时的默认值一致
-        private fun Json.launchCountOf(settingsJson: String): Int =
-            parseToJsonElement(settingsJson).jsonObject[LAUNCH_COUNT_KEY]?.jsonPrimitive?.intOrNull ?: 0
+        /** 备份包里的启动次数；更早的备份没有这个字段。恢复后的取值见 [CrossDeviceRestore.launchCountAfterRestore]。 */
+        internal fun Json.launchCountOf(settingsJson: String): Int? =
+            parseToJsonElement(settingsJson).jsonObject[LAUNCH_COUNT_KEY]?.jsonPrimitive?.intOrNull
 
         private fun pendingRestore(context: Context) = PendingRestore(
             root = File(context.noBackupFilesDir, "backup-restore"),
@@ -610,7 +614,7 @@ class BackupManager(
                 SettingsStore.restoreBeforeInitialization(
                     context = context,
                     settings = json.decodeFromString<Settings>(settingsJson),
-                    launchCount = json.launchCountOf(settingsJson),
+                    launchCount = CrossDeviceRestore.launchCountAfterRestore(json.launchCountOf(settingsJson)),
                 )
             }
         }

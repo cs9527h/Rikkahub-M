@@ -151,21 +151,49 @@ class ConversationSession(
             return
         }
         initializationMutex.withLock {
-            if (state.value.historyComplete) return
+            // 读库前的这一帧：读完之后要拿它判断窗口态在这期间有没有被改过
+            val window = state.value
+            if (window.historyComplete) return
             val full = load() ?: throw IllegalStateException("Conversation $id disappeared while loading history")
             require(full.id == id)
             writeMutex.withLock {
                 synchronized(this) {
-                    _state.value = full
+                    // 读库期间会话可能已经被改过（换模型、切搜索、改标题、收藏……都只改内存和单列，
+                    // 不会先补全历史）。整份换成数据库快照会把内存改回旧值，而且会被当成「没有未落库的
+                    // 修改」，之后既不会自己写回，还会在下次落库时把旧值写进数据库。
+                    val newest = _state.value
+                    _state.value = if (newest === window) full else full.withNewerWindow(newest)
                     historySubmitted = true
                     // 全量已回到内存，节点本身就是保护来源，不必再留一份 URL 副本
                     offWindowHistoryUrls = emptySet()
                     offWindowHistoryUrlsComplete = true
                     _attachmentRevision.value++
                 }
+                // 基线始终是数据库里那份：合并进来的内存修改还没落库，下一次 flush 要把它写回去。
+                // 没有并发修改时 _state.value 就是 full，基线与状态一致，flush 照旧跳过。
                 lastWritten = full
             }
         }
+    }
+
+    /**
+     * 把整段历史 [full] 和读库期间更新过的窗口 [newest] 合并：同 id 的节点以内存里的为准，
+     * 窗口里新增的节点接在末尾，其余会话字段（标题、配置、文件夹、收藏标记等）同样以内存为准。
+     * 数据库里被窗口遮住的那部分节点只可能来自 [full]，不会因为合并不见。
+     */
+    private fun Conversation.withNewerWindow(newest: Conversation): Conversation {
+        val newerNodes = newest.messageNodes.associateBy { it.id }
+        val nodes = messageNodes.map { node -> newerNodes[node.id] ?: node }
+        val known = nodes.mapTo(HashSet()) { it.id }
+        val appended = newest.messageNodes.filterNot { it.id in known }
+        val merged = if (appended.isEmpty()) nodes else nodes + appended
+        return newest.copy(
+            messageNodes = merged,
+            // 历史窗口的边界仍以数据库读到的那份为准，只有节点内容取自内存
+            historyStart = historyStart,
+            historyTotal = maxOf(historyTotal, merged.size),
+            historyComplete = historyComplete,
+        )
     }
 
     /**

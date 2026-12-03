@@ -16,19 +16,19 @@ class BackupFileUrisTest {
         assertEquals("upload/avatar.png", BackupFileUris.relativePath(old, folders))
         assertEquals(
             "/data/user/0/com.rikkahub.mate/files/upload/avatar.png",
-            URI(BackupFileUris.restoreUri(old, target, folders)).path
+            URI(BackupFileUris.restoreUri(old, target, folders, setOf("upload/avatar.png"))).path
         )
     }
 
     @Test fun unicodeSpacesAndUrlEscapingRoundTripWithoutChangingTheFileName() {
         val original = File("/synthetic/old/files/upload/头像 #1.png").toURI().toASCIIString()
-        val restored = BackupFileUris.restoreUri(original, File("/synthetic/new/files"), folders)
+        val restored = BackupFileUris.restoreUri(original, File("/synthetic/new/files"), folders, setOf("upload/头像 #1.png"))
         assertEquals("/synthetic/new/files/upload/头像 #1.png", URI(restored).path)
     }
 
     @Test fun remoteImagesAndContentUrisAreNeverRewritten() {
         for (value in listOf("https://example.com/avatar.png", "content://images/123", "data:image/png;base64,AAAA")) {
-            assertEquals(value, BackupFileUris.restoreUri(value, File("/new/files"), folders))
+            assertEquals(value, BackupFileUris.restoreUri(value, File("/new/files"), folders, emptySet()))
         }
     }
 
@@ -77,8 +77,19 @@ class BackupFileUrisTest {
         }
     }
 
+    @Test fun onlyTheExactStagedPathCanRelocateAForeignReference() {
+        val foreign = "file:///old/files/upload/collision.png"
+        val root = File("/new/files")
+        assertEquals(foreign, BackupFileUris.restoreUri(foreign, root, folders, emptySet()))
+        assertEquals(foreign, BackupFileUris.restoreUri(foreign, root, folders, setOf("fonts/collision.png")))
+        assertEquals(
+            File(root, "upload/collision.png").canonicalPath,
+            URI(BackupFileUris.restoreUri(foreign, root, folders, setOf("upload/collision.png"))).path,
+        )
+    }
+
     @Test fun plainTextAndPromptsAreNotTreatedAsFileReferences() {
         val prompt = "Keep this exact synthetic text: file:///old/files/upload/avatar.png"
-        assertEquals(prompt, BackupFileUris.restoreUri(prompt, File("/new/files"), folders))
+        assertEquals(prompt, BackupFileUris.restoreUri(prompt, File("/new/files"), folders, setOf("upload/avatar.png")))
     }
 }

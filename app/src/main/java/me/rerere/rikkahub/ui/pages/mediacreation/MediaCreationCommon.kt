@@ -277,22 +277,24 @@ internal suspend fun saveMediaToGallery(context: Context, file: File, mimeType: 
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
             put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
             put(MediaStore.MediaColumns.RELATIVE_PATH, directory)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val collection = if (isVideo) {
             MediaStore.Video.Media.EXTERNAL_CONTENT_URI
         } else {
             MediaStore.Images.Media.EXTERNAL_CONTENT_URI
         }
-        val uri = resolver.insert(collection, values)
-            ?: error(context.getString(R.string.media_creation_page_gallery_write_failed))
-        try {
-            val output = resolver.openOutputStream(uri)
-                ?: error(context.getString(R.string.media_creation_page_gallery_write_failed))
-            output.use { target -> file.inputStream().use { it.copyTo(target) } }
-        } catch (e: Exception) {
-            try { resolver.delete(uri, null, null) } catch (cleanup: Exception) { e.addSuppressed(cleanup) }
-            throw e
-        }
+        val writeFailed = context.getString(R.string.media_creation_page_gallery_write_failed)
+        saveGalleryOutput(
+            source = file,
+            reserve = { resolver.insert(collection, values) ?: error(writeFailed) },
+            open = { resolver.openOutputStream(it) ?: error(writeFailed) },
+            publish = { uri ->
+                val published = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+                check(resolver.update(uri, published, null, null) == 1) { writeFailed }
+            },
+            discard = { resolver.delete(it, null, null) },
+        )
     } else {
         // Android 9 及以下直接写公共目录，需要存储权限
         val permission = Manifest.permission.WRITE_EXTERNAL_STORAGE
@@ -304,11 +306,15 @@ internal suspend fun saveMediaToGallery(context: Context, file: File, mimeType: 
         }
         // 批量保存时同一毫秒里会有好几个文件，重名的另取一个名字，不能互相覆盖（Android 10 起由 MediaStore 处理）
         val dir = Environment.getExternalStoragePublicDirectory(directory)
-        val target = generateSequence(0) { it + 1 }
-            .map { if (it == 0) File(dir, name) else File(dir, "${name.substringBeforeLast('.')}_$it.${file.extension}") }
-            .first { !it.exists() }
-        file.copyTo(target)
-        MediaScannerConnection.scanFile(context, arrayOf(target.absolutePath), arrayOf(mimeType), null)
+        saveGalleryOutput(
+            source = file,
+            reserve = { reserveLegacyGalleryFile(dir, name) },
+            open = { it.outputStream() },
+            publish = {
+                MediaScannerConnection.scanFile(context, arrayOf(it.absolutePath), arrayOf(mimeType), null)
+            },
+            discard = { it.delete() },
+        )
     }
 }
 

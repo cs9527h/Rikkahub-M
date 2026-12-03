@@ -3,6 +3,7 @@ package me.rerere.rikkahub.ui.pages.chat
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /**
@@ -34,12 +35,13 @@ class ChatMessageWindowState(
      * 必须跟着换算，否则窗口会停在「全量的第 0 条」，也就是最早的历史页。
      */
     private var historyStartBase = 0
+    private var hasOlderHistory by mutableStateOf(false)
 
     /** 用户点了“加载更早”，下一次 rebase 必须落在新页开头，而不是平移回旧位置。 */
     private var resetToStart = false
 
     /** 顶部「加载更早」占一行；所有 LazyColumn 下标都要加这个偏移。 */
-    val topOffset: Int get() = if (start > 0) 1 else 0
+    val topOffset: Int get() = if (start > 0 || hasOlderHistory) 1 else 0
 
     /**
      * 把窗口从旧坐标系平移到新的 [historyStart]，保持当前窗口对应的全局位置不变。
@@ -48,8 +50,16 @@ class ChatMessageWindowState(
      * 换算成 start=9880；生成结束裁回一页时再换回 0。两次都必须落在「最近一页」，
      * 而不是 0（最早一页）或越界。
      */
-    fun rebaseHistory(historyStart: Int, totalCount: Int) {
-        if (historyStart == historyStartBase) return
+    fun rebaseHistory(historyStart: Int, totalCount: Int, hasOlderHistory: Boolean = historyStart > 0) {
+        if (this.hasOlderHistory != hasOlderHistory) this.hasOlderHistory = hasOlderHistory
+        val maxStart = (totalCount - pageSize).coerceAtLeast(0)
+        if (historyStart == historyStartBase) {
+            // 同一坐标系里数组也可能变短（恢复、清理或某个路径丢掉了 transient 的 historyStart，
+            // 把全量换成了只有一页）。这时旧 start 会落在数组之外：ChatList 把 start 截到 size 后
+            // subList(size, size) 是空列表，整段会话直接渲染成空白。起点必须始终落在有效范围内。
+            start = start.coerceIn(0, maxStart)
+            return
+        }
         if (resetToStart) {
             // 用户刚点了“加载更早”，数据库把新一页拼到了前面：窗口就落在新页开头，
             // 不能按旧全局位置平移回原来那一页。
@@ -60,7 +70,6 @@ class ChatMessageWindowState(
         }
         val globalStart = historyStartBase + start
         historyStartBase = historyStart
-        val maxStart = (totalCount - pageSize).coerceAtLeast(0)
         start = (globalStart - historyStart).coerceIn(0, maxStart)
     }
 
@@ -90,6 +99,23 @@ class ChatMessageWindowState(
         start = 0
     }
 
+    /** Reveal a database prepend that has already been rebased by ChatList. */
+    internal fun showPrependedPage(
+        previousHistoryStart: Int,
+        newHistoryStart: Int,
+        prependedCount: Int,
+    ): Int? {
+        if (historyStartBase != newHistoryStart || newHistoryStart >= previousHistoryStart ||
+            prependedCount !in 1..pageSize
+        ) {
+            return null
+        }
+        userExpanded = true
+        resetToStart = false
+        start = 0
+        return topOffset
+    }
+
     /** 数据库分页时从旧页向新页翻，不把中间未展示的页一次性塞进 LazyColumn。 */
     fun loadNewer(totalCount: Int) {
         userExpanded = true
@@ -105,14 +131,25 @@ class ChatMessageWindowState(
 
     /** 保证全局下标落在窗口内；返回映射后的列表下标。 */
     fun ensureVisible(globalIndex: Int, totalCount: Int): Int {
-        if (globalIndex in 0 until totalCount && globalIndex < start) {
+        if (globalIndex in 0 until totalCount && globalIndex !in start until start + pageSize) {
             userExpanded = true
-            start = ((globalIndex / pageSize) * pageSize).coerceAtLeast(0)
+            val maxStart = (totalCount - pageSize).coerceAtLeast(0)
+            start = ((globalIndex / pageSize) * pageSize).coerceAtMost(maxStart)
         }
         return localIndex(globalIndex)
     }
 
     fun localIndex(globalIndex: Int): Int = globalIndex - start + topOffset
+
+    /**
+     * 概览/搜索跳转的目标列表下标。
+     *
+     * [arrayIndex] 是 `messageNodes` 的数组下标：窗口态下从 0 开始，只有全量态才恰好等于
+     * 会话全局下标。能否跳转只取决于它是否落在已加载的数组里，不能拿它和 `historyStart`
+     * 比较——长会话窗口态下 0..119 全部小于 9880，那样会让概览点击静默失效。
+     */
+    fun jumpTarget(arrayIndex: Int, totalCount: Int): Int? =
+        if (arrayIndex in 0 until totalCount) ensureVisible(arrayIndex, totalCount) else null
 
     companion object {
         const val DEFAULT_PAGE_SIZE = 120

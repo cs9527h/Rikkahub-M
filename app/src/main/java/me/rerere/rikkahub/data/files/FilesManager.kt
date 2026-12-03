@@ -26,8 +26,6 @@ import me.rerere.workspace.deleteTreeNoFollow
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
-import kotlin.io.encoding.Base64
-import kotlin.io.encoding.ExperimentalEncodingApi
 
 class FilesManager(
     private val context: Context,
@@ -188,7 +186,6 @@ class FilesManager(
         return newUris
     }
 
-    @OptIn(ExperimentalEncodingApi::class)
     suspend fun convertBase64ImagePartToLocalFile(message: UIMessage): UIMessage =
         withContext(Dispatchers.IO) {
             message.copy(
@@ -196,14 +193,20 @@ class FilesManager(
                     when (part) {
                         is UIMessagePart.Image -> {
                             if (part.url.startsWith("data:image")) {
-                                val sourceByteArray = Base64.decode(part.url.substringAfter("base64,").toByteArray())
-                                val bitmap = BitmapFactory.decodeByteArray(sourceByteArray, 0, sourceByteArray.size)
-                                val byteArray = FileUtils.compressBitmapToPng(bitmap)
-                                val urls = createChatFilesByByteArrays(listOf(byteArray))
-                                Log.i(TAG, "convertBase64ImagePartToLocalFile: saved image")
-                                part.copy(
-                                    url = urls.first().toString(),
-                                )
+                                // 解码失败（截断、非 PNG/JPEG、Provider 返回 SVG 等）时保留原始
+                                // data URL：渲染层至少还能显示占位，不能因为转换失败让整轮崩掉。
+                                val bitmap = FileUtils.decodeInlineImage(part.url)
+                                if (bitmap == null) {
+                                    Log.w(TAG, "convertBase64ImagePartToLocalFile: undecodable inline image, kept as data url")
+                                    part
+                                } else {
+                                    val byteArray = FileUtils.compressBitmapToPng(bitmap)
+                                    val urls = createChatFilesByByteArrays(listOf(byteArray))
+                                    Log.i(TAG, "convertBase64ImagePartToLocalFile: saved image")
+                                    part.copy(
+                                        url = urls.first().toString(),
+                                    )
+                                }
                             } else {
                                 part
                             }
@@ -273,7 +276,6 @@ class FilesManager(
         return dir
     }
 
-    @OptIn(ExperimentalEncodingApi::class)
     fun createImageFileFromBase64(base64Data: String, filePath: String): File {
         val data = if (base64Data.startsWith("data:image")) {
             base64Data.substringAfter("base64,")
@@ -281,20 +283,23 @@ class FilesManager(
             base64Data
         }
 
-        val byteArray = Base64.decode(data.toByteArray())
+        val byteArray = FileUtils.decodeInlineImageBytes(data)
+            ?: error("Invalid image data: cannot decode base64 payload")
         val file = File(filePath)
         file.parentFile?.mkdirs()
         file.writeBytes(byteArray)
         return file
     }
 
-    @OptIn(ExperimentalEncodingApi::class)
     suspend fun saveMessageImage(activityContext: Context, image: String) = withContext(Dispatchers.IO) {
         val activity = requireNotNull(activityContext.getActivity()) { "Activity not found" }
         when {
             image.startsWith("data:image") -> {
-                val byteArray = Base64.decode(image.substringAfter("base64,").toByteArray())
-                val bitmap = BitmapFactory.decodeByteArray(byteArray, 0, byteArray.size)
+                val bitmap = FileUtils.decodeInlineImage(image)
+                if (bitmap == null) {
+                    Log.w(TAG, "saveMessageImage: undecodable inline image, save aborted")
+                    return@withContext
+                }
                 activityContext.exportImage(activity, bitmap)
             }
 
@@ -312,7 +317,11 @@ class FilesManager(
                     val connection = URL(image).openConnection() as HttpURLConnection
                     withHttpImageStream(connection) { input ->
                         val bitmap = BitmapFactory.decodeStream(input)
-                        activityContext.exportImage(activity, bitmap)
+                        if (bitmap == null) {
+                            Log.w(TAG, "saveMessageImage: remote image is not decodable")
+                        } else {
+                            activityContext.exportImage(activity, bitmap)
+                        }
                     }
                 }.onFailure {
                     Log.e(TAG, formatExceptionForLog("files.saveMessageImage", it))
@@ -532,17 +541,6 @@ object FileFolders {
     const val MEDIA_CREATION = "media_creation"
 }
 
-suspend fun FilesManager.saveUploadFromUri(
-    uri: Uri,
-    displayName: String? = null,
-    mimeType: String? = null,
-): ManagedFileEntity = saveManagedFromUri(
-    folder = FileFolders.UPLOAD,
-    uri = uri,
-    displayName = displayName,
-    mimeType = mimeType,
-)
-
 suspend fun FilesManager.saveUploadFromBytes(
     bytes: ByteArray,
     displayName: String,
@@ -550,17 +548,6 @@ suspend fun FilesManager.saveUploadFromBytes(
 ): ManagedFileEntity = saveManagedFromBytes(
     folder = FileFolders.UPLOAD,
     bytes = bytes,
-    displayName = displayName,
-    mimeType = mimeType,
-)
-
-suspend fun FilesManager.saveUploadText(
-    text: String,
-    displayName: String = "pasted_text.txt",
-    mimeType: String = "text/plain",
-): ManagedFileEntity = saveManagedText(
-    folder = FileFolders.UPLOAD,
-    text = text,
     displayName = displayName,
     mimeType = mimeType,
 )

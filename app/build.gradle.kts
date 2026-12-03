@@ -15,6 +15,12 @@ plugins {
 // trigger 1.2.5 rebuild
 android {
     namespace = "me.rerere.rikkahub"
+    testOptions {
+        // 下载路径会在成功/失败分支里调用 android.util.Log；JVM 单测默认让这些静态方法抛
+        // "not mocked"，把真实的失败语义掩盖成 RuntimeException。返回默认值后，日志是空操作，
+        // 被测算例断言的仍是 S3Client 自己的 Result。
+        unitTests.isReturnDefaultValues = true
+    }
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -65,6 +71,12 @@ android {
             optimization {
                 enable = true
             }
+            // RM-073：R8 额外规则。默认只有 proguard-android-optimize.txt，
+            // 规则文件里只放"不会改变功能"的优化开关（见文件头的说明）。
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             buildConfigField("String", "VERSION_NAME", "\"${android.defaultConfig.versionName}\"")
             buildConfigField("String", "VERSION_CODE", "\"${android.defaultConfig.versionCode}\"")
         }
@@ -119,6 +131,14 @@ android {
         resources {
             // BouncyCastle 的 Picnic 后量子签名查找表（约 1.2MB），JSch 用不到
             excludes += "org/bouncycastle/pqc/crypto/picnic/**"
+            // RM-073：以下条目只服务于 JVM 打包/开发工具，Android 运行时不会读：
+            // jar 类索引、AGP 版本控制信息、GraalVM native-image 配置、
+            // AndroidX 库用来标记 AAR 版本的 *.version 文件。第三方 LICENSE/NOTICE 一律保留。
+            excludes += "META-INF/INDEX.LIST"
+            excludes += "META-INF/version-control-info.textproto"
+            excludes += "META-INF/com/android/build/gradle/app-metadata.properties"
+            excludes += "META-INF/native-image/**"
+            excludes += "META-INF/*.version"
         }
     }
     tasks.withType<KotlinCompile>().configureEach {
@@ -352,8 +372,8 @@ dependencies {
     implementation(project(":telemetry"))
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar", "*.aar"))))
 
-    // Leak Canary
-    // debugImplementation(libs.leakcanary.android)
+    // Leak Canary：仅 debug 构建启用，用于 RM-006/RM-064 的页面反复进出泄漏排查，不进入 Release。
+    debugImplementation(libs.leakcanary.android)
 
     // tests
     testImplementation(libs.junit)

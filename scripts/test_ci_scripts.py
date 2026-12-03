@@ -1,6 +1,7 @@
 """CI 辅助脚本的契约测试：重试判定与 lint 汇总不能靠肉眼。"""
 from __future__ import annotations
 
+import os
 import subprocess
 import tempfile
 import textwrap
@@ -12,17 +13,20 @@ CI = ROOT / "scripts" / "ci"
 
 
 class GradleRetryTest(unittest.TestCase):
-    def run_wrapper(self, script: str) -> subprocess.CompletedProcess[str]:
+    def run_wrapper(self, script: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
         with tempfile.NamedTemporaryFile("w", suffix=".sh", delete=False) as fh:
             fh.write(script)
             helper = Path(fh.name)
         helper.chmod(0o755)
         try:
+            merged_env = dict(os.environ)
+            merged_env.update(env or {})
             return subprocess.run(
                 ["bash", str(CI / "gradle-retry.sh"), "bash", str(helper)],
                 capture_output=True,
                 text=True,
                 timeout=120,
+                env=merged_env,
             )
         finally:
             helper.unlink()
@@ -40,13 +44,60 @@ class GradleRetryTest(unittest.TestCase):
                 f"""
                 if [ -f "{marker}" ]; then echo ok; exit 0; fi
                 touch "{marker}"
-                echo "Could not resolve org.junit.platform:junit-platform-launcher:1.13.3"
+                echo "Could not GET 'https://repo.maven.apache.org/launcher.pom'. Read timed out"
                 exit 1
                 """
             )
-            result = self.run_wrapper(script)
+            result = self.run_wrapper(
+                script, env={"GRADLE_RETRY_NETWORK_BACKOFF": "0"}
+            )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("重试一次", result.stdout)
+        self.assertIn("第 1 次失败", result.stdout)
+
+    def test_rate_limit_retries_with_backoff_until_success(self):
+        # 429 是限流：默认要跨窗口退避并允许多次重试，这里用 0 秒退避验证次数与文案。
+        with tempfile.TemporaryDirectory() as tmp:
+            marker = Path(tmp) / "attempt"
+            script = textwrap.dedent(
+                f"""
+                count=$(cat "{marker}" 2>/dev/null || echo 0)
+                count=$((count + 1))
+                echo "$count" > "{marker}"
+                if [ "$count" -ge 3 ]; then echo ok; exit 0; fi
+                echo '* What went wrong:'
+                echo "   > Could not GET 'https://repo.maven.apache.org/junit.pom'. Received status code 429 from server: Too Many Requests"
+                echo '* Try:'
+                exit 1
+                """
+            )
+            result = self.run_wrapper(
+                script,
+                env={
+                    "GRADLE_RETRY_RATE_BACKOFF": "0 0 0",
+                    "GRADLE_RETRY_RATE_ATTEMPTS": "4",
+                },
+            )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.count("ok"), 1)
+        self.assertIn("Maven 限流(429)", result.stdout)
+        self.assertIn("第 2 次失败", result.stdout)
+
+    def test_rate_limit_gives_up_after_attempt_budget(self):
+        script = textwrap.dedent(
+            """
+            echo "Could not GET 'https://repo.maven.apache.org/junit.pom'. Received status code 429 from server: Too Many Requests"
+            exit 1
+            """
+        )
+        result = self.run_wrapper(
+            script,
+            env={
+                "GRADLE_RETRY_RATE_BACKOFF": "0 0",
+                "GRADLE_RETRY_RATE_ATTEMPTS": "3",
+            },
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("重试 3 次后仍无法下载依赖", result.stdout)
 
     def test_code_failure_fails_fast_without_retry(self):
         script = textwrap.dedent(
@@ -59,7 +110,104 @@ class GradleRetryTest(unittest.TestCase):
         result = self.run_wrapper(script)
         self.assertEqual(result.returncode, 1)
         self.assertNotIn("重试一次", result.stdout)
-        self.assertIn("代码失败", result.stdout)
+        self.assertIn("Gradle 失败", result.stdout)
+
+    def test_missing_dependency_and_plugin_are_not_transient(self):
+        failures = (
+            "> Could not resolve all files for configuration ':app:debugCompileClasspath'.\n"
+            "   > Could not find example:missing:0.1.",
+            "Plugin [id: 'example.missing', version: '0.1'] was not found in any of the following sources:",
+        )
+        for failure in failures:
+            with self.subTest(failure=failure):
+                result = self.run_wrapper(
+                    f"cat <<'EOF'\n* What went wrong:\n{failure}\n* Try:\nEOF\nexit 12\n",
+                    env={"GRADLE_RETRY_NETWORK_BACKOFF": "0"},
+                )
+                self.assertEqual(result.returncode, 12)
+                self.assertEqual(result.stdout.count("* What went wrong:"), 1)
+                self.assertNotIn("基础设施失败", result.stdout)
+
+    def test_test_output_with_simulated_429_does_not_trigger_retry(self):
+        result = self.run_wrapper(
+            textwrap.dedent(
+                """
+                echo "MockWebServer responded with 429 Too Many Requests"
+                echo '* What went wrong:'
+                echo "Execution failed for task ':app:testGithubDebugUnitTest'."
+                echo '> There were failing tests. See the report at: file:///test/index.html'
+                echo '* Try:'
+                exit 16
+                """
+            ),
+            env={"GRADLE_RETRY_RATE_BACKOFF": "0 0 0"},
+        )
+        self.assertEqual(result.returncode, 16)
+        self.assertEqual(result.stdout.count("MockWebServer"), 1)
+        self.assertNotIn("基础设施失败", result.stdout)
+
+    def test_parallel_compile_failure_wins_over_real_dependency_429(self):
+        result = self.run_wrapper(
+            textwrap.dedent(
+                """
+                echo 'e: file:///src/Broken.kt:12:11 Unresolved reference.'
+                echo '* What went wrong:'
+                echo "Execution failed for task ':app:compileGithubDebugKotlin'."
+                echo '> Compilation error. See log for more details'
+                echo '* Try:'
+                echo '* What went wrong:'
+                echo "> Could not GET 'https://repo.maven.apache.org/junit.pom'. Received status code 429 from server: Too Many Requests"
+                echo '* Try:'
+                exit 17
+                """
+            ),
+            env={"GRADLE_RETRY_RATE_BACKOFF": "0 0 0"},
+        )
+        self.assertEqual(result.returncode, 17)
+        self.assertEqual(result.stdout.count("Unresolved reference"), 1)
+        self.assertNotIn("基础设施失败", result.stdout)
+
+    def test_corrupted_sdk_component_install_is_infrastructure_not_code(self):
+        # 实测 run 47131754709 / job 144343040005：AGP 配置期补装 NDK 时 CDN 返回截断包，
+        # 构建以 InstallFailedException 收尾，PR 被判红，但代码完全没问题。
+        # 这类失败必须按基础设施重试，并且要把留在 SDK 目录里的坏包清掉再重试。
+        with tempfile.TemporaryDirectory() as tmp:
+            marker = Path(tmp) / "attempt"
+            sdk_root = Path(tmp) / "sdk"
+            (sdk_root / "ndk" / "28.2.13676358").mkdir(parents=True)
+            script = textwrap.dedent(
+                f"""
+                if [ -f "{marker}" ]; then echo ok; exit 0; fi
+                touch "{marker}"
+                echo "* What went wrong:"
+                echo "> com.android.builder.sdk.InstallFailedException: Failed to install the following SDK components:"
+                echo "      ndk;28.2.13676358 NDK (Side by side) 28.2.13676358"
+                echo "* Try:"
+                exit 1
+                """
+            )
+            result = self.run_wrapper(
+                script,
+                env={"GRADLE_RETRY_NETWORK_BACKOFF": "0", "ANDROID_HOME": str(sdk_root)},
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("SDK/NDK 组件下载损坏", result.stdout)
+            self.assertFalse(
+                (sdk_root / "ndk" / "28.2.13676358").exists(),
+                "损坏的组件目录必须在重试前清掉，否则重跑会继续读到同一个坏包",
+            )
+
+
+        result = self.run_wrapper(
+            """
+            echo 'Exception in thread "main" java.io.IOException: Server returned HTTP response code: 429 for URL: https://services.gradle.org/distributions/gradle.zip'
+            exit 19
+            """,
+            env={"GRADLE_RETRY_RATE_BACKOFF": "0", "GRADLE_RETRY_RATE_ATTEMPTS": "2"},
+        )
+        self.assertEqual(result.returncode, 19)
+        self.assertEqual(result.stdout.count("Exception in thread"), 2)
+        self.assertIn("基础设施失败", result.stdout)
 
 
 class LintSummaryTest(unittest.TestCase):

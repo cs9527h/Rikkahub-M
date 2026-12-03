@@ -41,7 +41,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Alert01
@@ -63,8 +65,6 @@ import java.io.IOException
 
 private const val TAG = "BackgroundTasksSheet"
 
-private const val LOG_POLL_INTERVAL_MS = 1_000L
-
 /** 会话的后台命令：列表里看状态、终止，点进去看日志 */
 @Composable
 fun BackgroundTasksSheet(
@@ -76,11 +76,16 @@ fun BackgroundTasksSheet(
     var selectedId by remember { mutableStateOf<String?>(null) }
     // 终止要等宽限期，等待期间按钮显示进行中
     var stopping by remember { mutableStateOf(emptySet<String>()) }
-    val now by produceState(System.currentTimeMillis()) {
-        while (true) {
-            delay(1_000)
-            value = System.currentTimeMillis()
-        }
+    val selected = tasks.find { it.id == selectedId }
+    val runningTaskVisible = selected?.let { it.status == BackgroundShellStatus.RUNNING }
+        ?: tasks.any { it.status == BackgroundShellStatus.RUNNING }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val now by produceState(System.currentTimeMillis(), runningTaskVisible, lifecycle) {
+        collectBackgroundTaskElapsedClock(
+            runningTaskVisible = runningTaskVisible,
+            foreground = lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.RESUMED) },
+            onTick = { value = it },
+        )
     }
     val stop: (String) -> Unit = { id ->
         stopping = stopping + id
@@ -89,7 +94,6 @@ fun BackgroundTasksSheet(
             stopping = stopping - id
         }
     }
-    val selected = tasks.find { it.id == selectedId }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -271,16 +275,19 @@ fun BackgroundTaskLog(
     val manager = koinInject<BackgroundShellManager>()
     val running = task.status == BackgroundShellStatus.RUNNING
     var log by remember(task.id) { mutableStateOf<BackgroundShellLogTail?>(null) }
-    LaunchedEffect(task.id, running) {
-        while (true) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(task.id, running, lifecycle) {
+        collectBackgroundTaskLog(
+            running = running,
+            // A visible multi-window pane remains STARTED even if it is not focused.
+            visible = lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.STARTED) },
+        ) {
             try {
                 manager.readLogTail(task.id)?.let { log = it }
             } catch (e: IOException) {
                 // 日志可能正好被截断或删除，保留上一次的内容
                 Log.w(TAG, "read log failed: ${task.id}", e)
             }
-            if (!running) break
-            delay(LOG_POLL_INTERVAL_MS)
         }
     }
     Surface(

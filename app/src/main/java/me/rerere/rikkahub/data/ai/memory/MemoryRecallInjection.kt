@@ -3,6 +3,7 @@ package me.rerere.rikkahub.data.ai.memory
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.ai.ui.estimateTokenCount
 import me.rerere.rikkahub.data.ai.prompts.buildRecallDataPrompt
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.MemoryFile
@@ -57,17 +58,22 @@ internal suspend fun buildRecallInjection(
     val scope = assistant.memoryId
     val clock = TimeSource.Monotonic.markNow()
     val recall = store.search(scope, query)
-    // 和现有的本地用量估算一致：约两个 UTF-16 字符一个 Token。不是供应商的精确分词。
-    val maxChars = 2 * assistant.memoryRecallTokenBudget.coerceIn(500, 4_000)
+    // 预算按 Token 计，和消息用量共用同一套可解释的本地估算（ai 模块 estimateTokenCount）。
+    // 字符上限沿用 #239 的候选准入规则（约两个字符一个 Token），保证超长/转义后放不下的
+    // 高排名条目不占后续条目的机会；中文/日文/韩文另受 Token 上限约束——它们在估算里
+    // 接近 1 字 1 Token，只靠字符口径会让注入最多超出配置预算一倍。
+    val tokenBudget = assistant.memoryRecallTokenBudget.coerceIn(500, 4_000)
+    val maxChars = 2 * tokenBudget
     // 偏好每轮都算相关，优先用注入预算。
     val preferences = store.file(scope, MemoryFile.PREFERENCES_PATH)?.takeUnless { it.isOutdated }
-    val excerpts = recallExcerpts(
-        listOfNotNull(preferences) + recall.files.filter { it.path != preferences?.path },
-        maxChars = maxChars,
-    )
+    // The renderer owns the aggregate allowance. An earlier candidate may not fit
+    // once its path/text is escaped; it must not consume a later candidate's opportunity.
+    val excerpts = (listOfNotNull(preferences) + recall.files.filter { it.path != preferences?.path })
+        .mapNotNull { file -> recallExcerpts(listOf(file), maxChars = maxChars).singleOrNull() }
     val matches = recall.files.map { it.path }
-    // 预留接到最新用户消息的两个换行，按实际发出的 JSON 及其说明和路径清单计费。
-    val payload = fitRecallDataPrompt(excerpts, matches, hasTools, maxChars - RECALL_SEPARATOR.length)
+    // 按实际发出的 JSON（说明、转义、路径清单）逐字估算；接在用户消息前的两个换行不占字符上限、
+    // 也不计空白 Token。
+    val payload = fitRecallDataPrompt(excerpts, matches, hasTools, maxChars - RECALL_SEPARATOR.length, tokenBudget)
         ?: return null
     return RecallInjection(
         scope = scope,
@@ -88,7 +94,7 @@ private const val RECALL_SEPARATOR = "\n\n"
 private data class FittedRecallData(val prompt: String, val excerpts: List<RecallExcerpt>)
 
 /**
- * 对最终可发送文本做预算，而不是给尚未转义的正文做预算。保持偏好和检索排名，
+ * 对最终可发送文本做 Token 预算，而不是给尚未转义的正文做预算。保持偏好和检索排名，
  * 截短正文时不拆 UTF-16 代理对；只有剩余空间才用于补充可供工具读取的路径。
  */
 private fun fitRecallDataPrompt(
@@ -96,14 +102,20 @@ private fun fitRecallDataPrompt(
     matches: List<String>,
     hasTools: Boolean,
     maxChars: Int,
+    maxTokens: Int,
 ): FittedRecallData? {
+    // 双上限：字符上限保持候选准入语义，Token 上限兜住「字符少但每字都贵」的 CJK 文本。
+    fun fits(text: String): Boolean = text.length <= maxChars && estimateTokenCount(text) <= maxTokens
     var prompt = buildRecallDataPrompt(emptyList(), emptyList(), hasTools)
-    if (prompt.length > maxChars) return null
+    if (!fits(prompt)) return null
     val fitted = mutableListOf<RecallExcerpt>()
+    val includedBodies = mutableSetOf<String>()
     for (excerpt in excerpts) {
+        if (excerpt.content in includedBodies) continue
         val whole = buildRecallDataPrompt(fitted + excerpt, emptyList(), hasTools)
-        if (whole.length <= maxChars) {
+        if (fits(whole)) {
             fitted.add(excerpt)
+            includedBodies.add(excerpt.content)
             prompt = whole
             continue
         }
@@ -115,7 +127,7 @@ private fun fitRecallDataPrompt(
             val prefix = excerpt.content.take(mid).trimEnd().trimEnd { it.isHighSurrogate() }
             val shortened = excerpt.copy(content = prefix)
             val rendered = buildRecallDataPrompt(fitted + shortened, emptyList(), hasTools)
-            if (rendered.length <= maxChars) {
+            if (fits(rendered)) {
                 if (prefix.isNotBlank()) {
                     best = shortened
                     prompt = rendered
@@ -125,13 +137,16 @@ private fun fitRecallDataPrompt(
                 high = mid - 1
             }
         }
-        if (best != null) fitted.add(best)
+        if (best != null) {
+            fitted.add(best)
+            includedBodies.add(excerpt.content)
+        }
     }
     val paths = mutableListOf<String>()
     if (hasTools) {
         for (path in matches.distinct()) {
             val rendered = buildRecallDataPrompt(fitted, paths + path, hasTools)
-            if (rendered.length <= maxChars) {
+            if (fits(rendered)) {
                 paths.add(path)
                 prompt = rendered
             }

@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.MessageRole
@@ -55,6 +57,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.nio.file.Files
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 /** 合成事实：不来自任何真实用户对话，也不带任何真实用户信息 */
@@ -93,6 +96,7 @@ class MemoryConsolidationEndToEndTest {
             PreferenceDataStoreFactory.create(scope = diskScope) { File(folder, "e2e.preferences_pb") },
             diskScope,
         )
+        val filesScope = AppScope()
         val db = AppDatabaseFactory.create(context, File(folder, "e2e.db").absolutePath)
         try {
             withTimeout(10_000) { settings.awaitLoaded() }
@@ -104,7 +108,7 @@ class MemoryConsolidationEndToEndTest {
             providers.registerProvider("openai", fixture)
 
             val memory = MemoryRepository(db.memoryDao())
-            val conversations = conversationRepository(context, db)
+            val conversations = conversationRepository(context, db, filesScope)
             val consolidator = MemoryConsolidator(
                 providerManager = providers,
                 usageRecorder = UsageRecorder(db.usageRecordDao(), diskScope),
@@ -200,12 +204,44 @@ class MemoryConsolidationEndToEndTest {
             assertTrue("关掉记忆后整理不该写任何东西", memory.getFiles(offScope).isEmpty())
             assertEquals(attemptsOff, fixture.attempts)
 
+            // ---- 4) 空回复：自动整理不能把这一轮标成已处理，也不该生成记忆 ----
+            val empty = Assistant(name = "empty", enableMemory = true, autoConsolidateMemory = true)
+            settings.update { it.copy(assistants = listOf(auto, manualOnly, off, empty)) }
+            val emptyConversation = Uuid.random()
+            insertConversation(db, emptyConversation, empty.id)
+            val emptyScope = empty.id.toString()
+            fixture.returnBlank = true
+            scheduler.onTurnFinished(checkNotNull(conversations.getConversationById(emptyConversation)))
+
+            val failed = withTimeout(30_000) {
+                scheduler.statusOf(emptyScope).first { !it.running && it.lastRun != null }
+            }
+            assertTrue(!failed.lastRun?.error.isNullOrBlank())
+            assertEquals(emptySet<Uuid>(), failed.lastRun?.advancedConversations)
+            assertEquals(1, failed.pendingTurns)
+            assertTrue(memory.getFiles(emptyScope).isEmpty())
+            assertEquals(1, consolidator.findPending(emptyScope).single().turns)
+
+            // A deliberate retry with a valid response can still process the same pending turn.
+            fixture.returnBlank = false
+            scheduler.organize(emptyScope)
+            val recovered = withTimeout(30_000) {
+                scheduler.statusOf(emptyScope).first {
+                    !it.running && it.lastRun?.advancedConversations?.contains(emptyConversation) == true
+                }
+            }
+            assertEquals(null, recovered.lastRun?.error)
+            assertEquals(0, recovered.pendingTurns)
+            assertTrue(consolidator.findPending(emptyScope).isEmpty())
+            assertEquals("/topics/e2e.md", awaitFile(memory, emptyScope).path)
+
             // 前两个记忆库里的文件不受影响
             assertEquals(1, memory.getFiles(autoScope).size)
             assertEquals(1, memory.getFiles(manualScope).size)
         } finally {
-            db.close()
             diskScope.coroutineContext[Job]?.cancelAndJoin()
+            filesScope.coroutineContext[Job]?.cancelAndJoin()
+            db.close()
             folder.deleteRecursively()
         }
         Unit
@@ -216,6 +252,7 @@ class MemoryConsolidationEndToEndTest {
     /** 第一次请求返回一次 memory_write 工具调用；工具执行完后返回普通文本，让 agent 循环收尾 */
     private class MemoryWritingProvider : Provider<ProviderSetting.OpenAI> {
         var attempts = 0
+        @Volatile var returnBlank = false
 
         override suspend fun listModels(providerSetting: ProviderSetting.OpenAI) = emptyList<Model>()
 
@@ -231,6 +268,11 @@ class MemoryConsolidationEndToEndTest {
             params: TextGenerationParams,
         ): TextGenerationResult {
             attempts++
+            if (returnBlank) return TextGenerationResult(
+                id = "fixture-blank",
+                model = params.model.modelId,
+                message = UIMessage.assistant("   "),
+            )
             val alreadyWritten = messages.flatMap { it.getTools() }
                 .any { it.toolName == MemoryToolNames.WRITE && it.isExecuted }
             val message = if (alreadyWritten) {
@@ -262,24 +304,29 @@ class MemoryConsolidationEndToEndTest {
     }
 
     /** 真实 ConversationRepository：整理器要从库里把会话和消息读回来 */
-    private fun conversationRepository(context: Context, db: AppDatabase) = ConversationRepository(
+    private fun conversationRepository(context: Context, db: AppDatabase, filesScope: AppScope) = ConversationRepository(
         conversationDAO = db.conversationDao(),
         messageNodeDAO = db.messageNodeDao(),
         favoriteDAO = db.favoriteDao(),
         database = db,
-        filesManager = FilesManager(context, FilesRepository(db.managedFileDao()), AppScope()),
+        filesManager = FilesManager(context, FilesRepository(db.managedFileDao()), filesScope),
         messageFtsManager = MessageFtsManager(db),
     )
 
     private suspend fun insertConversation(db: AppDatabase, conversationId: Uuid, assistantId: Uuid) {
+        // The stored update time must follow both messages, even if SQL/serialization takes
+        // several milliseconds. Rediscovery compares updateAt to the first user's checkpoint.
         val now = System.currentTimeMillis()
+        val zone = TimeZone.currentSystemDefault()
+        val userTime = Instant.fromEpochMilliseconds(now - 2_000).toLocalDateTime(zone)
+        val replyTime = Instant.fromEpochMilliseconds(now - 1_000).toLocalDateTime(zone)
         db.conversationDao().insert(
             ConversationEntity(
                 id = conversationId.toString(),
                 assistantId = assistantId.toString(),
                 title = "fixture",
                 nodes = "[]",
-                createAt = now,
+                createAt = now - 2_000,
                 updateAt = now,
                 chatSuggestions = "[]",
                 isPinned = false,
@@ -294,14 +341,14 @@ class MemoryConsolidationEndToEndTest {
                     id = Uuid.random().toString(),
                     conversationId = conversationId.toString(),
                     nodeIndex = 0,
-                    messages = JsonInstant.encodeToString(listOf(UIMessage.user(FACT))),
+                    messages = JsonInstant.encodeToString(listOf(UIMessage.user(FACT).copy(createdAt = userTime))),
                     selectIndex = 0,
                 ),
                 MessageNodeEntity(
                     id = Uuid.random().toString(),
                     conversationId = conversationId.toString(),
                     nodeIndex = 1,
-                    messages = JsonInstant.encodeToString(listOf(UIMessage.assistant("好，我记住了"))),
+                    messages = JsonInstant.encodeToString(listOf(UIMessage.assistant("好，我记住了").copy(createdAt = replyTime))),
                     selectIndex = 0,
                 ),
             )

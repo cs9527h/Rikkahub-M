@@ -41,6 +41,19 @@ class WorkflowContractsTest(unittest.TestCase):
         self.assertIn("inputs.publish_release == true", publish)
         self.assertIn("github.event_name == 'workflow_dispatch'", publish)
 
+    def test_candidate_build_may_skip_emulator_but_can_never_publish(self):
+        """内部测试候选允许跳过模拟器，但跳过模拟器后必须不可能发布正式版。"""
+        self.assertIn("skip_instrumented", RELEASE)
+        self.assertIn("Skip emulator verification to build an internal test candidate", RELEASE)
+        emulator_step = RELEASE.split("- uses: reactivecircus/android-emulator-runner@v2", 1)[1][:400]
+        self.assertIn("if: ${{ inputs.skip_instrumented != true }}", emulator_step)
+        upgrade = job(RELEASE, "upgrade")
+        self.assertIn("inputs.skip_instrumented != true", upgrade)
+        # 发布链依赖 upgrade 成功，而 upgrade 被同一开关关掉 -> 跳过模拟器的候选永远发不了版
+        publish = job(RELEASE, "publish")
+        self.assertIn("needs.upgrade.result == 'success'", publish)
+        self.assertIn("inputs.publish_release == true", publish)
+
     def test_stable_release_uses_automated_gates_and_keeps_pinned_source(self):
         publish = job(RELEASE, "publish")
         # 正式版门禁是可复现的自动化检查（build + upgrade + Lint + 签名/校验和），
@@ -137,6 +150,22 @@ class WorkflowContractsTest(unittest.TestCase):
 
 
 
+    def test_emulator_script_lines_are_self_contained(self):
+        """emulator script 按行拆分执行，多行 if/for 会被截断成语法错误。"""
+        # reactivecircus/android-emulator-runner 把 script 逐行交给 sh -c：把多行 if 写进
+        # script 时只会执行到 `if [ ... ]; then`，报 "end of file unexpected (expecting \"fi\")"。
+        for workflow in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+            source = workflow.read_text(encoding="utf-8")
+            for match in re.finditer(r"(?ms)^\s+script: \|\n(.*?)(?=^\s{0,8}- |\Z)", source):
+                for line in match[1].splitlines():
+                    stripped = line.strip()
+                    if not stripped or stripped.startswith("#"):
+                        continue
+                    self.assertFalse(
+                        stripped.endswith("then") or stripped in {"fi", "done", "else", "do"},
+                        f"{workflow.name}: emulator script 里有跨行结构：{stripped!r}",
+                    )
+
     def test_release_body_comes_from_user_facing_notes(self):
         """Release 正文必须由 updates.json 生成，禁止再把技术发布说明整段当正文。"""
         self.assertNotIn('--notes-file "docs/releases/${VERSION}.md"', RELEASE)
@@ -153,6 +182,75 @@ class WorkflowContractsTest(unittest.TestCase):
             self.assertLessEqual(heads, allowed, f"{note['version']} 出现了非用户分类: {heads - allowed}")
             for banned in ("GitHub Actions", "JVM", "Android Lint", "发布策略", "README 同步"):
                 self.assertNotIn(banned, note.get("body", ""), f"{note['version']} 含开发者细节: {banned}")
+
+
+    def test_master_ci_runs_are_not_cancelled_by_the_next_merge(self):
+        """合并高峰期 master 门禁曾被连续取消，导致主线长期没有完整证据。"""
+        match = re.search(r"(?ms)^concurrency:\n(.*?)(?=^[a-z])", CI)
+        self.assertIsNotNone(match, "CI workflow must declare concurrency")
+        block = match.group(1)
+        self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", block)
+        # PR 仍然按 PR 号取消旧运行；push 必须按 SHA 分组，否则排队中的 master 运行会被
+        # 下一次 push 顶成 cancelled（#374）。
+        self.assertIn("github.event.pull_request.number || github.sha", block)
+
+    def test_ci_is_layered_and_keeps_master_integration_evidence(self):
+        """分层门禁：PR 可以按改动路径裁剪，master 不能丢完整集成证据。"""
+        scope = job(CI, "scope")
+        self.assertIn("docs_only", scope)
+        self.assertIn("instrumented", scope)
+        build = job(CI, "build")
+        self.assertIn("needs: [preflight, scope]", build)
+        self.assertIn("needs.scope.outputs.docs_only", build)
+        preflight = job(CI, "preflight")
+        self.assertIn("superseded", preflight)
+        instrumented = job(CI, "instrumented")
+        self.assertIn("needs: [preflight, scope]", instrumented)
+        # 只在 PR 跑、master 跳过，会让主线永远没有模拟器证据。
+        self.assertNotIn("if: github.event_name == 'pull_request'", instrumented)
+        self.assertIn("github.event_name != 'pull_request'", instrumented)
+        self.assertIn("ci:full", instrumented)
+
+    def test_release_lint_gate_provisions_its_own_toolchain(self):
+        """Lint 是发布必过门禁，即使前面步骤被跳过也必须能真跑。
+
+        回归案例 run 47132575236 / job 144345979816：guard contracts 先失败，
+        setup-node 与 "Prepare web-ui build tools" 因此被跳过，Lint 步骤再跑
+        :app:lintGithubDebug 时 :web:buildWebUi 找不到 pnpm 而失败，最终在
+        Actions 上显示成一条并不存在的 "lint 违规"。所以 Lint 之前必须有一个
+        同样在 !cancelled() 下执行、且自备 pnpm 的准备步骤。
+        """
+        build = job(RELEASE, "build")
+        lint = re.search(r"(?ms)- name: Android Lint.*?(?=\n      - |\Z)", build)
+        self.assertIsNotNone(lint, "release 必须保留必过的 Android Lint 步骤")
+        self.assertIn("!cancelled()", lint.group(0))
+        prep = re.search(r"(?ms)- name: Prepare web-ui toolchain for lint\n(.*?)(?=      - name: Android Lint)", build)
+        self.assertIsNotNone(prep, "Lint 前必须有自备 web-ui 工具链的步骤")
+        self.assertIn("!cancelled()", prep.group(0))
+        self.assertIn("corepack prepare pnpm@", prep.group(0))
+        self.assertIn("pnpm --dir web-ui install", prep.group(0))
+        # 工具链缺失时必须明确标注“这不是 lint 违规”，不能伪装成违规结论。
+        self.assertIn("not a lint violation", lint.group(0))
+
+
+    def test_every_workflow_gradle_call_goes_through_the_retry_wrapper(self):
+        """所有工作流的 Gradle 调用都必须走 gradle-retry.sh。
+
+        Maven Central 429 / CDN 截断是基础设施故障，裸调 ./gradlew 会把它们
+        直接记成代码失败（ui-screenshots 的 assembleGithubDebug 就曾经如此）。
+        """
+        offenders = []
+        for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
+            for lineno, line in enumerate(path.read_text().splitlines(), 1):
+                if "./gradlew" not in line:
+                    continue
+                stripped = line.strip()
+                if stripped.startswith("chmod ") or stripped.startswith("#"):
+                    continue
+                if "scripts/ci/gradle-retry.sh" not in line:
+                    offenders.append(path.name + ":" + str(lineno))
+        self.assertEqual([], offenders)
+
 
 
 if __name__ == "__main__":

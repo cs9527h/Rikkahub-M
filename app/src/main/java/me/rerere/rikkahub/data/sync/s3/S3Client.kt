@@ -18,8 +18,10 @@ import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.rerere.common.util.runCatchingCancellable
+import me.rerere.rikkahub.data.sync.TransientRetry
 import org.xmlpull.v1.XmlPullParser
 import java.io.File
+import java.io.IOException
 import java.io.StringReader
 import java.security.MessageDigest
 import java.time.Instant
@@ -31,6 +33,9 @@ class S3Client(
     private val config: S3Config,
     private val httpClient: HttpClient,
 ) {
+    /** 只重试断网、超时、429、5xx；签名/鉴权/配额错误重试没有意义 */
+    private val retry = TransientRetry(isTransient = { s3FailureOf(it).transient })
+
     suspend fun putObject(
         key: String,
         data: ByteArray,
@@ -46,18 +51,24 @@ class S3Client(
                 contentType = contentType,
             )
 
-            val response: HttpResponse = httpClient.request(signed.url) {
-                method = HttpMethod.Put
-                headers {
-                    signed.headers.forEach { (k, v) -> append(k, v) }
+            retry.run {
+                val response: HttpResponse = httpClient.request(signed.url) {
+                    method = HttpMethod.Put
+                    headers {
+                        signed.headers.forEach { (k, v) -> append(k, v) }
+                    }
+                    setBody(data)
                 }
-                setBody(data)
-            }
 
-            if (!response.status.isSuccess()) {
-                val errorBody = response.bodyAsText()
-                Log.e(TAG, "putObject failed: ${response.status}")
-                throw S3Exception("Failed to put object: ${response.status}", errorBody)
+                if (!response.status.isSuccess()) {
+                    val errorBody = response.bodyAsText()
+                    Log.e(TAG, "putObject failed: ${response.status}")
+                    throw S3Exception(
+                        message = "Failed to put object: ${response.status}",
+                        responseBody = errorBody,
+                        statusCode = response.status.value
+                    )
+                }
             }
 
             Log.d(TAG, "putObject success: $key")
@@ -82,23 +93,25 @@ class S3Client(
                 contentType = contentType,
             )
 
-            httpClient.prepareRequest(signed.url) {
-                method = HttpMethod.Put
-                headers {
-                    signed.headers.forEach { (k, v) -> append(k, v) }
-                }
-                // Stream large files to avoid loading backup archives into heap.
-                setBody(file.readChannel())
-            }.execute { response ->
-                // A PUT does not need a response body. Avoid buffering server error pages or
-                // letting a body-read timeout replace a status code we already received.
-                val status = response.status
-                if (!status.isSuccess()) {
-                    throw S3Exception(
-                        message = "Failed to upload file: HTTP ${status.value}",
-                        responseBody = "",
-                        statusCode = status.value,
-                    )
+            retry.run {
+                httpClient.prepareRequest(signed.url) {
+                    method = HttpMethod.Put
+                    headers {
+                        signed.headers.forEach { (k, v) -> append(k, v) }
+                    }
+                    // Stream large files to avoid loading backup archives into heap.
+                    setBody(file.readChannel())
+                }.execute { response ->
+                    // A PUT does not need a response body. Avoid buffering server error pages or
+                    // letting a body-read timeout replace a status code we already received.
+                    val status = response.status
+                    if (!status.isSuccess()) {
+                        throw S3Exception(
+                            message = "Failed to upload file: HTTP ${status.value}",
+                            responseBody = "",
+                            statusCode = status.value,
+                        )
+                    }
                 }
             }
         }
@@ -113,21 +126,27 @@ class S3Client(
                 path = path,
             )
 
-            val response: HttpResponse = httpClient.request(signed.url) {
-                method = HttpMethod.Get
-                headers {
-                    signed.headers.forEach { (k, v) -> append(k, v) }
+            retry.run {
+                val response: HttpResponse = httpClient.request(signed.url) {
+                    method = HttpMethod.Get
+                    headers {
+                        signed.headers.forEach { (k, v) -> append(k, v) }
+                    }
                 }
-            }
 
-            if (!response.status.isSuccess()) {
-                val errorBody = response.bodyAsText()
-                Log.e(TAG, "getObject failed: ${response.status}")
-                throw S3Exception("Failed to get object: ${response.status}", errorBody)
-            }
+                if (!response.status.isSuccess()) {
+                    val errorBody = response.bodyAsText()
+                    Log.e(TAG, "getObject failed: ${response.status}")
+                    throw S3Exception(
+                        message = "Failed to get object: ${response.status}",
+                        responseBody = errorBody,
+                        statusCode = response.status.value
+                    )
+                }
 
-            val channel = response.bodyAsChannel()
-            channel.toInputStream().use { it.readBytes() }
+                val channel = response.bodyAsChannel()
+                channel.toInputStream().use { it.readBytes() }
+            }
         }
     }
 
@@ -142,25 +161,57 @@ class S3Client(
 
             Log.d(TAG, "GET (download to file): $key")
 
-            httpClient.prepareRequest(signed.url) {
-                method = HttpMethod.Get
-                headers {
-                    signed.headers.forEach { (k, v) -> append(k, v) }
-                }
-            }.execute { response ->
-                if (!response.status.isSuccess()) {
-                    val errorBody = response.bodyAsText()
-                    Log.e(TAG, "downloadObjectToFile failed: ${response.status}")
-                    throw S3Exception("Failed to download object: ${response.status}", errorBody)
-                }
-
-                response.bodyAsChannel().toInputStream().use { input ->
-                    targetFile.outputStream().use { output ->
-                        input.copyTo(output)
+            // 先写同目录下的临时文件，完整收到后再原子改名。中途失败只删临时文件，
+            // 目标文件里的旧备份不会被半截内容覆盖。
+            val staging = File(
+                targetFile.parentFile ?: targetFile,
+                "${targetFile.name}.tmp-${System.nanoTime()}",
+            )
+            try {
+                retry.run { attempt ->
+                    // 上一次尝试可能写了半截临时文件，重试前清掉，避免把截断的备份当成完整文件
+                    if (attempt > 1) {
+                        staging.delete()
                     }
+
+                    httpClient.prepareRequest(signed.url) {
+                        method = HttpMethod.Get
+                        headers {
+                            signed.headers.forEach { (k, v) -> append(k, v) }
+                        }
+                    }.execute { response ->
+                        if (!response.status.isSuccess()) {
+                            val errorBody = response.bodyAsText()
+                            Log.e(TAG, "downloadObjectToFile failed: ${response.status}")
+                            throw S3Exception(
+                                message = "Failed to download object: ${response.status}",
+                                responseBody = errorBody,
+                                statusCode = response.status.value
+                            )
+                        }
+
+                        try {
+                            response.bodyAsChannel().toInputStream().use { input ->
+                                staging.outputStream().use { output ->
+                                    input.copyTo(output)
+                                }
+                            }
+                        } catch (failure: IOException) {
+                            throw S3LocalWriteException(failure)
+                        }
+                    }
+                    Unit
+                }
+                if (!staging.renameTo(targetFile)) {
+                    throw S3LocalWriteException(IOException("Could not replace ${targetFile.name} after download"))
                 }
                 Log.d(TAG, "downloadObjectToFile success: downloaded ${targetFile.length()} bytes")
+            } catch (failure: Throwable) {
+                staging.delete()
+                throw failure
             }
+            // Log.d 返回 Int：块尾不留 Unit 会让 runCatchingCancellable 推成 Result<Int>，
+            // 与声明的 Result<Unit> 冲突（编译错误：Return type mismatch）。
             Unit
         }
     }

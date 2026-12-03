@@ -55,6 +55,10 @@ class ChatWindowScrollRegressionTest {
         }
         val start = window.start.coerceAtMost(nodes.size)
         val end = (start + window.pageSize).coerceAtMost(nodes.size)
+        // 与 ChatList 的跟随契约一致：跟随时数组一换就显式落回最后一行，否则视口停在新的第 0 行。
+        LaunchedEffect(historyStart, nodes.size) {
+            if (following) listState.scrollToItem((end - 1).coerceAtLeast(0))
+        }
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -120,7 +124,10 @@ class ChatWindowScrollRegressionTest {
         }
 
         assertEquals(120, nodes.size - window.start)
-        val firstVisibleGlobal = window.start + listState.firstVisibleItemIndex
+        // 本用例的 historyStart=9880，窗口 start 与 LazyColumn 下标都是局部坐标，
+        // 必须加回全局起点再比较，否则 start=5、下标=0 会被算成"跳到第 5 条"的假失败。
+        val firstVisibleGlobal = historyStart + window.start +
+            (listState.firstVisibleItemIndex - window.topOffset).coerceAtLeast(0)
         assertTrue(
             "流式追加期间不应离开最近一页，实际 $firstVisibleGlobal（start=${window.start}）",
             firstVisibleGlobal >= 9_878,
@@ -149,6 +156,48 @@ class ChatWindowScrollRegressionTest {
         assertTrue(
             "不应把窗口抽到最新一页，实际 ${window.start}",
             window.start + window.pageSize < nodes.size,
+        )
+    }
+
+    @Test
+    fun trimmingAfterGenerationEndStaysOnTheLatestPage() {
+        val window = ChatMessageWindowState(initialCount = 120)
+        lateinit var listState: LazyListState
+        var nodes by mutableStateOf(ids(9_880..9_999))
+        var historyStart by mutableStateOf(9_880)
+        var anchor by mutableStateOf<String?>(null)
+
+        composeRule.setContent {
+            listState = rememberLazyListState()
+            Harness(nodes, historyStart, following = true, window = window, anchorId = anchor, listState = listState)
+        }
+        composeRule.waitForIdle()
+
+        // 发送：ensureFullHistory 换成全量，锚到新消息
+        composeRule.runOnUiThread {
+            nodes = ids(0..9_999) + "m10000"
+            historyStart = 0
+            anchor = "m10000"
+        }
+        composeRule.waitForIdle()
+
+        // 生成结束：会话裁回最近一页（historyStart 前移 120），窗口必须重新落在这一页，
+        // 不能因为全局 start 归零就让 LazyColumn 从 m9881 开始画。
+        composeRule.runOnUiThread {
+            nodes = ids(9_881..10_000)
+            historyStart = 9_881
+            anchor = "m10000"
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(0, window.start)
+        // 120 条 × 40dp 超过一屏，贴底时“首条可见”只到 9984 左右；判据应是最新一条已被画出，
+        // 即最后一条可见项换算回全局坐标 ≥ 9999。坐标同样要加回 historyStart 并减掉顶部占位行。
+        val lastVisibleGlobal = historyStart + window.start +
+            (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) - window.topOffset
+        assertTrue(
+            "裁剪后应停在最新消息，实际 last=$lastVisibleGlobal（start=${window.start}）",
+            lastVisibleGlobal >= 9_999,
         )
     }
 
