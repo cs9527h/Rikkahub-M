@@ -2,6 +2,7 @@ package me.rerere.rikkahub.data.files
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
@@ -10,6 +11,8 @@ import android.webkit.MimeTypeMap
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.uuid.Uuid
 
 object FileUtils {
@@ -99,6 +102,31 @@ object FileUtils {
     fun compressBitmapToPng(bitmap: Bitmap): ByteArray = ByteArrayOutputStream().use {
         bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
         it.toByteArray()
+    }
+
+    /**
+     * 宽松解析内联图片的 base64 正文。
+     *
+     * Provider 返回的 `data:image/...` 可能被截断、带换行，或者根本不是 PNG/JPEG（例如 SVG），
+     * 旧路径直接 `Base64.decode` + 把可能为 null 的 Bitmap 传给非空参数，会让整轮生成或
+     * 相册保存直接崩掉。这里把「解析失败」变成可判定的 null。
+     */
+    @OptIn(ExperimentalEncodingApi::class)
+    internal fun decodeInlineImageBytes(payload: String): ByteArray? {
+        val body = if (payload.startsWith("data:")) {
+            payload.substringAfter("base64,", "")
+        } else {
+            payload
+        }
+        if (body.isBlank()) return null
+        return runCatching { Base64.decode(body) }.getOrNull()
+            ?.takeIf { it.isNotEmpty() }
+    }
+
+    /** 解析成 [Bitmap]；格式不支持或数据损坏时返回 null，调用方必须处理这个分支。 */
+    internal fun decodeInlineImage(payload: String): Bitmap? {
+        val bytes = decodeInlineImageBytes(payload) ?: return null
+        return runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull()
     }
 
     private fun sniffMimeType(file: File): String {
