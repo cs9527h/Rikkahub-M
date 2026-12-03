@@ -2,7 +2,8 @@ package me.rerere.workspace.ssh
 
 import java.io.Closeable
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.ReentrantLock
@@ -18,7 +19,7 @@ import kotlin.concurrent.withLock
  */
 class SshConnectionPool(
     private val idleTimeoutMillis: Long = DEFAULT_IDLE_TIMEOUT_MS,
-    sweepIntervalMillis: Long = DEFAULT_SWEEP_INTERVAL_MS,
+    private val sweepIntervalMillis: Long = DEFAULT_SWEEP_INTERVAL_MS,
     /** 打开 channel 并等待请求回应的超时 */
     private val channelTimeoutMillis: Int = SshConnection.DEFAULT_CHANNEL_TIMEOUT_MS,
 ) : Closeable {
@@ -33,23 +34,35 @@ class SshConnectionPool(
 
     @Volatile
     private var closed = false
-    private val sweeper = Executors.newSingleThreadScheduledExecutor { runnable ->
+    private val sweeper = ScheduledThreadPoolExecutor(1) { runnable ->
         Thread(runnable, "ssh-idle-sweeper").apply { isDaemon = true }
-    }
+    }.apply { removeOnCancelPolicy = true }
+
+    // Accessed only under lifecycleLock, which serializes changes in pool membership.
+    private var idleSweep: ScheduledFuture<*>? = null
 
     init {
-        sweeper.scheduleWithFixedDelay(
-            // 定时任务抛异常后不会再被调度, 这里吞掉异常保证后续还能清理
-            {
-                runCatching { closeIdle() }.onFailure {
-                    java.util.logging.Logger.getLogger("SshConnectionPool")
-                        .warning("ssh.pool.sweep failed (${it.javaClass.name})")
-                }
-            },
-            sweepIntervalMillis,
-            sweepIntervalMillis,
-            TimeUnit.MILLISECONDS,
-        )
+        require(sweepIntervalMillis > 0) { "SSH idle sweep interval must be positive" }
+    }
+
+    private fun updateIdleSweepLocked() {
+        if (closed || connections.isEmpty()) {
+            idleSweep?.cancel(false)
+            idleSweep = null
+        } else if (idleSweep == null) {
+            idleSweep = sweeper.scheduleWithFixedDelay(
+                // Keep sweeping if one close operation fails.
+                {
+                    runCatching { closeIdle() }.onFailure {
+                        java.util.logging.Logger.getLogger("SshConnectionPool")
+                            .warning("ssh.pool.sweep failed (${it.javaClass.name})")
+                    }
+                },
+                sweepIntervalMillis,
+                sweepIntervalMillis,
+                TimeUnit.MILLISECONDS,
+            )
+        }
     }
 
     /** 用一条临时连接测试配置, 不进入连接池 */
@@ -57,7 +70,7 @@ class SshConnectionPool(
 
     fun close(id: String) {
         lockOf(id).withLock {
-            connections.remove(id)?.connection?.close()
+            connections[id]?.let { if (removeConnection(id, it)) it.connection.close() }
         }
     }
 
@@ -67,7 +80,10 @@ class SshConnectionPool(
         val remaining = synchronized(lifecycleLock) {
             if (closed) return
             closed = true
-            connections.values.toList().also { connections.clear() }
+            connections.values.toList().also {
+                connections.clear()
+                updateIdleSweepLocked()
+            }
         }
         sweeper.shutdownNow()
         remaining.forEach { it.connection.close() }
@@ -134,6 +150,7 @@ class SshConnectionPool(
 
     /** 连接池里 [id] 是否有可用连接, 供测试观察空闲断开 */
     internal fun isConnected(id: String): Boolean = connections[id]?.connection?.isConnected == true
+    internal fun hasScheduledIdleSweep(): Boolean = synchronized(lifecycleLock) { idleSweep != null }
 
     // 在锁内登记使用, 清理线程同样持锁检查, 保证拿到手的连接不会被当成空闲关掉
     private fun acquire(id: String, config: SshConnectionConfig): PooledConnection {
@@ -146,8 +163,7 @@ class SshConnectionPool(
                     existing.retain()
                     return existing
                 }
-                connections.remove(id)
-                existing.connection.close()
+                if (removeConnection(id, existing)) existing.connection.close()
             }
             // 被取消时放弃等待, 之后建好的连接直接关掉
             val connection = awaitInterruptibly(
@@ -158,6 +174,7 @@ class SshConnectionPool(
             synchronized(lifecycleLock) {
                 if (!closed) {
                     connections[id] = pooled
+                    updateIdleSweepLocked()
                     return pooled
                 }
             }
@@ -170,7 +187,7 @@ class SshConnectionPool(
 
     private fun evict(id: String, pooled: PooledConnection) {
         lockOf(id).withLock {
-            connections.remove(id, pooled)
+            removeConnection(id, pooled)
         }
         pooled.connection.close()
     }
@@ -179,13 +196,17 @@ class SshConnectionPool(
         val now = System.nanoTime()
         connections.forEach { (id, pooled) ->
             lockOf(id).withLock {
-                if (connections[id] === pooled && pooled.isIdle(now, idleTimeoutMillis)) {
-                    connections.remove(id)
+                if (pooled.isIdle(now, idleTimeoutMillis) && removeConnection(id, pooled)) {
                     pooled.connection.close()
                 }
             }
         }
     }
+
+    private fun removeConnection(id: String, expected: PooledConnection): Boolean =
+        synchronized(lifecycleLock) {
+            connections.remove(id, expected).also { removed -> if (removed) updateIdleSweepLocked() }
+        }
 
     private fun lockOf(id: String): ReentrantLock = locks.computeIfAbsent(id) { ReentrantLock() }
 

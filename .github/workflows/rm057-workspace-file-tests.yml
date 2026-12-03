@@ -3,7 +3,7 @@ name: RM-057 workspace file boundary tests
 # RM-057（Workspace 文件/终端权限隔离）的 JVM 回归。
 # 之前没有任何 CI 任务跑过 `:workspace:testDebugUnitTest`：workspace 模块的边界用例
 # （软链不跟随删除、根路径守卫、glob/grep 越界过滤）只在本地跑过，PR 上无从验证。
-# 这里只跑这组 JVM 用例，不启动模拟器、不改 daily-build 门禁。
+# 运行这组边界用例及 RM-007 SSH 空连接池回归，不启动模拟器、不改 daily-build 门禁。
 on:
   pull_request:
     branches: [master]
@@ -59,8 +59,9 @@ jobs:
           bash scripts/ci/gradle-retry.sh ./gradlew :workspace:testDebugUnitTest \
             --tests 'me.rerere.workspace.WorkspaceFileSystemBoundaryTest' \
             --tests 'me.rerere.workspace.FileTreeDeleteTest' \
+            --tests 'me.rerere.workspace.ssh.SshWorkspaceBackendTest.idleSweepIsOnlyScheduledWhileConnectionsExist' \
             --stacktrace --no-daemon
-      - name: Require the glob boundary case to have actually run
+      - name: Require boundary and idle-sweep cases to have actually run
         # 只认 XML 里的实际执行记录：任务被跳过、用例被改名或没跑到，都不能算绿。
         run: |
           python3 - <<'PY'
@@ -69,30 +70,33 @@ jobs:
           from pathlib import Path
 
           class_name = "me.rerere.workspace.WorkspaceFileSystemBoundaryTest"
+          ssh_class = "me.rerere.workspace.ssh.SshWorkspaceBackendTest"
+          ssh_case = "idleSweepIsOnlyScheduledWhileConnectionsExist"
           wanted = {
               "globOnlyReturnsPathsThatResolveInsideTheWorkspaceRoot",
               "grepSkipsFileAndDirectorySymlinksAndKeepsNormalMatches",
               "recursiveDeleteDoesNotFollowNestedDirectorySymlinks",
           }
+          targets = {(class_name, name) for name in wanted} | {(ssh_class, ssh_case)}
           reports = sorted(Path("workspace/build/test-results").rglob("TEST-*.xml"))
           if not reports:
               sys.exit("no workspace test-results XML found")
           seen, failures = set(), []
           for report in reports:
               for case in ET.parse(report).getroot().iter("testcase"):
-                  if case.get("classname") != class_name:
+                  name = case.get("classname"), case.get("name")
+                  if name[0] not in (class_name, ssh_class):
                       continue
-                  name = case.get("name")
                   seen.add(name)
                   bad = [child.tag for child in case if child.tag in ("failure", "error", "skipped")]
                   if bad:
                       failures.append(f"{name}: {bad}")
-          missing = wanted - seen
+          missing = targets - seen
           if missing:
               sys.exit(f"missing workspace boundary cases: {sorted(missing)}")
           if failures:
               sys.exit("workspace boundary cases not clean: " + "; ".join(failures))
-          print(f"ok: {sorted(wanted)} ran and passed")
+          print(f"ok: {sorted(targets)} ran and passed")
           PY
       - uses: actions/upload-artifact@v4
         if: always()
