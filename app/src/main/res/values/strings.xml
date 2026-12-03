@@ -654,15 +654,12 @@
   <string name="setting_files_page_clean_content_description">Clean files</string>
   <string name="setting_files_page_clean_failed_toast">Some files could not be cleaned</string>
   <string name="setting_files_page_clean_older_than_days">Older than %1$d days</string>
-  <string name="setting_files_page_clean_range_description">Select files to permanently delete. This action cannot be undone.</string>
   <string name="setting_files_page_clean_title">Clean files?</string>
   <string name="setting_files_page_cleaned_toast">Files cleaned</string>
   <string name="setting_files_page_delete_action">Delete</string>
-  <string name="setting_files_page_delete_content_description">Delete</string>
   <string name="setting_files_page_delete_failed_toast">Delete Failed</string>
   <string name="setting_files_page_delete_file_title">Delete File</string>
   <string name="setting_files_page_deleted_toast">Deleted</string>
-  <string name="setting_files_page_folder_upload">Upload</string>
   <string name="setting_files_page_no_files">No Files</string>
   <string name="setting_files_page_title">File Management</string>
   <string name="setting_mcp_page_add_header">Add Header</string>
@@ -829,7 +826,7 @@
   <string name="setting_provider_page_api_base_url">API Base Url</string>
   <string name="setting_provider_page_api_key">API Key</string>
   <string name="setting_provider_page_api_path">API Path</string>
-  <string name="setting_provider_page_avaliable_models">Avaliable Models</string>
+  <string name="setting_provider_page_avaliable_models">Available Models</string>
   <string name="setting_provider_page_balance_info">"Get account balance "</string>
   <string name="setting_provider_page_balance_json_key">Result Json Key</string>
   <string name="setting_provider_page_balance_divisor">Balance display divisor (e.g. 500000)</string>
@@ -1519,7 +1516,7 @@
   <string name="setting_provider_page_signed_in">Signed in</string>
   <string name="setting_provider_page_sign_out">Sign out</string>
   <string name="setting_provider_page_waiting_authorization">Waiting for authorization</string>
-  <string name="setting_provider_page_waiting_authorization_desc">Finish signing in in the browser, or tap to cancel</string>
+  <string name="setting_provider_page_waiting_authorization_desc">Finish signing in from the browser, or tap to cancel</string>
   <string name="setting_provider_page_chatgpt_disclaimer">Uses your ChatGPT subscription through the Codex backend. Experimental: OpenAI may change or restrict this at any time.</string>
   <string name="setting_provider_page_usage">Usage</string>
   <string name="setting_provider_page_usage_loading">Loading usage</string>
@@ -1783,7 +1780,6 @@
   <string name="quick_start_page_deepseek_export_title">Export data from DeepSeek</string>
   <string name="quick_start_page_deepseek_export_desc">Open the DeepSeek website in a browser and sign in, go to Settings → Data management, choose to export all chats, and save the downloaded ZIP file. No need to unzip it.</string>
   <string name="quick_start_page_deepseek_open_web">Open DeepSeek website</string>
-  <string name="quick_start_page_deepseek_import_title">Import into Rikkahub-M</string>
   <string name="quick_start_page_deepseek_import_desc">Choose the ZIP from the previous step. For each chat, the currently shown branch is imported, including reasoning and attachments, into the current assistant. Chats that were already imported are skipped, so importing again is safe.</string>
   <string name="quick_start_page_deepseek_importing">Importing…</string>
   <string name="quick_start_page_deepseek_import_another">Import another ZIP</string>
