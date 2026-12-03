@@ -56,7 +56,7 @@ jobs:
         # 记录 BEFORE 42→43 的教训：版本提了但 schema 没提，仪器化用例全挂且和代码无关
         run: python3 scripts/ci/check_db_schemas.py
       - name: Unit tests
-        run: bash scripts/ci/gradle-retry.sh ./gradlew :ai:testDebugUnitTest :telemetry:testDebugUnitTest :app:testGithubDebugUnitTest --stacktrace --no-daemon
+        run: bash scripts/ci/gradle-retry.sh ./gradlew :ai:testDebugUnitTest :speech:testDebugUnitTest :telemetry:testDebugUnitTest :app:testGithubDebugUnitTest --stacktrace --no-daemon
       - name: Upload unit test reports
         if: always()
         uses: actions/upload-artifact@v4
