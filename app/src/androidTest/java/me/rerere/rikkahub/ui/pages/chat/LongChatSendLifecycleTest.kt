@@ -200,4 +200,35 @@ class LongChatSendLifecycleTest {
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.onNodeWithText("new branch first chunk and final suffix").assertIsDisplayed()
     }
+
+    @Test
+    fun streamingSamplerPublishesAQuietTailBeforeGenerationFinishes() {
+        val messageId = Uuid.random()
+        val rawText = mutableStateOf("stream starts")
+        composeRule.setContent {
+            Text(
+                rememberThrottledStreamingText(
+                    text = rawText.value,
+                    streaming = true,
+                    intervalMillis = 1_000L,
+                    messageId = messageId,
+                ),
+            )
+        }
+        composeRule.onNodeWithText("stream starts").assertIsDisplayed()
+        composeRule.mainClock.autoAdvance = false
+
+        composeRule.runOnIdle { rawText.value = "stream starts + early chunk" }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(200)
+        composeRule.onNodeWithText("stream starts").assertIsDisplayed()
+        composeRule.runOnIdle { rawText.value = "stream starts + early chunk + quiet tail" }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.onNodeWithText("stream starts").assertIsDisplayed()
+
+        composeRule.mainClock.advanceTimeBy(1_000L)
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.onNodeWithText("stream starts + early chunk + quiet tail").assertIsDisplayed()
+        composeRule.onNodeWithText("stream starts + early chunk").assertDoesNotExist()
+    }
 }
