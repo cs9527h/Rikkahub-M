@@ -1866,4 +1866,6 @@
   <string name="model_selector_clear">清除模型</string>
   <string name="about_page_logo_description">應用程式圖示</string>
   <string name="setting_provider_import_config">匯入供應商設定</string>
+  <string name="setting_provider_page_show_credential">顯示%1$s</string>
+  <string name="setting_provider_page_hide_credential">隱藏%1$s</string>
 </resources>

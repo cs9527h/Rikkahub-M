@@ -1880,4 +1880,6 @@
   <string name="model_selector_clear">モデルをクリア</string>
   <string name="about_page_logo_description">アプリのロゴ</string>
   <string name="setting_provider_import_config">プロバイダー設定をインポート</string>
+  <string name="setting_provider_page_show_credential">%1$sを表示</string>
+  <string name="setting_provider_page_hide_credential">%1$sを非表示</string>
 </resources>
