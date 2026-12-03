@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.data.sync.importer
 
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.JsonArray
@@ -80,6 +82,8 @@ object CherryStudioConversationImporter {
         var unknownRoles = 0
         val seen = HashSet<Uuid>()
         parsed.forEach { item ->
+            // A cancelled import must not keep writing conversations after the caller stopped it.
+            currentCoroutineContext().ensureActive()
             skippedMessages += item.skippedMessages
             skippedParts += item.skippedParts
             unknownRoles += item.unknownRoleMessages

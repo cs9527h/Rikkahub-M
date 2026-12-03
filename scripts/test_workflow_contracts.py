@@ -177,8 +177,26 @@ class WorkflowContractsTest(unittest.TestCase):
         self.assertIsNotNone(match, "CI workflow must declare concurrency")
         block = match.group(1)
         self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", block)
-        # PR 仍然保持取消旧运行，避免排队占 runner。
-        self.assertIn("github.event.pull_request.number || github.ref", block)
+        # PR 仍然按 PR 号取消旧运行；push 必须按 SHA 分组，否则排队中的 master 运行会被
+        # 下一次 push 顶成 cancelled（#374）。
+        self.assertIn("github.event.pull_request.number || github.sha", block)
+
+    def test_ci_is_layered_and_keeps_master_integration_evidence(self):
+        """分层门禁：PR 可以按改动路径裁剪，master 不能丢完整集成证据。"""
+        scope = job(CI, "scope")
+        self.assertIn("docs_only", scope)
+        self.assertIn("instrumented", scope)
+        build = job(CI, "build")
+        self.assertIn("needs: [preflight, scope]", build)
+        self.assertIn("needs.scope.outputs.docs_only", build)
+        preflight = job(CI, "preflight")
+        self.assertIn("superseded", preflight)
+        instrumented = job(CI, "instrumented")
+        self.assertIn("needs: [preflight, scope]", instrumented)
+        # 只在 PR 跑、master 跳过，会让主线永远没有模拟器证据。
+        self.assertNotIn("if: github.event_name == 'pull_request'", instrumented)
+        self.assertIn("github.event_name != 'pull_request'", instrumented)
+        self.assertIn("ci:full", instrumented)
 
 
 if __name__ == "__main__":

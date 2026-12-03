@@ -71,6 +71,34 @@ class RemoteFileStoreTest {
     }
 
     @Test
+    fun `metadata stays bounded while recent uploads avoid requests and evicted uploads reuse the bucket`() = runBlocking {
+        val early = file("early.png", "early")
+        val hot = file("hot.png", "hot")
+        val earlyKey = store.upload(early).getOrThrow().key
+        val hotKey = store.upload(hot).getOrThrow().key
+
+        repeat(1_000) { index ->
+            val next = file("object-$index.png", "attachment-$index")
+            store.upload(next).getOrThrow()
+            next.delete()
+            if (index == 499) {
+                assertEquals(hotKey, store.upload(hot).getOrThrow().key)
+            }
+        }
+
+        assertEquals(512 to 512, store.cachedMetadataCounts())
+        assertEquals(1_002, storage.heads)
+        assertEquals(1_002, storage.puts.size)
+
+        assertEquals(hotKey, store.upload(hot).getOrThrow().key)
+        assertEquals(1_002, storage.heads)
+        assertEquals(earlyKey, store.upload(early).getOrThrow().key)
+        assertEquals(1_003, storage.heads)
+        assertEquals(1_002, storage.puts.size)
+        assertEquals(512 to 512, store.cachedMetadataCounts())
+    }
+
+    @Test
     fun `object already in the bucket is not uploaded again`() = runBlocking {
         storage.objects[helloKey] = now - 1.days.toJavaDuration()
 
