@@ -6,6 +6,7 @@ import me.rerere.common.util.formatExceptionForLog
 import me.rerere.rikkahub.ui.components.runUiOperation
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -30,11 +31,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.rerere.ui.toast.ToastType
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.context.LocalToaster
@@ -68,22 +72,25 @@ fun WorkspaceFileEditorPage(
     // 不能用 rememberTextFieldState: 它会把全文存进 saved state Bundle, 大文件切后台时触发 TransactionTooLargeException (#1953).
     // 内容本就由下方 LaunchedEffect 从磁盘加载, 无需 saveable.
     val textState = remember(id, area, path) { TextFieldState() }
-    var loading by remember { mutableStateOf(true) }
-    var loadError by remember { mutableStateOf<String?>(null) }
+    var loadState by remember(id, area, path) { mutableStateOf(WorkspaceFileLoadState()) }
+    val loading = loadState.loading
+    val loadError = loadState.error
     var saving by remember { mutableStateOf(false) }
 
-    LaunchedEffect(id, area, path) {
-        loading = true
-        loadError = null
+    val loadAttempt = loadState.attempt
+    LaunchedEffect(id, area, path, loadAttempt) {
         runCatchingCancellable {
             repository.readTextForPreview(id, area, path)
         }.onSuccess { content ->
-            textState.setTextAndPlaceCursorAtEnd(content)
-            loading = false
+            ensureActive()
+            if (loadState.loading && loadState.attempt == loadAttempt) {
+                textState.setTextAndPlaceCursorAtEnd(content)
+                loadState = loadState.finished(loadAttempt, null)
+            }
         }.onFailure {
+            ensureActive()
             Log.e("WorkspaceFileEditor", formatExceptionForLog("Workspace.readText", it))
-            loadError = it.message ?: "读取文件失败"
-            loading = false
+            loadState = loadState.finished(loadAttempt, it.message ?: "读取文件失败")
         }
     }
 
@@ -147,16 +154,16 @@ fun WorkspaceFileEditorPage(
                 LoadingIndicator()
             }
 
-            loadError != null -> Box(
+            loadError != null -> Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
                     .padding(16.dp),
             ) {
-                Text(
-                    text = loadError ?: "",
-                    color = MaterialTheme.colorScheme.error,
-                )
+                Text(text = loadError, color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = { loadState = loadState.retry() }) {
+                    Text(stringResource(R.string.chat_page_notice_retry))
+                }
             }
 
             showPreview -> WorkspaceWebPreview(
