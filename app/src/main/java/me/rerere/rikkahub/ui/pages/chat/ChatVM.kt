@@ -125,6 +125,8 @@ class ChatVM(
         context.writeStringPreference("lastConversationId", _conversationId.toString())
     }
 
+    internal fun flushDraftBeforeStop() = draft.flushBeforeStop()
+
     override fun onCleared() {
         // 退出前再存一次：防抖窗口内最后几个字符不能丢
         draft.flush()

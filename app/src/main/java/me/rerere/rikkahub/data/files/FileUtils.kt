@@ -8,6 +8,7 @@ import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.util.Log
 import android.webkit.MimeTypeMap
+import me.rerere.rikkahub.utils.ImageDecodeSizing
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
@@ -123,10 +124,39 @@ object FileUtils {
             ?.takeIf { it.isNotEmpty() }
     }
 
-    /** 解析成 [Bitmap]；格式不支持或数据损坏时返回 null，调用方必须处理这个分支。 */
-    internal fun decodeInlineImage(payload: String): Bitmap? {
+    /**
+     * 解析成 [Bitmap]；格式不支持或数据损坏时返回 null，调用方必须处理这个分支。
+     *
+     * RM-005：这里以前直接 `decodeByteArray`，一张 Provider 返回的 8000px 截图会完整
+     * 解进内存（8000×6000 ARGB_8888 ≈ 183MB）——而调用方要么只是为了转成文件、要么
+     * 为了存相册，都不需要原图分辨率。现在先读边界，再按长边上限降采样，仍然守 8000px。
+     */
+    internal fun decodeInlineImage(
+        payload: String,
+        maxEdge: Int = ImageDecodeSizing.MAX_UPLOAD_EDGE,
+    ): Bitmap? {
         val bytes = decodeInlineImageBytes(payload) ?: return null
-        return runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull()
+        return decodeBitmapBounded(bytes, maxEdge)
+    }
+
+    /** 按长边上限降采样解码；读不到边界或数据损坏时返回 null。 */
+    internal fun decodeBitmapBounded(
+        bytes: ByteArray,
+        maxEdge: Int = ImageDecodeSizing.MAX_UPLOAD_EDGE,
+    ): Bitmap? {
+        if (bytes.isEmpty()) return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = ImageDecodeSizing.inSampleSizeCapped(
+                sourceWidth = bounds.outWidth,
+                sourceHeight = bounds.outHeight,
+                maxEdge = maxEdge,
+            )
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        return runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) }.getOrNull()
     }
 
     private fun sniffMimeType(file: File): String {

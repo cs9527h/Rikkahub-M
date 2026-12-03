@@ -53,7 +53,7 @@ jobs:
         run: |
           corepack enable
           corepack prepare pnpm@10.15.0 --activate
-          pnpm --dir web-ui install --frozen-lockfile
+          bash scripts/ci/pnpm-install.sh
       - name: Install Android SDK packages
         run: bash scripts/ci/install-android-sdk.sh
       - name: Enable KVM

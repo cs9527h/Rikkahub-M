@@ -36,6 +36,8 @@ object ImageUtils {
         uri: Uri,
         maxSize: Int = 1024
     ): Bitmap? {
+        // RM-005：请求尺寸也走同一套上限裁剪，避免调用方传超大连边把降采样变成空操作
+        val boundedMaxSize = ImageDecodeSizing.boundedEdge(maxSize, ImageDecodeSizing.MAX_UPLOAD_EDGE)
         return runCatching {
             // 第一步：获取图片的原始尺寸，不加载到内存
             val options = BitmapFactory.Options().apply {
@@ -47,7 +49,7 @@ object ImageUtils {
             }
 
             // 计算合适的采样率
-            val sampleSize = calculateInSampleSize(options, maxSize, maxSize)
+            val sampleSize = calculateInSampleSize(options, boundedMaxSize, boundedMaxSize)
 
             // 第二步：使用采样率加载压缩后的图片
             val loadOptions = BitmapFactory.Options().apply {
@@ -78,23 +80,12 @@ object ImageUtils {
         options: BitmapFactory.Options,
         reqWidth: Int,
         reqHeight: Int
-    ): Int {
-        val height = options.outHeight
-        val width = options.outWidth
-        var inSampleSize = 1
-
-        if (height > reqHeight || width > reqWidth) {
-            val halfHeight = height / 2
-            val halfWidth = width / 2
-
-            // 计算最大的inSampleSize值，该值是2的幂，并且保持高度和宽度都大于请求的高度和宽度
-            while ((halfHeight / inSampleSize) >= reqHeight && (halfWidth / inSampleSize) >= reqWidth) {
-                inSampleSize *= 2
-            }
-        }
-
-        return inSampleSize
-    }
+    ): Int = ImageDecodeSizing.inSampleSize(
+        sourceWidth = options.outWidth,
+        sourceHeight = options.outHeight,
+        targetWidth = reqWidth,
+        targetHeight = reqHeight,
+    )
 
     /**
      * 修正图片旋转

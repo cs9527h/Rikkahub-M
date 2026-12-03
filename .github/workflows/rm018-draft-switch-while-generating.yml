@@ -1,6 +1,6 @@
 name: RM-018 draft switching during generation evidence
 
-# Runs only for the same-repository draft switching regression branch.
+# Runs only for the two same-repository RM-018 regression branches.
 on:
   pull_request:
     branches: [master]
@@ -19,10 +19,13 @@ jobs:
       github.event_name == 'pull_request' &&
       github.repository == 'cs9527h/Rikkahub-M' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.head_ref == 'test/rm018-draft-switch-while-generating'
+      (github.head_ref == 'test/rm018-draft-switch-while-generating' ||
+       github.head_ref == 'fix/rm018-flush-draft-on-stop')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
+      DRAFT_TEST_CLASS: "${{ github.head_ref == 'fix/rm018-flush-draft-on-stop' && 'me.rerere.rikkahub.ui.pages.chat.ChatDraftStopLifecycleTest' || 'me.rerere.rikkahub.ui.pages.chat.ChatDraftSwitchWhileGeneratingTest' }}"
+      DRAFT_TEST_CASE: "${{ github.head_ref == 'fix/rm018-flush-draft-on-stop' && 'stopFlushesTheLatestNormalDraftWithoutRevivingSentText' || 'switchingWhileGeneratingKeepsBothDraftsAndSeparatesSentMessageEdits' }}"
       GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
     steps:
       - uses: actions/checkout@v4
@@ -51,7 +54,7 @@ jobs:
         run: |
           corepack enable
           corepack prepare pnpm@10.15.0 --activate
-          pnpm --dir web-ui install --frozen-lockfile
+          bash scripts/ci/pnpm-install.sh
       - name: Install Android SDK packages
         run: bash scripts/ci/install-android-sdk.sh
       - name: Enable KVM
@@ -59,12 +62,12 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Run the synthetic draft switching case on Android
+      - name: Run the exact synthetic draft case on Android
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           arch: x86_64
-          script: bash scripts/ci/gradle-retry.sh ./gradlew :app:connectedGithubDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=me.rerere.rikkahub.ui.pages.chat.ChatDraftSwitchWhileGeneratingTest#switchingWhileGeneratingKeepsBothDraftsAndSeparatesSentMessageEdits --stacktrace --no-daemon
+          script: bash scripts/ci/gradle-retry.sh ./gradlew :app:connectedGithubDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class="$DRAFT_TEST_CLASS#$DRAFT_TEST_CASE" --stacktrace --no-daemon
       - name: Require the exact successful XML case
         run: |
           python3 - <<'PY'
@@ -73,8 +76,8 @@ jobs:
           from pathlib import Path
           import xml.etree.ElementTree as ET
 
-          class_name = "me.rerere.rikkahub.ui.pages.chat.ChatDraftSwitchWhileGeneratingTest"
-          name = "switchingWhileGeneratingKeepsBothDraftsAndSeparatesSentMessageEdits"
+          class_name = os.environ["DRAFT_TEST_CLASS"]
+          name = os.environ["DRAFT_TEST_CASE"]
           expected = Counter({(class_name, name): 1})
           seen = Counter()
           nonpassing = []
@@ -91,7 +94,7 @@ jobs:
               )
 
           checkout = Path("rm018-evidence/checkout.txt").read_text(encoding="utf-8").strip()
-          summary = f"### Draft switching during generation: 1/1 passed\n- `{name}`\n- Checkout: `{checkout}`\n"
+          summary = f"### Scoped Android draft evidence: 1/1 passed\n- `{name}`\n- Checkout: `{checkout}`\n"
           print(summary)
           with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as stream:
               stream.write(summary)

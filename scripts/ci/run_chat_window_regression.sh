@@ -2,7 +2,8 @@
 # 长会话窗口/分页/锚点的真实 LazyColumn 回归（模拟器）：
 # 1) ChatWindowScrollRegressionTest：窗口换全量、流式追加、读历史不被拽回、锚点跨窗口；
 # 2) LongChatSendAnchorTest：万/两万条会话发送、流式、结束与“加载更早”视口；
-# 3) LongChatSendLifecycleTest：发送→流式→生成结束裁剪→再次发送的连续回合。
+# 3) LongChatSendLifecycleTest：发送→流式→生成结束裁剪→再次发送的连续回合；
+# 4) ChatSessionMemoryPssTest：万条会话反复开合，PSS 不持续增长。
 #
 # 只由 chat-window-regression.yml 在相关文件变化时调用。
 #
@@ -15,6 +16,8 @@ classes=(
   me.rerere.rikkahub.ui.pages.chat.ChatWindowScrollRegressionTest
   me.rerere.rikkahub.ui.pages.chat.LongChatSendAnchorTest
   me.rerere.rikkahub.ui.pages.chat.LongChatSendLifecycleTest
+  # RM-006/RM-064：万条会话反复开合的进程 PSS 采样
+  me.rerere.rikkahub.ui.pages.chat.ChatSessionMemoryPssTest
 )
 
 results=app/build/outputs/androidTest-results
@@ -24,10 +27,15 @@ artifact=app/build/instrumented-evidence/chat-window
 rm -rf -- "$results" "$reports" "$artifact"
 mkdir -p "$artifact"
 
+failure_marker="$(mktemp)"
+trap 'rm -f -- "$failure_marker"' EXIT
+
 gradle_status=0
 for class_name in "${classes[@]}"; do
   echo "== connected test: $class_name"
   run_status=0
+  : > "$failure_marker"
+  GRADLE_RETRY_SHARED_CLASSPATH_429_MARKER="$failure_marker" \
   bash scripts/ci/gradle-retry.sh ./gradlew :app:connectedGithubDebugAndroidTest \
     "-Pandroid.testInstrumentationRunnerArguments.class=$class_name" \
     --stacktrace --no-daemon || run_status=$?
@@ -42,6 +50,10 @@ for class_name in "${classes[@]}"; do
       cp -a -- "$directory"/. "$artifact/$(basename "$directory")/$class_name"/
     fi
   done
+  if (( run_status != 0 )) && grep -Fqx 'shared-classpath-maven-429-exhausted' "$failure_marker"; then
+    echo "::error title=Chat window infrastructure failure::Shared build-logic classpath is rate limited after retries; remaining batches cannot start. Re-run this job."
+    exit "$run_status"
+  fi
 done
 
 if (( gradle_status != 0 )); then

@@ -76,6 +76,43 @@ class ChatAdaptivePolicyTest {
     }
 
     @Test
+    fun `layoutFor 一次给出三种结果且互相自洽`() {
+        for (width in listOf(360f, 599f, 600f, 673f, 720f, 800f, 840f, 1024f, 1280f, 1600f)) {
+            for (fontScale in listOf(1f, 1.5f, 2f)) {
+                val layout = ChatAdaptivePolicy.layoutFor(width, fontScale)
+                assertEquals(ChatAdaptivePolicy.isTwoPane(width), layout.twoPane)
+                assertEquals(ChatAdaptivePolicy.drawerWidthDp(width, fontScale), layout.drawerWidthDp, 0.01f)
+                assertEquals(ChatAdaptivePolicy.detailPaneWidthDp(width, fontScale), layout.detailWidthDp, 0.01f)
+                if (layout.twoPane) {
+                    // 双栏：列表栏 + 正文区 = 窗口宽度，中间不会凭空多出或少掉一截
+                    val sum = layout.drawerWidthDp + layout.detailWidthDp
+                    assertTrue(
+                        "width=$width fontScale=$fontScale list+detail=$sum",
+                        kotlin.math.abs(sum - width) <= 0.01f,
+                    )
+                } else {
+                    // 单栏：列表栏在模态抽屉里，正文区就是整个窗口
+                    assertEquals(width, layout.detailWidthDp, 0.01f)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `跨过断点时布局连续变化而不是跳变`() {
+        val before = ChatAdaptivePolicy.layoutFor(599f, 1f)
+        val after = ChatAdaptivePolicy.layoutFor(600f, 1f)
+        assertFalse(before.twoPane)
+        assertTrue(after.twoPane)
+        // 形态切换时列表栏从模态抽屉宽度换成双栏比例宽度；两条路径都不允许把正文挤没。
+        assertTrue(before.detailWidthDp >= ChatAdaptivePolicy.MIN_DETAIL_PANE_WIDTH_DP)
+        assertTrue(after.detailWidthDp >= ChatAdaptivePolicy.MIN_DETAIL_PANE_WIDTH_DP)
+        // 跨断点后列表栏不应该突然比单栏时更宽（否则展开瞬间正文会缩水）
+        assertTrue("599dp->600dp list pane grew from ${before.drawerWidthDp} to ${after.drawerWidthDp}",
+            after.drawerWidthDp <= before.drawerWidthDp)
+    }
+
+    @Test
     fun `单栏时详情宽度就是窗口宽度`() {
         assertEquals(360f, ChatAdaptivePolicy.detailPaneWidthDp(360f, 1f), 0.01f)
         assertEquals(599f, ChatAdaptivePolicy.detailPaneWidthDp(599f, 2f), 0.01f)

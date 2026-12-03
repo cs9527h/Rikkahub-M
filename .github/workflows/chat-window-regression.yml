@@ -24,6 +24,7 @@ on:
       - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/ChatWindowScrollRegressionTest.kt
       - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/LongChatSendAnchorTest.kt
       - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/LongChatSendLifecycleTest.kt
+      - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/ChatSessionMemoryPssTest.kt
       - .github/workflows/chat-window-regression.yml
       - scripts/ci/run_chat_window_regression.sh
   workflow_dispatch:
@@ -57,7 +58,7 @@ jobs:
           git fetch --depth=1 origin "$BASE_SHA"
           changed=$(git diff --name-only FETCH_HEAD HEAD)
           if printf '%s\n' "$changed" | grep -qE \
-            '(ChatList|ChatMessageWindow|ChatScrollAnchor|ChatPage)\.kt|ConversationSession\.kt|ChatService\.kt|ChatWindowScrollRegressionTest|LongChatSendAnchorTest|LongChatSendLifecycleTest|chat-window-regression\.yml|run_chat_window_regression\.sh'; then
+            '(ChatList|ChatMessageWindow|ChatScrollAnchor|ChatPage)\.kt|ConversationSession\.kt|ChatService\.kt|ChatWindowScrollRegressionTest|LongChatSendAnchorTest|LongChatSendLifecycleTest|ChatSessionMemoryPssTest|chat-window-regression\.yml|run_chat_window_regression\.sh'; then
             echo relevant=true >> "$GITHUB_OUTPUT"
           else
             echo relevant=false >> "$GITHUB_OUTPUT"
@@ -97,7 +98,7 @@ jobs:
         run: |
           corepack enable
           corepack prepare pnpm@10.15.0 --activate
-          pnpm --dir web-ui install --frozen-lockfile
+          bash scripts/ci/pnpm-install.sh
       - name: Install Android SDK packages
         run: bash scripts/ci/install-android-sdk.sh
       - name: Enable KVM

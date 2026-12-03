@@ -1,7 +1,7 @@
 name: RM-051 managed asset restore evidence
 
-# Temporary acceptance run for PR #221. It does not change the daily-build gates
-# or start an emulator for any other PR, master push, or dispatch.
+# Scoped acceptance for PR #221 and the independent-install restore test.
+# It does not change the daily-build gates or start an emulator on master pushes.
 on:
   pull_request:
     branches: [master]
@@ -9,6 +9,7 @@ on:
     # 避免每个 PR 都重复启动 12 个模拟器任务把 runner 排队拉满。
     paths:
       - app/src/androidTest/java/me/rerere/rikkahub/data/sync/BackupManagerTest.kt
+      - app/src/androidTest/java/me/rerere/rikkahub/data/sync/IndependentInstallBackupRestoreTest.kt
       - app/src/main/java/me/rerere/rikkahub/data/sync/
       - .github/workflows/rm051-managed-restore-evidence.yml
   workflow_dispatch:
@@ -26,25 +27,22 @@ jobs:
     if: >-
       github.event_name == 'pull_request' &&
       github.repository == 'cs9527h/Rikkahub-M' &&
-      github.event.pull_request.number == 221 &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.head_ref == 'test/rm051-managed-reference-integrity'
+      ((github.event.pull_request.number == 221 &&
+        github.head_ref == 'test/rm051-managed-reference-integrity') ||
+       github.head_ref == 'test/rm046-independent-backup-restore')
     strategy:
       # AndroidJUnitRunner gets one class#method per invocation; reporting is per case.
       fail-fast: false
       matrix:
-        include:
-          - case: fullArchiveNeverRebindsAnOmittedAvatarToAnUnrelatedLiveFile
-            artifact: full
-          - case: legacyArchiveNeverRebindsAnOmittedAvatarToAnUnrelatedLiveFile
-            artifact: legacy
-          - case: settingsArchiveCannotBindMissingAvatarToAnUnrelatedLiveFile
-            artifact: typed-settings
-          - case: crossDeviceAvatarReferencesAreRelocatedWithoutRewritingPromptTextOrIdentity
-            artifact: cross-device
+        include: >-
+          ${{ fromJSON(github.head_ref == 'test/rm046-independent-backup-restore' &&
+          '[{"case":"productionExportRestoresIntoIndependentSeededStorageAfterSourceIsGone","artifact":"independent-install"}]' ||
+          '[{"case":"fullArchiveNeverRebindsAnOmittedAvatarToAnUnrelatedLiveFile","artifact":"full"},{"case":"legacyArchiveNeverRebindsAnOmittedAvatarToAnUnrelatedLiveFile","artifact":"legacy"},{"case":"settingsArchiveCannotBindMissingAvatarToAnUnrelatedLiveFile","artifact":"typed-settings"},{"case":"crossDeviceAvatarReferencesAreRelocatedWithoutRewritingPromptTextOrIdentity","artifact":"cross-device"}]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
+      TEST_CLASS: "${{ github.head_ref == 'test/rm046-independent-backup-restore' && 'me.rerere.rikkahub.data.sync.IndependentInstallBackupRestoreTest' || 'me.rerere.rikkahub.data.sync.BackupManagerTest' }}"
       CASE_NAME: ${{ matrix.case }}
       GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
     steps:
@@ -74,7 +72,7 @@ jobs:
         run: |
           corepack enable
           corepack prepare pnpm@10.15.0 --activate
-          pnpm --dir web-ui install --frozen-lockfile
+          bash scripts/ci/pnpm-install.sh
       - name: Install Android SDK packages
         run: bash scripts/ci/install-android-sdk.sh
       - name: Enable KVM
@@ -87,7 +85,7 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          script: bash scripts/ci/gradle-retry.sh ./gradlew :app:connectedGithubDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=me.rerere.rikkahub.data.sync.BackupManagerTest#$CASE_NAME" --stacktrace --no-daemon
+          script: bash scripts/ci/gradle-retry.sh ./gradlew :app:connectedGithubDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=$TEST_CLASS#$CASE_NAME" --stacktrace --no-daemon
       - name: Require the exact successful XML case
         run: |
           python3 - <<'PY'
@@ -96,7 +94,7 @@ jobs:
           from pathlib import Path
           import xml.etree.ElementTree as ET
 
-          class_name = "me.rerere.rikkahub.data.sync.BackupManagerTest"
+          class_name = os.environ["TEST_CLASS"]
           name = os.environ["CASE_NAME"]
           expected = Counter({(class_name, name): 1})
           seen = Counter()

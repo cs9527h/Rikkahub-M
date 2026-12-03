@@ -132,12 +132,12 @@ fun SettingMcpPage(vm: SettingVM = koinViewModel()) {
     ) { innerPadding ->
         val mcpManager = koinInject<McpManager>()
         val status by mcpManager.syncingStatus.collectAsStateWithLifecycle()
+        val feedback = remember(mcpConfigs, status) { McpSettingsFeedback(mcpConfigs, status) }
         val scope = rememberCoroutineScope()
         val state = rememberPullToRefreshState()
-        val loading = status.values.any { it == McpStatus.Connecting || it is McpStatus.Reconnecting }
         val layoutDirection = LocalLayoutDirection.current
         PullToRefreshBox(
-            isRefreshing = loading,
+            isRefreshing = feedback.refreshing,
             onRefresh = {
                 scope.launch {
                     mcpManager.syncAll()
@@ -160,6 +160,7 @@ fun SettingMcpPage(vm: SettingVM = koinViewModel()) {
                 items(mcpConfigs, key = { it.id }) { mcpConfig ->
                     McpServerItem(
                         item = mcpConfig,
+                        status = feedback.statusOf(mcpConfig.id),
                         onEdit = {
                             navController.navigate(Screen.SettingMcpDetail(serverId = mcpConfig.id.toString()))
                         },
@@ -206,12 +207,12 @@ fun SettingMcpPage(vm: SettingVM = koinViewModel()) {
 @Composable
 private fun McpServerItem(
     item: McpServerConfig,
+    status: McpStatus,
     modifier: Modifier = Modifier,
     onDelete: () -> Unit,
     onEdit: (McpServerConfig) -> Unit,
 ) {
     val mcpManager = koinInject<McpManager>()
-    val status by mcpManager.getStatus(item).collectAsStateWithLifecycle(McpStatus.Idle)
     var showDeleteDialog by remember { mutableStateOf(false) }
     var errorDetail by remember { mutableStateOf<McpStatus.Error?>(null) }
 

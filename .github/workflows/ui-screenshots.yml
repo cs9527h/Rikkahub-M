@@ -28,6 +28,13 @@ on:
 permissions:
   contents: read
 
+# 同一条 PR/分支上新提交到达时取消上一次模拟器运行：这里没有 concurrency 时，
+# 连点几次 push 就会排出多个 45 分钟的 emulator job，把 runner 池占满。
+# 只取消同一 ref 的旧运行，证据始终对应最新提交，不影响其他分支。
+concurrency:
+  group: ui-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   capture:
     name: Capture UI screenshots
@@ -62,7 +69,7 @@ jobs:
           chmod +x ./gradlew
           corepack enable
           corepack prepare pnpm@10.15.0 --activate
-          pnpm --dir web-ui install --frozen-lockfile
+          bash scripts/ci/pnpm-install.sh
           bash scripts/ci/gradle-retry.sh ./gradlew :app:assembleGithubDebug --stacktrace --no-daemon
           mkdir -p dist
           cp app/build/outputs/apk/github/debug/*.apk dist/candidate.apk

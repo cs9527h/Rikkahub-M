@@ -329,13 +329,13 @@ private fun AssetTile(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = Color.White,
+                color = MediaThumbnailLabelForeground,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp))
-                    .background(Color.Black.copy(alpha = 0.5f))
+                    .background(MediaThumbnailLabelScrim)
                     .padding(vertical = 1.dp),
             )
         }

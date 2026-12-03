@@ -171,6 +171,8 @@ class BackgroundShellManager(
             onExit(id, handle, exitCode)
         }
         Log.i(TAG, "start: $id, conversation=$conversationId, workspace=$workspaceId")
+        // 新命令开始时顺手收敛旧的结束记录，长时间使用不会越积越多
+        pruneFinishedTasks()
         return task
     }
 
@@ -280,6 +282,8 @@ class BackgroundShellManager(
         notice?.let(_noticeEvents::tryEmit)
         handle.exited.complete(Unit)
         BackgroundShellForegroundService.release(context, id)
+        // 结束记录也要收敛；模型随后仍有短暂的输出读取窗口，淘汰只针对最老的记录
+        pruneFinishedTasks(endedAt)
     }
 
     private fun readNewOutput(handle: Handle, finished: Boolean): Pair<String, Long> {
@@ -292,6 +296,26 @@ class BackgroundShellManager(
         val length = if (finished) bytes.size else bytes.completeUtf8Length()
         handle.readOffset = offset + skipped + length
         return bytes.decodeToString(0, length) to skipped
+    }
+
+    /**
+     * RM-006：淘汰会一直留着的已结束命令记录（含句柄）。
+     * 运行中的任务不参与淘汰；结束记录的保留上限见 [FinishedTaskRetention]。
+     */
+    private fun pruneFinishedTasks(now: Long = System.currentTimeMillis()) {
+        val candidates = _tasks.value.values.map { task ->
+            FinishedTaskRetention.RetainedTask(
+                id = task.id,
+                finished = task.status != BackgroundShellStatus.RUNNING,
+                endedAt = task.endedAt,
+            )
+        }
+        val doomed = FinishedTaskRetention.idsToPrune(candidates, now)
+        if (doomed.isEmpty()) return
+        val doomedIds = doomed.toSet()
+        _tasks.update { tasks -> tasks - doomedIds }
+        doomedIds.forEach { handles.remove(it) }
+        Log.i(TAG, "pruneFinishedTasks: removed ${doomedIds.size} finished tasks")
     }
 
     private fun withdrawNotice(conversationId: Uuid, id: String) {

@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -70,6 +71,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -1458,7 +1460,7 @@ private fun ModelCard(
 }
 
 @Composable
-private fun BuiltInToolsSettings(
+internal fun BuiltInToolsSettings(
     tools: Set<BuiltInTools>,
     onUpdateTools: (Set<BuiltInTools>) -> Unit
 ) {
@@ -1505,10 +1507,11 @@ private fun BuiltInToolsSettings(
                     onUpdateTools(if (enabled) tools + tool else tools - tool)
                 }
                 item(
-                    onClick = { toggle(!checked) },
+                    // The labeled row is the single operable switch; the glyph reflects its state.
+                    modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = toggle),
                     colors = itemColors,
                     supportingContent = { Text(description) },
-                    trailingContent = { Switch(checked = checked, onCheckedChange = toggle) },
+                    trailingContent = { Switch(checked = checked, onCheckedChange = null) },
                     headlineContent = { Text(title) },
                 )
             }
