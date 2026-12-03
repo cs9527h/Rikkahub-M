@@ -75,6 +75,11 @@ fun Application.configureWebApi(
         json(JsonInstant)
     }
 
+    // 请求目标先过穿越形态闸：静态前端走 singlePageApplication 回退，未命中任何路由的
+    // `/..%2f..%2fdatastore/settings.json` 会拿到 200 + index.html，从状态码上看像「正常访问首页」。
+    // 装在 Plugins 阶段先于路由，越权形态一律 400；路由层的越权/不存在另行统一成 404。
+    installWebRequestPathGuard()
+
     install(StatusPages) {
         status(HttpStatusCode.NotFound) { call, status ->
             call.respond(status, ErrorResponse("Not Found", status.value))

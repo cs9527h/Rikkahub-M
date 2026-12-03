@@ -23,9 +23,12 @@ import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.files.saveUploadFromBytes
 import me.rerere.rikkahub.web.BadRequestException
 import me.rerere.rikkahub.web.NotFoundException
+import me.rerere.rikkahub.web.WebRequestPathGuard
 import me.rerere.rikkahub.web.isTraversalSafeRelativePath
-import me.rerere.rikkahub.web.isWebReadableFile
+import me.rerere.rikkahub.web.orThrow
+import me.rerere.rikkahub.web.resolveWebFile
 import me.rerere.rikkahub.web.userFileResponse
+import me.rerere.rikkahub.web.webContentTypeFor
 import me.rerere.rikkahub.web.dto.UploadFilesResponseDto
 import me.rerere.rikkahub.web.dto.UploadedFileDto
 import java.io.ByteArrayOutputStream
@@ -140,54 +143,16 @@ fun Route.filesRoutes(
         // GET /api/files/path/{...} - Get file by relative path
         get("/path/{path...}") {
             val relativePath = call.pathParameters.getAll("path")?.joinToString("/")
-                ?: throw BadRequestException("Missing file path")
 
-            // 三层校验（穿越写法 / 顶层目录白名单 / 规范化前缀）集中在 WebPathSafety，
-            // 便于单元测试覆盖，不必启动 Ktor 或依赖 Android Context。
-            val filesDir = context.filesDir
-            if (!isWebReadableFile(filesDir, relativePath)) {
-                throw BadRequestException("Invalid file path")
-            }
-            val file = File(filesDir, relativePath)
-
-            if (!file.exists() || !file.isFile) {
-                throw NotFoundException("File not found")
-            }
+            // 越权与不存在合并成同一个结果：resolveWebFile 只回 Serveable / Rejected，
+            // orThrow 把 Rejected 映射成与「文件不存在」完全一致的 404。
+            // 分层校验（穿越写法 / 多轮解码 / 顶层目录白名单 / 规范化符号链接）都在
+            // WebPathSafety + WebRequestPathGuard 里，JVM 单测可覆盖，不必起 Ktor 或依赖 Android。
+            val file = resolveWebFile(context.filesDir, relativePath).orThrow()
 
             // Use managed file MIME type first because on-disk file names are UUID-only.
-            val managedFileMime = filesManager.getByRelativePath(relativePath)?.mimeType
-            val contentType = if (!managedFileMime.isNullOrBlank()) {
-                managedFileMime
-            } else {
-                when (file.extension.lowercase()) {
-                    "jpg", "jpeg" -> ContentType.Image.JPEG.toString()
-                    "png" -> ContentType.Image.PNG.toString()
-                    "gif" -> ContentType.Image.GIF.toString()
-                    "webp" -> ContentType("image", "webp").toString()
-                    "svg" -> ContentType.Image.SVG.toString()
-                    "pdf" -> ContentType.Application.Pdf.toString()
-                    "json" -> ContentType.Application.Json.toString()
-                    "txt", "log", "conf", "config", "diff", "patch" -> ContentType.Text.Plain.toString()
-                    "md" -> ContentType("text", "markdown").toString()
-                    "html", "htm" -> ContentType.Text.Html.toString()
-                    "css" -> ContentType.Text.CSS.toString()
-                    "xml" -> ContentType.Text.Xml.toString()
-                    "csv" -> ContentType.Text.CSV.toString()
-                    "yml", "yaml" -> ContentType("text", "yaml").toString()
-                    "ini", "toml", "env" -> ContentType.Text.Plain.toString()
-                    "go", "py", "rs", "java", "kt", "c", "cpp", "h", "cs", "rb", "php",
-                    "swift", "dart", "scala", "sh", "bash", "zsh", "js", "ts", "tsx",
-                    "jsx", "vue", "scss", "less", "sql", "graphql", "proto" -> ContentType.Text.Plain.toString()
-                    "mp4" -> ContentType("video", "mp4").toString()
-                    "webm" -> ContentType("video", "webm").toString()
-                    "mp3" -> ContentType.Audio.MPEG.toString()
-                    "wav" -> ContentType("audio", "wav").toString()
-                    "ogg" -> ContentType("audio", "ogg").toString()
-                    else -> ContentType.Application.OctetStream.toString()
-                }
-            }
-
-            call.respondUserFile(file, contentType, relativePath.substringAfterLast('/'))
+            val managedFileMime = relativePath?.let { filesManager.getByRelativePath(it)?.mimeType }
+            call.respondUserFile(file, webContentTypeFor(file.name, managedFileMime), file.name)
         }
     }
 }
@@ -199,7 +164,12 @@ fun Route.assetsRoutes(context: Context) {
             val relativePath = call.pathParameters.getAll("path")?.joinToString("/")
                 ?: throw BadRequestException("Missing asset path")
 
-            if (!isTraversalSafeRelativePath(relativePath)) {
+            // assets 是打包进 APK 的公开资源，没有 filesDir 那种越权面；这里只挡形态：
+            // 基础校验（`..` 段与绝对路径）之外，再挡 `%2e%2e`/反斜杠/控制字符这类会被
+            // AssetManager 当成另一条路径的写法。
+            val unsafeShape = !isTraversalSafeRelativePath(relativePath) ||
+                WebRequestPathGuard.isTraversalBearing(relativePath)
+            if (unsafeShape) {
                 throw BadRequestException("Invalid asset path")
             }
 

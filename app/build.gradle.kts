@@ -380,6 +380,9 @@ dependencies {
     // Real JSON parser for Mate protocol tests; Android SDK JSON is only a stub on the JVM.
     testImplementation("org.json:json:20240303")
     testImplementation(libs.kotlinx.coroutines.test)
+    // RM-067：Web 服务的请求目标闸与安全头要能在 JVM 上真起一个 Ktor 应用来断言，
+    // 否则「穿越请求被 SPA 回退成 200」这类问题只能靠人读代码。
+    testImplementation(libs.ktor.server.test.host)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
