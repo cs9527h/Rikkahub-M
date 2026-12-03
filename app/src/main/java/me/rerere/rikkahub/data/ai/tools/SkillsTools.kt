@@ -10,9 +10,13 @@ import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.skills.SkillFrontmatterParser
 import me.rerere.rikkahub.data.skills.SkillMetadata
 import me.rerere.rikkahub.data.skills.SkillPaths
+import java.io.File
 
 // 与 Agent Skills 规范的 description 上限一致
 private const val MAX_SKILL_DESCRIPTION_LENGTH = 1024
+
+// 单次 use_skill 读入上下文的技能文件上限；技能说明/参考文档应保持精简，超大文件走 workspace 工具分段读取
+internal const val MAX_SKILL_FILE_BYTES = 256L * 1024
 
 fun createSkillTools(
     enabledSkills: Set<String>,
@@ -71,17 +75,25 @@ fun createSkillTools(
                 val path = it.jsonObject["path"]?.jsonPrimitive?.content
                 val content = if (path.isNullOrBlank()) {
                     require(skill.skillFile.exists()) { "Skill '$name' not found" }
-                    SkillFrontmatterParser.extractBody(skill.skillFile.readText())
+                    SkillFrontmatterParser.extractBody(readSkillText(skill.skillFile, "SKILL.md"))
                 } else {
                     val target = SkillPaths.resolveSkillFile(skill.skillDir, path)
                         ?: error("Path '$path' is outside the skill directory")
                     require(target.exists()) { "File '$path' not found in skill '$name'" }
-                    target.readText()
+                    readSkillText(target, path)
                 }
                 listOf(UIMessagePart.Text(content))
             }
         )
     )
+}
+
+/** 读技能文件前先按大小拦截，避免单个畸形/超大技能把整段上下文撑爆；超限不读入内存。 */
+private fun readSkillText(file: File, label: String): String {
+    require(file.length() <= MAX_SKILL_FILE_BYTES) {
+        "Skill file '$label' is too large (${file.length()} bytes, max $MAX_SKILL_FILE_BYTES bytes)"
+    }
+    return file.readText()
 }
 
 private fun String.escapeXml(): String = buildString(length) {
