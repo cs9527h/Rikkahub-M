@@ -280,6 +280,19 @@ CI 证据：run `46888682033`（#91，14m6s pass）、run `46910454565`（#92，
 
 > 本轮不新增任何勾选项，不改变上方“已实现 15 / 部分 60 / 待验证 9 / 未实现 1”的审计口径；上表只记录增量证据。
 
+## 2026-12-03 RM-002 / RM-004 P0（发送后跳回历史）
+
+- **现象**：万条级会话里发送消息，列表跳到一天前的历史，生成结束后又跳回底部（真机录屏确认）。
+- **根因**：首屏只加载最近 120 条（`historyStart=9880`），发送前 `ensureFullHistory` 把数组换成全量（`historyStart=0`）。
+  `ChatList` 的窗口 `start` 是**本地下标**，换数组后同一个 0 指到了最早一页；同时旧的跟随判断读换数组那一帧的
+  `layoutInfo`（此时 LazyColumn 已按 index 0 布局），误判为“用户不在底部”，`sync` 因此拒绝把窗口移回最新页。
+  生成结束 `trimHistoryToRecent` 把数组裁回一页，窗口起点被钳回 0，于是又“跳回底部”。
+- **修复**：`ChatMessageWindowState.rebaseHistory(historyStart, total)` 用全局下标平移窗口；跟随态只由拖拽/音量键/回到底部决定；
+  锚点落在窗口外时窗口跟到锚点页；`jumpToStart` 用一次性标记保证“加载更早”落在新页开头。
+- **验证**：JVM `ChatMessageWindowTest` 新增 7 条（100/1000/10000、裁回、前置拼接、读历史不被拽走）；
+  模拟器 `ChatWindowScrollRegressionTest` 4 条用真实 `LazyColumn` 断言换数组后首条可见项仍在最近一页。
+- **未覆盖**：键盘弹出/收起的录屏级验证，以及万条真机上的帧率。
+
 ## 2026-12-02 RM-002 专项（裁剪后释放完整快照）
 
 根因：`ConversationSession.trimHistoryToRecent` 只把 `_state` 换成 120 节点窗口，`lastWritten` 仍指向裁剪前的 10,000 节点 `Conversation`。会话对象因此继续持有整份历史，直到下一次 `ensureFullHistory` / `initialize`；「裁剪后释放内存」的验收条件实际没达成。
