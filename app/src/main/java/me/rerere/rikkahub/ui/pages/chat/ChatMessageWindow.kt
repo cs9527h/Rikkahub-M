@@ -25,8 +25,44 @@ class ChatMessageWindowState(
     // 用户主动往上翻过之后，新消息到达时不再把窗口整体往后推，避免正在看的历史被抽走
     private var userExpanded = false
 
+    /**
+     * 当前 [start] 所在数组的全局起点，等于会话的 `historyStart`。
+     *
+     * 会话里的 messageNodes 会被整体换掉：进入长会话时只加载最近一页（historyStart=9880），
+     * 发送前 [me.rerere.rikkahub.service.ConversationSession.ensureFullHistory] 又会把它换成
+     * 全量（historyStart=0）。同一个 [start] 在这两种坐标系里指向完全不同的消息，
+     * 必须跟着换算，否则窗口会停在「全量的第 0 条」，也就是最早的历史页。
+     */
+    private var historyStartBase = 0
+
+    /** 用户点了“加载更早”，下一次 rebase 必须落在新页开头，而不是平移回旧位置。 */
+    private var resetToStart = false
+
     /** 顶部「加载更早」占一行；所有 LazyColumn 下标都要加这个偏移。 */
     val topOffset: Int get() = if (start > 0) 1 else 0
+
+    /**
+     * 把窗口从旧坐标系平移到新的 [historyStart]，保持当前窗口对应的全局位置不变。
+     *
+     * 10000 条会话：窗口页 (historyStart=9880, start=0) → 全量 (historyStart=0, total=10001)
+     * 换算成 start=9880；生成结束裁回一页时再换回 0。两次都必须落在「最近一页」，
+     * 而不是 0（最早一页）或越界。
+     */
+    fun rebaseHistory(historyStart: Int, totalCount: Int) {
+        if (historyStart == historyStartBase) return
+        if (resetToStart) {
+            // 用户刚点了“加载更早”，数据库把新一页拼到了前面：窗口就落在新页开头，
+            // 不能按旧全局位置平移回原来那一页。
+            resetToStart = false
+            historyStartBase = historyStart
+            start = 0
+            return
+        }
+        val globalStart = historyStartBase + start
+        historyStartBase = historyStart
+        val maxStart = (totalCount - pageSize).coerceAtLeast(0)
+        start = (globalStart - historyStart).coerceIn(0, maxStart)
+    }
 
     /** 跟随会话增长/缩短：没翻过历史时窗口贴着最新一页；条数变少时收回起点。 */
     fun sync(totalCount: Int, atBottom: Boolean = true) {
@@ -50,6 +86,7 @@ class ChatMessageWindowState(
     /** 数据库刚把更早的一页拼到最前面，视口跳到这一页顶部。 */
     fun jumpToStart() {
         userExpanded = true
+        resetToStart = true
         start = 0
     }
 

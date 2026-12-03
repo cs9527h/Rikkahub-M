@@ -122,4 +122,86 @@ class ChatMessageWindowTest {
         // 始终只保留一页；否则每次新消息都追加，Key 表会重新长到万条。
         assertEquals(120, 10_500 - window.start)
     }
+    // ---- RM-002：窗口页 ↔ 全量历史 的坐标系换算 ----
+
+    @Test
+    fun `switching from latest page to full history keeps the latest page`() {
+        // 进入万条会话：只加载最近一页，全局 9880..10000，本地起点 0
+        val window = ChatMessageWindowState(initialCount = 120)
+        window.rebaseHistory(historyStart = 9_880, totalCount = 120)
+        assertEquals(0, window.start)
+
+        // 发送前 ensureFullHistory 把数组换成全量：同一个本地 0 会指到最早一页
+        window.rebaseHistory(historyStart = 0, totalCount = 10_000)
+        assertEquals(9_880, window.start)
+
+        window.sync(10_001, atBottom = true)
+        assertEquals(120, 10_001 - window.start)
+    }
+
+    @Test
+    fun `trimming back to a page after generation keeps the same messages`() {
+        val window = ChatMessageWindowState(initialCount = 120)
+        window.rebaseHistory(historyStart = 9_880, totalCount = 120)
+        window.rebaseHistory(historyStart = 0, totalCount = 10_001)
+        window.sync(10_001, atBottom = true)
+        assertEquals(9_881, window.start)
+
+        // 生成结束裁回最近一页：historyStart 变成 9881，本地起点必须回到 0，不能留在 9881
+        window.rebaseHistory(historyStart = 9_881, totalCount = 120)
+        assertEquals(0, window.start)
+        assertEquals(119, window.localIndex(119))
+    }
+
+    @Test
+    fun `rebase keeps the reading position when history is prepended`() {
+        val window = ChatMessageWindowState(initialCount = 120)
+        window.rebaseHistory(historyStart = 9_880, totalCount = 120)
+        // 数据库把更早一页（120 条）拼到前面：全局 9760..10000，用户正在看的还是窗口第一条
+        window.rebaseHistory(historyStart = 9_760, totalCount = 240)
+        assertEquals(120, window.start)
+        assertEquals(9_880, 9_760 + window.start)
+    }
+
+    @Test
+    fun `load older click lands on the newly prepended page`() {
+        val window = ChatMessageWindowState(initialCount = 120)
+        window.rebaseHistory(historyStart = 9_880, totalCount = 120)
+        window.jumpToStart()
+        window.rebaseHistory(historyStart = 9_760, totalCount = 240)
+        assertEquals(0, window.start)
+    }
+
+    @Test
+    fun `hundred message conversation never rebases below zero`() {
+        val window = ChatMessageWindowState(initialCount = 100)
+        window.rebaseHistory(historyStart = 0, totalCount = 100)
+        window.rebaseHistory(historyStart = 0, totalCount = 101)
+        window.sync(101, atBottom = true)
+        assertEquals(0, window.start)
+        assertEquals(100, window.localIndex(100))
+    }
+
+    @Test
+    fun `thousand message conversation follows streaming without leaving the last page`() {
+        val window = ChatMessageWindowState(initialCount = 120)
+        window.rebaseHistory(historyStart = 0, totalCount = 1_000)
+        window.sync(1_000, atBottom = true)
+        assertEquals(880, window.start)
+        repeat(300) { window.sync(1_001 + it, atBottom = true) }
+        assertEquals(120, 1_300 - window.start)
+    }
+
+    @Test
+    fun `reading history is not dragged to bottom by a new message`() {
+        val window = ChatMessageWindowState(initialCount = 120)
+        window.rebaseHistory(historyStart = 0, totalCount = 10_000)
+        window.sync(10_000, atBottom = true)
+        window.ensureVisible(4_000, 10_000)
+        val reading = window.start
+        // 用户不在底部：新消息只追加，窗口不能被抽回最新一页
+        window.sync(10_001, atBottom = false)
+        assertEquals(reading, window.start)
+    }
+
 }

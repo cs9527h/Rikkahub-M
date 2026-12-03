@@ -270,11 +270,31 @@ private fun ChatListNormal(
     val loadingState by rememberUpdatedState(loading)
     var isRecentScroll by remember { mutableStateOf(false) }
     val conversationUpdated by rememberUpdatedState(conversation)
+    // 是否跟随最新消息：只由用户手势和“回到底部”决定，不能用换数组那一帧的 layoutInfo 推断。
+    // 发送时 ensureFullHistory 会把最近一页(120 条)换成全量(上万条)，LazyColumn 这一帧按
+    // index 0 布局，旧写法会把它误判成“用户不在底部”，窗口因此停在 0，屏幕直接跳到最早一页，
+    // 生成结束裁回一页后又回到最新一页——就是 RM-002 的“跳回历史再跳回底部”。
+    var followingLatest by remember(conversation.id) { mutableStateOf(true) }
+    val followingLatestState by rememberUpdatedState(followingLatest)
+    // 换数组时先把窗口起点平移到新坐标系，这一步只在 historyStart 变化时写一次状态。
+    messageWindow.rebaseHistory(conversation.historyStart, conversation.messageNodes.size)
+    LaunchedEffect(state, conversation.id) {
+        state.interactionSource.interactions.collect { interaction ->
+            if (interaction is androidx.compose.foundation.interaction.DragInteraction.Start) {
+                followingLatest = false
+            }
+        }
+    }
+    LaunchedEffect(state, conversation.id) {
+        snapshotFlow {
+            state.layoutInfo.let { it.visibleItemsInfo.lastOrNull()?.index to it.totalItemsCount }
+        }.collect { (lastVisible, total) ->
+            // 只有真的看到底部才恢复跟随；中间的布局变化不会把用户正在读的历史抽走
+            if (lastVisible != null && total > 0 && lastVisible >= total - 2) followingLatest = true
+        }
+    }
     LaunchedEffect(conversation.messageNodes.size) {
-        val info = state.layoutInfo
-        val atBottom = info.visibleItemsInfo.lastOrNull()?.index
-            ?.let { it >= info.totalItemsCount - 2 } ?: true
-        messageWindow.sync(conversation.messageNodes.size, atBottom)
+        messageWindow.sync(conversation.messageNodes.size, atBottom = followingLatestState)
     }
     val windowStart = messageWindow.start.coerceAtMost(conversation.messageNodes.size)
     // 数据库分页会把更早的页拼到数组前面；窗口仍只交给 LazyColumn 一页，
@@ -297,6 +317,8 @@ private fun ChatListNormal(
                 }
                 val scrollAmount = (state.layoutInfo.viewportSize.height - coveredPx).coerceAtLeast(0f) *
                     currentSettings.volumeKeyScrollRatio
+                // 用户主动翻页同样退出跟随，否则下一条消息会把窗口和视口一起拽回底部
+                followingLatest = false
                 scope.launch { state.scrollBy(if (isVolumeUp) -scrollAmount else scrollAmount) }
                 true
             } else {
@@ -345,6 +367,15 @@ private fun ChatListNormal(
         settings.providers
             .flatMap { it.models }
             .associateBy { it.id }
+    }
+    // 用户停在历史里发送新消息时，锚点在全量末尾、窗口还停在旧页；窗口不跟过去，
+    // animateScrollToItem 只能在旧页里滚到最后一格，看起来就像“没跳过去”。
+    LaunchedEffect(scrollAnchor.nodeId, conversation.id) {
+        val anchorId = scrollAnchor.nodeId ?: return@LaunchedEffect
+        val globalIndex = conversationUpdated.messageNodes.indexOfFirst { it.id == anchorId }
+        if (globalIndex >= 0) {
+            messageWindow.ensureVisible(globalIndex, conversationUpdated.messageNodes.size)
+        }
     }
     val lastMessageIndex = visibleNodes.lastIndex
     val windowAtLatest = windowEnd == conversation.messageNodes.size
