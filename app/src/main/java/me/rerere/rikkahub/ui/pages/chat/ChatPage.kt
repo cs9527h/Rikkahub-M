@@ -582,16 +582,21 @@ private fun ChatPageContent(
                 onClearTranslation = { message ->
                     vm.clearTranslationField(message.id)
                 },
-                onJumpToMessage = { index ->
+                onJumpToMessage = { nodeId ->
                     vm.scrollAnchor.release()
                     previewMode = false
                     scope.launch {
-                        // 概览给出的 index 是 messageNodes 的数组下标：窗口态下从 0 开始，
-                        // 只有全量态才恰好等于会话全局下标。旧代码拿它和 historyStart 比较，
-                        // 长会话（historyStart≈9880、数组下标 0..119）里所有轮次都不满足，
-                        // 点击概览卡片静默无反应；jumpTarget 只按已加载数组判定。
-                        val local = messageWindow.jumpTarget(index, vm.conversation.value.messageNodes.size)
-                            ?: return@launch
+                        // 概览只回传稳定消息 id，不带下标：窗口态/全量态、甚至补齐历史前后，
+                        // 同一个 id 都能定位；下标一律在当前已加载数组里现查，避免过期下标跳到错误节点。
+                        var nodes = vm.conversation.value.messageNodes
+                        var arrayIndex = nodes.indexOfFirst { it.id == nodeId }
+                        if (arrayIndex < 0 && !vm.conversation.value.historyComplete) {
+                            vm.ensureFullHistory()
+                            nodes = vm.conversation.value.messageNodes
+                            arrayIndex = nodes.indexOfFirst { it.id == nodeId }
+                        }
+                        if (arrayIndex < 0) return@launch
+                        val local = messageWindow.jumpTarget(arrayIndex, nodes.size) ?: return@launch
                         repeat(4) { withFrameNanos { } }
                         chatListState.scrollToItem(local)
                     }
