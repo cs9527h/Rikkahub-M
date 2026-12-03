@@ -325,6 +325,7 @@
         "reason": "apimart 提供者与测试逐字节相同；差异仅 runCatchingCancellable（RM-059）",
         "path": "mediagen/src/main/java/me/rerere/mediagen/provider/providers/apimart/ApiMartMediaGenerationProvider.kt"
       }
-    ]
+    ],
+    "rm_rebase_head": "23d2604e5a8e60cdd162a36f3a672ad6d257eccc"
   }
 }

@@ -5,7 +5,7 @@
 
 - 上游：`rikkahub/rikkahub`，HEAD `496c6311d395fefb21458535071ced6bbb694d2e`（2026-12-03 11:52 +0800）
 - 分叉基点：`eb417de21`（`feat(notification): 通知设置新增忽略电池优化入口`）
-- RM 基线：`d632fe29cc3ed067c585845f8f4bbb896eafe3a4`（`origin/master`，2026-12-04）
+- RM 基线：`d632fe29cc3ed067c585845f8f4bbb896eafe3a4`（分类时的 `origin/master`，2026-12-04）；PR 已 rebase 到 `23d2604e5`（期间 master 前进 7 条，未触及本 PR 的文件）
 - 范围规模：149 个路径变更，`+3805 / −28308`（其中 43 个 `.kt/.java`；删行主要是 `.agents/skills` 文档，见 `b4d72df22`）
 - 早前只审过 `17739023..496c6311` 的 7 条（[2026-12-04-upstream-496c6311.md](2026-12-04-upstream-496c6311.md)）；本文补齐另外 20 条，并复核那 7 条
 

@@ -4,7 +4,7 @@
 
 | 仓库 | 目标提交 | 提交时间（UTC+08:00） | Android 版本（源码） |
 |---|---|---|---|
-| RM | [`d632fe29cc3ed067c585845f8f4bbb896eafe3a4`](https://github.com/cs9527h/Rikkahub-M/commit/d632fe29cc3ed067c585845f8f4bbb896eafe3a4) | 2026-12-04 00:18:47 | 1.2.22 / 89 |
+| RM | [`23d2604e5a8e60cdd162a36f3a672ad6d257eccc`](https://github.com/cs9527h/Rikkahub-M/commit/23d2604e5a8e60cdd162a36f3a672ad6d257eccc) | 2026-12-04 01:24:00 | 1.2.22 / 89 |
 | RB | [`496c6311d395fefb21458535071ced6bbb694d2e`](https://github.com/rikkahub/rikkahub/commit/496c6311d395fefb21458535071ced6bbb694d2e) | 2026-12-03 11:52:00 | 3.3.4 / 201 |
 
 上游提交级取舍见[RM-053~055 全量差异矩阵](audit/2026-12-04-rm053-055-upstream-full-matrix.md)：
@@ -34,7 +34,7 @@
 从 RM Git 仓库执行以下命令，取得两个固定提交。顺序是 **RB → RM**；`A` 表示 RM 独有、`D` 表示 RB 独有，`M` 表示同路径不同。关闭重命名推断，统计才可复跑。
 
 ```sh
-rm_sha=d632fe29cc3ed067c585845f8f4bbb896eafe3a4
+rm_sha=23d2604e5a8e60cdd162a36f3a672ad6d257eccc
 rb_sha=496c6311d395fefb21458535071ced6bbb694d2e
 git fetch https://github.com/cs9527h/Rikkahub-M.git "$rm_sha"
 git fetch https://github.com/rikkahub/rikkahub.git "$rb_sha"
@@ -43,6 +43,6 @@ git diff --no-renames --name-status "$rb_sha" "$rm_sha" | cut -f1 | sort | uniq 
 git diff --no-renames "$rb_sha" "$rm_sha" -- app/build.gradle.kts settings.gradle.kts
 ```
 
-该次比较：RM 2365 个树条目，RB 1530 个；RM 独有 870、RB 独有 35、同路径有差异 413，合计 **1318 个路径**，另有 1082 个相同（1530 − 35 − 413）。范围包含源码、资源、配置、自动化、测试和文档；数字不是功能数量，也不同于未合入的提交数。要追踪上游提交，先取完整历史、确定共同祖先，再逐提交标记已等效、待移植或明确不接收。仅看树差异不能据此判断提交是否已移植。
+该次比较：RM 2366 个树条目，RB 1530 个；RM 独有 871、RB 独有 35、同路径有差异 413，合计 **1319 个路径**，另有 1082 个相同（1530 − 35 − 413）。范围包含源码、资源、配置、自动化、测试和文档；数字不是功能数量，也不同于未合入的提交数。要追踪上游提交，先取完整历史、确定共同祖先，再逐提交标记已等效、待移植或明确不接收。仅看树差异不能据此判断提交是否已移植。
 
 [2026-11-22 文件级历史快照](RM_VS_RB_FILE_DIFF.md)保留当时的路径和 blob 哈希，不与本次数字混用。见[上游审查台账](audit/upstream-review.md)及[项目优化计划](OPTIMIZATION_PLAN.md)，按已验证的源码、CI、真机三类证据记录后续变化。

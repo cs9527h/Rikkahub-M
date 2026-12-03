@@ -105,7 +105,7 @@ python3 -B -m unittest discover -s scripts -p test_upstream_review.py -v
 
 ## 2026-12-04 RM-053~055 全量复核：`eb417de21` → `496c6311`（27 条）
 
-前几轮只覆盖 `17739023..496c6311` 的 7 条；本轮从分叉基点 `eb417de21175a55d9b6096d9c1d8bef1465c81df` 起把 **27 条全部**逐条 `git log`/`git show`，再对每个改动文件用 `git rev-parse <sha>:<path>` 与 RM `origin/master` 同路径比对（三态 SAME/DIFF/ABSENT）后人工读语义。RM 基线 `d632fe29cc3ed067c585845f8f4bbb896eafe3a4`。
+前几轮只覆盖 `17739023..496c6311` 的 7 条；本轮从分叉基点 `eb417de21175a55d9b6096d9c1d8bef1465c81df` 起把 **27 条全部**逐条 `git log`/`git show`，再对每个改动文件用 `git rev-parse <sha>:<path>` 与 RM `origin/master` 同路径比对（三态 SAME/DIFF/ABSENT）后人工读语义。RM 基线 `d632fe29cc3ed067c585845f8f4bbb896eafe3a4`（PR 已 rebase 到 `23d2604e5`，master 期间前进的 7 条未触及本 PR 文件）。
 
 分类结果：**需要移植 4 ／ 已等价 12 ／ 不适用 8 ／ 冲突 3**，逐条证据（上游行号 + RM `file:line`）在 [全量差异矩阵](audit/2026-12-04-rm053-055-upstream-full-matrix.md)，机器状态见 `upstream-sync-state.json` 的 `full_range_review`。
 
