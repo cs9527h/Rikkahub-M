@@ -21,6 +21,9 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import me.rerere.ai.core.MessageRole
 import me.rerere.rikkahub.data.model.MessageNode
 import me.rerere.rikkahub.ui.hooks.ChatComposerInsetDelta
@@ -136,7 +139,13 @@ internal fun ChatScrollAnchorState.ImeAutoScroller(
         val insetDelta = ChatComposerInsetDelta()
         snapshotFlow { composerInsets.getBottom(density) }.collect { bottomInset ->
             val delta = insetDelta.update(bottomInset, compensate = !pinned && !selfScrolling && !awaitingUserMessage)
-            if (delta != 0) listState.scrollBy(delta.toFloat())
+            if (delta != 0) {
+                // A user scroll can reject or cancel this Default-priority mutation. Isolate
+                // mutation cancellation from the observer, and never replay the consumed delta.
+                coroutineScope {
+                    launch(start = CoroutineStart.UNDISPATCHED) { listState.scrollBy(delta.toFloat()) }.join()
+                }
+            }
         }
     }
 }
