@@ -15,6 +15,12 @@ plugins {
 // trigger 1.2.5 rebuild
 android {
     namespace = "me.rerere.rikkahub"
+    testOptions {
+        // 下载路径会在成功/失败分支里调用 android.util.Log；JVM 单测默认让这些静态方法抛
+        // "not mocked"，把真实的失败语义掩盖成 RuntimeException。返回默认值后，日志是空操作，
+        // 被测算例断言的仍是 S3Client 自己的 Result。
+        unitTests.isReturnDefaultValues = true
+    }
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
