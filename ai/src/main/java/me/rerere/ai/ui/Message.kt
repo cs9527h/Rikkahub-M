@@ -36,6 +36,11 @@ data class UIMessage(
     val translation: String? = null,
     // 压缩检查点：此消息是它之前全部历史的摘要，组装请求时从最后一个检查点开始取
     val isContextCheckpoint: Boolean = false,
+    /**
+     * 生成在中间失败（网络错误、进程被杀等），消息停在一步的半截。
+     * 重新生成会开新分支；置位后可以只从断点继续，复用已执行完的工具结果。
+     */
+    val interrupted: Boolean = false,
     // 请求期间生成的内部消息；该标记仅在内存中使用
     @Transient
     val isSynthetic: Boolean = false,

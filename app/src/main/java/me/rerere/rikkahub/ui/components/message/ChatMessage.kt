@@ -123,6 +123,8 @@ fun ChatMessage(
     onFork: () -> Unit,
     onRegenerate: () -> Unit,
     onEdit: () -> Unit,
+    /** 失败后从断点继续，复用已执行完的工具结果；为 null 时不显示入口 */
+    onRetryStep: (() -> Unit)? = null,
     onQuote: (String) -> Unit = {},
     onShare: () -> Unit,
     onDelete: () -> Unit,
@@ -280,6 +282,7 @@ fun ChatMessage(
             isFavorite = isFavorite,
             onToggleFavorite = onToggleFavorite,
             onRequestTranslate = if (onTranslate != null) ({ showTranslateDialog = true }) else null,
+            onRetryStep = onRetryStep,
             onWebViewPreview = {
                 if (!preparingPreview) {
                     preparingPreview = true

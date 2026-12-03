@@ -536,6 +536,9 @@ private fun ChatPageContent(
                 onRegenerate = {
                     vm.regenerateAtMessage(it)
                 },
+                onRetryStep = {
+                    vm.retryFailedStep(it)
+                },
                 onEdit = {
                     inputState.beginEdit(it.id, it.parts)
                 },

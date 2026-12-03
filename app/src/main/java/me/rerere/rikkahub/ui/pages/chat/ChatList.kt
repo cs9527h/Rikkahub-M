@@ -100,6 +100,7 @@ fun ChatList(
     onClearAllErrors: () -> Unit = {},
     onRegenerate: (UIMessage) -> Unit = {},
     onEdit: (UIMessage) -> Unit = {},
+    onRetryStep: (UIMessage) -> Unit = {},
     onQuote: (String) -> Unit = {},
     onForkMessage: (UIMessage) -> Unit = {},
     onDelete: (UIMessage) -> Unit = {},
@@ -169,6 +170,7 @@ fun ChatList(
                 onClearAllErrors = onClearAllErrors,
                 onRegenerate = onRegenerate,
                 onEdit = onEdit,
+                onRetryStep = onRetryStep,
                 onQuote = onQuote,
                 onForkMessage = onForkMessage,
                 onDelete = onDelete,
@@ -248,6 +250,7 @@ private fun ChatListNormal(
     onClearAllErrors: () -> Unit,
     onRegenerate: (UIMessage) -> Unit,
     onEdit: (UIMessage) -> Unit,
+    onRetryStep: (UIMessage) -> Unit = {},
     onQuote: (String) -> Unit = {},
     onForkMessage: (UIMessage) -> Unit,
     onDelete: (UIMessage) -> Unit,
@@ -490,6 +493,9 @@ private fun ChatListNormal(
                                     },
                                     onEdit = {
                                         onEdit(node.currentMessage)
+                                    },
+                                    onRetryStep = {
+                                        onRetryStep(node.currentMessage)
                                     },
                                     onQuote = onQuote,
                                     onFork = {

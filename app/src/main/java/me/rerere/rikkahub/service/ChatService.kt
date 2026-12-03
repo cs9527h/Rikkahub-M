@@ -758,22 +758,7 @@ class ChatService(
                     session.replyMessageId.value = null
                     ensureInitialized(session)
                     ensureFullHistory(session)
-                    val node = session.state.value.getMessageNodeByMessageId(messageId)
-                        ?: return@launchGenerationJob
-
-                    if (node.role == MessageRole.USER) {
-                        session.tryUpdate { conversation ->
-                            val index = conversation.messageNodes.indexOfFirst { it.id == node.id }
-                            // 查找之后这条消息被删掉了
-                            if (index == -1) return@tryUpdate null
-                            conversation.copy(messageNodes = conversation.messageNodes.take(index + 1))
-                        } ?: return@launchGenerationJob
-                        session.flush()
-                        runTurn(session)
-                    } else {
-                        runTurn(session, regenerateNodeId = node.id)
-                    }
-
+                    regenerateLocked(session, messageId)
                     _generationDoneFlow.emit(conversationId)
                 } catch (e: Exception) {
                     reportFailure(session, e, R.string.error_title_regenerate_message)
@@ -781,6 +766,70 @@ class ChatService(
             }
 
             session.setJob(job)
+        }
+    }
+
+    /**
+     * 从失败的一步继续：保留已经执行完的工具结果，只让模型重做失败的那一步。
+     *
+     * 工具调用的副作用只发生一次——AgentLoop 见到 `isExecuted` 就不再执行，直接把结果带给模型。
+     * 有未执行完的工具（执行结果未知）或失败的不是最后一条消息时，退回整条重新生成，避免重放。
+     */
+    fun retryFailedStep(conversationId: Uuid, messageId: Uuid) {
+        val session = sessionManager.getOrCreate(conversationId)
+        synchronized(session) {
+            val previousJob = session.getJob()
+            val job = launchGenerationJob(conversationId = conversationId) {
+                try {
+                    previousJob?.join()
+                    session.replyMessageId.value = null
+                    ensureInitialized(session)
+                    ensureFullHistory(session)
+                    val conversation = session.state.value
+                    val node = conversation.getMessageNodeByMessageId(messageId)
+                    val plan = node
+                        ?.takeIf { conversation.messageNodes.lastOrNull()?.id == it.id }
+                        ?.currentMessage
+                        ?.planFailedStepResume()
+                    if (node == null || plan == null) {
+                        // 没有可复用的工具结果：退回原来的整条重新生成
+                        regenerateLocked(session, messageId)
+                        _generationDoneFlow.emit(conversationId)
+                        return@launchGenerationJob
+                    }
+                    if (plan.droppedParts > 0) {
+                        Log.i(TAG, "retryFailedStep: 丢弃失败步骤 ${plan.droppedParts} 个 part，复用 ${plan.reusedToolCalls} 个工具结果")
+                        session.tryUpdate { latest ->
+                            latest.upsertMessage(node.id, node.currentMessage.copy(parts = plan.parts))
+                        } ?: return@launchGenerationJob
+                        session.flush()
+                    }
+                    // 末尾是助手消息，runTurn 会续写它；已执行的工具不会再跑
+                    runTurn(session)
+                    _generationDoneFlow.emit(conversationId)
+                } catch (e: Exception) {
+                    reportFailure(session, e, R.string.error_title_regenerate_message)
+                }
+            }
+
+            session.setJob(job)
+        }
+    }
+
+    /** [regenerateAtMessage] 的同步体：调用方已经初始化会话并等过上一轮任务 */
+    private suspend fun regenerateLocked(session: ConversationSession, messageId: Uuid) {
+        val node = session.state.value.getMessageNodeByMessageId(messageId) ?: return
+        if (node.role == MessageRole.USER) {
+            session.tryUpdate { conversation ->
+                val index = conversation.messageNodes.indexOfFirst { it.id == node.id }
+                // 查找之后这条消息被删掉了
+                if (index == -1) return@tryUpdate null
+                conversation.copy(messageNodes = conversation.messageNodes.take(index + 1))
+            } ?: return
+            session.flush()
+            runTurn(session)
+        } else {
+            runTurn(session, regenerateNodeId = node.id)
         }
     }
 
@@ -989,6 +1038,7 @@ class ChatService(
             appEventBus.tryEmit(AppEvent.ChatGenerationEnded(conversationId, senderName, null, senderAvatar))
             throw e
         } catch (e: InvalidMcpServerNamesException) {
+            markReplyInterrupted(session)
             session.inbox.pause()
             addError(
                 error = IllegalStateException(
@@ -999,6 +1049,7 @@ class ChatService(
             return TurnResult.Failed
         } catch (e: EmptyModelReplyException) {
             // 只回思考、正文为空：明确告诉用户这次回复没出来，错误节点上可以直接重试
+            markReplyInterrupted(session)
             appEventBus.tryEmit(AppEvent.ChatGenerationEnded(conversationId, senderName, null, senderAvatar))
             session.inbox.pause()
             addError(
@@ -1010,12 +1061,14 @@ class ChatService(
             return TurnResult.Failed
         } catch (e: Exception) {
             // 兜底取消 Live Update 通知（生成开始前失败时上面的 finally 不会执行）
+            markReplyInterrupted(session)
             appEventBus.tryEmit(AppEvent.ChatGenerationEnded(conversationId, senderName, null, senderAvatar))
             session.inbox.pause()
             addError(e, conversationId, title = context.getString(R.string.error_title_generation))
             Logging.log(TAG, formatExceptionForLog("chat.generate", e))
             return TurnResult.Failed
         } catch (e: OutOfMemoryError) {
+            markReplyInterrupted(session)
             // 组装请求体时一次性分配上百 MB（多张大图的 base64）会 OOM。它不是 Exception，
             // 上面的 catch 接不住，不处理就只会落到 AppScope 打日志，界面看不到任何错误。
             // 抛出后那块大分配已随栈展开释放，进程可以继续运行，这一轮当作失败结束
@@ -1028,6 +1081,30 @@ class ChatService(
                 title = context.getString(R.string.error_title_generation),
             )
             return TurnResult.Failed
+        }
+    }
+
+    /**
+     * 给失败时停在半截的助手消息打标记，界面据此提供「从失败步骤继续」。
+     *
+     * 只标当前正在生成的这条；生成开始前就失败（还没有回复消息）时没有可标的目标。
+     */
+    private suspend fun markReplyInterrupted(session: ConversationSession) {
+        val messageId = session.replyMessageId.value ?: return
+        withContext(NonCancellable) {
+            session.tryUpdate { conversation ->
+                val node = conversation.messageNodes.firstOrNull { node ->
+                    node.messages.any { it.id == messageId }
+                } ?: return@tryUpdate null
+                if (node.currentMessage.id != messageId || node.currentMessage.interrupted) {
+                    return@tryUpdate null
+                }
+                conversation.upsertMessage(node.id, node.currentMessage.copy(interrupted = true))
+            }?.let {
+                // 标记要落库，进程被杀后仍能给出「从失败步骤继续」；失败只影响下次启动的入口，不影响本轮
+                runCatching { session.flush() }
+                    .onFailure { error -> Log.w(TAG, formatExceptionForLog("chat.mark-interrupted", error)) }
+            }
         }
     }
 
