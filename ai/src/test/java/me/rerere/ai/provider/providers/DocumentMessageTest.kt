@@ -23,8 +23,11 @@ import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Base64
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 /**
  * RM-030：文档附件在四类 Provider 里都不再静默丢弃。
@@ -259,5 +262,46 @@ class DocumentMessageTest {
         } finally {
             file.delete()
         }
+    }
+
+    @Test
+    fun `docx paragraph text is extracted instead of placeholder`() {
+        val bytes = docxBytes(
+            """
+            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+              <w:body>
+                <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>合同标题</w:t></w:r></w:p>
+                <w:p><w:r><w:t>甲方</w:t></w:r><w:r><w:t xml:space="preserve"> &amp; 乙方</w:t></w:r></w:p>
+              </w:body>
+            </w:document>
+            """.trimIndent()
+        )
+        val file = File.createTempFile("rm030-", ".docx")
+        try {
+            file.writeBytes(bytes)
+            val document = UIMessagePart.Document(
+                url = "file://" + file.absolutePath.replace(" ", "%20"),
+                fileName = "合同.docx",
+                mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+            val encoded = document.encodeDocument().getOrThrow()
+            assertTrue("docx 应内联为文本，实际=$encoded", encoded is EncodedDocument.Text)
+            val text = (encoded as EncodedDocument.Text).text
+            assertTrue("段落文本缺失，实际=$text", text.contains("合同标题") && text.contains("甲方 & 乙方"))
+            assertTrue("不应泄漏 OOXML 标签，实际=$text", !text.contains("<w:p") && !text.contains("Heading1"))
+        } finally {
+            file.delete()
+        }
+    }
+
+    private fun docxBytes(documentXml: String): ByteArray {
+        val output = ByteArrayOutputStream()
+        ZipOutputStream(output).use { zip ->
+            zip.putNextEntry(ZipEntry("word/document.xml"))
+            zip.write(documentXml.toByteArray())
+            zip.closeEntry()
+        }
+        return output.toByteArray()
     }
 }
