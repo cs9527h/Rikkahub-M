@@ -132,7 +132,7 @@ class FileCatalogIndexTest {
         val before = index.select(files, emptyMap(), assistantNames, filters())
         assertEquals(listOf("upload/1"), before.visible.map { it.entity.relativePath })
 
-        val owners = mapOf("upload/1" to setOf("a"))
+        val owners = mapOf("upload/1" to setOf("assistant:a"))
         for (filter in listOf(
             filters(),
             filters(area = STORAGE_AREA_AVATARS),
