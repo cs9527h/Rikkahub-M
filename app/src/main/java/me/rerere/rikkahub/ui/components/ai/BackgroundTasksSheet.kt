@@ -41,7 +41,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Alert01
@@ -76,11 +79,16 @@ fun BackgroundTasksSheet(
     var selectedId by remember { mutableStateOf<String?>(null) }
     // 终止要等宽限期，等待期间按钮显示进行中
     var stopping by remember { mutableStateOf(emptySet<String>()) }
-    val now by produceState(System.currentTimeMillis()) {
-        while (true) {
-            delay(1_000)
-            value = System.currentTimeMillis()
-        }
+    val selected = tasks.find { it.id == selectedId }
+    val runningTaskVisible = selected?.let { it.status == BackgroundShellStatus.RUNNING }
+        ?: tasks.any { it.status == BackgroundShellStatus.RUNNING }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val now by produceState(System.currentTimeMillis(), runningTaskVisible, lifecycle) {
+        collectBackgroundTaskElapsedClock(
+            runningTaskVisible = runningTaskVisible,
+            foreground = lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.RESUMED) },
+            onTick = { value = it },
+        )
     }
     val stop: (String) -> Unit = { id ->
         stopping = stopping + id
@@ -89,7 +97,6 @@ fun BackgroundTasksSheet(
             stopping = stopping - id
         }
     }
-    val selected = tasks.find { it.id == selectedId }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
