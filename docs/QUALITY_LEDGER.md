@@ -1,5 +1,14 @@
 # 质量与需求台账
 
+## 2026-12-04 · RM-074 CI/CD 权限隔离
+
+- 新增门禁 `scripts/ci/check_workflow_permissions.py`：顶层 `permissions` 必须显式声明且只读、禁止 `write-all` 与 job 级通配、`uses:` 必须固定 40 位 SHA 且带 `# vN` 注释。配套 `scripts/test_workflow_permissions.py` 9 条用例（缺省、顶层写、write-all、未固定、缺版本注释、本地/容器 action 豁免、job 通配、仓库现状回归）。
+- 20 个工作流共 111 处 `uses:` 固定到提交 SHA（checkout/setup-java/setup-node/setup-gradle/upload-artifact/download-artifact/android-emulator-runner/labeler/setup-python）。
+- 写权限下沉：`labeler.yml` 与 `sync-readme.yml` 顶层改 `permissions: {}`，写范围只落在真正需要的 job。
+- 新增 `workflow-audit.yml`（`contents: read`）：改动 `.github/workflows/**` 或检查脚本时自动跑自测 + 审计并上传报告。
+- 本机证据：`python3 -m unittest scripts.test_workflow_permissions` → 9 passed；`python3 scripts/ci/check_workflow_permissions.py` → 20 个工作流 0 违规；`python3 -m unittest discover -s scripts -p 'test_*.py'` → 147 passed。
+- 仍未做：签名密钥（`KEYSTORE_*`）与发布令牌在 job 间的隔离范围未改动，需要发布负责人复核；本项暂无真机验证面。
+
 ## 2026-12-03 · 主线验收证据（RM-085）
 
 - [#112](https://github.com/cs9527h/Rikkahub-M/pull/112) 合入 `4232b910` 后，[优化计划](OPTIMIZATION_PLAN.md) 标为完成 **16 / 85** 项，其中本轮勾选 RM-017、RM-026、RM-043。以下记录追加证据和待复验范围，不改勾选，也不代表正式版已发布。

@@ -1,0 +1,61 @@
+name: Workflow audit
+
+# RM-074：CI/CD 权限隔离与供应链固定值的门禁。
+#
+# 只做静态检查（几秒），不装 JDK / SDK，所以能挂在每个改动工作流的 PR 上快速变红：
+#   1. 每个工作流必须显式声明顶层 permissions（缺省 = 仓库默认令牌，可能是 write）
+#   2. 顶层不得授予 write（写权限必须下沉到真正需要的 job）
+#   3. 所有 uses: 必须固定到 40 位提交 SHA，并保留 `# vN` 注释
+#
+# 检查器自身的用例也在这里跑，避免"门禁规则被改坏但门禁仍然绿"。
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/**'
+      - 'scripts/ci/check_workflow_permissions.py'
+      - 'scripts/test_workflow_permissions.py'
+      - '.github/workflows/workflow-audit.yml'
+  push:
+    branches:
+      - master
+    paths:
+      - '.github/workflows/**'
+      - 'scripts/ci/check_workflow_permissions.py'
+      - 'scripts/test_workflow_permissions.py'
+  workflow_dispatch:
+
+concurrency:
+  group: workflow-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Permissions and pinned actions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Install checker dependencies
+        run: python3 -m pip install --quiet pyyaml
+      - name: Checker self-tests
+        run: python3 -m unittest scripts.test_workflow_permissions -v
+      - name: Audit workflows
+        run: |
+          set -o pipefail
+          python3 scripts/ci/check_workflow_permissions.py | tee workflow-audit.txt
+          cat workflow-audit.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: workflow-audit
+          path: workflow-audit.txt
+          if-no-files-found: warn
+          retention-days: 30

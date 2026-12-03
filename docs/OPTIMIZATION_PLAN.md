@@ -101,7 +101,7 @@
 - [ ] RM-071 **依赖漏洞** — 依赖清单及高危漏洞处置。（2026-12-03：OSV 扫描 104 个声明依赖 0 命中、0 无法检查；脚本 `scripts/ci/dependency_audit.py`。传递依赖与 GitHub Actions 未覆盖，Dependabot 在本仓库关闭，故不勾选）
 - [ ] RM-072 **自动化回归** — 新增修复均有测试。
 - [ ] RM-073 **APK瘦身** — 保留功能语言及ABI，按实测决定目标。（2026-12-03：githubDebug APK 63,002,286 字节，dex 77.7%（39 个）、so 9.6%、res 8.3%、assets 2.7%；仅建基线未瘦身）
-- [ ] RM-074 **CI/CD** — 测试构建签名发布权限隔离。
+- [ ] RM-074 **CI/CD** — 测试构建签名发布权限隔离。（2026-12-04：新增 `scripts/ci/check_workflow_permissions.py` 与 `scripts/test_workflow_permissions.py`（9 条用例），并把 20 个工作流的 111 处 `uses:` 全部固定到 40 位提交 SHA（保留 `# vN` 注释供 Dependabot 升级）；写权限从顶层下沉到 job：`labeler.yml` 顶层改 `{}`、job 保留 `contents: read` + `pull-requests: write`，`sync-readme.yml` 顶层改 `{}`、仅 `sync` job 保留 `contents: write`；新增 `workflow-audit.yml` 在改动工作流的 PR 上跑门禁自测与审计。本机 `python3 -m unittest scripts.test_workflow_permissions` 9 passed、`python3 scripts/ci/check_workflow_permissions.py` 0 违规；签名与发布 job 的密钥隔离范围未变，真机/发布链路未复测）
 
 ### GitHub与开源建设（11项）
 
