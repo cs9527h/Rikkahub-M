@@ -38,6 +38,7 @@ import kotlin.math.roundToInt
 
 private val cache = SimpleCache.builder<String, ProviderQuota>()
     .expireAfterWrite(2, TimeUnit.MINUTES)
+    .maximumSize(64)
     .build()
 
 /**

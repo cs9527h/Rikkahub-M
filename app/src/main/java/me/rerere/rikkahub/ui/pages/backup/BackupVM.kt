@@ -27,6 +27,8 @@ import me.rerere.rikkahub.data.sync.S3BackupItem
 import me.rerere.rikkahub.data.sync.S3Sync
 import me.rerere.rikkahub.data.sync.importer.ChatboxImportPreview
 import me.rerere.rikkahub.data.sync.importer.ChatboxImporter
+import me.rerere.rikkahub.data.sync.importer.CherryStudioConversationImportResult
+import me.rerere.rikkahub.data.sync.importer.CherryStudioConversationImporter
 import me.rerere.rikkahub.data.sync.importer.CherryStudioProviderImporter
 import me.rerere.rikkahub.data.sync.importer.DeepSeekImportResult
 import me.rerere.rikkahub.data.sync.importer.DeepSeekMigrator
@@ -293,7 +295,7 @@ class BackupVM(
 
     suspend fun previewCherryStudioProviders(file: File): List<ProviderSetting> = withContext(Dispatchers.IO) {
         val imported = CherryStudioProviderImporter.importProviders(file)
-        require(imported.isNotEmpty()) { "No importable providers found in Cherry Studio backup" }
+        if (imported.isEmpty()) return@withContext emptyList()
         CherryStudioProviderImporter.newProviders(settingsStore.awaitLoaded().providers, imported)
     }
 
@@ -306,6 +308,28 @@ class BackupVM(
         }
         return imported
     }
+
+    /**
+     * 导入 Cherry Studio 备份里的会话（topic）。
+     *
+     * 与提供商导入分开：同一个备份文件可能只有会话、没有可新增的提供商；
+     * 重复导入按会话 id 跳过，附件等无法映射的字段由 importer 降级成文本并计数。
+     */
+    suspend fun importCherryStudioConversations(file: File): CherryStudioConversationImportResult =
+        withContext(Dispatchers.IO) {
+            val currentSettings = settingsStore.awaitLoaded()
+            CherryStudioConversationImporter.importStreaming(
+                file = file,
+                assistantId = currentSettings.assistantId,
+                resolveModelId = { _, _ -> null },
+                shouldImportConversation = { conversationId ->
+                    !conversationRepository.existsConversationById(conversationId)
+                },
+                onConversation = { conversation ->
+                    conversationRepository.insertConversation(conversation)
+                },
+            )
+        }
 
     // S3 Backup methods
     fun loadS3BackupFileItems() {

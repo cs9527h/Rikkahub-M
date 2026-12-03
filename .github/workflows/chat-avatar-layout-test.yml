@@ -6,6 +6,7 @@ on:
       - '.github/workflows/chat-avatar-layout-test.yml'
       - 'app/src/main/java/me/rerere/rikkahub/ui/components/message/ChatMessageAvatar.kt'
       - 'app/src/androidTest/java/me/rerere/rikkahub/ui/components/message/ChatMessageUserAvatarLayoutTest.kt'
+      - 'app/src/androidTest/java/me/rerere/rikkahub/ui/components/message/ChatMessageAssistantAvatarLayoutTest.kt'
 
 permissions:
   contents: read
@@ -14,14 +15,23 @@ jobs:
   chat-avatar-layout:
     if: >-
       github.event_name == 'pull_request' &&
-      github.event.pull_request.number == 142 &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.head.ref == 'fix/rm013-chat-avatar-narrow-layout'
+      (
+        (github.event.pull_request.number == 142 &&
+         github.event.pull_request.head.ref == 'fix/rm013-chat-avatar-narrow-layout') ||
+        github.event.pull_request.head.ref == 'fix/rm013-chat-transcript-hierarchy'
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      CHAT_AVATAR_TEST_CLASS: me.rerere.rikkahub.ui.components.message.ChatMessageUserAvatarLayoutTest
-      CHAT_AVATAR_TEST_CASE: narrowHeaderKeepsAvatarVisibleWithAnOversizedNickname
+      CHAT_AVATAR_TEST_CLASS: >-
+        ${{ github.event.pull_request.head.ref == 'fix/rm013-chat-transcript-hierarchy'
+            && 'me.rerere.rikkahub.ui.components.message.ChatMessageAssistantAvatarLayoutTest'
+            || 'me.rerere.rikkahub.ui.components.message.ChatMessageUserAvatarLayoutTest' }}
+      CHAT_AVATAR_TEST_CASE: >-
+        ${{ github.event.pull_request.head.ref == 'fix/rm013-chat-transcript-hierarchy'
+            && 'narrowLargeFontHeaderEllipsizesLongAssistantNameAndKeepsAvatar'
+            || 'narrowHeaderKeepsAvatarVisibleWithAnOversizedNickname' }}
     steps:
       - uses: actions/checkout@v4
         with:

@@ -2,7 +2,9 @@ package me.rerere.rikkahub.ui.pages.chat
 
 import android.content.Context
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
@@ -11,12 +13,14 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -80,8 +84,6 @@ class ChatDraftSwitchWhileGeneratingTest {
         val editedText = "Updated earlier sent message"
         // Keep generation independent from the current composer owner, as ChatService does.
         // No real provider, network, or conversation database is needed by the draft path.
-        // 注意：直接 `Job()` 处于 New 状态，isActive 为 false，输入框会显示“发送”而不是“停止”。
-        // 生成中的行为必须用一个已经启动的 Job 来模拟。
         val generation = SupervisorJob()
         val partialResponse = mutableStateOf("A reply chunk 1")
         val settings = Settings.dummy()
@@ -102,51 +104,60 @@ class ChatDraftSwitchWhileGeneratingTest {
                         LocalToaster provides rememberToasterState(),
                     ) {
                         val id = visible.value ?: return@CompositionLocalProvider
-                        Column {
-                            TextButton(onClick = { visible.value = conversationA }) { Text("Switch to A") }
-                            TextButton(onClick = { visible.value = conversationB }) { Text("Switch to B") }
-                            key(id) {
-                                val scope = rememberCoroutineScope()
-                                val input = remember { ChatInputState() }
-                                val draft = remember { ChatComposerDraft(input, ChatDraftSession(id, store)) }
-                                DisposableEffect(draft) {
-                                    draft.restoreAndObserve(scope)
-                                    onDispose { draft.flush() }
+                        key(id) {
+                            val scope = rememberCoroutineScope()
+                            val input = remember { ChatInputState() }
+                            val draft = remember { ChatComposerDraft(input, ChatDraftSession(id, store)) }
+                            DisposableEffect(draft) {
+                                draft.restoreAndObserve(scope)
+                                onDispose { draft.flush() }
+                            }
+                            // ChatPage hosts the real composer in a Scaffold bottom bar.
+                            Scaffold(
+                                bottomBar = {
+                                    ChatInput(
+                                        state = input,
+                                        loading = id == conversationA && generation.isActive,
+                                        settings = settings,
+                                        assistant = settings.getCurrentAssistant(),
+                                        chatModel = null,
+                                        hazeState = rememberHazeState(),
+                                        onUpdateChatModel = {},
+                                        onUpdateAssistant = {},
+                                        onMoreClick = {},
+                                        onCancelClick = { error("Generation must not be cancelled while drafting") },
+                                        onSendClick = {
+                                            capturedEdit = requireNotNull(input.editingMessage) to input.getContents()
+                                            input.resetAfterSubmit()
+                                        },
+                                        onLongSendClick = { error("No long-send in this fixture") },
+                                    )
+                                },
+                            ) { contentPadding ->
+                                Column(Modifier.padding(contentPadding)) {
+                                    TextButton(onClick = { visible.value = conversationA }) { Text("Switch to A") }
+                                    TextButton(onClick = { visible.value = conversationB }) { Text("Switch to B") }
+                                    if (id == conversationA) {
+                                        Text(partialResponse.value)
+                                        TextButton(onClick = {
+                                            input.beginEdit(sentMessage, listOf(UIMessagePart.Text(sentText)))
+                                        }) { Text("Edit earlier message") }
+                                    }
                                 }
-                                if (id == conversationA) {
-                                    Text(partialResponse.value)
-                                    TextButton(onClick = {
-                                        input.beginEdit(sentMessage, listOf(UIMessagePart.Text(sentText)))
-                                    }) { Text("Edit earlier message") }
-                                }
-                                ChatInput(
-                                    state = input,
-                                    loading = id == conversationA && generation.isActive,
-                                    settings = settings,
-                                    assistant = settings.getCurrentAssistant(),
-                                    chatModel = null,
-                                    hazeState = rememberHazeState(),
-                                    onUpdateChatModel = {},
-                                    onUpdateAssistant = {},
-                                    onMoreClick = {},
-                                    onCancelClick = { error("Generation must not be cancelled while drafting") },
-                                    onSendClick = {
-                                        capturedEdit = requireNotNull(input.editingMessage) to input.getContents()
-                                        input.resetAfterSubmit()
-                                    },
-                                    onLongSendClick = { error("No long-send in this fixture") },
-                                )
                             }
                         }
                     }
                 }
             }
 
-            compose.onNodeWithContentDescription(context.getString(R.string.stop)).assertIsDisplayed()
+            assertTrue(generation.isActive)
+            assertComposerAction(R.string.stop).assertIsEnabled()
             compose.onNodeWithTag("chat_input").performTextReplacement(nextForA)
             assertInput(nextForA)
+            assertComposerAction(R.string.send).assertIsEnabled()
             switchTo("B")
             assertInput("")
+            assertComposerAction(R.string.send)
             assertEquals(nextForA, store.read(conversationA))
             assertNull(store.read(conversationB))
             compose.onNodeWithTag("chat_input").performTextReplacement(nextForB)
@@ -179,6 +190,9 @@ class ChatDraftSwitchWhileGeneratingTest {
             switchTo("A")
             assertInput(nextForA)
             assertTrue(generation.isActive)
+            // The empty composer must still expose the production Stop action after returning to A.
+            compose.onNodeWithTag("chat_input").performTextReplacement("")
+            assertComposerAction(R.string.stop).assertIsEnabled()
         } finally {
             generation.cancel()
         }
@@ -188,6 +202,11 @@ class ChatDraftSwitchWhileGeneratingTest {
         compose.onNodeWithText("Switch to $name").performClick()
         compose.waitForIdle()
     }
+
+    private fun assertComposerAction(label: Int) = compose.onNodeWithTag("chat_send_button")
+        .assertExists()
+        .assert(hasContentDescription(context.getString(label)))
+        .assertIsDisplayed()
 
     private fun assertInput(text: String) {
         compose.onNodeWithTag("chat_input").assert(

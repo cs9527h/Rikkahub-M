@@ -98,6 +98,7 @@ WORKFLOW_MANIFEST: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "rm018-draft-switch-while-generating.yml": (frozenset({"pull_request"}), frozenset()),
     "rm021-chat-selection.yml": (frozenset({"pull_request"}), frozenset()),
     "rm021-accessibility.yml": (frozenset({"pull_request"}), frozenset()),
+    "rm025-usage-provenance.yml": (frozenset({"pull_request"}), frozenset()),
     "rm036-memory-source.yml": (frozenset({"pull_request"}), frozenset()),
     "rm036-source-evidence.yml": (frozenset({"pull_request"}), frozenset()),
     "rm042-streaming.yml": (frozenset({"pull_request", "workflow_dispatch"}), frozenset()),

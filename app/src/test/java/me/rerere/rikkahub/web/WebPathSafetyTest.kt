@@ -79,4 +79,27 @@ class WebPathSafetyTest {
 
         assertFalse(isWebReadableFile(filesDir, "images/link/secret.txt"))
     }
+
+    @Test
+    fun `symlink into a sibling private folder stays unreadable`() {
+        val filesDir = temp.newFolder("files3")
+        java.io.File(filesDir, "datastore").apply { mkdirs() }
+        java.io.File(filesDir, "datastore/settings.json").writeText("""{"webServerAccessPassword":"x"}""")
+        java.io.File(filesDir, "images").mkdirs()
+
+        // 链接目标仍落在 filesDir 内，单看规范化前缀会放行；首段白名单必须再挡一次。
+        val link = java.io.File(filesDir, "images/private")
+        val created = try {
+            java.nio.file.Files.createSymbolicLink(link.toPath(), java.io.File(filesDir, "datastore").toPath())
+            true
+        } catch (_: Throwable) {
+            false
+        }
+        assumeTrue("当前文件系统不支持符号链接", created)
+
+        assertFalse(isWebReadableFile(filesDir, "images/private/settings.json"))
+        // 同一目录里的真实文件仍然可读，别把正常图片一起挡掉。
+        java.io.File(filesDir, "images/photo.png").writeText("png")
+        assertTrue(isWebReadableFile(filesDir, "images/photo.png"))
+    }
 }

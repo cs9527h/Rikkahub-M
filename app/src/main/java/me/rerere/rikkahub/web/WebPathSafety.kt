@@ -35,6 +35,12 @@ internal fun isTraversalSafeRelativePath(path: String): Boolean =
 internal fun isWebReadableFile(filesDir: File, relativePath: String): Boolean {
     if (!isTraversalSafeRelativePath(relativePath)) return false
     if (relativePath.substringBefore('/') !in WEB_READABLE_FOLDERS) return false
-    val root = filesDir.canonicalPath + File.separator
-    return File(filesDir, relativePath).canonicalPath.startsWith(root)
+    // 只比较字符串前缀不够：upload 里若有一个指向 ../datastore 的符号链接，规范化后仍落在 filesDir 下，
+    // 前缀校验会放行。这里对规范化结果重新求相对路径，并要求真实首段目录也在白名单里。
+    val root = filesDir.canonicalFile
+    val target = File(filesDir, relativePath).canonicalFile
+    val canonicalRelative = target.relativeToOrNull(root) ?: return false
+    val segments = canonicalRelative.invariantSeparatorsPath.split('/')
+    if (segments.any { it.isEmpty() || it == ".." || it == "." }) return false
+    return segments.first() in WEB_READABLE_FOLDERS
 }
