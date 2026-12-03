@@ -22,6 +22,8 @@ internal enum class S3Failure(val transient: Boolean) {
     NOT_FOUND(false),
     CONFLICT(false),
     QUOTA(false),
+    /** 本地磁盘/写入失败：不是远端鉴权或配额问题，重试没有意义，需要提示用户检查存储。 */
+    LOCAL_WRITE(false),
     UNKNOWN(false),
 }
 
@@ -47,6 +49,7 @@ internal fun s3FailureOf(error: Throwable): S3Failure {
     while (cursor != null && depth < MAX_CAUSE_DEPTH) {
         when (cursor) {
             is S3Exception -> cursor.statusCode?.let { return s3FailureOfStatus(it) }
+            is S3LocalWriteException -> return S3Failure.LOCAL_WRITE
             is SocketTimeoutException -> return S3Failure.TIMEOUT
             is UnknownHostException, is ConnectException, is SSLException -> return S3Failure.NETWORK
             is IOException -> if (fallback == null) fallback = S3Failure.NETWORK
@@ -59,3 +62,9 @@ internal fun s3FailureOf(error: Throwable): S3Failure {
 }
 
 private const val MAX_CAUSE_DEPTH = 8
+
+/** 设备侧落盘失败（空间不足、目录不可写、临时文件无法改名），与远端失败区分开。 */
+internal class S3LocalWriteException(cause: IOException) : IOException(
+    "Unable to save the S3 backup on this device. Check available storage and try again.",
+    cause,
+)

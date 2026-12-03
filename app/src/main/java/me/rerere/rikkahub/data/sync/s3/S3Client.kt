@@ -21,6 +21,7 @@ import me.rerere.common.util.runCatchingCancellable
 import me.rerere.rikkahub.data.sync.TransientRetry
 import org.xmlpull.v1.XmlPullParser
 import java.io.File
+import java.io.IOException
 import java.io.StringReader
 import java.security.MessageDigest
 import java.time.Instant
@@ -160,36 +161,54 @@ class S3Client(
 
             Log.d(TAG, "GET (download to file): $key")
 
-            retry.run { attempt ->
-                // 上一次尝试可能写了半截文件，重试前清掉，避免把截断的备份当成完整文件
-                if (attempt > 1) {
-                    targetFile.delete()
-                }
-
-                httpClient.prepareRequest(signed.url) {
-                    method = HttpMethod.Get
-                    headers {
-                        signed.headers.forEach { (k, v) -> append(k, v) }
-                    }
-                }.execute { response ->
-                    if (!response.status.isSuccess()) {
-                        val errorBody = response.bodyAsText()
-                        Log.e(TAG, "downloadObjectToFile failed: ${response.status}")
-                        throw S3Exception(
-                            message = "Failed to download object: ${response.status}",
-                            responseBody = errorBody,
-                            statusCode = response.status.value
-                        )
+            // 先写同目录下的临时文件，完整收到后再原子改名。中途失败只删临时文件，
+            // 目标文件里的旧备份不会被半截内容覆盖。
+            val staging = File(
+                targetFile.parentFile ?: targetFile,
+                "${targetFile.name}.tmp-${System.nanoTime()}",
+            )
+            try {
+                retry.run { attempt ->
+                    // 上一次尝试可能写了半截临时文件，重试前清掉，避免把截断的备份当成完整文件
+                    if (attempt > 1) {
+                        staging.delete()
                     }
 
-                    response.bodyAsChannel().toInputStream().use { input ->
-                        targetFile.outputStream().use { output ->
-                            input.copyTo(output)
+                    httpClient.prepareRequest(signed.url) {
+                        method = HttpMethod.Get
+                        headers {
+                            signed.headers.forEach { (k, v) -> append(k, v) }
+                        }
+                    }.execute { response ->
+                        if (!response.status.isSuccess()) {
+                            val errorBody = response.bodyAsText()
+                            Log.e(TAG, "downloadObjectToFile failed: ${response.status}")
+                            throw S3Exception(
+                                message = "Failed to download object: ${response.status}",
+                                responseBody = errorBody,
+                                statusCode = response.status.value
+                            )
+                        }
+
+                        try {
+                            response.bodyAsChannel().toInputStream().use { input ->
+                                staging.outputStream().use { output ->
+                                    input.copyTo(output)
+                                }
+                            }
+                        } catch (failure: IOException) {
+                            throw S3LocalWriteException(failure)
                         }
                     }
-                    Log.d(TAG, "downloadObjectToFile success: downloaded ${targetFile.length()} bytes")
+                    Unit
                 }
-                Unit
+                if (!staging.renameTo(targetFile)) {
+                    throw S3LocalWriteException(IOException("Could not replace ${targetFile.name} after download"))
+                }
+                Log.d(TAG, "downloadObjectToFile success: downloaded ${targetFile.length()} bytes")
+            } catch (failure: Throwable) {
+                staging.delete()
+                throw failure
             }
         }
     }

@@ -100,4 +100,11 @@ class S3FailureTest {
         assertEquals(1, attempts)
         assertTrue(thrown is CancellationException)
     }
+
+    @Test
+    fun `local write failure is its own non-retryable class`() {
+        val failure = s3FailureOf(S3LocalWriteException(IOException("synthetic ENOSPC")))
+        assertEquals(S3Failure.LOCAL_WRITE, failure)
+        assertFalse("本地写盘失败重试没有意义", failure.transient)
+    }
 }
