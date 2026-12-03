@@ -39,7 +39,7 @@ class MemoryScopeIsolationTest {
 
     private fun repo() = MemoryRepository(FakeMemoryDAO())
 
-    private fun write(repo: MemoryRepository, scope: String, path: String, body: String) =
+    private suspend fun write(repo: MemoryRepository, scope: String, path: String, body: String) =
         repo.writeFile(scope, path, "---\ntitle: 记录\n---\n\n- [stated] $body", MemoryRepository.NEW_FILE_VERSION)
 
     @Test

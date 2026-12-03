@@ -28,7 +28,7 @@ class MemoryVectorFusionTest {
         assertNull(cosineSimilarity(floatArrayOf(1f), floatArrayOf(1f, 2f)))
         assertNull(cosineSimilarity(floatArrayOf(0f, 0f), floatArrayOf(1f, 1f)))
         assertNull(cosineSimilarity(floatArrayOf(Float.NaN, 1f), floatArrayOf(1f, 1f)))
-        assertNull(cosineSimilarity(emptyFloatArray(), floatArrayOf(1f)))
+        assertNull(cosineSimilarity(floatArrayOf(), floatArrayOf(1f)))
     }
 
     @Test
