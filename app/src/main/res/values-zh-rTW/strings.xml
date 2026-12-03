@@ -1474,6 +1474,10 @@
   <string name="chat_page_compress_handle_pending_tools">請先處理待完成的工具呼叫，再進行壓縮</string>
   <string name="chat_page_compress_tool_call_response">模型嘗試呼叫工具，而非撰寫摘要。請再試一次。</string>
   <string name="chat_message_usage_title">用量</string>
+  <string name="chat_message_usage_not_reported">Token 用量未回報</string>
+  <string name="chat_message_usage_context_not_reported">上下文 Token 未回報</string>
+  <string name="chat_message_usage_last_reported_context">最近一次已回報的上下文</string>
+  <string name="chat_message_usage_recorded_only">僅顯示已記錄的 Token；缺少的用量不作估算。</string>
   <string name="chat_message_usage_steps">%1$d 個步驟</string>
   <string name="chat_message_usage_context_short">%1$s 上下文</string>
   <string name="chat_message_usage_context">上下文</string>
