@@ -220,6 +220,25 @@ class WorkflowContractsTest(unittest.TestCase):
         self.assertIn("not a lint violation", lint.group(0))
 
 
+    def test_every_workflow_gradle_call_goes_through_the_retry_wrapper(self):
+        """所有工作流的 Gradle 调用都必须走 gradle-retry.sh。
+
+        Maven Central 429 / CDN 截断是基础设施故障，裸调 ./gradlew 会把它们
+        直接记成代码失败（ui-screenshots 的 assembleGithubDebug 就曾经如此）。
+        """
+        offenders = []
+        for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
+            for lineno, line in enumerate(path.read_text().splitlines(), 1):
+                if "./gradlew" not in line:
+                    continue
+                stripped = line.strip()
+                if stripped.startswith("chmod ") or stripped.startswith("#"):
+                    continue
+                if "scripts/ci/gradle-retry.sh" not in line:
+                    offenders.append(path.name + ":" + str(lineno))
+        self.assertEqual([], offenders)
+
+
 
 if __name__ == "__main__":
     unittest.main()
