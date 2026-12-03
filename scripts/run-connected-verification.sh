@@ -2,7 +2,7 @@
 # Preserve the Gradle result while collecting only the synthetic database-query benchmark tag.
 set -uo pipefail
 status=0
-./gradlew :app:connectedGithubDebugAndroidTest --stacktrace --no-daemon || status=$?
+bash "$(dirname "${BASH_SOURCE[0]}")/ci/gradle-retry.sh" ./gradlew :app:connectedGithubDebugAndroidTest --stacktrace --no-daemon || status=$?
 mkdir -p evidence
 if ! adb logcat -d -s RkmLongChatPerf:I '*:S' > evidence/long-chat-database-perf.log; then
   echo 'ERROR: cannot collect database-query benchmark evidence'
