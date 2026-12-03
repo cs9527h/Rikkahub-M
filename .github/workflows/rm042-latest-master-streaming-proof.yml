@@ -1,0 +1,79 @@
+name: RM-042 draft latest-master streaming proof
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - '.github/workflows/rm042-latest-master-streaming-proof.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rm042-streaming-draft-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+
+jobs:
+  rm042-large-backup:
+    name: RM-042 draft synthetic 200 MiB and 1 GiB
+    # Draft-only evidence refresh. Do not merge this stand-alone workflow.
+    if: >-
+      github.repository == 'cs9527h/Rikkahub-M' &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.draft == true &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == 'test/rm042-latest-master-streaming-proof'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare web-ui build tools
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.15.0 --activate
+          pnpm --dir web-ui install --frozen-lockfile
+      - name: Install Android SDK packages
+        run: bash scripts/ci/install-android-sdk.sh
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          disk-size: 8192M
+          emulator-boot-timeout: 600
+          script: bash scripts/ci/run-rm042-streaming.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RM-042-200-MiB
+          path: app/build/rm042-evidence/200/
+          if-no-files-found: warn
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RM-042-1-GiB
+          path: app/build/rm042-evidence/1024/
+          if-no-files-found: warn
+          retention-days: 7
