@@ -150,7 +150,8 @@ class ChatMessageWindowTest {
         // 生成结束裁回最近一页：historyStart 变成 9881，本地起点必须回到 0，不能留在 9881
         window.rebaseHistory(historyStart = 9_881, totalCount = 120)
         assertEquals(0, window.start)
-        assertEquals(119, window.localIndex(119))
+        // The cropped database suffix still shows the Load Earlier row.
+        assertEquals(120, window.localIndex(119))
     }
 
     @Test
@@ -204,4 +205,46 @@ class ChatMessageWindowTest {
         assertEquals(reading, window.start)
     }
 
+
+    @Test fun databaseSuffixCountsTheLoadEarlierRowWithoutALocalOffset() {
+        for (count in listOf(10_000, 20_000)) {
+            val window = ChatMessageWindowState(120)
+            window.rebaseHistory(count - 120, 120)
+            assertEquals(0, window.start)
+            assertEquals(1, window.topOffset)
+            assertEquals(119, window.localIndex(118))
+        }
+    }
+
+    @Test fun sendingWhileReadingAnOlderPageMakesTheForwardAnchorRenderable() {
+        for (count in listOf(10_000, 20_000)) {
+            val window = ChatMessageWindowState(count)
+            window.loadOlder()
+            window.sync(count + 1, atBottom = false)
+            assertEquals(120, window.ensureVisible(count, count + 1))
+            assertEquals(count - 119, window.start)
+        }
+    }
+
+    @Test fun revealingAnAlreadyRebasedDatabasePageDoesNotResetTheNextFullRefill() {
+        val window = ChatMessageWindowState(120)
+        window.rebaseHistory(19_880, 120)
+        // The database state can reach composition before the paging coroutine resumes.
+        window.rebaseHistory(19_760, 240)
+        assertEquals(120, window.start)
+        assertEquals(1, window.showPrependedPage(19_880, 19_760, 120))
+        window.sync(240, atBottom = false)
+        assertEquals(0, window.start)
+        window.rebaseHistory(0, 20_000)
+        assertEquals(19_760, window.start)
+    }
+
+    @Test fun anUncommittedOrUnrelatedHistoryReplacementCannotRevealAPage() {
+        val window = ChatMessageWindowState(120)
+        window.rebaseHistory(19_880, 120)
+        assertEquals(null, window.showPrependedPage(19_880, 19_760, 120))
+        window.rebaseHistory(0, 20_000)
+        assertEquals(null, window.showPrependedPage(19_880, 0, -1))
+        assertEquals(19_880, window.start)
+    }
 }

@@ -56,7 +56,9 @@ import androidx.compose.ui.zIndex
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import me.rerere.ai.ui.UIMessage
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.getAssistantById
@@ -113,7 +115,7 @@ fun ChatList(
     onToolAnswer: ((toolCallId: String, answer: String) -> Unit)? = null,
     onToggleFavorite: ((MessageNode) -> Unit)? = null,
     onConversationSystemPromptChange: ((String?) -> Unit)? = null,
-    onLoadOlderHistory: (suspend () -> Unit)? = null,
+    onLoadOlderHistory: (suspend () -> Boolean)? = null,
     onRequestFullHistory: (suspend () -> Unit)? = null,
 ) {
     val previewProgress = rememberPreviewSwipeProgress(previewMode)
@@ -263,7 +265,7 @@ private fun ChatListNormal(
     onToggleFavorite: ((MessageNode) -> Unit)? = null,
     onConversationSystemPromptChange: ((String?) -> Unit)? = null,
     selectionState: ChatSelectionState,
-    onLoadOlderHistory: (suspend () -> Unit)? = null,
+    onLoadOlderHistory: (suspend () -> Boolean)? = null,
     onRequestFullHistory: (suspend () -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
@@ -275,9 +277,10 @@ private fun ChatListNormal(
     // index 0 布局，旧写法会把它误判成“用户不在底部”，窗口因此停在 0，屏幕直接跳到最早一页，
     // 生成结束裁回一页后又回到最新一页——就是 RM-002 的“跳回历史再跳回底部”。
     var followingLatest by remember(conversation.id) { mutableStateOf(true) }
+    var loadingOlderHistory by remember(conversation.id) { mutableStateOf(false) }
     val followingLatestState by rememberUpdatedState(followingLatest)
     // 换数组时先把窗口起点平移到新坐标系，这一步只在 historyStart 变化时写一次状态。
-    messageWindow.rebaseHistory(conversation.historyStart, conversation.messageNodes.size)
+    messageWindow.rebaseHistory(conversation.historyStart, conversation.messageNodes.size, conversation.hasOlderHistory)
     LaunchedEffect(state, conversation.id) {
         state.interactionSource.interactions.collect { interaction ->
             if (interaction is androidx.compose.foundation.interaction.DragInteraction.Start) {
@@ -285,23 +288,16 @@ private fun ChatListNormal(
             }
         }
     }
-    LaunchedEffect(state, conversation.id) {
-        snapshotFlow {
-            state.layoutInfo.let { it.visibleItemsInfo.lastOrNull()?.index to it.totalItemsCount }
-        }.collect { (lastVisible, total) ->
-            // 只有真的看到底部才恢复跟随；中间的布局变化不会把用户正在读的历史抽走
-            if (lastVisible != null && total > 0 && lastVisible >= total - 2) followingLatest = true
-        }
-    }
     LaunchedEffect(conversation.messageNodes.size) {
-        messageWindow.sync(conversation.messageNodes.size, atBottom = followingLatestState)
+        messageWindow.sync(conversation.messageNodes.size, atBottom = followingLatestState && !loadingOlderHistory)
     }
     val windowStart = messageWindow.start.coerceAtMost(conversation.messageNodes.size)
     // 数据库分页会把更早的页拼到数组前面；窗口仍只交给 LazyColumn 一页，
     // 否则“加载更早”每次都会把 Key 表扩大一页，万条会话又回到线性变慢。
     val windowEnd = (windowStart + messageWindow.pageSize).coerceAtMost(conversation.messageNodes.size)
     val visibleNodes = conversation.messageNodes.subList(windowStart, windowEnd)
-    SideEffect { scrollAnchor.updateWindow(windowStart, messageWindow.topOffset) }
+    val topOffset = messageWindow.topOffset
+    SideEffect { scrollAnchor.updateWindow(windowStart, topOffset, windowEnd) }
     val density = LocalDensity.current
     val activity = androidx.activity.compose.LocalActivity.current as? me.rerere.rikkahub.RouteActivity
 
@@ -343,7 +339,6 @@ private fun ChatListNormal(
     // 聊天选择
     val selectedItems = selectionState.selectedItems
     var showExportSheet by remember { mutableStateOf(false) }
-    var loadingOlderHistory by remember { mutableStateOf(false) }
 
     // 普通阅读保留键盘 delta 补偿；用户回合置顶时按窗口高度补白，不把锚点滚到标题栏下。
     scrollAnchor.ImeAutoScroller(listState = state)
@@ -370,7 +365,8 @@ private fun ChatListNormal(
     }
     // 用户停在历史里发送新消息时，锚点在全量末尾、窗口还停在旧页；窗口不跟过去，
     // animateScrollToItem 只能在旧页里滚到最后一格，看起来就像“没跳过去”。
-    LaunchedEffect(scrollAnchor.nodeId, conversation.id) {
+    LaunchedEffect(scrollAnchor.nodeId, conversation.id, conversation.historyStart, conversation.messageNodes.size) {
+        if (!scrollAnchor.hasActiveAnchorRequest) return@LaunchedEffect
         val anchorId = scrollAnchor.nodeId ?: return@LaunchedEffect
         val globalIndex = conversationUpdated.messageNodes.indexOfFirst { it.id == anchorId }
         if (globalIndex >= 0) {
@@ -379,6 +375,16 @@ private fun ChatListNormal(
     }
     val lastMessageIndex = visibleNodes.lastIndex
     val windowAtLatest = windowEnd == conversation.messageNodes.size
+    val windowAtLatestState by rememberUpdatedState(windowAtLatest)
+    LaunchedEffect(state, conversation.id) {
+        snapshotFlow {
+            // A locally older page has its own bottom row; it is not the conversation's end.
+            !loadingOlderHistory && windowAtLatestState && !state.isScrollInProgress &&
+                !state.canScrollForward && state.layoutInfo.visibleItemsInfo.any { it.key == SCROLL_BOTTOM_KEY }
+        }.collect { atActualBottom ->
+            if (atActualBottom) followingLatest = true
+        }
+    }
     LaunchedEffect(conversation.historyComplete, conversation.messageNodes.size) {
         if (conversation.historyComplete) {
             messageWindow.completeHistory(conversation.messageNodes.size)
@@ -406,7 +412,9 @@ private fun ChatListNormal(
             LaunchedEffect(state) {
                 snapshotFlow { state.layoutInfo.visibleItemsInfo }.collect { visibleItemsInfo ->
                     // println("is bottom = ${visibleItemsInfo.isAtBottom()}, scroll = ${state.isScrollInProgress}, can_scroll = ${state.canScrollForward}, loading = $loading")
-                    if (!state.isScrollInProgress && loadingState && scrollAnchor.autoFollow) {
+                    if (!state.isScrollInProgress && loadingState && scrollAnchor.autoFollow &&
+                        followingLatestState && windowAtLatestState && !loadingOlderHistory
+                    ) {
                         if (visibleItemsInfo.isAtBottom()) {
                             state.requestScrollToItem((state.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
                             // Log.i(TAG, "ChatList: scroll to ${conversationUpdated.messageNodes.lastIndex}")
@@ -446,7 +454,7 @@ private fun ChatListNormal(
                         .topFadingEdge(innerPadding.calculateTopPadding() + 24.dp)
                         .hazeSource(state = hazeState),
                 ) {
-                    if (windowStart > 0 || conversation.hasOlderHistory) {
+                    if (topOffset != 0) {
                         item(key = LOAD_EARLIER_KEY) {
                             TextButton(
                                 enabled = !loadingOlderHistory,
@@ -456,16 +464,29 @@ private fun ChatListNormal(
                                     val anchor = state.layoutInfo.visibleItemsInfo
                                         .firstOrNull { it.key != LOAD_EARLIER_KEY }
                                     loadingOlderHistory = true
+                                    followingLatest = false
+                                    scrollAnchor.onUserScroll()
                                     scope.launch {
                                         try {
                                             if (conversation.hasOlderHistory && onLoadOlderHistory != null) {
-                                                // 数据库里还有更早的页：交给 ChatService 按索引读取。
-                                                onLoadOlderHistory.invoke()
-                                                messageWindow.jumpToStart()
-                                                // 数据库页拼到列表最前面后，直接把视口放到新页顶部；
-                                                // 旧锚点在下一页，强行 scrollToItem 会越界，不能沿用本地扩窗的恢复逻辑。
-                                                withFrameNanos { }
-                                                state.scrollToItem(messageWindow.topOffset)
+                                                // Wait for the loaded prefix to reach this composition before
+                                                // choosing its first row. Do not arm a reset for a later refill.
+                                                if (!onLoadOlderHistory.invoke()) return@launch
+                                                val oldOrigin = conversation.historyStart
+                                                val updated = withTimeoutOrNull(5_000) {
+                                                    snapshotFlow { conversationUpdated }.first {
+                                                        it.id != conversation.id || it.historyStart != oldOrigin
+                                                    }
+                                                } ?: return@launch
+                                                val oldFirst = conversation.messageNodes.firstOrNull()?.id
+                                                    ?: return@launch
+                                                if (updated.id != conversation.id) return@launch
+                                                val prependedCount = updated.messageNodes.asSequence()
+                                                    .take(messageWindow.pageSize + 1).indexOfFirst { it.id == oldFirst }
+                                                val local = messageWindow.showPrependedPage(
+                                                    oldOrigin, updated.historyStart, prependedCount,
+                                                ) ?: return@launch
+                                                state.requestScrollToItem(local)
                                             } else {
                                                 messageWindow.loadOlder()
                                                 withFrameNanos { }
@@ -571,7 +592,11 @@ private fun ChatListNormal(
                     if (windowEnd < conversation.messageNodes.size) {
                         item(key = "LOAD_NEWER") {
                             TextButton(
-                                onClick = { messageWindow.loadNewer(conversation.messageNodes.size) },
+                                onClick = {
+                                    followingLatest = false
+                                    scrollAnchor.onUserScroll()
+                                    messageWindow.loadNewer(conversation.messageNodes.size)
+                                },
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text("加载较新的消息")

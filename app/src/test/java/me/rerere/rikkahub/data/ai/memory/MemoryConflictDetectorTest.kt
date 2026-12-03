@@ -94,4 +94,43 @@ class MemoryConflictDetectorTest {
         )
         assertEquals(1, conflicts.size)
     }
+    // RM-034：重复条目直接拦下，不做有损合并。
+
+    @Test
+    fun `重复条目按规范化文本判定`() {
+        val existing = """
+            # 饮食
+            - [stated] 用户喜欢咖啡
+        """.trimIndent()
+        val duplicates = MemoryConflictDetector.findDuplicates("1. 用户喜欢咖啡！", existing)
+        assertEquals(1, duplicates.size)
+        assertEquals("用户喜欢咖啡", duplicates.single().existing)
+        assertEquals("用户喜欢咖啡！", duplicates.single().incoming)
+    }
+
+    @Test
+    fun `不同条目不算重复`() {
+        val duplicates = MemoryConflictDetector.findDuplicates(
+            incoming = "- [stated] 用户喜欢茶",
+            existingBody = "- [stated] 用户喜欢咖啡",
+        )
+        assertTrue(duplicates.isEmpty())
+    }
+
+    @Test
+    fun `过短的条目不做重复判定`() {
+        assertTrue(MemoryConflictDetector.findDuplicates("ok", "- ok").isEmpty())
+    }
+
+    @Test
+    fun `多行内容只报实际重复的条目`() {
+        val existing = (1..3).joinToString("\n") { "- [stated] 事实 $it" }
+        val duplicates = MemoryConflictDetector.findDuplicates(
+            incoming = "- [stated] 事实 2\n- [stated] 新事实",
+            existingBody = existing,
+        )
+        assertEquals(1, duplicates.size)
+        assertEquals("事实 2", duplicates.single().existing)
+    }
+
 }

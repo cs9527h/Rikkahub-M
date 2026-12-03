@@ -1,6 +1,7 @@
 # 质量与需求台账
 
 ## 2026-12-03 · 主线验收证据（RM-085）
+- RM-002 P0：[#165](https://github.com/cs9527h/Rikkahub-M/pull/165) 合入 `c3179b87d`，[CI](https://github.com/cs9527h/Rikkahub-M/actions/runs/47066821983) 双作业通过。修复长会话发送后跳到早期历史、生成结束又跳回底部：`ChatMessageWindowState.rebaseHistory` 在 `historyStart` 变化时按全局下标平移窗口；跟随态改由 `DragInteraction` / 音量键 / 真正见底决定；锚点在窗口外时窗口跟到锚点页。回归：`ChatMessageWindowTest` 19 条（含 100/1000/10000 条）、`ChatWindowScrollRegressionTest` 4 条（真实 LazyColumn，换数组后首条可见项仍在最近一页）。RM-002 仍不勾选——万条真机全操作链与帧率未测；RM-004 只补到逻辑层，键盘录屏未验收。
 
 - [#112](https://github.com/cs9527h/Rikkahub-M/pull/112) 合入 `4232b910` 后，[优化计划](OPTIMIZATION_PLAN.md) 标为完成 **16 / 85** 项，其中本轮勾选 RM-017、RM-026、RM-043。以下记录追加证据和待复验范围，不改勾选，也不代表正式版已发布。
 - RM-070：[#104](https://github.com/cs9527h/Rikkahub-M/pull/104) 已合入主线；排印批次的 Lint 警告从 281 降至 120（0 错误、3 提示），见 [Lint 基线](audit/2026-12-03-lint-baseline.md)和 [CI](https://github.com/cs9527h/Rikkahub-M/actions/runs/47027496834)。[#106](https://github.com/cs9527h/Rikkahub-M/pull/106) 清理确认无引用的资源后，[Android Lint](https://github.com/cs9527h/Rikkahub-M/actions/runs/47032540788/job/144000669844)通过，尚未合入；剩余警告仍待分类处理。

@@ -260,6 +260,10 @@ class AvatarStorage internal constructor(
         if (AvatarReferences.settingsContainReference(snapshot, json, relativePath)) return false
         val encodedName = URI(null, null, "/${parts[1]}", null).toASCIIString().removePrefix("/")
         if (database.fileReferenceDao().messageReferencesFile(parts[1], encodedName)) return false
+        // A memory entry may quote the attachment URL as its source; that is a reference without a foreign key.
+        if (database.fileReferenceDao().memoryReferencesFile(parts[1], encodedName)) return false
+        // A backup reading these folders, or a restore installing them, owns every file until it finishes.
+        if (BackupFileLease.isActive) return false
         val runtime = runtimeReferences() ?: return false
         fun runtimeUsesFile(values: Set<String>): Boolean = values.any {
             AvatarReferences.relativePath(it) == relativePath || it.contains(relativePath) ||

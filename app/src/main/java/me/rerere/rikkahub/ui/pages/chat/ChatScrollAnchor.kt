@@ -46,20 +46,23 @@ class ChatScrollAnchorState {
     // 消息窗口化后，列表下标和会话全量下标不再相同，锚点需要跟着窗口换算。
     private var windowStart by mutableIntStateOf(0)
     private var windowTopOffset by mutableIntStateOf(0)
+    private var windowEndExclusive by mutableIntStateOf(Int.MAX_VALUE)
 
-    internal fun updateWindow(start: Int, topOffset: Int) {
+    internal fun updateWindow(start: Int, topOffset: Int, endExclusive: Int = Int.MAX_VALUE) {
         if (windowStart != start) windowStart = start
         if (windowTopOffset != topOffset) windowTopOffset = topOffset
+        if (windowEndExclusive != endExclusive) windowEndExclusive = endExclusive
     }
 
     /** 全量下标 → 当前 LazyColumn 下标；不在窗口内返回 -1。 */
     internal fun windowIndex(globalIndex: Int): Int =
-        if (globalIndex >= windowStart) globalIndex - windowStart + windowTopOffset else -1
+        if (globalIndex in windowStart until windowEndExclusive) globalIndex - windowStart + windowTopOffset else -1
 
     // Also guards initial bottom positioning when the first message is sent before history/header layout finishes.
     internal val hasScrollTarget: Boolean get() = waitingForNewUserMessage || nodeId != null
     internal val autoFollow: Boolean get() = !hasScrollTarget
     internal val awaitingUserMessage: Boolean get() = waitingForNewUserMessage
+    internal val hasActiveAnchorRequest: Boolean get() = nodeId != null && pendingAnchorRequest == scrollRequest
 
     fun anchorNextUserMessage(nodes: List<MessageNode>) {
         waitingForNewUserMessage = true
@@ -173,9 +176,9 @@ internal fun ChatScrollAnchorState.rememberLastNodeMinHeight(
     }
 
     val request = scrollRequest
-    LaunchedEffect(request, listState) {
+    LaunchedEffect(request, anchorIndex, listState) {
         // onUserScroll/release invalidate the running request without initiating a new animation.
-        if (request == 0 || nodeId == null || !hasScrollTarget) return@LaunchedEffect
+        if (request == 0 || nodeId == null || pinned || !hasScrollTarget) return@LaunchedEffect
         if (request != pendingAnchorRequest) return@LaunchedEffect
         withFrameNanos {}
         withFrameNanos {}
@@ -200,7 +203,7 @@ internal fun ChatScrollAnchorState.rememberLastNodeMinHeight(
             minHeight.intValue = height
             // Removing the loading line, collapsing reasoning and window/header resizes must not push the anchor down.
             if (pinned && !listState.isScrollInProgress) {
-                val anchor = info.visibleItemsInfo.firstOrNull { it.index == index }
+                val anchor = info.visibleItemsInfo.firstOrNull { it.index == index && it.key == nodeId }
                 val bottomVisible = info.visibleItemsInfo.any { it.key == bottomKey }
                 if (anchor != null && bottomVisible && anchor.offset != 0) listState.requestScrollToItem(index)
             }

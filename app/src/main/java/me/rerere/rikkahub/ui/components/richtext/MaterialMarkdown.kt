@@ -130,7 +130,8 @@ object MaterialMarkdownDefaults {
                 ),
                 blockSpacing = 12.dp,
                 markerColor = colorScheme.primary,
-                quoteColor = colorScheme.outlineVariant,
+                // RM-019：引用块标记原来用 outlineVariant，深色模式只有 1.2–1.8:1，改次要文字色后 ≥5.36:1
+                quoteColor = colorScheme.onSurfaceVariant,
                 dividerColor = colorScheme.outlineVariant,
             )
         }

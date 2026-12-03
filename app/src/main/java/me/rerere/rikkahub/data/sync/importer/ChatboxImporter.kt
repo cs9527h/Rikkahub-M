@@ -45,12 +45,14 @@ object ChatboxImporter {
     private const val DEFAULT_SETTINGS_PATH = "settings.json"
     private const val MAX_JSON_ENTRY_SIZE = 64L * 1024 * 1024
     private const val MAX_IMAGE_ENTRY_SIZE = 64L * 1024 * 1024
+    private const val DEFAULT_SESSION_TITLE = "未命名会话"
 
     suspend fun importStreaming(
         file: File,
         assistantId: Uuid,
         providers: List<ProviderSetting>,
         shouldImportConversation: suspend (Uuid) -> Boolean = { true },
+        shouldImportProvider: (ProviderSetting) -> Boolean = { true },
         saveImage: suspend (ChatboxImageResource) -> String? = { null },
         onConversation: suspend (Conversation) -> Unit,
     ): ChatboxStreamingImportResult {
@@ -70,6 +72,7 @@ object ChatboxImporter {
                 ?.let(::parseProviders)
                 .orEmpty()
                 .distinctBy { it.id }
+                .filter(shouldImportProvider)
                 .filterNot { imported ->
                     providers.any { existing ->
                         existing.id != imported.id && providerIdentity(existing) == providerIdentity(imported)
@@ -152,6 +155,77 @@ object ChatboxImporter {
                 skippedForkMessages = counters.skippedForkMessages,
                 skippedSessions = counters.skippedSessions,
                 hasConversationSystemPrompt = counters.hasConversationSystemPrompt,
+            )
+        }
+    }
+
+    /**
+     * 只读扫描备份，用于「先预览、再选择导入」。
+     *
+     * 不写数据库、不解析图片、不落任何文件；只读 manifest、settings 与会话 JSON 的消息数量。
+     * 供应商冲突判定与 [importStreaming] 使用同一套 identity，避免预览和实际导入结论不一致。
+     */
+    suspend fun preview(
+        file: File,
+        existingProviders: List<ProviderSetting> = emptyList(),
+        conversationExists: suspend (Uuid) -> Boolean = { false },
+    ): ChatboxImportPreview {
+        var skippedSessions = 0
+        ZipFile(file).use { zip ->
+            val manifest = zip.readJsonObject(MANIFEST_PATH, required = true)
+                ?: error("Invalid Chatbox backup: $MANIFEST_PATH not found")
+            validateManifest(manifest)
+
+            val settingsPath = manifest["data"]?.jsonObjectOrNull
+                ?.get("settings")?.jsonObjectOrNull
+                ?.get("path")?.asString
+                ?: DEFAULT_SETTINGS_PATH
+            val providers = zip.readJsonObject(settingsPath, required = false)
+                ?.let(::parseProviders)
+                .orEmpty()
+                .distinctBy { it.id }
+                .map { imported ->
+                    ChatboxProviderPreviewItem(
+                        id = imported.id,
+                        name = imported.name,
+                        modelCount = imported.models.size,
+                        alreadyExists = existingProviders.any { existing ->
+                            existing.id == imported.id || providerIdentity(existing) == providerIdentity(imported)
+                        },
+                    )
+                }
+
+            val sessions = parseSessionEntries(manifest).mapNotNull { entry ->
+                val session = zip.readJsonObject(entry.path, required = false)
+                if (session == null) {
+                    skippedSessions++
+                    return@mapNotNull null
+                }
+                val sessionId = session["id"]?.asString ?: entry.id
+                if (sessionId.isBlank()) {
+                    skippedSessions++
+                    return@mapNotNull null
+                }
+                val messages = session["messages"]?.jsonArrayOrNull
+                if (messages == null) {
+                    skippedSessions++
+                    return@mapNotNull null
+                }
+                val conversationId = stableUuid("chatbox:session:$sessionId")
+                ChatboxSessionPreviewItem(
+                    conversationId = conversationId,
+                    title = entry.name?.takeIf { it.isNotBlank() } ?: DEFAULT_SESSION_TITLE,
+                    createdAt = entry.createdAt,
+                    messageCount = messages.size,
+                    alreadyExists = conversationExists(conversationId),
+                )
+            }
+
+            return ChatboxImportPreview(
+                sessions = sessions,
+                providers = providers,
+                imageResourceCount = parseResources(manifest).count { it.kind == "image" },
+                skippedSessions = skippedSessions,
             )
         }
     }
@@ -722,6 +796,32 @@ object ChatboxImporter {
     private val JsonElement.asBoolean: Boolean?
         get() = (this as? JsonPrimitive)?.contentOrNull?.toBooleanStrictOrNull()
 }
+
+/** 只读预览结果：导入前给用户确认，不包含消息正文。 */
+data class ChatboxImportPreview(
+    val sessions: List<ChatboxSessionPreviewItem>,
+    val providers: List<ChatboxProviderPreviewItem>,
+    val imageResourceCount: Int,
+    val skippedSessions: Int,
+) {
+    val importableSessions: List<ChatboxSessionPreviewItem> get() = sessions.filterNot { it.alreadyExists }
+    val newProviders: List<ChatboxProviderPreviewItem> get() = providers.filterNot { it.alreadyExists }
+}
+
+data class ChatboxSessionPreviewItem(
+    val conversationId: Uuid,
+    val title: String,
+    val createdAt: Long?,
+    val messageCount: Int,
+    val alreadyExists: Boolean,
+)
+
+data class ChatboxProviderPreviewItem(
+    val id: Uuid,
+    val name: String,
+    val modelCount: Int,
+    val alreadyExists: Boolean,
+)
 
 data class ChatboxImageResource(
     val storageKey: String,

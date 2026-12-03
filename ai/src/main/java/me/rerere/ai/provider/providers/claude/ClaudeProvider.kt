@@ -745,6 +745,17 @@ class ClaudeProvider(private val client: OkHttpClient, context: Context? = null)
             }
         }
 
+        // Claude Messages 只接受 text/image/document 块：音频和视频留占位文本，避免整段内容消失
+        is UIMessagePart.Audio -> buildJsonObject {
+            put("type", "text")
+            put("text", "[Audio omitted: Claude does not accept audio input]")
+        }
+
+        is UIMessagePart.Video -> buildJsonObject {
+            put("type", "text")
+            put("text", "[Video omitted: Claude does not accept video input]")
+        }
+
         is UIMessagePart.Reasoning -> buildJsonObject {
             val claudeMetadata = metadataAs<ClaudeReasoningMetadata>()
             val redactedData = claudeMetadata?.redactedData
