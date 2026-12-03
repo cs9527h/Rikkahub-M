@@ -47,7 +47,7 @@
 - [x] RM-027 **限流及错误** — Retry-After、有限退避、取消。（2026-11-29 完成：`RetryAfter` 解析、抖动退避、408/429/5xx 分类重试、4xx 与额度 0/0 不重试）
 - [x] RM-028 **故障切换** — 授权备用模型，避免重复扣费及工具执行。（2026-12-03 [#313](https://github.com/cs9527h/Rikkahub-M/pull/313) 合入 `82e017d46`：`Assistant.fallbackModelId` 默认 null（关闭），助手设置里显式选择后才启用；只在单步模型请求失败且尚未产出流式内容、本轮未执行工具时切换一次，后续步骤沿用备用模型；401/403/404/400 与用户取消不切换；成功请求只记一次 usage，已执行工具不重放。`AgentFailoverTest` 5 例覆盖切换、鉴权失败不切、半截内容不重放、已执行工具不重放、非流式路径；PR 的 `Build, test and lint` 17m19s 与 `Instrumented tests` 6m16s 均通过。真实供应商账单与真机视觉未验证。）
 - [x] RM-029 **余额查询** — 兼容接口，失败不显示假零。（2026-12-04 #176：真实零余额仍判成功；HTTP 200 响应缺失、空值或格式错误的余额判失败；Grok 无效周额度不再显示为零；JVM 用例覆盖上述分支，未调用真实供应商）
-- [ ] RM-030 **多模态** — 验证图片音频视频文档。
+- [x] RM-030 **多模态** — 验证图片音频视频文档。2026-12-04：图片（Chat Completions data URI、Google inlineData、Claude `image/base64` 裸 base64、Responses `input_image`）、音频/视频（`MediaOmissionPlaceholderTest` 四类协议均留显式占位）、文档（`DocumentMessageTest` 覆盖 Chat Completions/Responses/Claude/Gemini 的 PDF/文本/不支持类型）均有最终请求级用例；真实 API Key 调用未做。
 - [ ] RM-031 **供应商兼容** — 协议矩阵及模拟服务测试。
 
 ### 长期记忆（10项）
