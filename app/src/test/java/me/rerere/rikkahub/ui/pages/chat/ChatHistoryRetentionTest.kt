@@ -127,6 +127,7 @@ class ChatHistoryRetentionTest {
         history = null
         window = null
         val growth = usedHeapAfterGc() - baseline
+        println("RM-006 JVM retained heap growth after 200 cycles: ${growth / 1024}KB")
         // 单个 20000 条会话约 3MB，允许 8MB 浮动；超过说明每轮都有对象没被回收
         assertTrue("200 轮后存活堆增长 ${growth / 1024}KB，超过 8MB", growth < 8L * 1024 * 1024)
     }

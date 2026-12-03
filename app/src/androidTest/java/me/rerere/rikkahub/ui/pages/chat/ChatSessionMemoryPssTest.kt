@@ -62,6 +62,9 @@ class ChatSessionMemoryPssTest {
             samples.add(pssKb())
         }
 
+        // 把采样序列打进 CI 日志：验收要的是可复核的数字，不是一句“通过”
+        println("RM-006 PSS samples (KB): " + samples.joinToString(", "))
+
         val warm = samples[2]
         val last = samples.last()
         val growthKb = last - warm
