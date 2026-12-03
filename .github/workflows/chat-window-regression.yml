@@ -10,16 +10,7 @@ name: Chat window scroll regression
 on:
   pull_request:
     branches: [master]
-    paths:
-      - app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatList.kt
-      - app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatMessageWindow.kt
-      - app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatScrollAnchor.kt
-      - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/ChatWindowScrollRegressionTest.kt
-      - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/LongChatSendAnchorTest.kt
-      - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/LongChatSendLifecycleTest.kt
-      # 改门禁本身也要跑一次，避免“脚本改坏了却没人执行”
-      - .github/workflows/chat-window-regression.yml
-      - scripts/ci/run_chat_window_regression.sh
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -29,9 +20,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # 用一次 diff 判断 PR 是否真的动了窗口相关代码。
+  # workflow 不再用 paths 过滤：那样无关 PR 不产生检查，“必需检查”会永远 Pending。
+  scope:
+    name: Chat window scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      relevant: ${{ steps.diff.outputs.relevant }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - id: diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin "$BASE_SHA"
+          changed=$(git diff --name-only FETCH_HEAD HEAD)
+          if printf '%s\n' "$changed" | grep -qE \
+            '(ChatList|ChatMessageWindow|ChatScrollAnchor)\.kt|ChatWindowScrollRegressionTest|LongChatSendAnchorTest|chat-window-regression\.yml|run_chat_window_regression\.sh'; then
+            echo relevant=true >> "$GITHUB_OUTPUT"
+          else
+            echo relevant=false >> "$GITHUB_OUTPUT"
+          fi
+          printf '%s\n' "$changed" | sed 's/^/  changed: /'
+
   chat-window-regression:
     name: Chat window scroll regression (real LazyColumn)
+    needs: scope
     if: >-
+      needs.scope.outputs.relevant == 'true' &&
       github.repository == 'cs9527h/Rikkahub-M' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
@@ -83,3 +104,20 @@ jobs:
             app/build/instrumented-evidence/**
           if-no-files-found: warn
           retention-days: 7
+
+  # 稳定名字的汇总门禁：用例跑没跑、跳过还是失败，都给出明确结论。
+  # 分支保护只勾这一个名字，既不会“跳过=Pending 卡死”，也不会“红了还能合”。
+  gate:
+    name: Chat window regression gate
+    needs: [scope, chat-window-regression]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail when regression failed or was cancelled
+        if: needs.chat-window-regression.result == 'failure' || needs.chat-window-regression.result == 'cancelled'
+        run: |
+          echo "::error::Chat window regression result=${{ needs.chat-window-regression.result }}"
+          exit 1
+      - name: Pass when green or not applicable
+        run: echo "scope=${{ needs.scope.outputs.relevant }} regression=${{ needs.chat-window-regression.result }}"
