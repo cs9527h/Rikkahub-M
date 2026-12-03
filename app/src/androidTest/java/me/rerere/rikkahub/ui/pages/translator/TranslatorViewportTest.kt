@@ -77,7 +77,8 @@ class TranslatorViewportTest {
         editor.assertTextContains("Synthetic retained translation")
         compose.runOnIdle {
             assertEquals(capWidthPx, measured.width)
-            val expectedWideHeight = 260.dp.roundToPx()
+            // Dp -> px 需要 Density；runOnIdle 是普通 lambda，不能用 Compose 作用域的隐式 receiver。
+            val expectedWideHeight = with(LocalDensity.current) { 260.dp.roundToPx() }
             assertEquals(
                 "宽屏高度应是 260dp（紧凑态 ${originalHeight}px，键盘已收起）",
                 expectedWideHeight,
