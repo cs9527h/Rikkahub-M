@@ -48,6 +48,8 @@ internal data class MessageMenuAvailability(
     val canQuote: Boolean,
     val canToggleFavorite: Boolean,
     val canRetryStep: Boolean,
+    /** 有重新生成入口（含失败重试）时才把这一项放进菜单 */
+    val canRegenerate: Boolean,
 )
 
 /**
@@ -107,6 +109,7 @@ private fun MessageActionId.isAvailable(
     MessageActionId.Speak -> availability.isAssistantMessage && availability.ttsAvailable
     MessageActionId.Translate -> availability.isAssistantMessage && availability.canTranslate
     MessageActionId.RetryStep -> availability.canRetryStep
+    MessageActionId.Regenerate -> availability.canRegenerate
     else -> true
 }
 

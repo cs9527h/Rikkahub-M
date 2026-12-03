@@ -200,6 +200,7 @@ fun ChatMessageActionsSheet(
                 canQuote = onQuote != null,
                 canToggleFavorite = onToggleFavorite != null,
                 canRetryStep = canRetryStep,
+                canRegenerate = onRegenerate != null,
             )
         )
 

@@ -15,6 +15,7 @@ class MessageMenuActionsTest {
         canQuote = true,
         canToggleFavorite = true,
         canRetryStep = true,
+        canRegenerate = true,
     )
 
     @Test
@@ -26,7 +27,6 @@ class MessageMenuActionsTest {
                 MessageActionId.SelectAndCopy,
                 MessageActionId.Quote,
                 MessageActionId.Edit,
-                MessageActionId.Regenerate,
                 MessageActionId.Share,
                 MessageActionId.Fork,
                 MessageActionId.Favorite,
@@ -70,13 +70,13 @@ class MessageMenuActionsTest {
                 canQuote = false,
                 canToggleFavorite = false,
                 canRetryStep = false,
+                canRegenerate = false,
             )
         )
         assertEquals(
             listOf(
                 MessageActionId.SelectAndCopy,
                 MessageActionId.Edit,
-                MessageActionId.Regenerate,
                 MessageActionId.Share,
                 MessageActionId.Fork,
                 MessageActionId.Delete,
@@ -114,6 +114,17 @@ class MessageMenuActionsTest {
         MessageActionId.entries.filter { it != MessageActionId.Delete }.forEach {
             assertFalse("$it must not be destructive", it.isDestructive)
         }
+    }
+
+    @Test
+    fun `regenerate disappears when the caller has no regenerate entry`() {
+        // 菜单项的图标和回调在渲染层补齐；可用性说「有」而渲染层没有，就会落到 checkNotNull 上崩掉
+        val withoutRegenerate = messageMenuActions(fullAssistant.copy(canRegenerate = false))
+        assertFalse(MessageActionId.Regenerate in withoutRegenerate)
+        assertEquals(MessageActionId.Delete, withoutRegenerate.last())
+
+        val withRegenerate = messageMenuActions(fullAssistant)
+        assertTrue(MessageActionId.Regenerate in withRegenerate)
     }
 
     @Test
