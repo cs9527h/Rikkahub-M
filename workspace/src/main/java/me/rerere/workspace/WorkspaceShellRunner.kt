@@ -46,17 +46,49 @@ data class WorkspaceShellContext(
     val shellCompatibilityMode: Boolean = false,
 )
 
-class HostShellRunner : WorkspaceShellRunner {
+/**
+ * 直连宿主机执行命令：没有 Rootfs 也没有 proot 的边界，命令与应用同权限。
+ *
+ * 因此执行前先过 [WorkspaceCommandPolicy]：命令只允许引用工作区内的绝对路径，
+ * 子进程也不继承宿主进程的环境变量（避免把密钥、代理设置带进命令）。
+ * 被拒绝时返回退出码 [EXIT_DENIED]，stderr 说明原因，调用方按普通失败处理。
+ */
+class HostShellRunner(
+    private val policyFactory: (WorkspaceShellContext) -> WorkspaceCommandPolicy = { context ->
+        WorkspaceCommandPolicy(listOf(context.filesDir, context.tempDir))
+    },
+) : WorkspaceShellRunner {
     override fun execute(context: WorkspaceShellContext): WorkspaceCommandResult {
+        val policy = policyFactory(context)
+        try {
+            policy.requireAllowed(context.command, context.workingDir)
+        } catch (e: WorkspaceCommandDeniedException) {
+            return WorkspaceCommandResult(
+                exitCode = EXIT_DENIED,
+                stdout = "",
+                stderr = e.message ?: "Command denied",
+            )
+        }
         val process = ProcessBuilder(defaultShell(), "-c", context.command)
             .directory(context.workingDir)
             .redirectErrorStream(false)
+            .apply {
+                // 清空继承的环境变量后写入固定的一套，见 WorkspaceCommandPolicy.environment
+                environment().clear()
+                environment().putAll(policy.environment(context.workingDir, context.tempDir))
+                context.tempDir.mkdirs()
+            }
             .start()
         return process.readResult(context.timeoutMillis, context.stdin)
     }
 
     private fun defaultShell(): String =
         if (File("/system/bin/sh").exists()) "/system/bin/sh" else "/bin/sh"
+
+    companion object {
+        /** 命令被访问限制拒绝时的退出码（shell 约定：126 = 找到了但不可执行） */
+        const val EXIT_DENIED = 126
+    }
 }
 
 // 单个流保留的最大字符数, 防止命令疯狂输出导致 OOM 或撑爆 LLM 上下文

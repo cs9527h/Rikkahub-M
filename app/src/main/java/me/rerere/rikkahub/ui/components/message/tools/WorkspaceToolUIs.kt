@@ -436,7 +436,8 @@ private fun BackgroundTaskStatus(taskId: String, style: androidx.compose.ui.text
         text = when (task?.status) {
             BackgroundShellStatus.RUNNING -> stringResource(R.string.tool_ui_shell_background_running, taskId)
             BackgroundShellStatus.EXITED -> stringResource(R.string.tool_ui_shell_exit, "${task.exitCode}") + " · $taskId"
-            BackgroundShellStatus.KILLED -> stringResource(R.string.tool_ui_shell_background_stopped, taskId)
+            BackgroundShellStatus.KILLED,
+            BackgroundShellStatus.INTERRUPTED -> stringResource(R.string.tool_ui_shell_background_stopped, taskId)
             null -> stringResource(R.string.tool_ui_shell_background, taskId)
         },
         style = style,

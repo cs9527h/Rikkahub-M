@@ -43,7 +43,9 @@ import me.rerere.rikkahub.data.model.MediaCreationOutput
 import me.rerere.rikkahub.data.model.MediaCreationParams
 import me.rerere.rikkahub.data.model.MediaCreationRecord
 import me.rerere.rikkahub.data.model.MediaCreationStatus
+import me.rerere.rikkahub.data.model.MediaFailureKind
 import me.rerere.rikkahub.data.model.buildMediaGenerationRequest
+import me.rerere.rikkahub.data.model.canRetry
 import me.rerere.rikkahub.data.model.deriveMediaCreationTitle
 import me.rerere.rikkahub.data.model.supportedBy
 import me.rerere.rikkahub.data.remote.RemoteFileStore
@@ -148,7 +150,11 @@ class MediaCreationService(
      */
     suspend fun retry(recordId: Uuid) = inAppScope {
         transitions.serialize(recordId) {
-            val sessionId = repository.getRecord(recordId)?.sessionId ?: return@serialize
+            val existing = repository.getRecord(recordId) ?: return@serialize
+            // 失败原因重试也不会自己好（厂商被删、密钥无效、参数被拒、额度用尽）时什么都不做，
+            // 免得界面上去掉「重试」之后还有别的入口把它重新跑起来
+            if (!existing.status.isActive && !existing.canRetry) return@serialize
+            val sessionId = existing.sessionId
             // 和 submit 一样先登记任务，再把记录改成进行中
             val job = register(recordId, sessionId) ?: return@serialize
             var started = false
@@ -165,6 +171,7 @@ class MediaCreationService(
                                 MediaCreationStatus.PREPARING
                             },
                             error = null,
+                            failureKind = null,
                             outputs = emptyList(),
                         )
                     }
@@ -236,6 +243,7 @@ class MediaCreationService(
                                     current.copy(
                                         status = MediaCreationStatus.FAILED,
                                         error = context.getString(R.string.media_creation_error_interrupted),
+                                        failureKind = MediaFailureKind.INTERRUPTED,
                                     )
                                 } else {
                                     current
@@ -279,8 +287,14 @@ class MediaCreationService(
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
             Log.e(TAG, formatExceptionForLog("media.generate", e))
+            val message = e.toDisplayMessage()
+            val failure = MediaFailurePolicy.fromThrowable(e, message)
             repository.updateRecord(recordId) {
-                it.copy(status = MediaCreationStatus.FAILED, error = e.toDisplayMessage())
+                it.copy(
+                    status = MediaCreationStatus.FAILED,
+                    error = failure.message,
+                    failureKind = failure.kind,
+                )
             }
         }
         repository.getRecord(recordId)?.let(::notifyFinished)
@@ -290,7 +304,10 @@ class MediaCreationService(
         val record = repository.getRecord(recordId) ?: return
         val setting = settingsStore.awaitLoaded()
             .mediaGenerationProviders.find { it.id == record.providerId }
-            ?: error(context.getString(R.string.media_creation_error_provider_deleted, record.providerName))
+            ?: throw MediaFailureException(
+                MediaFailureKind.PROVIDER_MISSING,
+                context.getString(R.string.media_creation_error_provider_deleted, record.providerName),
+            )
         val model = MediaGenerationModel(modelId = record.modelId, kind = record.kind)
 
         val task = if (record.taskId != null) {
@@ -313,8 +330,15 @@ class MediaCreationService(
 
         if (task.status != MediaGenerationStatus.SUCCEEDED) {
             // 服务端的任务已经结束，没有再查询的意义
+            val message = task.failureMessage(context)
+            val failure = MediaFailurePolicy.fromTaskStatus(task.status, message = message)
             repository.updateRecord(record.id) {
-                it.copy(status = MediaCreationStatus.FAILED, taskId = null, error = task.failureMessage(context))
+                it.copy(
+                    status = MediaCreationStatus.FAILED,
+                    taskId = null,
+                    error = failure.message,
+                    failureKind = failure.kind,
+                )
             }
             return
         }
@@ -327,9 +351,15 @@ class MediaCreationService(
                     status = MediaCreationStatus.FAILED,
                     taskId = null,
                     error = context.getString(R.string.media_creation_error_no_output),
+                    failureKind = MediaFailureKind.EMPTY_RESULT,
                 )
             } else {
-                it.copy(status = MediaCreationStatus.SUCCEEDED, outputs = outputs, error = null)
+                it.copy(
+                    status = MediaCreationStatus.SUCCEEDED,
+                    outputs = outputs,
+                    error = null,
+                    failureKind = null,
+                )
             }
         }
     }
@@ -340,9 +370,17 @@ class MediaCreationService(
         record: MediaCreationRecord,
     ): MediaGenerationTask {
         val capabilities = setting.capabilities(record.kind)
-            ?: error(context.getString(R.string.media_creation_error_kind_unsupported, setting.name))
+            ?: throw MediaFailureException(
+                MediaFailureKind.INVALID_REQUEST,
+                context.getString(R.string.media_creation_error_kind_unsupported, setting.name),
+            )
         val inputUrls = if (capabilities.requiresRemoteInputs && record.inputs.isNotEmpty()) {
-            check(remoteFileStore.isConfigured) { context.getString(R.string.media_creation_error_upload_required) }
+            if (!remoteFileStore.isConfigured) {
+                throw MediaFailureException(
+                    MediaFailureKind.INVALID_REQUEST,
+                    context.getString(R.string.media_creation_error_upload_required),
+                )
+            }
             repository.updateRecord(record.id) { it.copy(status = MediaCreationStatus.PREPARING) }
             record.inputs.map { remoteFileStore.upload(repository.resolve(it.path)).getOrThrow().url }
         } else {
@@ -497,13 +535,23 @@ class MediaCreationService(
     }
 
     private suspend fun writeResultFile(target: File, write: suspend (File) -> Unit) =
-        writeMediaResultFile(
-            target = target,
-            partial = File(target.parentFile, target.name + MediaCreationFiles.PARTIAL_SUFFIX),
-            emptyMessage = { context.getString(R.string.media_creation_error_no_output) },
-            saveFailedMessage = { context.getString(R.string.media_creation_error_save_failed) },
-            write = write,
-        )
+        try {
+            writeMediaResultFile(
+                target = target,
+                partial = File(target.parentFile, target.name + MediaCreationFiles.PARTIAL_SUFFIX),
+                emptyMessage = { context.getString(R.string.media_creation_error_no_output) },
+                saveFailedMessage = { context.getString(R.string.media_creation_error_save_failed) },
+                write = write,
+            )
+        } catch (e: IllegalStateException) {
+            // 空结果与本地写失败都在这里收敛成带分类的失败，界面据此决定要不要给「重试」
+            val kind = if (e.message == context.getString(R.string.media_creation_error_no_output)) {
+                MediaFailureKind.EMPTY_RESULT
+            } else {
+                MediaFailureKind.SAVE_FAILED
+            }
+            throw MediaFailureException(kind, e.message ?: e.toString(), e)
+        }
 
     private suspend fun downloadOnce(request: Request, target: File) = writeResultFile(target) { partial ->
         val call = okHttpClient.newCall(request)

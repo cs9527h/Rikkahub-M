@@ -244,7 +244,7 @@ private fun TaskStatusIcon(task: BackgroundShellTask) {
         task.status == BackgroundShellStatus.RUNNING ->
             Triple(HugeIcons.ComputerTerminal01, colors.primaryContainer, colors.onPrimaryContainer)
 
-        task.status == BackgroundShellStatus.KILLED ->
+        task.status == BackgroundShellStatus.KILLED || task.status == BackgroundShellStatus.INTERRUPTED ->
             Triple(HugeIcons.Cancel01, colors.surfaceContainerHighest, colors.onSurfaceVariant)
 
         task.exitCode == 0 ->
@@ -339,7 +339,9 @@ private fun BackgroundShellTask.statusText(now: Long): String {
         BackgroundShellStatus.EXITED ->
             stringResource(R.string.background_tasks_status_exited, exitCode ?: -1, duration)
 
-        BackgroundShellStatus.KILLED -> stringResource(R.string.background_tasks_status_stopped, duration)
+        // 应用重启导致的中断同样不会再有输出，和用户终止共用「已停止」，但不会显示为正常退出
+        BackgroundShellStatus.KILLED,
+        BackgroundShellStatus.INTERRUPTED -> stringResource(R.string.background_tasks_status_stopped, duration)
     }
 }
 
