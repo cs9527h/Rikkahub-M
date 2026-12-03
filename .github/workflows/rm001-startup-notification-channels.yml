@@ -5,6 +5,17 @@ name: RM-001 startup notification channel evidence
 on:
   pull_request:
     branches: [master]
+    # 专项证据用例只在相关代码变动时跑；其余情况用 workflow_dispatch 按需取证，
+    # 避免每个 PR 都重复启动 12 个模拟器任务把 runner 排队拉满。
+    paths:
+      - app/src/main/java/me/rerere/rikkahub/RikkaHubApp.kt
+      - app/src/main/java/me/rerere/rikkahub/service/ChatNotificationManager.kt
+      - app/src/main/java/me/rerere/rikkahub/service/ChatGenerationForegroundService.kt
+      - app/src/main/java/me/rerere/rikkahub/service/MediaCreationForegroundService.kt
+      - app/src/main/java/me/rerere/rikkahub/service/BackgroundShellForegroundService.kt
+      - app/src/androidTest/java/me/rerere/rikkahub/StartupNotificationChannelsTest.kt
+      - .github/workflows/rm001-startup-notification-channels.yml
+  workflow_dispatch:
 
 permissions:
   contents: read
