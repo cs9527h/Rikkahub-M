@@ -22,7 +22,7 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import java.util.concurrent.TimeUnit
 
-/** Opt-in, uniquely scheduled encrypted backup. Never falls back to a plaintext upload. */
+/** Opt-in, uniquely scheduled backup. The archive is unencrypted; transport requires HTTPS. */
 class MateAutoBackupWorker(
     appContext: Context,
     workerParameters: WorkerParameters,
@@ -45,14 +45,11 @@ class MateAutoBackupWorker(
             return Result.failure()
         }
 
-        var keyAvailable = true
         var hadFailure = false
         try {
             // 与上游一致：备份不再加密，不生成也不读取任何口令/密钥。
             // 数据安全交给传输层（WebDAV/S3 都要求 https）与设备本身。
             run {
-                // 与手动备份一致：凭据进备份，恢复后不用重配；Web 服务口令仍会被清空
-                val includeCredentials = true
                 for (kind in listOf(BackupKind.SETTINGS, BackupKind.CHATS)) {
                     val hours = when (kind) {
                         BackupKind.SETTINGS -> settings.backupReminderConfig.autoSettingsIntervalHours
@@ -65,8 +62,11 @@ class MateAutoBackupWorker(
                         val stateKey = AutoBackupPolicy.key(transport, kind)
                         val checkedAt = System.currentTimeMillis()
                         try {
-                            val currentState =
-                                settingsStore.awaitLoaded().backupReminderConfig.autoBackupStates[stateKey]
+                            // Read the saved choice before each destination, not from a UI or worker-start snapshot.
+                            val config = settingsStore.awaitLoaded().backupReminderConfig
+                            if (!config.autoBackupOnAppLifecycle) return Result.success()
+                            val currentState = config.autoBackupStates[stateKey]
+                            val includeCredentials = config.includeCredentialsInBackup
                             val destinationId = if (transport == "webdav") {
                                 AutoBackupPolicy.destinationId("webdav", dav.url, dav.path, dav.username)
                             } else {
@@ -159,10 +159,8 @@ class MateAutoBackupWorker(
             throw error
         } catch (_: Exception) {
             // Never persist provider exceptions, URLs or authentication material in settings/logs.
-            recordFailure(
-                if (keyAvailable) "网络或备份存储暂不可用" else "本机备份密钥不可用",
-            )
-            return if (keyAvailable && runAttemptCount < 2) Result.retry() else Result.failure()
+            recordFailure("网络或备份存储暂不可用")
+            return if (runAttemptCount < 2) Result.retry() else Result.failure()
         }
         if (hadFailure) {
             recordFailure("部分备份目标暂不可用，稍后重试")

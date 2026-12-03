@@ -215,7 +215,7 @@ data class BackupReminderConfig(
     val enabled: Boolean = false,
     val intervalDays: Int = 7,
     val lastBackupTime: Long = 0L,
-    // 自动备份只在用户开启且本机已安全保存恢复口令时执行，绝不回退到明文。
+    // 用户主动开启后，自动备份使用已配置的 HTTPS WebDAV/S3 存储。
     val autoBackupOnAppLifecycle: Boolean = false,
     val lastAutoBackupTime: Long = 0L,
     val lastAutoBackupError: String = "",
@@ -236,4 +236,7 @@ data class BackupReminderConfig(
      * 只影响设置里的凭据字段；聊天记录和附件不受影响。
      */
     val excludeCredentialsFromBackup: Boolean = false,
-)
+) {
+    /** Shared by manual and scheduled archives; already exported backups are unchanged. */
+    val includeCredentialsInBackup: Boolean get() = !excludeCredentialsFromBackup
+}

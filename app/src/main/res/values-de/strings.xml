@@ -1790,7 +1790,7 @@
   <string name="quick_start_card_desc">Configure an independent AI provider to chat in Mate. Li Yu server chat is still in development.</string>
   <string name="setting_page_quick_start">Schnellstart</string>
   <string name="setting_page_share_text">Rikkahub-M · Open-source Android AI client\nSource: https://github.com/cs9527h/Rikkahub-M</string>
-  <string name="backup_page_auto_backup">Automatische verschlüsselte Backups</string>
+  <string name="backup_page_auto_backup">Automatische Backups</string>
   <string name="backup_page_auto_chats_interval">Chatverlauf prüfen</string>
   <string name="backup_page_auto_retention">Automatische Versionen aufbewahren</string>
   <string name="backup_page_auto_settings_interval">Einstellungen, Personas, lokales Gedächtnis und wichtige Assets prüfen</string>
