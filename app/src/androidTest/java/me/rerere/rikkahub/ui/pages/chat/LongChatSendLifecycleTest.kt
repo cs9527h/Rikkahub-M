@@ -1,5 +1,10 @@
 package me.rerere.rikkahub.ui.pages.chat
 
+import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.MutableWindowInsets
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,14 +18,22 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import me.rerere.rikkahub.ui.components.message.rememberThrottledStreamingText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -230,5 +243,70 @@ class LongChatSendLifecycleTest {
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.onNodeWithText("stream starts + early chunk + quiet tail").assertIsDisplayed()
         composeRule.onNodeWithText("stream starts + early chunk").assertDoesNotExist()
+    }
+
+    @OptIn(ExperimentalLayoutApi::class)
+    @Test
+    fun imeFollowerSurvivesUserScrollAndDoesNotReplaySuppressedInsets() {
+        val keyboard = MutableWindowInsets(WindowInsets(bottom = 24))
+        val observedBottom = AtomicInteger()
+        val userScrollStarted = CompletableDeferred<Unit>()
+        val releaseUserScroll = CompletableDeferred<Unit>()
+        val anchor = ChatScrollAnchorState()
+        val rowHeight = 150.dp
+        lateinit var list: LazyListState
+        lateinit var scope: CoroutineScope
+        var rowHeightPx = 0
+
+        composeRule.setContent {
+            rowHeightPx = with(LocalDensity.current) { rowHeight.roundToPx() }
+            list = rememberLazyListState(initialFirstVisibleItemIndex = 6)
+            scope = rememberCoroutineScope()
+            val observedInsets = remember {
+                object : WindowInsets by keyboard {
+                    override fun getBottom(density: Density): Int =
+                        keyboard.getBottom(density).also(observedBottom::set)
+                }
+            }
+            anchor.ImeAutoScroller(list, observedInsets)
+            LazyColumn(state = list, modifier = Modifier.fillMaxSize()) {
+                items(100) { Box(Modifier.fillMaxWidth().height(rowHeight)) }
+            }
+        }
+
+        fun listOffset() = list.firstVisibleItemIndex * rowHeightPx + list.firstVisibleItemScrollOffset
+
+        composeRule.waitUntil(3_000) { observedBottom.get() == 24 }
+        val baseline = composeRule.runOnIdle { listOffset() }
+        try {
+            composeRule.runOnIdle {
+                scope.launch {
+                    // Acquire the real LazyList scroll mutex at the same priority as a pointer drag.
+                    list.scroll(MutatePriority.UserInput) {
+                        userScrollStarted.complete(Unit)
+                        releaseUserScroll.await()
+                    }
+                }
+            }
+            composeRule.waitUntil(3_000) { userScrollStarted.isCompleted && list.isScrollInProgress }
+
+            composeRule.runOnIdle { keyboard.insets = WindowInsets(bottom = 124) }
+            composeRule.waitUntil(3_000) { observedBottom.get() == 124 }
+            composeRule.runOnIdle {
+                assertEquals("IME must not move the list during the drag", baseline, listOffset())
+                assertTrue(list.isScrollInProgress)
+                releaseUserScroll.complete(Unit)
+            }
+            composeRule.waitUntil(3_000) { !list.isScrollInProgress }
+
+            composeRule.runOnIdle { keyboard.insets = WindowInsets(bottom = 154) }
+            composeRule.waitUntil(3_000) { listOffset() == baseline + 30 }
+            assertEquals(154, observedBottom.get())
+
+            composeRule.runOnIdle { keyboard.insets = WindowInsets(bottom = 144) }
+            composeRule.waitUntil(3_000) { listOffset() == baseline + 20 }
+        } finally {
+            releaseUserScroll.complete(Unit)
+        }
     }
 }
