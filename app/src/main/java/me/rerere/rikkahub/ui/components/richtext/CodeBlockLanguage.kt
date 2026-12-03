@@ -14,8 +14,8 @@ internal data class CodeBlockLanguage(
 ) {
     val isPlainText: Boolean get() = displayName == null
 
-    /** 交给高亮器的语言键；没有语言时用 `plaintext` 走纯文本高亮 */
-    val highlightKey: String get() = key.ifEmpty { "plaintext" }
+    /** 交给高亮器的语言键；纯文本一律走 `plaintext`，避免把 text/txt 当未知语言 */
+    val highlightKey: String get() = if (isPlainText) "plaintext" else key
 }
 
 /** 无语言或等价的几种写法，统一按纯文本处理 */
@@ -51,7 +51,7 @@ private val LANGUAGE_DISPLAY_NAMES = mapOf(
     "ruby" to "Ruby",
     "rb" to "Ruby",
     "php" to "PHP",
-    "bash" to "Bash",
+    "bash" to "Shell",
     "sh" to "Shell",
     "shell" to "Shell",
     "zsh" to "Shell",

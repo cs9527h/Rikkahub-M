@@ -27,7 +27,7 @@ class CodeBlockFoldStateTest {
         assertEquals(11, elevenLines.totalLines)
         assertTrue(elevenLines.isFoldable)
         assertEquals(1, elevenLines.hiddenLines)
-        assertEquals((1..10).joinToString("\n").length, elevenLines.previewEnd)
+        assertEquals((1..10).joinToString("\n") { "line $it" }.length, elevenLines.previewEnd)
     }
 
     @Test
