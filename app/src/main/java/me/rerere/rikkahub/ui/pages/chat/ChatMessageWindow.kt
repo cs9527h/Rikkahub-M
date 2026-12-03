@@ -129,17 +129,23 @@ class ChatMessageWindowState(
         start = (totalCount - pageSize).coerceAtLeast(0)
     }
 
-    /** 保证全局下标落在窗口内；返回映射后的列表下标。 */
-    fun ensureVisible(globalIndex: Int, totalCount: Int): Int {
-        if (globalIndex in 0 until totalCount && globalIndex !in start until start + pageSize) {
+    /**
+     * 保证数组下标 [arrayIndex] 落在窗口内；返回映射后的 LazyColumn 行号。
+     *
+     * 入参是 `messageNodes` 的数组局部下标（不是会话全局下标）；全局 ↔ 数组 ↔ 行号的
+     * 换算统一走 [coordinates] 产出的 [ChatWindowCoordinates]，不要在这里手写减法。
+     */
+    fun ensureVisible(arrayIndex: Int, totalCount: Int): Int {
+        if (arrayIndex in 0 until totalCount && arrayIndex !in start until start + pageSize) {
             userExpanded = true
             val maxStart = (totalCount - pageSize).coerceAtLeast(0)
-            start = ((globalIndex / pageSize) * pageSize).coerceAtMost(maxStart)
+            start = ((arrayIndex / pageSize) * pageSize).coerceAtMost(maxStart)
         }
-        return localIndex(globalIndex)
+        return localIndex(arrayIndex)
     }
 
-    fun localIndex(globalIndex: Int): Int = globalIndex - start + topOffset
+    /** 数组下标 → LazyColumn 行号；换算规则与 [ChatWindowCoordinates.arrayToLazy] 保持一致。 */
+    fun localIndex(arrayIndex: Int): Int = arrayIndex - start + topOffset
 
     /**
      * 概览/搜索跳转的目标列表下标。
@@ -150,6 +156,21 @@ class ChatMessageWindowState(
      */
     fun jumpTarget(arrayIndex: Int, totalCount: Int): Int? =
         if (arrayIndex in 0 until totalCount) ensureVisible(arrayIndex, totalCount) else null
+
+    /**
+     * 当前窗口在三个坐标系里的唯一映射快照。锚点、概览、跳转等所有需要换算下标的地方
+     * 都从这里取，不另存一份 start/offset 拷贝。
+     */
+    fun coordinates(totalCount: Int): ChatWindowCoordinates {
+        val boundedStart = start.coerceAtMost(totalCount)
+        val end = (boundedStart + pageSize).coerceAtMost(totalCount)
+        return ChatWindowCoordinates(
+            historyStart = historyStartBase,
+            start = boundedStart,
+            topOffset = topOffset,
+            endExclusive = end,
+        )
+    }
 
     companion object {
         const val DEFAULT_PAGE_SIZE = 120

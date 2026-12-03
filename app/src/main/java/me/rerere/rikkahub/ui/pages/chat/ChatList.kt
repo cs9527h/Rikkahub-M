@@ -110,7 +110,7 @@ fun ChatList(
     onClickSuggestion: (String) -> Unit = {},
     onTranslate: ((UIMessage, java.util.Locale) -> Unit)? = null,
     onClearTranslation: (UIMessage) -> Unit = {},
-    onJumpToMessage: (Int) -> Unit = {},
+    onJumpToMessage: (Uuid) -> Unit = {},
     onToolApproval: ((toolCallId: String, approved: Boolean, reason: String) -> Unit)? = null,
     onToolAnswer: ((toolCallId: String, answer: String) -> Unit)? = null,
     onToggleFavorite: ((MessageNode) -> Unit)? = null,
@@ -291,13 +291,15 @@ private fun ChatListNormal(
     LaunchedEffect(conversation.messageNodes.size) {
         messageWindow.sync(conversation.messageNodes.size, atBottom = followingLatestState && !loadingOlderHistory)
     }
-    val windowStart = messageWindow.start.coerceAtMost(conversation.messageNodes.size)
+    // 坐标映射只由窗口产出这一份快照；锚点从这里读，不再另存 start/offset 拷贝。
+    val coordinates = messageWindow.coordinates(conversation.messageNodes.size)
+    val windowStart = coordinates.start
     // 数据库分页会把更早的页拼到数组前面；窗口仍只交给 LazyColumn 一页，
     // 否则“加载更早”每次都会把 Key 表扩大一页，万条会话又回到线性变慢。
-    val windowEnd = (windowStart + messageWindow.pageSize).coerceAtMost(conversation.messageNodes.size)
+    val windowEnd = coordinates.endExclusive
     val visibleNodes = conversation.messageNodes.subList(windowStart, windowEnd)
-    val topOffset = messageWindow.topOffset
-    SideEffect { scrollAnchor.updateWindow(windowStart, topOffset, windowEnd) }
+    val topOffset = coordinates.topOffset
+    SideEffect { scrollAnchor.updateWindow(coordinates) }
     val density = LocalDensity.current
     val activity = androidx.activity.compose.LocalActivity.current as? me.rerere.rikkahub.RouteActivity
 
@@ -368,9 +370,9 @@ private fun ChatListNormal(
     LaunchedEffect(scrollAnchor.nodeId, conversation.id, conversation.historyStart, conversation.messageNodes.size) {
         if (!scrollAnchor.hasActiveAnchorRequest) return@LaunchedEffect
         val anchorId = scrollAnchor.nodeId ?: return@LaunchedEffect
-        val globalIndex = conversationUpdated.messageNodes.indexOfFirst { it.id == anchorId }
-        if (globalIndex >= 0) {
-            messageWindow.ensureVisible(globalIndex, conversationUpdated.messageNodes.size)
+        val arrayIndex = conversationUpdated.messageNodes.indexOfFirst { it.id == anchorId }
+        if (arrayIndex >= 0) {
+            messageWindow.ensureVisible(arrayIndex, conversationUpdated.messageNodes.size)
         }
     }
     val lastMessageIndex = visibleNodes.lastIndex
@@ -490,10 +492,24 @@ private fun ChatListNormal(
                                                 if (updated.id != conversation.id) return@launch
                                                 val prependedCount = updated.messageNodes.asSequence()
                                                     .take(messageWindow.pageSize + 1).indexOfFirst { it.id == oldFirst }
-                                                val local = messageWindow.showPrependedPage(
+                                                val headerRow = messageWindow.showPrependedPage(
                                                     oldOrigin, updated.historyStart, prependedCount,
                                                 ) ?: return@launch
-                                                state.requestScrollToItem(local)
+                                                // 数据库把更早一页拼到前面后，按点击前第一条可见消息的稳定 id
+                                                // 重新定位并保留原偏移；直接落到新页顶部会把正在读的那一屏顶走。
+                                                val anchorKey = anchor?.key as? Uuid
+                                                val anchorArrayIndex = anchorKey?.let { key ->
+                                                    updated.messageNodes.indexOfFirst { it.id == key }
+                                                } ?: -1
+                                                if (anchorArrayIndex >= 0) {
+                                                    withFrameNanos { }
+                                                    state.scrollToItem(
+                                                        messageWindow.localIndex(anchorArrayIndex),
+                                                        anchor?.offset ?: 0,
+                                                    )
+                                                } else {
+                                                    state.requestScrollToItem(headerRow)
+                                                }
                                             } else {
                                                 messageWindow.loadOlder()
                                                 withFrameNanos { }

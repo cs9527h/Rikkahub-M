@@ -110,11 +110,30 @@ class ChatScrollAnchorTest {
 
     @Test fun anchorIndexRejectsBothSidesOfTheMeasuredWindow() {
         val anchor = ChatScrollAnchorState()
-        anchor.updateWindow(start = 9_880, topOffset = 1, endExclusive = 10_000)
-        assertEquals(-1, anchor.windowIndex(9_879))
-        assertEquals(1, anchor.windowIndex(9_880))
-        assertEquals(120, anchor.windowIndex(9_999))
-        assertEquals(-1, anchor.windowIndex(10_000))
+        // 窗口态：加载数组全局起点 9880，窗口在数组里占 [0,120)，顶部表头占一行。
+        // 锚点只按数组下标换算；全局 ↔ 数组 的换算统一在 ChatWindowCoordinates 里。
+        anchor.updateWindow(
+            ChatWindowCoordinates(historyStart = 9_880, start = 0, topOffset = 1, endExclusive = 120),
+        )
+        assertEquals(-1, anchor.arrayToLazy(-1))
+        assertEquals(1, anchor.arrayToLazy(0))
+        assertEquals(120, anchor.arrayToLazy(119))
+        assertEquals(-1, anchor.arrayToLazy(120))
+    }
+
+    @Test fun windowCoordinatesConvertBetweenGlobalArrayAndLazyIndexes() {
+        val coords = ChatWindowCoordinates(historyStart = 9_880, start = 60, topOffset = 1, endExclusive = 180)
+        // 全局 9900 → 数组 20，落在窗口 [60,180) 之外，行号解析为 -1。
+        assertEquals(20, coords.globalToArray(9_900))
+        assertEquals(-1, coords.globalToLazy(9_900))
+        assertEquals(9_940, coords.arrayToGlobal(60))
+        assertTrue(coords.containsGlobal(9_940))
+        assertFalse(coords.containsGlobal(9_879))
+        assertEquals(1, coords.arrayToLazy(60))
+        assertEquals(120, coords.arrayToLazy(179))
+        assertEquals(-1, coords.arrayToLazy(59))
+        assertEquals(-1, coords.arrayToLazy(180))
+        assertEquals(1, coords.globalToLazy(9_940))
     }
 
     @Test fun manualScrollRevokesTheAbilityToRevealAnOldAnchor() {
