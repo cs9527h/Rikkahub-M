@@ -65,6 +65,10 @@
 
 - 本机是 Android 手机上的 Ubuntu proot，没有 JDK/Android SDK，**本地不编译、不跑 Gradle**；用例与编译结论以 PR 的 GitHub Actions 运行为准，
   运行 URL 记在本 PR 描述与 `last_review` 之外（台账只记录可指向 SHA 的事实）。
+- 新增 `workspace/` 的 JVM 回归门禁 `.github/workflows/rm057-workspace-file-tests.yml`：此前**没有任何 CI 任务跑过
+  `:workspace:testDebugUnitTest`**（`daily-build.yml` 只列 `:ai`/`:speech`/`:telemetry`/`:app`），workspace 的边界用例只在本地跑过。
+  新工作流在 PR 触发，跑 `WorkspaceFileSystemBoundaryTest` 与 `FileTreeDeleteTest`，并从 test-results XML 里核对
+  `globOnlyReturnsPathsThatResolveInsideTheWorkspaceRoot` 等三个用例确实执行且未失败，避免「任务跳过/用例改名」被当成绿。
 - 已做的本地核对：`git diff --check`、文件内 API 只用了同文件已有的 `java.nio.file.*`（`Files`、`Path`、`LinkOption`），无新增依赖；
   行宽按 `build.gradle.kts` 的 ktlint 配置（120）控制。
 - 未做：真机验收（Workspace 工具在手机上跑软链场景）、`media`/`mcp` 四域的运行时回归——本轮没有改动它们，不声称已验证。
