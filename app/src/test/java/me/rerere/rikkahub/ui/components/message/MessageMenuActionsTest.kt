@@ -27,6 +27,8 @@ class MessageMenuActionsTest {
                 MessageActionId.SelectAndCopy,
                 MessageActionId.Quote,
                 MessageActionId.Edit,
+                // canRegenerate = true 时重新生成也在菜单里，位置由 CANONICAL_ORDER 决定（Edit 之后）
+                MessageActionId.Regenerate,
                 MessageActionId.Share,
                 MessageActionId.Fork,
                 MessageActionId.Favorite,

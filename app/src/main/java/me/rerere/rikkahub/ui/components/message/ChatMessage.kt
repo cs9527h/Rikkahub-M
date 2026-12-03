@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -63,8 +62,6 @@ import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
@@ -101,6 +98,8 @@ import me.rerere.rikkahub.ui.modifier.shimmer
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalWorkspaceId
 import me.rerere.rikkahub.ui.theme.LocalChatFontFamily
+import me.rerere.rikkahub.ui.theme.RmTheme
+import me.rerere.rikkahub.ui.theme.bubbleShape
 import me.rerere.rikkahub.ui.theme.rememberChatFontFamily
 import me.rerere.rikkahub.utils.JsonInstant
 import me.rerere.rikkahub.utils.copyMessageToClipboard
@@ -234,17 +233,18 @@ fun ChatMessage(
     val navController = LocalNavController.current
     val context = LocalContext.current
     val colorScheme = MaterialTheme.colorScheme
+    val spacing = RmTheme.spacing
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = if (message.role == MessageRole.USER) Alignment.End else Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(spacing.messageVertical.value)
     ) {
         if (!message.parts.isEmptyUIMessage()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                horizontalArrangement = Arrangement.spacedBy(spacing.messageHeaderGap.value, Alignment.End),
             ) {
                 ChatMessageAssistantAvatar(
                     message = message,
@@ -315,7 +315,7 @@ fun ChatMessage(
                         // 从「更多」进来没有按下某一段，引用整条消息
                         longPressQuote = null
                         showActionsSheet = true
-                    }
+                    },
                 )
             }
         }
@@ -698,12 +698,11 @@ private fun MessagePartsBlock(
     }
 }
 
-private val BubbleCorner = 24.dp
-private val BubbleTailCorner = 6.dp
-private val BubblePressedCorner = 12.dp
-
 /**
- * 消息气泡：大圆角，靠头像一侧的顶角收紧；可点击时按下其余圆角也跟着收紧
+ * 消息气泡：大圆角，靠头像一侧的顶角收紧；可点击时按下其余圆角也跟着收紧。
+ *
+ * RM-011/013：圆角数值来自 [me.rerere.rikkahub.ui.theme.RmShapeTokens]，内边距来自
+ * [me.rerere.rikkahub.ui.theme.RmChatTokens]，这里不再写死 dp。
  */
 @Composable
 private fun ChatMessageBubble(
@@ -716,12 +715,12 @@ private fun ChatMessageBubble(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressProgress by animatePressProgress(interactionSource)
-    val corner = lerp(BubbleCorner, BubblePressedCorner, pressProgress)
-    val shape = if (role == MessageRole.USER) {
-        RoundedCornerShape(topStart = corner, topEnd = BubbleTailCorner, bottomEnd = corner, bottomStart = corner)
-    } else {
-        RoundedCornerShape(topStart = BubbleTailCorner, topEnd = corner, bottomEnd = corner, bottomStart = corner)
-    }
+    val shapeTokens = RmTheme.shapes
+    val chatTokens = RmTheme.chat
+    val shape = shapeTokens.bubbleShape(
+        isUser = role == MessageRole.USER,
+        pressProgress = pressProgress,
+    )
     val contentColor = contentColorFor(color)
     Box(
         modifier = modifier
@@ -745,7 +744,10 @@ private fun ChatMessageBubble(
                 },
             )
             // MarkdownBlock 自带 4dp 的水平内边距
-            .padding(horizontal = 10.dp, vertical = 10.dp),
+            .padding(
+                horizontal = chatTokens.bubblePaddingHorizontal.value,
+                vertical = chatTokens.bubblePaddingVertical.value,
+            ),
     ) {
         CompositionLocalProvider(LocalContentColor provides contentColor) { content() }
     }

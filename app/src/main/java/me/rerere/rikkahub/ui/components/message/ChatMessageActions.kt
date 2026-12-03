@@ -57,6 +57,7 @@ import me.rerere.rikkahub.data.model.MessageNode
 import me.rerere.rikkahub.service.canResumeFailedStep
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalTTSState
+import me.rerere.rikkahub.ui.theme.RmTheme
 import me.rerere.rikkahub.utils.copyMessageToClipboard
 import me.rerere.rikkahub.utils.extractQuotedContentAsText
 import me.rerere.rikkahub.utils.removeBracketedContent
@@ -74,9 +75,10 @@ fun ColumnScope.ChatMessageActionButtons(
 ) {
     val context = LocalContext.current
     val settings = LocalSettings.current
+    val spacing = RmTheme.spacing
 
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(spacing.messageActionGap.value),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         ChatMessageActionButton(
@@ -103,12 +105,16 @@ fun ColumnScope.ChatMessageActionButtons(
         )
 
         if (settings.displaySetting.showDateTimeInMessage) {
+            // RM-013：时间戳单独一层——字号 labelSmall、颜色走 onSurfaceVariant 而不是把正文压暗，
+            // 弱化但不低于 4.5:1（RmMetadataContrastTest 逐主题守着）。
             Text(
                 text = message.createdAt.toJavaLocalDateTime().toMessageTimeString(),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                    alpha = RmTheme.chat.metaTextAlpha,
+                ),
                 maxLines = 1,
-                modifier = Modifier.padding(horizontal = 4.dp),
+                modifier = Modifier.padding(horizontal = spacing.messageActionRowPadding.value),
             )
         }
     }
@@ -189,6 +195,7 @@ fun ChatMessageActionsSheet(
         val isTtsAvailable by tts.isAvailable.collectAsStateWithLifecycle()
         val isSpeaking by tts.isSpeaking.collectAsStateWithLifecycle()
         val settings = LocalSettings.current
+        val spacing = RmTheme.spacing
         val canRetryStep = onRetryStep != null && message.canResumeFailedStep()
 
         val actions = messageMenuActions(
@@ -312,8 +319,8 @@ fun ChatMessageActionsSheet(
                 .fillMaxWidth()
                 // 动作多了以后（平板竖屏、超大字号）整列可能超出屏幕，允许上下滚动
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(spacing.screenPadding.value),
+            verticalArrangement = Arrangement.spacedBy(spacing.sectionGap.value),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
@@ -360,9 +367,15 @@ fun ChatMessageActionsSheet(
             // Message Info
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 ProvideTextStyle(MaterialTheme.typography.labelSmall) {
-                    Text(message.createdAt.toJavaLocalDateTime().toLocalString())
+                    val metaColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                        alpha = RmTheme.chat.metaTextAlpha,
+                    )
+                    Text(
+                        text = message.createdAt.toJavaLocalDateTime().toLocalString(),
+                        color = metaColor,
+                    )
                     if (model != null) {
-                        Text(model.displayName)
+                        Text(text = model.displayName, color = metaColor)
                     }
                 }
             }
