@@ -195,6 +195,10 @@ configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configu
 }
 
 dependencies {
+    // 只抬传递依赖的版本，不新增直接依赖：guava 由 media3-common 引入
+    constraints {
+        implementation(libs.guava)
+    }
     implementation(libs.quickjs)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

@@ -77,7 +77,11 @@ def load_tree(path: Path) -> list[tuple[str, str]]:
         if group in {"project", "none"}:
             continue
         version = resolved or version
-        if version in {"(*)", "(c)"} or version.startswith("FAILED"):
+        if version.startswith("{"):
+            # Gradle 的富版本约束：{strictly 2.2.20} / {require 2.2.20} / {prefer 2.2.20}
+            inner = re.search(r"(?:strictly|require|prefer)\s+([^}\s]+)", version)
+            version = inner.group(1) if inner else ""
+        if not version or version in {"(*)", "(c)"} or version.startswith("FAILED"):
             continue
         deps.add((f"{group}:{name}", version))
     return sorted(deps)
