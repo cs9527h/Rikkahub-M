@@ -228,7 +228,15 @@ class WorkflowContractsTest(unittest.TestCase):
         self.assertIsNotNone(prep, "Lint 前必须有自备 web-ui 工具链的步骤")
         self.assertIn("!cancelled()", prep.group(0))
         self.assertIn("corepack prepare pnpm@", prep.group(0))
-        self.assertIn("pnpm --dir web-ui install", prep.group(0))
+        # 安装命令可以是内联的，也可以委托给带传输层重试的 scripts/ci/pnpm-install.sh。
+        # 走脚本时必须确认脚本本身仍然装同一份 web-ui 依赖（--frozen-lockfile），
+        # 不能因为改成脚本调用就把「真的装过依赖」这条断言放空。
+        if "scripts/ci/pnpm-install.sh" in prep.group(0):
+            installer = (ROOT / "scripts/ci/pnpm-install.sh").read_text()
+            self.assertIn("pnpm --dir web-ui install", installer)
+            self.assertIn("--frozen-lockfile", installer)
+        else:
+            self.assertIn("pnpm --dir web-ui install", prep.group(0))
         # 工具链缺失时必须明确标注“这不是 lint 违规”，不能伪装成违规结论。
         self.assertIn("not a lint violation", lint.group(0))
 
