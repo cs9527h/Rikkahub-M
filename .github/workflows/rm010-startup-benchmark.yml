@@ -1,0 +1,112 @@
+name: RM-010 startup benchmark
+
+# RM-010：冷启动 P50/P95 要有可重复的采集路径，而不是「改完感觉快了」。
+# 这里在 CI 的 API 35 模拟器上跑 Macrobenchmark 的 StartupBenchmarks，采集
+# StartupTimingMetric + FrameTimingMetric + 四个 TraceSectionMetric，并用
+# scripts/perf/startup_distribution.py 生成分位数报告。
+#
+# 边界（写清楚，避免把模拟器数据当发布依据）：
+#   * 模拟器只作趋势与回归对比（报告里 deviceKind=emulator，样本不足会标 partial）。
+#   * 真机 P50/P95 仍需按 docs/internal/DEVICE_ACCEPTANCE_2.0.0.md 的 RM-001/RM-010 条目采集。
+#   * 该工作流不改动 docs/perf/baseline.json，也不判定发布。
+
+on:
+  workflow_dispatch:
+    inputs:
+      note:
+        description: '本次采集说明（写进 summary 与报告 source）'
+        required: false
+        default: 'emulator-trend'
+  pull_request:
+    paths:
+      - 'app/baselineprofile/**'
+      - 'scripts/perf/startup_distribution.py'
+      - 'scripts/ci/run-startup-benchmark.sh'
+      - '.github/workflows/rm010-startup-benchmark.yml'
+
+concurrency:
+  group: rm010-benchmark-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
+
+jobs:
+  benchmark:
+    name: Startup benchmark on API 35 emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare web-ui build tools
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.15.0 --activate
+          pnpm --dir web-ui install --frozen-lockfile
+      - name: Install Android SDK packages
+        run: bash scripts/ci/install-android-sdk.sh
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run StartupBenchmarks
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash scripts/ci/run-startup-benchmark.sh
+      - name: Build startup distribution report
+        run: |
+          DATA=$(ls app/baselineprofile/build/outputs/managed_device_android_test_additional_output/benchmarkRelease/*StartupBenchmarks-benchmarkData.json 2>/dev/null | head -1)
+          if [ -z "$DATA" ]; then
+            DATA=$(find app/baselineprofile/build -name '*-benchmarkData.json' -print -quit)
+          fi
+          METADATA=app/build/outputs/apk/github/benchmarkRelease/output-metadata.json
+          if [ -z "$DATA" ] || [ ! -f "$METADATA" ]; then
+            echo "::error::没找到基准数据或目标 APK 元数据，不能出具趋势报告（不做无数据结论）"
+            find app/baselineprofile/build -name '*benchmarkData*.json' -o -name 'output-metadata.json' | head -20
+            exit 1
+          fi
+          python3 scripts/perf/startup_distribution.py "$DATA" \
+            --apk-metadata "$METADATA" \
+            --device-kind emulator \
+            --git-sha "${{ github.event.pull_request.head.sha || github.sha }}" \
+            --source "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} (${{ inputs.note || 'PR' }})" \
+            | tee startup-distribution.json
+          {
+            echo "## RM-010 启动基准（模拟器趋势，不是真机 P50）"
+            echo
+            echo '```json'
+            cat startup-distribution.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Preserve benchmark evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CI-rm010-startup-benchmark
+          path: |
+            startup-distribution.json
+            app/baselineprofile/build/outputs/**
+            app/build/outputs/apk/github/benchmarkRelease/output-metadata.json
+          if-no-files-found: warn
+          retention-days: 14

@@ -81,6 +81,7 @@ ALLOWED_WRITES: dict[str, dict[str, dict[str, str]]] = {
 WORKFLOW_MANIFEST: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "acceptance-ledger.yml": (frozenset({"pull_request", "schedule", "workflow_dispatch"}), frozenset()),
     "apk-size.yml": (frozenset({"workflow_dispatch", "pull_request"}), frozenset()),
+    "rm010-startup-benchmark.yml": (frozenset({"workflow_dispatch", "pull_request"}), frozenset()),
     "chat-avatar-layout-test.yml": (frozenset({"pull_request"}), frozenset()),
     "ci-fast.yml": (frozenset({"workflow_dispatch", "pull_request"}), frozenset()),
     "daily-build.yml": (frozenset({"push", "pull_request", "workflow_dispatch", "schedule"}), frozenset()),
