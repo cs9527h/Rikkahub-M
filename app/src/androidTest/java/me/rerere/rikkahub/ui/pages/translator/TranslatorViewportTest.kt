@@ -59,12 +59,19 @@ class TranslatorViewportTest {
             originalHeight = measured.height
             wide.value = true
         }
+        // 改完尺寸状态必须等下一帧布局，不能在同一个 runOnIdle 里读旧尺寸：
+        // 之前的断言在 recomposition 前执行，宽高都还是紧凑态的值。
+        compose.waitForIdle()
         editor.assertTextContains("Synthetic retained translation")
         compose.runOnIdle {
             assertEquals(capWidthPx, measured.width)
-            assertTrue(measured.height in 1 until originalHeight)
+            assertTrue(
+                "宽屏高度应收窄到 260dp，实际 ${measured.height}px（紧凑态 ${originalHeight}px）",
+                measured.height in 1 until originalHeight,
+            )
             wide.value = false
         }
+        compose.waitForIdle()
         editor.assertTextContains("Synthetic retained translation")
         compose.runOnIdle { assertEquals(compactWidthPx, measured.width) }
     }
