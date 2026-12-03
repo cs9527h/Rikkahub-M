@@ -87,6 +87,7 @@ import me.rerere.rikkahub.data.model.MediaCreationNode
 import me.rerere.rikkahub.data.model.MediaCreationOutput
 import me.rerere.rikkahub.data.model.MediaCreationRecord
 import me.rerere.rikkahub.data.model.MediaCreationStatus
+import me.rerere.rikkahub.data.model.canRetry
 import me.rerere.rikkahub.ui.components.ui.ImagePreviewDialog
 import me.rerere.rikkahub.ui.components.ui.VideoPlayerDialog
 import me.rerere.rikkahub.ui.context.LocalToaster
@@ -292,11 +293,11 @@ private fun InputThumbnail(
             Text(
                 text = asset.role.label,
                 style = MaterialTheme.typography.labelSmall,
-                color = Color.White,
+                color = MediaThumbnailLabelForeground,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .background(Color.Black.copy(alpha = 0.5f))
+                    .background(MediaThumbnailLabelScrim)
                     .padding(vertical = 1.dp),
                 textAlign = TextAlign.Center,
             )
@@ -438,11 +439,11 @@ private fun OutputTile(
             Text(
                 text = "%d:%02d".format(duration.toInt() / 60, duration.toInt() % 60),
                 style = MaterialTheme.typography.labelSmall,
-                color = Color.White,
+                color = MediaThumbnailLabelForeground,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(8.dp)
-                    .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
+                    .background(MediaThumbnailLabelScrim, RoundedCornerShape(4.dp))
                     .padding(horizontal = 4.dp, vertical = 1.dp),
             )
         }
@@ -600,16 +601,20 @@ private fun RecordActions(
                 }
 
                 else -> {
-                    ActionChip(
-                        text = stringResource(
-                            if (record.taskId != null) {
-                                R.string.media_creation_page_resume
-                            } else {
-                                R.string.media_creation_page_retry
-                            }
-                        ),
-                        icon = HugeIcons.Refresh,
-                    ) { vm.retry(record) }
+                    // 失败原因重试也不会自己好（厂商被删、密钥无效、参数被拒、额度用尽）时不摆「重试」，
+                    // 只留下面的「重新生成」：那会另起一个版本重新提交，不受旧任务和旧原因影响
+                    if (record.canRetry) {
+                        ActionChip(
+                            text = stringResource(
+                                if (record.taskId != null) {
+                                    R.string.media_creation_page_resume
+                                } else {
+                                    R.string.media_creation_page_retry
+                                }
+                            ),
+                            icon = HugeIcons.Refresh,
+                        ) { vm.retry(record) }
+                    }
                     // 服务端的任务可能已经取不回来了（被清掉、结果地址失效），而这一点客户端判断不了：
                     // 留一个不依赖旧任务的出口，另起一个版本重新提交
                     if (record.taskId != null) {
@@ -785,3 +790,9 @@ private fun ActionIcon(
         }
     }
 }
+
+
+// Small overlay labels sit directly above arbitrary image pixels; ordinary-text contrast
+// must hold even when the thumbnail is white (the brightest sRGB background).
+internal val MediaThumbnailLabelForeground = Color.White
+internal val MediaThumbnailLabelScrim = Color.Black.copy(alpha = 0.60f)

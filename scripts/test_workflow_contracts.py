@@ -54,6 +54,36 @@ class WorkflowContractsTest(unittest.TestCase):
         self.assertIn("needs.upgrade.result == 'success'", publish)
         self.assertIn("inputs.publish_release == true", publish)
 
+    def test_release_push_runs_skip_when_the_commit_is_already_superseded(self):
+        """过期的主线提交不该再花 30 分钟签名构建（47127435358 排队 18 分钟后已过期）。"""
+        preflight = job(RELEASE, "preflight")
+        self.assertIn("github.event_name == 'push'", preflight)
+        self.assertIn("refs/heads/master", preflight)
+        self.assertIn("ls-remote", preflight)
+        build = job(RELEASE, "build")
+        self.assertIn("needs: preflight", build)
+        self.assertIn("needs.preflight.outputs.superseded != 'true'", build)
+        # tag push 与手动 dispatch 是主动动作，不能因为这条 guard 被跳过。
+        self.assertNotIn("refs/tags", preflight)
+
+    def test_release_gate_runs_are_deduped_per_commit(self):
+        """同一 SHA 曾经在一分钟内起过三次发布门禁（45563124007/45563129372/45563130984），
+        每次 30 分钟签名构建 + 全量模拟器；push 与 tag 重复触发必须折成一次。"""
+        match = re.search(r"(?ms)^concurrency:\n(.*?)(?=^[a-z])", RELEASE)
+        self.assertIsNotNone(match, "release workflow must declare concurrency")
+        block = match.group(1)
+        self.assertIn("group: release-${{ github.sha }}", block)
+        self.assertIn("cancel-in-progress: false", block)
+
+    def test_upgrade_verification_only_runs_where_it_can_gate_publication(self):
+        """升级截图只服务于 publish；push 触发的日常完整集成跑不到 publish，
+        再起第二台模拟器是纯浪费（实测 2.2~2.7 分钟/次）。"""
+        upgrade = job(RELEASE, "upgrade")
+        self.assertIn("github.event_name == 'workflow_dispatch'", upgrade)
+        # 门禁本身不能因此放松：publish 仍然要求 build 与 upgrade 都成功。
+        publish = job(RELEASE, "publish")
+        self.assertIn("needs.upgrade.result == 'success'", publish)
+
     def test_stable_release_uses_automated_gates_and_keeps_pinned_source(self):
         publish = job(RELEASE, "publish")
         # 正式版门禁是可复现的自动化检查（build + upgrade + Lint + 签名/校验和），
@@ -228,7 +258,13 @@ class WorkflowContractsTest(unittest.TestCase):
         self.assertIsNotNone(prep, "Lint 前必须有自备 web-ui 工具链的步骤")
         self.assertIn("!cancelled()", prep.group(0))
         self.assertIn("corepack prepare pnpm@", prep.group(0))
-        self.assertIn("pnpm --dir web-ui install", prep.group(0))
+        # 安装入口可以是直接 pnpm 命令，也可以是仓库统一的 pnpm-install.sh（带重试/镜像回退）。
+        # 两者都必须在 !cancelled() 的 lint 前置步骤里真实执行，不能只做版本打印。
+        self.assertTrue(
+            "pnpm --dir web-ui install" in prep.group(0)
+            or "scripts/ci/pnpm-install.sh" in prep.group(0),
+            "Lint 前置步骤必须真实安装 web-ui 依赖",
+        )
         # 工具链缺失时必须明确标注“这不是 lint 违规”，不能伪装成违规结论。
         self.assertIn("not a lint violation", lint.group(0))
 
@@ -251,6 +287,21 @@ class WorkflowContractsTest(unittest.TestCase):
                     offenders.append(path.name + ":" + str(lineno))
         self.assertEqual([], offenders)
 
+
+
+    def test_every_emulator_workflow_declares_concurrency(self):
+        """没写 concurrency 的模拟器工作流，连点几次 push 就会排出多个 45 分钟的 emulator job；
+        队列被打满之后 master 门禁也要排队十几分钟（实测 17 个排队 / 1 个在跑）。"""
+        missing = []
+        for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+            source = path.read_text(encoding="utf-8")
+            if "android-emulator-runner" not in source:
+                continue
+            if not re.search(r"(?m)^concurrency:\n", source):
+                missing.append(path.name)
+            elif "cancel-in-progress:" not in source:
+                missing.append(path.name + "(无 cancel-in-progress)")
+        self.assertEqual(missing, [], "模拟器工作流缺少 concurrency: " + ", ".join(missing))
 
 
 if __name__ == "__main__":

@@ -26,6 +26,7 @@ import me.rerere.rikkahub.data.ai.prompts.MemoryConsolidationConversation
 import me.rerere.rikkahub.data.ai.prompts.buildMemoryConsolidationInput
 import me.rerere.rikkahub.data.ai.prompts.buildMemoryConsolidationPrompt
 import me.rerere.rikkahub.data.ai.tools.MemoryToolNames
+import me.rerere.rikkahub.data.ai.memory.MemoryValueGate
 import me.rerere.rikkahub.data.ai.tools.buildMemoryTools
 import me.rerere.rikkahub.data.ai.tools.createMemoryConversationTools
 import me.rerere.rikkahub.data.ai.tools.dialogueMessages
@@ -179,7 +180,9 @@ class MemoryConsolidator(
             ?: error("No model available")
         val providerSetting = model.findProvider(settings.providers) ?: error("Provider not found")
         // 自动整理只增改；删文件只在用户手动要求清理整个记忆库时才允许
-        val tools = buildMemoryTools(memoryRepository, memoryId)
+        // RM-032：后台整理是自动写记忆的主路径，写入前先过本地「值不值得记」判定，
+        // 别让「帮我查一下」「谢谢」这类噪声落库后被每轮召回带上。
+        val tools = buildMemoryTools(memoryRepository, memoryId, valueGate = MemoryValueGate)
             .filter { fullReview || it.name != MemoryToolNames.DELETE } +
             createMemoryConversationTools(conversationRepo, assistantIds)
         val systemPrompt = buildMemoryConsolidationPrompt(fullReview)

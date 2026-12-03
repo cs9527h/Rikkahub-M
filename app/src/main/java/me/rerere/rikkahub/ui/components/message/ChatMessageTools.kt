@@ -26,10 +26,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,7 +38,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -262,6 +264,8 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
                                     modifier = Modifier
                                         .height(64.dp)
                                         .wrapContentWidth(),
+                                    // RM-005：LazyRow 的宽度约束是无界的，必须显式给解码高度
+                                    decodeHeight = 64.dp,
                                 )
                             }
                         }
@@ -321,10 +325,16 @@ private fun rememberToolDuration(tool: UIMessagePart.Tool, loading: Boolean): Du
     val startedAt = tool.startedAt
     val finishedAt = tool.finishedAt
     val running = loading && startedAt != null && finishedAt == null
-    val now by produceState(Clock.System.now(), running) {
-        while (running) {
-            value = Clock.System.now()
-            delay(100)
+    // RM-007：工具耗时每 100ms 刷新，只在界面可见时唤醒；后台不再无限循环
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var now by remember(running) { mutableStateOf(Clock.System.now()) }
+    LaunchedEffect(running, lifecycle) {
+        runTickerWhileVisible(
+            running = running,
+            visible = lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.STARTED) },
+            intervalMillis = 100,
+        ) {
+            now = Clock.System.now()
         }
     }
     return when {

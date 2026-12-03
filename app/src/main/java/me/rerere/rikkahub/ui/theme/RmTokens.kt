@@ -1,0 +1,298 @@
+package me.rerere.rikkahub.ui.theme
+
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.material3.Typography
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/**
+ * RM-011：Rikkahub-M 的 Material 3 Expressive 令牌层。
+ *
+ * 这套东西解决的是「哪里都写死 12.dp、24.dp 圆角、spring(600f, 0.8f)」的问题：
+ * 间距、形状、动效、排版都只有这一份定义，界面代码只取语义 token，不再自己发明数值。
+ *
+ * 全部是纯 Kotlin 数据（dp/sp 只是 Int/Float），JVM 单测可以直接断言标度单调、
+ * 映射确定，不需要跑模拟器。Compose 侧的 dp/Shape/AnimationSpec 转换都放在下面的
+ * 扩展里。
+ */
+enum class RmSpace(val dp: Int) {
+    /** 不额外加间距：列表首项、紧贴元素的场景。 */
+    None(0),
+    Hairline(2),
+    Xs(4),
+    Tight(6),
+    Sm(8),
+    Snug(10),
+    Md(12),
+    Lg(16),
+    Xl(20),
+    Xxl(24),
+    Xxxl(32),
+    Huge(40);
+
+    val value: Dp get() = dp.dp
+
+    companion object {
+        /** 间距标度的最小步长；所有 step 都是它的整数倍，方便对齐。 */
+        const val GRID_DP = 2
+    }
+}
+
+/** 形状标度：从直角到胶囊，圆角数值沿标度单调递增。 */
+data class RmShapeTokens(
+    val none: Int = 0,
+    val xs: Int = 6,
+    val sm: Int = 10,
+    val md: Int = 14,
+    val lg: Int = 20,
+    val xl: Int = 28,
+    /** 消息气泡主体圆角（既有视觉，保留）。 */
+    val bubble: Int = 24,
+    /** 靠头像一侧收紧的「尾巴」圆角。 */
+    val bubbleTail: Int = 6,
+    /** 气泡按下时圆角收拢到的值，制造 M3 Expressive 的「压扁」反馈。 */
+    val bubblePressed: Int = 12,
+    /** 胶囊形状用百分比表达，避免在大屏上变成超大圆角。 */
+    val capsulePercent: Int = 50,
+) {
+    /** 从小到大排列的圆角标度，供标度断言与统一取值使用。 */
+    val scale: List<Int> get() = listOf(none, xs, sm, md, lg, xl)
+}
+
+/**
+ * 弹簧规格。Material 3 Expressive 的「物理感」来自弹簧而不是固定时长，
+ * 所以空间类动效统一用弹簧，只有纯淡入淡出才用 tween。
+ */
+data class RmSpring(val stiffness: Float, val dampingRatio: Float) {
+    fun <T> spec(): SpringSpec<T> = spring(stiffness = stiffness, dampingRatio = dampingRatio)
+}
+
+data class RmTween(
+    val durationMillis: Int,
+    val easing: Easing = FastOutSlowInEasing,
+) {
+    fun <T> spec(): TweenSpec<T> = tween(durationMillis = durationMillis, easing = easing)
+}
+
+/**
+ * 动效标度。三档（fast/default/slow）与 Material 的 MotionScheme 对齐：
+ * 轻量反馈用 fast、常规进出用 default、整块内容重排用 slow。
+ */
+data class RmMotionTokens(
+    val spatialFast: RmSpring = RmSpring(stiffness = 1400f, dampingRatio = 0.9f),
+    val spatialDefault: RmSpring = RmSpring(stiffness = 800f, dampingRatio = 0.85f),
+    val spatialSlow: RmSpring = RmSpring(stiffness = 450f, dampingRatio = 0.8f),
+    val effectsFast: RmTween = RmTween(durationMillis = 100),
+    val effectsDefault: RmTween = RmTween(durationMillis = 180),
+    val effectsSlow: RmTween = RmTween(durationMillis = 300),
+    /** 按压 / 选中这类「手上有反馈」的动效，比常规空间动效更硬一点。 */
+    val press: RmSpring = RmSpring(stiffness = 900f, dampingRatio = 0.72f),
+    /** 分析、工具详情这类折叠面板展开。 */
+    val reveal: RmSpring = RmSpring(stiffness = 600f, dampingRatio = 0.8f),
+)
+
+/** 单个排版角色的数值定义。 */
+data class RmTypeSpec(
+    val sizeSp: Float,
+    val lineHeightSp: Float,
+    val weight: FontWeight,
+    val letterSpacingSp: Float,
+)
+
+/**
+ * 排版层级：display > headline > title > body > label。
+ *
+ * 字号与行高沿用 Material 3 的既有数值（不改变既有排版密度与用户字号比例），
+ * expressive 的部分体现在字重与字距：越大号的层级字重越高、字距越紧，
+ * 正文与标签保持开放字距，保证长文可读性。字体族保持产品默认（不使用
+ * GoogleSansFlex 可变字体，那是既有的产品决策，见 Type.kt 里被注释掉的写法）。
+ */
+object RmTypeScale {
+    val DisplayLarge = RmTypeSpec(57f, 64f, FontWeight.Bold, -0.6f)
+    val DisplayMedium = RmTypeSpec(45f, 52f, FontWeight.Bold, -0.4f)
+    val DisplaySmall = RmTypeSpec(36f, 44f, FontWeight.Bold, -0.3f)
+
+    val HeadlineLarge = RmTypeSpec(32f, 40f, FontWeight.SemiBold, -0.2f)
+    val HeadlineMedium = RmTypeSpec(28f, 36f, FontWeight.SemiBold, -0.1f)
+    val HeadlineSmall = RmTypeSpec(24f, 32f, FontWeight.SemiBold, 0f)
+
+    val TitleLarge = RmTypeSpec(22f, 28f, FontWeight.SemiBold, 0f)
+    val TitleMedium = RmTypeSpec(16f, 24f, FontWeight.SemiBold, 0.15f)
+    val TitleSmall = RmTypeSpec(14f, 20f, FontWeight.SemiBold, 0.1f)
+
+    val BodyLarge = RmTypeSpec(16f, 24f, FontWeight.Normal, 0.5f)
+    val BodyMedium = RmTypeSpec(14f, 20f, FontWeight.Normal, 0.25f)
+    val BodySmall = RmTypeSpec(12f, 16f, FontWeight.Normal, 0.4f)
+
+    val LabelLarge = RmTypeSpec(14f, 20f, FontWeight.Medium, 0.1f)
+    val LabelMedium = RmTypeSpec(12f, 16f, FontWeight.Medium, 0.5f)
+    val LabelSmall = RmTypeSpec(11f, 16f, FontWeight.Medium, 0.5f)
+
+    /** 按层级从大到小排列，供标度断言。 */
+    val hierarchy: List<Pair<String, RmTypeSpec>> = listOf(
+        "displayLarge" to DisplayLarge,
+        "displayMedium" to DisplayMedium,
+        "displaySmall" to DisplaySmall,
+        "headlineLarge" to HeadlineLarge,
+        "headlineMedium" to HeadlineMedium,
+        "headlineSmall" to HeadlineSmall,
+        "titleLarge" to TitleLarge,
+        "titleMedium" to TitleMedium,
+        "titleSmall" to TitleSmall,
+        "bodyLarge" to BodyLarge,
+        "bodyMedium" to BodyMedium,
+        "bodySmall" to BodySmall,
+        "labelLarge" to LabelLarge,
+        "labelMedium" to LabelMedium,
+        "labelSmall" to LabelSmall,
+    )
+
+    /** 强调变体在基础层级上再抬一档字重，用于「同一层级的重点信息」。 */
+    const val EMPHASIZED_WEIGHT_STEP = 200
+
+    private fun TextStyle.emphasized(): TextStyle =
+        copy(
+            fontWeight = FontWeight(
+                (fontWeight?.weight ?: FontWeight.Normal.weight) + EMPHASIZED_WEIGHT_STEP
+            )
+        )
+
+    /**
+     * 把标度套到 Material 的 [Typography] 上。
+     *
+     * 纯函数：同样的入参永远得到同样的 [Typography]，单测可以逐项对照断言。
+     */
+    fun applyTo(base: Typography): Typography = base.copy(
+        displayLarge = base.displayLarge.with(DisplayLarge),
+        displayMedium = base.displayMedium.with(DisplayMedium),
+        displaySmall = base.displaySmall.with(DisplaySmall),
+        headlineLarge = base.headlineLarge.with(HeadlineLarge),
+        headlineMedium = base.headlineMedium.with(HeadlineMedium),
+        headlineSmall = base.headlineSmall.with(HeadlineSmall),
+        titleLarge = base.titleLarge.with(TitleLarge),
+        titleMedium = base.titleMedium.with(TitleMedium),
+        titleSmall = base.titleSmall.with(TitleSmall),
+        bodyLarge = base.bodyLarge.with(BodyLarge),
+        bodyMedium = base.bodyMedium.with(BodyMedium),
+        bodySmall = base.bodySmall.with(BodySmall),
+        labelLarge = base.labelLarge.with(LabelLarge),
+        labelMedium = base.labelMedium.with(LabelMedium),
+        labelSmall = base.labelSmall.with(LabelSmall),
+        displayLargeEmphasized = base.displayLargeEmphasized.with(DisplayLarge).emphasized(),
+        displayMediumEmphasized = base.displayMediumEmphasized.with(DisplayMedium).emphasized(),
+        displaySmallEmphasized = base.displaySmallEmphasized.with(DisplaySmall).emphasized(),
+        headlineLargeEmphasized = base.headlineLargeEmphasized.with(HeadlineLarge).emphasized(),
+        headlineMediumEmphasized = base.headlineMediumEmphasized.with(HeadlineMedium).emphasized(),
+        headlineSmallEmphasized = base.headlineSmallEmphasized.with(HeadlineSmall).emphasized(),
+        titleLargeEmphasized = base.titleLargeEmphasized.with(TitleLarge).emphasized(),
+        titleMediumEmphasized = base.titleMediumEmphasized.with(TitleMedium).emphasized(),
+        titleSmallEmphasized = base.titleSmallEmphasized.with(TitleSmall).emphasized(),
+        bodyLargeEmphasized = base.bodyLargeEmphasized.with(BodyLarge).emphasized(),
+        bodyMediumEmphasized = base.bodyMediumEmphasized.with(BodyMedium).emphasized(),
+        bodySmallEmphasized = base.bodySmallEmphasized.with(BodySmall).emphasized(),
+        labelLargeEmphasized = base.labelLargeEmphasized.with(LabelLarge).emphasized(),
+        labelMediumEmphasized = base.labelMediumEmphasized.with(LabelMedium).emphasized(),
+        labelSmallEmphasized = base.labelSmallEmphasized.with(LabelSmall).emphasized(),
+    )
+
+    private fun TextStyle.with(spec: RmTypeSpec): TextStyle = copy(
+        fontSize = spec.sizeSp.sp,
+        lineHeight = spec.lineHeightSp.sp,
+        fontWeight = spec.weight,
+        letterSpacing = spec.letterSpacingSp.sp,
+    )
+}
+
+/**
+ * 语义化间距 token。
+ *
+ * 组件不再写 12.dp / 16.dp，而是说「消息之间的角色切换要拉开多少」。
+ * 每个值都指向 [RmSpace] 标度里的档位，改标度就整体生效。
+ */
+data class RmSpacingTokens(
+    // 聊天消息内部节奏
+    val messageVertical: RmSpace = RmSpace.Xs,
+    val messageHeaderGap: RmSpace = RmSpace.Sm,
+    val messageActionGap: RmSpace = RmSpace.Xs,
+    val messageActionRowPadding: RmSpace = RmSpace.Xs,
+    /** 同角色连续消息：贴紧，形成一组。 */
+    val messageSameRoleGap: RmSpace = RmSpace.Sm,
+    /** 角色切换：拉开，让「谁在说话」一眼可见。 */
+    val messageRoleChangeGap: RmSpace = RmSpace.Xl,
+    val messageListPadding: RmSpace = RmSpace.Lg,
+    // 通用区域内边距
+    val cardPadding: RmSpace = RmSpace.Lg,
+    val inlineGap: RmSpace = RmSpace.Sm,
+    val sectionGap: RmSpace = RmSpace.Xl,
+    val screenPadding: RmSpace = RmSpace.Lg,
+)
+
+/** 聊天界面专用的视觉常量（RM-013）。 */
+data class RmChatTokens(
+    val bubblePaddingHorizontal: RmSpace = RmSpace.Md,
+    val bubblePaddingVertical: RmSpace = RmSpace.Snug,
+    /** 头像直径：既有视觉 28dp，单独定义而不是借用间距档位，免得为了对齐标度把头像改小。 */
+    val avatarSizeDp: Int = 28,
+    val avatarTextGap: RmSpace = RmSpace.Sm,
+    /** 头像与名字之间更紧的那一档。 */
+    val avatarLabelGap: RmSpace = RmSpace.Tight,
+    /**
+     * 时间戳这层元信息的文字颜色角色：用 `onSurfaceVariant` 而不是把 `onSurface` 压暗。
+     *
+     * 实测（`RmMetadataContrastTest`）：把 onSurfaceVariant 乘上任何 <1 的透明度，都会让
+     * Claude / Minimal 的浅色主题掉到 4.2:1 以下（这两个主题的 onSurfaceVariant 本身只有
+     * 4.6–5.3:1）；反过来，onSurfaceVariant 不透明时 14 套配色全部 ≥4.5:1。
+     * 所以层级靠「颜色角色 + labelSmall 字号」表达，不靠透明度。
+     */
+    val metaTextAlpha: Float = 1f,
+    /** 允许的最低透明度：低于它必须重新验证对比度。 */
+    val metaTextAlphaMin: Float = 1f,
+)
+
+data class RmTokens(
+    val spacing: RmSpacingTokens = RmSpacingTokens(),
+    val shapes: RmShapeTokens = RmShapeTokens(),
+    val motion: RmMotionTokens = RmMotionTokens(),
+    val chat: RmChatTokens = RmChatTokens(),
+)
+
+val LocalRmTokens = staticCompositionLocalOf { RmTokens() }
+
+/** 界面代码取 token 的唯一入口：`RmTheme.spacing.messageRoleChangeGap`。 */
+object RmTheme {
+    val tokens: RmTokens
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalRmTokens.current
+
+    val spacing: RmSpacingTokens
+        @Composable
+        @ReadOnlyComposable
+        get() = tokens.spacing
+
+    val shapes: RmShapeTokens
+        @Composable
+        @ReadOnlyComposable
+        get() = tokens.shapes
+
+    val motion: RmMotionTokens
+        @Composable
+        @ReadOnlyComposable
+        get() = tokens.motion
+
+    val chat: RmChatTokens
+        @Composable
+        @ReadOnlyComposable
+        get() = tokens.chat
+}

@@ -12,6 +12,7 @@ import android.content.Context
 interface ChatDraftStore {
     fun read(conversationId: String): String?
     fun write(conversationId: String, text: String)
+    fun writeNow(conversationId: String, text: String) = write(conversationId, text)
     fun clear(conversationId: String)
 }
 
@@ -37,14 +38,16 @@ class SharedPreferencesChatDraftStore(context: Context) : ChatDraftStore {
         return sanitizeDraft(raw)
     }
 
-    override fun write(conversationId: String, text: String) {
+    override fun write(conversationId: String, text: String) = write(conversationId, text, commit = false)
+
+    // Backgrounding can precede process reclaim. Commit this bounded text snapshot before returning.
+    override fun writeNow(conversationId: String, text: String) = write(conversationId, text, commit = true)
+
+    private fun write(conversationId: String, text: String, commit: Boolean) {
         val clean = sanitizeDraft(text)
-        if (clean == null) {
-            clear(conversationId)
-            return
+        appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit(commit = commit) {
+            if (clean == null) remove(key(conversationId)) else putString(key(conversationId), clean)
         }
-        appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit { putString(key(conversationId), clean) }
     }
 
     override fun clear(conversationId: String) {

@@ -13,7 +13,7 @@ import org.junit.Test
 import kotlin.uuid.Uuid
 
 /**
- * RM-002 的规模矩阵：100 / 1,000 / 20,000 节点，每种规模都走一遍
+ * RM-002 的规模矩阵：100 / 1,000 / 10,000 / 20,000 节点，每种规模都走一遍
  * 发送、编辑、删除、重新生成、回退分支、导出、恢复（补齐全量后再裁剪）。
  *
  * 只覆盖会话层的内存与写入基线语义；Room 侧的「数据库一行不少」由
@@ -21,7 +21,7 @@ import kotlin.uuid.Uuid
  */
 class ConversationScaleMatrixTest {
 
-    private val sizes = listOf(100, 1_000, 20_000)
+    private val sizes = listOf(100, 1_000, 10_000, 20_000)
 
     /** 100 条的会话装不满 120 的窗口，这种规模用半页窗口，保证裁剪真的发生 */
     private fun windowFor(size: Int) = if (size > 120) 120 else size / 2

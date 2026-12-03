@@ -44,6 +44,25 @@ internal object ChatAdaptivePolicy {
 
     fun isTwoPane(widthDp: Float): Boolean = widthDp >= TWO_PANE_MIN_WIDTH_DP
 
+    /** 一次算完的布局结果，Composable 里只读结果，不再自己拼断点。 */
+    data class ChatWindowLayout(
+        val twoPane: Boolean,
+        val drawerWidthDp: Float,
+        val detailWidthDp: Float,
+    )
+
+    /**
+     * 当前窗口该用哪种布局。
+     *
+     * 单栏/双栏、抽屉宽度、详情区宽度都从这里出，跨断点时三者的变化是连续可测的，
+     * 不会出现「两边都算了一半」的中间态。
+     */
+    fun layoutFor(widthDp: Float, fontScale: Float): ChatWindowLayout = ChatWindowLayout(
+        twoPane = isTwoPane(widthDp),
+        drawerWidthDp = drawerWidthDp(widthDp, fontScale),
+        detailWidthDp = detailPaneWidthDp(widthDp, fontScale),
+    )
+
     /**
      * 会话列表宽度。
      *

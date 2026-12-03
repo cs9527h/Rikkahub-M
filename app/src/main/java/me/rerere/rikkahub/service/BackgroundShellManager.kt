@@ -22,6 +22,8 @@ import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.workspace.WorkspaceBackgroundCommand
+import me.rerere.workspace.WorkspaceTaskRegistry
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
 import kotlin.uuid.Uuid
@@ -49,7 +51,15 @@ private const val COMMAND_PREVIEW_CHARS = 80
 enum class BackgroundShellStatus {
     RUNNING,
     EXITED,
+
+    /** 被模型或用户终止 */
     KILLED,
+
+    /**
+     * 应用进程在这次命令跑完之前就结束了（被系统回收、用户强停、断电）。
+     * 进程没了，结果也拿不回来，只能看日志；这条命令不会再自行结束。
+     */
+    INTERRUPTED,
 }
 
 data class BackgroundShellTask(
@@ -103,12 +113,17 @@ data class BackgroundShellLogTail(
  * 命令自行结束时把结束通知发到会话收件箱 (见 [ConversationInbox]), 模型不需要轮询;
  * 模型在通知送达前已经读过结果或终止了命令时撤回。
  *
- * 任务只保存在内存里, 进程随应用进程一起结束, 应用重启后不再存在。
+ * 运行中的任务在内存里，状态变化同时写进 [registry]（断进程后还在）。
+ * 应用重启时 [registry] 里停在 RUNNING 的任务没有进程了，恢复成 [BackgroundShellStatus.INTERRUPTED]：
+ * 模型和用户能看到「上次没跑完」以及日志路径，而不是任务凭空消失。
  * 有命令在运行时由 [BackgroundShellForegroundService] 让进程留在前台。
  */
 class BackgroundShellManager(
     private val context: Context,
     private val workspaceRepository: WorkspaceRepository,
+    private val registry: WorkspaceTaskRegistry = WorkspaceTaskRegistry(
+        File(context.filesDir, "background_shell/tasks.jsonl")
+    ),
 ) {
     private class Handle(val command: WorkspaceBackgroundCommand) {
         val exited = CompletableDeferred<Unit>()
@@ -132,6 +147,41 @@ class BackgroundShellManager(
 
     private val _noticeEvents = MutableSharedFlow<BackgroundShellNoticeEvent>(extraBufferCapacity = 64)
     val noticeEvents: SharedFlow<BackgroundShellNoticeEvent> = _noticeEvents.asSharedFlow()
+
+    init {
+        recoverInterruptedTasks()
+    }
+
+    /**
+     * 上次进程结束时还在跑的任务：账本里改成 INTERRUPTED 并放进任务列表，
+     * 会话与工作区都还在的情况下用户能在任务面板里看到它们和日志。
+     */
+    private fun recoverInterruptedTasks() {
+        val recovered = runCatching { registry.recoverInterrupted() }
+            .onFailure { Log.e(TAG, "recover interrupted tasks failed", it) }
+            .getOrDefault(emptyList())
+        if (recovered.isEmpty()) return
+        _tasks.update { tasks ->
+            tasks + recovered.mapNotNull { record ->
+                val conversationId = record.conversationId
+                    ?.let { runCatching { Uuid.parse(it) }.getOrNull() }
+                    ?: return@mapNotNull null
+                val task = BackgroundShellTask(
+                    id = record.id,
+                    conversationId = conversationId,
+                    workspaceId = record.workspaceId,
+                    command = record.command,
+                    logPath = record.logPath.orEmpty(),
+                    startedAt = record.startedAt,
+                    status = BackgroundShellStatus.INTERRUPTED,
+                    exitCode = record.exitCode,
+                    endedAt = record.endedAt,
+                )
+                record.id to task
+            }.toMap()
+        }
+        Log.i(TAG, "recovered ${recovered.size} interrupted background command(s)")
+    }
 
     fun tasksOf(conversationId: Uuid): List<BackgroundShellTask> =
         _tasks.value.values.filter { it.conversationId == conversationId }.sortedBy { it.startedAt }
@@ -159,6 +209,18 @@ class BackgroundShellManager(
         val handle = Handle(backgroundCommand)
         handles[id] = handle
         _tasks.update { it + (id to task) }
+        // 账本只用于断进程后的恢复；写失败不影响命令本身
+        runCatching {
+            registry.register(
+                id = id,
+                workspaceId = workspaceId,
+                conversationId = conversationId.toString(),
+                command = command,
+                cwd = cwd,
+                logPath = backgroundCommand.logPath,
+                startedAt = task.startedAt,
+            )
+        }.onFailure { Log.w(TAG, "register task failed: $id", it) }
         BackgroundShellForegroundService.acquire(context, id, conversationId)
         // 每个命令一个守护线程等待退出, 不占用协程的 IO 线程池
         thread(name = "background-shell-$id", isDaemon = true) {
@@ -171,6 +233,8 @@ class BackgroundShellManager(
             onExit(id, handle, exitCode)
         }
         Log.i(TAG, "start: $id, conversation=$conversationId, workspace=$workspaceId")
+        // 新命令开始时顺手收敛旧的结束记录，长时间使用不会越积越多
+        pruneFinishedTasks()
         return task
     }
 
@@ -268,6 +332,9 @@ class BackgroundShellManager(
                 endedAt = endedAt,
             ))
         }
+        runCatching {
+            if (killed) registry.markKilled(id, exitCode, endedAt) else registry.markExited(id, exitCode, endedAt)
+        }.onFailure { Log.w(TAG, "persist exit failed: $id", it) }
         // 结束通知只在这里发出, 内容也在这里定下来, 之后每次请求都原样发送。
         // 要在标记结束之前发出: 读取输出看到结束后会撤回通知, 撤回必须排在发出之后
         val notice = _tasks.value[id]?.let { task ->
@@ -280,6 +347,8 @@ class BackgroundShellManager(
         notice?.let(_noticeEvents::tryEmit)
         handle.exited.complete(Unit)
         BackgroundShellForegroundService.release(context, id)
+        // 结束记录也要收敛；模型随后仍有短暂的输出读取窗口，淘汰只针对最老的记录
+        pruneFinishedTasks(endedAt)
     }
 
     private fun readNewOutput(handle: Handle, finished: Boolean): Pair<String, Long> {
@@ -294,6 +363,26 @@ class BackgroundShellManager(
         return bytes.decodeToString(0, length) to skipped
     }
 
+    /**
+     * RM-006：淘汰会一直留着的已结束命令记录（含句柄）。
+     * 运行中的任务不参与淘汰；结束记录的保留上限见 [FinishedTaskRetention]。
+     */
+    private fun pruneFinishedTasks(now: Long = System.currentTimeMillis()) {
+        val candidates = _tasks.value.values.map { task ->
+            FinishedTaskRetention.RetainedTask(
+                id = task.id,
+                finished = task.status != BackgroundShellStatus.RUNNING,
+                endedAt = task.endedAt,
+            )
+        }
+        val doomed = FinishedTaskRetention.idsToPrune(candidates, now)
+        if (doomed.isEmpty()) return
+        val doomedIds = doomed.toSet()
+        _tasks.update { tasks -> tasks - doomedIds }
+        doomedIds.forEach { handles.remove(it) }
+        Log.i(TAG, "pruneFinishedTasks: removed ${doomedIds.size} finished tasks")
+    }
+
     private fun withdrawNotice(conversationId: Uuid, id: String) {
         _noticeEvents.tryEmit(BackgroundShellNoticeEvent.Withdrawn(conversationId, noticeKey(id)))
     }
@@ -301,12 +390,19 @@ class BackgroundShellManager(
     private fun requireTask(conversationId: Uuid, id: String): BackgroundShellTask =
         _tasks.value[id]?.takeIf { it.conversationId == conversationId }
             ?: throw IllegalArgumentException(
-                "Unknown background command: $id. Background commands do not survive app restarts or conversation deletion."
+                "Unknown background command: $id. Interrupted commands stay visible in the task list; " +
+                    "commands disappear when their conversation or workspace is deleted."
             )
 
     private fun requireHandle(conversationId: Uuid, id: String): Handle {
-        requireTask(conversationId, id)
-        return handles[id] ?: error("Unknown background command: $id")
+        val task = requireTask(conversationId, id)
+        return handles[id] ?: error(
+            if (task.status == BackgroundShellStatus.INTERRUPTED) {
+                "Background command $id was interrupted when the app process exited; its log is at ${task.logPath}"
+            } else {
+                "Unknown background command: $id"
+            }
+        )
     }
 
     private fun newId(): String {

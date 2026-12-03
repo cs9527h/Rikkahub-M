@@ -1,9 +1,17 @@
 package me.rerere.rikkahub.ui.components.message
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class StreamingTextSamplerTest {
     private val stressDocument = buildString {
         append("# 压力测试\n\n")
@@ -54,5 +62,103 @@ class StreamingTextSamplerTest {
         assertEquals(partial, sampler.current)
         val completed = "```kotlin\nval f = \"\$\$\\frac{1}{2}\$\$\"\n```"
         assertEquals(completed, sampler.accept(completed, streaming = false))
+    }
+
+    @Test
+    fun `idle needs no timer and each change window shows the latest tail once`() = runTest {
+        val source = MutableStateFlow("initial")
+        val sampler = StreamingTextSampler(source.value)
+        val rendered = mutableListOf<String>()
+        var waits = 0
+        backgroundScope.launch {
+            sampler.collectChanges(source, 50L, waitForInterval = {
+                waits++
+                delay(it)
+            }, publish = { rendered += it })
+        }
+        runCurrent()
+        advanceTimeBy(5_000)
+        assertEquals(0, waits)
+        assertEquals("initial", sampler.current)
+
+        source.value = "chunk 1"
+        runCurrent()
+        advanceTimeBy(20)
+        source.value = "chunk 2"
+        runCurrent()
+        advanceTimeBy(29)
+        source.value = "last chunk in burst"
+        runCurrent()
+        assertTrue(rendered.isEmpty())
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(listOf("last chunk in burst"), rendered)
+        assertEquals(1, waits)
+
+        source.value = "last chunk in burst + small tail"
+        runCurrent()
+        advanceTimeBy(50)
+        runCurrent()
+        assertEquals(listOf("last chunk in burst", "last chunk in burst + small tail"), rendered)
+        advanceTimeBy(5_000)
+        assertEquals(2, waits)
+    }
+
+    @Test
+    fun `returning to the displayed value does not publish or restart the timer`() = runTest {
+        val source = MutableStateFlow("initial")
+        val sampler = StreamingTextSampler(source.value)
+        val rendered = mutableListOf<String>()
+        var waits = 0
+        backgroundScope.launch {
+            sampler.collectChanges(source, 50L, waitForInterval = {
+                waits++
+                delay(it)
+            }, publish = { rendered += it })
+        }
+        runCurrent()
+        source.value = "transient"
+        runCurrent()
+        advanceTimeBy(20)
+        source.value = "initial"
+        runCurrent()
+        advanceTimeBy(5_000)
+        assertTrue(rendered.isEmpty())
+        assertEquals(1, waits)
+
+        source.value = "real change"
+        runCurrent()
+        advanceTimeBy(50)
+        runCurrent()
+        assertEquals(listOf("real change"), rendered)
+        assertEquals(2, waits)
+    }
+
+    @Test
+    fun `an unobserved transient at the end of a window cannot replace the last emission`() = runTest {
+        val source = MutableStateFlow("A")
+        val sampler = StreamingTextSampler(source.value)
+        val rendered = mutableListOf<String>()
+        backgroundScope.launch {
+            sampler.collectChanges(source, 50L, waitForInterval = {
+                delay(it)
+                // The producer cannot run until this turn yields. A direct lookahead would see C.
+                source.value = "unobserved C"
+            }, publish = {
+                rendered += it
+                source.value = "B"
+            })
+        }
+        runCurrent()
+        source.value = "B"
+        runCurrent()
+        advanceTimeBy(50)
+        runCurrent()
+        assertEquals(listOf("B"), rendered)
+        assertEquals("B", sampler.current)
+
+        // The source returned to the last emitted value; no extra event is needed to recover.
+        advanceTimeBy(5_000)
+        assertEquals(listOf("B"), rendered)
     }
 }

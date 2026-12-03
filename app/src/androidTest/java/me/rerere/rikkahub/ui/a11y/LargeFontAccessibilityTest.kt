@@ -10,13 +10,23 @@ import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -26,6 +36,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import me.rerere.ai.provider.BuiltInTools
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelType
 import me.rerere.ai.provider.ProviderSetting
@@ -35,6 +46,8 @@ import me.rerere.rikkahub.ui.components.ai.ModelSelectorButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceButtons
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceLabel
+import me.rerere.rikkahub.ui.pages.setting.BuiltInToolsSettings
+import me.rerere.rikkahub.ui.pages.setting.WebPasswordVisibilityButton
 import me.rerere.rikkahub.ui.pages.setting.components.textFieldItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -231,6 +244,74 @@ class LargeFontAccessibilityTest {
         compose.onNodeWithContentDescription(showApiKey).assertIsDisplayed()
         compose.onNodeWithContentDescription(hidePrivateKey).assertIsDisplayed()
         compose.runOnIdle { assertEquals(0, credentialEdits) }
+    }
+
+    @Test
+    fun builtInToolRowsExposeOneLabeledSwitchEach() {
+        val selected = mutableStateOf<Set<BuiltInTools>>(setOf(BuiltInTools.UrlContext))
+        var writes = 0
+        compose.setContent {
+            MaterialExpressiveTheme {
+                BuiltInToolsSettings(tools = selected.value, onUpdateTools = {
+                    selected.value = it
+                    writes++
+                })
+            }
+        }
+
+        // The decorative trailing glyph must not be a second focus/action target.
+        compose.onAllNodes(hasClickAction(), useUnmergedTree = true).assertCountEquals(3)
+        val switchRole = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)
+        val search = compose.onNode(hasText(context.getString(R.string.setting_page_built_in_tools_search)) and switchRole)
+        val urlContext = compose.onNode(
+            hasText(context.getString(R.string.setting_page_built_in_tools_url_context)) and switchRole
+        )
+        search.assertIsDisplayed().assertIsOff().performClick()
+        search.assertIsOn()
+        urlContext.assertIsOn()
+        compose.runOnIdle {
+            assertEquals(1, writes)
+            assertEquals(setOf(BuiltInTools.Search, BuiltInTools.UrlContext), selected.value)
+        }
+        search.performClick()
+        search.assertIsOff()
+        urlContext.assertIsOn()
+        compose.runOnIdle { assertEquals(2, writes) }
+    }
+
+    @Test
+    fun webPasswordVisibilityButtonAnnouncesItsNextAction() {
+        val subject = context.getString(R.string.setting_page_web_server_password)
+        val show = context.getString(R.string.setting_provider_page_show_credential, subject)
+        val hide = context.getString(R.string.setting_provider_page_hide_credential, subject)
+        val visible = mutableStateOf(false)
+        var toggles = 0
+
+        compose.setContent {
+            val density = LocalDensity.current
+            MaterialExpressiveTheme {
+                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
+                    WebPasswordVisibilityButton(visible = visible.value, onClick = {
+                        visible.value = !visible.value
+                        toggles++
+                    })
+                }
+            }
+        }
+
+        val buttonRole = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        compose.onAllNodes(hasClickAction(), useUnmergedTree = true).assertCountEquals(1)
+        compose.onNodeWithContentDescription(show).assertIsDisplayed().assert(buttonRole)
+            .assertHasClickAction().performClick()
+        compose.onNodeWithContentDescription(show).assertDoesNotExist()
+        compose.onNodeWithContentDescription(hide).assertIsDisplayed().assert(buttonRole)
+            .assertHasClickAction().performClick()
+        compose.onNodeWithContentDescription(hide).assertDoesNotExist()
+        compose.onNodeWithContentDescription(show).assertIsDisplayed()
+        compose.runOnIdle {
+            assertEquals(2, toggles)
+            assertEquals(false, visible.value)
+        }
     }
 
     private fun showChoiceGroup(fontScale: Float) {

@@ -329,6 +329,7 @@ class ChatRequestFactory(
                     query = latestUser.toText(),
                     hasTools = hasTools,
                     store = memoryRecallStore,
+                    conversationId = turn.conversationId,
                 )
                 TurnRecall(latestUser.id, injection).also { turn.recall = it }
             }

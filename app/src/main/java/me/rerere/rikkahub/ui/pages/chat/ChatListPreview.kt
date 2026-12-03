@@ -145,7 +145,7 @@ internal fun ChatListPreview(
     messageTopOffset: Int,
     settings: Settings,
     hazeState: HazeState,
-    onJumpToMessage: (Int) -> Unit,
+    onJumpToMessage: (Uuid) -> Unit,
 ) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val query = searchQuery.trim()
@@ -171,7 +171,8 @@ internal fun ChatListPreview(
     }
 
     // 打开时的阅读位置；概览期间聊天列表不动，记一次就够。
-    // 列表只装了最近一页，firstVisibleItemIndex 是窗口内下标，要换算回全会话下标。
+    // firstVisibleItemIndex 是 LazyColumn 行号，减去表头偏移再加窗口起点，换回已加载数组的
+    // 数组下标（与下面 rounds 的 firstIndex/lastIndex 同一坐标系）；不是会话全局下标。
     val currentIndex = remember {
         (chatListState.firstVisibleItemIndex - messageTopOffset + messageStart).coerceAtLeast(0)
     }
@@ -234,7 +235,7 @@ internal fun ChatListPreview(
                         round = round,
                         query = query,
                         isCurrent = currentIndex in round.firstIndex..round.lastIndex,
-                        onClick = { onJumpToMessage(round.firstIndex) },
+                        onClick = { onJumpToMessage(round.id) },
                         modifier = Modifier.animateItem(),
                     )
                     return@items
@@ -246,7 +247,7 @@ internal fun ChatListPreview(
                     assistant = assistant,
                     model = reply?.let { it.modelId?.let(modelById::get) ?: it.snapshotModel() },
                     isCurrent = currentIndex in round.firstIndex..round.lastIndex,
-                    onClick = { onJumpToMessage(round.firstIndex) },
+                    onClick = { onJumpToMessage(round.id) },
                     modifier = Modifier.animateItem(),
                 )
             }
