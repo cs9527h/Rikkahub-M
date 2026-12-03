@@ -198,6 +198,47 @@ class WorkflowContractsTest(unittest.TestCase):
         self.assertIn("github.event_name != 'pull_request'", instrumented)
         self.assertIn("ci:full", instrumented)
 
+    def test_release_lint_gate_provisions_its_own_toolchain(self):
+        """Lint 是发布必过门禁，即使前面步骤被跳过也必须能真跑。
+
+        回归案例 run 47132575236 / job 144345979816：guard contracts 先失败，
+        setup-node 与 "Prepare web-ui build tools" 因此被跳过，Lint 步骤再跑
+        :app:lintGithubDebug 时 :web:buildWebUi 找不到 pnpm 而失败，最终在
+        Actions 上显示成一条并不存在的 "lint 违规"。所以 Lint 之前必须有一个
+        同样在 !cancelled() 下执行、且自备 pnpm 的准备步骤。
+        """
+        build = job(RELEASE, "build")
+        lint = re.search(r"(?ms)- name: Android Lint.*?(?=\n      - |\Z)", build)
+        self.assertIsNotNone(lint, "release 必须保留必过的 Android Lint 步骤")
+        self.assertIn("!cancelled()", lint.group(0))
+        prep = re.search(r"(?ms)- name: Prepare web-ui toolchain for lint\n(.*?)(?=      - name: Android Lint)", build)
+        self.assertIsNotNone(prep, "Lint 前必须有自备 web-ui 工具链的步骤")
+        self.assertIn("!cancelled()", prep.group(0))
+        self.assertIn("corepack prepare pnpm@", prep.group(0))
+        self.assertIn("pnpm --dir web-ui install", prep.group(0))
+        # 工具链缺失时必须明确标注“这不是 lint 违规”，不能伪装成违规结论。
+        self.assertIn("not a lint violation", lint.group(0))
+
+
+    def test_every_workflow_gradle_call_goes_through_the_retry_wrapper(self):
+        """所有工作流的 Gradle 调用都必须走 gradle-retry.sh。
+
+        Maven Central 429 / CDN 截断是基础设施故障，裸调 ./gradlew 会把它们
+        直接记成代码失败（ui-screenshots 的 assembleGithubDebug 就曾经如此）。
+        """
+        offenders = []
+        for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
+            for lineno, line in enumerate(path.read_text().splitlines(), 1):
+                if "./gradlew" not in line:
+                    continue
+                stripped = line.strip()
+                if stripped.startswith("chmod ") or stripped.startswith("#"):
+                    continue
+                if "scripts/ci/gradle-retry.sh" not in line:
+                    offenders.append(path.name + ":" + str(lineno))
+        self.assertEqual([], offenders)
+
+
 
 if __name__ == "__main__":
     unittest.main()
