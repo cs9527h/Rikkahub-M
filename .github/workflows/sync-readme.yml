@@ -2,6 +2,13 @@ name: Sync README release block
 
 # 正式 Release 发布后，把版本号、下载链接、大小、SHA-256 与本版摘要写回各语言 README。
 # 只处理 draft=false 且 prerelease=false 的发布；失败时保留上次正确内容。
+#
+# RM-074 权限隔离约定：
+# - 顶层 permissions 为空，contents: write 只给 sync job。
+# - workflow_run 只监听本仓库的「Rikkahub-M release」（它本身只由 master push /
+#   tag / 手动触发），因此不会因为外部 PR 而带写令牌跑起来。
+# - 检出的是 master 分支本身，不碰 github.event.workflow_run.head_sha，
+#   不可信提交不会进入这个持有写令牌的 job。
 
 on:
   # Release 由 release.yml 用 GITHUB_TOKEN 创建，release 事件不会再触发工作流，
@@ -11,8 +18,7 @@ on:
     types: [completed]
   workflow_dispatch:
 
-permissions:
-  contents: write
+permissions: {}
 
 concurrency:
   group: readme-sync
@@ -23,6 +29,8 @@ jobs:
     name: Update README blocks
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
