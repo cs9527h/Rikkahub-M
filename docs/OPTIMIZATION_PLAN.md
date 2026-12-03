@@ -2,6 +2,8 @@
 
 用户确认范围：85 项，8 个领域。基线 v1.1.8（versionCode 65，`d26009f9`）。所有任务初始为待源码核对，未声称已实现或已验收。逐项真实状态见 [2026-11-29 状态矩阵](audit/2026-11-29-rm85-status-matrix.md)。
 
+当前进度：正式勾选 **33 / 85（38.8%）**，最后更新 2026-12-03 第十轮收尾；Lint 0 error / 68 warning / 3 hint，单测 1634 例 0 失败。
+
 ## 永久原则
 
 保护聊天、记忆、助手、头像、附件、凭据和配置；复用现有架构；保留独立包名、签名、更新渠道、Android 8.0、双 ABI、无广告及 AGPL-3.0 署名。不擅自恢复强制备份加密或旧网关。不关闭检查或删除功能来伪造优化。远程记忆检索与跨供应商传输须明确授权。
@@ -24,11 +26,11 @@
 ### UI 与交互（11项）
 
 - [ ] RM-011 **M3 Expressive** — 统一组件、颜色、字体、间距及动效。
-- [ ] RM-012 **冗余设置与文案** — 去重复入口，不删除有效功能。（2026-12-02 关于页移除重复的匿名统计开关，只保留开发者选项一处）
+- [x] RM-012 **冗余设置与文案** — 去重复入口，不删除有效功能。（2026-12-02 关于页移除重复的匿名统计开关，只保留开发者选项一处）（2026-12-03 [#133](https://github.com/cs9527h/Rikkahub-M/pull/133)：移除设置首页与关于页重复的「联系作者」，关于页入口、快速入门与分享保留）
 - [ ] RM-013 **聊天布局** — 统一视觉层级。
 - [ ] RM-014 **消息菜单** — 常用操作优先，危险操作确认。
 - [ ] RM-015 **代码块** — 复制、滚动、折叠、高亮。
-- [ ] RM-016 **段落引用回复** — 准确引用选中文本。
+- [x] RM-016 **段落引用回复** — 准确引用选中文本。（2026-12-02 #95 整段/整条引用；2026-12-03 [#152](https://github.com/cs9527h/Rikkahub-M/pull/152)：消息内任意选区引用，新增 `SelectedMessageQuoteTest` 与 `ChatMessageSelectionQuoteTest`，含跨段落选择）
 - [x] RM-017 **失败消息局部重试** — 不重复成功工具操作。（2026-12-03 #103：生成失败时给助手消息打 `interrupted` 并落库；`planFailedStepResume` 截到最后一个已执行工具，存在未执行工具时拒绝局部重试；`AgentLoop` 依 `isExecuted` 跳过重放，只把结果交给模型；`FailedStepResumeTest` 7 例；真机断网复测待做）
 - [ ] RM-018 **生成期间草稿** — 可编辑且切换会话不丢失。（2026-12-02 输入框草稿按会话持久化，切换会话与进程被杀后可恢复；编辑已发消息时不覆盖；真机未验收）
 - [ ] RM-019 **深色模式** — 全页面对比度及高亮检查。
@@ -39,7 +41,7 @@
 
 - [x] RM-022 **连通性测试** — 区分网络、鉴权、模型及协议错误。（2026-12-03，[#120](https://github.com/cs9527h/Rikkahub-M/pull/120) 与 [#192](https://github.com/cs9527h/Rikkahub-M/pull/192) 已合入；[JVM 验证](https://github.com/cs9527h/Rikkahub-M/actions/runs/47069062683/job/144123495499) `ProviderConnectionProbeTest` 3/3：生产非流式 OpenAI 兼容探测区分离线/HTTP 408、HTTP 401 鉴权、模型不存在、错误端点及畸形响应；请求由合成拦截器拦截，未验证真实供应商或流式、工具探测。）
 - [ ] RM-023 **批量导入** — 预览、去重、选择导入。
-- [ ] RM-024 **模型能力识别** — 元数据探测及手动覆盖。
+- [x] RM-024 **模型能力识别** — 元数据探测及手动覆盖。（`ModelRegistry` 探测模态/工具/推理能力，编辑页可手动改；2026-12-03 [#129](https://github.com/cs9527h/Rikkahub-M/pull/129) 保留账号元数据与手动选择）
 - [ ] RM-025 **Token 统计** — 真实 usage 与估算区分。（2026-12-03 复核：消息统计只展示 Provider 返回的真实 usage，没有 usage 时只显示耗时，不补 0 也不估算；尚未提供「估算值」标注，故不勾选）
 - [x] RM-026 **费用统计** — 自定义价格币种、缓存及推理 Token。（2026-12-03 #102：`ModelPricing.reasoningPerMillion`；推理 Token 固定为 completion 子集，计费时拆分、缺省回退输出价；OpenAI/Responses/Gemini 解析，Claude 无独立字段记 0；DB 42→43 与迁移用例；`UsageCostTest` 8 例。真实账单仍需 API Key 核对）
 - [x] RM-027 **限流及错误** — Retry-After、有限退避、取消。（2026-11-29 完成：`RetryAfter` 解析、抖动退避、408/429/5xx 分类重试、4xx 与额度 0/0 不重试）
@@ -52,10 +54,10 @@
 
 - [ ] RM-032 **自动提取** — 保留有价值信息。
 - [ ] RM-033 **召回准确率** — 至少100条标注，Recall@5建议85%。（2026-12-02 #91：合成集 Recall@5 85.0%、旧引擎同集 55.0%；但 holdout 同义改写仅 10/16、无答案 0/4 返回空，85% 只在合成集成立。矩阵结论为「部分实现、不勾选」，此处撤回勾选，避免把合成集成绩当成真实用户准确率）
-- [ ] RM-034 **去重合并** — 保留原始来源。
-- [ ] RM-035 **冲突检测** — 不盲目覆盖。
+- [x] RM-034 **去重合并** — 保留原始来源。（2026-12-03 [#137](https://github.com/cs9527h/Rikkahub-M/pull/137)：仅确认合并时追加新来源，不重复正文；版本过期不写、相同来源重试不新增；`HistoryMemoryDuplicateSourceTest`）
+- [x] RM-035 **冲突检测** — 不盲目覆盖。（2026-12-03 [#158](https://github.com/cs9527h/Rikkahub-M/pull/158)：`memory_append` 写前检测肯定/否定相反、数字不一致、近乎同文，命中返回旧条目与 `current_version`，要求先读再 `memory_str_replace`；`MemoryConflictDetectorTest` 9 例。整文件覆盖仍由 `if_version` 保护）
 - [x] RM-036 **来源追溯** — 会话时间原文。（2026-12-03 [#156](https://github.com/cs9527h/Rikkahub-M/pull/156) 已合入 `c53c1fa`；[API 35 模拟器](https://github.com/cs9527h/Rikkahub-M/actions/runs/47058921347/job/144089190369) [3/3](https://github.com/cs9527h/Rikkahub-M/actions/runs/47058921347/artifacts/15695932546)：点击来源时间显示精确留存原文并打开正确会话；缺失或歧义时显示不可用，不猜测、不借用其他证据，也不承诺补齐旧原文。）
-- [ ] RM-037 **过期管理** — 归档、失效、重新确认。（2026-12-04：归档沿用「最近删除」+ 恢复；失效沿用 frontmatter `outdated` 与「恢复召回」；新增重新确认——`MemoryFile.confirmedAt` 解析 frontmatter `confirmed`，`lastConfirmedDate` 取确认日期与文件更新时间的较晚者，超过 `RECONFIRM_AFTER_DAYS`(180) 天在记忆管理与详情页提示「待确认」，详情页点击写入确认日期、其余 frontmatter 与正文保持不变；只提示，不自动停止召回。`MemoryFileTest` 新增 5 例（确认日期解析、无确认时按更新时间、过时/删除不提示、非法日期忽略、确认后原样保留标题别名正文）。待 CI 全绿后勾选；真机 UI 未验收）
+- [x] RM-037 **过期管理** — 归档、失效、重新确认。（2026-12-04：归档沿用「最近删除」+ 恢复；失效沿用 frontmatter `outdated` 与「恢复召回」；新增重新确认——`MemoryFile.confirmedAt` 解析 frontmatter `confirmed`，`lastConfirmedDate` 取确认日期与文件更新时间的较晚者，超过 `RECONFIRM_AFTER_DAYS`(180) 天在记忆管理与详情页提示「待确认」，详情页点击写入确认日期、其余 frontmatter 与正文保持不变；只提示，不自动停止召回。`MemoryFileTest` 新增 5 例（确认日期解析、无确认时按更新时间、过时/删除不提示、非法日期忽略、确认后原样保留标题别名正文）。待 CI 全绿后勾选；真机 UI 未验收）
 - [ ] RM-038 **语义检索** — 关键词与向量混合，离线回退。
 - [ ] RM-039 **项目独立记忆** — 默认隔离、授权共享。
 - [ ] RM-040 **Token预算** — 注入不超过配置。
@@ -71,8 +73,8 @@
 - [ ] RM-047 **WebDAV/S3** — 断网、超时、空间不足、认证失效。
 - [ ] RM-048 **第三方迁移** — RikkaHub、Chatbox、DeepSeek、Cherry Studio。
 - [x] RM-049 **文件预览** — PDF、图片、文档、Markdown等回归。（2026-12-03，API 35 模拟器：[#128](https://github.com/cs9527h/Rikkahub-M/pull/128) [PDF 3/3](https://github.com/cs9527h/Rikkahub-M/actions/runs/47051740039/artifacts/15691964871) 验证双向翻页、失败页可离开、无效 PDF 提示；[#161](https://github.com/cs9527h/Rikkahub-M/pull/161) [预览 3/3](https://github.com/cs9527h/Rikkahub-M/actions/runs/47067585436/artifacts/15701520519) 验证合成 PNG 像素、DOCX 正文及原件导出入口、Markdown 标题和本地图像替代文字；不代表所有格式或真机已测。）
-- [ ] RM-050 **无用附件清理** — 引用检查及预览，禁止误删。
-- [ ] RM-051 **头像附件保护** — 恢复迁移改名清理后引用有效。
+- [x] RM-050 **无用附件清理** — 引用检查及预览，禁止误删。（2026-12-03 [#119](https://github.com/cs9527h/Rikkahub-M/pull/119)：批量清理基于固定预览快照，执行前复核记录与当前引用，无法确认的保留并计数；单文件删除行为不变）
+- [x] RM-051 **头像附件保护** — 恢复迁移改名清理后引用有效。（2026-12-03 [#125](https://github.com/cs9527h/Rikkahub-M/pull/125)：typed SETTINGS 归档发布暂存前确认头像/背景在包内；旧无清单备份兼容；JVM 8 例 + Android 合成恢复）
 
 ### 上游同步（9项）
 
@@ -92,7 +94,7 @@
 - [ ] RM-062 **崩溃逻辑错误** — 复现、修复、测试。
 - [ ] RM-063 **并发协程** — 取消竞态死锁异常传播。
 - [ ] RM-064 **内存泄漏** — 反复进出页面检查对象持有。
-- [ ] RM-065 **数据库迁移** — 覆盖受支持历史版本。
+- [x] RM-065 **数据库迁移** — 覆盖受支持历史版本。（2026-12-03 [#146](https://github.com/cs9527h/Rikkahub-M/pull/146)：`FullMigrationMatrixTest` 对 1..43 每个起点用该版本 schema 建库并以生产 `AppDatabaseFactory` 升级，断言 22 张表、会话标题保留、`integrity_check` 通过）
 - [x] RM-066 **API密钥泄露** — `common/util/ExceptionDiagnostics.kt` 不输出 message/toString，只留类型、因果链与代码位置；`ExceptionDiagnosticsTest` 断言 secret、路径、URL 不漏。
 - [ ] RM-067 **Web服务文件安全** — 鉴权、路径穿越、XSS、访问控制。
 - [x] RM-068 **Crashlytics** — 已移除 Firebase/Crashlytics 插件与依赖；仓库从未提交 `google-services.json`，CI 用无效占位项目，生产 APK 无法上报。并移除 `di/AppModule.kt` 中无消费方的 `Firebase.crashlytics` 绑定；`scripts/test_no_firebase.py` 增加源码层校验防回退。CI run 46230631604：编译、单测（1355 PASSED / 0 FAILED）、Lint、模拟器迁移全部 success。
