@@ -26,8 +26,6 @@ internal fun recallTerms(query: String): Set<String> =
         }
     }.filter { it.length >= 2 && it !in stopWords }.distinct().take(48).toSet()
 
-internal fun memoryRelevance(file: MemoryFile, terms: Set<String>): Int = memoryMatch(file, terms).score
-
 internal data class MemoryMatch(
     /** 标题、路径、别名的命中次数 */
     val headingHits: Int,
