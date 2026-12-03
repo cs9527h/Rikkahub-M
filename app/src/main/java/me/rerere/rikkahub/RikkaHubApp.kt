@@ -29,6 +29,7 @@ import kotlinx.coroutines.runBlocking
 import me.rerere.common.android.appTempFolder
 import me.rerere.common.util.formatExceptionForLog
 import me.rerere.common.util.runCatchingCancellable
+import me.rerere.rikkahub.startup.StartupMaintenanceGate
 import me.rerere.rikkahub.data.ai.MemoryConsolidationScheduler
 import me.rerere.rikkahub.data.ai.memory.HistoryMemoryManager
 import me.rerere.rikkahub.data.datastore.SettingsStore
@@ -67,6 +68,7 @@ private const val TAG = "RikkaHubApp"
 
 /** 首帧之后再开始清理类维护，避免冷启动时与首屏抢 IO。 */
 private const val STARTUP_MAINTENANCE_DELAY_MS = 1_200L
+private const val STARTUP_MAINTENANCE_FALLBACK_MS = 5_000L
 
 const val CHAT_COMPLETED_NOTIFICATION_CHANNEL_ID = "chat_completed"
 const val CHAT_LIVE_UPDATE_NOTIFICATION_CHANNEL_ID = "chat_live_update"
@@ -75,6 +77,12 @@ const val MEDIA_CREATION_NOTIFICATION_CHANNEL_ID = "media_creation"
 const val MEMORY_DREAM_NOTIFICATION_CHANNEL_ID = "memory_dream"
 
 class RikkaHubApp : Application() {
+    internal val startupMaintenanceGate = StartupMaintenanceGate(
+        mainDispatcher = Dispatchers.Main.immediate,
+        minimumDelayMillis = STARTUP_MAINTENANCE_DELAY_MS,
+        fallbackMillis = STARTUP_MAINTENANCE_FALLBACK_MS,
+    )
+
     override fun onCreate() {
         super.onCreate()
         // onCreate 里包含 runBlocking 恢复，同步 Trace 段不能跨挂起点；
@@ -247,7 +255,7 @@ class RikkaHubApp : Application() {
     /** 首帧之后串行执行的启动维护：清理临时文件、校准文件表、解压内置技能。 */
     private fun startDeferredMaintenance() {
         get<AppScope>().launch(Dispatchers.IO) {
-            delay(STARTUP_MAINTENANCE_DELAY_MS)
+            startupMaintenanceGate.awaitStart()
             runMaintenanceStep("incrementLaunchCount") { get<SettingsStore>().incrementLaunchCount() }
             // 头像清理/监听不参与首屏；放到维护队列里，避免设置流和首次磁盘读同时抢 IO。
             runMaintenanceStep("avatarWatcher") { get<AvatarStorage>().start(get<AppScope>()) }
