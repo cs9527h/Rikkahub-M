@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.components.richtext
 
 import android.content.Context
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -26,7 +28,10 @@ import me.rerere.rikkahub.data.datastore.DisplaySetting
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
+import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.context.Navigator
+import me.rerere.ui.toast.Toaster
+import me.rerere.ui.toast.rememberToasterState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -37,7 +42,12 @@ class CodeBlockInteractionTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private var copied: String? = null
 
-    private fun show(code: String, autoCollapse: Boolean, autoWrap: Boolean): StateRestorationTester {
+    private fun show(
+        code: String,
+        language: String = "kotlin",
+        autoCollapse: Boolean,
+        autoWrap: Boolean,
+    ): StateRestorationTester {
         return StateRestorationTester(compose).also { restoration ->
             restoration.setContent {
                 val platformClipboard = LocalClipboard.current
@@ -58,13 +68,18 @@ class CodeBlockInteractionTest {
                     )
                 }
                 val navigator = remember { Navigator(mutableListOf()) }
+                val toaster = rememberToasterState()
                 MaterialExpressiveTheme {
                     CompositionLocalProvider(
                         LocalSettings provides settings,
                         LocalNavController provides navigator,
                         LocalClipboard provides clipboard,
+                        LocalToaster provides toaster,
                     ) {
-                        HighlightCodeBlock(code, "kotlin", modifier = Modifier.width(260.dp))
+                        Box {
+                            HighlightCodeBlock(code, language, modifier = Modifier.width(260.dp))
+                            Toaster(toaster)
+                        }
                     }
                 }
             }
@@ -81,6 +96,25 @@ class CodeBlockInteractionTest {
     }
 
     @Test
+    fun copyReportsThroughToaster() {
+        val code = (1..15).joinToString("\n") { "line $it" }
+        show(code, autoCollapse = true, autoWrap = true)
+        compose.onNodeWithContentDescription(context.getString(R.string.code_block_copy)).performClick()
+        val confirmation = context.getString(R.string.code_block_copied)
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithText(confirmation).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText(confirmation).assertIsDisplayed()
+        compose.runOnIdle { assertEquals(code, copied) }
+    }
+
+    @Test
+    fun collapsedBlockReportsHowManyLinesAreHidden() {
+        show((1..14).joinToString("\n") { "line $it" }, autoCollapse = true, autoWrap = true)
+        compose.onNodeWithText(context.getString(R.string.code_block_hidden_lines, 4)).assertIsDisplayed()
+    }
+
+    @Test
     fun longBlockCanBeCollapsedManuallyWithAutoCollapseDisabledAndRestoresChoice() {
         val restoration = show((1..14).joinToString("\n") { "line $it" }, autoCollapse = false, autoWrap = true)
         val collapse = context.getString(R.string.code_block_collapse)
@@ -89,6 +123,18 @@ class CodeBlockInteractionTest {
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithText(expand).assertIsDisplayed().performClick()
         compose.onNodeWithText(collapse).assertIsDisplayed()
+    }
+
+    @Test
+    fun unknownLanguageKeepsItsOwnLabelAndPlainTextFallsBackToLocalizedName() {
+        show("stage 1\nstage 2", language = "brainfuck", autoCollapse = false, autoWrap = true)
+        compose.onNodeWithText("brainfuck").assertIsDisplayed()
+    }
+
+    @Test
+    fun missingLanguageUsesLocalizedPlainTextLabel() {
+        show("no language here", language = "plaintext", autoCollapse = false, autoWrap = true)
+        compose.onNodeWithText(context.getString(R.string.code_block_plain_text)).assertIsDisplayed()
     }
 
     @Test
