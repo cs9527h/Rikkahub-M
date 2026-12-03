@@ -1,5 +1,7 @@
 # RM / RB 全路径差异清单（文件级快照）
 
+> **历史快照，非当前基线。** 当前固定 SHA、分模块差异及复现命令见 [RM/RB 差异说明](RM_VS_RB.md)。
+
 > 生成日期：2026-11-22。RM 指 [Rikkahub-M](https://github.com/cs9527h/Rikkahub-M)，RB 指 [上游 RikkaHub](https://github.com/rikkahub/rikkahub)。本页由 GitHub REST 两个仓库 `master` 分支的 **递归完整 Git 文件树**按「路径 + Git blob SHA」比较所得，非功能可用性判断、非运行时测试报告。
 
 - RM：[`4a5896a651497f3dea27c754785e6d75939cc01f`](https://github.com/cs9527h/Rikkahub-M/commit/4a5896a651497f3dea27c754785e6d75939cc01f)，应用源码 0.4.5。
