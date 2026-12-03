@@ -1484,7 +1484,7 @@
   <string name="chat_message_usage_not_reported">토큰 사용량이 보고되지 않음</string>
   <string name="chat_message_usage_context_not_reported">컨텍스트 토큰 수가 보고되지 않음</string>
   <string name="chat_message_usage_last_reported_context">마지막으로 보고된 컨텍스트</string>
-  <string name="chat_message_usage_recorded_only">기록된 토큰 수만 표시합니다. 누락된 값은 추정하지 않습니다.</string>
+  <string name="chat_message_usage_recorded_only">서버가 보고한 수치만 표시합니다. 이 패널에서 누락된 항목은 추정하지 않습니다.</string>
   <string name="chat_message_usage_steps">%1$d단계</string>
   <string name="chat_message_usage_context_short">%1$s 컨텍스트</string>
   <string name="chat_message_usage_context">컨텍스트</string>
@@ -1866,4 +1866,11 @@
   <string name="chat_conversation_generating">생성 중</string>
   <string name="chat_message_branch_previous">이전 분기</string>
   <string name="chat_message_branch_next">다음 분기</string>
+  <string name="chat_message_usage_estimated">≈ %1$s 출력 토큰(추정)</string>
+  <string name="chat_input_quick_messages">빠른 메시지</string>
+  <string name="model_selector_open_action">모델 선택</string>
+  <string name="model_selector_open_action_current">모델 선택, 현재: %1$s</string>
+  <string name="model_selector_clear">모델 지우기</string>
+  <string name="about_page_logo_description">앱 로고</string>
+  <string name="setting_provider_import_config">공급자 설정 가져오기</string>
 </resources>
