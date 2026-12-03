@@ -1,11 +1,5 @@
 package me.rerere.rikkahub.ui.pages.chat
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -13,17 +7,22 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.currentStateAsState
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import me.rerere.rikkahub.ui.theme.LocalDarkMode
 import kotlin.math.PI
@@ -36,7 +35,7 @@ import kotlin.math.sin
  * 原理:
  *  1. 底层一个线性渐变(顶部偏蓝、底部偏白)。
  *  2. 上面叠几个 radialGradient 光斑(中心有色 → 边缘透明),天生就是柔的。
- *  3. 每个光斑用一个独立周期的无限动画,沿正弦/余弦轨迹缓慢漂移。
+ *  3. 四个光斑共用一个可暂停的时间轴，各自沿独立周期的正弦/余弦轨迹漂移。
  *
  * 不依赖 Modifier.blur,全 API 级别可用,性能也更好。
  */
@@ -45,17 +44,27 @@ fun MeshGradientBackground(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
-    // 页面不可见（退到后台、锁屏、被别的页面盖住）时停止推进相位，
-    // 不再每帧重绘四个大光斑；回到前台从冻结值继续，不跳变。
-    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val animating = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val window = LocalWindowInfo.current
+    val clock = remember { MeshGradientClock() }
+    val elapsedNanos = remember { mutableLongStateOf(0L) }
 
-    // 每个光斑一个相位(0..2π),不同时长 → 错落漂移,避免整齐划一
-    // loops 决定每次动画跨多少圈，保证正弦/余弦在循环点连续
-    val p1 = rememberPausedPhase(5_500, loops = 20, active = animating) // 1.15 对应 20 圈 (总长 110秒)
-    val p2 = rememberPausedPhase(7_000, loops = 1, active = animating)  // 1.0  对应 1 圈
-    val p3 = rememberPausedPhase(8_500, loops = 10, active = animating) // 0.9  对应 10 圈 (总长 85秒)
-    val p4 = rememberPausedPhase(6_200, loops = 10, active = animating) // 1.1  对应 10 圈 (总长 62秒)
+    LaunchedEffect(lifecycle, window) {
+        val motionScale = currentCoroutineContext()[MotionDurationScale]
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            // Dialogs can steal this window's focus while the Activity stays RESUMED.
+            snapshotFlow { window.isWindowFocused to (motionScale?.scaleFactor ?: 1f) }
+                .collectLatest { (focused, durationScale) ->
+                    if (!focused || !durationScale.isFinite() || durationScale <= 0f) return@collectLatest
+                    clock.startInterval()
+                    while (currentCoroutineContext().isActive) {
+                        withFrameNanos { frame ->
+                            elapsedNanos.longValue = clock.onFrame(frame, durationScale)
+                        }
+                    }
+                }
+        }
+    }
 
     val dark = LocalDarkMode.current
     val baseGradient = if (dark) {
@@ -94,6 +103,12 @@ fun MeshGradientBackground(
             .background(Brush.verticalGradient(colorStops = baseGradient)),
     ) {
         Canvas(Modifier.fillMaxSize()) {
+            // Observe the frame state only in draw; do not recompose the background/content per frame.
+            val elapsed = elapsedNanos.longValue
+            val p1 = meshGradientPhase(elapsed, turnMillis = 5_500, turnsInCycle = 20)
+            val p2 = meshGradientPhase(elapsed, turnMillis = 7_000, turnsInCycle = 1)
+            val p3 = meshGradientPhase(elapsed, turnMillis = 8_500, turnsInCycle = 10)
+            val p4 = meshGradientPhase(elapsed, turnMillis = 6_200, turnsInCycle = 10)
             val w = size.width
             val h = size.height
             // 光斑半径取屏幕较长边的比例,够大才柔
@@ -144,29 +159,6 @@ fun MeshGradientBackground(
 
         content()
     }
-}
-
-/**
- * 可暂停的相位：只有 RESUMED 时推进，暂停时保留当前值。
- * 用 Animatable 而不是 rememberInfiniteTransition，是因为后者没有暂停接口。
- */
-@Composable
-private fun rememberPausedPhase(durationMillis: Int, loops: Int, active: Boolean): Float {
-    val phase = remember { Animatable(0f) }
-    LaunchedEffect(active) {
-        if (!active) return@LaunchedEffect
-        val span = (2 * PI * loops).toFloat()
-        val fullTurn = (2 * PI).toFloat()
-        while (currentCoroutineContext().isActive) {
-            phase.animateTo(
-                targetValue = phase.value + span,
-                animationSpec = tween(durationMillis * loops, easing = LinearEasing),
-            )
-            // 取模防止长时间运行后 float 精度下降；sin/cos 周期不变，不会跳变
-            phase.snapTo(phase.value % fullTurn)
-        }
-    }
-    return phase.value
 }
 
 /** 画一个柔光斑:中心有色,向外渐隐到透明。 */
