@@ -1,0 +1,88 @@
+name: Dependency audit
+
+# RM-071：漏洞扫描必须覆盖"实际解析出来的依赖树"，而不只是 libs.versions.toml 里声明的那 104 行。
+# 本地 4GB 内存跑 Gradle 解析必 OOM，所以这一步放在 CI 上做：
+#   gradle dependencies（含传递依赖与版本仲裁）→ CycloneDX SBOM → OSV 批量扫描。
+# 网络异常会列成「未检查」并让 job 失败，绝不折算成 0 漏洞。
+#
+# 不自动升级任何依赖：报告只给"坐标 + 漏洞 + 修复版本"，升级由人来判断兼容性。
+
+on:
+  schedule:
+    # 每周一 03:17 UTC，避开整点排队
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'gradle/libs.versions.toml'
+      - '**/build.gradle.kts'
+      - 'gradle/wrapper/**'
+      - 'scripts/ci/dependency_audit.py'
+      - '.github/workflows/dependency-audit.yml'
+
+concurrency:
+  group: deps-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
+
+jobs:
+  audit:
+    name: Resolve, SBOM and OSV
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+      - name: Install Android SDK packages
+        run: bash scripts/ci/install-android-sdk.sh
+      - name: Resolve runtime classpath
+        # release 运行期依赖是实际打进 APK 的那一份，比 debug 少测试库、更接近线上
+        run: |
+          bash scripts/ci/gradle-retry.sh ./gradlew :app:dependencies \
+            --configuration githubReleaseRuntimeClasspath \
+            --console=plain --no-daemon > deps-tree.txt
+          echo "解析树行数: $(wc -l < deps-tree.txt)"
+          grep -cE '^[|+\\ ]*[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+:' deps-tree.txt || true
+      - name: OSV scan and SBOM
+        id: scan
+        run: |
+          set +e
+          python3 scripts/ci/dependency_audit.py \
+            --tree deps-tree.txt \
+            --label "githubReleaseRuntimeClasspath" \
+            --sbom sbom.cdx.json \
+            --json audit.json | tee audit-report.md
+          status=${PIPESTATUS[0]}
+          cat audit-report.md >> "$GITHUB_STEP_SUMMARY"
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          exit 0
+      - name: Upload SBOM and raw results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-audit
+          path: |
+            deps-tree.txt
+            sbom.cdx.json
+            audit.json
+            audit-report.md
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Fail on unchecked packages
+        # 有网络失败就红：未检查 ≠ 无漏洞，不能让绿灯掩盖覆盖缺口
+        if: steps.scan.outputs.status != '0'
+        run: |
+          echo "依赖扫描存在未检查项或解析失败，详见 step summary。" >&2
+          exit 1
