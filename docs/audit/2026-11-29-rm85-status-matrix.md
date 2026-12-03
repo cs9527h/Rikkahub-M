@@ -125,7 +125,7 @@ CI 证据：run `46888682033`（#91，14m6s pass）、run `46910454565`（#92，
 | RM-005 图片缓存 | 部分 | `gradle/libs.versions.toml:22` Coil 3.6.3；`utils/ImageUtils.kt` 有尺寸/采样处理 | 未验证「缩略图与大图共用缓存」的重复解码 |
 | RM-006 内存 | 待验证 | 无 LeakCanary（`grep` 无结果） | 需要真机 LeakCanary/Profiler 报告 |
 | RM-007 后台耗电 | 待验证 | 无 WakeLock；`MediaCreationService.kt` 前台服务；`HistoryMemoryWorker.kt` WorkManager | 无 `dumpsys batterystats` 对比 |
-| RM-008 动态背景 | 部分 | `ui/pages/chat/MeshGradientBackground.kt`、`Background.kt` | 未确认不可见时暂停帧循环 |
+| RM-008 动态背景 | 正式验收完成 | `ChatPage` → `AssistantBackground` → `MeshGradientBackground`，以页面生命周期、窗口焦点和系统动效设置控制帧循环。`MeshGradientClockTest` 覆盖暂停后的相位连续性，`MeshGradientVisibilityTest` 覆盖失焦、暂停、恢复和零倍速时的实际绘制。[#134](https://github.com/cs9527h/Rikkahub-M/pull/134) 合并为 `573e830fdcd9f488b3ad2e2523b1b96e616ec44c`，同一 PR HEAD 的[模拟器](https://github.com/cs9527h/Rikkahub-M/actions/runs/47052386707) 2/2，[完整 CI](https://github.com/cs9527h/Rikkahub-M/actions/runs/47052386454) 通过 | 原始条件为「不可见暂停；保持视觉效果」。帧耗时和耗电实测归 RM-010、RM-007。 |
 | RM-009 文件扫描 | 部分 | `SettingFilesPage.kt`、`FilesManager`；索引在 IO 线程 | 未测 1 万文件索引耗时 |
 | RM-010 真机基准 | 部分 | `app/baselineprofile/src/main/java/me/rerere/baselineprofile/StartupBenchmarks.kt`；`docs/perf/baseline.json` 仅模拟器 2004.2ms | 真机数据缺失，`measured=false` |
 
