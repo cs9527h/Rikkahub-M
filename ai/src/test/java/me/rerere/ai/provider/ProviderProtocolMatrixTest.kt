@@ -266,7 +266,7 @@ class ProviderProtocolMatrixTest {
 
     @Test
     fun `every protocol sends the same conversation as the same bytes twice`() = runBlocking {
-        val protocols: List<Pair<String, () -> Unit>> = listOf(
+        val protocols: List<Pair<String, suspend () -> Unit>> = listOf(
             "chat-completions" to {
                 gateway.respond(ScriptedResponse.sse("data: [DONE]\n\n"))
                 OpenAIProvider(gateway.client).streamText(
