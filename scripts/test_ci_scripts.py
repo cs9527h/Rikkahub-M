@@ -1,6 +1,7 @@
 """CI 辅助脚本的契约测试：重试判定与 lint 汇总不能靠肉眼。"""
 from __future__ import annotations
 
+import os
 import subprocess
 import tempfile
 import textwrap
@@ -12,17 +13,20 @@ CI = ROOT / "scripts" / "ci"
 
 
 class GradleRetryTest(unittest.TestCase):
-    def run_wrapper(self, script: str) -> subprocess.CompletedProcess[str]:
+    def run_wrapper(self, script: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
         with tempfile.NamedTemporaryFile("w", suffix=".sh", delete=False) as fh:
             fh.write(script)
             helper = Path(fh.name)
         helper.chmod(0o755)
         try:
+            merged_env = dict(os.environ)
+            merged_env.update(env or {})
             return subprocess.run(
                 ["bash", str(CI / "gradle-retry.sh"), "bash", str(helper)],
                 capture_output=True,
                 text=True,
                 timeout=120,
+                env=merged_env,
             )
         finally:
             helper.unlink()
@@ -44,9 +48,54 @@ class GradleRetryTest(unittest.TestCase):
                 exit 1
                 """
             )
-            result = self.run_wrapper(script)
+            result = self.run_wrapper(
+                script, env={"GRADLE_RETRY_NETWORK_BACKOFF": "0"}
+            )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("重试一次", result.stdout)
+        self.assertIn("第 1 次失败", result.stdout)
+
+    def test_rate_limit_retries_with_backoff_until_success(self):
+        # 429 是限流：默认要跨窗口退避并允许多次重试，这里用 0 秒退避验证次数与文案。
+        with tempfile.TemporaryDirectory() as tmp:
+            marker = Path(tmp) / "attempt"
+            script = textwrap.dedent(
+                f"""
+                count=$(cat "{marker}" 2>/dev/null || echo 0)
+                count=$((count + 1))
+                echo "$count" > "{marker}"
+                if [ "$count" -ge 3 ]; then echo ok; exit 0; fi
+                echo "Could not GET 'https://repo.maven.apache.org/junit.pom'. Received status code 429 from server: Too Many Requests"
+                exit 1
+                """
+            )
+            result = self.run_wrapper(
+                script,
+                env={
+                    "GRADLE_RETRY_RATE_BACKOFF": "0 0 0",
+                    "GRADLE_RETRY_RATE_ATTEMPTS": "4",
+                },
+            )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.count("ok"), 1)
+        self.assertIn("Maven 限流(429)", result.stdout)
+        self.assertIn("第 2 次失败", result.stdout)
+
+    def test_rate_limit_gives_up_after_attempt_budget(self):
+        script = textwrap.dedent(
+            """
+            echo "Could not GET 'https://repo.maven.apache.org/junit.pom'. Received status code 429 from server: Too Many Requests"
+            exit 1
+            """
+        )
+        result = self.run_wrapper(
+            script,
+            env={
+                "GRADLE_RETRY_RATE_BACKOFF": "0 0",
+                "GRADLE_RETRY_RATE_ATTEMPTS": "3",
+            },
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("重试 3 次后仍无法下载依赖", result.stdout)
 
     def test_code_failure_fails_fast_without_retry(self):
         script = textwrap.dedent(
