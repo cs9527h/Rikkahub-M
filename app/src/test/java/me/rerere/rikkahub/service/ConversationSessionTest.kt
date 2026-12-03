@@ -951,6 +951,73 @@ class ConversationSessionTest {
     }
 
     @Test
+    fun `full history load keeps what changed while the database read was in flight`() = runBlocking {
+        val id = Uuid.random()
+        val stored = Conversation.ofId(id).updateCurrentMessages(
+            (0 until 5).map { UIMessage.user("m$it") }
+        )
+        val window = stored.copy(
+            messageNodes = stored.messageNodes.takeLast(2),
+            historyStart = 3,
+            historyTotal = 5,
+            historyComplete = false,
+        )
+        val store = FakeConversationStore(stored)
+        val session = ConversationSession(id, window, this, store, {})
+        session.initialize(load = { window })
+
+        // 窗口态下发消息/编辑/导出都会先补全历史；万条会话读库要几百毫秒
+        val readStarted = CompletableDeferred<Unit>()
+        val readMayReturn = CompletableDeferred<Unit>()
+        val loading = launch(start = CoroutineStart.UNDISPATCHED) {
+            session.ensureFullHistory {
+                readStarted.complete(Unit)
+                readMayReturn.await()
+                stored
+            }
+        }
+        readStarted.await()
+        // 读库期间用户换了标题（这类修改只改内存和单列，不会先补全历史）
+        session.update { it.copy(title = "读库时改的标题") }
+        readMayReturn.complete(Unit)
+        loading.join()
+
+        // 旧的全量快照不能把这一帧的修改盖掉
+        assertTrue(session.state.value.historyComplete)
+        assertEquals(5, session.state.value.messageNodes.size)
+        assertEquals("读库时改的标题", session.state.value.title)
+
+        // 内存比数据库新，必须被算作未落库的修改并写回去
+        session.flush()
+        assertEquals("读库时改的标题", store.persisted!!.title)
+        assertEquals(5, store.persisted!!.messageNodes.size)
+    }
+
+    @Test
+    fun `full history load without concurrent changes leaves nothing to write`() = runBlocking {
+        val id = Uuid.random()
+        val full = Conversation.ofId(id).updateCurrentMessages(
+            (0 until 3).map { UIMessage.user("m$it") }
+        )
+        val window = full.copy(
+            messageNodes = full.messageNodes.takeLast(1),
+            historyStart = 2,
+            historyTotal = 3,
+            historyComplete = false,
+        )
+        val store = FakeConversationStore(full)
+        val session = ConversationSession(id, window, this, store, {})
+        session.initialize(load = { window })
+
+        session.ensureFullHistory { full }
+
+        // 没有任何并发修改时全量快照就是内存与数据库的一致状态，不该留下一次多余落库
+        assertEquals(full, session.state.value)
+        session.flush()
+        assertTrue(store.writes.isEmpty())
+    }
+
+    @Test
     fun `completed generation can trim memory without losing database history`() = runBlocking {
         val id = Uuid.random()
         val full = Conversation.ofId(id).updateCurrentMessages(

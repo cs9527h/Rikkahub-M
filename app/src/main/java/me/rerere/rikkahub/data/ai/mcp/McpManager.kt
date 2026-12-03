@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.ai.util.mcpUnavailableMessage
 import me.rerere.oauth.CustomTabsOAuthAuthorizationLauncher
 import me.rerere.oauth.OAuthHttpClient
 import me.rerere.oauth.OAuthLoopbackCallbackServer
@@ -120,7 +121,8 @@ class McpManager(
         } catch (e: CancellationException) {
             throw e
         } catch (e: McpClientUnavailableException) {
-            return listOf(UIMessagePart.Text("Failed to execute MCP tool: ${e.message ?: e.javaClass.name}"))
+            // 连接断了是可直接行动的失败，不把异常 message（含内部地址/状态）回显给模型。
+            return listOf(UIMessagePart.Text(mcpUnavailableMessage(toolName)))
         }
         return result.content.map { content ->
             when (content) {

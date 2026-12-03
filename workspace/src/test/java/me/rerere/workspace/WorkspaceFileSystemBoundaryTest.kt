@@ -74,6 +74,32 @@ class WorkspaceFileSystemBoundaryTest {
     }
 
     @Test
+    fun globOnlyReturnsPathsThatResolveInsideTheWorkspaceRoot() {
+        val root = temporary.newFolder("root")
+        val outside = temporary.newFolder("root-sibling")
+        val secret = File(outside, "secret.txt").apply { writeText("needle external") }
+        File(root, "normal.txt").writeText("needle internal")
+        File(root, "src").mkdir()
+        File(root, "src/nested.txt").writeText("needle nested")
+        // 工作区里 ln -s <app 私有目录> 这类链接：解析后落在根外，列出来只会给出读不了的路径
+        Files.createSymbolicLink(File(root, "leak.txt").toPath(), secret.toPath())
+        Files.createSymbolicLink(File(root, "outside-dir").toPath(), outside.toPath())
+        Files.createSymbolicLink(File(root, "dangling.txt").toPath(), File(outside, "missing.txt").toPath())
+        Files.createSymbolicLink(File(root, "inside-link.txt").toPath(), File(root, "normal.txt").toPath())
+
+        assertEquals(
+            listOf("inside-link.txt", "normal.txt"),
+            fs.glob(root, "*.txt").map { it.path }.sorted(),
+        )
+        assertEquals(listOf("src/nested.txt"), fs.glob(root, "**/*.txt").map { it.path }.sorted())
+        assertTrue(fs.glob(root, "leak.txt").isEmpty())
+        assertTrue(fs.glob(root, "outside-dir").isEmpty())
+        // 同一条链接直接列举仍然被拒绝，glob 与 list/read 的判断保持一致
+        assertThrows(IllegalArgumentException::class.java) { fs.list(root, "outside-dir") }
+        assertEquals("needle external", secret.readText())
+    }
+
+    @Test
     fun ordinaryMoveAndDeleteRemainSupported() {
         val root = temporary.newFolder("root")
         File(root, "source.txt").writeText("content")

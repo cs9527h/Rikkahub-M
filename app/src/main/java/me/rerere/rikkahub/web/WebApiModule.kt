@@ -252,8 +252,15 @@ internal class AuthAttemptLimiter(
     fun recordFailure(key: String) {
         pruneExpired()
         val entries = prune(key) ?: ArrayDeque<Long>().also { failures[key] = it }
+        // 已经达到锁定阈值后，后续失败不再往里塞时间戳：锁定期间被脚本持续轰炸时，
+        // 每个来源最多只留 maxFailures 条，避免窗口内无限增长。
+        if (entries.size >= maxFailures) return
         entries.addLast(clock())
     }
+
+    /** 仅用于回归验证内存上限：锁定后同一来源的失败记录不再增长。 */
+    @Synchronized
+    internal fun trackedFailureCount(key: String): Int = failures[key]?.size ?: 0
 
     @Synchronized
     fun clear(key: String) {
