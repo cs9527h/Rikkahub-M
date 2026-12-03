@@ -107,7 +107,7 @@ internal class RecallWeights private constructor(val weights: Map<String, Double
                 count++
                 val text = file.headingText + " " + file.recallBody.lowercase(Locale.ROOT)
                 for (term in query.allTerms) {
-                    if (term in text) df[term] = (df[term] ?: 0) + 1
+                    if (text.containsRecallLexeme(term)) df[term] = (df[term] ?: 0) + 1
                 }
             }
             return ofCounts(count, df)
@@ -257,12 +257,12 @@ internal object MemoryRecallEngine {
         // 第一阶段：整句短语、别名
         for (phrase in query.phrases) {
             when {
-                phrase in heading -> {
+                heading.containsRecallLexeme(phrase) -> {
                     score += 36 + phrase.length
                     stage = 1
                     reasons += "标题命中「$phrase」"
                 }
-                phrase in body -> {
+                body.containsRecallLexeme(phrase) -> {
                     score += 20 + phrase.length
                     stage = 1
                     reasons += "正文命中原句"
@@ -271,7 +271,7 @@ internal object MemoryRecallEngine {
         }
         for (alias in file.aliases) {
             val normalizedAlias = alias.trim().lowercase(Locale.ROOT)
-            if (normalizedAlias.length >= 2 && normalizedAlias in query.raw.lowercase(Locale.ROOT)) {
+            if (normalizedAlias.length >= 2 && query.raw.lowercase(Locale.ROOT).containsRecallLexeme(normalizedAlias)) {
                 score += 18
                 stage = 1
                 reasons += "别名「$alias」"
@@ -284,11 +284,11 @@ internal object MemoryRecallEngine {
         var covered = 0.0
         for (term in query.allTerms) {
             val weight = (weights.weights[term] ?: 0.0) * if (term in query.expanded) EXPANDED_WEIGHT else 1.0
-            if (term in heading) {
+            if (heading.containsRecallLexeme(term)) {
                 headingHits++
                 score += 8 + (weight * 8).toInt()
                 covered += weight
-            } else if (term in body) {
+            } else if (body.containsRecallLexeme(term)) {
                 bodyHits++
                 score += 3 + (weight * 3).toInt()
                 covered += weight
@@ -340,8 +340,7 @@ internal object MemoryRecallEngine {
         // 或标题命中加一个正文佐证，或正文两处命中，或语义近似够高。
         // 用加权覆盖率替代「数命中个数」，短问法不再因为切出来的词少而被整条丢掉。
         val sparse = query.terms.size <= 6
-        val relevant = query.phrases.any { it in heading || it in body } ||
-            file.aliases.any { it.trim().length >= 2 && it.lowercase(Locale.ROOT) in query.raw.lowercase(Locale.ROOT) } ||
+        val relevant = stage == 1 ||
             coverage >= 0.45 ||
             headingHits >= 1 && headingHits + bodyHits >= 2 ||
             bodyHits >= 2 ||
@@ -369,7 +368,7 @@ internal object MemoryRecallEngine {
         var hits = 0
         for (term in query.allTerms) {
             val weight = (weights.weights[term] ?: 0.0) * if (term in query.expanded) EXPANDED_WEIGHT else 1.0
-            if (term in heading || term in body) {
+            if (heading.containsRecallLexeme(term) || body.containsRecallLexeme(term)) {
                 covered += weight
                 hits++
             }
@@ -454,3 +453,35 @@ internal fun MemoryFile.filteringReason(query: RecallQuery): String? = when {
 internal val MemoryFile.headingText: String
     get() = listOf(title, description, aliases.joinToString(" "), path)
         .joinToString(" ").lowercase(Locale.ROOT)
+
+/**
+ * Word-edge matching for ASCII lexical evidence: "art" isn't "cart", nor "42" inside "142".
+ * Hyphens/other punctuation are separators; letters, combining marks, digits and underscores
+ * remain part of their word. Han text remains substring-based and may abut an ASCII term.
+ */
+internal fun String.containsRecallLexeme(needle: String): Boolean {
+    if (needle.isEmpty()) return false
+    val checkLeft = needle.first().isAsciiWordEdge()
+    val checkRight = needle.last().isAsciiWordEdge()
+    var from = 0
+    while (from <= length - needle.length) {
+        val index = indexOf(needle, startIndex = from)
+        if (index < 0) return false
+        val end = index + needle.length
+        if ((!checkLeft || index == 0 || !codePointBefore(index).continuesRecallWord()) &&
+            (!checkRight || end == length || !codePointAt(end).continuesRecallWord())
+        ) return true
+        from = index + 1
+    }
+    return false
+}
+
+private fun Char.isAsciiWordEdge(): Boolean = this in 'a'..'z' || this in 'A'..'Z' || this in '0'..'9' || this == '_'
+
+private fun Int.continuesRecallWord(): Boolean =
+    Character.UnicodeScript.of(this) != Character.UnicodeScript.HAN &&
+        (Character.isLetterOrDigit(this) || this == '_'.code || Character.getType(this) in recallMarkTypes)
+
+private val recallMarkTypes = setOf(
+    Character.NON_SPACING_MARK.toInt(), Character.COMBINING_SPACING_MARK.toInt(), Character.ENCLOSING_MARK.toInt(),
+)
