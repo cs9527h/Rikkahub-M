@@ -1,5 +1,6 @@
 package me.rerere.ai.provider
 
+import kotlinx.coroutines.runBlocking
 import me.rerere.ai.core.ReasoningLevel
 import me.rerere.ai.provider.mock.MockProviderGateway
 import me.rerere.ai.provider.mock.ScriptedResponse
