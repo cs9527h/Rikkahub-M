@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.data.chat
 
+import androidx.core.content.edit
 import android.content.Context
 
 /**
@@ -43,16 +44,12 @@ class SharedPreferencesChatDraftStore(context: Context) : ChatDraftStore {
             return
         }
         appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(key(conversationId), clean)
-            .apply()
+            .edit { putString(key(conversationId), clean) }
     }
 
     override fun clear(conversationId: String) {
         appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .remove(key(conversationId))
-            .apply()
+            .edit { remove(key(conversationId)) }
     }
 
     private fun key(conversationId: String) = "draft_$conversationId"

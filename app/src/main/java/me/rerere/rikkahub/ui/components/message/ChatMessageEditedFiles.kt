@@ -91,8 +91,11 @@ internal fun EditedFilesList(
             runUiOperation("Workspace.exportEditedFile", { Log.e("EditedFiles", it) }) {
                 val outputStream = withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri) }
                     ?: error("Cannot open export document")
-                outputStream.use { output ->
-                    workspaceRepository.exportAbsoluteFile(workspaceId, path, output)
+                try {
+                    workspaceRepository.exportAbsoluteFile(workspaceId, path, outputStream)
+                } finally {
+                    // 导出可能被取消；无论成功与否都要关掉 SAF 流，避免句柄泄漏。
+                    withContext(Dispatchers.IO) { outputStream.close() }
                 }
             }.onFailure { toaster.show("导出失败，请重试", type = ToastType.Error) }
         }

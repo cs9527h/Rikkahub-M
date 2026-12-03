@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.ui.pages.backup
 
+import android.annotation.SuppressLint
 import android.net.Uri
 import android.util.Log
 import androidx.core.net.toUri
@@ -46,8 +47,12 @@ class BackupVM(
     private val filesManager: FilesManager,
     private val deepSeekMigrator: DeepSeekMigrator,
     private val backupManager: me.rerere.rikkahub.data.sync.BackupManager,
-    private val context: android.content.Context,
+    context: android.content.Context,
 ) : ViewModel() {
+    // ViewModel 比页面活得久，只保存 Application Context；ViewModel 里没有 Activity 语义。
+    @SuppressLint("StaticFieldLeak")
+    private val appContext: android.content.Context = context.applicationContext
+
     val settings = settingsStore.settingsFlow.stateIn(
         scope = viewModelScope,
         started = SharingStarted.Eagerly,
@@ -87,9 +92,9 @@ class BackupVM(
             )
         }
         if (enabled) {
-            me.rerere.rikkahub.mate.MateAutoBackupWorker.schedule(context)
+            me.rerere.rikkahub.mate.MateAutoBackupWorker.schedule(appContext)
         } else {
-            me.rerere.rikkahub.mate.MateAutoBackupWorker.cancel(context)
+            me.rerere.rikkahub.mate.MateAutoBackupWorker.cancel(appContext)
         }
     }
 
