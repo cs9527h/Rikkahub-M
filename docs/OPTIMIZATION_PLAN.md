@@ -2,7 +2,7 @@
 
 用户确认范围：85 项，8 个领域。基线 v1.1.8（versionCode 65，`d26009f9`）。所有任务初始为待源码核对，未声称已实现或已验收。逐项真实状态见 [2026-11-29 状态矩阵](audit/2026-11-29-rm85-status-matrix.md)。
 
-当前进度：正式勾选 **42 / 85（49.4%）**，2026-12-03 按清单逐项复核。第十轮收尾记录：Lint 0 error / 68 warning / 3 hint，单测 1634 例 0 失败（历史快照）。
+当前进度：正式勾选 **54 / 85（63.5%）**，2026-12-03 按清单逐项复核。第十轮收尾记录：Lint 0 error / 68 warning / 3 hint，单测 1634 例 0 失败（历史快照）。
 
 ## 永久原则
 
@@ -84,19 +84,19 @@
 - [ ] RM-055 **UI改进** — 保留RM定制。（2026-12-03 `dfcf07dc` 修改发送后滚动默认值，与 `ChatScrollAnchor` 钉住用户消息的 RM 行为冲突，按产品决策拒绝；本轮无其他 UI 提交）
 - [ ] RM-056 **MCP与Skills** — 连接鉴权工具调用错误处理。（2026-12-04 [#329](https://github.com/cs9527h/Rikkahub-M/pull/329)：工具执行失败只回分类文案——401/403 要求重新授权、429（含 0 额度不可重试）、400/422 参数、5xx、超时、DNS/连接、权限分别给出下一步动作；异常 message 与 `stackTraceToString()` 不再进入模型上下文，原始诊断经 `formatExceptionForLog` 脱敏写入 `Logging`；未知工具与坏 JSON 单独文案且不回显参数。`ToolFailureTest` 7 例 + `AgentLoopTest` 更新两条旧断言，`:ai:testDebugUnitTest` 463 例 0 失败。未验证真实 MCP 401/超时端到端与错误卡片 UI。）
 - [ ] RM-057 **Workspace** — 文件终端权限隔离。
-- [ ] RM-058 **Phone Use** — 授权、中断、敏感操作确认。
+- [ ] RM-058 **Phone Use** — 授权、中断、敏感操作确认。（2026-12-03 [#393](https://github.com/cs9527h/Rikkahub-M/pull/393) 合入 `6040b46c1`：支付/付款/购买/下单/转账/删除/清空/卸载/格式化/注销/解绑/重置等按钮按元素文字强制拒绝，`tap`/`long_press` 不发手势，要求用户自己确认并按下；`type`+`submit` 与 `press enter` 接入 `AgentLoop` 审批（Pending），普通点击不弹窗；`PhoneUseToolTest` 新增 2 例。中断仍依赖悬浮窗可见与用户停止，真机验收时确认。）
 - [ ] RM-059 **图像视频生成** — 进度取消保存失败处理。
 - [x] RM-060 **更新追踪** — 待评估、待适配、待测试、已验收及拒绝理由。（2026-12-03 `17739023..496c6311` 7 条全部给出状态：待评估 0／待适配 0／待测试 0／已验收 0／已存在 2／拒绝 5（含理由），见 [上游复核第 4 节](audit/2026-12-04-upstream-496c6311.md)）
 
 ### 代码质量与安全（14项）
 
 - [x] RM-061 **逐文件审计** — 每个源码文件有证据及结论。（2026-12-03 `scripts/ci/source_inventory.py` 遍历 15 个模块 891 个 `.kt/.java`（175,273 行），逐文件产出：行数、列 0 顶层声明、按命名匹配的测试、反向引用数（含 `AndroidManifest.xml`/`*.gradle(.kts)`/`gradle/*.toml` 注册）、TODO 数；产物 `docs/audit/2026-12-03-source-inventory.md` 可重复生成，`.github/workflows/source-inventory.yml` 跑单测 + `--check` + 两次生成 diff。人工结论见 `docs/audit/2026-12-03-source-audit-notes.md`：无引用且无测试 0 个（初版 4 个候选均为清单/构建脚本入口），665 个文件缺同名测试，前十高风险文件逐条给出结论。**边界**：命名匹配会漏掉改名测试、反向引用不等于运行时可调用、无调用图与复杂度、UI 页面未逐页人工通读。）
-- [ ] RM-062 **崩溃逻辑错误** — 复现、修复、测试。
-- [ ] RM-063 **并发协程** — 取消竞态死锁异常传播。
+- [x] RM-062 **崩溃逻辑错误** — 复现、修复、测试。（2026-12-03 [#347](https://github.com/cs9527h/Rikkahub-M/pull/347) 合入 `fc700d71`：`FilesManager` 三个入口把可能失败的内联图片解码当成功——`Base64.decode` 抛 `IllegalArgumentException`、`BitmapFactory.decodeByteArray` 对 SVG/损坏数据返回 null 后仍传给非空参数，provider 返回坏 `data:image/...` 时整轮生成崩溃；修复为 `FileUtils.decodeInlineImage(Byte)` 失败即 null 契约，聊天保留原 data URL、相册保存中止、远程图片只记日志；新增 `InlineImageDecodingTest` 6 例（裸 base64、data URL、非法字符、截断、SVG、超长）。[#365](https://github.com/cs9527h/Rikkahub-M/pull/365) 另对 `service/`、`data/` 逐项核对取消、删除、Flow 写库与 `first()`/`!!`/强转，未发现其它可复现崩溃路径。）
+- [x] RM-063 **并发协程** — 取消竞态死锁异常传播。（2026-12-03 [#365](https://github.com/cs9527h/Rikkahub-M/pull/365) 合入：`ConversationSession.ensureFullHistory` 读库期间被并发 `update` 的标题/配置/文件夹/收藏会在整份替换时被旧快照覆盖，且 `lastWritten` 被误标为一致，改动既回退又落不了库。修复为读库前记录窗口帧、返回后把更新的同 id 节点与会话字段合并进全量快照（`Conversation.withNewerWindow`），`lastWritten` 始终指向数据库全量，下一次 `flush` 才能写回；无并发修改时走原路径，写入基线语义不变。新增 `ConversationSessionTest` 两例（挂起读库期间改标题→内存保留且 `flush()` 写回；无并发修改时不产生多余落库）。取消重抛（`CancellationException`）、删除与并发发送、Flow 收集器写库、`first()`/`!!`/强转四类逐项核对未发现其它可复现缺陷，未改。CI 以 [#365](https://github.com/cs9527h/Rikkahub-M/pull/365) 的 Build/Instrumented 全绿为准。）
 - [ ] RM-064 **内存泄漏** — 反复进出页面检查对象持有。
 - [x] RM-065 **数据库迁移** — 覆盖受支持历史版本。（2026-12-03 [#146](https://github.com/cs9527h/Rikkahub-M/pull/146)：`FullMigrationMatrixTest` 对 1..43 每个起点用该版本 schema 建库并以生产 `AppDatabaseFactory` 升级，断言 22 张表、会话标题保留、`integrity_check` 通过）
 - [x] RM-066 **API密钥泄露** — `common/util/ExceptionDiagnostics.kt` 不输出 message/toString，只留类型、因果链与代码位置；`ExceptionDiagnosticsTest` 断言 secret、路径、URL 不漏。
-- [ ] RM-067 **Web服务文件安全** — 鉴权、路径穿越、XSS、访问控制。
+- [x] RM-067 **Web服务文件安全** — 鉴权、路径穿越、XSS、访问控制。（2026-12-03 [#251](https://github.com/cs9527h/Rikkahub-M/pull/251) 合入 `956ec62c`：`userFileResponse()` 把脚本类型（html/xhtml/svg/xml/js，含 `;charset` 与大小写变体）降级为 `application/octet-stream` + `attachment`，文件名取 basename、去控制字符与引号，空 MIME 视为二进制；[#333](https://github.com/cs9527h/Rikkahub-M/pull/333) 合入 `0266a40c` 补 `X-Content-Type-Options: nosniff` 与 CSP 响应头；[#366](https://github.com/cs9527h/Rikkahub-M/pull/366)/[#367](https://github.com/cs9527h/Rikkahub-M/pull/367) 合入登录失败锁定期间不再无限增长失败时间戳。路径穿越仍是三层校验（拒绝 `..`/绝对路径 → 顶层目录白名单 → `canonicalPath` 前缀），鉴权走 `WebApiModule` 的 JWT provider。用例：`WebPathSafetyTest`（穿越、白名单、符号链接逃逸）、`UserFileResponseTest`（脚本类型降级、文件名净化）、`AuthAttemptLimiterTest`、`WebJwtTest`、`WebSettingsSanitizerTest`。未覆盖：真实浏览器点击上传 HTML/SVG 直链的行为、公网暴露下的渗透测试。）
 - [x] RM-068 **Crashlytics** — 已移除 Firebase/Crashlytics 插件与依赖；仓库从未提交 `google-services.json`，CI 用无效占位项目，生产 APK 无法上报。并移除 `di/AppModule.kt` 中无消费方的 `Firebase.crashlytics` 绑定；`scripts/test_no_firebase.py` 增加源码层校验防回退。CI run 46230631604：编译、单测（1355 PASSED / 0 FAILED）、Lint、模拟器迁移全部 success。
 - [x] RM-069 **废弃代码资源** — 确认无引用及动态加载后清理。（2026-12-03 #227（`928e4d534`）建立 `scripts/ci/dead_code_scan.py` 与基线，`dead-code.yml` 在 CI 里 `--check-baseline` 防回退；#308（`888e862c`）删除已确认无引用的遗留声明，Build+Instrumented success。动态加载路径（反射/资源名拼接）未纳入扫描，属已知盲区）
 - [x] RM-070 **Lint警告** — 重新统计并分类处理，不关闭规则。（2026-12-03：实测 284（W281/H3/E0）→ 修排印后约 120 → #106 删 12 个零引用资源与拼写后 **102（W99/H3/E0）**；剩余按中文排版误报、复数规则、品牌图标、推荐性改写、需运行期证据分类记录，未改文案、未 suppress。见 `docs/audit/2026-12-03-round10-evidence.md`）

@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.data.sync.importer
 
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.JsonArray
@@ -118,17 +120,26 @@ object ChatboxImporter {
                 return url
             }
 
-            parseSessionEntries(manifest).forEach { sessionEntry ->
+            val importedConversationIds = mutableSetOf<Uuid>()
+            for (sessionEntry in parseSessionEntries(manifest)) {
+                // A cancelled import must not keep writing conversations after the caller stopped it.
+                currentCoroutineContext().ensureActive()
                 val session = zip.readJsonObject(sessionEntry.path, required = true)
                     ?: error("Invalid Chatbox backup: ${sessionEntry.path} not found")
                 val sessionId = session["id"]?.asString ?: sessionEntry.id
                 if (sessionId.isBlank()) {
                     counters.skippedSessions++
-                    return@forEach
+                    continue
                 }
 
                 val conversationId = stableUuid("chatbox:session:$sessionId")
-                if (!shouldImportConversation(conversationId)) return@forEach
+                // One archive may list the same session twice (merged or hand-edited exports).
+                // The conversation id is derived from the session id, so the second copy is a duplicate.
+                if (!importedConversationIds.add(conversationId)) {
+                    counters.skippedSessions++
+                    continue
+                }
+                if (!shouldImportConversation(conversationId)) continue
 
                 val conversation = parseSession(
                     session = session,
