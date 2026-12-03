@@ -27,9 +27,28 @@ internal val SCRIPTABLE_CONTENT_TYPES = setOf(
     "application/javascript",
 )
 
+/**
+ * 只按 MIME 判定会漏掉「声明类型已经被降级成 text/plain」的脚本文件：
+ * `webContentTypeFor` 把 `.js`/`.ts` 这类源码统一报成 `text/plain`（为了能直接查看），
+ * 于是 `app.js` 在这层会被当成可以内联的安全类型。扩展名因此单独判一次：
+ * 只要落到脚本扩展上，不论声明类型是什么，一律下载。
+ */
+internal val SCRIPTABLE_FILE_EXTENSIONS = setOf(
+    "html",
+    "htm",
+    "xhtml",
+    "svg",
+    "xml",
+    "js",
+    "mjs",
+)
+
 internal fun userFileResponse(contentType: String, fileName: String): UserFileResponse {
     val baseMime = contentType.substringBefore(';').trim().lowercase(Locale.ROOT)
-    val inlineSafe = baseMime.isNotEmpty() && baseMime !in SCRIPTABLE_CONTENT_TYPES
+    val extension = fileName.substringAfterLast('.', "").substringBefore('?').trim().lowercase(Locale.ROOT)
+    val inlineSafe = baseMime.isNotEmpty() &&
+        baseMime !in SCRIPTABLE_CONTENT_TYPES &&
+        extension !in SCRIPTABLE_FILE_EXTENSIONS
     val safeName = fileName
         .substringAfterLast('/')
         .substringAfterLast('\\')

@@ -290,4 +290,19 @@ class WebFilePolicyTest {
         assertEquals("image/png", image.contentType)
         assertEquals("inline", image.disposition)
     }
+
+    @Test
+    fun `script extension wins over a non scriptable declared type`() {
+        // `.js` 在 webContentTypeFor 里被报成 text/plain（源码要能直接看），
+        // 只按 MIME 判定会把它当安全类型内联；扩展名必须兜住这一层。
+        assertEquals("text/plain", webContentTypeFor("app.js", null).substringBefore(';').trim())
+        assertEquals("application/octet-stream", userFileResponse("text/plain", "app.js").contentType)
+        assertEquals("attachment", userFileResponse("text/plain", "app.js").disposition)
+        assertEquals("attachment", userFileResponse("text/plain", "bundle.mjs").disposition)
+        assertEquals("attachment", userFileResponse("image/png", "trap.svg").disposition)
+        // 大小写不敏感，且普通源码扩展名（.ts/.kt）仍可内联查看
+        assertEquals("attachment", userFileResponse("text/plain", "PAGE.HTML").disposition)
+        assertEquals("inline", userFileResponse("text/plain", "Main.kt").disposition)
+        assertEquals("inline", userFileResponse("text/plain", "notes.txt").disposition)
+    }
 }
