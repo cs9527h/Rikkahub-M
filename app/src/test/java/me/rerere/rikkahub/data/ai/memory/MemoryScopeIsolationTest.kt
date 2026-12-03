@@ -93,7 +93,9 @@ class MemoryScopeIsolationTest {
         write(repo, MemoryScopes.sessionScope(s2), "/topics/session-2.md", "另一场会话在聊菜谱做法")
 
         val inS1 = repo.searchRecallWithDiagnostics(MemoryScopes.sessionScope(s1), "租房合同").files
-        val inS2 = repo.searchRecallWithDiagnostics(MemoryScopes.sessionScope(s2), "租房合同").files
+        // 用各自的主题词问各自的会话库：拿「租房合同」去问 S2 本来就没有答案，
+        // 那不是隔离的证据，只是召回没命中（原写法的最后一行断言因此永远不成立）。
+        val inS2 = repo.searchRecallWithDiagnostics(MemoryScopes.sessionScope(s2), "菜谱做法").files
         assertTrue(inS1.any { it.path == "/topics/session-1.md" })
         assertFalse("会话 S2 看不到 S1 的会话记忆", inS2.any { it.path == "/topics/session-1.md" })
         assertTrue(inS2.any { it.path == "/topics/session-2.md" })

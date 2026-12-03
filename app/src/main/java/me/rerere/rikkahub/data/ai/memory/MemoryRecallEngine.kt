@@ -179,6 +179,7 @@ internal object MemoryRecallEngine {
         setOf("重启", "生效", "重新启动"),
         setOf("清库", "丢数据", "数据丢", "丢失"),
         setOf("更换", "换新", "迁移到", "搬过"),
+        setOf("发布", "发版"),
     )
 
     private val synonymIndex: Map<String, Set<String>> = buildMap {
