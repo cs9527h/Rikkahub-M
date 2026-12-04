@@ -32,6 +32,8 @@ internal data class RecallQuery(
     val targets: Set<String> = emptySet(),
     /** 查询问到的通用主题（乐器、棋类、外语…）；记忆必须给出该主题下的具体说法才命中 */
     val concepts: Set<String> = emptySet(),
+    /** 查询要的是哪一类取值（时间/数量/人物/地点）：只在兜底通道上做精度约束 */
+    val answerShapes: Set<AnswerShape> = emptySet(),
 ) {
     val normalized = raw.normalizedRecallText()
     /** 参与打分的全部查询词（原词 + 同义扩展），用于统计文档频率 */
@@ -298,6 +300,7 @@ internal object MemoryRecallEngine {
             properties = MemoryQueryProperties.of(normalized),
             targets = MemoryQueryTargets.of(normalized),
             concepts = concepts,
+            answerShapes = MemoryQueryShapes.of(normalized),
         )
     }
 

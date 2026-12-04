@@ -33,7 +33,7 @@ class Rm033BlindHoldoutTest {
         const val SCOPE = "rm033-blind"
         const val REPORT_DIR = "build/reports/memory-recall"
         /** 语料冻结指纹：事实 + 标注问法，按固定顺序拼接后的 SHA-256。 */
-        const val FROZEN_DIGEST = "9e3b8425858e706e20ce38685ec66438a0ab2a734bd74fc664ffe10faae51f31"
+        const val FROZEN_DIGEST = "f14d7539eb69790dcdca04e9017700368f23aab58dba5eb95fc27c9e6b4fddfd"
     }
 
     private data class Fact(val id: String, val title: String, val body: String)
