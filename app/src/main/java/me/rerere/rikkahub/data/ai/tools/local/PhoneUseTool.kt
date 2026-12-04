@@ -75,8 +75,10 @@ internal val PHONE_USE_BLOCKED_APPS = setOf(
 internal val PHONE_USE_SENSITIVE_LABEL = Regex(
     listOf(
         "支付", "付款", "购买", "下单", "提交订单", "确认订单", "立即支付", "转账", "提现", "充值",
+        "退款", "打赏", "红包", "借款", "贷款", "还款", "免密支付",
         "删除", "清空", "卸载", "格式化", "注销", "解绑", "重置",
         "pay", "purchase", "buy now", "place order", "checkout", "transfer", "delete", "uninstall", "erase", "reset",
+        "refund", "donate", "subscribe", "send money", "factory reset", "sign out", "log out",
     ).joinToString("|"),
     RegexOption.IGNORE_CASE,
 )
