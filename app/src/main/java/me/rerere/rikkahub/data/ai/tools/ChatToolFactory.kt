@@ -11,6 +11,7 @@ import me.rerere.ai.provider.Model
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.mcp.McpManager
 import me.rerere.rikkahub.data.ai.tools.local.LocalTools
+import me.rerere.rikkahub.data.ai.tools.local.buildWereadTools
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.utils.DiagnosticsMetrics
 import me.rerere.rikkahub.data.files.FileFolders
@@ -115,6 +116,11 @@ class ChatToolFactory(
                 addAll(createSearchTools(settings))
             }
             addAll(localTools.getTools(assistant.localTools))
+            // 微信读书：只有在该助手的技能列表里启用了 weread、且用户已填 API Key 才装配。
+            // 未授权时 buildWereadTools 返回空列表——未授权工具不进入模型上下文（不白占前缀 token）。
+            if ("weread" in assistant.enabledSkills) {
+                addAll(buildWereadTools { settings.wereadApiKey })
+            }
             if (assistant.enableRecentChatsReference) {
                 addAll(createConversationTools(conversationRepository, assistant.id))
             }
@@ -136,18 +142,27 @@ class ChatToolFactory(
             if (invalidNames.isNotEmpty()) {
                 throw InvalidMcpServerNamesException(invalidNames)
             }
-            mcpTools.forEach { (serverId, serverName, tool) ->
-                add(
-                    Tool(
-                        name = "mcp__${serverName}__${tool.name}",
-                        description = tool.description ?: "",
-                        parameters = { tool.inputSchema },
-                        needsApproval = { tool.needsApproval },
-                        // 远端 MCP 工具可能写库、发消息或改账号；恢复时不能把同一次调用重跑一遍
-                        sideEffects = true,
-                        execute = { mcpManager.callTool(serverId, tool.name, it.jsonObject) },
+            val orderedMcpTools = McpToolInjectionPolicy.stableOrder(
+                tools = mcpTools,
+                serverName = { it.second },
+                toolName = { it.third.name },
+            )
+            when (McpToolInjectionPolicy.mode(orderedMcpTools.size)) {
+                McpToolInjectionPolicy.Mode.FULL -> orderedMcpTools.forEach { (serverId, serverName, tool) ->
+                    add(
+                        Tool(
+                            name = "mcp__${serverName}__${tool.name}",
+                            description = tool.description ?: "",
+                            parameters = { tool.inputSchema },
+                            needsApproval = { tool.needsApproval },
+                            // 远端 MCP 工具可能写库、发消息或改账号；恢复时不能把同一次调用重跑一遍
+                            sideEffects = true,
+                            execute = { mcpManager.callTool(serverId, tool.name, it.jsonObject) },
+                        )
                     )
-                )
+                }
+                // 工具太多时不再把几十份 JSON Schema 塞进请求，改成两个元工具按需发现与调用
+                McpToolInjectionPolicy.Mode.ON_DEMAND -> addAll(buildMcpOnDemandTools(mcpManager, assistant))
             }
         }
         // 过长的输出存成文件让模型用 shell 按需读取；没有 shell 时模型读不到文件，只能原样返回。

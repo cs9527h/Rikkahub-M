@@ -158,6 +158,13 @@ val dataSourceModule = module {
     }
 
     single {
+        me.rerere.rikkahub.data.presets.PresetInstaller(
+            context = get(),
+            settingsStore = get(),
+        )
+    }
+
+    single {
         TranslationHandler(providerManager = get(), usageRecorder = get())
     }
 
