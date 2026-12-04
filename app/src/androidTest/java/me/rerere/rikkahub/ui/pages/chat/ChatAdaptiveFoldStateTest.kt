@@ -6,9 +6,12 @@ import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.Scaffold
@@ -112,42 +115,50 @@ class ChatAdaptiveFoldStateTest {
 
         compose.setContent {
             MaterialExpressiveTheme {
-                CompositionLocalProvider(
-                    LocalASRState provides idleAsr,
-                    LocalSettings provides settings,
-                    LocalToaster provides rememberToasterState(),
-                ) {
-                    val input = remember { ChatInputState() }
-                    // 和 ChatPage 一样：界面状态提到自适应外壳之上，外壳换形态时不重建。
-                    val uiState = remember { ChatPageUiState() }
-                    seenUiStates += uiState
-                    val drawerState = rememberDrawerState(DrawerValue.Closed)
-                    ChatAdaptiveScaffold(
-                        twoPane = twoPane.value,
-                        drawerState = drawerState,
-                        drawerContent = { Text(LIST_TEXT) },
-                    ) { two ->
-                        Scaffold(
-                            modifier = Modifier.fillMaxSize(),
-                            bottomBar = {
-                                ChatInput(
-                                    state = input,
-                                    loading = false,
-                                    settings = settings,
-                                    assistant = settings.getCurrentAssistant(),
-                                    chatModel = null,
-                                    hazeState = rememberHazeState(),
-                                    onUpdateChatModel = {},
-                                    onUpdateAssistant = {},
-                                    onMoreClick = {},
-                                    onCancelClick = {},
-                                    onSendClick = {},
-                                    onLongSendClick = {},
-                                )
-                            },
-                        ) { contentPadding ->
-                            Column(Modifier.padding(contentPadding)) {
-                                Text(if (two) TWO_PANE_TEXT else ONE_PANE_TEXT)
+                // 折叠屏展开态是 ≥600dp 的窗口（ChatAdaptivePolicy.TWO_PANE_MIN_WIDTH_DP）。
+                // 测试设备只有手机宽度，直接把 twoPane 打开会把聊天区压到几十 dp：常驻抽屉
+                // 吃掉大半宽度，输入行里的发送按钮被挤成 28dp 宽，命中区域随之缩水
+                // （CI 47281300256 / job 144867284962：DpRect(width=28dp, height=48dp)）。
+                // 这里给一个展开态宽度的画布，断点判定与布局仍走 ChatAdaptiveScaffold /
+                // ChatInput 的真实代码，不降低断言严格度。
+                Box(Modifier.requiredWidth(720.dp).fillMaxHeight()) {
+                    CompositionLocalProvider(
+                        LocalASRState provides idleAsr,
+                        LocalSettings provides settings,
+                        LocalToaster provides rememberToasterState(),
+                    ) {
+                        val input = remember { ChatInputState() }
+                        // 和 ChatPage 一样：界面状态提到自适应外壳之上，外壳换形态时不重建。
+                        val uiState = remember { ChatPageUiState() }
+                        seenUiStates += uiState
+                        val drawerState = rememberDrawerState(DrawerValue.Closed)
+                        ChatAdaptiveScaffold(
+                            twoPane = twoPane.value,
+                            drawerState = drawerState,
+                            drawerContent = { Text(LIST_TEXT) },
+                        ) { two ->
+                            Scaffold(
+                                modifier = Modifier.fillMaxSize(),
+                                bottomBar = {
+                                    ChatInput(
+                                        state = input,
+                                        loading = false,
+                                        settings = settings,
+                                        assistant = settings.getCurrentAssistant(),
+                                        chatModel = null,
+                                        hazeState = rememberHazeState(),
+                                        onUpdateChatModel = {},
+                                        onUpdateAssistant = {},
+                                        onMoreClick = {},
+                                        onCancelClick = {},
+                                        onSendClick = {},
+                                        onLongSendClick = {},
+                                    )
+                                },
+                            ) { contentPadding ->
+                                Column(Modifier.padding(contentPadding)) {
+                                    Text(if (two) TWO_PANE_TEXT else ONE_PANE_TEXT)
+                                }
                             }
                         }
                     }
