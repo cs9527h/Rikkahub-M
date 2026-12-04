@@ -57,7 +57,7 @@ class DiagnosticsMetricSourceTest {
         "JANK_COUNT" to setOf("me/rerere/rikkahub/utils/DiagnosticsRuntimeMetrics.kt"),
         // ANR 只能靠主线程回调迟到猜，系统不给应用侧可靠回调；这是它唯一的来源
         "ANR_COUNT" to setOf("me/rerere/rikkahub/utils/FrameAndMemoryMonitor.kt"),
-        "CRASH_COUNT" to setOf("me/rerere/rikkahub/utils/CrashHandler.kt"),
+        "CRASH_COUNT" to setOf("me/rerere/rikkahub/utils/Diagnostics.kt"),
         "HEAP_JAVA_KB" to setOf("me/rerere/rikkahub/utils/DiagnosticsRuntimeMetrics.kt"),
         "HEAP_NATIVE_KB" to setOf("me/rerere/rikkahub/utils/DiagnosticsRuntimeMetrics.kt"),
         "PSS_KB" to setOf("me/rerere/rikkahub/utils/DiagnosticsRuntimeMetrics.kt"),
