@@ -180,7 +180,7 @@ class ResponseAPI(
         fun sendChunks(chunks: Iterable<StreamChunk>) {
             chunks.forEach { chunk ->
                 trySend(chunk).onFailure { e ->
-                    Log.w(TAG, "onEvent: chunk dropped (${e?.message})")
+                    e?.let { error -> Log.w(TAG, formatExceptionForLog("provider.streamChunkDrop", error)) }
                 }
             }
         }
@@ -474,7 +474,7 @@ class ResponseAPI(
                                                     put("type", "input_image")
                                                     put("image_url", encoded.base64)
                                                 }.onFailure {
-                                                    it.printStackTrace()
+                                                    Log.w(TAG, formatExceptionForLog("provider.encodeImageBase64", it))
                                                     put("type", "input_text")
                                                     put("text", "Error: Failed to encode image to base64")
                                                 }
@@ -608,7 +608,7 @@ class ResponseAPI(
                                         put("type", "input_image")
                                         put("image_url", encodedImage.base64)
                                     }.onFailure {
-                                        it.printStackTrace()
+                                        Log.w(TAG, formatExceptionForLog("provider.encodeImageBase64", it))
                                         put("type", "input_text")
                                         put("text", "Error: Failed to encode image to base64")
                                     }
