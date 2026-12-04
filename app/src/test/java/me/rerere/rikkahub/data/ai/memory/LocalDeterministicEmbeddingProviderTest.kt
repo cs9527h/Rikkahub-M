@@ -1,7 +1,7 @@
 package me.rerere.rikkahub.data.ai.memory
 
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,7 +20,7 @@ class LocalDeterministicEmbeddingProviderTest {
     fun `same text produces identical vector`() {
         val first = requireNotNull(provider.embed("我每周三晚上去上陶艺课")) { "同一文本必须产出向量" }
         val second = requireNotNull(provider.embed("我每周三晚上去上陶艺课")) { "同一文本必须产出向量" }
-        assertArrayEquals(first, second)
+        assertTrue("同一文本两次向量必须一致", first.contentEquals(second))
     }
 
     @Test
@@ -55,7 +55,7 @@ class LocalDeterministicEmbeddingProviderTest {
     fun `normalization ignores case whitespace and punctuation`() {
         val a = requireNotNull(provider.embed("Gradle 打包 APK")) { "非空文本必须产出向量" }
         val b = requireNotNull(provider.embed("gradle，打包 apk！")) { "非空文本必须产出向量" }
-        assertArrayEquals(a, b)
+        assertTrue("大小写/空白/标点归一后向量必须一致", a.contentEquals(b))
     }
 
 }
