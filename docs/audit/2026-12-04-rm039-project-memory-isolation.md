@@ -59,7 +59,7 @@ JVM（本机，JDK 17 / Android SDK / Room 45 schema）：
 
 最新变基后本机完整过滤套件 **189 例，0 失败 / 0 错误，1 跳过**（35 个测试类；跳过的是需要真实 API 的 `MemoryPromptCacheRealApiBenchmarkTest`），其中 `ProjectMemoryIsolationMatrixTest` 7 例、`MemoryProjectScopeE2ETest` 5 例、`ProjectMemoryWriteTest` 8 例、`MemoryBackupCodecTest` 15 例、`MemoryRecallInjectionTest` 17 例；`:app:compileGithubDebugKotlin`、`:app:compileGithubDebugAndroidTestKotlin`、`:app:compileGithubDebugUnitTestKotlin` 与 `spotlessCheck` 同步通过。完整套件结果见 CI 的 `testGithubDebugUnitTest` 报告与本文件附带的测试 XML。
 
-本机无法启动 Android 模拟器，`ConversationProjectMigrationTest`、`ProjectMemoryConcurrencyTest`、`PromptPrefixRequestTest` 由 `daily-build.yml` 的 Instrumented 批次执行；CI 已显式将这些类加入 `verify_android_test_results.py` 的必过列表。
+本机无法启动 Android 模拟器，`ConversationProjectMigrationTest`、`ProjectMemoryConcurrencyTest`、`PromptPrefixRequestTest` 由 `daily-build.yml` 的 Instrumented 批次执行。GitHub Actions run [47296336807](https://github.com/cs9527h/Rikkahub-M/actions/runs/47296336807) 在代码/测试提交 `1bc7bd676` 上 **Build, test and lint 与 Instrumented tests 均 success**；memory 批次 `cases=36 failed=0 errors=0`，另两批 `cases=11`、`cases=1` 也全部通过。其后 `cd79bd07b` 只改本证据文档，不改代码。
 
 ## 与并行 PR 的协调
 
@@ -75,4 +75,4 @@ JVM（本机，JDK 17 / Android SDK / Room 45 schema）：
 
 - 未发布 2.1.0，未改版本号，未触发 Release。
 - 未改变「工作区 = 项目」的产品设计，未新增 Project 实体或第二套存储。
-- Instrumented 用例尚需 GitHub Actions 模拟器给出最终通过链接；本机只完成 JVM 与编译验证。
+- Instrumented 用例已由 GitHub Actions run `47296336807` 在模拟器上通过；本机因无模拟器只完成 JVM、编译与 spotless 验证。
