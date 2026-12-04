@@ -25,4 +25,5 @@
 #
 # document 模块的 PDF CID 映射 / glyphlist 走绝对 classpath 路径（PdfObjects.kt 的
 # RESOURCE_DIR），类被挪包后路径仍能取到资源，不受 repackage 影响。
--repackageclasses 'o'
+# （A/B 测量分支：本行故意注释掉，用于同口径对比 -repackageclasses 的真实收益）
+# -repackageclasses 'o'
