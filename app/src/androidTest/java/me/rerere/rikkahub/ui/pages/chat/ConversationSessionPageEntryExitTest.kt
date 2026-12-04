@@ -84,7 +84,7 @@ class ConversationSessionPageEntryExitTest {
     }
 
     @Test
-    fun enteringAndLeavingThePageReleasesTheSession() = runBlocking {
+    fun enteringAndLeavingThePageReleasesTheSession() {
         val total = 20_000
         val keep = 120
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -103,7 +103,11 @@ class ConversationSessionPageEntryExitTest {
                 val full = conversation(id, total)
                 // 页面进入：ChatVM.init → addConversationReference
                 val session = manager.acquire(id)
-                session.initialize(load = { full })
+                // 注意：不要在 `runBlocking { }` 的循环体里直接调用挂起函数。
+                // runBlocking 的状态机会把跨挂起点的局部变量（最后一轮的 session）留在
+                // continuation 的字段里，于是「最后一轮」永远显示为存活——那是测试自己抓着它。
+                // 循环体放在普通方法里、每轮各自 runBlocking，挂起点结束后局部变量就真的出栈了。
+                runBlocking { session.initialize(load = { full }) }
                 session.attachmentReferenceSnapshot()
                 assertEquals("第 $round 轮进入页面后应拿到全量历史", total, session.retainedNodeCount)
 
@@ -120,10 +124,17 @@ class ConversationSessionPageEntryExitTest {
 
             val alive = awaitCollected(references)
             val survivors = references.filter { it.second.get() != null }.map { it.first }
+            // 红了要说清楚「剩的是谁、它还拿着多少东西、注册表里有没有、scope 里有没有活任务」
+            val detail = survivors.joinToString("; ") { round ->
+                val session = references.first { it.first == round }.second.get()
+                "round=$round id=${session?.id} initialized=${session?.isInitialized} " +
+                    "inUse=${session?.isInUse} nodes=${session?.retainedNodeCount} " +
+                    "cached=${session?.retainedAttachmentCacheCount}"
+            }
             Log.i(
                 "RM006_PERF",
-                "page-entry-exit survivors=$survivors alive=$alive " +
-                    "registry=${manager.snapshot().size} scopeChildren=${scope.coroutineContext[Job]?.children?.count()}",
+                "page-entry-exit survivors=$survivors alive=$alive registry=${manager.snapshot().size} " +
+                    "scopeChildren=${scope.coroutineContext[Job]?.children?.count()} $detail",
             )
             PerfMemoryEvidence.publish(
                 "page-entry-exit",
@@ -133,6 +144,7 @@ class ConversationSessionPageEntryExitTest {
                     "nodes" to total.toString(),
                     "alive_sessions" to alive.toString(),
                     "survivor_rounds" to survivors.toString(),
+                    "survivor_detail" to survivors.joinToString("|") { it.toString() },
                 ),
             )
             assertEquals("退出页面后仍有 $alive 个会话对象被持有（注册表/缓存/事件流里有持有链）", 0, alive)
