@@ -23,6 +23,9 @@ TEST_SOURCES = {
         ROOT / "app/src/androidTest/java/me/rerere/rikkahub/ui/a11y/LargeFontAccessibilityTest.kt",
     "me.rerere.rikkahub.ui.a11y.LargeFontPageCoverageTest":
         ROOT / "app/src/androidTest/java/me/rerere/rikkahub/ui/a11y/LargeFontPageCoverageTest.kt",
+    # RM-014：用量面板在 320dp + 200% 字号下的真实排版（结论不被挤掉、指标不重叠）
+    "me.rerere.rikkahub.ui.a11y.MessageUsagePanelLayoutTest":
+        ROOT / "app/src/androidTest/java/me/rerere/rikkahub/ui/a11y/MessageUsagePanelLayoutTest.kt",
 }
 
 

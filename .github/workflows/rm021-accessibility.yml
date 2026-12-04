@@ -33,7 +33,7 @@ jobs:
     env:
       # 一个类跑通用控件（输入区、选项组、凭据、模型选择），一个类跑四个页面的入口控件
       # （设置页行、会话列表行、聊天页动作、记忆条目）。逗号分隔，不留空格。
-      A11Y_TEST_CLASSES: me.rerere.rikkahub.ui.a11y.LargeFontAccessibilityTest,me.rerere.rikkahub.ui.a11y.LargeFontPageCoverageTest
+      A11Y_TEST_CLASSES: me.rerere.rikkahub.ui.a11y.LargeFontAccessibilityTest,me.rerere.rikkahub.ui.a11y.LargeFontPageCoverageTest,me.rerere.rikkahub.ui.a11y.MessageUsagePanelLayoutTest
     steps:
       - uses: actions/checkout@v4
         with:
@@ -75,7 +75,8 @@ jobs:
           python3 scripts/ci/verify_android_test_results.py \
             rm021-evidence/androidTest-results \
             "me.rerere.rikkahub.ui.a11y.LargeFontAccessibilityTest" \
-            "me.rerere.rikkahub.ui.a11y.LargeFontPageCoverageTest"
+            "me.rerere.rikkahub.ui.a11y.LargeFontPageCoverageTest" \
+            "me.rerere.rikkahub.ui.a11y.MessageUsagePanelLayoutTest"
       - name: Preserve accessibility evidence
         uses: actions/upload-artifact@v4
         if: always()
