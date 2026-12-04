@@ -1,0 +1,556 @@
+{
+  "facts": [
+    {
+      "id": "ev-charger-install",
+      "title": "家用充电桩",
+      "body": "小区物业同意安装家用充电桩，报装要找供电所提交车位证明"
+    },
+    {
+      "id": "ev-charging-cost",
+      "title": "充电电费",
+      "body": "家用桩走谷电时段充电，每度电三毛八，晚上十一点后最便宜"
+    },
+    {
+      "id": "car-annual-check",
+      "title": "车辆年检",
+      "body": "六年免检期内的车每两年在交管APP上申领检验标志，不用上线检测"
+    },
+    {
+      "id": "car-key-battery",
+      "title": "车钥匙电池",
+      "body": "车钥匙电量低时会提示，换 CR2032 纽扣电池，拆开钥匙后盖就能换"
+    },
+    {
+      "id": "car-wiper",
+      "title": "雨刮条",
+      "body": "雨刮条刮不干净要换胶条，前挡用二十六寸，副驾十八寸"
+    },
+    {
+      "id": "cat-litter-tofu",
+      "title": "豆腐猫砂",
+      "body": "豆腐砂结团快但容易粘底，和膨润土按七比三混着用更好铲"
+    },
+    {
+      "id": "cat-deworm",
+      "title": "体外驱虫",
+      "body": "体外驱虫每月一次，滴在颈后皮肤上，滴完两天别洗澡"
+    },
+    {
+      "id": "cat-vaccine",
+      "title": "猫三联",
+      "body": "猫三联第一年打三针，之后每年加强一针，打完观察半小时再走"
+    },
+    {
+      "id": "pet-scale",
+      "title": "宠物称重",
+      "body": "给猫称重用婴儿秤，先把猫装进布袋再放上去"
+    },
+    {
+      "id": "allergy-test",
+      "title": "过敏原检测",
+      "body": "过敏原检测抽一次血查十二项，结果三个工作日出来，出报告前别停药"
+    },
+    {
+      "id": "dental-revisit",
+      "title": "牙科复查",
+      "body": "补牙后三个月回医院复查一次，洗牙半年一次"
+    },
+    {
+      "id": "health-checkup",
+      "title": "体检套餐",
+      "body": "单位体检套餐含血常规、肝功能、甲状腺超声，另加两百可查幽门螺杆菌"
+    },
+    {
+      "id": "chronic-followup",
+      "title": "慢病复诊",
+      "body": "高血压复诊挂普通内科就行，复诊带前一次的药盒和血压记录"
+    },
+    {
+      "id": "deposit-maturity",
+      "title": "定期存款",
+      "body": "定期存款设了自动转存，提前取只能按活期算利息"
+    },
+    {
+      "id": "credit-bill-date",
+      "title": "信用卡账单日",
+      "body": "信用卡账单日是每月十二号，还款日往后推二十天"
+    },
+    {
+      "id": "bank-transfer-limit",
+      "title": "转账限额",
+      "body": "手机银行单笔转账限额五万，超过要去柜台开通U盾"
+    },
+    {
+      "id": "fx-exchange",
+      "title": "外币兑换",
+      "body": "换外币要提前一天在手机银行预约，网点取现只给百元面值"
+    },
+    {
+      "id": "weekly-report",
+      "title": "周报模板",
+      "body": "周报固定写三块：本周完成、下周计划、需要协调的事"
+    },
+    {
+      "id": "probation-review",
+      "title": "试用期转正",
+      "body": "试用期六个月，转正要提交述职材料，部门负责人签字后交人事"
+    },
+    {
+      "id": "trip-approval",
+      "title": "出差审批",
+      "body": "出差提前三天在系统里提申请，机票和酒店一起报，超标准要附说明"
+    },
+    {
+      "id": "team-building",
+      "title": "团建预算",
+      "body": "团建人均预算三百，跨部门活动要提前一周报备行政"
+    },
+    {
+      "id": "ac-filter",
+      "title": "空调滤网",
+      "body": "空调滤网每两个月拆下来冲一次，晾干再装，别用热水烫"
+    },
+    {
+      "id": "robot-vacuum",
+      "title": "扫地机耗材",
+      "body": "扫地机的边刷三个月换一次，滤芯一个月洗一次，拖布有单独清洗盒"
+    },
+    {
+      "id": "fridge-defrost",
+      "title": "冰箱除霜",
+      "body": "冷冻室结霜超过一厘米就该除霜，断电后放一盆热水加速"
+    },
+    {
+      "id": "washer-drum",
+      "title": "洗衣机筒清洁",
+      "body": "洗衣机每季度用筒清洁剂跑一次高温，橡胶圈要擦干防霉"
+    },
+    {
+      "id": "tablet-pencil",
+      "title": "平板手写笔",
+      "body": "手写笔磁吸在平板侧面充电，没电时插到接口上充十五分钟能用两小时"
+    },
+    {
+      "id": "router-reboot",
+      "title": "路由器定时重启",
+      "body": "路由器设了每周三凌晨自动重启，重启后两分钟才能连上网"
+    },
+    {
+      "id": "phone-backup",
+      "title": "手机备份",
+      "body": "手机照片开自动备份到网盘，每周日晚上在充电时备份一次"
+    },
+    {
+      "id": "watch-band",
+      "title": "手表表带",
+      "body": "原装表带是硅胶的，换成织物款要连着那一小截金属扣一起换"
+    },
+    {
+      "id": "jump-rope",
+      "title": "跳绳",
+      "body": "跳绳用负重款，每天跳一千下，分四组做完"
+    },
+    {
+      "id": "yoga-class",
+      "title": "瑜伽课",
+      "body": "瑜伽课在小区旁边的馆里，每周二和周四晚上七点，一节课一小时"
+    },
+    {
+      "id": "swim-card",
+      "title": "游泳卡",
+      "body": "游泳卡是年卡含三十次，夏天要提前一天在小程序预约场次"
+    },
+    {
+      "id": "bike-helmet",
+      "title": "骑行头盔",
+      "body": "骑行头盔戴两年就该换，摔过一次即使没裂也要换"
+    },
+    {
+      "id": "parcel-locker",
+      "title": "快递柜",
+      "body": "快递默认放小区快递柜，取件码发手机上，超过二十四小时要收费"
+    },
+    {
+      "id": "laundry-liquid",
+      "title": "洗衣液",
+      "body": "洗衣液用无香型，一次倒半盖，领口脏的地方先手搓"
+    },
+    {
+      "id": "umbrella-slot",
+      "title": "备用雨伞",
+      "body": "车上备一把折叠伞放副驾门槽，办公室抽屉里也放一把"
+    },
+    {
+      "id": "battery-recycle",
+      "title": "电池回收",
+      "body": "废旧电池攒在盒子里，攒够带去小区门口的回收箱"
+    },
+    {
+      "id": "electricity-autopay",
+      "title": "电费代扣",
+      "body": "电费绑卡自动代扣，每月五号扣款，欠费会先发短信提醒"
+    },
+    {
+      "id": "gas-inspection",
+      "title": "燃气安检",
+      "body": "燃气公司每年上门安检一次，安检员穿工装带工牌"
+    },
+    {
+      "id": "water-meter",
+      "title": "水表抄表",
+      "body": "水表是远程抄表，抄表日每月二十号，账单发在业主群里"
+    },
+    {
+      "id": "salary-bonus",
+      "title": "年终奖",
+      "body": "年终奖在每年一月工资里一起发，按当年绩效考核系数折算"
+    },
+    {
+      "id": "social-insurance",
+      "title": "五险一金基数",
+      "body": "社保公积金基数每年七月调整，按去年月平均工资算"
+    },
+    {
+      "id": "overtime-comp",
+      "title": "加班调休",
+      "body": "周末加班可以换调休，三个月内没用完就作废"
+    },
+    {
+      "id": "tax-deduction",
+      "title": "个税专项扣除",
+      "body": "个税专项附加扣除在APP里填，房租和赡养老人两项都能报"
+    },
+    {
+      "id": "neighbor-noise",
+      "title": "楼上噪音",
+      "body": "楼上挪家具的噪音找过物业两次，晚上十点后可以报警"
+    }
+  ],
+  "probes": [
+    {
+      "tag": "PARAPHRASE",
+      "query": "想在自家车位装充电的设备，第一步要找谁点头",
+      "answer": "ev-charger-install"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "晚上几点开始充电最省钱，一度电多少钱",
+      "answer": "ev-charging-cost"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "免检的车还要不要去检测站上线",
+      "answer": "car-annual-check"
+    },
+    {
+      "tag": "DISTRACTOR",
+      "query": "遥控钥匙没电了换哪种纽扣电池",
+      "answer": "car-key-battery"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "前挡刮水的那根胶条尺寸是多少",
+      "answer": "car-wiper"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "猫砂怎么混才不容易粘盆底",
+      "answer": "cat-litter-tofu"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "给猫做体外驱虫多久一次，滴完能洗澡吗",
+      "answer": "cat-deworm"
+    },
+    {
+      "tag": "DISTRACTOR",
+      "query": "猫的疫苗第一年要打几针，之后每年还要打吗",
+      "answer": "cat-vaccine"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "怎么给猫称体重比较准",
+      "answer": "pet-scale"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "查过敏原要抽多少血，几天能拿结果",
+      "answer": "allergy-test"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "补完牙隔多久要回去复查，洗牙多久一次",
+      "answer": "dental-revisit"
+    },
+    {
+      "tag": "DISTRACTOR",
+      "query": "单位体检能查出胃里的幽门螺杆菌吗，要加钱吗",
+      "answer": "health-checkup"
+    },
+    {
+      "tag": "CROSS_SESSION",
+      "query": "高血压复查挂哪个科，要带什么东西",
+      "answer": "chronic-followup"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "定存到期会自动续吗，急用钱提前取利息怎么算",
+      "answer": "deposit-maturity"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "信用卡几号出账单，几号要还钱",
+      "answer": "credit-bill-date"
+    },
+    {
+      "tag": "DISTRACTOR",
+      "query": "手机银行一次最多能转多少，超了怎么办",
+      "answer": "bank-transfer-limit"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "换外汇要预约吗，柜台给什么面值的现金",
+      "answer": "fx-exchange"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "周报里一般写哪几块内容",
+      "answer": "weekly-report"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "试用期多长，转正要走什么流程",
+      "answer": "probation-review"
+    },
+    {
+      "tag": "DISTRACTOR",
+      "query": "出差要提前几天申请，机票酒店怎么报",
+      "answer": "trip-approval"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "部门团建一个人多少钱，跨部门要不要报备",
+      "answer": "team-building"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "空调的滤网多久洗一次，能用热水冲吗",
+      "answer": "ac-filter"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "扫地机的边刷和滤芯各多久换洗一次",
+      "answer": "robot-vacuum"
+    },
+    {
+      "tag": "DISTRACTOR",
+      "query": "冷冻室结霜多厚要除霜，怎么弄快一点",
+      "answer": "fridge-defrost"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "洗衣机多久要做一次筒清洁，胶圈怎么防霉",
+      "answer": "washer-drum"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "手写笔怎么充电，充多久能写字",
+      "answer": "tablet-pencil"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "路由器会不会自己重启，重启后多久能用",
+      "answer": "router-reboot"
+    },
+    {
+      "tag": "CROSS_SESSION",
+      "query": "手机照片怎么自动存到网盘，多久备一次",
+      "answer": "phone-backup"
+    },
+    {
+      "tag": "DISTRACTOR",
+      "query": "表带换成织物的，金属扣要一起换吗",
+      "answer": "watch-band"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "每天跳绳跳多少下，怎么分组",
+      "answer": "jump-rope"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "瑜伽课在哪上，一周几次几点",
+      "answer": "yoga-class"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "游泳卡包含多少次，夏天要不要预约",
+      "answer": "swim-card"
+    },
+    {
+      "tag": "DISTRACTOR",
+      "query": "骑行头盔多久要换新的，摔过还能用吗",
+      "answer": "bike-helmet"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "快递放柜子超过一天会不会收费",
+      "answer": "parcel-locker"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "洗衣液买什么味道的，一次倒多少",
+      "answer": "laundry-liquid"
+    },
+    {
+      "tag": "CROSS_SESSION",
+      "query": "车上有伞吗，办公室有没有备用",
+      "answer": "umbrella-slot"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "废电池攒起来送到哪里",
+      "answer": "battery-recycle"
+    },
+    {
+      "tag": "DISTRACTOR",
+      "query": "电费是自动扣还是手动交，几号扣",
+      "answer": "electricity-autopay"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "燃气多久上门查一次，怎么认人",
+      "answer": "gas-inspection"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "水表是人工抄还是自动抄，几号出账",
+      "answer": "water-meter"
+    },
+    {
+      "tag": "DISTRACTOR",
+      "query": "年终奖几月发，怎么算",
+      "answer": "salary-bonus"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "社保基数什么时候调，按什么算",
+      "answer": "social-insurance"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "周末加班能换调休吗，多久内要用完",
+      "answer": "overtime-comp"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "个税专项扣除在哪儿填，哪些项能报",
+      "answer": "tax-deduction"
+    },
+    {
+      "tag": "CROSS_SESSION",
+      "query": "楼上半夜挪家具太吵，找谁能管",
+      "answer": "neighbor-noise"
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "火星表面平均温度是多少",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "现在的房贷基准利率是几点几",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "射电望远镜的口径一般有多大",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "元朝是哪一年建立的",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "马拉松世界纪录现在是多少",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "股票印花税现在收多少",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "量子计算机现在有多少个量子比特",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "雪豹主要分布在哪几个国家",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "珠穆朗玛峰现在的高度是多少米",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "本世纪末全球平均气温会升高几度",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "国际空间站绕地球一圈要多久",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "甲午战争是哪一年打的",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "冰岛现在的总人口有多少",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "光在真空里的速度是多少",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "太阳系现在一共有几颗行星",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "野生大熊猫现在还剩多少只",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "长江全长多少公里",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "现在世界人口有多少亿",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "麻疹疫苗要打几针",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "唐朝的都城定在哪里",
+      "answer": null
+    }
+  ]
+}
