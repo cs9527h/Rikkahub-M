@@ -370,34 +370,6 @@ internal object MemoryRecallEngine {
         return "记忆没提到所问的具体对象：" + missing.joinToString("、")
     }
 
-    /**
-     * 向量补召回也需要过精度闸门：至少命中一个主题词或同义概念，且查询问了属性/答案形状时
-     * 记忆里要有对应证据。否则「Art?」会被 cart 的词面向量拉进来，等于把关键词闸门绕开。
-     */
-    internal fun vectorCandidateAllowed(file: MemoryFile, query: RecallQuery): Boolean {
-        if (file.isOutdated || file.isDeleted) return false
-        if (targetGapReason(file, query) != null) return false
-        val heading = file.headingText
-        val body = file.recallBody.lowercase(Locale.ROOT)
-        val features = featuresOf(file)
-        val topicHeadingHits = query.topicTerms.count { heading.containsRecallLexeme(it) }
-        val topicBodyHits = query.topicTerms.count { body.containsRecallLexeme(it) }
-        val conceptHit = conceptsMatched(file, query).isNotEmpty()
-        if (query.topicTerms.isNotEmpty() &&
-            topicHeadingHits + topicBodyHits == 0 && !conceptHit
-        ) return false
-        val headingProof = topicHeadingHits + conceptsMatched(file, query, headingOnly = true).size
-        val missingProperties = MemoryQueryProperties.missing(file, query)
-        if (missingProperties.isNotEmpty()) return false
-        if (query.answerTypes.isNotEmpty() && headingProof == 0 && topicBodyHits < 2) {
-            val fullText = heading + " " + body
-            // 只要有一种问到的形状有证据就不弃权：一条记忆答上了价格、只是没写尺寸，
-            // 仍然是这次查询的正确答案，不能因为「另一个形状没证据」被整条丢掉。
-            if (query.answerTypes.all { !MemoryLexicon.hasAnswerEvidence(fullText, it) }) return false
-        }
-        return true
-    }
-
     fun score(file: MemoryFile, query: RecallQuery, weights: RecallWeights = RecallWeights.NONE): RecallCandidate? =
         evaluate(file, query, weights).candidate
 
@@ -409,7 +381,7 @@ internal object MemoryRecallEngine {
     ): ScoreEvaluation {
         if (file.isOutdated || file.isDeleted) return ScoreEvaluation(null, "已删除或已过时")
         // 查询点名了格式/渠道（PDF、微信…）而这条记忆完全没提到它：标题再像也不算答上，
-        // 向量补召回也必须同样被挡住（见 [vectorCandidateAllowed]）。
+        // 向量补召回也走同一条闸门（仓库侧对向量候选同样调用 score()）。
         targetGapReason(file, query)?.let { return ScoreEvaluation(null, it) }
         val heading = file.headingText
         val body = file.recallBody.lowercase(Locale.ROOT)
@@ -667,7 +639,7 @@ internal object MemoryRecallEngine {
         if (!query.broad && missingProperties.isNotEmpty()) return null
         if (!query.broad && query.answerTypes.isNotEmpty()) {
             val fullText = heading + " " + body
-            if (query.answerTypes.all { !MemoryLexicon.hasAnswerEvidence(fullText, it) }) return null
+            if (query.answerTypes.any { !MemoryLexicon.hasAnswerEvidence(fullText, it) }) return null
         }
         val score = 6 + (coverage * 10).toInt() + file.importance * 3
         return RecallCandidate(

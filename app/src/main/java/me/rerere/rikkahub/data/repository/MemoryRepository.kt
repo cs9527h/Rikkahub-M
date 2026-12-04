@@ -340,7 +340,9 @@ class MemoryRepository(
                         }
                     }
                     val rankedVectors = scanFiles.mapNotNull { file ->
-                        if (!MemoryRecallEngine.vectorCandidateAllowed(file, recallQuery)) return@mapNotNull null
+                        // 向量只负责「把候选捞出来」，精度判定仍走与关键词同一条闸门：
+                        // 点名对象、属性、答案形状、主题词任何一条不过，就不能因为「语义相近」进结果。
+                        if (MemoryRecallEngine.score(file, recallQuery) == null) return@mapNotNull null
                         val vector = vectorCache.get(file) ?: return@mapNotNull null
                         val cosine = cosineSimilarity(vector, queryVector) ?: return@mapNotNull null
                         // 准入阈值以 provider 为准：本地词面向量与真 embedding 的分值分布不同，
