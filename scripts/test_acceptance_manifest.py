@@ -16,6 +16,7 @@ from ci.acceptance_manifest import (  # noqa: E402
     load_upstream_allowlist,
     parse_plan,
     render_header,
+    render_matrix,
 )
 
 HEADER = "当前进度：正式勾选 **{n} / 85（{p:.1f}%）**，2026-12-03 复核。"
@@ -195,3 +196,67 @@ class UpstreamAllowlistTest(unittest.TestCase):
         )
         self.assertEqual([("RM-010", "aaaabbbb")], branch_only)
         self.assertEqual([], unknown)
+
+
+class AcceptanceMatrixTest(unittest.TestCase):
+    """RM-085：状态矩阵必须从 manifest 生成，85 项一条不漏，且不能手写成另一套口径。"""
+
+    def _plan(self, text: str) -> Path:
+        handle = tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8")
+        handle.write(text)
+        handle.close()
+        return Path(handle.name)
+
+    def _manifest(self, items: list[Item]) -> dict:
+        from dataclasses import asdict
+
+        return {"items": [asdict(i) for i in items]}
+
+    def test_matrix_lists_every_item_with_its_state(self):
+        plan = self._plan(
+            "# 计划\n\n### 性能与流畅度（3项）\n\n"
+            "- [x] RM-001 **冷启动** — 说明\n"
+            "- [ ] RM-002 **长对话** — 说明\n"
+            "- [ ] RM-003 **流式** — 说明\n"
+        )
+        manifest = self._manifest([
+            Item(id="RM-001", checked=True, evidence={"prs": [11], "commits": ["abc1234"]}),
+            Item(id="RM-002", checked=False, blockers=["device"], evidence={"prs": [12]}),
+            Item(id="RM-003", checked=False, blockers=["benchmark"]),
+        ])
+
+        md = render_matrix(plan, manifest)
+
+        self.assertIn("| RM-001 | 冷启动 | 最终验收完成 | PR #11；commit `abc1234` | — |", md)
+        self.assertIn("| RM-002 | 长对话 | 代码/自动化有证据，待阻塞项验收 | PR #12 | 真机/物理设备 |", md)
+        self.assertIn("| RM-003 | 流式 | 未开发或没有验收记录 | — | 基准数据", md)
+        self.assertIn("## 性能与流畅度", md)
+
+    def test_matrix_counts_match_the_items(self):
+        plan = self._plan(
+            "# 计划\n\n### 性能与流畅度（2项）\n\n"
+            "- [x] RM-001 **冷启动** — 说明\n"
+            "- [ ] RM-002 **长对话** — 说明\n"
+        )
+        manifest = self._manifest([
+            Item(id="RM-001", checked=True, evidence={"prs": [11]}),
+            Item(id="RM-002", checked=False, blockers=["device"]),
+        ])
+
+        md = render_matrix(plan, manifest)
+
+        self.assertIn("条目：2 条，计划书勾选：1", md)
+        self.assertIn("最终验收完成 1", md)
+        self.assertIn("真机/物理设备 1", md)
+
+    def test_matrix_is_byte_identical_for_the_same_input(self):
+        plan = self._plan("# 计划\n\n### 测试（1项）\n\n- [ ] RM-001 **冷启动** — 说明\n")
+        manifest = self._manifest([Item(id="RM-001", checked=False, blockers=["benchmark"])])
+
+        self.assertEqual(render_matrix(plan, manifest), render_matrix(plan, manifest))
+
+    def test_unknown_blocker_falls_back_to_the_raw_key(self):
+        plan = self._plan("# 计划\n\n### 测试（1项）\n\n- [ ] RM-001 **冷启动** — 说明\n")
+        manifest = self._manifest([Item(id="RM-001", checked=False, blockers=["brand-new-blocker"])])
+
+        self.assertIn("brand-new-blocker", render_matrix(plan, manifest))

@@ -71,7 +71,8 @@ def parse_plan(path: Path = PLAN) -> tuple[list[Item], int | None, str]:
         body = m.group("body")
         checked = m.group("mark").lower() == "x"
         prs = sorted({a or b for a, b in PR_RE.findall(body)})
-        shas = sorted(set(SHA_RE.findall(body)))
+        # 纯数字的「反引号数字」是 CI 运行号，不是 commit SHA：RM-010 的 `46617332176` 就是这样被误记成提交的
+        shas = sorted({sha for sha in SHA_RE.findall(body) if not sha.isdigit()})
         runs = sorted(set(CI_RE.findall(body)))
         evidence = {}
         if prs:
@@ -259,6 +260,127 @@ def render_header(plan_path: Path, count: int) -> str:
     return "\n".join(lines) + ("\n" if text.endswith("\n") else "")
 
 
+MATRIX = ROOT / "docs" / "acceptance" / "rm85-status-matrix.md"
+
+SECTION_RE = re.compile(r"^###\s+(?P<name>.+?)（\d+项）")
+ITEM_LINE_RE = re.compile(r"^- \[(?P<mark>[ xX])\] (?P<id>RM-\d{3})\s*\*\*(?P<title>.+?)\*\*")
+
+# 阻塞类别 -> 人能读懂的说法。出现新类别时必须补这里，否则矩阵里显示原始 key。
+BLOCKER_LABELS = {
+    "device": "真机/物理设备",
+    "benchmark": "基准数据（P50/P95、帧率、耗电）",
+    "credentials": "真实服务凭据",
+    "corpus": "真实标注集",
+    "upstream": "上游全量复核",
+    "release": "发布形态/产品决策",
+    "uiflow": "交互/UI 流程未实测",
+}
+
+
+def plan_sections(plan_path: Path = PLAN) -> dict[str, tuple[str, str]]:
+    """id -> (分组名, 任务名)。分组名来自 `### 性能与流畅度（10项）` 这类小标题。"""
+    out: dict[str, tuple[str, str]] = {}
+    section = "未分组"
+    for line in plan_path.read_text(encoding="utf-8").splitlines():
+        m = SECTION_RE.match(line)
+        if m:
+            section = m.group("name").strip()
+            continue
+        m = ITEM_LINE_RE.match(line)
+        if m:
+            out[m.group("id")] = (section, m.group("title").strip())
+    return out
+
+
+def acceptance_state(item: dict) -> str:
+    """六态的粗粒度归并：矩阵只用三种可机器判定的状态，真机/真实服务明细放「阻塞」列。"""
+    if item.get("checked"):
+        return "最终验收完成"
+    evidence = item.get("evidence") or {}
+    if any(evidence.get(key) for key in ("prs", "commits", "ci_runs")):
+        return "代码/自动化有证据，待阻塞项验收"
+    return "未开发或没有验收记录"
+
+
+def _cell(text: str) -> str:
+    return text.replace("|", "\\|").replace("\n", " ").strip()
+
+
+def render_matrix(plan_path: Path = PLAN, manifest: dict | None = None) -> str:
+    """把 manifest 渲染成人能读的 85 项状态矩阵；同一份输入必须得到同一份输出。"""
+    manifest = load_manifest() if manifest is None else manifest
+    sections = plan_sections(plan_path)
+    items = manifest.get("items", [])
+
+    lines: list[str] = [
+        "# RM-85 状态矩阵（机器生成）",
+        "",
+        "本文件由 `python3 scripts/ci/acceptance_manifest.py matrix` 从 "
+        "`docs/acceptance/rm85-manifest.json` 生成，**不要手改**：改计划书 → 重新 `import` → 重新生成矩阵。",
+        "",
+        f"- 条目：{len(items)} 条，计划书勾选：{sum(1 for i in items if i.get('checked'))}",
+    ]
+    states: dict[str, int] = {}
+    blockers: dict[str, int] = {}
+    for item in items:
+        state = acceptance_state(item)
+        states[state] = states.get(state, 0) + 1
+        for blocker in item.get("blockers") or []:
+            blockers[blocker] = blockers.get(blocker, 0) + 1
+
+    lines.append("- 状态分布：" + "，".join(f"{k} {v}" for k, v in states.items()))
+    if blockers:
+        lines.append("- 阻塞分布：" + "，".join(
+            f"{BLOCKER_LABELS.get(k, k)} {v}" for k, v in sorted(blockers.items(), key=lambda kv: -kv[1])
+        ))
+    lines.append("")
+
+    current_section = None
+    for item in items:
+        rid = item.get("id", "")
+        section, title = sections.get(rid, ("未分组", ""))
+        if section != current_section:
+            current_section = section
+            lines += ["", f"## {section}", "", "| 编号 | 任务 | 验收状态 | 证据 | 阻塞 |", "| --- | --- | --- | --- | --- |"]
+        evidence = item.get("evidence") or {}
+        evidence_text = []
+        prs = evidence.get("prs") or []
+        if prs:
+            evidence_text.append("PR " + ", ".join(f"#{p}" for p in prs))
+        commits = evidence.get("commits") or []
+        if commits:
+            evidence_text.append("commit " + ", ".join(f"`{c}`" for c in commits))
+        runs = evidence.get("ci_runs") or []
+        if runs:
+            evidence_text.append("CI " + ", ".join(str(r) for r in runs))
+        block_text = "、".join(BLOCKER_LABELS.get(b, b) for b in (item.get("blockers") or []))
+        lines.append("| {id} | {title} | {state} | {evidence} | {blockers} |".format(
+            id=rid,
+            title=_cell(title),
+            state=acceptance_state(item),
+            evidence=_cell("；".join(evidence_text) or "—"),
+            blockers=_cell(block_text or "—"),
+        ))
+
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def cmd_matrix(args) -> int:
+    text = render_matrix(Path(args.plan), load_manifest(Path(args.manifest)))
+    out = Path(args.out)
+    if args.check:
+        existing = out.read_text(encoding="utf-8") if out.exists() else ""
+        if existing != text:
+            print(f"{out} 与 manifest 不一致，请运行：python3 scripts/ci/acceptance_manifest.py matrix")
+            return 1
+        print(f"{out} 与 manifest 一致。")
+        return 0
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    print(f"写入 {out}")
+    return 0
+
+
 def cmd_import(args) -> int:
     items, header_count, _ = parse_plan(Path(args.plan))
     MANIFEST.parent.mkdir(parents=True, exist_ok=True)
@@ -316,8 +438,12 @@ def main() -> int:
     c.add_argument("--strict", action="store_true", help="证据缺失也算失败（给定时任务/发布前用）")
     r = sub.add_parser("render-header")
     r.add_argument("--fix", action="store_true")
+    m = sub.add_parser("matrix")
+    m.add_argument("--out", default=str(MATRIX))
+    m.add_argument("--check", action="store_true", help="只校验已提交的矩阵是否与 manifest 一致")
     args = ap.parse_args()
-    return {"import": cmd_import, "check": cmd_check, "render-header": cmd_render_header}[args.cmd](args)
+    return {"import": cmd_import, "check": cmd_check, "render-header": cmd_render_header,
+            "matrix": cmd_matrix}[args.cmd](args)
 
 
 if __name__ == "__main__":

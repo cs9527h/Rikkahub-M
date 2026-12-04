@@ -12,6 +12,7 @@ on:
     paths:
       - docs/OPTIMIZATION_PLAN.md
       - docs/acceptance/rm85-manifest.json
+      - docs/acceptance/rm85-status-matrix.md
       - docs/QUALITY_LEDGER.md
       - scripts/ci/acceptance_manifest.py
       - scripts/test_acceptance_manifest.py
@@ -54,6 +55,18 @@ jobs:
             echo "python3 scripts/ci/acceptance_manifest.py import" >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             git --no-pager diff --stat docs/acceptance/rm85-manifest.json || true
+            exit 1
+          fi
+      - name: Status matrix is regenerated from the manifest
+        # 矩阵是人看的那一份，但同样是机器生成的：手改就会出现「矩阵说做了、代码没做」
+        run: |
+          python3 scripts/ci/acceptance_manifest.py matrix
+          if ! git diff --quiet docs/acceptance/rm85-status-matrix.md; then
+            echo "状态矩阵与 manifest 不一致，请运行：" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            echo "python3 scripts/ci/acceptance_manifest.py matrix" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            git --no-pager diff --stat docs/acceptance/rm85-status-matrix.md || true
             exit 1
           fi
       - name: Check manifest against plan
