@@ -68,6 +68,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -83,6 +84,7 @@ import me.rerere.hugeicons.stroke.FileImport
 import me.rerere.hugeicons.stroke.MagicWand01
 import me.rerere.hugeicons.stroke.Share03
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.a11y.AccessibilityPolicy
 import me.rerere.rikkahub.data.export.LorebookSerializer
 import me.rerere.rikkahub.data.export.ModeInjectionSerializer
 import me.rerere.rikkahub.ui.hooks.rememberExporter
@@ -339,7 +341,8 @@ private fun ModeInjectionCard(
                 Text(
                     text = injection.name.ifEmpty { stringResource(R.string.prompt_page_unnamed) },
                     style = MaterialTheme.typography.titleMediumEmphasized,
-                    maxLines = 1,
+                    // 200% 字号下标题放宽到 2 行，默认字号仍是 1 行
+                    maxLines = AccessibilityPolicy.titleMaxLines(LocalDensity.current.fontScale),
                     overflow = TextOverflow.Ellipsis
                 )
                 Row(
@@ -745,7 +748,8 @@ private fun LorebookCard(
                 Text(
                     text = book.name.ifEmpty { stringResource(R.string.prompt_page_unnamed_lorebook) },
                     style = MaterialTheme.typography.titleMediumEmphasized,
-                    maxLines = 1,
+                    // 200% 字号下标题放宽到 2 行，默认字号仍是 1 行
+                    maxLines = AccessibilityPolicy.titleMaxLines(LocalDensity.current.fontScale),
                     overflow = TextOverflow.Ellipsis
                 )
                 if (book.description.isNotEmpty()) {
