@@ -13,6 +13,7 @@ from ci.acceptance_manifest import (  # noqa: E402
     build_manifest,
     check,
     classify_evidence,
+    load_upstream_allowlist,
     parse_plan,
     render_header,
 )
@@ -172,3 +173,25 @@ class EvidenceMergeTest(unittest.TestCase):
         self.assertEqual([], branch_only)
         self.assertEqual([("RM-046", "deadbeef")], unknown)
 
+
+class UpstreamAllowlistTest(unittest.TestCase):
+    """CI 里没有 upstream remote：白名单只能放行上游对照引用，不能放行自己分支的提交。"""
+
+    def item(self, rid: str, sha: str) -> Item:
+        return Item(id=rid, checked=True, evidence={"commits": [sha]})
+
+    def test_allowlisted_upstream_sha_is_accepted(self):
+        branch_only, unknown = classify_evidence(
+            [self.item("RM-052", "496c6311")], master=set(), upstream=set(),
+            known={"496c6311aa"}, allowlisted={"496c6311"},
+        )
+        self.assertEqual([], branch_only)
+        self.assertEqual([], unknown)
+
+    def test_allowlist_does_not_cover_branch_only_commit(self):
+        branch_only, unknown = classify_evidence(
+            [self.item("RM-010", "aaaabbbb")], master=set(), upstream=set(),
+            known={"aaaabbbb"}, allowlisted={"496c6311"},
+        )
+        self.assertEqual([("RM-010", "aaaabbbb")], branch_only)
+        self.assertEqual([], unknown)

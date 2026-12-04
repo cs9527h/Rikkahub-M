@@ -1,0 +1,4 @@
+# 计划书里引用的「上游提交」白名单：只用于说明 rikkahub/rikkahub 上的修复在我们这边已有等效实现。
+# CI 没有 upstream remote，靠网络拉整段上游历史不现实，所以在这里显式登记并可审计。
+# 格式：提交前缀  # 为什么它不该出现在我方 master 上
+496c6311  # 上游 fix(google) 模型列表缺 supportedGenerationMethods 崩溃；RM 已有更稳实现 GoogleProvider.kt:166-183，仅作对照引用
