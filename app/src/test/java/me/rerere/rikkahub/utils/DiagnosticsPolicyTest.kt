@@ -13,6 +13,14 @@ class DiagnosticsPolicyTest {
     }
 
     @Test
+    fun `crash counters stop being collected while either switch is off`() {
+        assertTrue(shouldRecordCrash(true, true))
+        assertFalse("diagnostics switch off", shouldRecordCrash(false, true))
+        assertFalse("statistics master switch off", shouldRecordCrash(true, false))
+        assertFalse("both off", shouldRecordCrash(false, false))
+    }
+
+    @Test
     fun `automatic diagnostics require both switches and a fresh day`() {
         assertTrue(shouldAutoUpload(true, true, "2026-11-30", "2026-12-01"))
         assertFalse("statistics master switch off", shouldAutoUpload(true, false, null, "2026-12-01"))
