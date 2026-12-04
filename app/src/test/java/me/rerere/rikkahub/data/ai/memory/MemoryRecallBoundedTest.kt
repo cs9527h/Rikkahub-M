@@ -126,6 +126,38 @@ class MemoryRecallBoundedTest {
     }
 
     @Test
+    fun storagePathsDoNotMatchAutomaticRecallButRemainReadable() = runTest {
+        val birdPath = "/topics/avian-index.md"
+        val plantPath = "/topics/greenhouse-index.md"
+        val dao = FakeMemoryDAO()
+        dao.upsertFiles(
+            listOf(
+                MemoryFileEntity(
+                    SCOPE, birdPath,
+                    "---\ntitle: 春季观鸟\ndescription: Bird watching notes\naliases: [hirundines]\n---\n\nSwallow migration begins in spring.",
+                    1_700_000_000_000L,
+                ),
+                MemoryFileEntity(
+                    SCOPE, plantPath,
+                    "---\ntitle: Seedlings\n---\n\nBasil prefers moist soil.",
+                    1_700_000_000_001L,
+                ),
+            ),
+        )
+        val repository = MemoryRepository(dao)
+
+        for (query in listOf("topics", "avian", "greenhouse", "index", "md", "topics heliotrope")) {
+            val recalled = repository.searchRecallWithDiagnostics(SCOPE, query)
+            assertTrue("内部路径词不应匹配：$query", recalled.files.isEmpty())
+        }
+        for (query in listOf("春季观鸟", "watching", "hirundines", "swallow")) {
+            assertEquals(listOf(birdPath), repository.searchRecallWithDiagnostics(SCOPE, query).files.map { it.path })
+        }
+        assertEquals(birdPath, repository.getFile(SCOPE, birdPath)?.path)
+        assertEquals(plantPath, repository.getFile(SCOPE, plantPath)?.path)
+    }
+
+    @Test
     fun zeroLimitReturnsNothingEvenWhenWeakFallbackExists() = runTest {
         val (_, repository) = repository(20)
         val result = repository.searchRecallWithDiagnostics(SCOPE, "alpha 关键词", limit = 0)

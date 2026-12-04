@@ -553,9 +553,9 @@ internal fun MemoryFile.filteringReason(query: RecallQuery): String? = when {
     else -> null
 }
 
-/** 标题区的统一小写文本：title / description / aliases / path，命中权重最高 */
+/** 候选的可见标题、描述和别名；存储路径不是语义证据，显式读取仍使用路径。 */
 internal val MemoryFile.headingText: String
-    get() = listOf(title, description, aliases.joinToString(" "), path)
+    get() = listOf(title, description, aliases.joinToString(" "))
         .joinToString(" ").lowercase(Locale.ROOT)
 
 /**
