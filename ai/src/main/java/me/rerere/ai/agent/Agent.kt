@@ -87,6 +87,14 @@ interface AgentHooks {
     suspend fun onToolExecutionStarted(message: UIMessage, tool: UIMessagePart.Tool) = Unit
 
     /**
+     * 一次工具调用真正执行完时调用；被用户拒绝（Denied）或等待审批的调用不算执行，不回调。
+     *
+     * 只给计数与耗时，不给工具名、参数或输出：这些可能带用户自定义的服务名、路径或内容。
+     * 默认不做事；实现方不得抛异常，也不得阻塞生成。
+     */
+    suspend fun onToolExecuted(success: Boolean, durationMs: Long) = Unit
+
+    /**
      * 一批工具执行完、再次请求模型之前调用，返回 true 时以 [AgentFinishReason.Paused] 结束这次运行。
      *
      * 这时 [message] 上的工具调用都已经有结果，调用方可以在这里改写历史（比如压缩上下文）再开始下一次运行。

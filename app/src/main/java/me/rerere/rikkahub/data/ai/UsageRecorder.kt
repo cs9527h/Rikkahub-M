@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.data.ai
 
 import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -17,7 +18,10 @@ import me.rerere.ai.ui.StreamChunk
 import me.rerere.ai.ui.UIMessage
 import me.rerere.rikkahub.data.db.dao.UsageRecordDAO
 import me.rerere.rikkahub.data.db.entity.UsageRecordEntity
+import me.rerere.rikkahub.utils.ApiFailureClassifier
 import me.rerere.rikkahub.utils.DiagnosticsMetrics
+import kotlin.math.roundToLong
+import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 
 private const val TAG = "UsageRecorder"
@@ -100,17 +104,56 @@ class UsageRecorder(
         ): Flow<StreamChunk> {
             val upstream = delegate.streamText(providerSetting, messages, params)
             return flow {
+                // #638：首个可见 chunk 的延迟（首 token）。工具调用/用量/思考块不算「开始输出」。
+                val requestedAt = TimeSource.Monotonic.markNow()
+                var firstTokenMs: Long? = null
                 // 同一次请求里的 usage 是逐步更新的快照，按 merge 合并；中途取消或出错时已经产生的用量也要记下
                 var usage: TokenUsage? = null
                 try {
                     upstream.collect { chunk ->
+                        if (firstTokenMs == null && chunk.hasVisibleContent()) {
+                            val elapsed = requestedAt.elapsedNow().inWholeMilliseconds
+                            firstTokenMs = elapsed
+                            DiagnosticsMetrics.record(DiagnosticsMetrics.MetricId.API_FIRST_TOKEN_MS, elapsed)
+                        }
                         if (chunk is StreamChunk.Usage) usage = usage.merge(chunk.usage)
                         emit(chunk)
                     }
+                } catch (e: CancellationException) {
+                    // 用户停止生成不是 API 故障，不能计进错误率
+                    throw e
+                } catch (e: Throwable) {
+                    // 只记固定错误码与计数；异常原文（可能含 URL/响应体）不进诊断
+                    val code = ApiFailureClassifier.classify(e)
+                    DiagnosticsMetrics.recordError(code)
+                    DiagnosticsMetrics.increment(ApiFailureClassifier.countMetricFor(code))
+                    throw e
                 } finally {
-                    usage?.let { record(tag, providerSetting, params, it) }
+                    usage?.let {
+                        record(tag, providerSetting, params, it)
+                        recordGenerationSpeed(it, firstTokenMs, requestedAt.elapsedNow().inWholeMilliseconds)
+                    }
                 }
             }
         }
     }
+
+    private fun recordGenerationSpeed(usage: TokenUsage, firstTokenMs: Long?, totalMs: Long) {
+        val tokens = usage.completionTokens
+        val window = if (firstTokenMs != null) totalMs - firstTokenMs else totalMs
+        if (tokens <= 0 || window <= 0) return
+        DiagnosticsMetrics.increment(
+            DiagnosticsMetrics.MetricId.API_GEN_SPEED_TPS,
+            (tokens * 1000.0 / window).roundToLong().coerceAtLeast(1),
+        )
+    }
+}
+
+/** 只有正文/思考/图片这类「看得见」的输出才算首 token 到达；Start/End/用量事件会把延迟算短。 */
+private fun StreamChunk.hasVisibleContent(): Boolean = when (this) {
+    is StreamChunk.TextDelta -> text.isNotEmpty()
+    is StreamChunk.ReasoningDelta -> text.isNotEmpty()
+    is StreamChunk.ImageDelta -> data.isNotEmpty()
+    is StreamChunk.ImageSnapshot -> data.isNotEmpty()
+    else -> false
 }

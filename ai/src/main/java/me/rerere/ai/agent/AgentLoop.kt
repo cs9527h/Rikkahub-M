@@ -36,6 +36,13 @@ private const val EMPTY_REPLY_RETRIES = 1
 
 private class StreamChunkHandlingException(override val cause: Throwable) : RuntimeException(cause)
 
+/** 一次工具执行的结果与耗时；[success] 只用于匿名计数，不携带工具名/参数/输出。 */
+private data class ToolRun(
+    val output: List<UIMessagePart>,
+    val success: Boolean,
+    val durationMs: Long = 0,
+)
+
 internal class AgentLoop(
     private val request: AgentRequest,
     private val hooks: AgentHooks,
@@ -294,7 +301,11 @@ internal class AgentLoop(
             }
             val output = execute(tool)
             updateTool(tool.toolCallId) {
-                it.copy(output = output, finishedAt = if (runs) Clock.System.now() else it.finishedAt)
+                it.copy(output = output.output, finishedAt = if (runs) Clock.System.now() else it.finishedAt)
+            }
+            if (runs) {
+                // 只上报成功与否和耗时；工具名、参数、输出可能带用户自定义内容，一律不采集
+                runCatching { hooks.onToolExecuted(output.success, output.durationMs) }
             }
         }
     }
@@ -324,20 +335,26 @@ internal class AgentLoop(
         )
     }
 
-    private suspend fun execute(tool: UIMessagePart.Tool): List<UIMessagePart> =
-        when (val state = tool.approvalState) {
-            is ToolApprovalState.Denied -> errorOutput(
-                "Tool execution denied by user. Reason: ${state.reason.ifBlank { "No reason provided" }}"
+    private suspend fun execute(tool: UIMessagePart.Tool): ToolRun {
+        val started = TimeSource.Monotonic.markNow()
+        val run = when (val state = tool.approvalState) {
+            is ToolApprovalState.Denied -> ToolRun(
+                errorOutput(
+                    "Tool execution denied by user. Reason: ${state.reason.ifBlank { "No reason provided" }}"
+                ),
+                success = false,
             )
 
-            is ToolApprovalState.Answered -> listOf(UIMessagePart.Text(state.answer))
+            is ToolApprovalState.Answered -> ToolRun(listOf(UIMessagePart.Text(state.answer)), success = true)
             ToolApprovalState.Auto, ToolApprovalState.Approved -> runTool(tool)
             ToolApprovalState.Pending -> error("Tool ${tool.toolCallId} is still waiting for approval")
         }
+        return run.copy(durationMs = started.elapsedNow().inWholeMilliseconds)
+    }
 
-    private suspend fun runTool(tool: UIMessagePart.Tool): List<UIMessagePart> {
+    private suspend fun runTool(tool: UIMessagePart.Tool): ToolRun {
         val definition = findTool(tool.toolName)
-            ?: return errorOutput(toolNotFoundMessage(tool.toolName))
+            ?: return ToolRun(errorOutput(toolNotFoundMessage(tool.toolName)), success = false)
         val args = try {
             json.parseToJsonElement(tool.input.ifBlank { "{}" })
         } catch (e: CancellationException) {
@@ -345,17 +362,18 @@ internal class AgentLoop(
         } catch (e: Exception) {
             // 解析失败原文里可能带用户数据；只说明「参数不是合法 JSON」，不回显输入。
             Logging.log("AgentLoop.tool", formatExceptionForLog("tool.args", e))
-            return errorOutput(toolArgumentsMessage(tool.toolName))
+            return ToolRun(errorOutput(toolArgumentsMessage(tool.toolName)), success = false)
         }
         return try {
-            definition.execute(args).ifEmpty { listOf(UIMessagePart.Text(EMPTY_TOOL_OUTPUT)) }
+            val output = definition.execute(args).ifEmpty { listOf(UIMessagePart.Text(EMPTY_TOOL_OUTPUT)) }
+            ToolRun(output, success = true)
         } catch (e: CancellationException) {
             // 取消必须向上传播，否则停止生成会被误报为工具执行错误
             throw e
         } catch (e: Throwable) {
             // 只把分类后的短文案交给模型；异常 message/堆栈可能含响应体、URL 或路径，落日志时也已脱敏。
             Logging.log("AgentLoop.tool", formatExceptionForLog("tool.execute", e))
-            errorOutput(toolFailureMessage(tool.toolName, e))
+            ToolRun(errorOutput(toolFailureMessage(tool.toolName, e)), success = false)
         }
     }
 

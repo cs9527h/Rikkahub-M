@@ -290,6 +290,14 @@ class ChatRequestFactory(
                 onToolExecutionStarted()
             }
 
+            // #638：只计成功/失败次数与耗时，工具名、参数、输出一律不进诊断
+            override suspend fun onToolExecuted(success: Boolean, durationMs: Long) {
+                DiagnosticsMetrics.increment(
+                    if (success) DiagnosticsMetrics.MetricId.TOOL_EXEC_SUCCESS
+                    else DiagnosticsMetrics.MetricId.TOOL_EXEC_FAILURE,
+                )
+            }
+
             override suspend fun shouldPause(message: UIMessage) = pauseAfterTools(message)
         }
         return request to hooks

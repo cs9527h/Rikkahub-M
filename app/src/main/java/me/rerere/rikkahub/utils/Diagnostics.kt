@@ -251,13 +251,38 @@ object Diagnostics {
      * #638：诊断负载只允许“版本 + SDK + ABI + 性能档位 + 固定指标/错误码”。
      * 机型、语言、时区、屏幕、存储、install_id 全部移除——这些组合起来足以形成设备指纹。
      */
-    private fun buildPayload(context: Context, appVersion: String, versionCode: Int, sdk: Int): JSONObject =
-        DiagnosticsMetrics.snapshot(
+    private fun buildPayload(context: Context, appVersion: String, versionCode: Int, sdk: Int): JSONObject {
+        // #638：堆与 PSS 只在生成负载时取一次现货，不常驻采样进程
+        sampleProcessMemory()
+        return DiagnosticsMetrics.snapshot(
             appVersion = appVersion,
             sdkMajor = sdk,
             abi = DiagnosticsMetrics.primaryAbi(),
             deviceTier = DiagnosticsMetrics.deviceTier(context),
         )
+    }
+
+    /**
+     * 只读本进程的 Java 堆、Native 已分配与 PSS。
+     * 不读机型、不含包名与路径；取不到就跳过，绝不影响上传本身。
+     */
+    private fun sampleProcessMemory() {
+        runCatching {
+            val runtime = Runtime.getRuntime()
+            val javaKb = (runtime.totalMemory() - runtime.freeMemory()) / 1024
+            DiagnosticsMetrics.recordGauge(DiagnosticsMetrics.MetricId.HEAP_JAVA_KB, javaKb)
+        }
+        runCatching {
+            val nativeKb = Debug.getNativeHeapAllocatedSize() / 1024
+            DiagnosticsMetrics.recordGauge(DiagnosticsMetrics.MetricId.HEAP_NATIVE_KB, nativeKb)
+        }
+        runCatching {
+            val info = Debug.MemoryInfo()
+            Debug.getMemoryInfo(info)
+            val pssKb = info.totalPss.toLong()
+            if (pssKb > 0) DiagnosticsMetrics.recordGauge(DiagnosticsMetrics.MetricId.PSS_KB, pssKb)
+        }
+    }
 
     private const val MB = 1024L * 1024L
 

@@ -18,6 +18,7 @@ import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.util.HttpException
 import me.rerere.ai.util.parseToolFailureSummaryFromOutput
 import me.rerere.common.android.Logging
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -231,6 +232,46 @@ class ToolFailureEndToEndTest {
         assertFalse(executed)
     }
 
+    /**
+     * #638：工具执行结果必须能到达 hooks，且只带「成功与否 + 耗时」。
+     * 失败（含未找到工具、参数非法）计一次 false，成功计一次 true，回调次数与真实执行次数一致。
+     */
+    @Test
+    fun `tool execution outcome reaches hooks without names or arguments`() = runTest {
+        val provider = FakeProvider()
+        val recorded = mutableListOf<Pair<Boolean, Long>>()
+        val tools = listOf(
+            Tool(name = "ok_tool", description = "ok", execute = { listOf(UIMessagePart.Text("done")) }),
+            Tool(name = "boom_tool", description = "boom", execute = { throw IllegalStateException(secretToken) }),
+        )
+        val hooks = RecordingHooks(model) { success, duration -> recorded += success to duration }
+        provider.stream {
+            toolCall("call-1", "ok_tool")
+            toolCall("call-2", "boom_tool", """{"q":"$secretToken"}""")
+            toolCall("call-3", "missing_tool")
+            finish()
+        }
+        provider.stream {
+            text("answered")
+            finish()
+        }
+
+        runAgent(
+            AgentRequest(
+                provider = provider,
+                providerSetting = ProviderSetting.OpenAI(),
+                messages = listOf(UIMessage.user("hi")),
+                tools = tools,
+                stream = true,
+                retry = RetryPolicy.NONE,
+            ),
+            hooks,
+        ).toList()
+
+        assertEquals(listOf(true, false, false), recorded.map { it.first })
+        assertTrue(recorded.all { it.second >= 0 })
+    }
+
     /** 回到模型的工具结果：连堆栈帧、响应体痕迹都不能带。 */
     private fun assertContextClean(label: String, text: String) {
         assertFalse(label, text.contains(secretToken))
@@ -287,11 +328,18 @@ class ToolFailureEndToEndTest {
         }
     }
 
-    private class RecordingHooks(private val model: Model) : AgentHooks {
+    private class RecordingHooks(
+        private val model: Model,
+        private val onExecuted: (success: Boolean, durationMs: Long) -> Unit = { _, _ -> },
+    ) : AgentHooks {
         override suspend fun prepareStep(messages: List<UIMessage>): StepRequest =
             StepRequest(messages, TextGenerationParams(model = model))
 
         override suspend fun finishStep(message: UIMessage, newPartsFrom: Int): UIMessage = message
+
+        override suspend fun onToolExecuted(success: Boolean, durationMs: Long) {
+            onExecuted(success, durationMs)
+        }
     }
 
     private suspend fun FlowCollector<StreamChunk>.toolCall(id: String, name: String, input: String = "{}") {

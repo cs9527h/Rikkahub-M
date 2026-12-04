@@ -162,8 +162,21 @@ class DiagnosticsMetricsTest {
         )
     }
 
-    private fun metricEntry(wire: String): JSONObject {
-        val metrics = DiagnosticsMetrics.snapshot("2.1.0", 34, "arm64-v8a", 2, "2026-12-04")
+    @Test
+    fun `gauge keeps the peak sample and the average instead of a fake percentile`() {
+        DiagnosticsMetrics.recordGauge(DiagnosticsMetrics.MetricId.PSS_KB, 180_000)
+        DiagnosticsMetrics.recordGauge(DiagnosticsMetrics.MetricId.PSS_KB, 220_000)
+        DiagnosticsMetrics.recordGauge(DiagnosticsMetrics.MetricId.PSS_KB, -1)
+
+        val entry = metricEntry("pss_kb")
+        assertEquals(2, entry.getInt("count"))
+        assertEquals(400_000, entry.getInt("sum"))
+        assertEquals(220_000, entry.getInt("max"))
+        // 瞬时量没有分位意义，协议里保持 0 而不是造一个假的 p95
+        assertEquals(0, entry.getInt("p95"))
+    }
+
+    private fun metricEntry(wire: String): JSONObject {        val metrics = DiagnosticsMetrics.snapshot("2.1.0", 34, "arm64-v8a", 2, "2026-12-04")
             .getJSONArray("metrics")
         for (i in 0 until metrics.length()) {
             val entry = metrics.getJSONObject(i)

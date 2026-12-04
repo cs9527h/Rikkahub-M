@@ -131,6 +131,20 @@ object DiagnosticsMetrics {
         bin.sum += by
     }
 
+    /**
+     * 瞬时量（堆、PSS 这类「当前值」）：每个窗口取一次采样，`max` 是峰值、`sum/count` 是均值。
+     * 和耗时不同，这类指标没有分位意义，`p50/p95` 在 snapshot 里保持 0。
+     */
+    @Synchronized
+    fun recordGauge(id: MetricId, value: Long) {
+        if (!collectionEnabled || value < 0) return
+        val clamped = value.coerceAtMost(86_400_000L)
+        val bin = bins.getOrPut(id) { Bins() }
+        bin.count += 1
+        bin.sum += clamped
+        if (clamped > bin.max) bin.max = clamped
+    }
+
     /** 高基频指标（帧耗时）降采样：每 [every] 次只记一次，避免统计本身抢 CPU。 */
     @Synchronized
     fun recordSampled(id: MetricId, valueMs: Long, every: Int = 60) {
