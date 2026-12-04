@@ -20,9 +20,11 @@ import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.ui.context.LocalASRState
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
+import me.rerere.rikkahub.ui.context.LocalTTSState
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.context.Navigator
 import me.rerere.rikkahub.ui.hooks.CustomAsrState
+import me.rerere.rikkahub.ui.hooks.rememberCustomTtsState
 import me.rerere.rikkahub.ui.pages.chat.ChatPage
 import me.rerere.rikkahub.ui.pages.chat.ChatVM
 import me.rerere.rikkahub.ui.pages.memory.MemoryCenterPage
@@ -89,6 +91,8 @@ class RepeatedPageEntryLeakTest {
                 activityRef.set(WeakReference(activity))
                 activity.setContent {
                     val toaster = rememberToasterState()
+                    // 聊天页的音量键/朗读入口会读这两个全局状态；真实应用里由 RouteActivity 提供
+                    val ttsState = rememberCustomTtsState()
                     MaterialExpressiveTheme {
                         CompositionLocalProvider(
                             LocalViewModelStoreOwner provides entry.value,
@@ -96,6 +100,7 @@ class RepeatedPageEntryLeakTest {
                             LocalSettings provides settings,
                             LocalToaster provides toaster,
                             LocalASRState provides idleAsr,
+                            LocalTTSState provides ttsState,
                         ) {
                             when (val current = page.value) {
                                 is Page.Chat -> key(current.id) {
