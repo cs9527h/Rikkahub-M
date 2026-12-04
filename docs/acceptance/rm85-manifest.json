@@ -1018,14 +1018,16 @@
         "commits": [
           "48a8ba7",
           "87c86a4",
-          "d6ef002",
-          "b71e7892e"
+          "b71e7892e",
+          "d6ef002"
         ]
       },
-      "limits": [],
+      "limits": [
+        "**未覆盖**：真实供应商 Key 下的整链延迟、限流与失败码，需真机 + 真实服务"
+      ],
       "blockers": [],
       "evidence_gap": false,
-      "note": "**图像视频生成** — 进度取消保存失败处理。 2026-12-04 收口：进度采样 `MediaProgressElapsed`；取消经 `MediaCreationTransitions.serialize` + 协程 `ensureActive` 逐块中断；相册保存 `saveGalleryOutput` 事务失败回滚、不覆盖既有文件；空结果不落盘；失败按 `MediaFailureKind` 分类并过 `MediaRetryGate`。由 `MediaProgressElapsedTest`/`MediaRetryGateTest`/`MediaResultFileTest`/`MediaCreationTransitionsTest`/`MediaComposerStateTest`/`MediaFailureTest`/`GallerySaveTransactionTest` 与 #550 的轮询退避/取消连线用例覆盖。未覆盖：真实供应商 Key 下的整链延迟、限流与失败码（需真机 + 真实服务）。"
+      "note": "**图像视频生成** — 进度取消保存失败处理。、空结果不落盘、失败按 `MediaFailureKind` 分类并过 `MediaRetryGate`。契约用例：`MediaProgressElapsedTest`、`MediaRetryGateTest`、`MediaResultFileTest`、`MediaCr"
     },
     {
       "id": "RM-060",
