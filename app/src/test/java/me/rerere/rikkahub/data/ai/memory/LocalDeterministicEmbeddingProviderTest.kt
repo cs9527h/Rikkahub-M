@@ -18,10 +18,9 @@ class LocalDeterministicEmbeddingProviderTest {
 
     @Test
     fun `same text produces identical vector`() {
-        val first = provider.embed("我每周三晚上去上陶艺课")
-        val second = provider.embed("我每周三晚上去上陶艺课")
-        assertNotNull(first)
-        assertArrayEquals(first!!, second!!)
+        val first = requireNotNull(provider.embed("我每周三晚上去上陶艺课")) { "同一文本必须产出向量" }
+        val second = requireNotNull(provider.embed("我每周三晚上去上陶艺课")) { "同一文本必须产出向量" }
+        assertArrayEquals(first, second)
     }
 
     @Test
@@ -54,13 +53,9 @@ class LocalDeterministicEmbeddingProviderTest {
 
     @Test
     fun `normalization ignores case whitespace and punctuation`() {
-        val a = provider.embed("Gradle 打包 APK")
-        val b = provider.embed("gradle，打包 apk！")
-        assertNotNull(a)
-        assertArrayEquals(a!!, b!!)
+        val a = requireNotNull(provider.embed("Gradle 打包 APK")) { "非空文本必须产出向量" }
+        val b = requireNotNull(provider.embed("gradle，打包 apk！")) { "非空文本必须产出向量" }
+        assertArrayEquals(a, b)
     }
 
-    private fun assertNotNull(value: Any?) {
-        assertTrue(value != null)
-    }
 }

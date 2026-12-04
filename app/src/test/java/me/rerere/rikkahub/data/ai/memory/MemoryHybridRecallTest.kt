@@ -28,9 +28,9 @@ class MemoryHybridRecallTest {
         MemoryFileEntity(scope, path, "---\ntitle: $path\n---\n\n- [stated] $body", 1_700_000_000_000L)
     }
 
-    private fun seedRepository(): MemoryRepository {
+    private suspend fun seedRepository(): MemoryRepository {
         val dao = FakeMemoryDAO()
-        seedEntities().forEach(dao::upsertFile)
+        seedEntities().forEach { dao.upsertFile(it) }
         return MemoryRepository(dao)
     }
 

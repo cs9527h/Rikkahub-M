@@ -18,7 +18,7 @@ class MemoryRepositoryEmbeddingFallbackTest {
 
     private val scope = "embedding-fallback"
 
-    private fun repositoryWithFiles(): MemoryRepository {
+    private suspend fun repositoryWithFiles(): MemoryRepository {
         val dao = FakeMemoryDAO()
         dao.upsertFiles(
             listOf(
