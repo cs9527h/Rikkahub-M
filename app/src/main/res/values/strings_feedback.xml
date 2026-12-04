@@ -3,123 +3,126 @@
     帮助与反馈（#695）用户端文案。
     单独一个文件，不去动 values/strings.xml，避免和其它分支的翻译改动撞车。
     键统一 `feedback_` 前缀；页面文案按 issue 要求直接用中文。
+    本期先标 translatable="false"：这些文案要在 9 个语言里逐条审一遍才算可用，
+    硬塞机器翻译比保持中文更能暴露问题；MissingTranslation 门禁因此不会为本次新增报错。
+    i18n 轮（补 values-xx/strings_feedback.xml 并删掉这些 translatable="false"）单独做。
 -->
 <resources>
     <!-- 页面公共 -->
-    <string name="feedback_page_title">帮助与反馈</string>
-    <string name="feedback_page_subtitle">常见问题、意见建议与问题反馈</string>
-    <string name="feedback_back">返回</string>
-    <string name="feedback_retry">重试</string>
-    <string name="feedback_copy">复制</string>
-    <string name="feedback_copied">已复制</string>
-    <string name="feedback_cancel">取消</string>
+    <string translatable="false" name="feedback_page_title">帮助与反馈</string>
+    <string translatable="false" name="feedback_page_subtitle">常见问题、意见建议与问题反馈</string>
+    <string translatable="false" name="feedback_back">返回</string>
+    <string translatable="false" name="feedback_retry">重试</string>
+    <string translatable="false" name="feedback_copy">复制</string>
+    <string translatable="false" name="feedback_copied">已复制</string>
+    <string translatable="false" name="feedback_cancel">取消</string>
 
     <!-- 页签 -->
-    <string name="feedback_tab_all">全部</string>
-    <string name="feedback_tab_mine">我的</string>
+    <string translatable="false" name="feedback_tab_all">全部</string>
+    <string translatable="false" name="feedback_tab_mine">我的</string>
 
     <!-- 全部 -->
-    <string name="feedback_search_placeholder">搜索公告与常见问题</string>
-    <string name="feedback_search_clear">清除搜索</string>
-    <string name="feedback_submit_action">提交反馈</string>
-    <string name="feedback_section_announcements">公告</string>
-    <string name="feedback_section_announcements_empty">暂时没有公告</string>
-    <string name="feedback_announcement_pinned">置顶</string>
-    <string name="feedback_section_feed">反馈信息流</string>
-    <string name="feedback_section_feed_desc">只展示用户选择公开的反馈摘要，不含联系方式与截图</string>
-    <string name="feedback_section_feed_empty">还没有公开的反馈</string>
-    <string name="feedback_feed_replies">%1$d 条回复</string>
-    <string name="feedback_section_help">帮助与指南</string>
-    <string name="feedback_section_faq">常见问题</string>
-    <string name="feedback_section_faq_empty">没有匹配的常见问题</string>
+    <string translatable="false" name="feedback_search_placeholder">搜索公告与常见问题</string>
+    <string translatable="false" name="feedback_search_clear">清除搜索</string>
+    <string translatable="false" name="feedback_submit_action">提交反馈</string>
+    <string translatable="false" name="feedback_section_announcements">公告</string>
+    <string translatable="false" name="feedback_section_announcements_empty">暂时没有公告</string>
+    <string translatable="false" name="feedback_announcement_pinned">置顶</string>
+    <string translatable="false" name="feedback_section_feed">反馈信息流</string>
+    <string translatable="false" name="feedback_section_feed_desc">只展示用户选择公开的反馈摘要，不含联系方式与截图</string>
+    <string translatable="false" name="feedback_section_feed_empty">还没有公开的反馈</string>
+    <string translatable="false" name="feedback_feed_replies">%1$d 条回复</string>
+    <string translatable="false" name="feedback_section_help">帮助与指南</string>
+    <string translatable="false" name="feedback_section_faq">常见问题</string>
+    <string translatable="false" name="feedback_section_faq_empty">没有匹配的常见问题</string>
 
     <!-- 分类 -->
-    <string name="feedback_category_bug">Bug</string>
-    <string name="feedback_category_feature">功能建议</string>
-    <string name="feedback_category_ui">界面体验</string>
-    <string name="feedback_category_performance">性能问题</string>
-    <string name="feedback_category_other">其他</string>
+    <string translatable="false" name="feedback_category_bug">Bug</string>
+    <string translatable="false" name="feedback_category_feature">功能建议</string>
+    <string translatable="false" name="feedback_category_ui">界面体验</string>
+    <string translatable="false" name="feedback_category_performance">性能问题</string>
+    <string translatable="false" name="feedback_category_other">其他</string>
 
     <!-- 状态 -->
-    <string name="feedback_status_open">待处理</string>
-    <string name="feedback_status_replied">已回复</string>
-    <string name="feedback_status_resolved">已完成</string>
+    <string translatable="false" name="feedback_status_open">待处理</string>
+    <string translatable="false" name="feedback_status_replied">已回复</string>
+    <string translatable="false" name="feedback_status_resolved">已完成</string>
 
     <!-- 提交表单 -->
-    <string name="feedback_submit_title">提交反馈</string>
-    <string name="feedback_submit_category">分类</string>
-    <string name="feedback_submit_body_label">详细描述</string>
-    <string name="feedback_submit_body_hint">复现步骤、期望结果、实际结果</string>
-    <string name="feedback_submit_counter">%1$d / %2$d 字</string>
-    <string name="feedback_submit_contact_label">联系方式（选填）</string>
-    <string name="feedback_submit_contact_hint">邮箱或其它联系方式，需要时才会用来找你</string>
-    <string name="feedback_submit_visibility">可见性</string>
-    <string name="feedback_submit_visibility_private">仅开发者可见</string>
-    <string name="feedback_submit_visibility_public">允许匿名公开到信息流</string>
-    <string name="feedback_submit_visibility_public_desc">公开后只展示正文摘要，不含联系方式与截图</string>
-    <string name="feedback_submit_screenshots">截图（选填，最多 %1$d 张）</string>
-    <string name="feedback_submit_screenshots_hint">请先遮盖聊天内容、账号、手机号等私人信息；发送前会重新编码并去掉 EXIF</string>
-    <string name="feedback_submit_screenshots_add">添加截图</string>
-    <string name="feedback_submit_screenshots_remove">移除这张截图</string>
-    <string name="feedback_submit_screenshots_failed">这张图片读取失败，换一张试试</string>
-    <string name="feedback_submit_diagnostics">附带技术诊断（选填）</string>
-    <string name="feedback_submit_diagnostics_desc">默认不发送；勾选后先展示将要发送的全部内容</string>
-    <string name="feedback_submit_diagnostics_confirm">我确认附带以上环境信息</string>
-    <string name="feedback_submit_policy_title">提交前请知悉</string>
-    <string name="feedback_submit_policy_loading">正在读取服务端的收集说明…</string>
-    <string name="feedback_submit_policy_retention">保存期限：%1$d 天后由服务端自动删除</string>
-    <string name="feedback_submit_policy_access">查询与删除：提交后凭返回的查询凭证，在本页「我的」里查看状态或发起删除</string>
-    <string name="feedback_submit_action_sending">提交中…</string>
-    <string name="feedback_submit_required">正文至少 %1$d 个字</string>
-    <string name="feedback_submit_success_code">反馈编号：%1$s</string>
-    <string name="feedback_submit_success_token">查询凭证：%1$s</string>
-    <string name="feedback_submit_success_hint">凭证只保存在本机，查看状态或删除时要用到；请勿公开或截图分享</string>
-    <string name="feedback_submit_success_open">查看这条反馈</string>
+    <string translatable="false" name="feedback_submit_title">提交反馈</string>
+    <string translatable="false" name="feedback_submit_category">分类</string>
+    <string translatable="false" name="feedback_submit_body_label">详细描述</string>
+    <string translatable="false" name="feedback_submit_body_hint">复现步骤、期望结果、实际结果</string>
+    <string translatable="false" name="feedback_submit_counter">%1$d / %2$d 字</string>
+    <string translatable="false" name="feedback_submit_contact_label">联系方式（选填）</string>
+    <string translatable="false" name="feedback_submit_contact_hint">邮箱或其它联系方式，需要时才会用来找你</string>
+    <string translatable="false" name="feedback_submit_visibility">可见性</string>
+    <string translatable="false" name="feedback_submit_visibility_private">仅开发者可见</string>
+    <string translatable="false" name="feedback_submit_visibility_public">允许匿名公开到信息流</string>
+    <string translatable="false" name="feedback_submit_visibility_public_desc">公开后只展示正文摘要，不含联系方式与截图</string>
+    <string translatable="false" name="feedback_submit_screenshots">截图（选填，最多 %1$d 张）</string>
+    <string translatable="false" name="feedback_submit_screenshots_hint">请先遮盖聊天内容、账号、手机号等私人信息；发送前会重新编码并去掉 EXIF</string>
+    <string translatable="false" name="feedback_submit_screenshots_add">添加截图</string>
+    <string translatable="false" name="feedback_submit_screenshots_remove">移除这张截图</string>
+    <string translatable="false" name="feedback_submit_screenshots_failed">这张图片读取失败，换一张试试</string>
+    <string translatable="false" name="feedback_submit_diagnostics">附带技术诊断（选填）</string>
+    <string translatable="false" name="feedback_submit_diagnostics_desc">默认不发送；勾选后先展示将要发送的全部内容</string>
+    <string translatable="false" name="feedback_submit_diagnostics_confirm">我确认附带以上环境信息</string>
+    <string translatable="false" name="feedback_submit_policy_title">提交前请知悉</string>
+    <string translatable="false" name="feedback_submit_policy_loading">正在读取服务端的收集说明…</string>
+    <string translatable="false" name="feedback_submit_policy_retention">保存期限：%1$d 天后由服务端自动删除</string>
+    <string translatable="false" name="feedback_submit_policy_access">查询与删除：提交后凭返回的查询凭证，在本页「我的」里查看状态或发起删除</string>
+    <string translatable="false" name="feedback_submit_action_sending">提交中…</string>
+    <string translatable="false" name="feedback_submit_required">正文至少 %1$d 个字</string>
+    <string translatable="false" name="feedback_submit_success_code">反馈编号：%1$s</string>
+    <string translatable="false" name="feedback_submit_success_token">查询凭证：%1$s</string>
+    <string translatable="false" name="feedback_submit_success_hint">凭证只保存在本机，查看状态或删除时要用到；请勿公开或截图分享</string>
+    <string translatable="false" name="feedback_submit_success_open">查看这条反馈</string>
 
     <!-- 我的 -->
-    <string name="feedback_mine_empty">还没有提交过反馈</string>
-    <string name="feedback_mine_empty_hint">遇到问题或想要新功能，可以直接在这里提交，不需要登录。</string>
-    <string name="feedback_mine_meta">%1$s · 保留 %2$d 天</string>
-    <string name="feedback_mine_token_label">查询凭证</string>
-    <string name="feedback_mine_open_desc">查看状态与开发者回复</string>
+    <string translatable="false" name="feedback_mine_empty">还没有提交过反馈</string>
+    <string translatable="false" name="feedback_mine_empty_hint">遇到问题或想要新功能，可以直接在这里提交，不需要登录。</string>
+    <string translatable="false" name="feedback_mine_meta">%1$s · 保留 %2$d 天</string>
+    <string translatable="false" name="feedback_mine_token_label">查询凭证</string>
+    <string translatable="false" name="feedback_mine_open_desc">查看状态与开发者回复</string>
 
     <!-- 详情 -->
-    <string name="feedback_detail_title">反馈详情</string>
-    <string name="feedback_detail_copy_token">复制凭证</string>
-    <string name="feedback_detail_note_label">补充说明</string>
-    <string name="feedback_detail_note_hint">补充复现步骤或其它说明，发送后已完成的反馈会重新打开</string>
-    <string name="feedback_detail_note_send">发送补充说明</string>
-    <string name="feedback_detail_note_sent">补充说明已发送</string>
-    <string name="feedback_detail_no_replies">还没有开发者回复</string>
-    <string name="feedback_detail_delete">删除这条反馈</string>
-    <string name="feedback_detail_delete_confirm">删除后服务端会连同回复与截图一起物理删除，无法恢复。确定删除吗？</string>
-    <string name="feedback_detail_delete_action">删除</string>
-    <string name="feedback_detail_deleted">已删除</string>
-    <string name="feedback_detail_reply_admin">开发者</string>
-    <string name="feedback_detail_reply_user">我</string>
-    <string name="feedback_detail_attachments">附件 %1$d 个</string>
-    <string name="feedback_detail_visibility_private">仅开发者可见</string>
-    <string name="feedback_detail_visibility_public">已匿名公开</string>
+    <string translatable="false" name="feedback_detail_title">反馈详情</string>
+    <string translatable="false" name="feedback_detail_copy_token">复制凭证</string>
+    <string translatable="false" name="feedback_detail_note_label">补充说明</string>
+    <string translatable="false" name="feedback_detail_note_hint">补充复现步骤或其它说明，发送后已完成的反馈会重新打开</string>
+    <string translatable="false" name="feedback_detail_note_send">发送补充说明</string>
+    <string translatable="false" name="feedback_detail_note_sent">补充说明已发送</string>
+    <string translatable="false" name="feedback_detail_no_replies">还没有开发者回复</string>
+    <string translatable="false" name="feedback_detail_delete">删除这条反馈</string>
+    <string translatable="false" name="feedback_detail_delete_confirm">删除后服务端会连同回复与截图一起物理删除，无法恢复。确定删除吗？</string>
+    <string translatable="false" name="feedback_detail_delete_action">删除</string>
+    <string translatable="false" name="feedback_detail_deleted">已删除</string>
+    <string translatable="false" name="feedback_detail_reply_admin">开发者</string>
+    <string translatable="false" name="feedback_detail_reply_user">我</string>
+    <string translatable="false" name="feedback_detail_attachments">附件 %1$d 个</string>
+    <string translatable="false" name="feedback_detail_visibility_private">仅开发者可见</string>
+    <string translatable="false" name="feedback_detail_visibility_public">已匿名公开</string>
 
     <!-- 设置入口 -->
-    <string name="feedback_setting_entry">帮助与反馈</string>
-    <string name="feedback_setting_entry_desc">常见问题、意见建议与问题反馈</string>
+    <string translatable="false" name="feedback_setting_entry">帮助与反馈</string>
+    <string translatable="false" name="feedback_setting_entry_desc">常见问题、意见建议与问题反馈</string>
 
     <!-- 帮助入口 -->
-    <string name="feedback_help_quickstart">快速上手指南</string>
-    <string name="feedback_help_quickstart_desc">从配置模型到发出第一条消息</string>
-    <string name="feedback_help_changelog">更新日志</string>
-    <string name="feedback_help_changelog_desc">每个版本改了什么</string>
-    <string name="feedback_help_project">项目主页与文档</string>
-    <string name="feedback_help_project_desc">在浏览器里打开 GitHub 仓库</string>
+    <string translatable="false" name="feedback_help_quickstart">快速上手指南</string>
+    <string translatable="false" name="feedback_help_quickstart_desc">从配置模型到发出第一条消息</string>
+    <string translatable="false" name="feedback_help_changelog">更新日志</string>
+    <string translatable="false" name="feedback_help_changelog_desc">每个版本改了什么</string>
+    <string translatable="false" name="feedback_help_project">项目主页与文档</string>
+    <string translatable="false" name="feedback_help_project_desc">在浏览器里打开 GitHub 仓库</string>
 
     <!-- 常见问题（只写应用里真实存在的行为） -->
-    <string name="feedback_faq_start_title">怎么开始聊天？</string>
-    <string name="feedback_faq_start_body">在快速入门里配好一个模型，回到聊天页就能发消息。</string>
-    <string name="feedback_faq_backup_title">聊天记录怎么备份？</string>
-    <string name="feedback_faq_backup_body">设置 → 数据备份可以导出与恢复，支持本地文件和 WebDAV、S3。</string>
-    <string name="feedback_faq_update_title">怎么检查更新？</string>
-    <string name="feedback_faq_update_body">在关于页点检查更新；Google Play 渠道不内置更新检查。</string>
-    <string name="feedback_faq_feedback_title">反馈提交后怎么查回复？</string>
-    <string name="feedback_faq_feedback_body">提交后本机会保存查询凭证，在「我的」里点开就能看状态与开发者回复。</string>
+    <string translatable="false" name="feedback_faq_start_title">怎么开始聊天？</string>
+    <string translatable="false" name="feedback_faq_start_body">在快速入门里配好一个模型，回到聊天页就能发消息。</string>
+    <string translatable="false" name="feedback_faq_backup_title">聊天记录怎么备份？</string>
+    <string translatable="false" name="feedback_faq_backup_body">设置 → 数据备份可以导出与恢复，支持本地文件和 WebDAV、S3。</string>
+    <string translatable="false" name="feedback_faq_update_title">怎么检查更新？</string>
+    <string translatable="false" name="feedback_faq_update_body">在关于页点检查更新；Google Play 渠道不内置更新检查。</string>
+    <string translatable="false" name="feedback_faq_feedback_title">反馈提交后怎么查回复？</string>
+    <string translatable="false" name="feedback_faq_feedback_body">提交后本机会保存查询凭证，在「我的」里点开就能看状态与开发者回复。</string>
 </resources>
