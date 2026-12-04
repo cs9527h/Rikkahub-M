@@ -47,6 +47,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import me.rerere.common.http.jsonObjectOrNull
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.ui.components.richtext.CodeHighlightText
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowRight01
@@ -132,7 +133,7 @@ class MemoryFileToolUI(override val toolName: String) : ToolUIRenderer {
                         }
                         .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value),
                 ) {
                     Text(
                         text = path,
@@ -230,7 +231,7 @@ object SearchWebToolUI : ToolUIRenderer {
         if (items.isNotEmpty()) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
             ) {
                 FaviconRow(
                     urls = items.mapNotNull { it.getStringContent("url") },
@@ -351,7 +352,7 @@ object TextToSpeechToolUI : ToolUIRenderer {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
         ) {
             Text(
                 text = text,
@@ -493,12 +494,12 @@ object GetScreenTimeToolUI : ToolUIRenderer {
         val totalMinutes = context.content?.jsonObjectOrNull?.get("total_minutes")
             ?.jsonPrimitiveOrNull?.longOrNull ?: 0
         Column(
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value),
             modifier = Modifier.shimmer(isLoading = context.loading),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
             ) {
                 Text(
                     text = stringResource(R.string.tool_ui_screen_time_total),
@@ -515,7 +516,7 @@ object GetScreenTimeToolUI : ToolUIRenderer {
             apps.take(SUMMARY_MAX_APPS).forEach { app ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                 ) {
                     Text(
                         text = app.getStringContent("app_name")
@@ -566,7 +567,7 @@ object CalendarQueryToolUI : ToolUIRenderer {
         val events = events(context)
         if (events.isEmpty()) return
         Column(
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value),
             modifier = Modifier.shimmer(isLoading = context.loading),
         ) {
             Text(
@@ -629,15 +630,15 @@ private fun ScreenTimePreview(content: JsonElement, apps: List<JsonElement>) {
     LazyColumn(
         modifier = Modifier
             .fillMaxHeight(0.8f)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(RmSpace.Lg.value),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 ) {
                     Text(
                         text = stringResource(R.string.tool_ui_screen_time_total),
@@ -664,10 +665,10 @@ private fun ScreenTimePreview(content: JsonElement, apps: List<JsonElement>) {
         items(apps) { app ->
             val name = app.getStringContent("app_name")
                 ?: app.getStringContent("package") ?: return@items
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 ) {
                     Text(
                         text = name,
@@ -745,8 +746,8 @@ private fun SearchWebPreview(
     LazyColumn(
         modifier = Modifier
             .fillMaxHeight(0.8f)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(RmSpace.Lg.value),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
     ) {
         item {
             Text(stringResource(R.string.chat_message_tool_search_prefix, query))
@@ -755,8 +756,8 @@ private fun SearchWebPreview(
         if (parameters.isNotEmpty()) {
             item {
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
                 ) {
                     parameters.forEach { (name, value) ->
                         val displayValue = when (value) {
@@ -791,7 +792,7 @@ private fun SearchWebPreview(
                     MarkdownBlock(
                         content = answer,
                         modifier = Modifier
-                            .padding(16.dp)
+                            .padding(RmSpace.Lg.value)
                             .fillMaxWidth(),
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -802,7 +803,7 @@ private fun SearchWebPreview(
         if (images.isNotEmpty()) {
             item {
                 LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     items(images) { imageUrl ->
@@ -847,7 +848,7 @@ private fun SearchWebPreview(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 8.dp, horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Favicon(
@@ -900,8 +901,8 @@ private fun ScrapeWebPreview(content: JsonElement) {
     LazyColumn(
         modifier = Modifier
             .fillMaxHeight(0.8f)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(RmSpace.Lg.value),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
     ) {
         item {
             Text(
@@ -916,7 +917,7 @@ private fun ScrapeWebPreview(content: JsonElement) {
             val urlObject = url.jsonObject
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
             ) {
                 Text(
                     text = urlObject["url"]?.jsonPrimitive?.content ?: "",
@@ -929,7 +930,7 @@ private fun ScrapeWebPreview(content: JsonElement) {
                         content = urlObject["content"]?.jsonPrimitive?.content ?: "",
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(8.dp)
+                            .padding(RmSpace.Sm.value)
                     )
                 }
             }

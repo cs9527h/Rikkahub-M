@@ -76,6 +76,7 @@ import me.rerere.hugeicons.stroke.Sparkles
 import me.rerere.hugeicons.stroke.Stop
 import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.hugeicons.stroke.Wrench01
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.tools.local.ASK_USER_TOOL_NAME
 import me.rerere.rikkahub.data.ai.tools.local.PHONE_USE_TOOL_NAME
@@ -157,7 +158,7 @@ fun ChatFloatingBubble(
     val logoShape = logoMorphShape(shapePosition.value, extraRotation = spin.value)
 
     // 不用 Surface：它会吃掉触摸事件，拖动交给 FloatingX 处理
-    Box(modifier = Modifier.padding(6.dp)) {
+    Box(modifier = Modifier.padding(RmSpace.Tight.value)) {
         Box(
             modifier = Modifier
                 .size(52.dp)
@@ -200,7 +201,7 @@ private fun BoxScope.StatusBadge(icon: ImageVector, containerColor: Color, conte
             .align(Alignment.TopEnd)
             .size(20.dp)
             .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape)
-            .padding(2.dp)
+            .padding(RmSpace.Hairline.value)
             .clip(CircleShape)
             .background(containerColor),
         contentAlignment = Alignment.Center,
@@ -234,8 +235,8 @@ fun ChatFloatingPanel(
             shadowElevation = 8.dp,
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.padding(RmSpace.Lg.value),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
             ) {
                 PanelHeader(
                     state = state,
@@ -249,7 +250,7 @@ fun ChatFloatingPanel(
                         modifier = Modifier
                             .weight(1f, fill = false)
                             .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
                     ) {
                         if (state.preview.isNotEmpty()) {
                             MessagePreview(
@@ -291,7 +292,7 @@ private fun PanelHeader(
     val colors = MaterialTheme.colorScheme
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
     ) {
         if (state.generating) {
             ContainedLoadingIndicator(modifier = Modifier.size(40.dp))
@@ -363,7 +364,7 @@ private fun MessagePreview(text: String, isReasoning: Boolean, generating: Boole
                 .fillMaxWidth()
                 .heightIn(max = 200.dp)
                 .verticalScroll(scrollState)
-                .padding(12.dp),
+                .padding(RmSpace.Md.value),
         )
     }
 }
@@ -380,8 +381,8 @@ private fun PendingToolCard(
         color = MaterialTheme.colorScheme.secondaryContainer,
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(RmSpace.Md.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         ) {
             Text(
                 text = if (isAskUser) {
@@ -456,7 +457,7 @@ private fun ReplyBar(
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
     ) {
         TextField(
             value = text,

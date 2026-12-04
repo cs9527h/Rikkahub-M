@@ -71,6 +71,7 @@ import me.rerere.ai.core.MessageRole
 import me.rerere.ai.provider.Model
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.transformers.DefaultPlaceholderProvider
 import me.rerere.rikkahub.data.ai.transformers.TemplateTransformer
@@ -159,7 +160,7 @@ private fun AssistantPromptContent(
             .padding(innerPadding)
             .padding(bottom = 16.dp)
             .imePadding(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)
     ) {
         CardGroup {
             formItem {
@@ -184,7 +185,7 @@ private fun AssistantPromptContent(
                 )
 
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value)
                 ) {
                     Text(
                         text = stringResource(R.string.assistant_page_available_variables),
@@ -192,8 +193,8 @@ private fun AssistantPromptContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                     ) {
                         DefaultPlaceholderProvider.placeholders.forEach { (k, info) ->
                             Tag(
@@ -302,7 +303,7 @@ private fun AssistantPromptContent(
                         .fillMaxWidth()
                         .clip(MaterialTheme.shapes.large)
                         .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .padding(12.dp)
+                        .padding(RmSpace.Md.value)
                 ) {
                     Text(
                         text = stringResource(R.string.assistant_page_template_preview),
@@ -388,7 +389,7 @@ private fun AssistantPromptContent(
                 formItem {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Select(
@@ -522,7 +523,7 @@ private fun AssistantRegexCard(
             modifier = Modifier
                 .padding(horizontal = 8.dp, vertical = 8.dp)
                 .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)
         ) {
             Row(
                 modifier = Modifier
@@ -580,7 +581,7 @@ private fun AssistantRegexCard(
             if (expanded) {
                 Column(
                     modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
                 ) {
                     OutlinedTextField(
                         value = regex.name,
@@ -648,7 +649,7 @@ private fun AssistantRegexCard(
                         modifier = Modifier.padding(top = 4.dp)
                     )
                     FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
                     ) {
                         AssistantAffectScope.entries.forEach { scope ->
                             val selected = scope in regex.affectingScope
@@ -690,7 +691,7 @@ private fun AssistantRegexCard(
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
                     ) {
                         Text(
                             text = stringResource(R.string.assistant_page_regex_visual_only),

@@ -34,6 +34,7 @@ import kotlinx.serialization.json.longOrNull
 import me.rerere.ai.ui.DiffMetadata
 import me.rerere.ai.ui.metadataAs
 import me.rerere.common.http.jsonObjectOrNull
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.ui.components.richtext.CodeHighlightText
 import androidx.compose.ui.res.stringResource
 import me.rerere.hugeicons.HugeIcons
@@ -93,7 +94,7 @@ object EditFileToolUI : ToolUIRenderer {
         val stats = remember(diff) { parseDiffStats(diff) }
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         ) {
             Text(
                 text = "+${stats.additions}",
@@ -125,14 +126,14 @@ object EditFileToolUI : ToolUIRenderer {
         Column(
             modifier = Modifier
                 .fillMaxHeight(0.8f)
-                .padding(16.dp)
+                .padding(RmSpace.Lg.value)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             ) {
                 Text(
                     text = context.arguments.getStringContent("path") ?: toolName,
@@ -273,9 +274,9 @@ private fun FileContentPreview(path: String?, code: String) {
     Column(
         modifier = Modifier
             .fillMaxHeight(0.8f)
-            .padding(16.dp)
+            .padding(RmSpace.Lg.value)
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
     ) {
         Text(
             text = path ?: stringResource(R.string.tool_ui_file),
@@ -330,7 +331,7 @@ object ShellToolUI : ToolUIRenderer {
                 .joinToString("\n")
                 .trim()
         }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)) {
             if (command != null) {
                 Text(
                     text = command,
@@ -379,14 +380,14 @@ object ShellToolUI : ToolUIRenderer {
         Column(
             modifier = Modifier
                 .fillMaxHeight(0.8f)
-                .padding(16.dp)
+                .padding(RmSpace.Lg.value)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             ) {
                 Text(
                     text = shellToolDescription(context.arguments) ?: stringResource(R.string.tool_ui_shell_default),
