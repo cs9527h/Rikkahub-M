@@ -23,6 +23,7 @@
 - 自动化证据：
   - `app/src/test/java/me/rerere/rikkahub/ui/pages/setting/components/ProviderConnectionProbeTest.kt`：3 例——离线 UnknownHost、HTTP 401 鉴权、404 模型不存在 / 畸形响应 / 408 超时；合成拦截器只截请求不联网。
   - `ai/src/test/java/me/rerere/ai/provider/ProviderFailureMatrixTest.kt`：10 例错误分类矩阵（401/404/429/5xx/HTML 错误页/非 SSE/连接失败/零额度 429）。
+  - #512 回归用例在最终请求上断言鉴权头：OpenAI `Authorization: Bearer`、Claude `x-api-key`、Gemini `x-goog-api-key`。
 - 既有证据：PR #120、#192；JVM run 47069062683（`ProviderConnectionProbeTest` 3/3）。
 - 已完成替代验证：探测路径、状态码分类、私密信息不落日志（断言响应体 / Key 不进诊断串）。
 - 外部阻塞：需要各供应商可用 API Key（OpenAI 兼容、Anthropic、Google、Grok 等），验证真实鉴权失败、真实模型不存在、真实端点不存在的返回形状；流式与工具探测的真实返回未测。
@@ -73,7 +74,7 @@
   - DB 42→43 已落价格 / 推理 token 字段与迁移用例。
 - 自动化证据：
   - `app/src/test/java/me/rerere/rikkahub/data/ai/UsageCostTest.kt`：8 例桶拆分、重叠钳制、未配置价格、推理价缺失回退输出价。
-  - `app/src/test/java/me/rerere/rikkahub/data/ai/UsageCostProvenanceBridgeTest.kt`（本组新增，PR 见第三节）：Provider 回报五桶逐桶进入 `UsageCost.of`，手算复核缓存读 / 写与推理拆分；未配置价格记 0 且不冒充真实零账单；无回报时估算 / 不可用来源不进费用口径。
+  - `app/src/test/java/me/rerere/rikkahub/data/ai/UsageCostProvenanceBridgeTest.kt`（本组新增，PR #515 已合入）：Provider 回报五桶逐桶进入 `UsageCost.of`，手算复核缓存读 / 写与推理拆分；未配置价格记 0 且不冒充真实零账单；无回报时估算 / 不可用来源不进费用口径。
 - 外部阻塞：需要真实 Key 与付费额度，按服务端账单核对各桶单价换算与币种汇总。
 - 还差：真实账单 vs 本地费用计算的逐请求对账记录。
 
@@ -137,13 +138,13 @@
 
 ## 三、本组新增 PR 与用例
 
-| 分支 | PR | 用例类 | 覆盖项 |
-|---|---|---|---|
-| `c/rm031-http-field-regression` | #512 | `ai/src/test/java/me/rerere/ai/provider/FinalHttpRequestFieldRegressionTest.kt` | RM-031 字段回归；RM-030 编码交叉核对；RM-022 鉴权头；RM-026/025 口径旁证 |
-| `c/rm026-usage-cost-bridge` | #515 | `app/src/test/java/me/rerere/rikkahub/data/ai/UsageCostProvenanceBridgeTest.kt` | RM-026 费用桶桥接；RM-025 来源不混口径 |
-| `c/audit-c-group-blockers` | 本文件 | — | 阻塞清单与逐项证据索引 |
+| 分支 | PR / 状态 | HEAD SHA | 用例类 | CI run（结论） | 覆盖项 |
+|---|---|---|---|---|---|
+| `c/rm031-http-field-regression` | #512 OPEN | `26c27f2f210733f9d15e0721a81b813af23067ea` | `ai/src/test/java/me/rerere/ai/provider/FinalHttpRequestFieldRegressionTest.kt`（10 例） | [47255731060](https://github.com/cs9527h/Rikkahub-M/actions/runs/47255731060)（success，target=ai） | RM-031 字段回归；RM-030 编码交叉核对；RM-022 鉴权头；RM-026/025 口径旁证 |
+| `c/rm026-usage-cost-bridge` | #515 MERGED（merge `63683e60f909dcf0561c17f9316e0fb25b404e9c`） | `9d3f35a1c`（源提交） | `app/src/test/java/me/rerere/rikkahub/data/ai/UsageCostProvenanceBridgeTest.kt`（6 例） | [47253927266](https://github.com/cs9527h/Rikkahub-M/actions/runs/47253927266)（success，target=app） | RM-026 费用桶桥接；RM-025 来源不混口径 |
+| `c/audit-c-group-blockers` | 本文件所在分支（纯文档，按集成轮次策略未合入 master，分支保留） | `aac9b6262dfdfe31da05d15c6b723be266702e65` | — | 无生产代码，无需测试 CI | 阻塞清单与逐项证据索引 |
 
-CI run 链接在对应 PR 跑完 `ci-fast` 后回填本节；本地不产出「编译通过」类证据。
+证据均来自 GitHub Actions 真实 `ci-fast` run；本地不产出「编译通过」类结论。
 
 ## 四、外部阻塞汇总（按协议 / 服务）
 
