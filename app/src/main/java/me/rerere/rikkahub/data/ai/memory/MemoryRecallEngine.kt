@@ -354,7 +354,9 @@ internal object MemoryRecallEngine {
             properties = MemoryQueryProperties.of(normalized),
             targets = MemoryQueryTargets.of(normalized),
             contentBigrams = contentBigramsOf(normalized),
-            latinTerms = terms.filterTo(LinkedHashSet()) { term -> term.all { it.isAsciiLetterOrDigit() } },
+            latinTerms = terms.filterTo(LinkedHashSet()) { term ->
+                term.all { ch -> ch in 'a'..'z' || ch in 'A'..'Z' || ch in '0'..'9' }
+            },
             answerShapes = MemoryQueryShapes.of(normalized),
             concepts = concepts,
         )
