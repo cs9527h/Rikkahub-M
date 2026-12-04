@@ -379,7 +379,7 @@ class FinalHttpRequestFieldRegressionTest {
         return gateway.lastBody()
     }
 
-    private fun assertMemoryOnlyRewritesLatestUser(target: PrefixTarget) {
+    private suspend fun assertMemoryOnlyRewritesLatestUser(target: PrefixTarget) {
         val plain = capture(target, UIMessage.user("最后一轮问题：标记甲"))
         val withMemory = capture(
             target,
