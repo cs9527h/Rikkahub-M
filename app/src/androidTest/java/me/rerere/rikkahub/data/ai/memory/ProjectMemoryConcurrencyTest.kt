@@ -120,7 +120,13 @@ class ProjectMemoryConcurrencyTest {
             val repo = MemoryRepository(db.memoryDao())
             val workspace = Uuid.random()
             db.workspaceDao().upsert(
-                WorkspaceEntity(workspace.toString(), "Deleted project", "root-$workspace", createdAt = 1, updatedAt = 1)
+                WorkspaceEntity(
+                    workspace.toString(),
+                    "Deleted project",
+                    "root-$workspace",
+                    createdAt = 1,
+                    updatedAt = 1
+                )
             )
             val assistant = me.rerere.rikkahub.data.model.Assistant(
                 id = Uuid.random(),
@@ -136,7 +142,10 @@ class ProjectMemoryConcurrencyTest {
             )
             db.workspaceDao().deleteById(workspace.toString())
             val store = object : MemoryRecallStore {
-                override suspend fun search(scope: String, query: String) = repo.searchRecallWithDiagnostics(scope, query)
+                override suspend fun search(
+                    scope: String,
+                    query: String
+                ) = repo.searchRecallWithDiagnostics(scope, query)
                 override suspend fun file(scope: String, path: String) = repo.getFile(scope, path)
             }
             val request = buildRecallInjection(

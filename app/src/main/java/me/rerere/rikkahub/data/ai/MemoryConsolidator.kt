@@ -23,11 +23,12 @@ import me.rerere.ai.ui.UIMessagePart
 import me.rerere.common.android.Logging
 import me.rerere.common.util.formatExceptionForLog
 import me.rerere.common.util.runCatchingCancellable
+import me.rerere.rikkahub.data.ai.memory.MemoryHistoryFilter
+import me.rerere.rikkahub.data.ai.memory.MemoryScopes
+import me.rerere.rikkahub.data.ai.memory.MemoryValueGate
 import me.rerere.rikkahub.data.ai.prompts.MemoryConsolidationConversation
 import me.rerere.rikkahub.data.ai.prompts.buildMemoryConsolidationInput
 import me.rerere.rikkahub.data.ai.prompts.buildMemoryConsolidationPrompt
-import me.rerere.rikkahub.data.ai.memory.MemoryHistoryFilter
-import me.rerere.rikkahub.data.ai.memory.MemoryScopes
 import me.rerere.rikkahub.data.ai.tools.MemoryToolNames
 import me.rerere.rikkahub.data.ai.memory.MemoryValueGate
 import me.rerere.rikkahub.data.ai.memory.projectHistorySourceAllowed
@@ -39,7 +40,6 @@ import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.data.datastore.findProvider
-import me.rerere.rikkahub.data.model.getAssistantOf
 import me.rerere.rikkahub.data.db.dao.MemoryConsolidationDAO
 import me.rerere.rikkahub.data.db.dao.WorkspaceDAO
 import me.rerere.rikkahub.data.db.entity.MemoryConsolidationEntity
@@ -47,6 +47,7 @@ import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.ConversationConfig
 import me.rerere.rikkahub.data.model.MemoryFile
+import me.rerere.rikkahub.data.model.getAssistantOf
 import me.rerere.rikkahub.data.model.getChatModelOf
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.repository.MemoryRepository
@@ -285,7 +286,11 @@ class MemoryConsolidator(
             rawTools.map { tool ->
                 tool.copy(execute = { args ->
                     workspaceRepository.memoryAccess.whileLive(liveId) { tool.execute(args) }
-                        ?: listOf(UIMessagePart.Text("""{"error":"This project no longer exists. Its memory is unavailable."}"""))
+                        ?: listOf(
+                            UIMessagePart.Text(
+                                """{"error":"This project no longer exists. Its memory is unavailable."}"""
+                            )
+                        )
                 })
             }
         } else {

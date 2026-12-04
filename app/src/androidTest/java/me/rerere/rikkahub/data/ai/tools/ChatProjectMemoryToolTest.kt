@@ -43,7 +43,10 @@ class ChatProjectMemoryToolTest {
             val workspace = Uuid.random()
             val projectScope = MemoryScopes.projectScope(workspace)
             val assistant = Assistant(
-                id = Uuid.random(), enableMemory = true, workspaceId = workspace, writeToProjectMemory = true,
+                id = Uuid.random(),
+                enableMemory = true,
+                workspaceId = workspace,
+                writeToProjectMemory = true,
             )
             val privateScope = assistant.id.toString()
             val globalScope = MemoryRepository.GLOBAL_MEMORY_ID
@@ -54,8 +57,12 @@ class ChatProjectMemoryToolTest {
             db.workspaceDao().upsert(
                 WorkspaceEntity(workspace.toString(), "Garden", "garden", createdAt = 1, updatedAt = 1),
             )
-            assertTrue(memories.writeFile(privateScope, projectPath, "# Private notes.", "new") is MemoryWriteResult.Success)
-            assertTrue(memories.writeFile(globalScope, projectPath, "# Global notes.", "new") is MemoryWriteResult.Success)
+            assertTrue(
+                memories.writeFile(privateScope, projectPath, "# Private notes.", "new") is MemoryWriteResult.Success
+            )
+            assertTrue(
+                memories.writeFile(globalScope, projectPath, "# Global notes.", "new") is MemoryWriteResult.Success
+            )
             val tools = createChatMemoryTools(assistant, memories, access)
             val read = tools.single { it.name == MemoryToolNames.READ }
             val write = tools.single { it.name == MemoryToolNames.WRITE }

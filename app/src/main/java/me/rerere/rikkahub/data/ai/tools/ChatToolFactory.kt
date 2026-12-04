@@ -19,6 +19,7 @@ import me.rerere.rikkahub.data.repository.MemoryRepository
 import me.rerere.rikkahub.data.repository.WorkspaceMemoryAccess
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.data.repository.memoryId
+import me.rerere.rikkahub.data.repository.projectMemoryUnavailable
 import me.rerere.rikkahub.data.skills.SkillManager
 import me.rerere.rikkahub.service.BackgroundShellManager
 import me.rerere.workspace.WorkspaceShellStatus
@@ -51,9 +52,17 @@ internal suspend fun createChatMemoryTools(
     return buildList {
         if (writeProject == null || projectMemoryAccess.isLive(writeProject)) {
             val tools = buildMemoryTools(
-                memoryRepository, assistant.memoryId, maxReadChars = maxReadChars, maxListedFiles = 40,
+                memoryRepository,
+                assistant.memoryId,
+                maxReadChars = maxReadChars,
+                maxListedFiles = 40,
             )
-            addAll(if (writeProject == null) tools else tools.map { it.whileProjectLive(writeProject, projectMemoryAccess) })
+            addAll(if (writeProject ==
+                null) {
+                tools
+            } else {
+                tools.map { it.whileProjectLive(writeProject, projectMemoryAccess) }
+            })
         }
         if (assignedProject != null) {
             buildProjectMemoryReadToolIfAvailable(

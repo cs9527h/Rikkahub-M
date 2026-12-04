@@ -70,10 +70,18 @@ class ProjectMemoryIsolationMatrixTest {
         val assistant = projectAssistant()
 
         val first = buildRecallInjection(
-            assistant, "部署窗口", false, store(), conversationId = conversationA1,
+            assistant,
+            "部署窗口",
+            false,
+            store(),
+            conversationId = conversationA1,
         )
         val second = buildRecallInjection(
-            assistant, "部署窗口", false, store(), conversationId = conversationA2,
+            assistant,
+            "部署窗口",
+            false,
+            store(),
+            conversationId = conversationA2,
         )
 
         assertTrue(first!!.matches.any { it == "/topics/shared.md" })
@@ -89,10 +97,18 @@ class ProjectMemoryIsolationMatrixTest {
         write(MemoryScopes.projectScope(projectB), "/topics/b.md", "B 项目使用绿色发布通道")
 
         val inA = buildRecallInjection(
-            projectAssistant(projectA), "发布通道", false, store(), conversationId = conversationA1,
+            projectAssistant(projectA),
+            "发布通道",
+            false,
+            store(),
+            conversationId = conversationA1,
         )
         val inB = buildRecallInjection(
-            projectAssistant(projectB), "发布通道", false, store(), conversationId = conversationB,
+            projectAssistant(projectB),
+            "发布通道",
+            false,
+            store(),
+            conversationId = conversationB,
         )
 
         assertTrue(inA!!.matches.any { it == "/topics/a.md" })

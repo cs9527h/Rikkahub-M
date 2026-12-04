@@ -234,7 +234,6 @@ interface ConversationDAO {
         conversationId: String? = null,
     ): List<HistoryConversationSource>
 
-
     @Query("SELECT update_at FROM conversationentity WHERE id = :id")
     suspend fun historyRevision(id: String): Long?
 
