@@ -335,6 +335,25 @@ class WorkflowContractsTest(unittest.TestCase):
                 missing.append(path.name + "(无 cancel-in-progress)")
         self.assertEqual(missing, [], "模拟器工作流缺少 concurrency: " + ", ".join(missing))
 
+    def test_android26_evidence_watches_the_sources_its_shards_run(self):
+        """API 26 兼容性作业必须监听它真正验证的源码。
+
+        只监听工作流与脚本文件时，被验证的产物（data 层的记忆/数据库源码、schema、
+        对应 androidTest）改动完全不会触发它，这份证据就变成摆设：2026-12-04 的
+        `\p{IsHan}` 在 Android 8 抛 PatternSyntaxException 就是这么漏到设备上的。
+        """
+        workflow = (ROOT / ".github/workflows/rm-android26-compat.yml").read_text()
+        paths = re.search(r"(?ms)^    paths:\n(.*?)(?=^  [a-z]|\Z)", workflow)
+        self.assertIsNotNone(paths, "rm-android26-compat.yml 缺少 pull_request.paths")
+        listed = {line.strip()[2:].strip() for line in paths[1].splitlines() if line.strip().startswith("- ")}
+        for prefix in (
+            "app/src/main/java/me/rerere/rikkahub/data/**",
+            "app/src/androidTest/java/me/rerere/rikkahub/data/**",
+            "app/schemas/**",
+            "scripts/ci/run_rm_android26_compat.sh",
+        ):
+            self.assertIn(prefix, listed, "API 26 作业不再监听 " + prefix)
+
     def test_regression_evidence_jobs_are_event_scoped(self):
         """每个 job 只能在它需要的那个事件上跑。
 
