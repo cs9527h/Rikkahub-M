@@ -73,7 +73,7 @@ jobs:
       - name: Verify every accessibility case passed
         run: |
           python3 scripts/ci/verify_android_test_results.py \
-            rm021-evidence/results \
+            rm021-evidence/androidTest-results \
             "me.rerere.rikkahub.ui.a11y.LargeFontAccessibilityTest" \
             "me.rerere.rikkahub.ui.a11y.LargeFontPageCoverageTest"
       - name: Preserve accessibility evidence

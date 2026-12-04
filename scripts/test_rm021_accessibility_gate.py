@@ -81,7 +81,7 @@ class Rm021AccessibilityGateTest(unittest.TestCase):
         step = next(
             body for body in script_bodies() if "verify_android_test_results.py" in body
         )
-        self.assertIn("rm021-evidence/results", step)
+        self.assertIn("rm021-evidence/androidTest-results", step)
         for class_name in TEST_SOURCES:
             self.assertIn(f'"{class_name}"', step)
         self.assertNotIn("|| true", step)

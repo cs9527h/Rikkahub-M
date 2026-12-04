@@ -66,9 +66,9 @@ AGP 只把第一个类名交给 AndroidJUnitRunner：首次真跑（run 47280628
 
 - 新增 `scripts/ci/run-rm021-accessibility.sh`：按 `A11Y_TEST_CLASSES` 逐类跑
   `:app:connectedGithubDebugAndroidTest`，每类结束后把 `androidTest-results`/`reports`
-  归档进 `rm021-evidence/`（后一次 Gradle 调用会重写 outputs，必须先归档）；
+  归档进 `rm021-evidence/androidTest-results/<类名>/`（后一次 Gradle 调用会重写 outputs，必须先归档）；
 - workflow 的 emulator `script:` 变成单行调用该脚本，证据步骤校验归档目录
-  `rm021-evidence/results`，判定仍是两个类全部用例 passed；
+  `rm021-evidence/androidTest-results`，判定仍是两个类全部用例 passed；
 - 新增 `scripts/test_rm021_accessibility_gate.py`（4 例，纯 Python）：禁止整串类名进 `-P`、
   要求脚本逐类传参并归档、类清单与两个测试源码一一对应、证据步骤不接受 `|| true`。
 
