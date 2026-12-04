@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import argparse
 
-from . import db, diagnostics, retention
+from . import db, diagnostics, diagnostics_legacy, retention
 
 DIAGNOSTICS_RETENTION_DAYS = 30
 ACTIVE_RETENTION_DAYS = 90
@@ -25,8 +25,15 @@ def run(dry_run: bool = False, path: str | None = None) -> dict[str, int]:
         batches = diagnostics.purge_older_than(
             connection, DIAGNOSTICS_RETENTION_DAYS, dry_run=dry_run
         )
+        legacy_batches = diagnostics_legacy.purge_older_than(
+            connection, DIAGNOSTICS_RETENTION_DAYS, dry_run=dry_run
+        )
     active = retention.purge_older_than(ACTIVE_RETENTION_DAYS, dry_run=dry_run, path=path)
-    return {"diagnostics_batches": batches, "active_days": active}
+    return {
+        "diagnostics_batches": batches,
+        "diagnostics_legacy_batches": legacy_batches,
+        "active_days": active,
+    }
 
 
 def main() -> int:
@@ -36,7 +43,8 @@ def main() -> int:
     removed = run(args.dry_run)
     action = "将删除" if args.dry_run else "已删除"
     print(
-        f"{action} 诊断批次 {removed['diagnostics_batches']} 行"
+        f"{action} 诊断批次 {removed['diagnostics_batches']} 行、"
+        f"旧诊断体 {removed['diagnostics_legacy_batches']} 行"
         f"（> {DIAGNOSTICS_RETENTION_DAYS} 天）、活跃记录 {removed['active_days']} 行"
         f"（> {ACTIVE_RETENTION_DAYS} 天）"
     )
