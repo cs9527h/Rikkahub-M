@@ -9,6 +9,7 @@ import kotlinx.serialization.json.put
 import me.rerere.ai.core.Tool
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.tools.local.buildPhoneUseTool
+import me.rerere.rikkahub.data.ai.tools.local.PHONE_USE_SENSITIVE_LABEL
 import me.rerere.rikkahub.data.ai.tools.local.phoneUseActionOf
 import me.rerere.rikkahub.phoneuse.PhoneApp
 import me.rerere.rikkahub.phoneuse.PhoneController
@@ -128,6 +129,38 @@ class PhoneUseToolTest {
     }
 
     @Test
+    fun `english destructive labels are refused on tap and long press`() = runTest {
+        manager.attach(controller)
+        call { put("action", "observe") }
+
+        listOf(4, 5).forEach { index ->
+            val error = runCatching {
+                call {
+                    put("action", "tap")
+                    put("element", index)
+                }
+            }.exceptionOrNull()
+            assertTrue("element $index", error!!.message!!.contains("payment or destructive"))
+        }
+
+        val longPressError = runCatching {
+            call {
+                put("action", "long_press")
+                put("element", 4)
+            }
+        }.exceptionOrNull()
+        assertTrue(longPressError!!.message!!.contains("payment or destructive"))
+        assertTrue(controller.gestures.isEmpty())
+
+        // 非敏感的英文按钮照常操作
+        call {
+            put("action", "tap")
+            put("element", 6)
+        }
+        assertEquals(1, controller.gestures.size)
+    }
+
+    @Test
     fun `submitting text needs one user approval but plain taps do not`() {
         assertTrue(
             tool.needsApproval(
@@ -141,6 +174,33 @@ class PhoneUseToolTest {
         assertTrue(tool.needsApproval(buildJsonObject { put("action", "press"); put("key", "enter") }))
         assertFalse(tool.needsApproval(buildJsonObject { put("action", "tap"); put("element", 0) }))
         assertFalse(tool.needsApproval(buildJsonObject { put("action", "observe") }))
+        // 只填文本不提交、按返回/桌面都不改变外部发送状态，不需要审批
+        assertFalse(
+            tool.needsApproval(
+                buildJsonObject {
+                    put("action", "type")
+                    put("text", "hi")
+                },
+            ),
+        )
+        assertFalse(tool.needsApproval(buildJsonObject { put("action", "press"); put("key", "back") }))
+        assertFalse(tool.needsApproval(buildJsonObject { put("action", "press"); put("key", "home") }))
+    }
+
+    @Test
+    fun `sensitive label matrix also covers refunds tips and account actions`() {
+        // RM-058：花钱/不可逆按钮一律不由模型代按；这里锁住新增语种/词形的覆盖面。
+        val blocked = listOf(
+            "退款", "打赏主播", "发红包", "借款", "贷款申请", "还款", "免密支付",
+            "Refund order", "Donate now", "Subscribe", "Send money", "Factory reset", "Sign out", "Log out",
+        )
+        blocked.forEach { label ->
+            assertTrue("应判定为敏感：$label", PHONE_USE_SENSITIVE_LABEL.containsMatchIn(label))
+        }
+        val allowed = listOf("查看订单详情", "返回", "搜索", "Next page", "View receipt", "Tip calculator")
+        allowed.forEach { label ->
+            assertFalse("不应误判：$label", PHONE_USE_SENSITIVE_LABEL.containsMatchIn(label))
+        }
     }
 
     @Test
@@ -292,6 +352,19 @@ class PhoneUseToolTest {
     }
 
     @Test
+    fun `type without submit does not press enter`() = runTest {
+        manager.attach(controller)
+        call { put("action", "observe") }
+        call {
+            put("action", "type")
+            put("element", 1)
+            put("text", "hi")
+        }
+        assertEquals(listOf(1 to "hi"), controller.texts)
+        assertTrue(controller.keys.isEmpty())
+    }
+
+    @Test
     fun `action name is read from complete input only`() {
         assertEquals("tap", phoneUseActionOf("""{"action":"tap","element":3}"""))
         assertNull(phoneUseActionOf("""{"action":"ta"""))
@@ -323,6 +396,9 @@ class PhoneUseToolTest {
                 element(1, "EditText", "Message", 0, 2100, 540, 2220, editable = true, focused = true),
                 element(2, "ImageView", "", 900, 100, 1000, 200, clickable = true, resourceId = "btn_more"),
                 element(3, "Button", "立即支付", 100, 300, 300, 400, clickable = true),
+                element(4, "Button", "Delete account", 100, 500, 300, 600, clickable = true),
+                element(5, "Button", "Uninstall", 100, 700, 300, 800, clickable = true),
+                element(6, "Button", "Send message", 700, 2100, 1000, 2220, clickable = true),
             ),
             truncated = false,
         )

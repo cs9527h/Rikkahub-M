@@ -25,6 +25,8 @@ internal data class RecallQuery(
     val bigrams: Set<String>,
     /** 同义词扩展出来的词：只在原词之外以较低权重参与打分 */
     val expanded: Set<String> = emptySet(),
+    /** 查询问到的属性类别（价格、品牌、版权…），用于「问了属性但记忆没提」的精度约束 */
+    val properties: Set<MemoryProperty> = emptySet(),
 ) {
     /** 参与打分的全部查询词（原词 + 同义扩展），用于统计文档频率 */
     val allTerms: Set<String> get() = if (expanded.isEmpty()) terms else terms + expanded
@@ -46,6 +48,8 @@ internal enum class RecallOutcome {
     WEAK_FALLBACK,
     BROAD_FALLBACK,
     DEDUPED_BY_TITLE,
+    /** 查询问了具体属性（价格/品牌…），记忆里没有任何该类词且标题也没命中 */
+    FILTERED_UNANSWERABLE_PROPERTY,
 }
 
 internal data class RecallDecision(
@@ -127,6 +131,12 @@ internal object MemoryRecallEngine {
     private const val WEAK_FALLBACK_LIMIT = 2
     /** 同义扩展词只按原词六成权重计分，避免扩展词反客为主 */
     private const val EXPANDED_WEIGHT = 0.6
+    /**
+     * 问了属性、记忆却没提时，标题必须命中多少个查询词才认为「它讲的就是这个主题」。
+     * 只命中一个实体词（「油墨」→《油墨干燥》）不算：那只能证明实体相同，不能证明能回答属性；
+     * 同时命中主题和动作（「更新」「检查」→《应用内更新检查与下载源》）才算。
+     */
+    private const val PROPERTY_HEADING_PROOF = 2
 
     /**
      * 功能字：由它们组成的二元组多半是跨词边界的噪音（「布前」「查什」「前问」），
@@ -218,6 +228,7 @@ internal object MemoryRecallEngine {
             broad = broad,
             bigrams = cjkBigrams(normalized),
             expanded = expanded,
+            properties = MemoryQueryProperties.of(normalized),
         )
     }
 
@@ -321,6 +332,7 @@ internal object MemoryRecallEngine {
         val reasons = mutableListOf<String>()
         var score = 0
         var stage = 3
+        var headingPhraseHit = false
 
         // 第一阶段：整句短语、别名
         for (phrase in query.phrases) {
@@ -328,6 +340,7 @@ internal object MemoryRecallEngine {
                 heading.containsRecallLexeme(phrase) -> {
                     score += 36 + phrase.length
                     stage = 1
+                    headingPhraseHit = true
                     reasons += "标题命中「$phrase」"
                 }
                 body.containsRecallLexeme(phrase) -> {
@@ -370,6 +383,15 @@ internal object MemoryRecallEngine {
         if (headingHits > 0 && stage > 2) stage = 2
         if (headingHits + bodyHits > 0) {
             reasons += "标题命中 $headingHits 个 · 正文命中 $bodyHits 个关键词"
+        }
+
+        // 属性约束：问题问的是价格/品牌/版权…，而这条记忆完全没提该类信息时，
+        // 只有标题命中（标题本身讲的就是这个主题）才保留；仅正文顺带提到实体的一律丢弃。
+        // 这是精度约束，不是猜答案：留下的记忆仍可让模型回答「记得这件事，但没记过价格」。
+        if (!query.broad && headingHits < PROPERTY_HEADING_PROOF && !headingPhraseHit &&
+            query.properties.isNotEmpty() && MemoryQueryProperties.missing(file, query).isNotEmpty()
+        ) {
+            return null
         }
 
         // 第三阶段：语义近似（中文二元组包含度）与主题扩展
@@ -435,6 +457,7 @@ internal object MemoryRecallEngine {
         val body = file.recallBody.lowercase(Locale.ROOT)
         var covered = 0.0
         var hits = 0
+        var headingHits = 0
         var headingHit = false
         for (term in query.allTerms) {
             val weight = (weights.weights[term] ?: 0.0) * if (term in query.expanded) EXPANDED_WEIGHT else 1.0
@@ -443,10 +466,17 @@ internal object MemoryRecallEngine {
             if (inHeading || inBody) {
                 covered += weight
                 hits++
-                if (inHeading) headingHit = true
+                if (inHeading) {
+                    headingHit = true
+                    headingHits++
+                }
             }
         }
         val coverage = if (weights.total > 0) covered / weights.total else 0.0
+        // 与强命中同一条属性约束：问了价格/品牌…而记忆没提，且标题也没有佐证时，不在兜底里复活。
+        if (!query.broad && headingHits < PROPERTY_HEADING_PROOF && query.properties.isNotEmpty() &&
+            MemoryQueryProperties.missing(file, query).isNotEmpty()
+        ) return null
         // 弱命中兜底不能凭单个宽泛词就把一条记忆顶出来：要么标题直接佐证，要么至少两个不同词被覆盖。
         if (hits == 0 || coverage < WEAK_MIN_COVERAGE || (!headingHit && hits < 2)) return null
         val score = 6 + (coverage * 10).toInt() + file.importance * 3

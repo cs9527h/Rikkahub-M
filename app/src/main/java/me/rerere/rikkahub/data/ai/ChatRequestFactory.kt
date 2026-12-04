@@ -32,6 +32,7 @@ import me.rerere.rikkahub.BuildConfig
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.diagnostics.PromptPrefixAudit
 import me.rerere.rikkahub.data.ai.memory.MemoryRecallStore
+import me.rerere.rikkahub.data.ai.memory.MemoryScopes
 import me.rerere.rikkahub.data.ai.memory.RecallInjection
 import me.rerere.rikkahub.data.ai.memory.buildRecallInjection
 import me.rerere.rikkahub.data.ai.memory.isRecallUser
@@ -93,7 +94,12 @@ class ChatTurnContext(
  * 这一轮给哪条用户消息做过召回。[injection] 为 null 表示这轮没有可注入的内容，
  * 记下来是为了同一轮的多步工具调用不必重复扫描记忆库。
  */
-internal class TurnRecall(val userId: Uuid, val projectWorkspaceId: Uuid?, val injection: RecallInjection?)
+internal class TurnRecall(
+    val userId: Uuid,
+    val projectWorkspaceId: Uuid?,
+    val sharedMemoryScopeIds: List<String>,
+    val injection: RecallInjection?,
+)
 
 /** 把会话变成发给模型的请求：系统提示词、上下文裁剪、输入输出转换都在这里 */
 class ChatRequestFactory(
@@ -135,15 +141,30 @@ class ChatRequestFactory(
 
     private suspend fun recallForTurn(turn: ChatTurnContext, user: UIMessage, hasTools: Boolean): TurnRecall {
         val assistant = turn.assistant
-        // A pinned conversation may keep a deleted workspace ID. Check on each step, even when
-        // this exact user message already has a cached recall from an earlier tool step.
+        // Pinned and explicitly shared projects can both outlive their Workspace row.
+        // Recheck each distinct workspace on each tool step, before reusing turn recall.
+        val liveness = mutableMapOf<String, Boolean>()
+        suspend fun workspaceIsLive(id: String): Boolean = liveness.getOrPut(id) {
+            id.isNotBlank() && historyDatabase.workspaceDao().getById(id) != null
+        }
         val projectWorkspaceId = assistant.workspaceId
             ?.takeUnless { assistant.useGlobalMemory }
-            ?.takeIf { historyDatabase.workspaceDao().getById(it.toString()) != null }
-        turn.recall?.takeIf { it.userId == user.id && it.projectWorkspaceId == projectWorkspaceId }?.let { return it }
+            ?.takeIf { workspaceIsLive(it.toString()) }
+        val sharedMemoryScopeIds = if (assistant.useGlobalMemory) emptyList() else {
+            assistant.sharedMemoryScopeIds.filter { scope ->
+                !scope.startsWith(MemoryScopes.PROJECT_PREFIX) ||
+                    workspaceIsLive(scope.removePrefix(MemoryScopes.PROJECT_PREFIX))
+            }
+        }
+        turn.recall?.takeIf {
+            it.userId == user.id && it.projectWorkspaceId == projectWorkspaceId &&
+                it.sharedMemoryScopeIds == sharedMemoryScopeIds
+        }?.let { return it }
 
-        val recallAssistant = if (assistant.workspaceId == projectWorkspaceId) assistant
-            else assistant.copy(workspaceId = projectWorkspaceId)
+        val recallAssistant = assistant.copy(
+            workspaceId = projectWorkspaceId,
+            sharedMemoryScopeIds = sharedMemoryScopeIds,
+        )
         val injection = buildRecallInjection(
             assistant = recallAssistant,
             query = user.toText(),
@@ -151,7 +172,7 @@ class ChatRequestFactory(
             store = memoryRecallStore,
             conversationId = turn.conversationId,
         )
-        return TurnRecall(user.id, projectWorkspaceId, injection).also { turn.recall = it }
+        return TurnRecall(user.id, projectWorkspaceId, sharedMemoryScopeIds, injection).also { turn.recall = it }
     }
 
     /** 解析本轮的助手、模型、记忆和工具；MCP 服务名不合法时抛出 InvalidMcpServerNamesException */

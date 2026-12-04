@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.data.model
 
+import android.util.Log
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import me.rerere.ai.core.MessageRole
@@ -8,6 +9,7 @@ import me.rerere.ai.provider.CustomBody
 import me.rerere.ai.provider.CustomHeader
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.common.util.formatExceptionForLog
 import me.rerere.rikkahub.data.ai.tools.local.LocalToolOption
 import me.rerere.rikkahub.utils.SimpleCache
 import java.util.concurrent.TimeUnit
@@ -108,9 +110,13 @@ private val regexCache = SimpleCache.builder<String, Result<Regex>>()
     .maximumSize(128)
     .build()
 
+private const val TAG = "Assistant"
+
 private fun compileRegexCached(pattern: String): Regex? {
     regexCache.getIfPresent(pattern)?.let { return it.getOrNull() }
-    val result = runCatching { Regex(pattern) }.onFailure { it.printStackTrace() }
+    // 正则来自用户配置，失败时只在日志里留操作名、异常类型与代码位置，不打印原文和堆栈
+    val result = runCatching { Regex(pattern) }
+        .onFailure { Log.w(TAG, formatExceptionForLog("assistant.regex.compile", it)) }
     regexCache.put(pattern, result)
     return result.getOrNull()
 }
@@ -131,7 +137,7 @@ fun String.replaceRegexes(
                     replacement = regex.replaceString,
                 )
             } catch (e: Exception) {
-                e.printStackTrace()
+                Log.w(TAG, formatExceptionForLog("assistant.regex.replace", e))
                 // 替换字符串可能引用不存在的分组，失败时返回原字符串
                 acc
             }

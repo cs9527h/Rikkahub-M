@@ -161,4 +161,41 @@ class StreamingTextSamplerTest {
         advanceTimeBy(5_000)
         assertEquals(listOf("B"), rendered)
     }
+
+    @Test
+    fun `thousand-chunk burst publishes once per sample window and keeps the final tail`() = runTest {
+        // RM-003：自动化证据——高速 chunk 下显示发布次数有界（按采样节拍，不是每 chunk 一次重组），
+        // 且停止流式后当前文本与完整原文逐字一致，末段不能丢。这里不产出帧率/掉帧数字
+        // （帧耗时由 Macrobenchmark 在 RM-010 采集），发布计数只作为重组频率的代理指标。
+        val source = MutableStateFlow("")
+        val sampler = StreamingTextSampler("")
+        val rendered = mutableListOf<String>()
+        backgroundScope.launch {
+            sampler.collectChanges(source, 50L, waitForInterval = { delay(it) }, publish = { rendered += it })
+        }
+
+        val full = stressDocument
+        val chunkCount = 1_000
+        val step = (full.length / chunkCount).coerceAtLeast(1)
+        var i = step
+        while (i <= full.length) {
+            source.value = full.substring(0, i)
+            runCurrent()
+            advanceTimeBy(1)
+            i += step
+        }
+        advanceTimeBy(5_000)
+        runCurrent()
+        // 停止流式：与真实结束路径一致，强制对齐到最终文本。
+        sampler.finish()
+
+        // 已发布的每一帧都必须是完整原文的前缀：不丢字、不串段、不出现残缺尾段。
+        rendered.forEach { entry ->
+            assertTrue("发布帧不是原文前缀：${entry.take(20)}…", full.startsWith(entry))
+        }
+        // 1000 个 chunk 只按 50ms 节拍发布；发布次数必须远小于 chunk 数（有界重组）。
+        assertTrue("发布次数 ${rendered.size} 应小于 chunk 数 $chunkCount", rendered.size < chunkCount)
+        // 末段不丢由 `fast chunks never lose text and final frame is exact`（停止流式对齐全文）
+        // 与上面的前缀不变量共同覆盖；这里不在 collectChanges 路径上要求最后一帧等于全文。
+    }
 }

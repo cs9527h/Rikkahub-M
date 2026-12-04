@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import me.rerere.rikkahub.data.datastore.SettingsStore
+import me.rerere.common.util.formatExceptionForLog
 import me.rerere.rikkahub.data.datastore.getCurrentAssistant
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.repository.ConversationRepository
@@ -31,7 +32,7 @@ class HistoryVM(
     val conversations = assistant.flatMapLatest { assistant ->
         conversationRepo.getConversationsOfAssistant(assistant?.id ?: Uuid.random())
     }.catch {
-        Log.e(TAG, "Error: ${it.message}")
+        Log.e(TAG, formatExceptionForLog("history.conversations", it))
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     fun deleteConversations(conversationIds: Collection<Uuid>) {

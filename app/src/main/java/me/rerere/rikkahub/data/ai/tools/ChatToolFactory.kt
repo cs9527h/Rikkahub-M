@@ -65,6 +65,12 @@ class ChatToolFactory(
                         maxListedFiles = 40,
                     )
                 )
+                buildProjectMemoryReadToolIfAvailable(
+                    repository = memoryRepository,
+                    assistant = assistant,
+                    maxReadChars = 2 * assistant.memoryRecallTokenBudget.coerceIn(500, 4_000),
+                    workspaceExists = { workspaceRepository.getById(it.toString()) != null },
+                )?.let(::add)
             }
             if (shouldUseExternalWebSearch(assistant, model)) {
                 addAll(createSearchTools(settings))

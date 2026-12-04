@@ -13,6 +13,8 @@ CLASSES = [f"me.rerere.rikkahub.ui.pages.chat.{name}" for name in (
     "LongChatSendAnchorTest",
     "LongChatSendLifecycleTest",
     "ChatSessionMemoryPssTest",
+    # #511 把 Composition 卸载用例加进批次，这里必须同步，否则脚本跑了 5 类、用例只认 4 类
+    "ComposeCompositionLeakTest",
 )]
 
 FAKE = """#!/usr/bin/env bash
@@ -35,7 +37,7 @@ if [[ "$class" == *.ChatWindowScrollRegressionTest ]]; then
   fi
 fi
 mkdir -p app/build/outputs/androidTest-results
-if [[ "$CASE" != missing || "$class" != *.ChatSessionMemoryPssTest ]]; then
+if [[ "$CASE" != missing || "$class" != *.ComposeCompositionLeakTest ]]; then
   printf '<testsuite><testcase classname="%s" name="fakeCase"/></testsuite>\n' "$class" \
     > app/build/outputs/androidTest-results/TEST-fake.xml
 else
@@ -86,7 +88,7 @@ class ChatWindowSharedClasspathTest(unittest.TestCase):
         self.assertEqual(17, result.returncode)
         self.assertEqual([CLASSES[0]] * 4 + CLASSES[1:], attempts)
 
-    def test_ordinary_test_failure_even_with_429_keeps_all_four_batches(self):
+    def test_ordinary_test_failure_even_with_429_keeps_all_batches(self):
         result, attempts = self.run_batch("mixed")
         self.assertEqual(17, result.returncode)
         self.assertEqual(CLASSES, attempts)
@@ -95,9 +97,9 @@ class ChatWindowSharedClasspathTest(unittest.TestCase):
         result, attempts = self.run_batch("recover")
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertEqual([CLASSES[0]] + CLASSES, attempts)
-        self.assertEqual(4, result.stdout.count("INSTRUMENTED_TEST_PASSED"))
+        self.assertEqual(len(CLASSES), result.stdout.count("INSTRUMENTED_TEST_PASSED"))
 
-    def test_missing_fourth_class_still_fails_strict_evidence(self):
+    def test_missing_class_still_fails_strict_evidence(self):
         result, attempts = self.run_batch("missing")
         self.assertEqual(1, result.returncode)
         self.assertEqual(CLASSES, attempts)
