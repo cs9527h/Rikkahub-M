@@ -30,6 +30,11 @@ internal data class RecallQuery(
     val properties: Set<MemoryProperty> = emptySet(),
     /** 查询点名的具体格式或渠道（PDF、Markdown、微信…），记忆必须真的提到它 */
     val targets: Set<String> = emptySet(),
+    /**
+     * 查询的实词二元组：跳过功能字后相邻两个汉字组成的词块。
+     * 跨词边界的噪音比整句二元组少（「布前」「查什」这类不会出现），用于换说法时的加权覆盖救援。
+     */
+    val contentBigrams: Set<String> = emptySet(),
     /** 查询问到的通用主题（乐器、棋类、外语…）；记忆必须给出该主题下的具体说法才命中 */
     val concepts: Set<String> = emptySet(),
 ) {
@@ -104,11 +109,30 @@ internal class RecallWeights private constructor(
     val charDocumentFrequency: Map<Char, Int> = emptyMap(),
     val characterOverlapTotal: Double = 0.0,
     val rareCharacterLimit: Int = 0,
+    /** 查询实词二元组的区分度权重。 */
+    val bigramWeights: Map<String, Double> = emptyMap(),
+    /** 每个实词二元组命中了多少份记忆；整库没出现过的记 0。 */
+    val bigramDocumentFrequency: Map<String, Int> = emptyMap(),
+    /** 本次扫描的记忆份数：给「整库都没出现过的查询二元组」一个满分权重。 */
+    val documentCount: Int = 0,
 ) {
     val total: Double = weights.values.sum()
     val charTotal: Double = charWeights.values.sum()
     /** 最高的实词字权重，用来判断某次命中是不是「稀有实词」 */
     val maxCharWeight: Double = charWeights.values.maxOrNull() ?: 0.0
+    /**
+     * 整库都没出现过的字/二元组按满分权重计：它是最有区分度的证据，命中不了就说明这条记忆
+     * 没有覆盖问题的主体。把它从分母里剔掉等于「问的东西不存在」不扣分，
+     * 于是只剩下套话重叠的记忆也能拿到高覆盖率（「火星温度」召回热水器笔记）。
+     */
+    val unseenWeight: Double = if (documentCount > 0) ln(1.0 + documentCount) else 0.0
+    /** 实词二元组覆盖度的分母：查询里每个二元组，库内出现过的按 df 权重，没出现过的按满分计。 */
+    val bigramTotal: Double =
+        bigramDocumentFrequency.keys.sumOf { bigramWeights[it] ?: unseenWeight }
+    /** 只出现在少数记忆里的二元组：命中了才算「确实讲到同一个词」。 */
+    val rareBigramLimit: Int = if (documentCount > 0) maxOf(1, documentCount / 4) else 1
+
+    fun bigramWeight(bigram: String): Double = bigramWeights[bigram] ?: unseenWeight
 
     companion object {
         val NONE = RecallWeights(emptyMap())
@@ -119,10 +143,14 @@ internal class RecallWeights private constructor(
             documentFrequency: Map<String, Int>,
             charDocumentFrequency: Map<Char, Int> = emptyMap(),
             queryCharacterCount: Int = charDocumentFrequency.size,
+            bigramDocumentFrequency: Map<String, Int> = emptyMap(),
         ): RecallWeights {
             if (total <= 0) return NONE
             // 整库都没出现过的字不可能是证据，权重记 0：既不能给候选加分，也不能把分母灌大。
             val charWeights = charDocumentFrequency.mapValues { (_, hits) ->
+                if (hits <= 0) 0.0 else ln(1.0 + total.toDouble() / hits)
+            }.filterValues { it > 0.0 }
+            val bigramWeights = bigramDocumentFrequency.mapValues { (_, hits) ->
                 if (hits <= 0) 0.0 else ln(1.0 + total.toDouble() / hits)
             }.filterValues { it > 0.0 }
             return RecallWeights(
@@ -134,14 +162,18 @@ internal class RecallWeights private constructor(
                 charDocumentFrequency,
                 charWeights.values.sum() + (queryCharacterCount - charWeights.size) * ln(1.0 + total),
                 maxOf(1, total / 8),
+                bigramWeights,
+                bigramDocumentFrequency,
+                total,
             )
         }
 
         fun of(files: Iterable<MemoryFile>, query: RecallQuery): RecallWeights {
-            if (query.allTerms.isEmpty() && query.contentChars.isEmpty()) return NONE
+            if (query.allTerms.isEmpty() && query.contentChars.isEmpty() && query.contentBigrams.isEmpty()) return NONE
             var count = 0
             val df = HashMap<String, Int>(query.allTerms.size)
             val charDf = HashMap<Char, Int>(query.contentChars.size)
+            val bigramDf = HashMap<String, Int>(query.contentBigrams.size)
             for (file in files) {
                 count++
                 val text = file.headingText + " " + file.recallBody.normalizedRecallText()
@@ -151,8 +183,15 @@ internal class RecallWeights private constructor(
                 for (ch in query.contentChars) {
                     if (text.indexOf(ch) >= 0) charDf[ch] = (charDf[ch] ?: 0) + 1
                 }
+                for (bigram in query.contentBigrams) {
+                    if (text.indexOf(bigram) >= 0) bigramDf[bigram] = (bigramDf[bigram] ?: 0) + 1
+                }
             }
-            return ofCounts(count, df, charDf, query.contentChars.size)
+            // 整库都没出现过的二元组也要留在表里（值为 0），覆盖率分母才知道「问的东西库里根本没有」
+            for (bigram in query.contentBigrams) {
+                if (bigram !in bigramDf) bigramDf[bigram] = 0
+            }
+            return ofCounts(count, df, charDf, query.contentChars.size, bigramDf)
         }
     }
 }
@@ -190,6 +229,10 @@ internal object MemoryRecallEngine {
     const val SEMANTIC_LIMIT = 3
     /** 实词字面近似的 stage 编号：1 短语/别名、2 标题、3 正文、4 宽泛、5 弱命中、6 向量 */
     private const val SEMANTIC_STAGE = 7
+    /** 实词二元组加权覆盖救援：stage 8，排在最后，只在还有空位时补 */
+    const val BIGRAM_STAGE = 8
+    /** 二元组救援的最低加权覆盖率：低于它说明问题主体没被覆盖，交给空结果 */
+    private const val BIGRAM_MIN_COVERAGE = 0.55
 
     /**
      * 功能字：由它们组成的二元组多半是跨词边界的噪音（「布前」「查什」「前问」），
@@ -297,8 +340,31 @@ internal object MemoryRecallEngine {
             expanded = expanded,
             properties = MemoryQueryProperties.of(normalized),
             targets = MemoryQueryTargets.of(normalized),
+            contentBigrams = contentBigramsOf(normalized),
             concepts = concepts,
         )
+    }
+
+    /**
+     * 实词二元组：把功能字当分隔符，取相邻两个实词汉字。
+     *
+     * 「报销打款要几个工作日」切出 报销 / 销打 / 打款 / 工作 / 作日，不会切出「款要」「要几」
+     * 这类跨词边界噪音；「换机油」切出 换机 / 机油，和记忆里的「换油」仍对不上，
+     * 那种只共享单字的换说法交给实词字面近似通道。
+     */
+    private fun contentBigramsOf(text: String): Set<String> {
+        val out = LinkedHashSet<String>()
+        var previous: Char? = null
+        for (ch in text) {
+            if (Character.UnicodeScript.of(ch.code) != Character.UnicodeScript.HAN || ch in functionChars) {
+                previous = null
+                continue
+            }
+            val prev = previous
+            if (prev != null) out += "$prev$ch"
+            previous = ch
+        }
+        return out
     }
 
     private fun isConcreteTerm(term: String): Boolean =
@@ -396,6 +462,50 @@ internal object MemoryRecallEngine {
             score = 10 + (coverage * 12).toInt(),
             stage = SEMANTIC_STAGE,
             reasons = listOf("实词字面重合 ${(coverage * 100).toInt()}%"),
+        )
+    }
+
+    /**
+     * 实词二元组加权覆盖：给「同一件事换了个说法」补一条低分候选。
+     *
+     * 与弱命中兜底的区别是证据要求：必须命中至少两个实词二元组，其中至少一个是**稀有二元组**
+     * （库内只有少数记忆用过），且按 df 加权的覆盖率达标。分母里含「整库从未出现过」的查询二元组，
+     * 并按最高权重计入——所以「火星温度」这种问的东西库里根本没有时，只覆盖「温度」的笔记
+     * 覆盖率很低，进不来；这条规则是精度闸门，不是放宽门槛。
+     *
+     * 属性/渠道两类精度约束与强命中一致：问了价格、问了 PDF，记忆没提就不补。
+     */
+    internal fun scoreBigramCoverage(
+        file: MemoryFile,
+        query: RecallQuery,
+        weights: RecallWeights,
+    ): RecallCandidate? {
+        if (file.isDeleted || file.isOutdated) return null
+        if (query.contentBigrams.size < 2 || weights.bigramTotal <= 0.0) return null
+        if (targetGapReason(file, query) != null) return null
+        if (!query.broad && query.properties.isNotEmpty() &&
+            MemoryQueryProperties.missing(file, query).isNotEmpty()
+        ) return null
+        val heading = file.headingText
+        val body = file.recallBody.normalizedRecallText()
+        var hits = 0
+        var rareHit = false
+        var covered = 0.0
+        for (bigram in query.contentBigrams) {
+            if (bigram !in heading && bigram !in body) continue
+            hits++
+            covered += weights.bigramWeight(bigram)
+            val frequency = weights.bigramDocumentFrequency[bigram] ?: 0
+            if (frequency in 1..weights.rareBigramLimit) rareHit = true
+        }
+        if (hits < 2 || !rareHit) return null
+        val coverage = covered / weights.bigramTotal
+        if (coverage < BIGRAM_MIN_COVERAGE) return null
+        return RecallCandidate(
+            file = file,
+            score = 9 + (coverage * 10).toInt(),
+            stage = BIGRAM_STAGE,
+            reasons = listOf("实词二元组覆盖 ${(coverage * 100).toInt()}%"),
         )
     }
 

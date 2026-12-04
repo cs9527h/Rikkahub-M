@@ -156,6 +156,10 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
         var total = 0
         val documentFrequency = HashMap<String, Int>(recallQuery.allTerms.size * 2)
         val charDocumentFrequency = HashMap<Char, Int>(recallQuery.contentChars.size)
+        // 实词二元组：先全部登记为 0，第一趟命中才累加。整库没出现过的二元组必须留在表里，
+        // 覆盖率分母才知道「问的东西库里根本没有」，否则只靠套话重叠就能拿到高覆盖。
+        val bigramDocumentFrequency = HashMap<String, Int>(recallQuery.contentBigrams.size)
+        for (bigram in recallQuery.contentBigrams) bigramDocumentFrequency[bigram] = 0
         val fallback = mutableListOf<MemoryFile>()
 
         // 第一趟：只统计文档频率，不保留正文；顺带留下最多 4 条「重要且较新」的兜底。
@@ -190,16 +194,28 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
                 for (ch in recallQuery.contentChars) {
                     if (text.indexOf(ch) >= 0) charDocumentFrequency[ch] = (charDocumentFrequency[ch] ?: 0) + 1
                 }
+                for (bigram in recallQuery.contentBigrams) {
+                    if (text.indexOf(bigram) >= 0) {
+                        bigramDocumentFrequency[bigram] = (bigramDocumentFrequency[bigram] ?: 0) + 1
+                    }
+                }
                 if (file.importance >= 2) offerBounded(fallback, file, FALLBACK_LIMIT) { a, b -> compareFallback(a, b) < 0 }
             }
             if (page.size < RECALL_PAGE_SIZE) break
             after = page.last().path
         }
 
-        val weights = RecallWeights.ofCounts(total, documentFrequency, charDocumentFrequency, recallQuery.contentChars.size)
+        val weights = RecallWeights.ofCounts(
+            total,
+            documentFrequency,
+            charDocumentFrequency,
+            recallQuery.contentChars.size,
+            bigramDocumentFrequency,
+        )
         val strong = mutableListOf<RecallCandidate>()
         val weak = mutableListOf<RecallCandidate>()
         val characterMatches = mutableListOf<RecallCandidate>()
+        val bigramMatches = mutableListOf<RecallCandidate>()
         val maxCharacterMatches = minOf(maxResults, MemoryRecallEngine.SEMANTIC_LIMIT)
         var peakCandidates = 0
 
@@ -258,6 +274,14 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
                             retainBest(characterMatches, maxCharacterMatches, Comparator(::compareCandidates))
                         }
                     }
+                    // RM-033：实词二元组加权覆盖救援。只在还有空位时算，避免整库扫描做无用功；
+                    // 命中要求至少两个实词二元组、其中一个是稀有二元组，且加权覆盖度过门槛。
+                    if (!recallQuery.broad && strong.size + bigramMatches.size < maxResults) {
+                        MemoryRecallEngine.scoreBigramCoverage(file, recallQuery, weights)?.let { match ->
+                            bigramMatches += match
+                            retainBest(bigramMatches, maxResults, Comparator(::compareCandidates))
+                        }
+                    }
                     if (characterMatches.isEmpty()) MemoryRecallEngine.scoreWeak(file, recallQuery, weights)?.let { weak += it }
                 } else {
                     val sameTitle = strong.indexOfFirst {
@@ -292,6 +316,26 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
 
         // 一条都没命中时，用弱命中兜底（最多两条），而不是让模型完全看不到相关笔记
         if (strong.isEmpty()) strong += characterMatches
+        // RM-033：实词二元组覆盖救援排在实词字面近似之后、弱命中兜底之前，只填空位不顶掉强命中
+        if (strong.size < maxResults && bigramMatches.isNotEmpty()) {
+            val seen = strong.mapTo(HashSet()) { it.file.path }
+            bigramMatches
+                .sortedWith(Comparator { a, b -> compareCandidates(a, b) })
+                .forEach { candidate ->
+                    if (strong.size >= maxResults || !seen.add(candidate.file.path)) return@forEach
+                    strong += candidate
+                    countReason("二元组覆盖命中")
+                    record(
+                        RecallDecision(
+                            path = candidate.file.path,
+                            outcome = RecallOutcome.RETURNED,
+                            score = candidate.score,
+                            stage = MemoryRecallEngine.BIGRAM_STAGE,
+                            reason = candidate.reasons.joinToString("；"),
+                        )
+                    )
+                }
+        }
         if (strong.isEmpty() && weak.isNotEmpty()) {
             weak.sortedWith(Comparator { a, b -> compareCandidates(a, b) }).take(minOf(WEAK_KEEP, maxResults)).forEach { candidate ->
                 strong += candidate.copy(stage = 5)
