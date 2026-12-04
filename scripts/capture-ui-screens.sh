@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 真机（模拟器）界面截图：空态 / 输入态 / 发送后，浅色与暗色各一组。
+# 真机（模拟器）界面截图：空态 / 输入态 / 发送后 / 消息菜单 / 抽屉，浅色与暗色各一组。
 #
 # 用途：UI 改动的视觉验收。CI 全绿、编译通过都不能说明界面好看，
 # 只有真实渲染的截图可以。脚本不写入任何用户数据以外的内容，
@@ -75,33 +75,58 @@ capture_theme() {
   # 1) 空态：顶栏 + 背景 + 输入框
   shot "$theme-1-empty" || return 1
 
+  local size w h
+  size=$(adb shell wm size | tr -d '\r' | awk '{print $3}')
+  w=${size%x*}
+  h=${size#*x}
+
+  # 进程重启后抽屉会延迟恢复成展开态：先等一拍确认，关掉后再点输入框拿焦点。
+  # 抽屉展开时输入会落到抽屉上，发送按钮也会被遮住，后面几步全部失效。
+  sleep 2
+  if center_of "Chat History" >/dev/null || center_of "聊天记录" >/dev/null; then
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+    sleep 1
+  fi
+  adb shell input tap $((w / 2)) $((h * 92 / 100)) >/dev/null 2>&1 || true
+  sleep 1
+
   # 2) 输入态：输入框随文字变化的高度与工具行
   adb shell input text "Hello%sRikkahub" >/dev/null 2>&1 || true
   sleep 2
+  if center_of "Chat History" >/dev/null || center_of "聊天记录" >/dev/null; then
+    echo "note: drawer reopened while typing, retry after closing it"
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+    sleep 1
+    adb shell input tap $((w / 2)) $((h * 92 / 100)) >/dev/null 2>&1 || true
+    sleep 1
+    adb shell input text "Hello%sRikkahub" >/dev/null 2>&1 || true
+    sleep 2
+  fi
   shot "$theme-2-typing" || return 1
 
-  # 3) 发送后：用户气泡 + 无模型配置时的失败提示，用来检查消息排版
-  local coords
-  if coords=$(center_of "Send"); then
-    adb shell input tap $coords >/dev/null 2>&1 || true
-    sleep 4
-    shot "$theme-3-sent" || true
-  elif coords=$(center_of "发送"); then
-    adb shell input tap $coords >/dev/null 2>&1 || true
-    sleep 4
-    shot "$theme-3-sent" || true
-  else
-    echo "note: send button not found in $theme, skipping sent shot"
-  fi
-
-  # 4) 新建会话菜单（侧边栏）——检查抽屉与列表密度
+  # 3) 发送后：用户气泡 + 无模型配置时的失败提示，用来检查消息排版。
+  #    键盘盖住输入行时发送按钮点不到，先收起 IME；按钮语义节点在部分镜像上不暴露，
+  #    直接点输入行右下角的发送圆钮（与空态截图同一位置）。
   adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
   sleep 1
+  adb shell input tap $((w * 89 / 100)) $((h * 91 / 100)) >/dev/null 2>&1 || true
+  sleep 5
+  shot "$theme-3-sent" || true
+
+  # 4) 消息操作菜单：长按用户气泡（与「更多」进同一个面板）。
+  #    不能按 content-desc 找「更多」——顶栏的会话菜单用的是同一个描述，会点错。
+  adb shell input swipe $((w / 2)) $((h * 22 / 100)) $((w / 2)) $((h * 22 / 100)) 900 >/dev/null 2>&1 || true
+  sleep 2
+  shot "$theme-4-message-menu" || true
+  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+  sleep 1
+
+  # 5) 新建会话菜单（侧边栏）——检查抽屉与列表密度
   local menu
   if menu=$(center_of "Messages"); then
     adb shell input tap $menu >/dev/null 2>&1 || true
     sleep 2
-    shot "$theme-4-drawer" || true
+    shot "$theme-5-drawer" || true
   fi
   adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 }
