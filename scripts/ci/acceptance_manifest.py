@@ -182,20 +182,41 @@ def all_known_commits() -> set[str]:
     return set(result.stdout.split()) if result.returncode == 0 else set()
 
 
+UPSTREAM_LIST = ROOT / "docs" / "acceptance" / "upstream-evidence.txt"
+
+
+def load_upstream_allowlist(path: Path = UPSTREAM_LIST) -> set[str]:
+    """上游提交的显式白名单：CI 里没有 upstream remote，靠网络拉整段上游历史不现实。
+
+    每行 `sha前7位  # 说明`；只用来放行「计划书引用上游提交说明我方已有等效实现」这一种，
+    不能拿来放行自己分支上的提交——那类必须判红。
+    """
+    if not path.exists():
+        return set()
+    entries: set[str] = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line:
+            entries.add(line.lower())
+    return entries
+
+
 def classify_evidence(items, master: set[str], upstream: set[str],
-                      known: set[str]) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+                      known: set[str],
+                      allowlisted: set[str] | None = None) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
     """把证据提交分三类：可接受 / 只在分支上（未合入）/ 仓库里查不到。
 
     上游提交（`rikkahub/rikkahub`）在计划书里会被引用来说明「这条上游修复我方已有更稳实现」，
     它们本来就不该出现在我方 master 上；但分支上未合并的提交必须报出来——用户口径是
     「只有合入 master 才算完成」，不能拿 open PR 的 SHA 当证据。
     """
+    allowlisted = allowlisted or set()
     branch_only: list[tuple[str, str]] = []
     unknown: list[tuple[str, str]] = []
     for item in items:
         for sha in item.evidence.get("commits", []):
             prefix_ok = lambda pool: any(h.startswith(sha) for h in pool)  # noqa: E731
-            if prefix_ok(master) or prefix_ok(upstream):
+            if prefix_ok(master) or prefix_ok(upstream) or prefix_ok(allowlisted):
                 continue
             (branch_only if prefix_ok(known) else unknown).append((item.id, sha))
     return branch_only, unknown
@@ -206,7 +227,9 @@ def verify_merges_into(checked, base_ref: str, upstream_ref: str = "upstream/mas
     if master is None:
         return [f"无法读取基线 ref `{base_ref}`，证据是否合入无法校验（先 fetch 该分支）"]
     upstream = reachable_commits(upstream_ref) or set()
-    branch_only, unknown = classify_evidence(checked, master, upstream, all_known_commits())
+    branch_only, unknown = classify_evidence(
+        checked, master, upstream, all_known_commits(), load_upstream_allowlist()
+    )
     problems: list[str] = []
     for rid, sha in branch_only:
         problems.append(f"{rid} 的证据提交 {sha} 不在 `{base_ref}` 上（只有 PR 没有合入）")

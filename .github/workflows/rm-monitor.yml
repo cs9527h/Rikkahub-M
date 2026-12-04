@@ -1,0 +1,56 @@
+name: RM 85 status monitor
+
+# 85 项计划的定期巡检：计划书勾选数、未完成项的阻塞类别、开放 PR 的 CI 结论、
+# 停滞超过 24h 的红灯 PR、发布边界（v2 tag / 最新公开 Release）。
+#
+# 判红条件只有一个：已勾选项的证据提交不在 master（或上游）上——这是「只有 PR
+# 没有合入」这类虚假完成的直接来源。未完成项数量、红灯 PR 数量属于正常开发状态，
+# 只记录不判红，避免巡检本身变成噪音。
+on:
+  schedule:
+    # 每 3 小时一次（UTC）：并行开发期间足够密，又不会占满 Actions 配额
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/ci/rm_status_report.py
+      - scripts/test_rm_status_report.py
+      - .github/workflows/rm-monitor.yml
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    name: RM status report
+    permissions:
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # 证据提交是否在 master 上要真实历史，depth=1 会把老提交误报成“查不到”
+          fetch-depth: 0
+      - name: Unit-test the reporter
+        run: python3 -m unittest scripts.test_rm_status_report -v
+      - name: Collect status
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RM_STATUS_OUT: rm-status.md
+        run: |
+          git fetch --no-tags origin master || true
+          git fetch --no-tags upstream master || true
+          python3 scripts/ci/rm_status_report.py
+      - name: Publish summary
+        if: always()
+        run: cat rm-status.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rm-status
+          path: rm-status.md
+          if-no-files-found: warn
+          retention-days: 14
