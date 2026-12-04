@@ -42,4 +42,5 @@ jobs:
             --base "$BASE_SHA" --head "$HEAD_SHA" --pr-body-file /tmp/pr-body.md
 
       - name: Self-test the checker
-        run: python3 -m pytest scripts/test_ci_scripts.py -q -k RegressionEvidence
+        # 运行器不保证装了 pytest；这组用例只用标准库，unittest 直接跑。
+        run: python3 -m unittest scripts.test_ci_scripts.RegressionEvidenceGateTest -v
