@@ -1,11 +1,14 @@
 package me.rerere.rikkahub.data.presets
 
+import java.util.UUID
+import me.rerere.rikkahub.data.ai.mcp.McpCommonOptions
+import me.rerere.rikkahub.data.ai.mcp.McpServerConfig
 import me.rerere.rikkahub.data.datastore.Settings
+import me.rerere.rikkahub.data.model.Assistant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.UUID
 
 class PresetCatalogLoaderTest {
     @Test
@@ -229,5 +232,131 @@ class PresetBulkToggleTest {
         val next = bulkToggleStates(catalog, states, enabled = false).first { it.id == "skill.a" }
         assertTrue(next.removed)
         assertFalse(next.disabled)
+    }
+}
+
+/**
+ * 单项启停 / 批量启停 / 重启 / 删除后恢复的一致性（E 组要求 2）。
+ *
+ * 这里全部走纯函数（`computeEnablePlan` + `computeInstallPlan`），不起 Android：
+ * 只要链表能保证「点一次开关 = 期望的设置状态」，重启后的 sync 计划就一定能复现同一结果。
+ */
+class PresetEnableConsistencyTest {
+    private fun catalog(vararg items: PresetDefinition) = PresetCatalog(version = 1, items = items.toList())
+
+    private fun skill(id: String = "skill.a", name: String = "a") = PresetDefinition(
+        id = id,
+        kind = PresetKind.SKILL,
+        name = name,
+        description = "d",
+        skillName = name,
+    )
+
+    private fun mcp(id: String = "mcp.context7", url: String = "https://mcp.context7.com/mcp") = PresetDefinition(
+        id = id,
+        kind = PresetKind.MCP,
+        name = id,
+        description = "d",
+        transport = "streamable_http",
+        url = url,
+    )
+
+    private fun server(id: String, enabled: Boolean) = McpServerConfig.StreamableHTTPServer(
+        id = kotlin.uuid.Uuid.parse(id),
+        commonOptions = McpCommonOptions(enable = enabled, name = id),
+        url = "https://example.com/mcp",
+    )
+
+    @Test
+    fun `enabling a deleted skill clears removed and schedules a reinstall`() {
+        val item = skill()
+        val settings = Settings(
+            presetExtensions = listOf(
+                PresetExtensionState(id = item.id, removed = true, installedVersion = 1),
+            ),
+            assistants = listOf(Assistant(name = "x")),
+        )
+
+        val plan = computeEnablePlan(settings, item, enabled = true, skillInstalled = false)
+        val state = plan.settings.presetExtensions.single()
+
+        assertFalse("用户显式启用后删除记录必须清掉", state.removed)
+        assertFalse(state.disabled)
+        assertTrue("文件已随删除消失时必须补文件", plan.reinstallSkill)
+        assertEquals(setOf("a"), plan.settings.assistants.single().enabledSkills)
+
+        // 补文件靠的是安装计划：不能只留一个「名字在、目录不在」的幽灵技能
+        val install = computeInstallPlan(catalog(item), plan.settings, emptySet())
+        assertEquals(listOf(item.id), install.skillsToInstall.map { it.id })
+    }
+
+    @Test
+    fun `enabling an installed skill does not reinstall anything`() {
+        val plan = computeEnablePlan(Settings(), skill(), enabled = true, skillInstalled = true)
+        assertFalse(plan.reinstallSkill)
+        assertTrue(plan.settings.presetExtensions.single().disabled.not())
+    }
+
+    @Test
+    fun `disabling removes the skill from every assistant and survives a restart`() {
+        val item = skill()
+        val settings = Settings(
+            assistants = listOf(
+                Assistant(name = "x", enabledSkills = setOf("a", "keep")),
+                Assistant(name = "y", enabledSkills = setOf("a")),
+            ),
+        )
+
+        val plan = computeEnablePlan(settings, item, enabled = false, skillInstalled = true)
+        assertTrue(plan.settings.assistants.all { "a" !in it.enabledSkills })
+        assertEquals(setOf("keep"), plan.settings.assistants.first().enabledSkills)
+        assertTrue(plan.settings.presetExtensions.single().disabled)
+
+        // 重启：sync 的计划仍然禁用该项，且不会把文件当成「缺失」再装一遍
+        val restart = computeInstallPlan(catalog(item), plan.settings, setOf("a"))
+        assertTrue(item.id in restart.disabledIds)
+        assertTrue(restart.skillsToInstall.isEmpty())
+        assertTrue(restart.nextStates.single().disabled)
+    }
+
+    @Test
+    fun `toggling one mcp server leaves the other servers alone`() {
+        val item = mcp()
+        val stable = PresetCatalogLoader.stableServerId(item.id)
+        val other = kotlin.uuid.Uuid.random().toString()
+        val settings = Settings(mcpServers = listOf(server(stable, true), server(other, true)))
+
+        val plan = computeEnablePlan(settings, item, enabled = false, skillInstalled = true)
+        val byId = plan.settings.mcpServers.associateBy { it.id.toString() }
+
+        assertFalse("目标服务器必须被关掉", byId.getValue(stable).commonOptions.enable)
+        assertTrue("其它服务器不能被顺带关掉", byId.getValue(other).commonOptions.enable)
+        assertTrue(plan.settings.presetExtensions.single().disabled)
+    }
+
+    @Test
+    fun `enabling a skill for every assistant equals doing it one by one`() {
+        val items = listOf(skill("skill.a", "a"), skill("skill.b", "b"))
+        var settings = Settings(assistants = listOf(Assistant(name = "x")))
+
+        items.forEach { settings = computeEnablePlan(settings, it, enabled = true, skillInstalled = true).settings }
+        assertEquals(setOf("a", "b"), settings.assistants.single().enabledSkills)
+        assertEquals("每个预制项只应有一条状态", 2, settings.presetExtensions.size)
+
+        items.forEach { settings = computeEnablePlan(settings, it, enabled = false, skillInstalled = true).settings }
+        assertTrue(settings.assistants.single().enabledSkills.isEmpty())
+        assertEquals(items.map { it.id }.toSet(), settings.presetExtensions.map { it.id }.toSet())
+        assertTrue("全关后不能留下可用的状态", settings.presetExtensions.all { it.disabled })
+    }
+
+    @Test
+    fun `a removed preset is never resurrected by an upgrade`() {
+        val item = skill().copy(version = 5)
+        val settings = Settings(
+            presetExtensions = listOf(PresetExtensionState(id = item.id, removed = true, installedVersion = 1)),
+        )
+        val plan = computeInstallPlan(catalog(item), settings, emptySet())
+        assertTrue(plan.isEmpty())
+        assertTrue(plan.nextStates.single().removed)
     }
 }
