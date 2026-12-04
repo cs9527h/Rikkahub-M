@@ -283,7 +283,7 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
             if (provider == null || queryVector.isEmpty() || strong.isEmpty()) {
                 strong.sortedWith(Comparator { a, b -> compareCandidates(a, b) })
             } else {
-                val pool = strong + fallback.filter { file -> strong.none { it.file.path == file.path } }
+                val pool = strong.map { it.file } + fallback.filter { file -> strong.none { it.file.path == file.path } }
                 val entries = pool.mapNotNull { file ->
                     provider.embed(file.recallContent)?.takeIf { it.size == queryVector.size }?.let { vector ->
                         file.path to MemoryVector(file.version, vector)
