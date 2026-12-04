@@ -46,6 +46,7 @@ import kotlinx.coroutines.launch
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.feedback.Announcement
+import me.rerere.rikkahub.data.feedback.AdminFeedbackItem
 import me.rerere.rikkahub.data.feedback.FeedbackItem
 import me.rerere.rikkahub.data.feedback.FeedbackRepository
 import me.rerere.rikkahub.data.feedback.FeedbackStats
@@ -76,7 +77,7 @@ fun FeedbackAdminPage() {
     var tab by remember { mutableIntStateOf(0) }
     var statusFilter by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
-    var feedbackItems by remember { mutableStateOf<List<FeedbackItem>>(emptyList()) }
+    var feedbackItems by remember { mutableStateOf<List<AdminFeedbackItem>>(emptyList()) }
     var stats by remember { mutableStateOf(FeedbackStats()) }
     var announcements by remember { mutableStateOf<List<Announcement>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
@@ -337,7 +338,7 @@ private fun StatsCard(stats: FeedbackStats) {
 }
 
 @Composable
-private fun AdminFeedbackCard(item: FeedbackItem, onClick: () -> Unit) {
+private fun AdminFeedbackCard(item: AdminFeedbackItem, onClick: () -> Unit) {
     FeedbackBlock(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(RmSpace.Md.value), verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
@@ -352,9 +353,7 @@ private fun AdminFeedbackCard(item: FeedbackItem, onClick: () -> Unit) {
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (item.contact.isNullOrBlank()) {
-                    // 不在列表泄露联系方式是否存在以外的信息
-                } else {
+                if (item.hasContact) {
                     Text(
                         text = stringResource(R.string.feedback_admin_contact),
                         style = MaterialTheme.typography.labelSmall,
@@ -368,7 +367,7 @@ private fun AdminFeedbackCard(item: FeedbackItem, onClick: () -> Unit) {
                 )
             }
             Text(
-                text = item.body.orEmpty(),
+                text = item.body,
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,

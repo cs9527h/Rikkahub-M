@@ -139,9 +139,34 @@ data class FeedbackStats(
     @SerialName("oldest_open") val oldestOpen: String? = null,
 )
 
+/**
+ * 管理员列表条目：与详情不同，列表把 `attachments` 压成数量、把联系方式压成
+ * `has_contact` 布尔位，正文是全文。字段以 `feedback.py::admin_list` 为准。
+ */
+@Serializable
+data class AdminFeedbackItem(
+    val id: Long,
+    @SerialName("public_id") val publicId: String = "",
+    val category: String = "other",
+    val status: String = "open",
+    val visibility: String = "private",
+    val body: String = "",
+    val excerpt: String? = null,
+    @SerialName("has_contact") val hasContact: Boolean = false,
+    val attachments: Int = 0,
+    @SerialName("app_version") val appVersion: String? = null,
+    @SerialName("sdk_major") val sdkMajor: Int? = null,
+    @SerialName("created_at") val createdAt: String = "",
+    @SerialName("updated_at") val updatedAt: String = "",
+    val cursor: Long? = null,
+) {
+    val categoryEnum: FeedbackCategory get() = FeedbackCategory.fromWire(category)
+    val statusEnum: FeedbackStatus get() = FeedbackStatus.fromWire(status)
+}
+
 @Serializable
 data class AdminFeedbackListResponse(
-    val items: List<FeedbackItem> = emptyList(),
+    val items: List<AdminFeedbackItem> = emptyList(),
     val stats: FeedbackStats = FeedbackStats(),
 )
 

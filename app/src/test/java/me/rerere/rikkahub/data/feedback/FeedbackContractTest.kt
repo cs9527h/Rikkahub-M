@@ -150,7 +150,12 @@ class FeedbackContractTest {
              "by_category":{"ui":7},"attachments":2,"oldest_open":"2026-12-01T00:00:00Z"}}
         """.trimIndent()
         val page = json.decodeFromString(AdminFeedbackListResponse.serializer(), body)
-        assertEquals(7L, page.items.single().id)
+        val row = page.items.single()
+        assertEquals(7L, row.id)
+        // 列表把附件压成数量、联系方式压成布尔位：客户端不能按详情的数组形状解析
+        assertEquals(1, row.attachments)
+        assertTrue(row.hasContact)
+        assertEquals(FeedbackStatus.OPEN, row.statusEnum)
         assertEquals(7, page.stats.total)
         assertEquals(5, page.stats.byStatus["open"])
     }
