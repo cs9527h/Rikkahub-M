@@ -271,9 +271,18 @@ class MemoryRecallBoundedTest {
         dao.upsertFiles((1..20).map { memory(it).copy(assistantId = scope) })
 
         val query = "alpha 关键词 第 3 条"
+        val engineFiles = (1..20).map { memory(it).let { e -> me.rerere.rikkahub.data.model.MemoryFile(e.path, e.content, e.updatedAt) } }
+        // 生产默认带本地确定性向量，这里用同一个 provider 构造索引，才能和仓库路径逐项对齐
+        val provider = LocalDeterministicEmbeddingProvider()
+        val queryVector = provider.embed(query) ?: FloatArray(0)
+        val vectors = MemoryVectorIndex(
+            engineFiles.mapNotNull { file ->
+                provider.embed(file.recallContent)?.let { v -> file.path to MemoryVector(file.version, v) }
+            }.toMap(),
+            provider.minCosine,
+        )
         val engineOrder = MemoryRecallEngine
-            .rank((1..20).map { memory(it).let { e -> me.rerere.rikkahub.data.model.MemoryFile(e.path, e.content, e.updatedAt) } },
-                MemoryRecallEngine.analyze(query), limit = 5)
+            .rank(engineFiles, MemoryRecallEngine.analyze(query), limit = 5, vectors = vectors, queryVector = queryVector)
             .map { it.file.path }
         val repositoryOrder = repository.searchRecallWithDiagnostics(scope, query, limit = 5).files.map { it.path }
         assertEquals("仓库路径必须和 rank() 的排序完全一致", engineOrder, repositoryOrder)
