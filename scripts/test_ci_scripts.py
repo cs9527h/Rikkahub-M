@@ -301,5 +301,70 @@ class DestructiveMigrationGateTest(unittest.TestCase):
         self.assertIn("step_gaps", source)
 
 
+class RegressionEvidenceGateTest(unittest.TestCase):
+    """RM-072：改生产代码必须带测试，或显式 [no-test] 豁免。"""
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        import sys
+
+        spec = importlib.util.spec_from_file_location(
+            "check_regression_evidence", CI / "check_regression_evidence.py"
+        )
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = module  # dataclass 需要能回查到所属模块
+        spec.loader.exec_module(module)
+        cls.gate = module
+
+    def test_docs_and_ci_only_changes_are_not_applicable(self):
+        verdict = self.gate.evaluate(["docs/OPTIMIZATION_PLAN.md", ".github/workflows/ci-fast.yml"])
+        self.assertTrue(verdict.ok)
+        self.assertIn("不适用", verdict.reason)
+
+    def test_production_change_without_test_fails(self):
+        verdict = self.gate.evaluate([
+            "app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatList.kt",
+        ])
+        self.assertFalse(verdict.ok)
+        self.assertEqual(1, len(verdict.production))
+
+    def test_production_change_with_unit_test_passes(self):
+        verdict = self.gate.evaluate([
+            "ai/src/main/java/me/rerere/ai/provider/Model.kt",
+            "ai/src/test/java/me/rerere/ai/provider/ModelTest.kt",
+        ])
+        self.assertTrue(verdict.ok)
+
+    def test_production_change_with_instrumented_test_passes(self):
+        verdict = self.gate.evaluate([
+            "app/src/main/java/me/rerere/rikkahub/service/ConversationSession.kt",
+            "app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/LongChatEditDeleteBranchStressTest.kt",
+        ])
+        self.assertTrue(verdict.ok)
+
+    def test_explicit_waiver_with_reason_passes(self):
+        body = "[no-test] 只把 CI 重试次数从 3 调到 5，行为由 gradle-retry.sh 既有用例覆盖。"
+        verdict = self.gate.evaluate([
+            "app/src/main/java/me/rerere/rikkahub/RikkaHubApp.kt",
+        ], body)
+        self.assertTrue(verdict.ok)
+        self.assertTrue(verdict.waiver)
+
+    def test_short_or_empty_waiver_still_fails(self):
+        for body in ("", "[no-test]", "[no-test] ok"):
+            verdict = self.gate.evaluate([
+                "app/src/main/java/me/rerere/rikkahub/RikkaHubApp.kt",
+            ], body)
+            self.assertFalse(verdict.ok, body)
+
+    def test_resources_and_generated_builds_are_not_production(self):
+        verdict = self.gate.evaluate([
+            "app/src/main/res/values/strings.xml",
+            "app/build/generated/R.java",
+        ])
+        self.assertTrue(verdict.ok)
+
+
 if __name__ == "__main__":
     unittest.main()
