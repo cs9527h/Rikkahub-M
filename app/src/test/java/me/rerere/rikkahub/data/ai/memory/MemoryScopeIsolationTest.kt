@@ -148,10 +148,10 @@ class MemoryScopeIsolationTest {
             MemoryScopes.projectScope(projectAssistant.workspaceId!!),
             projectAssistant.memoryId,
         )
-        val hit = repo.searchRecallWithDiagnostics(projectAssistant.memoryId, "什么时候发版").files
+        val hit = repo.searchRecallWithDiagnostics(projectAssistant.memoryId, "发版前要跑完整验收").files
         assertTrue(hit.any { it.path == "/topics/plan.md" })
         // 项目库不是助手私有库的别名：私有库里不该出现这条记录
-        val privateHit = repo.searchRecallWithDiagnostics(projectAssistant.id.toString(), "什么时候发版").files
+        val privateHit = repo.searchRecallWithDiagnostics(projectAssistant.id.toString(), "发版前要跑完整验收").files
         assertFalse("项目模式下写入必须落在项目库", privateHit.any { it.path == "/topics/plan.md" })
     }
 
