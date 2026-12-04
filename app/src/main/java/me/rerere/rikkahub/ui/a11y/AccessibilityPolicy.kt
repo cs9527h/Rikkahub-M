@@ -48,6 +48,19 @@ object AccessibilityPolicy {
     }
 
     /**
+     * 大字号下单行标题最多给几行。
+     *
+     * 会话列表和记忆列表的标题原本都是 1 行 + 省略号：200% 字号时一行只放得下十来个汉字，
+     * 标题几乎全被截成「今天关于……」。达到 [STACKED_CHOICE_FONT_SCALE] 后放宽到 2~3 行，
+     * 默认字号保持原来的单行密度，列表不会被拉长。
+     */
+    fun titleMaxLines(fontScale: Float, normal: Int = 1, large: Int = 2): Int {
+        if (fontScale.isNaN()) return normal
+        val lines = if (fontScale >= STACKED_CHOICE_FONT_SCALE) large else normal
+        return lines.coerceAtLeast(1)
+    }
+
+    /**
      * 横排选项组是否需要改成竖排。
      *
      * 大字号（≥150%）或者选项过多（>4 个）时，横排每个按钮的可用宽度不足以放下完整标签，
