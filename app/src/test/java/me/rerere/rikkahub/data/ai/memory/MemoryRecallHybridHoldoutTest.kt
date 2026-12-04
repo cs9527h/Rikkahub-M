@@ -130,7 +130,19 @@ class MemoryRecallHybridHoldoutTest {
         writeReport(current, legacy)
 
         // 严格闸门：无答案查询一条都不能误召回。
-        assertEquals("无答案查询不应产生任何召回", 0, current.noAnswerFalsePositive)
+        val falsePositives = current.rows.filter { row -> row.answer == null && row.top5.isNotEmpty() }
+        falsePositives.forEach { row ->
+            val candidates = MemoryRecallEngine.rank(files, MemoryRecallEngine.analyze(row.query), TOP_K)
+            println(
+                "RM-033/038 noAnswer-FP 「${row.query}」→ ${row.top5} " +
+                    candidates.joinToString(" | ") { "stage=${it.stage} score=${it.score} ${it.reasons.joinToString(",")}" },
+            )
+        }
+        assertEquals(
+            "无答案查询不应产生任何召回：" + falsePositives.joinToString("；") { "${it.query}→${it.top5}" },
+            0,
+            current.noAnswerFalsePositive,
+        )
         // 当前引擎在同一留出集上不应比真实旧引擎退化。
         assertTrue(
             "Recall@5 退化：current ${percent(current.recallAt5)} < legacy ${percent(legacy.recallAt5)}",

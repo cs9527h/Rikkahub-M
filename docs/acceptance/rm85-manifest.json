@@ -2,8 +2,8 @@
   "schema": 1,
   "source": "docs/OPTIMIZATION_PLAN.md",
   "total": 85,
-  "checked": 68,
-  "plan_header_count": 68,
+  "checked": 69,
+  "plan_header_count": 69,
   "items": [
     {
       "id": "RM-001",
@@ -582,29 +582,19 @@
     },
     {
       "id": "RM-033",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
-          529,
-          557,
-          558,
-          578
-        ],
-        "commits": [
-          "21ca555",
-          "3bed192",
-          "8a87063"
-        ],
-        "ci_runs": [
-          47268513842
+          523,
+          597
         ]
       },
-      "limits": [],
-      "blockers": [
-        "corpus"
+      "limits": [
+        "真机未验收）"
       ],
+      "blockers": [],
       "evidence_gap": false,
-      "note": "**召回准确率** — 至少100条标注，Recall@5建议85%。 证据：[#578]、[#558]、[#557]、[#529]；CI https://github.com/cs9527h/Rikkahub-M/actions/runs/47268513842。"
+      "note": "**召回准确率** — 至少100条标注，Recall@5建议85%。 / [#597]：新增第四份独立标注集 `MemoryRecallLabeledBenchmarkTest`，走生产路径 `searchRecallWithDiagnostics`，并复刻旧引擎与「关闭同义扩展」两组对照：Recall@5 **88"
     },
     {
       "id": "RM-034",

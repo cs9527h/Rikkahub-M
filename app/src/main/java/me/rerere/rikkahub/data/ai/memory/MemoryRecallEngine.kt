@@ -23,6 +23,8 @@ internal data class RecallQuery(
     val broad: Boolean,
     /** 中文二元组，用于语义近似 */
     val bigrams: Set<String>,
+    /** 查询里的实词汉字（去掉「的了是」这类功能字），用于判断答案笔记是否真的覆盖了问题主体 */
+    val contentChars: Set<Char> = emptySet(),
     /** 同义词扩展出来的词：只在原词之外以较低权重参与打分 */
     val expanded: Set<String> = emptySet(),
     /** 查询问到的属性类别（价格、品牌、版权…），用于「问了属性但记忆没提」的精度约束 */
@@ -91,34 +93,58 @@ internal data class RecallResult(
  * 权重按「出现在多少份记忆里」算：出现得越少越值钱，一次都没出现的查询词权重为 0（不参与覆盖率分母），
  * 这样「依赖注入是怎么做的」不会被「入是」「是怎」这类跨词边界的噪音拉低覆盖率。
  */
-internal class RecallWeights private constructor(val weights: Map<String, Double>) {
+internal class RecallWeights private constructor(
+    val weights: Map<String, Double>,
+    /** 每个查询词命中了多少份记忆；用于区分「稀有实词」和「到处都有的套话」。 */
+    val documentFrequency: Map<String, Int> = emptyMap(),
+    /** 查询实词汉字的区分度权重：某个字出现在越少的记忆里越值钱。 */
+    val charWeights: Map<Char, Double> = emptyMap(),
+) {
     val total: Double = weights.values.sum()
+    val charTotal: Double = charWeights.values.sum()
+    /** 最高的实词字权重，用来判断某次命中是不是「稀有实词」 */
+    val maxCharWeight: Double = charWeights.values.maxOrNull() ?: 0.0
 
     companion object {
         val NONE = RecallWeights(emptyMap())
 
         /** 分页扫描时只累计文档频率，不保留整库正文。 */
-        fun ofCounts(total: Int, documentFrequency: Map<String, Int>): RecallWeights {
-            if (total <= 0 || documentFrequency.isEmpty()) return NONE
+        fun ofCounts(
+            total: Int,
+            documentFrequency: Map<String, Int>,
+            charDocumentFrequency: Map<Char, Int> = emptyMap(),
+        ): RecallWeights {
+            if (total <= 0) return NONE
+            // 整库都没出现过的字不可能是证据，权重记 0：既不能给候选加分，也不能把分母灌大。
+            val charWeights = charDocumentFrequency.mapValues { (_, hits) ->
+                if (hits <= 0) 0.0 else ln(1.0 + total.toDouble() / hits)
+            }.filterValues { it > 0.0 }
+            if (documentFrequency.isEmpty()) return RecallWeights(emptyMap(), emptyMap(), charWeights)
             return RecallWeights(
                 documentFrequency.mapValues { (_, hits) ->
                     if (hits <= 0) 0.0 else ln(1.0 + total.toDouble() / hits)
                 },
+                documentFrequency,
+                charWeights,
             )
         }
 
         fun of(files: Iterable<MemoryFile>, query: RecallQuery): RecallWeights {
-            if (query.allTerms.isEmpty()) return NONE
+            if (query.allTerms.isEmpty() && query.contentChars.isEmpty()) return NONE
             var count = 0
             val df = HashMap<String, Int>(query.allTerms.size)
+            val charDf = HashMap<Char, Int>(query.contentChars.size)
             for (file in files) {
                 count++
                 val text = file.headingText + " " + file.recallBody.lowercase(Locale.ROOT)
                 for (term in query.allTerms) {
                     if (text.containsRecallLexeme(term)) df[term] = (df[term] ?: 0) + 1
                 }
+                for (ch in query.contentChars) {
+                    if (text.indexOf(ch) >= 0) charDf[ch] = (charDf[ch] ?: 0) + 1
+                }
             }
-            return ofCounts(count, df)
+            return ofCounts(count, df, charDf)
         }
     }
 }
@@ -131,6 +157,12 @@ internal object MemoryRecallEngine {
     private const val SPARSE_MIN_SCORE = 6
     /** 弱命中兜底的最低覆盖率 */
     private const val WEAK_MIN_COVERAGE = 0.20
+    /** 强命中里实词覆盖率不足时，只有分数够高（标题+正文多处佐证）才保留 */
+    private const val STRONG_CHAR_GATE_MIN_SCORE = 16
+    /** 强命中的实词汉字加权覆盖率下限 */
+    private const val CONTENT_CHAR_MIN_COVERAGE = 0.45
+    /** 弱命中兜底的最低实词汉字覆盖率：低于它的「可能相关」其实是另一个主题 */
+    private const val WEAK_MIN_CHAR_COVERAGE = 0.35
     /** 弱命中兜底最多给几条 */
     private const val WEAK_FALLBACK_LIMIT = 2
     /** 同义扩展词只按原词六成权重计分，避免扩展词反客为主 */
@@ -141,6 +173,12 @@ internal object MemoryRecallEngine {
      * 同时命中主题和动作（「更新」「检查」→《应用内更新检查与下载源》）才算。
      */
     private const val PROPERTY_HEADING_PROOF = 2
+    /** 实词字面近似的最低加权覆盖率 */
+    private const val SEMANTIC_MIN_COVERAGE = 0.55
+    /** 实词字面近似最多补几条 */
+    private const val SEMANTIC_LIMIT = 3
+    /** 实词字面近似的 stage 编号：1 短语/别名、2 标题、3 正文、4 宽泛、5 弱命中、6 向量 */
+    private const val SEMANTIC_STAGE = 7
 
     /**
      * 功能字：由它们组成的二元组多半是跨词边界的噪音（「布前」「查什」「前问」），
@@ -203,7 +241,7 @@ internal object MemoryRecallEngine {
         }
     }
 
-    private fun expandSynonyms(terms: Set<String>): Set<String> {
+    private fun expandQuerySynonyms(terms: Set<String>): Set<String> {
         if (terms.isEmpty()) return emptySet()
         val out = LinkedHashSet<String>()
         for (term in terms) synonymIndex[term]?.let { out += it }
@@ -211,7 +249,11 @@ internal object MemoryRecallEngine {
         return out.take(16).toSet()
     }
 
-    fun analyze(text: String): RecallQuery {
+    /**
+     * [expandSynonyms] 只为消融与评估保留：关掉后完全按原词打分，用来区分「同义表带来的收益」和
+     * 「通用词面/统计信号带来的收益」。生产调用方始终使用默认值。
+     */
+    fun analyze(text: String, expandSynonyms: Boolean = true): RecallQuery {
         val raw = text.take(2_000).trim()
         val normalized = Normalizer.normalize(raw, Normalizer.Form.NFKC).lowercase(Locale.ROOT)
         val phrases = phraseSplit.split(normalized)
@@ -220,17 +262,21 @@ internal object MemoryRecallEngine {
             .distinct()
             .take(4)
         val terms = recallTerms(raw)
-        val expanded = expandSynonyms(terms)
+        val expanded = if (expandSynonyms) expandQuerySynonyms(terms) else emptySet()
         // 只有明确询问历史记忆、又没有具体主题时，才按重要度或最近更新兜底。
         // 词少不等于宽泛，空输入和未命中的短问也不应该带出无关记忆。
         val memoryIntent = memoryIntentHints.any { it in normalized } || terms.any { it in latinMemoryIntentHints }
         val broad = memoryIntent && terms.none(::isConcreteTerm)
+        val contentChars = normalized
+            .filter { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.HAN && it !in functionChars }
+            .toSet()
         return RecallQuery(
             raw = raw,
             terms = terms,
             phrases = phrases,
             broad = broad,
             bigrams = cjkBigrams(normalized),
+            contentChars = contentChars,
             expanded = expanded,
             properties = MemoryQueryProperties.of(normalized),
             targets = MemoryQueryTargets.of(normalized),
@@ -275,13 +321,74 @@ internal object MemoryRecallEngine {
             .take(limit)
             .toList()
         if (strong.isNotEmpty()) return strong
-        // 一条都没命中时才用弱命中兜底，最多两条；宁可给模型两条「可能相关」的笔记，也不要整段记忆为空
+        // 关键词一条都没命中：先用「实词字面近似」补一次。中文换说法常常只共享部分汉字
+        // （「换机油」↔「该换油了」、「暑期班」↔「暑假班」），二元组切分对不上，但字面覆盖仍然成立。
+        // 只有覆盖足够高、且至少两个实词对得上才补，避免把泛相关笔记顶进来。
+        val semantic = semanticCandidates(files, query)
+        if (semantic.isNotEmpty()) return semantic.take(limit).toList()
+        // 最后才是弱命中兜底，最多两条；宁可给模型两条「可能相关」的笔记，也不要整段记忆为空
         return files.asSequence()
             .mapNotNull { scoreWeak(it, query, weights) }
             .sortedWith(compareByDescending<RecallCandidate> { it.score }.thenBy { it.file.path })
             .take(minOf(WEAK_FALLBACK_LIMIT, limit))
             .toList()
     }
+
+    /**
+     * 实词字面近似：查询里去掉功能字之后的汉字，有多少按「文档频率」加权后落在同一条记忆里。
+     *
+     * 这是给「关键词二元组没命中、但换了一种说法」准备的第二路召回，不依赖同义词表，也不依赖
+     * embedding：生产环境没有向量时也能用。门槛是加权覆盖 ≥ 50% 且至少命中两个实词；
+     * 不到门槛宁可返回空，交给弱命中兜底，而不是硬塞一条泛相关记忆。至少命中三个实词字，
+     * 是为了避免「怎么修改登录密码」这类无答案问题只凭「密/码」两个字就召回隐私笔记。
+     */
+    private fun semanticCandidates(files: List<MemoryFile>, query: RecallQuery): List<RecallCandidate> {
+        if (query.contentChars.size < 2 || files.isEmpty()) return emptyList()
+        val n = files.size
+        // 第一遍只统计查询实词在多少份记忆里出现，用来给常见字降权。
+        val df = HashMap<Char, Int>(query.contentChars.size)
+        for (file in files) {
+            if (file.isOutdated || file.isDeleted) continue
+            val text = semanticTextOf(file)
+            for (ch in query.contentChars) if (text.indexOf(ch) >= 0) df[ch] = (df[ch] ?: 0) + 1
+        }
+        // 整库都没出现过的字按最高权重计入分母：它是最有区分度的证据，命中不了就说明这条记忆没覆盖问题主体
+        // （「狗现在几个月大」不能因为「月」在租房台账里出现过就顶上来）。
+        val weightOf = query.contentChars.associateWith { ch ->
+            val hits = df[ch] ?: 0
+            if (hits == 0) ln(1.0 + n) else ln(1.0 + n.toDouble() / hits)
+        }
+        val total = weightOf.values.sum()
+        if (total <= 0.0) return emptyList()
+        return files.asSequence()
+            .mapNotNull { file ->
+                if (file.isOutdated || file.isDeleted) return@mapNotNull null
+                // 与强命中、弱命中同一条属性约束：问了价格/品牌…而记忆没提，字面再像也不能当答案。
+                if (!query.broad && query.properties.isNotEmpty() &&
+                    MemoryQueryProperties.missing(file, query).isNotEmpty()
+                ) return@mapNotNull null
+                val text = semanticTextOf(file)
+                val matched = query.contentChars.filter { text.indexOf(it) >= 0 }
+                if (matched.size < 3) return@mapNotNull null
+                // 至少命中一个「稀有」实词字：全是「月/个/大」这类到处都有的字时，近似只是巧合
+                val rareFloor = maxOf(1, n / 8)
+                if (matched.none { (df[it] ?: 0) <= rareFloor }) return@mapNotNull null
+                val coverage = matched.sumOf { weightOf.getValue(it) } / total
+                if (coverage < SEMANTIC_MIN_COVERAGE) return@mapNotNull null
+                RecallCandidate(
+                    file = file,
+                    score = 10 + (coverage * 12).toInt(),
+                    stage = SEMANTIC_STAGE,
+                    reasons = listOf("实词近似 ${(coverage * 100).toInt()}%"),
+                )
+            }
+            .sortedWith(compareByDescending<RecallCandidate> { it.score }.thenBy { it.file.path })
+            .take(SEMANTIC_LIMIT)
+            .toList()
+    }
+
+    private fun semanticTextOf(file: MemoryFile): String =
+        file.headingText + " " + file.recallBody.lowercase(Locale.ROOT)
 
     /**
      * 把向量结果并进关键词结果。
@@ -383,18 +490,27 @@ internal object MemoryRecallEngine {
         var covered = 0.0
         for (term in query.allTerms) {
             val weight = (weights.weights[term] ?: 0.0) * if (term in query.expanded) EXPANDED_WEIGHT else 1.0
-            if (heading.containsRecallLexeme(term)) {
+            val inHeading = heading.containsRecallLexeme(term)
+            val inBody = !inHeading && body.containsRecallLexeme(term)
+            if (inHeading) {
                 headingHits++
                 score += 8 + (weight * 8).toInt()
                 covered += weight
-            } else if (body.containsRecallLexeme(term)) {
+            } else if (inBody) {
                 bodyHits++
                 score += 3 + (weight * 3).toInt()
                 covered += weight
             }
         }
+        // 覆盖率的分母只算用户原话里的词：同义扩展是「额外线索」，用来加分，
+        // 不能反过来稀释原话被覆盖的比例，否则打开同义表反而让本来命中的记忆掉出门槛。
+        val coverageBase = if (query.expanded.isEmpty()) {
+            weights.total
+        } else {
+            weights.weights.filterKeys { it !in query.expanded }.values.sum()
+        }
         val coverage = when {
-            weights.total > 0 -> covered / weights.total
+            coverageBase > 0 -> (covered / coverageBase).coerceAtMost(1.0)
             query.terms.isNotEmpty() -> (headingHits + bodyHits).toDouble() / query.terms.size
             else -> 0.0
         }
@@ -446,7 +562,8 @@ internal object MemoryRecallEngine {
 
         // 相关性门槛：短语/别名命中，或查询里「有区分度的词」被覆盖到 45% 以上，
         // 或标题命中加一个正文佐证，或正文两处命中，或语义近似够高。
-        // 用加权覆盖率替代「数命中个数」，短问法不再因为切出来的词少而被整条丢掉。
+        // 用加权覆盖率替代「数命中个数」，短问法不再因为切出来的词少而被整条丢掉；
+        // 实词汉字覆盖不到 40% 的，即使二元组命中也不当作相关（短语/别名直命中、语义近似高可豁免）。
         val sparse = query.terms.size <= 6
         // stage == 1 就是「整句短语或别名命中」，与显式重算短语命中等价
         val relevant = stage == 1 ||
@@ -455,6 +572,14 @@ internal object MemoryRecallEngine {
             bodyHits >= 2 ||
             fuzzy >= 0.35
         if (!relevant || score < if (sparse) SPARSE_MIN_SCORE else MIN_SCORE) return null
+        // 关键词强命中也要看实词覆盖：二元组会跨词边界误命中（「狗几个月大」→「下个月房租」）。
+        // 只拦「分数本来就低」的命中：标题/正文多处命中（score 高）不受影响，避免短问法被整条丢掉。
+        if (query.contentChars.size >= 3 && weights.charTotal > 0.0 && stage != 1 && fuzzy < 0.35) {
+            val charCoverage = query.contentChars
+                .filter { heading.contains(it) || body.contains(it) }
+                .sumOf { weights.charWeights[it] ?: 0.0 } / weights.charTotal
+            if (charCoverage < CONTENT_CHAR_MIN_COVERAGE && score < STRONG_CHAR_GATE_MIN_SCORE) return null
+        }
 
         score += file.importance * 3
         if (file.importance > 0) reasons += "重要程度 ${file.importance}"
@@ -491,13 +616,30 @@ internal object MemoryRecallEngine {
                 }
             }
         }
-        val coverage = if (weights.total > 0) covered / weights.total else 0.0
+        // 覆盖率的分母只算用户原话里的词：同义扩展是「额外线索」，用来加分，
+        // 不能反过来稀释原话被覆盖的比例，否则打开同义表反而让本来命中的记忆掉出门槛。
+        val coverageBase = if (query.expanded.isEmpty()) {
+            weights.total
+        } else {
+            weights.weights.filterKeys { it !in query.expanded }.values.sum()
+        }
+        val coverage = if (coverageBase > 0) (covered / coverageBase).coerceAtMost(1.0) else 0.0
         // 与强命中同一条属性约束：问了价格/品牌…而记忆没提，且标题也没有佐证时，不在兜底里复活。
         if (!query.broad && headingHits < PROPERTY_HEADING_PROOF && query.properties.isNotEmpty() &&
             MemoryQueryProperties.missing(file, query).isNotEmpty()
         ) return null
         // 弱命中兜底不能凭单个宽泛词就把一条记忆顶出来：要么标题直接佐证，要么至少两个不同词被覆盖。
         if (hits == 0 || coverage < WEAK_MIN_COVERAGE || (!headingHit && hits < 2)) return null
+        // 中文再兜一层实词汉字覆盖：问「医疗险报销比例」时，「医疗险」笔记只覆盖三成实词，
+        // 把整条笔记当「可能相关」塞进请求只会污染上下文；覆盖不到的交给空结果。
+        if (query.contentChars.size >= 3 && weights.charTotal > 0.0) {
+            val matchedChars = query.contentChars.filter { heading.contains(it) || body.contains(it) }
+            val charCoverage = matchedChars.sumOf { weights.charWeights[it] ?: 0.0 } / weights.charTotal
+            // 命中了一个「稀有实词字」（只在少数记忆里出现过）时豁免覆盖率门槛：
+            // 「加字段会不会清库」只有 db 台账带「库」这个稀有字，覆盖率高不起来但确实是它。
+            val rareHit = matchedChars.any { (weights.charWeights[it] ?: 0.0) >= weights.maxCharWeight * 0.5 }
+            if (charCoverage < WEAK_MIN_CHAR_COVERAGE && !rareHit) return null
+        }
         val score = 6 + (coverage * 10).toInt() + file.importance * 3
         return RecallCandidate(
             file = file,

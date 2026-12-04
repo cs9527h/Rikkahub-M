@@ -129,6 +129,7 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
         var scannedChars = 0
         var total = 0
         val documentFrequency = HashMap<String, Int>(recallQuery.allTerms.size * 2)
+        val charDocumentFrequency = HashMap<Char, Int>(recallQuery.contentChars.size)
         val fallback = mutableListOf<MemoryFile>()
 
         // 第一趟：只统计文档频率，不保留正文；顺带留下最多 4 条「重要且较新」的兜底。
@@ -160,13 +161,16 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
                 for (term in recallQuery.allTerms) {
                     if (text.containsRecallLexeme(term)) documentFrequency[term] = (documentFrequency[term] ?: 0) + 1
                 }
+                for (ch in recallQuery.contentChars) {
+                    if (text.indexOf(ch) >= 0) charDocumentFrequency[ch] = (charDocumentFrequency[ch] ?: 0) + 1
+                }
                 if (file.importance >= 2) offerBounded(fallback, file, FALLBACK_LIMIT) { a, b -> compareFallback(a, b) < 0 }
             }
             if (page.size < RECALL_PAGE_SIZE) break
             after = page.last().path
         }
 
-        val weights = RecallWeights.ofCounts(total, documentFrequency)
+        val weights = RecallWeights.ofCounts(total, documentFrequency, charDocumentFrequency)
         val strong = mutableListOf<RecallCandidate>()
         val weak = mutableListOf<RecallCandidate>()
         var peakCandidates = 0
