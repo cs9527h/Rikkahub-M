@@ -17,6 +17,7 @@ import me.rerere.ai.ui.StreamChunk
 import me.rerere.ai.ui.UIMessage
 import me.rerere.rikkahub.data.db.dao.UsageRecordDAO
 import me.rerere.rikkahub.data.db.entity.UsageRecordEntity
+import me.rerere.rikkahub.utils.DiagnosticsMetrics
 import kotlin.uuid.Uuid
 
 private const val TAG = "UsageRecorder"
@@ -53,6 +54,11 @@ class UsageRecorder(
         UsageRecordingProvider(provider, tag)
 
     private fun record(tag: UsageTag, providerSetting: ProviderSetting, params: TextGenerationParams, usage: TokenUsage) {
+        // #638：只累加数值，不落模型名/供应商/会话 id 到诊断链路。
+        DiagnosticsMetrics.increment(DiagnosticsMetrics.MetricId.TOKENS_INPUT, usage.promptTokens.toLong())
+        DiagnosticsMetrics.increment(DiagnosticsMetrics.MetricId.TOKENS_OUTPUT, usage.completionTokens.toLong())
+        DiagnosticsMetrics.increment(DiagnosticsMetrics.MetricId.TOKENS_CACHE_READ, usage.cachedTokens.toLong())
+        DiagnosticsMetrics.increment(DiagnosticsMetrics.MetricId.TOKENS_CACHE_WRITE, usage.cacheWriteTokens.toLong())
         if (usage.promptTokens <= 0 && usage.completionTokens <= 0) return
         val record = UsageRecordEntity(
             createdAt = System.currentTimeMillis(),
