@@ -52,12 +52,12 @@ class DiagnosticsMetricsTest {
         repeat(10) { DiagnosticsMetrics.record(DiagnosticsMetrics.MetricId.API_FIRST_TOKEN_MS, 2000) }
 
         val entry = metricEntry("api_first_token_ms")
-        assertEquals(100, entry.getLong("count"))
-        assertEquals(30_800, entry.getLong("sum"))
+        assertEquals(100L, entry.getLong("count"))
+        assertEquals(30_800L, entry.getLong("sum"))
         // 120ms 落在 (100,200] 桶 → p50 取桶上界 200；2000ms 落在 (1600,3200]
-        assertEquals(200, entry.getLong("p50"))
-        assertEquals(3200, entry.getLong("p95"))
-        assertEquals(2000, entry.getLong("max"))
+        assertEquals(200L, entry.getLong("p50"))
+        assertEquals(2000L, entry.getLong("p95")) // 桶上界 3200 被 max 夹到 2000
+        assertEquals(2000L, entry.getLong("max"))
         assertTrue(entry.getLong("p50") <= entry.getLong("p95"))
         assertTrue(entry.getLong("p95") <= entry.getLong("max"))
     }
@@ -68,10 +68,10 @@ class DiagnosticsMetricsTest {
         DiagnosticsMetrics.increment(DiagnosticsMetrics.MetricId.TOKENS_OUTPUT, 36)
 
         val entry = metricEntry("tokens_output")
-        assertEquals(2, entry.getLong("count"))
-        assertEquals(100, entry.getLong("sum"))
-        assertEquals(0, entry.getLong("p50"))
-        assertEquals(0, entry.getLong("p95"))
+        assertEquals(2L, entry.getLong("count"))
+        assertEquals(100L, entry.getLong("sum"))
+        assertEquals(0L, entry.getLong("p50"))
+        assertEquals(0L, entry.getLong("p95"))
     }
 
     @Test
@@ -80,7 +80,7 @@ class DiagnosticsMetricsTest {
         assertEquals(0, metricCount())
 
         DiagnosticsMetrics.record(DiagnosticsMetrics.MetricId.FRAME_TIME_MS, Long.MAX_VALUE)
-        assertEquals(86_400_000, metricEntry("frame_time_ms").getLong("max"))
+        assertEquals(86_400_000L, metricEntry("frame_time_ms").getLong("max"))
 
         assertTrue(DiagnosticsMetrics.hasData())
         DiagnosticsMetrics.clear()

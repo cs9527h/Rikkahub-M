@@ -217,7 +217,12 @@ object DiagnosticsMetrics {
         var seen = 0L
         for (i in bin.buckets.indices) {
             seen += bin.buckets[i]
-            if (seen >= target) return if (BUCKET_UPPER_MS[i] == Long.MAX_VALUE) bin.max else BUCKET_UPPER_MS[i]
+            if (seen >= target) {
+                // 分桶上界可能超过实际最大值（例如只有 2000ms 样本却落在 3200ms 桶），
+                // 协议要求 p50 ≤ p95 ≤ max，这里夹到 max，宁可保守也不越界。
+                val edge = BUCKET_UPPER_MS[i]
+                return if (edge == Long.MAX_VALUE) bin.max else minOf(edge, bin.max)
+            }
         }
         return bin.max
     }
