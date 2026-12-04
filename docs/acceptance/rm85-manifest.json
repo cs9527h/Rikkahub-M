@@ -2,8 +2,8 @@
   "schema": 1,
   "source": "docs/OPTIMIZATION_PLAN.md",
   "total": 85,
-  "checked": 55,
-  "plan_header_count": 55,
+  "checked": 56,
+  "plan_header_count": 56,
   "items": [
     {
       "id": "RM-001",
@@ -201,12 +201,20 @@
     },
     {
       "id": "RM-014",
-      "checked": false,
-      "evidence": {},
+      "checked": true,
+      "evidence": {
+        "prs": [
+          492,
+          514
+        ],
+        "ci_runs": [
+          47257326436
+        ]
+      },
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
-      "note": "**消息菜单** — 常用操作优先，危险操作确认。"
+      "note": "**消息菜单** — 常用操作优先，危险操作确认。 长按等手指抬起后再弹菜单、[#514] 抽屉删除整段对话补二次确认；`MessageMenuActions` 统一常用→次常用→危险的规范顺序，Delete 必确认、用户消息 Regenerate 确认。`MessageMenuActionsTest` 覆盖顺序与确认"
     },
     {
       "id": "RM-015",
@@ -575,11 +583,24 @@
     {
       "id": "RM-039",
       "checked": false,
-      "evidence": {},
-      "limits": [],
-      "blockers": [],
+      "evidence": {
+        "prs": [
+          501,
+          536,
+          540
+        ],
+        "commits": [
+          "759fc2ea6"
+        ]
+      },
+      "limits": [
+        "浏览/只读工具入口仍由并行 PR #501/#536 承载，真机开关端到端未验收，故不勾选"
+      ],
+      "blockers": [
+        "device"
+      ],
       "evidence_gap": false,
-      "note": "**项目独立记忆** — 默认隔离、授权共享。"
+      "note": "**项目独立记忆** — 默认隔离、授权共享。 合入 `759fc2ea6`：`Assistant.writeToProjectMemory` 开启且绑定工作区时，`memoryId`、memory 工具、后台整理、历史提取、记忆中心统一读写 `project:<workspaceId>`；项目模式召回只读项目库，助手"
     },
     {
       "id": "RM-040",

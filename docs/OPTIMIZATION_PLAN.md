@@ -2,7 +2,7 @@
 
 用户确认范围：85 项，8 个领域。基线 v1.1.8（versionCode 65，`d26009f9`）。所有任务初始为待源码核对，未声称已实现或已验收。逐项真实状态见 [2026-11-29 状态矩阵](audit/2026-11-29-rm85-status-matrix.md)。
 
-当前进度：正式勾选 **55 / 85（64.7%）**，2026-12-03 按清单逐项复核。第十轮收尾记录：Lint 0 error / 68 warning / 3 hint，单测 1634 例 0 失败（历史快照）。
+当前进度：正式勾选 **56 / 85（65.9%）**，2026-12-03 按清单逐项复核。第十轮收尾记录：Lint 0 error / 68 warning / 3 hint，单测 1634 例 0 失败（历史快照）。
 
 ## 永久原则
 
@@ -28,7 +28,7 @@
 - [ ] RM-011 **M3 Expressive** — 统一组件、颜色、字体、间距及动效。
 - [x] RM-012 **冗余设置与文案** — 去重复入口，不删除有效功能。（2026-12-02 关于页移除重复的匿名统计开关，只保留开发者选项一处）（2026-12-03 [#133](https://github.com/cs9527h/Rikkahub-M/pull/133)：移除设置首页与关于页重复的「联系作者」，关于页入口、快速入门与分享保留）
 - [ ] RM-013 **聊天布局** — 统一视觉层级。
-- [ ] RM-014 **消息菜单** — 常用操作优先，危险操作确认。
+- [x] RM-014 **消息菜单** — 常用操作优先，危险操作确认。（2026-12-04 [#492](https://github.com/cs9527h/Rikkahub-M/pull/492) 长按等手指抬起后再弹菜单、[#514](https://github.com/cs9527h/Rikkahub-M/pull/514) 抽屉删除整段对话补二次确认；`MessageMenuActions` 统一常用→次常用→危险的规范顺序，Delete 必确认、用户消息 Regenerate 确认。`MessageMenuActionsTest` 覆盖顺序与确认矩阵，`ChatMessageMenuTest` 覆盖长按/更多同菜单与删除确认。[CI 47257326436](https://github.com/cs9527h/Rikkahub-M/actions/runs/47257326436) 单测与仪器测试通过。）
 - [x] RM-015 **代码块** — 复制、滚动、折叠、高亮。（2026-12-03 [#217](https://github.com/cs9527h/Rikkahub-M/pull/217) 合入 `9fc8d8b34`：复制始终取折叠前完整原文并给提示；`CodeBlockLanguage` 归一别名、info string 取首段、未知语言原样显示、纯文本本地化；`CodeBlockFoldState` 状态机按总行数/隐藏行数/预览结束位置计算折叠，末尾空行不再出现无意义「展开」，展开按钮显示剩余行数。新增 `CodeBlockLanguageTest`、`CodeBlockFoldStateTest`，`CodeBlockInteractionTest` 补复制提示、隐藏行数、语言降级三例。）
 - [x] RM-016 **段落引用回复** — 准确引用选中文本。（2026-12-02 #95 整段/整条引用；2026-12-03 [#152](https://github.com/cs9527h/Rikkahub-M/pull/152)：消息内任意选区引用，新增 `SelectedMessageQuoteTest` 与 `ChatMessageSelectionQuoteTest`，含跨段落选择）
 - [x] RM-017 **失败消息局部重试** — 不重复成功工具操作。（2026-12-03 #103：生成失败时给助手消息打 `interrupted` 并落库；`planFailedStepResume` 截到最后一个已执行工具，存在未执行工具时拒绝局部重试；`AgentLoop` 依 `isExecuted` 跳过重放，只把结果交给模型；`FailedStepResumeTest` 7 例；真机断网复测待做）
@@ -59,7 +59,7 @@
 - [x] RM-036 **来源追溯** — 会话时间原文。（2026-12-03 [#156](https://github.com/cs9527h/Rikkahub-M/pull/156) 已合入 `c53c1fa`；[API 35 模拟器](https://github.com/cs9527h/Rikkahub-M/actions/runs/47058921347/job/144089190369) [3/3](https://github.com/cs9527h/Rikkahub-M/actions/runs/47058921347/artifacts/15695932546)：点击来源时间显示精确留存原文并打开正确会话；缺失或歧义时显示不可用，不猜测、不借用其他证据，也不承诺补齐旧原文。）
 - [x] RM-037 **过期管理** — 归档、失效、重新确认。（2026-12-04：归档沿用「最近删除」+ 恢复；失效沿用 frontmatter `outdated` 与「恢复召回」；新增重新确认——`MemoryFile.confirmedAt` 解析 frontmatter `confirmed`，`lastConfirmedDate` 取确认日期与文件更新时间的较晚者，超过 `RECONFIRM_AFTER_DAYS`(180) 天在记忆管理与详情页提示「待确认」，详情页点击写入确认日期、其余 frontmatter 与正文保持不变；只提示，不自动停止召回。`MemoryFileTest` 新增 5 例（确认日期解析、无确认时按更新时间、过时/删除不提示、非法日期忽略、确认后原样保留标题别名正文）。待 CI 全绿后勾选；真机 UI 未验收）（`c089f72ac`）
 - [ ] RM-038 **语义检索** — 关键词与向量混合，离线回退。（2026-12-04 #362 合入 `cc142aaee`：新增 `data/ai/memory/MemoryVectorRecall.kt`——`MemoryVector(fileVersion, values)` 向量带内容版本、正文改动即失效；`MemoryVectorIndex.similarityOf/similarities` 对已删除、已过时、版本过期、维度不符、低于 `MIN_COSINE`(0.62) 一律返回 null；`cosineSimilarity` 对维度不符/全零/NaN 返回 null 而不是 0。`MemoryRecallEngine.rank` 增加可选 `vectors`/`queryVector`，默认 null 时**与加向量前逐字节一致**（离线回退）；融合只做加法：关键词命中按相似度加 20 分，关键词零命中且相似度达标的记忆以「相似度×7」补入（4~7 分，永远排在关键词强命中 ≥8 分之后），stage 记 6。`MemoryVectorRecallTest` 8 例覆盖上述规则。**未勾选**：仓库目前没有 embedding Provider，生产路径尚未真正产出向量，「混合检索的召回收益」也未在独立测试集上测过——这两条是后续工作，不能拿机制就绪当效果达标。）
-- [ ] RM-039 **项目独立记忆** — 默认隔离、授权共享。（2026-12-03：默认每个助手读写自己的 `assistant.id` 记忆库，`useGlobalMemory` 开关明确开启后才切到 `GLOBAL_MEMORY_ID`；聊天注入只取 `assistant.memoryId`，全局库替换而不是合并进助手库。`MemoryRecallInjectionTest` 覆盖「只有本助手记忆进入请求」「全局库替换隔离库，不合并」「关闭记忆不读不写」；`MemoryAssistantSelectionTest` 覆盖记忆中心切换库时不改写助手的授权字段。证据只覆盖助手隔离与全局库开关，不覆盖独立项目身份或按项目授权共享。）
+- [ ] RM-039 **项目独立记忆** — 默认隔离、授权共享。（2026-12-04 [#540](https://github.com/cs9527h/Rikkahub-M/pull/540) 合入 `759fc2ea6`：`Assistant.writeToProjectMemory` 开启且绑定工作区时，`memoryId`、memory 工具、后台整理、历史提取、记忆中心统一读写 `project:<workspaceId>`；项目模式召回只读项目库，助手模式仍读私有库并可选读同工作区项目库。新增 `sharedMemoryScopeIds` 直接授权另一条真实记忆库，只读不复制、同作用域只扫一次；设置页提供「写入工作区记忆」与共享库开关。`ProjectMemoryWriteTest` 8 例通过，CI 47257326436 全绿。浏览/只读工具入口仍由并行 PR #501/#536 承载，真机开关端到端未验收，故不勾选。2026-12-03：默认每个助手读写自己的 `assistant.id` 记忆库，`useGlobalMemory` 开关明确开启后才切到 `GLOBAL_MEMORY_ID`；聊天注入只取 `assistant.memoryId`，全局库替换而不是合并进助手库。`MemoryRecallInjectionTest` 覆盖「只有本助手记忆进入请求」「全局库替换隔离库，不合并」「关闭记忆不读不写」；`MemoryAssistantSelectionTest` 覆盖记忆中心切换库时不改写助手的授权字段。证据只覆盖助手隔离与全局库开关，不覆盖独立项目身份或按项目授权共享。）
 - [x] RM-040 **Token预算** — 注入不超过配置。（2026-12-03 [#239](https://github.com/cs9527h/Rikkahub-M/pull/239) 合入 `fb3827b17`：预算只对真正能注入的召回条计费，超长/转义后放不下的高排名条目不占后续条目的机会；渲染器统一持有总预算，重复正文只保留实际入选的一条。`MemoryRecallCandidateBudgetTest` 覆盖超长路径被拒后低排名条目仍能注入、未入选条目不抑制同文、无可用条目时消息列表不变。 [#297](https://github.com/cs9527h/Rikkahub-M/pull/297)（`7fe5047e`）保留字符上限，并对最终转义后发出的说明、正文和路径清单用项目的 `estimateTokenCount` 校验不超配置；两套召回预算单测含中文 500 Token 边界，[CI 47110952154](https://github.com/cs9527h/Rikkahub-M/actions/runs/47110952154) 通过。这里验收应用内召回估算上限，不代表供应商实际分词或完整请求的 Token 上限。）
 - [x] RM-041 **助手隔离** — 跨助手泄露测试全部通过。（2026-12-04 #174：新增 `ConversationToolIsolationTest`，在真实 Room + assistant 作用域下验证 conversation_search 与记忆会话工具只返回当前助手的会话；模拟器用例随 CI Instrumented tests 通过。2026-12-02 合并上游修复：conversation_search 只检索当前助手的会话；记忆库隔离用例此前已通过）
 
