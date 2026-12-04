@@ -18,6 +18,8 @@ classes=(
   me.rerere.rikkahub.ui.pages.chat.LongChatSendLifecycleTest
   # RM-006/RM-064：万条会话反复开合的进程 PSS 采样
   me.rerere.rikkahub.ui.pages.chat.ChatSessionMemoryPssTest
+  # RM-006/RM-064：Composition 卸载后会话负载可回收、反复进出 PSS 不持续上涨
+  me.rerere.rikkahub.ui.pages.chat.ComposeCompositionLeakTest
 )
 
 results=app/build/outputs/androidTest-results
