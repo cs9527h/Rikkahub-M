@@ -132,9 +132,9 @@ class MessageUsagePanelLayoutTest {
         // 命中率是算出来的百分比，不是「未上报」
         compose.onNodeWithText("99.53%").assertIsDisplayed()
 
-        // 数值行本身也要在：144.1K / 1M + 百分比是这条面板最关键的一行，
+        // 数值行本身也要在：面板里的「已用」是 prompt + completion（144,100 + 1,200），
         // 只断言标题会让「数值被挤掉」这种回归从用例底下溜过去
-        val contextValue = compose.onNodeWithText("144.1K / 1M")
+        val contextValue = compose.onNodeWithText("145.3K / 1M")
         contextValue.assertIsDisplayed()
         assertFalse("上下文数值被横向截断", contextValue.textOverflowWidth())
         assertTrue(
