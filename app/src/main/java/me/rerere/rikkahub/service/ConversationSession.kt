@@ -562,6 +562,35 @@ class ConversationSession(
         idleCheckJob = null
     }
 
+    /**
+     * 只是被 Flow 访问器（[ConversationSessionManager.getConversationFlow] 等）顺手创建的占位会话：
+     * 没有任何一方调用过 [acquire]，也不会有任务结束来触发回收，不排一次检查它就会永远留在注册表里。
+     *
+     * 为什么会永远留着：注册表的唯一出口是 [ConversationSessionManager.removeIfIdle]，而它只由
+     * [release] 之后的空闲检查或任务结束调用。Web API 按 id 读一次会话、浮动窗读一次状态，
+     * 就会新建一条占位会话，并且再也不释放 —— 一个 id 一条，注册表只增不减，而
+     * `observeRuntimeAttachmentReferences` 会对注册表里的**所有**会话做 combine，越攒越慢。
+     *
+     * 只回收**从未被加载**的占位会话：一旦有数据进来，外部可能正拿着它的 Flow，
+     * 回收之后那个 Flow 会永远停在旧对象上。有数据之后的生命周期仍由 [acquire]/[release] 决定，
+     * 与本次改动之前完全一致。
+     */
+    internal fun schedulePlaceholderIdleCheck() {
+        synchronized(this) {
+            if (isInitialized || refCount.get() > 0 || _generationJob.value != null) return
+        }
+        idleCheckJob?.cancel()
+        idleCheckJob = scope.launch {
+            delay(IDLE_TIMEOUT_MS)
+            val evict = synchronized(this@ConversationSession) {
+                !isInitialized && refCount.get() <= 0 && !isGenerating &&
+                    inbox.state.value.items.isEmpty()
+            }
+            // 占位会话里没有内容，不需要像 [scheduleIdleCheck] 那样先落库
+            if (evict) onIdle(id)
+        }
+    }
+
     @Synchronized
     fun cleanup() {
         _generationJob.value = null
