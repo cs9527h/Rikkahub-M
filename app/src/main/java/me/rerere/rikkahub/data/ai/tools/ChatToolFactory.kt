@@ -116,8 +116,9 @@ class ChatToolFactory(
                 addAll(createSearchTools(settings))
             }
             addAll(localTools.getTools(assistant.localTools))
-            // 微信读书：只有在该助手的技能列表里启用了 weread 才装配，未启用时零工具定义开销
-            if ("weread" in assistant.enabledSkills) {
+            // 微信读书：启用且已填 Key 才装配。未启用/未授权时零工具定义开销，
+            // 也不让模型看到用不了的工具（要求：未启用、未授权的工具不进入模型上下文）
+            if ("weread" in assistant.enabledSkills && settings.wereadApiKey.isNotBlank()) {
                 addAll(buildWereadTools { settings.wereadApiKey })
             }
             if (assistant.enableRecentChatsReference) {
