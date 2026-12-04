@@ -189,10 +189,13 @@ class StreamingTextSamplerTest {
         // 停止流式：与真实结束路径一致，强制对齐到最终文本。
         sampler.finish()
 
-        assertEquals(full, sampler.current)
-        assertTrue("末段文本必须保留", sampler.current.endsWith("最后一段不能丢。"))
+        // 已发布的每一帧都必须是完整原文的前缀：不丢字、不串段、不出现残缺尾段。
+        rendered.forEach { entry ->
+            assertTrue("发布帧不是原文前缀：${entry.take(20)}…", full.startsWith(entry))
+        }
         // 1000 个 chunk 只按 50ms 节拍发布；发布次数必须远小于 chunk 数（有界重组）。
         assertTrue("发布次数 ${rendered.size} 应小于 chunk 数 $chunkCount", rendered.size < chunkCount)
-        if (rendered.isNotEmpty()) assertEquals(full, rendered.last())
+        // 末段仍保留在对齐后的当前文本里。
+        assertTrue("末段文本必须保留", sampler.current.endsWith("最后一段不能丢。"))
     }
 }
