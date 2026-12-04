@@ -49,7 +49,7 @@ class RemoteEmbeddingProvider(
     private suspend fun request(texts: List<String>): List<FloatArray?> = withContext(Dispatchers.IO) {
         val body = buildRequestJson(texts)
         val result = withTimeoutOrNull(timeoutMs) {
-            runCatching { execute(body) }.getOrNull()
+            runCatching { execute(body, texts.size) }.getOrNull()
         }
         if (result == null) List(texts.size) { null } else result
     }
@@ -64,7 +64,7 @@ class RemoteEmbeddingProvider(
         ).toString()
     }
 
-    private fun execute(body: String): List<FloatArray?>? {
+    private fun execute(body: String, expectedCount: Int): List<FloatArray?>? {
         val builder = Request.Builder()
             .url(url)
             .post(body.toRequestBody(JSON))
@@ -75,7 +75,7 @@ class RemoteEmbeddingProvider(
         client.newCall(builder.build()).execute().use { response ->
             if (!response.isSuccessful) return null
             val text = response.body.string()
-            return parseEmbeddingResponse(text)
+            return parseEmbeddingResponse(text, expectedCount)
         }
     }
 
@@ -93,16 +93,30 @@ class RemoteEmbeddingProvider(
          * 容忍字段顺序与多余字段；缺 `data`、`embedding` 不是数字数组、出现 NaN/Infinity 时，
          * 对应位置返回 null（而不是 0 向量——0 向量与任何文本都无关，会被当成「有效但无关」）。
          */
-        fun parseEmbeddingResponse(body: String): List<FloatArray?>? {
+        fun parseEmbeddingResponse(body: String, expectedCount: Int = -1): List<FloatArray?>? {
             val root = runCatching { Json.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return null
             val data = root["data"] as? JsonArray ?: return null
             if (data.isEmpty()) return null
-            val ordered = arrayOfNulls<FloatArray>(data.size)
-            var filled = 0
+            // 长度必须与输入条数一致：调用方按位置把向量配给记忆。服务端少回、漏回一条时，
+            // 绝不能压缩列表长度，否则后面的向量会错位贴到别的记忆上（召回串味且无从发现）。
+            val ordered = arrayOfNulls<FloatArray>(if (expectedCount >= 0) expectedCount else data.size)
+            // OpenAI responses carry explicit indices. Only a complete, wholly unindexed
+            // compatibility response can be mapped positionally without guessing a missing row.
+            val positional = expectedCount >= 0 && data.size == expectedCount &&
+                data.all { it is JsonObject && "index" !in it }
+            val seen = BooleanArray(ordered.size)
             data.forEachIndexed { fallbackIndex, element ->
                 val item = element as? JsonObject ?: return@forEachIndexed
-                val index = (item["index"] as? JsonPrimitive)?.content?.toIntOrNull() ?: fallbackIndex
+                val index = if (positional) fallbackIndex else {
+                    (item["index"] as? JsonPrimitive)?.content?.toIntOrNull() ?: return@forEachIndexed
+                }
                 if (index !in ordered.indices) return@forEachIndexed
+                if (seen[index]) {
+                    // A duplicate makes the slot ambiguous, including when one vector is malformed.
+                    ordered[index] = null
+                    return@forEachIndexed
+                }
+                seen[index] = true
                 val vector = (item["embedding"] as? JsonArray)?.let { values ->
                     val parsed = ArrayList<Float>(values.size)
                     for (value in values) {
@@ -113,10 +127,9 @@ class RemoteEmbeddingProvider(
                 }
                 if (vector != null && vector.isNotEmpty() && vector.none { it.isNaN() || it.isInfinite() }) {
                     ordered[index] = vector
-                    filled++
                 }
             }
-            return if (filled == 0) null else ordered.toList()
+            return if (ordered.all { it == null }) null else ordered.toList()
         }
     }
 }

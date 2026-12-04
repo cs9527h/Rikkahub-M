@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.a11y
 
 import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,6 +10,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -23,6 +26,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -42,9 +46,12 @@ import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.hooks.ChatInputState
 import me.rerere.rikkahub.ui.hooks.CustomAsrState
+import me.rerere.rikkahub.ui.pages.chat.ChatHistoryTopBarButton
 import me.rerere.rikkahub.ui.pages.chat.ConversationItem
+import me.rerere.rikkahub.ui.pages.chat.NewChatTopBarButton
 import me.rerere.rikkahub.ui.pages.memory.MemoryRow
 import me.rerere.ui.toast.rememberToasterState
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -72,6 +79,44 @@ class LargeFontPageCoverageTest {
     private val shortTitle = "短标题"
     private val longTitle = "这一条标题很长很长很长很长很长很长，用来验证大字号下会换行而不被省略号吃掉"
     private val shortBody = "短正文第一行"
+
+    @Test
+    fun chatTopBarButtonsAnnounceTheLocalizedActionAndDispatchTheRightCallback() {
+        val configuration = Configuration(context.resources.configuration).apply {
+            setLocale(Locale.SIMPLIFIED_CHINESE)
+        }
+        val chineseContext = context.createConfigurationContext(configuration)
+        var openedHistory = 0
+        var createdChat = 0
+
+        setContentAt(2f) {
+            CompositionLocalProvider(
+                LocalContext provides chineseContext,
+                LocalConfiguration provides configuration,
+            ) {
+                Column {
+                    ChatHistoryTopBarButton(onClick = { openedHistory++ })
+                    NewChatTopBarButton(onClick = { createdChat++ })
+                }
+            }
+        }
+
+        compose.onNode(hasContentDescription("聊天历史") and hasClickAction())
+            .assertIsDisplayed()
+            .performClick()
+        compose.runOnIdle {
+            assertEquals(1, openedHistory)
+            assertEquals(0, createdChat)
+        }
+
+        compose.onNode(hasContentDescription("新聊天") and hasClickAction())
+            .assertIsDisplayed()
+            .performClick()
+        compose.runOnIdle {
+            assertEquals(1, openedHistory)
+            assertEquals(1, createdChat)
+        }
+    }
 
     @Test
     fun conversationRowMeetsTheTouchTargetAndAnnouncesItselfAsAButton() {

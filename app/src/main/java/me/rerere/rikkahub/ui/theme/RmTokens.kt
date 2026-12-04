@@ -57,6 +57,14 @@ data class RmShapeTokens(
     val md: Int = 14,
     val lg: Int = 20,
     val xl: Int = 28,
+    /**
+     * 列表行 / 设置卡片这类「中等圆角」容器。
+     *
+     * 这个值原本以 `RoundedCornerShape(16.dp)` 的形式散落在设置页各文件里；
+     * [md]（14）与 [lg]（20）之间没有 16 这一档，但既有视觉确实是 16，
+     * 所以单独给它一个语义位，而不是为了对齐标度把卡片悄悄改圆或改方。
+     */
+    val card: Int = 16,
     /** 消息气泡主体圆角（既有视觉，保留）。 */
     val bubble: Int = 24,
     /** 靠头像一侧收紧的「尾巴」圆角。 */
@@ -274,6 +282,17 @@ data class RmSizeTokens(
     val sheetMaxHeight: Int = 400,
     /** 选中行、当前助手行这类「轻抬起」的 tonal elevation。 */
     val tonalElevation: Int = 2,
+    /**
+     * 长列表底部留白：最后一项不贴在导航条/FAB 上。
+     *
+     * 这个 128dp 在扩展页、服务商详情页、MCP 详情页各写了一遍，属于典型「同一个意思写了多次」，
+     * 收敛成一个 token 后调一处全站生效。
+     */
+    val scrollContentBottomInset: Int = 128,
+    /** 多行编辑框（4 行可见）的高度。 */
+    val multilineEditorHeight: Int = 150,
+    /** 多行编辑框（5 行可见）的高度。 */
+    val multilineEditorHeightWide: Int = 200,
 )
 
 /** 聊天界面专用的视觉常量（RM-013）。 */

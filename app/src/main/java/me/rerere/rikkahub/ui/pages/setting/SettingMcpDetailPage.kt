@@ -88,6 +88,8 @@ import me.rerere.rikkahub.ui.components.ui.TagType
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 import me.rerere.ui.components.FormItem
 import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.components.Switch
@@ -201,8 +203,8 @@ fun SettingMcpDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
             PagerTabs(
                 pagerState = pager,
                 tabs = McpDetailTab.entries,
-                modifier = Modifier.padding(vertical = 4.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp),
+                modifier = Modifier.padding(vertical = RmSpace.Xs.value),
+                contentPadding = PaddingValues(horizontal = RmSpace.Lg.value),
             )
 
             HorizontalPager(
@@ -295,7 +297,7 @@ private fun McpBasicSettingsTab(
                         )
                         AnimatedVisibility(expanded) {
                             Row {
-                                Spacer(modifier = Modifier.size(8.dp))
+                                Spacer(modifier = Modifier.size(RmSpace.Sm.value))
                                 Text(stringResource(R.string.setting_mcp_page_save))
                             }
                         }
@@ -331,8 +333,8 @@ private fun McpCommonOptionsConfigure(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             // 底部留出悬浮工具栏的位置
-            .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 128.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(start = RmSpace.Lg.value, top = RmSpace.Lg.value, end = RmSpace.Lg.value, bottom = RmTheme.sizes.scrollContentBottomInset.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)
     ) {
         // 启用/禁用开关
         FormItem(
@@ -345,7 +347,7 @@ private fun McpCommonOptionsConfigure(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(stringResource(R.string.setting_mcp_page_enable))
@@ -520,7 +522,7 @@ private fun McpCommonOptionsConfigure(
             }
         ) {
             Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
             ) {
                 config.commonOptions.headers.forEachIndexed { index, header ->
                     var headerName by remember(header.first) { mutableStateOf(header.first) }
@@ -529,7 +531,7 @@ private fun McpCommonOptionsConfigure(
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             OutlinedTextField(
@@ -556,7 +558,7 @@ private fun McpCommonOptionsConfigure(
                                 modifier = Modifier.fillMaxWidth(),
                                 placeholder = { Text(stringResource(R.string.setting_mcp_page_header_name_placeholder)) }
                             )
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(RmSpace.Sm.value))
                             OutlinedTextField(
                                 value = headerValue,
                                 onValueChange = {
@@ -635,7 +637,7 @@ private fun McpCommonOptionsConfigure(
                         HugeIcons.Add01,
                         contentDescription = stringResource(R.string.setting_mcp_page_add_header)
                     )
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(RmSpace.Xs.value))
                     Text(stringResource(R.string.setting_mcp_page_add_header))
                 }
             }
@@ -651,8 +653,8 @@ private fun McpToolsConfigure(
     val mcpManager = koinInject<McpManager>()
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(RmSpace.Lg.value),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (mcpManager.getClient(config) == null) {
@@ -687,13 +689,13 @@ private fun McpToolCard(
             modifier = Modifier
                 .animateContentSize()
                 .fillMaxWidth()
-                .padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+                .padding(RmSpace.Sm.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
         ) {
             // 第一行：工具名字和3个按钮
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -706,7 +708,7 @@ private fun McpToolCard(
                 // 需要审批开关
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                 ) {
                     Text(
                         text = stringResource(R.string.setting_mcp_page_needs_approval),
@@ -721,7 +723,7 @@ private fun McpToolCard(
                 // 启用开关
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                 ) {
                     Text(
                         text = "启用",
@@ -736,12 +738,12 @@ private fun McpToolCard(
                 // 展开/收起按钮
                 IconButton(
                     onClick = { expanded = !expanded },
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(RmTheme.sizes.actionTarget.dp)
                 ) {
                     Icon(
                         if (expanded) HugeIcons.ArrowUp01 else HugeIcons.ArrowDown01,
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(RmTheme.sizes.icon.dp)
                     )
                 }
             }
@@ -759,8 +761,8 @@ private fun McpToolCard(
                 tool.inputSchema?.let { it as? InputSchema.Obj }?.let { schema ->
                     if (schema.properties.isNotEmpty()) {
                         FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
+                            verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                         ) {
                             schema.properties.forEach { (key, _) ->
                                 Tag(

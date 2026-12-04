@@ -103,5 +103,19 @@ class IndependentMemoryRecallHoldoutTest {
             "无答案误召回 $falsePositives/${unanswered.size}，不得回到 4/6 或继续增加",
             falsePositives <= 1,
         )
+        // 召回下限：100 条独立集已经饱和到 100%，无法再发现召回退化；这份 18 条事实集是
+        // 唯一还能测出退化的盲测，因此把当前实测值固定成下限，替换说法通道时不许悄悄掉。
+        // 当前：整体 9/12、近义改写 3/6、近邻干扰 6/6。
+        val paraphrases = results.filter { it.first == Kind.PARAPHRASE }
+        val distractors = results.filter { it.first == Kind.CLOSE_DISTRACTOR }
+        assertTrue(
+            "Recall@5 退化：整体 $hits/${labeled.size}（下限 9/12）、" +
+                "近义改写 ${paraphrases.count { it.second > 0 }}/${paraphrases.size}（下限 3/6）",
+            hits >= 9 && paraphrases.count { it.second > 0 } >= 3,
+        )
+        assertTrue(
+            "近邻干扰必须全中（当前 ${distractors.count { it.second > 0 }}/${distractors.size}）",
+            distractors.all { it.second > 0 },
+        )
     }
 }

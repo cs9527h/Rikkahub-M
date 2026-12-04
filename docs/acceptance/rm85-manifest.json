@@ -130,19 +130,28 @@
         "prs": [
           388,
           454,
-          511
+          511,
+          612,
+          626,
+          698
         ],
         "commits": [
           "85f93bb",
+          "a0d1d6801",
+          "b13079114",
           "b7b4c31",
+          "db737d26a",
           "f4f66f9"
         ]
       },
       "limits": [
-        "未覆盖图片缓存与真机长时驻留） 证据：[#511]、[#454]、[#388]"
+        "未覆盖图片缓存与真机长时驻留） 证据：[#511]、[#454]、[#388]",
+        "仍不勾选：逐轮 KB 序列未进 CI 归档故不抄数，真机长时驻留与图片缓存占用未测",
+        "**仍不勾选**：证据全部来自 API 35 模拟器，真机 1 小时驻留与图片缓存占用未测"
       ],
       "blockers": [
-        "device"
+        "device",
+        "benchmark"
       ],
       "evidence_gap": false,
       "note": "**内存占用** — 排查泄漏；压力测试无持续增长。；模拟器 `ChatSessionMemoryPssTest` 12 轮万条会话 × 6 次发送的 `totalPss` 序列为 317171/316804/316804/327141/331113/326997/327125/324318/327934/332590"
@@ -150,14 +159,21 @@
     {
       "id": "RM-007",
       "checked": false,
-      "evidence": {},
+      "evidence": {
+        "prs": [
+          615
+        ],
+        "commits": [
+          "eb45078c"
+        ]
+      },
       "limits": [],
       "blockers": [
         "device",
         "benchmark"
       ],
       "evidence_gap": false,
-      "note": "**后台耗电** — 减少轮询唤醒；同场景耗电下降。，6 个前台服务都由用户动作 acquire/release。**仍不勾选**：「同场景耗电下降」需要真机与基线对比，当前无真机条件；代码契约只证明“没有周期唤醒源”，不等于耗电已下降。）"
+      "note": "**后台耗电** — 减少轮询唤醒；同场景耗电下降。，6 个前台服务都由用户动作 acquire/release。**仍不勾选**：「同场景耗电下降」需要真机与基线对比，当前无真机条件；代码契约只证明“没有周期唤醒源”，不等于耗电已下降。 合入 `eb45078c`：UI 层周期唤醒清零——抽屉「停用更新检查」倒计时改"
     },
     {
       "id": "RM-008",
@@ -219,16 +235,19 @@
       "checked": false,
       "evidence": {
         "prs": [
-          459
+          459,
+          618,
+          684
         ],
         "commits": [
+          "616662aa",
           "9e5f827"
         ]
       },
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
-      "note": "**M3 Expressive** — 统一组件、颜色、字体、间距及动效。 证据：[#459]。"
+      "note": "**M3 Expressive** — 统一组件、颜色、字体、间距及动效。 证据：[#459]。 合入 `616662aa`与 [#684]。仍不勾选：`ChatInput.kt`、助手/记忆/图片生成页未全部收敛，material motionScheme 仍用自带，「统一组件、颜色、字体、间距及动效」未全覆盖。证据"
     },
     {
       "id": "RM-012",
@@ -249,19 +268,22 @@
       "evidence": {
         "prs": [
           142,
-          459
+          459,
+          621
         ],
         "commits": [
+          "7a16bb79",
           "9e5f827",
           "d5c793a"
         ]
       },
       "limits": [],
       "blockers": [
+        "device",
         "uiflow"
       ],
       "evidence_gap": false,
-      "note": "**聊天布局** — 统一视觉层级。 证据：[#459]、[#142]。"
+      "note": "**聊天布局** — 统一视觉层级。 证据：[#459]、[#142]。 合入 `7a16bb79`：`ChatMessageVisualHierarchy` 统一消息区对齐/缩进/分层，时间戳独立成 Meta 层，操作区跟随内容对齐边；`ChatLayoutRhythmTest` 与 `ChatMessageRhyt"
     },
     {
       "id": "RM-014",
@@ -329,10 +351,12 @@
       "checked": false,
       "evidence": {
         "prs": [
-          517
+          517,
+          617
         ],
         "commits": [
-          "4bfb9cdd4"
+          "4bfb9cdd4",
+          "a21274413"
         ]
       },
       "limits": [
@@ -394,9 +418,11 @@
       "checked": false,
       "evidence": {
         "prs": [
-          219
+          219,
+          622
         ],
         "commits": [
+          "31763195f",
           "82a6111f4"
         ]
       },
@@ -675,16 +701,23 @@
       "checked": false,
       "evidence": {
         "prs": [
-          362
+          362,
+          582,
+          610,
+          666
         ],
         "commits": [
-          "cc142aaee"
+          "3c9d687e",
+          "b2623b9e9",
+          "cc142aaee",
+          "deb5f2fe"
         ]
       },
-      "limits": [
-        "**未勾选**：仓库目前没有 embedding Provider，生产路径尚未真正产出向量，「混合检索的召回收益」也未在独立测试集上测过——这两条是后续工作，不能拿机制就绪当效果达标"
+      "limits": [],
+      "blockers": [
+        "credentials",
+        "corpus"
       ],
-      "blockers": [],
       "evidence_gap": false,
       "note": "**语义检索** — 关键词与向量混合，离线回退。` 向量带内容版本、正文改动即失效；`MemoryVectorIndex.similarityOf/similarities` 对已删除、已过时、版本过期、维度不符、低于 `MIN_COSINE` 一律返回 null；`cosineSimilarity` 对维度不符/全"
     },
@@ -1087,15 +1120,20 @@
       "checked": false,
       "evidence": {
         "prs": [
-          511
+          511,
+          623,
+          698,
+          710
         ],
         "commits": [
+          "074041faf",
           "f4f66f992"
         ]
       },
       "limits": [
         "缺的是 Activity/Compose 级反复进出，未做，故不勾选2026-12-04 收口 [#511] 合入 `f4f66f992`：`ComposeCompositionLeakTest` 在模拟器反复进出聊天/设置页，卸载后强制 ",
-        "2026-12-04 复核撤回：Compose 卸载与 PSS 采样在模拟器通过，长时泄漏趋势未收敛，真机反复进出未做）"
+        "2026-12-04 复核撤回：Compose 卸载与 PSS 采样在模拟器通过，长时泄漏趋势未收敛，真机反复进出未做",
+        "**仍不勾选**：模拟器 ≠ 真机低内存回收，未做 LeakCanary/heap dump"
       ],
       "blockers": [
         "device",
@@ -1245,14 +1283,15 @@
       "checked": false,
       "evidence": {
         "prs": [
-          346
+          346,
+          634
         ],
         "commits": [
           "c3de832"
         ]
       },
       "limits": [
-        "剩余可观收益分别属于发布形态与 web 资源路由的产品决策，未做）"
+        "剩余可观收益分别属于发布形态与 web 资源路由的产品决策，未做"
       ],
       "blockers": [
         "release"

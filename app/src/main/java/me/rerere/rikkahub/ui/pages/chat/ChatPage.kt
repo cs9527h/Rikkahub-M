@@ -687,6 +687,20 @@ private fun ChatFilesPickerSheet(
 }
 
 @Composable
+internal fun ChatHistoryTopBarButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(HugeIcons.Menu03, stringResource(R.string.chat_page_history))
+    }
+}
+
+@Composable
+internal fun NewChatTopBarButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(HugeIcons.MessageAdd01, stringResource(R.string.chat_page_new_chat))
+    }
+}
+
+@Composable
 private fun TopBar(
     settings: Settings,
     assistant: Assistant,
@@ -718,13 +732,9 @@ private fun TopBar(
                     showBackground = showCapsuleBackground,
                     modifier = Modifier.padding(start = 8.dp, end = 4.dp),
                 ) {
-                    IconButton(
-                        onClick = {
-                            scope.launch { drawerState.open() }
-                        }
-                    ) {
-                        Icon(HugeIcons.Menu03, "Messages")
-                    }
+                    ChatHistoryTopBarButton(onClick = {
+                        scope.launch { drawerState.open() }
+                    })
                 }
             }
         },
@@ -769,13 +779,7 @@ private fun TopBar(
                 showBackground = showCapsuleBackground,
                 modifier = Modifier.padding(start = 4.dp, end = 8.dp),
             ) {
-                IconButton(
-                    onClick = {
-                        onNewChat()
-                    }
-                ) {
-                    Icon(HugeIcons.MessageAdd01, "New Message")
-                }
+                NewChatTopBarButton(onClick = onNewChat)
                 ChatPageMenu(
                     enabled = conversation.messageNodes.isNotEmpty(),
                     onShowOverview = onShowOverview,

@@ -102,7 +102,13 @@ object DiagnosticsMetrics {
     private val errorCounts = mutableMapOf<ErrorCode, Long>()
 
     private var sampledTick = 0
+
+    // 热路径（每帧/每次渲染）要先读它再决定是否计时，所以单独 volatile，读不加锁
+    @Volatile
     private var collectionEnabled = false
+
+    /** 只读视图：渲染/帧回调这类高频路径在计时之前先查它，关闭时连时钟都不读。 */
+    fun isCollecting(): Boolean = collectionEnabled
 
     @Synchronized
     internal fun setCollectionEnabled(enabled: Boolean) {

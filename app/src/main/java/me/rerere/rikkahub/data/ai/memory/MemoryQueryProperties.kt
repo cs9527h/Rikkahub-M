@@ -113,7 +113,12 @@ internal object MemoryQueryProperties {
         MemoryProperty.CAPACITY to Regex("""\d+(?:\.\d+)?\s*(?:l|ml|升|毫升)""", RegexOption.IGNORE_CASE),
         MemoryProperty.SPEED to Regex("""\d+(?:\.\d+)?\s*(?:m/s|km/h|节|转/分)""", RegexOption.IGNORE_CASE),
         MemoryProperty.DIMENSION to Regex("""\d+(?:\.\d+)?\s*(?:mm|cm|寸|英寸)""", RegexOption.IGNORE_CASE),
-        MemoryProperty.WEIGHT to Regex("""\d+(?:\.\d+)?\s*(?:kg|g|克|千克|斤)""", RegexOption.IGNORE_CASE),
+        // Latin units must end before another Latin letter: 16 GB is storage, not 16 g.
+        // A CJK suffix is valid ("3kg重") and spelled-out grams remain recognized.
+        MemoryProperty.WEIGHT to Regex(
+            """\d+(?:\.\d+)?\s*(?:(?:kgs?|gms?|g|(?:kilo)?grams?)(?![a-z])|克|千克|斤)""",
+            RegexOption.IGNORE_CASE,
+        ),
         // 编号形态本身就是型号证据：玄关灯泡「E27 螺口」没有「型号」两个字，但答的就是规格。
         // 只认「字母+数字」或「数字+字母」的短编号，避免把普通数字当成型号。
         MemoryProperty.MODEL to Regex("""(?:[a-z]{1,4}[-_]?\d{2,4}\b|\b\d{2,4}[a-z]{1,3}\b)""", RegexOption.IGNORE_CASE),

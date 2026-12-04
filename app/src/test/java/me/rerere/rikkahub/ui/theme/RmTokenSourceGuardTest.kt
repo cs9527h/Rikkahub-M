@@ -36,6 +36,9 @@ class RmTokenSourceGuardTest {
         "ui/components/message/ChatMessageActions.kt",
         "ui/components/message/ChatMessageNerdLine.kt",
         "ui/components/message/MessageUsagePanel.kt",
+        "ui/pages/setting/SettingThemePage.kt",
+        "ui/pages/setting/SettingMcpDetailPage.kt",
+        "ui/pages/extensions/PromptPage.kt",
     )
 
     /**

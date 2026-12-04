@@ -7,7 +7,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.requery.android.database.sqlite.RequerySQLiteOpenHelperFactory
 import me.rerere.rikkahub.data.db.AppDatabase
 import me.rerere.rikkahub.data.db.AppDatabaseFactory
-import me.rerere.rikkahub.data.db.SQLiteConfiguration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -35,7 +34,6 @@ class FullMigrationMatrixTest {
     )
 
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
-    private val databaseName = SQLiteConfiguration.DATABASE_NAME
 
     /** 数据库当前版本；新增迁移时必须一起抬高，矩阵与 schema 目录共用这个数字。 */
     private val LATEST_VERSION = 45
@@ -71,6 +69,7 @@ class FullMigrationMatrixTest {
         val failures = mutableListOf<String>()
 
         for (start in 1..LATEST_VERSION) {
+            val databaseName = "rm065-history-$start.db"
             context.deleteDatabase(databaseName)
             // 用该版本自己的 schema 建库，模拟"老用户装的是这一版"
             helper.createDatabase(databaseName, start).use { db ->
@@ -135,9 +134,17 @@ class FullMigrationMatrixTest {
         var checked = 0
 
         for (start in 1..LATEST_VERSION) {
+            // Never let the target app or another matrix row open this fixture by its usual name.
+            val databaseName = "rm065-usage-$start.db"
             context.deleteDatabase(databaseName)
             var hasUsageTable = false
             helper.createDatabase(databaseName, start).use { db ->
+                if (start == 39) {
+                    assertTrue(
+                        "v39 fixture already has the v41 failureStage column before migration",
+                        "failureStage" !in db.columnNames("history_memory_job"),
+                    )
+                }
                 val tables = mutableSetOf<String>()
                 db.query("SELECT name FROM sqlite_master WHERE type = 'table'").use { c ->
                     while (c.moveToNext()) tables += c.getString(0)

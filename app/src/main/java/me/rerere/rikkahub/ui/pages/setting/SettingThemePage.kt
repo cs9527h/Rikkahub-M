@@ -58,6 +58,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -81,6 +82,8 @@ import me.rerere.rikkahub.ui.pages.setting.components.PresetThemeButtonGroup
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.CustomTheme
 import me.rerere.rikkahub.ui.theme.LocalDarkMode
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 import me.rerere.rikkahub.utils.plus
 import me.rerere.ui.components.RikkaConfirmDialog
 import org.koin.androidx.compose.koinViewModel
@@ -122,15 +125,15 @@ fun SettingThemePage(vm: SettingVM = koinViewModel()) {
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = innerPadding + PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = innerPadding + PaddingValues(horizontal = RmSpace.Lg.value, vertical = RmSpace.Sm.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
         ) {
             if (settings.dynamicColor) {
                 item("dynamicColorHint") {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(32.dp),
+                            .padding(RmSpace.Xxxl.value),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -145,18 +148,18 @@ fun SettingThemePage(vm: SettingVM = koinViewModel()) {
             if (!settings.dynamicColor) {
                 item("presetThemes") {
                     Column(
-                        modifier = Modifier.padding(horizontal = 8.dp),
+                        modifier = Modifier.padding(horizontal = RmSpace.Sm.value),
                     ) {
                         Text(
                             text = stringResource(R.string.setting_theme_page_preset_themes),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp)
+                            modifier = Modifier.padding(start = RmSpace.Xs.value, top = RmSpace.Sm.value, bottom = RmSpace.Sm.value)
                         )
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(20.dp))
+                                .clip(RoundedCornerShape(RmTheme.shapes.lg.dp))
                                 .background(MaterialTheme.colorScheme.surfaceBright)
                         ) {
                             PresetThemeButtonGroup(
@@ -175,15 +178,15 @@ fun SettingThemePage(vm: SettingVM = koinViewModel()) {
                     FlowRow(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                            .padding(horizontal = RmSpace.Md.value),
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                     ) {
                         Text(
                             text = stringResource(R.string.setting_theme_page_custom_themes),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(end = 8.dp),
+                            modifier = Modifier.padding(end = RmSpace.Sm.value),
                         )
                         FilledTonalButton(
                             onClick = { showImportDialog = true }
@@ -191,9 +194,9 @@ fun SettingThemePage(vm: SettingVM = koinViewModel()) {
                             Icon(
                                 imageVector = HugeIcons.FileImport,
                                 contentDescription = null,
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(RmTheme.sizes.iconMedium.dp),
                             )
-                            Spacer(Modifier.width(4.dp))
+                            Spacer(Modifier.width(RmSpace.Xs.value))
                             Text(stringResource(R.string.setting_theme_page_import_theme))
                         }
                         FilledTonalButton(
@@ -205,9 +208,9 @@ fun SettingThemePage(vm: SettingVM = koinViewModel()) {
                             Icon(
                                 imageVector = HugeIcons.PlusSign,
                                 contentDescription = null,
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(RmTheme.sizes.iconMedium.dp),
                             )
-                            Spacer(Modifier.width(4.dp))
+                            Spacer(Modifier.width(RmSpace.Xs.value))
                             Text(stringResource(R.string.setting_theme_page_add_theme))
                         }
                     }
@@ -218,7 +221,7 @@ fun SettingThemePage(vm: SettingVM = koinViewModel()) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(32.dp),
+                                .padding(RmSpace.Xxxl.value),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -328,11 +331,16 @@ private fun CustomThemeItem(
 ) {
     val darkMode = LocalDarkMode.current
     val scheme = theme.generateColorScheme(darkMode)
+    // 色环中心圆点半径：Canvas 的绘制回调不是 @Composable，token 只能在组合期取好再传进去。
+    val shapes = RmTheme.shapes
+    val density = LocalDensity.current
+    val selectedDotRadiusPx = with(density) { shapes.sm.dp.toPx() }
+    val idleDotRadiusPx = with(density) { shapes.xs.dp.toPx() }
 
     ListItem(
         modifier = Modifier
-            .padding(horizontal = 8.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .padding(horizontal = RmSpace.Sm.value)
+            .clip(RoundedCornerShape(RmTheme.shapes.card.dp))
             .clickable { onSelect() },
         headlineContent = { Text(theme.name.ifEmpty { "Unnamed" }) },
         leadingContent = {
@@ -340,7 +348,7 @@ private fun CustomThemeItem(
                 Canvas(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .size(40.dp)
+                        .size(RmTheme.sizes.avatarSmall.dp)
                 ) {
                     drawRect(color = scheme.primaryContainer, size = size)
                     drawRect(
@@ -355,7 +363,7 @@ private fun CustomThemeItem(
                     )
                     drawCircle(
                         color = scheme.primary,
-                        radius = if (isSelected) 10.dp.toPx() else 6.dp.toPx(),
+                        radius = if (isSelected) selectedDotRadiusPx else idleDotRadiusPx,
                         center = Offset(x = size.width / 2, y = size.height / 2)
                     )
                 }
@@ -365,7 +373,7 @@ private fun CustomThemeItem(
                         contentDescription = null,
                         // 勾在 primary 圆点上，用配套的 onPrimary；固定白色在浅色 primary（黄、浅蓝等自建主题）上几乎看不见
                         tint = scheme.onPrimary,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(RmTheme.sizes.icon.dp)
                     )
                 }
             }
@@ -415,8 +423,8 @@ private fun CustomThemeEditSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 32.dp),
+                .padding(horizontal = RmSpace.Xxl.value)
+                .padding(bottom = RmSpace.Xxxl.value),
         ) {
             Text(
                 text = if (theme == null) stringResource(R.string.setting_theme_page_create_theme)
@@ -424,13 +432,13 @@ private fun CustomThemeEditSheet(
                 style = MaterialTheme.typography.titleLarge,
             )
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(RmSpace.Lg.value))
 
             Column(
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
             ) {
                 OutlinedTextField(
                     value = currentTheme.name,
@@ -484,7 +492,7 @@ private fun CustomThemeEditSheet(
                 ThemePreview(currentTheme)
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(RmSpace.Lg.value))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -494,7 +502,7 @@ private fun CustomThemeEditSheet(
                 TextButton(onClick = onDismiss) {
                     Text(stringResource(android.R.string.cancel))
                 }
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(RmSpace.Sm.value))
                 Button(
                     onClick = { onSave(currentTheme) },
                     enabled = currentTheme.name.isNotBlank()
@@ -518,7 +526,7 @@ private fun ImportThemeDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.setting_theme_page_import_theme)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                 OutlinedTextField(
                     value = jsonText,
                     onValueChange = {
@@ -582,22 +590,22 @@ private fun ColorPickerRow(
     }
 
     Column(
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
         ) {
             Canvas(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(RmTheme.sizes.avatarSmall.dp)
                     .clip(CircleShape)
             ) {
                 drawCircle(color = color)
             }
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("H", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(16.dp))
+                    Text("H", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(RmSpace.Lg.value))
                     Slider(
                         value = hue,
                         onValueChange = {
@@ -608,7 +616,7 @@ private fun ColorPickerRow(
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("S", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(16.dp))
+                    Text("S", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(RmSpace.Lg.value))
                     Slider(
                         value = saturation,
                         onValueChange = {
@@ -619,7 +627,7 @@ private fun ColorPickerRow(
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("L", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(16.dp))
+                    Text("L", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(RmSpace.Lg.value))
                     Slider(
                         value = lightness,
                         onValueChange = {
@@ -697,7 +705,7 @@ private fun ThemePreview(theme: CustomTheme) {
     val scheme = theme.generateColorScheme(darkMode)
 
     Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
     ) {
         Text(
             text = stringResource(R.string.setting_theme_page_preview),
@@ -706,9 +714,9 @@ private fun ThemePreview(theme: CustomTheme) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(RmTheme.shapes.card.dp))
                 .background(scheme.surface)
-                .padding(16.dp),
+                .padding(RmSpace.Lg.value),
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             ColorSwatch(scheme.primary, "P")
@@ -725,11 +733,11 @@ private fun ThemePreview(theme: CustomTheme) {
 private fun ColorSwatch(color: Color, label: String) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
     ) {
         Canvas(
             modifier = Modifier
-                .size(32.dp)
+                .size(RmTheme.sizes.actionTarget.dp)
                 .clip(CircleShape)
         ) {
             drawCircle(color = color)

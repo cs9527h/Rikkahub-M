@@ -105,6 +105,14 @@ class Rm033IndependentEvalTest {
         byTag.forEach { (tag, metric) ->
             println("RM-033 INDEPENDENT $tag Recall@5=${percent(metric.recallAt5)} (${metric.hits}/${metric.labeled})")
         }
+        // 逐题明细：漏召回和「无答案却被硬凑」各自落在哪几条。只打日志，不改变断言口径，
+        // 让每一次 CI 都能直接看出缺陷是「哪一类问题」而不是只看到一个百分比。
+        rows.filter { it.answer != null && it.rank !in 1..TOP_K }.forEach { row ->
+            println("RM-033 INDEPENDENT MISS [${row.tag}] 「${row.query}」→ 期望 ${row.answer}，实得 ${row.top5}")
+        }
+        rows.filter { it.answer == null && it.top5.isNotEmpty() }.forEach { row ->
+            println("RM-033 INDEPENDENT NO-ANSWER-FP 「${row.query}」→ 实得 ${row.top5}")
+        }
 
         writeReport(
             overall = OverallMetric(

@@ -277,10 +277,12 @@ class MemoryRecallInjectionTest {
         val food = checkNotNull(buildRecallInjection(assistantA, "花生过敏还能吃什么", false, store))
         val first = history.withRecallInjection(food, latest.id)
         // 同一路径内容更新后，下一轮召回文本会变化；此时只有最新用户消息应分叉。
+        // 更新必须落在这一问真正相关的那条事实上：注入现在按问题挑条目，改一条与本轮问题
+        // 无关的条目不会进上下文，召回文本自然不变。
         repository.writeFile(
             scopeA,
             "/topics/food.md",
-            foodMemory + "\n- [stated] 另外我吃辣会胃痛",
+            foodMemory + "\n- [stated] 除了花生，坚果类也要先问成分表",
             checkNotNull(created).version,
         )
         val changed = checkNotNull(buildRecallInjection(assistantA, "花生过敏还能吃什么", false, store))
