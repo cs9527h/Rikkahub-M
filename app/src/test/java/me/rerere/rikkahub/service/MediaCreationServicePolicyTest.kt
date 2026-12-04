@@ -127,7 +127,7 @@ class MediaCreationServicePolicyTest {
     }
 
     @Test
-    fun `cancelling the coroutine cancels the okhttp call without returning a result`() = runBlocking {
+    fun `cancelling the coroutine cancels the okhttp call without returning a result`(): Unit = runBlocking {
         val client = OkHttpClient.Builder().build()
         val call = client.newCall(Request.Builder().url("https://example.com/a.png").build())
         val entered = CompletableDeferred<Unit>()
@@ -145,7 +145,7 @@ class MediaCreationServicePolicyTest {
         assertTrue(call.isCanceled())
         assertFalse(completed)
         release.complete(Unit)
-        client.connectionPool.evictAll()
         client.dispatcher.executorService.shutdownNow()
+        client.connectionPool.evictAll()
     }
 }
