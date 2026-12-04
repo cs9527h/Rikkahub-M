@@ -43,11 +43,17 @@
    `/v1/feedback/policy` 200 且返回真实配置（保留 180 天 / ≤3 张 / 单张 4 MiB）→ 带图私密提交 201 拿到 `public_id` + `query_token` → 凭证读详情 200、匿名读 403 → 私密不进公开流 → 管理列表可见、`stats` 计数正确 → 错误令牌 401 → 管理员回复 200 → 标记 `resolved` 200 → 管理端取图 200（重编码后 139 B JPEG）→ 作者删除 204 → 删除后详情 404。
    另用一张 786 KB JPEG（JSON 体 1.05 MB）单独验证体积通道：201 提交成功，随即删除，证明不再被 64k 拦截。
 
+3. **公开流与公告二次验证（同一轮补齐）**：公开提交 201 → 公开流立即可见且只含 `public_id/category/status/created_at/excerpt/replies`，联系方式、诊断、凭证均不出现 → 超过 3 张附件按契约返回 400（`ImageRejected: too_many_attachments`，与 `test_feedback.py` 一致）→ 非图片 400 → 管理端发公告 201 → 客户端 `/v1/feedback/announcements` 可读 → 未带令牌读管理接口 401 → 删除公告 204。
+   `MAX_REQUEST_BYTES` 在代码里已是 24 MiB（注释写明「3 张 4 MiB 截图 base64 后约 16.8 MiB」），nginx 的 24m 与之对齐。
+
 ### 仍未完成（登记缺口）
 
-3. **UI 观感未人工验收**：窄屏、200% 字号、深色主题、各语言只有静态保证与一条冒烟用例，缺人工过目与录屏。
-4. **i18n 未完成**：用户端新增文案本轮放在 `values/` 并标 `translatable="false"`（英文用户会看到中文），补 9 个语言的 `strings_feedback.xml` 是下一轮独立工作。
+4. **UI 观感未人工验收**：窄屏、200% 字号、深色主题、各语言只有静态保证与一条冒烟用例，缺人工过目与录屏（执行环境无 `/dev/kvm`，模拟器起不来）。
 5. **管理端缺项**（服务端契约限制）：工单没有 `title`/`pinned` 字段，列表用 `public_id` + 正文摘要；分页游标已支持但界面只拉首页；分类筛选接口支持但未做 UI chip。
+
+### 已核对、可以删掉的旧缺口
+
+- **i18n 其实已完成**：`values/` 里 98 条 `feedback_*` 文案在 `ar/de/ja/ko-rKR/ru/th/zh/zh-rTW` 八个语种下各 98 条齐全，无 `translatable="false"` 残留；抽检 `de/ja/ar/ru/th/ko` 的状态、隐私说明、公告文案确为真实翻译而非英文占位。原记录「i18n 未完成」是合并前的旧结论，本行更正。
 
 ## 4. 已知风险
 
