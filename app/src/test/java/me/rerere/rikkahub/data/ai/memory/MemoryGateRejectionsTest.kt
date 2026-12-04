@@ -54,13 +54,13 @@ class MemoryGateRejectionsTest {
     @Test
     fun `history extraction exposes dropped reasons for the manager tally`() {
         val excerpts = listOf(
-            HistoryExcerpt("m1", "2020-01-01T00:00", "我住在杭州西湖区文一西路。帮我查一下明天的天气。谢谢。"),
+            HistoryExcerpt("m1", "2020-01-01T00:00", "我住在杭州西湖区文一西路。帮我查一下明天的天气。谢谢，辛苦了。"),
         )
         val payload = """
             [
               {"segment":0,"category":"profile","subject":"居住地","fact":"我住在杭州西湖区文一西路。","evidence":"我住在杭州西湖区文一西路"},
               {"segment":0,"category":"ongoing","subject":"任务","fact":"帮我查一下明天的天气。","evidence":"帮我查一下明天的天气"},
-              {"segment":0,"category":"profile","subject":"客套","fact":"谢谢。","evidence":"谢谢"}
+              {"segment":0,"category":"profile","subject":"客套","fact":"谢谢，辛苦了。","evidence":"聊天末尾客套说谢谢辛苦了"}
             ]
         """.trimIndent()
         val parsed = parseHistoryCandidates(payload, excerpts, "job", "conversation")
