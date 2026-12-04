@@ -8,6 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,15 +20,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardColors
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
@@ -72,17 +71,34 @@ import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.Tag
 import me.rerere.rikkahub.ui.components.ui.TagType
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 import me.rerere.rikkahub.utils.DeveloperOptions
 import me.rerere.rikkahub.utils.plus
 
 private const val TAB_TICKETS = 0
 private const val TAB_ANNOUNCEMENTS = 1
 
-/** 管理端卡片统一用 surfaceContainer，和统计看板一致。 */
+/**
+ * 管理端的卡片容器：Shape/Color 都取 Expressive token，替掉 M3 裸卡片。
+ * 圆角走 [RmTheme.shapes] 的 card 档，内边距走 [RmTheme.spacing.cardPadding]。
+ */
 @Composable
-private fun adminCardColors(): CardColors = CardDefaults.cardColors(
-    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-)
+private fun AdminCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(RmTheme.shapes.card.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column(
+            modifier = Modifier.padding(RmTheme.spacing.cardPadding.value),
+            content = content,
+        )
+    }
+}
 
 /**
  * 开发者模式 · 反馈管理后台（#695）。
@@ -309,7 +325,7 @@ fun SettingFeedbackAdminPage() {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = innerPadding + PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
         ) {
             if (needToken) {
                 item {
@@ -382,7 +398,7 @@ fun SettingFeedbackAdminPage() {
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value),
                     ) {
                         FilterChip(
                             selected = tab == TAB_TICKETS,
@@ -413,7 +429,7 @@ fun SettingFeedbackAdminPage() {
                     item {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             OutlinedTextField(
@@ -437,7 +453,7 @@ fun SettingFeedbackAdminPage() {
 
                     page?.stats?.let { stats ->
                         item {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value)) {
                                 Text(
                                     stringResource(
                                         R.string.feedback_admin_stats_total,
@@ -703,10 +719,9 @@ private fun AdminTokenCard(
     onBind: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth(), colors = adminCardColors()) {
+    AdminCard {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Snug.value),
         ) {
             Text(
                 stringResource(
@@ -735,7 +750,7 @@ private fun AdminTokenCard(
                     color = MaterialTheme.colorScheme.error,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value)) {
                 TextButton(
                     enabled = password.isNotBlank() && !binding,
                     onClick = onBind,
@@ -768,7 +783,7 @@ private fun StatusFilterRow(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value),
     ) {
         FilterChip(
             selected = selected == null,
@@ -795,19 +810,15 @@ private fun TicketRow(
     ticket: AdminFeedbackItem,
     onClick: () -> Unit,
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        colors = adminCardColors(),
+    AdminCard(
+        modifier = Modifier.clickable(onClick = onClick),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -871,14 +882,13 @@ private fun TicketDetailCard(
     onStatus: (StatusTransition) -> Unit,
     onDelete: (AdminFeedbackDetail) -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth(), colors = adminCardColors()) {
+    AdminCard {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Snug.value),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TextButton(onClick = onBack, enabled = !busy) {
@@ -936,7 +946,7 @@ private fun TicketDetailCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value),
                     ) {
                         ticket.attachments.forEach { attachment ->
                             AdminAttachmentThumb(
@@ -961,7 +971,7 @@ private fun TicketDetailCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                 ) {
                     FeedbackStatusFlow.transitions(ticket.statusValue).forEach { transition ->
                         TextButton(
@@ -993,7 +1003,7 @@ private fun TicketDetailCard(
                     minLines = 3,
                     label = { Text(stringResource(R.string.feedback_admin_reply_hint)) },
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value)) {
                     TextButton(
                         enabled = !busy && replyText.isNotBlank(),
                         onClick = { onReply(replyText.trim()) },
@@ -1022,7 +1032,7 @@ private fun TicketDetailCard(
 
 @Composable
 private fun MessageEntry(message: FeedbackMessage) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value)) {
         Text(
             text = authorLabel(message.role) + " · " + prettyTime(message.createdAt),
             style = MaterialTheme.typography.labelSmall,
@@ -1077,7 +1087,7 @@ private fun AdminAttachmentThumb(
     Box(
         modifier = Modifier
             .size(96.dp)
-            .clip(RoundedCornerShape(10.dp)),
+            .clip(RoundedCornerShape(RmTheme.shapes.sm.dp)),
         contentAlignment = Alignment.Center,
     ) {
         val current = bitmap
@@ -1114,10 +1124,9 @@ private fun AnnouncementEditorCard(
     var pinned by remember(initial) { mutableStateOf(initial?.pinned ?: false) }
     var published by remember(initial) { mutableStateOf(initial?.published ?: true) }
 
-    Card(modifier = Modifier.fillMaxWidth(), colors = adminCardColors()) {
+    AdminCard {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Snug.value),
         ) {
             Text(
                 stringResource(
@@ -1151,7 +1160,7 @@ private fun AnnouncementEditorCard(
                 enabled = !busy,
                 onCheckedChange = { published = it },
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value)) {
                 TextButton(
                     enabled = !busy && title.isNotBlank() && body.isNotBlank(),
                     onClick = { onSave(title.trim(), body.trim(), pinned, published) },
@@ -1179,14 +1188,13 @@ private fun AnnouncementRow(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth(), colors = adminCardColors()) {
+    AdminCard {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -1224,7 +1232,7 @@ private fun AnnouncementRow(
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
             ) {
                 TextButton(enabled = !busy, onClick = onEdit) {
                     Text(stringResource(R.string.feedback_admin_announcement_edit))
@@ -1249,7 +1257,7 @@ private fun ToggleRow(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -1271,7 +1279,7 @@ private fun LoadingRow(text: String) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Snug.value),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CircularProgressIndicator(modifier = Modifier.size(18.dp))
@@ -1281,7 +1289,7 @@ private fun LoadingRow(text: String) {
 
 @Composable
 private fun ErrorRow(message: String, onRetry: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)) {
         Text(
             text = message,
             style = MaterialTheme.typography.bodySmall,
@@ -1295,7 +1303,7 @@ private fun ErrorRow(message: String, onRetry: () -> Unit) {
 
 @Composable
 private fun EmptyRow(title: String, hint: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)) {
         Text(title, style = MaterialTheme.typography.titleSmall)
         Text(
             hint,
