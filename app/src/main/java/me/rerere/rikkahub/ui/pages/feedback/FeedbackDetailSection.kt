@@ -101,8 +101,11 @@ internal fun FeedbackDetailSection(
     }
 
     fun copyToken(token: String) {
-        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("feedback", token)))
-        toaster.show(context.getString(R.string.feedback_copied))
+        // LocalClipboard.setClipEntry 是 suspend：必须在协程里调用，否则编译期 ILLEGAL_SUSPEND_FUNCTION_CALL
+        scope.launch {
+            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("feedback", token)))
+            toaster.show(context.getString(R.string.feedback_copied))
+        }
     }
 
     val current = ticket

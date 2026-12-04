@@ -147,8 +147,10 @@ internal fun FeedbackSubmitSection(
     }
 
     fun copy(value: String) {
-        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("feedback", value)))
-        toaster.show(context.getString(R.string.feedback_copied))
+        scope.launch {
+            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("feedback", value)))
+            toaster.show(context.getString(R.string.feedback_copied))
+        }
     }
 
     fun submit() {
