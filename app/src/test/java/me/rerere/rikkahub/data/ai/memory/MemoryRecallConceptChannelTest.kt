@@ -20,7 +20,7 @@ class MemoryRecallConceptChannelTest {
 
     private val stamp = 1_750_000_000_000L
 
-    private fun daoOf(scope: String, notes: List<Triple<String, String, String>>): FakeMemoryDAO {
+    private suspend fun daoOf(scope: String, notes: List<Triple<String, String, String>>): FakeMemoryDAO {
         val dao = FakeMemoryDAO()
         dao.upsertFiles(
             notes.map { (id, title, body) ->
