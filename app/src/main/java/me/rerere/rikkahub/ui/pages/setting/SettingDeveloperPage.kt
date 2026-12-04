@@ -135,6 +135,14 @@ fun SettingDeveloperPage() {
                         headlineContent = { Text(stringResource(R.string.setting_telemetry_console)) },
                         supportingContent = { Text("安装规模、活跃、版本与系统分布") },
                     )
+                    // #695：反馈管理后台。和统计数据并列，共用同一枚管理员令牌，不再单开账号体系。
+                    item(
+                        onClick = { navController.navigate(Screen.SettingFeedbackAdmin) },
+                        headlineContent = { Text(stringResource(R.string.feedback_admin_title)) },
+                        supportingContent = {
+                            Text(stringResource(R.string.feedback_admin_entry_summary))
+                        },
+                    )
                 }
             }
 
