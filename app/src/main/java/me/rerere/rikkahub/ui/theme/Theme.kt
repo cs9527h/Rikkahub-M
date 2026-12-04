@@ -107,7 +107,7 @@ fun RikkahubTheme(
     }
 
     // Material 默认的选中底色是 primary 40%，在深色背景上只有 2.2–2.7:1，选中范围几乎看不出来。
-    // 深色模式统一提到 60%（最差的 Claude 主题 3.28:1）；浅色模式保持 Material 的 40%。
+    // 深色模式统一提到 65%（气泡/输入框这类内容底上最差的 Claude 主题 3.06:1）；浅色模式保持 40%。
     val textSelectionColors = remember(darkTheme, colorSchemeConverted) {
         TextSelectionColors(
             handleColor = colorSchemeConverted.primary,

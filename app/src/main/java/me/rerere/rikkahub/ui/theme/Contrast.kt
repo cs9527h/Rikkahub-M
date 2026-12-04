@@ -25,9 +25,11 @@ object Contrast {
      * 深色模式下文本选择的底色透明度。
      *
      * Material 3 默认 primary 40%，在深色背景上只有 2.2–2.7:1，选中范围几乎看不出来；
-     * 60% 让所有预设主题都达到 3:1（最差的 Claude 是 3.28:1），字仍读得清。
+     * 60% 能过 surface / surfaceContainer，但正文实际落在 [surfaceContainerHigh]（聊天气泡）
+     * 和 [surfaceContainerLow]（输入框）上，Claude 深色在 60% 只有 2.82:1。
+     * 65% 让 7 套预设在这四种内容底上全部 ≥3:1（最差 Claude 3.06:1）。
      */
-    const val DARK_TEXT_SELECTION_ALPHA = 0.6f
+    const val DARK_TEXT_SELECTION_ALPHA = 0.65f
 
     /**
      * 单通道 sRGB 值转线性光。

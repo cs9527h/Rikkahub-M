@@ -21,8 +21,15 @@ import androidx.compose.ui.graphics.Color
  */
 object RmTextEmphasis {
 
-    /** 禁用态的不透明度：沿用 Material 的 38%，比它更低在深色底上基本消失。 */
-    const val DISABLED_ALPHA: Float = 0.38f
+    /**
+     * 禁用态的不透明度。
+     *
+     * Material 默认 38%：它按 surface 算刚好能过 3:1，但真实的禁用行落在
+     * [androidx.compose.material3.ColorScheme.surfaceBright]（设置页列表项）和
+     * surfaceContainerHigh（聊天页操作区）上，深色主题里只有 2.61–2.91:1，等于看不清。
+     * 45% 让 7 套预设在这些更亮的深色底上全部 ≥3:1（最差 Claude 3.06:1）。
+     */
+    const val DISABLED_ALPHA: Float = 0.45f
 
     /** 正文。 */
     fun primary(scheme: ColorScheme): Color = scheme.onSurface

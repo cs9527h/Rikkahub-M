@@ -78,10 +78,12 @@ class DarkContrastTest {
                     scheme.surfaceContainer,
                     Contrast.UI_COMPONENT_MIN,
                 ),
-                // 禁用态：Material 的 onSurface 38%（WCAG 对禁用内容豁免，这里守住「仍然看得见」的下限）
+                // 禁用态：RmTextEmphasis.disabled 的 onSurface@45%（Material 默认 38% 在
+                // surfaceBright/surfaceContainerHigh 这些真实禁用底上只有 2.6–2.9:1，看不见）。
+                // WCAG 对禁用内容豁免，这里仍守住「看得见」的 3:1 下限。
                 Check(
-                    "disabled(onSurface38%)/surface",
-                    Contrast.overlay(scheme.onSurface, scheme.surface, 0.38f),
+                    "disabled(onSurface@${RmTextEmphasis.DISABLED_ALPHA})/surface",
+                    Contrast.overlay(scheme.onSurface, scheme.surface, RmTextEmphasis.DISABLED_ALPHA),
                     scheme.surface,
                     Contrast.LARGE_TEXT_MIN,
                 ),
