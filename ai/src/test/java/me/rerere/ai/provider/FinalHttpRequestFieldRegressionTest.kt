@@ -332,7 +332,7 @@ class FinalHttpRequestFieldRegressionTest {
         data object Google : PrefixTarget()
     }
 
-    private fun capture(target: PrefixTarget, lastUser: UIMessage): String {
+    private suspend fun capture(target: PrefixTarget, lastUser: UIMessage): String {
         when (target) {
             PrefixTarget.Responses -> {
                 gateway.respond(ScriptedResponse.sse("data: [DONE]\n\n"))
