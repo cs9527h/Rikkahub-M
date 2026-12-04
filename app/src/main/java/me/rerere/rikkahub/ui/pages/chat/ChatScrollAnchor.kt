@@ -33,7 +33,7 @@ import me.rerere.rikkahub.ui.hooks.rememberChatComposerInsets
 import kotlin.uuid.Uuid
 
 // 置顶时用户消息最多露出这么高（从消息底部往上算），再长的话上面的部分滚到标题栏上面去
-private val AnchorPeekHeight = 120.dp
+internal val AnchorPeekHeight = 120.dp
 
 /** UI-only scroll state; conversation messages still come exclusively from ConversationSession. */
 @Stable
@@ -262,7 +262,7 @@ internal fun Modifier.chatAnchorMinHeight(minHeight: IntState): Modifier = layou
     layout(placeable.width, height) { placeable.place(0, 0) }
 }
 
-private fun LazyListLayoutInfo.lastNodeMinHeight(
+internal fun LazyListLayoutInfo.lastNodeMinHeight(
     anchorIndex: Int,
     lastNodeIndex: Int,
     bottomKey: Any,
@@ -270,8 +270,13 @@ private fun LazyListLayoutInfo.lastNodeMinHeight(
 ): Int? {
     val items = visibleItemsInfo
     if (items.isEmpty()) return null
-    val neededHeight = (viewportSize.height - beforeContentPadding - afterContentPadding + anchorOffset).coerceAtLeast(0)
-    if (anchorIndex > items.last().index) return neededHeight
+    // 视口高度只算屏幕可见的那一段；Peek 偏移单独作为「锚点顶上方被滚掉多少」传下去，
+    // 不能先加到视口高度里再让 chatAnchorLastNodeMinHeight 加一次——那样补白会多出一个
+    // 完整偏移量，长消息置顶后回复下面留一段滚不到头的空白。
+    val viewportHeight = (viewportSize.height - beforeContentPadding - afterContentPadding)
+        .coerceAtLeast(0)
+    // 锚点还在屏幕下方没组合：末尾节点要一次补满「视口 + 偏移」，让列表有空间滚到那个偏移。
+    if (anchorIndex > items.last().index) return (viewportHeight + anchorOffset).coerceAtLeast(0)
     // If an endpoint is offscreen the content is already longer than a viewport; keep the previous minimum.
     val anchor = items.firstOrNull { it.index == anchorIndex } ?: return null
     val last = items.firstOrNull { it.index == lastNodeIndex } ?: return null
@@ -281,9 +286,16 @@ private fun LazyListLayoutInfo.lastNodeMinHeight(
     } else {
         last.offset - anchor.offset
     }
-    return chatAnchorLastNodeMinHeight(neededHeight, otherHeight, anchorOffset)
+    return chatAnchorLastNodeMinHeight(viewportHeight, otherHeight, anchorOffset)
 }
 
+/**
+ * 末尾节点要补多高，才能让锚点停在 [anchorOffset] 处时列表正好到底。
+ *
+ * [visibleHeight] 是**不含** Peek 偏移的视口高度；[otherHeight] 是锚点顶部到末尾节点顶部之间
+ * 已有的高度。Peek 偏移在这里只加一次：锚点顶被滚上去 [anchorOffset]，末尾节点就要多长这么多，
+ * 内容总长才等于「视口 + 偏移」，既滚得到偏移又不会在回复下面留空白。
+ */
 internal fun chatAnchorLastNodeMinHeight(
     visibleHeight: Int,
     otherHeight: Int,
