@@ -163,7 +163,10 @@ internal class RecallEntryFocus private constructor(
         // 一条块至少要命中一个原词/扩展词（3 分）才算证据；纯实词字重合单独不足以选中。
         if (best < 3) return source
         val threshold = maxOf(3, best / 3)
-        val keep = scored.filter { it.second >= threshold }.map { it.first }.toSortedSet()
+        // 用 TreeSet 保留文档顺序，同时需要可变（后面要补标题块、超预算要逐个丢）：
+        // kotlin.collections 里 toSortedSet() 返回只读的 SortedSet，排序集合的构造走 sortedSetOf()。
+        val keep = sortedSetOf<Int>()
+        scored.forEach { if (it.second >= threshold) keep += it.first }
         if (keep.isEmpty()) return source
         // markdown 标题不含答案，但它是紧随内容的语境：紧邻保留块之前的标题一起留下（最多两层）。
         for (index in keep.toList()) {
@@ -196,15 +199,27 @@ internal class RecallEntryFocus private constructor(
             }
         }
         for (line in source.lines()) {
-            if (line.isBlank()) {
-                flush()
-            } else {
-                if (current.isNotEmpty()) current.append('\n')
-                current.append(line.trimEnd())
+            val trimmed = line.trim()
+            when {
+                trimmed.isEmpty() -> flush()
+                else -> {
+                    // 列表项自成一个条目：用户手写/粘贴的记忆常常不留空行，
+                    // 只认空行会把一整串事实当成一块，挑行等于没挑。
+                    if (current.isNotEmpty() && trimmed.startsWithListItem()) flush()
+                    if (current.isNotEmpty()) current.append('\n')
+                    current.append(line.trimEnd())
+                }
             }
         }
         flush()
         return out
+    }
+
+    private fun String.startsWithListItem(): Boolean {
+        if (startsWith("- ") || startsWith("* ") || startsWith("+ ") || startsWith("• ")) return true
+        var digits = 0
+        while (digits < length && this[digits].isDigit()) digits++
+        return digits in 1..3 && digits < length && (this[digits] == '.' || this[digits] == ')')
     }
 
     private fun String.isHeadingBlock(): Boolean =
