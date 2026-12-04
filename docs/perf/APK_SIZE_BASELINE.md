@@ -47,7 +47,7 @@ Debug 同轮对照：`app-github-debug.apk` = 63,189,186 B（39 个 dex / 76,134
 | `libsimple.so` ×2 | ~1.03 MB | 中文分词/拼音 FTS tokenizer |
 | `libquickjs.so` ×2 | ~0.78 MB | Workspace JS 运行时 |
 | `libproot_exec.so`/`libtermux.so` ×2 | ~0.21 MB | 内置终端（PRoot） |
-| `static/assets/mermaid-*.js` | ~0.41 MB | Web 模式的同一套 Mermaid（与 app assets 重复） |
+| `static/assets/mermaid-*.js` | ~0.41 MB | Web UI 共享代码块：含 Streamdown 的 Mermaid 界面及工作台预览代码，不是第二份渲染引擎 |
 | `resources.arsc` | ~1.10 MB | 9 个语言的字符串与资源表 |
 
 ## 三、结论与目标
@@ -57,8 +57,7 @@ Debug 同轮对照：`app-github-debug.apk` = 63,189,186 B（39 个 dex / 76,134
    Release 配置下测量；超过目标先查新增依赖/资源，而不是先动裁剪开关。
 3. 唯一还有可观收益的结构性选项是 **按 ABI 拆包**（arm64 单包约可省 1.5～2MB），但这会改变下载/更新
    渠道的产物形态，属于产品决策，本次不擅自改。
-4. 次要选项（未做）：把 `assets/html/mermaid.min.js` 与 Web 模式的 `static/assets/mermaid-*.js`
-   合成一份，预计省 ~0.4MB；需要 web 模式改走同一份资源的路由，属于后续独立任务。
+4. Mermaid 资产复核：同名 Web 代码块不能当作引擎副本裁掉。没有证据表明合并这两条资产能减小 APK，详见下方产物核对。
 
 ## 四、#346 同口径改动前后实测
 
@@ -79,3 +78,23 @@ gh workflow run apk-size.yml -f note="<说明>"
 # 或本地：先准备 Android SDK 与一次性 keystore（见 .github/workflows/apk-size.yml）
 python3 scripts/ci/apk_size_report.py app/build/outputs/apk/github/release/app-github-release.apk
 ```
+
+## 六、Mermaid 资产产物核对
+
+从 [v2.0.0 正式签名 APK](https://github.com/cs9527h/Rikkahub-M/releases/tag/v2.0.0)（**19,115,746 B**，
+SHA-256 `8f10f9b3f98d01303eaedecec03cafc9e02c675371a95512e29a322733260a3f`）读取 APK 内的 ZIP 条目：
+
+| 路径 | 原始字节 | 压缩后字节 | 用途 |
+| --- | ---: | ---: | --- |
+| `assets/html/mermaid.min.js` | 3,565,102 | 974,841 | 原生 `Mermaid.kt` 通过 WebView 本地资产加载的离线渲染引擎 |
+| `static/assets/mermaid-GHXKKRXX-X-YTYZva.js` | 1,354,944 | 412,742 | Vite 生成的 Web UI 共享代码块，含 Streamdown Mermaid 界面及其他界面代码 |
+
+主线 [CI 构建 47278803725 的 Debug 工件 15815377915](https://github.com/cs9527h/Rikkahub-M/actions/runs/47278803725/artifacts/15815377915)
+也包含这两个条目。两条未压缩内容的 SHA-256 分别为 `74d7c46dabca328c2294733910a8aa1ed0c37451776e8d5295da38a2b758fb9b`
+与 `d6ec746cab7da23370f9531a635ff96b9c62b9d0f296750e52ea909663f46c7a`，各自与正式包中的条目一致。
+Debug 工件只用于确认内容归属，不用其体积对比 Release。
+
+`pnpm-lock.yaml` 锁定的 Streamdown 2.5.0 懒加载模块 `dist/mermaid-GHXKKRXX.js` 仅重导出渲染界面组件；
+真实渲染依赖调用端提供插件，而 RM Web Markdown 仅提供 CJK 插件。Web 工作台的 Mermaid 预览则在
+`workbench-host.tsx` 的 iframe 中从 `https://esm.sh/mermaid@11` 动态导入引擎，未随这个 Web 代码块封装。
+将工作台改为从本机资源加载会改变 Web 加载行为，不等于从 APK 移除一个引擎副本。
