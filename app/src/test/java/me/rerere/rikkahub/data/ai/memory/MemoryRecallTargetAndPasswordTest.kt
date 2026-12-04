@@ -6,6 +6,7 @@ import me.rerere.rikkahub.data.model.MemoryFile
 import me.rerere.rikkahub.data.repository.FakeMemoryDAO
 import me.rerere.rikkahub.data.repository.MemoryRepository
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -93,6 +94,41 @@ class MemoryRecallTargetAndPasswordTest {
         assertNotNull(decision)
         assertEquals(RecallOutcome.FILTERED_UNANSWERABLE_TARGET, decision!!.outcome)
         assertTrue("拒绝理由要能给人看", decision.reason.contains("pdf"))
+    }
+
+    @Test
+    fun weightUnitsMustNotBePrefixesOfStorageUnits() {
+        for (body in listOf("The drive is 16 GB.", "U盘容量16gb。")) {
+            assertFalse(body, MemoryQueryProperties.evidenced(note("storage", "Inventory", body), MemoryProperty.WEIGHT))
+        }
+        val weights = listOf(
+            "It is 3kg.", "It is 3 kg.", "It is 500 G.", "It is 3 kilograms.", "It is 500 grams.",
+            "记录为3kg重。", "记录为500克。",
+        )
+        for (body in weights) {
+            assertTrue(body, MemoryQueryProperties.evidenced(note("weight", "Parcel", body), MemoryProperty.WEIGHT))
+        }
+    }
+
+    @Test
+    fun storageCapacityDoesNotEnterPagedRecallAsWeight() = runBlocking {
+        val scope = "weight-unit-boundary"
+        val storage = note("workshop-box-storage", "Workshop shipping box", "The workshop shipping box contains a 16 GB USB drive.")
+        val weight = note("workshop-box-mass", "Workshop shipping box", "The workshop shipping box is 3 kg.")
+        val query = "workshop shipping box weight"
+        val dao = FakeMemoryDAO()
+        val repository = MemoryRepository(dao)
+        dao.upsertFiles(listOf(MemoryFileEntity(scope, storage.path, storage.content, storage.updatedAt)))
+
+        val withoutWeight = repository.searchRecallWithDiagnostics(scope, query, limit = 5)
+        assertTrue(withoutWeight.files.isEmpty())
+        assertTrue(withoutWeight.decisions.any {
+            it.path == storage.path && it.outcome == RecallOutcome.FILTERED_UNANSWERABLE_PROPERTY
+        })
+
+        dao.upsertFiles(listOf(MemoryFileEntity(scope, weight.path, weight.content, weight.updatedAt)))
+        val withWeight = repository.searchRecallWithDiagnostics(scope, query, limit = 5)
+        assertEquals(listOf(weight.path), withWeight.files.map { it.path })
     }
 
     @Test
