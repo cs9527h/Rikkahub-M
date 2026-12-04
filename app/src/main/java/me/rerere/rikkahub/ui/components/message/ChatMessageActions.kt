@@ -1,36 +1,47 @@
 package me.rerere.rikkahub.ui.components.message
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastForEachIndexed
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.datetime.toJavaLocalDateTime
 import me.rerere.ai.core.MessageRole
@@ -55,9 +66,12 @@ import me.rerere.hugeicons.stroke.WebDesign01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.model.MessageNode
 import me.rerere.rikkahub.service.canResumeFailedStep
+import me.rerere.rikkahub.ui.components.ui.PanelAdaptivePolicy
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalTTSState
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.ui.theme.RmTheme
+import me.rerere.rikkahub.ui.theme.rounded
 import me.rerere.rikkahub.utils.copyMessageToClipboard
 import me.rerere.rikkahub.utils.extractQuotedContentAsText
 import me.rerere.rikkahub.utils.removeBracketedContent
@@ -122,8 +136,6 @@ fun ColumnScope.ChatMessageActionButtons(
     }
 }
 
-private val ActionIconSize = 18.dp
-
 // 消息下方的小号图标按钮，按下时圆形收成方角
 @Composable
 internal fun ChatMessageActionButton(
@@ -147,11 +159,12 @@ internal fun ChatMessageActionButton(
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                modifier = Modifier.size(ActionIconSize),
+                modifier = Modifier.size(RmTheme.sizes.iconMedium.dp),
             )
         }
     }
 }
+
 
 /** 菜单项渲染所需的图标、文案和点击回调；顺序与分组由 [messageMenuActions] 决定 */
 private class MessageActionSpec(
@@ -161,8 +174,16 @@ private class MessageActionSpec(
 )
 
 /**
- * 消息操作菜单。长按消息和点「更多」都进这里，动作列表来自 [messageMenuActions]，
+ * 消息操作菜单（RM-014）。长按消息和点「更多」都进这里，动作列表来自 [messageMenuActions]，
  * 两个入口不会出现两套顺序或漏项。
+ *
+ * 布局按「高频宫格 + 紧凑列表 + 独立删除」三段：
+ * - 顶部宫格放复制全部 / 选择复制 / 引用 / 编辑，四列在手机上刚好一行，大字号自动降为两列；
+ * - 其余动作是 48dp 的单行列表，不再每项套一张大卡片；
+ * - 删除落在最底部一条，只有图标和文字用警示色，不再铺一整块错误色背景。
+ *
+ * 面板高度按内容决定，最多占可用高度的 [RmListTokens.menuMaxHeightFraction]，
+ * 超出后内部滚动：动作再多也不会把菜单撑成整屏。
  */
 @Composable
 fun ChatMessageActionsSheet(
@@ -185,10 +206,8 @@ fun ChatMessageActionsSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        sheetState = rememberBottomSheetState(
-            initialValue = SheetValue.Hidden,
-            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-        ),
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         // WebView Preview (only show if message has text content)
         val hasTextContent = message.parts.filterIsInstance<UIMessagePart.Text>()
@@ -197,7 +216,6 @@ fun ChatMessageActionsSheet(
         val isTtsAvailable by tts.isAvailable.collectAsStateWithLifecycle()
         val isSpeaking by tts.isSpeaking.collectAsStateWithLifecycle()
         val settings = LocalSettings.current
-        val spacing = RmTheme.spacing
         val canRetryStep = onRetryStep != null && message.canResumeFailedStep()
 
         val actions = messageMenuActions(
@@ -212,6 +230,7 @@ fun ChatMessageActionsSheet(
                 canRegenerate = onRegenerate != null,
             )
         )
+        val plan = planMessageMenu(actions)
 
         // 菜单只描述「能做什么」，每一项的图标文案在这里补齐；动作顺序不在这里决定
         val specs = buildMap {
@@ -316,71 +335,218 @@ fun ChatMessageActionsSheet(
             )
         }
 
+        val runAction: (MessageActionId) -> Unit = { actionId ->
+            onDismissRequest()
+            checkNotNull(specs[actionId]) { "menu action $actionId has no icon or label" }.onClick()
+        }
+
+        val listTokens = RmTheme.list
+        val spacing = RmTheme.spacing
+        val maxHeight = LocalConfiguration.current.screenHeightDp.dp * listTokens.menuMaxHeightFraction
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                // 动作多了以后（平板竖屏、超大字号）整列可能超出屏幕，允许上下滚动
+                // 平板横屏时面板不拉满整宽，保持单列可读行宽
+                .widthIn(max = listTokens.panelMaxWidth.dp)
+                .heightIn(max = maxHeight)
                 .verticalScroll(rememberScrollState())
-                .padding(spacing.screenPadding.value),
-            verticalArrangement = Arrangement.spacedBy(spacing.sectionGap.value),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(horizontal = listTokens.panelHorizontalPadding.dp)
+                .padding(bottom = RmSpace.Lg.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
         ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-            ) {
-                actions.fastForEachIndexed { index, actionId ->
-                    val spec = checkNotNull(specs[actionId]) {
-                        "menu action $actionId has no icon or label"
-                    }
-                    SegmentedListItem(
-                        onClick = {
-                            onDismissRequest()
-                            spec.onClick()
-                        },
-                        shapes = ListItemDefaults.segmentedShapes(index = index, count = actions.size),
-                        colors = if (actionId.isDestructive) {
-                            ListItemDefaults.segmentedColors(
-                                containerColor = MaterialTheme.colorScheme.errorContainer,
-                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                                leadingContentColor = MaterialTheme.colorScheme.onErrorContainer,
-                            )
-                        } else if (actionId.requiresConfirmation(message.role)) {
-                            // 需要再确认一次的动作提前用次要色调标出来，区别于普通菜单项
-                            ListItemDefaults.segmentedColors(
-                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                                leadingContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                            )
-                        } else {
-                            ListItemDefaults.segmentedColors()
-                        },
-                        leadingContent = {
-                            Icon(
-                                imageVector = spec.icon,
-                                contentDescription = null,
-                            )
-                        },
-                    ) {
-                        Text(spec.label)
+            // 元信息放在最上面一行小字：它是「参考」，不和操作抢视觉带
+            MessageMenuMeta(message = message, model = model)
+
+            QuickActionGrid(
+                actions = plan.quickActions,
+                specs = specs,
+                onAction = runAction,
+            )
+
+            if (plan.moreActions.isNotEmpty()) {
+                Column {
+                    plan.moreActions.forEach { actionId ->
+                        CompactActionRow(
+                            spec = checkNotNull(specs[actionId]),
+                            onClick = { runAction(actionId) },
+                        )
                     }
                 }
             }
 
-            // Message Info
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                ProvideTextStyle(MaterialTheme.typography.labelSmall) {
-                    val metaColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                        alpha = RmTheme.chat.metaTextAlpha,
-                    )
-                    Text(
-                        text = message.createdAt.toJavaLocalDateTime().toLocalString(),
-                        color = metaColor,
-                    )
-                    if (model != null) {
-                        Text(text = model.displayName, color = metaColor)
+            plan.destructive?.let { actionId ->
+                Spacer(modifier = Modifier.height(RmSpace.Xs.value))
+                DestructiveActionRow(
+                    spec = checkNotNull(specs[actionId]),
+                    onClick = { runAction(actionId) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MessageMenuMeta(message: UIMessage, model: Model?) {
+    val metaColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+        alpha = RmTheme.chat.metaTextAlpha,
+    )
+    val text = buildList {
+        add(message.createdAt.toJavaLocalDateTime().toLocalString())
+        model?.displayName?.takeIf { it.isNotBlank() }?.let(::add)
+    }.joinToString(" · ")
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        color = metaColor,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/**
+ * 高频动作宫格。
+ *
+ * 列数由 [PanelAdaptivePolicy.gridColumns] 按「可用宽度 ÷ 字体缩放」算出来：
+ * 360dp / 100% 字号是四列，200% 字号自动变两列，不会把四个字的标签挤成三行。
+ */
+@Composable
+private fun QuickActionGrid(
+    actions: List<MessageActionId>,
+    specs: Map<MessageActionId, MessageActionSpec>,
+    onAction: (MessageActionId) -> Unit,
+) {
+    if (actions.isEmpty()) return
+    val listTokens = RmTheme.list
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val columns = PanelAdaptivePolicy.gridColumns(
+            availableWidthDp = maxWidth.value,
+            fontScale = LocalDensity.current.fontScale,
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(listTokens.quickActionGap.dp)) {
+            actions.chunked(columns).forEach { rowActions ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(listTokens.quickActionGap.dp),
+                ) {
+                    rowActions.forEach { actionId ->
+                        QuickActionTile(
+                            spec = checkNotNull(specs[actionId]),
+                            onClick = { onAction(actionId) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    // 最后一行不足一列时补空位，避免单元被拉宽成不等宽
+                    repeat(columns - rowActions.size) {
+                        Spacer(modifier = Modifier.weight(1f))
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun QuickActionTile(
+    spec: MessageActionSpec,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val listTokens = RmTheme.list
+    Column(
+        modifier = modifier
+            .heightIn(min = listTokens.quickActionMinSize.dp)
+            .clip(RmTheme.shapes.rounded(RmTheme.shapes.md))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = RmSpace.Sm.value, horizontal = RmSpace.Xs.value),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(listTokens.quickActionMinSize.dp / 2)
+                .background(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = spec.icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(RmTheme.sizes.iconLarge.dp),
+            )
+        }
+        Text(
+            text = spec.label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** 紧凑列表行：48dp 高、整行可点，不套卡片、不加分割线。 */
+@Composable
+private fun CompactActionRow(
+    spec: MessageActionSpec,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = RmTheme.list.rowCompact.dp)
+            .clip(RmTheme.shapes.rounded(RmTheme.shapes.sm))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = RmSpace.Md.value),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
+    ) {
+        Icon(
+            imageVector = spec.icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(RmTheme.sizes.iconMedium.dp),
+        )
+        Text(
+            text = spec.label,
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** 危险动作：只把图标和文字标成错误色，不加整块背景。 */
+@Composable
+private fun DestructiveActionRow(
+    spec: MessageActionSpec,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = RmTheme.list.rowCompact.dp)
+            .clip(RmTheme.shapes.rounded(RmTheme.shapes.sm))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = RmSpace.Md.value),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
+    ) {
+        Icon(
+            imageVector = spec.icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.error,
+            modifier = Modifier.size(RmTheme.sizes.iconMedium.dp),
+        )
+        Text(
+            text = spec.label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.error,
+            maxLines = 1,
+        )
     }
 }

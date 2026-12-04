@@ -1,0 +1,129 @@
+package me.rerere.rikkahub.ui.a11y
+
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import me.rerere.ai.core.TokenUsage
+import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.components.message.MessageUsageContent
+import me.rerere.rikkahub.ui.components.message.buildMessageUsagePanelData
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * RM-014：用量面板在窄屏 + 200% 字号下的真实排版。
+ *
+ * 纯函数测试只能证明「算出来该竖排」，这里用 Compose 规则真正把面板按 320dp 宽、
+ * fontScale=2 渲染一遍，断言：
+ * 1. 上下文占用、缓存命中率、速度、耗时都还在（没有被挤掉/裁掉）；
+ * 2. 两列指标在这种宽度下确实换成上下两行，而不是叠在一起。
+ *
+ * 运行需要模拟器（`connectedGithubDebugAndroidTest`），由 CI 的 RM-021 工作流承接。
+ */
+@RunWith(AndroidJUnit4::class)
+class MessageUsagePanelLayoutTest {
+    @get:Rule val compose = createComposeRule()
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
+    private val data = buildMessageUsagePanelData(
+        lastUsage = TokenUsage(
+            promptTokens = 144_100,
+            completionTokens = 1_200,
+            cachedTokens = 143_420,
+            cacheWriteTokens = 0,
+        ),
+        total = TokenUsage(
+            promptTokens = 288_200,
+            completionTokens = 2_400,
+            cachedTokens = 286_840,
+        ),
+        steps = 2,
+        durationMillis = 5_200,
+        contextWindow = 1_000_000,
+    )!!
+
+    private fun showPanel(fontScale: Float, widthDp: Int) {
+        compose.setContent {
+            val base = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale)) {
+                MaterialExpressiveTheme {
+                    Box(
+                        Modifier
+                            .width(widthDp.dp)
+                            .height(2000.dp)
+                            .background(Color.White)
+                    ) {
+                        MessageUsageContent(data = data, maxHeight = 2000.dp)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun narrowScreenAtTwoHundredPercentKeepsEveryHeadlineValue() {
+        showPanel(fontScale = 2f, widthDp = 320)
+
+        listOf(
+            R.string.chat_message_usage_panel_context,
+            R.string.chat_message_usage_panel_cache_hit,
+            R.string.chat_message_usage_speed,
+            R.string.chat_message_usage_duration,
+        ).forEach { id ->
+            compose.onNodeWithText(context.getString(id)).assertIsDisplayed()
+        }
+        // 命中率是算出来的百分比，不是「未上报」
+        compose.onNodeWithText("99.53%").assertIsDisplayed()
+    }
+
+    @Test
+    fun metricsStackInsteadOfOverlappingAtTwoHundredPercent() {
+        showPanel(fontScale = 2f, widthDp = 320)
+
+        val speed = compose.onNodeWithText(context.getString(R.string.chat_message_usage_speed))
+            .assertIsDisplayed()
+            .getUnclippedBoundsInRoot()
+        val duration = compose.onNodeWithText(context.getString(R.string.chat_message_usage_duration))
+            .assertIsDisplayed()
+            .getUnclippedBoundsInRoot()
+
+        assertTrue(
+            "200% 字号下速度与耗时应上下排布：speed=$speed duration=$duration",
+            duration.top >= speed.bottom - 1.dp,
+        )
+    }
+
+    @Test
+    fun wideScreenKeepsTheTwoMetricsSideBySide() {
+        showPanel(fontScale = 1f, widthDp = 600)
+
+        val speed = compose.onNodeWithText(context.getString(R.string.chat_message_usage_speed))
+            .assertIsDisplayed()
+            .getUnclippedBoundsInRoot()
+        val duration = compose.onNodeWithText(context.getString(R.string.chat_message_usage_duration))
+            .assertIsDisplayed()
+            .getUnclippedBoundsInRoot()
+
+        assertTrue(
+            "宽屏下速度与耗时应在同一行：speed=$speed duration=$duration",
+            duration.left >= speed.right - 1.dp,
+        )
+    }
+}

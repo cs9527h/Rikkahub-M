@@ -75,9 +75,9 @@ class MessageMenuActionsTest {
                 canRegenerate = false,
             )
         )
+        // RM-014：没有文本时「选择复制」也是空操作，不再出现在菜单里
         assertEquals(
             listOf(
-                MessageActionId.SelectAndCopy,
                 MessageActionId.Edit,
                 MessageActionId.Share,
                 MessageActionId.Fork,

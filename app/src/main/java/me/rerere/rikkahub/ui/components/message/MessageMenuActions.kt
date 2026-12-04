@@ -102,7 +102,9 @@ internal val MessageActionId.isDestructive: Boolean
 private fun MessageActionId.isAvailable(
     availability: MessageMenuAvailability,
 ): Boolean = when (this) {
+    // 没有文本时「复制全部」和「选择复制」都是空操作，直接不展示
     MessageActionId.CopyText -> availability.hasTextContent
+    MessageActionId.SelectAndCopy -> availability.hasTextContent
     MessageActionId.WebPreview -> availability.hasTextContent
     MessageActionId.Quote -> availability.canQuote
     MessageActionId.Favorite -> availability.canToggleFavorite
@@ -119,3 +121,32 @@ internal fun messageMenuActions(
 ): List<MessageActionId> = CANONICAL_ORDER
     .filter { it.isAvailable(availability) }
     .sortedBy { it.group.ordinal }
+
+/**
+ * 菜单的渲染分组（RM-014）。
+ *
+ * 旧菜单把十几个动作做成等高的大卡片纵向排开，一屏放不下，删除还带一整块错误色背景。
+ * 现在按「高频 → 次高频 → 危险」分成三段：高频动作进顶部宫格，其余走紧凑列表，
+ * 删除单独落在最底部一条，只保留警示色图标与文字。
+ *
+ * 分组只决定渲染位置，不合并语义、不丢动作：三项列表由 plan 原样覆盖
+ * [messageMenuActions] 的全部输出，顺序保持稳定。
+ */
+internal data class MessageMenuPlan(
+    /** 顶部宫格：复制全部、选择复制、引用、编辑这些高频动作。 */
+    val quickActions: List<MessageActionId>,
+    /** 紧凑列表：重新生成、分享、分支、收藏、语音、翻译、网页视图、失败重试。 */
+    val moreActions: List<MessageActionId>,
+    /** 底部独立的危险动作；没有可用项时为 null。 */
+    val destructive: MessageActionId?,
+) {
+    /** 菜单里出现的全部动作，顺序与输入一致，用于断言「没有漏项、没有重复」。 */
+    val allActions: List<MessageActionId>
+        get() = quickActions + moreActions + listOfNotNull(destructive)
+}
+
+internal fun planMessageMenu(actions: List<MessageActionId>): MessageMenuPlan = MessageMenuPlan(
+    quickActions = actions.filter { it.group == MessageActionGroup.Common },
+    moreActions = actions.filter { it.group == MessageActionGroup.More },
+    destructive = actions.firstOrNull { it.group == MessageActionGroup.Dangerous },
+)

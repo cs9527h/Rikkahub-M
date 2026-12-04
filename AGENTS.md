@@ -18,6 +18,9 @@ Material 3 look (cards with dividers, plain forms).
   app/src/main/java/me/rerere/rikkahub/ui/components/ui/CardGroup.kt) instead of a card with dividers.
 - Favor larger corner radii, filled/tonal containers, and whole-row click targets.
 
+界面改动的完整约束（信息层级、间距/尺寸 token、卡片使用、弹窗高度、自适应与回归门禁）见
+`docs/design/UI_GUIDELINES.md`。改页面或弹窗前先读它；与本文冲突时以它为准。
+
 ## Build, Test, and Development Commands
 
 ```bash
