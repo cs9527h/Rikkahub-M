@@ -200,10 +200,10 @@ class ChatAdaptiveFoldStateTest {
         compose.onNodeWithText(ONE_PANE_TEXT).assertIsDisplayed()
         assertInput(typed)
         assertSendTarget()
-        compose.runOnIdle {
-            assertEquals(1, seenUiStates.distinct().size)
-            assertTrue(leftOf(ONE_PANE_TEXT) <= 8.dp)
-        }
+        compose.runOnIdle { assertEquals(1, seenUiStates.distinct().size) }
+        // 读节点边界同样要在主线程之外（runOnIdle 里调 Compose 测试 API 会直接抛
+        // IllegalStateException: ... cannot be run from the main thread）。
+        assertTrue("合拢回单栏后正文应回到左边缘，实际 ${leftOf(ONE_PANE_TEXT)}", leftOf(ONE_PANE_TEXT) <= 8.dp)
     }
 
     private fun leftOf(text: String) = compose.onNodeWithText(text).getUnclippedBoundsInRoot().left
