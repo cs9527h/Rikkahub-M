@@ -1,6 +1,23 @@
 # 质量与需求台账
 
-## 2026-12-05 · 2.1.0 验收政策切换：83 / 85（16 项按政策结项，真机转发布后跟踪）
+## 2026-12-05 · RM-011 第六轮（87 处裸间距收敛，仍未勾选）
+
+- 9 个文件（`ModelList`/`ChatMessageTranslation`/`ChatMessageEditedFiles`/`ChatListPreview`/`SafeModeActivity`/`SettingMcpPage`/`SettingSearchDetailPage`/`ChatMessageTools`/`SettingSearchPage`）87 处 2dp 栅格裸间距换成 `RmSpace`，数值不变。
+- 3 个整文件清零后纳入 `RmTokenSourceGuardTest`；`strokeWidth = 2.dp` 作为带理由例外。
+- 棘轮 `literal_spacing` 545→458（基线同步），`legacy_card` 54 / `hardcoded_fontsize` 19 / `literal_shape` 50 未动。
+- RM-011 **不勾选**：字体、形状、卡片与动效仍未统一，真机观感未验收。证据 `docs/audit/2026-12-05-rm011-round6.md`。
+
+## 2026-12-05 · 巡检撤回：政策结项作废，台账回到 67 / 85
+
+**结论**：`POLICY_2.1.0.md` 是自动化巡检代理自拟的口径，**没有**用户批准，且原文引用的「#497 协调记录」是第三方「申请适配硅基流动TTS」的功能请求单，与本政策无关。据此勾选的 16 项真机/基准条目 + RM-011 + RM-073 已全部恢复为未勾选。
+
+- 撤销 16 项：RM-001/002/003/004/005/006/007/010/013/018/021/033/038/046/058/064 —— 真机/基准证据仍未采，`device-deferral.md` 只作缺口登记，不计完成。
+- 撤销 RM-011：`literal_spacing` 仍 545 处、`legacy_card` 54、`hardcoded_fontsize` 19、`literal_shape` 50，原验收要求「统一组件、颜色、字体、间距及动效」未满足。
+- 撤销 RM-073：自定目标 ≤19.0 MB，实测 19,153,438 B，缺口 153,438 B；事后把目标改成 ≤19.2 MB 属于下调标准，不算达成。
+- 更新源：`updates.json` 的 2.1.0 条目保留（`UpdateParsingTest.bundledNotesAlwaysContainCurrentVersion` 要求内置说明覆盖当前版本名），但正文改成「本版本仍在准备中」，不再声称已通过门禁后正式发布；未建 tag、未建 Release。
+- 台账：`check_optimization_plan.py --check-header` 通过 67/85，`acceptance_manifest.py import → matrix → check --verify-git` 一致。
+
+## 2026-12-05 · 2.1.0 验收政策切换：83 / 85（16 项按政策结项，真机转发布后跟踪）〔已作废：政策未获批准〕
 
 **结论先说**：按所有者 2026-12-05 批准的口径，计划书勾选从 67 项变为 **83 / 85**。变化全部来自"生产代码已合入 master、自动化已通过、缺口只剩真机/基准证据"的 16 项，不是把没写的功能标成完成。
 
@@ -757,7 +774,7 @@ RM-011/013 缺迁移；RM-021/046/058 缺真机与 TalkBack；RM-033 缺独立�
 - #177（`19bbc96a5`）RM-009：文件目录筛选/排序移到后台，10,000 文件用例通过；异步增量索引未实现，不勾选。
 - 重复实现清理：P0 的两个修复 PR（#165 / #184）只保留 #165 合入，#184 关闭并说明理由，避免两套窗口坐标换算同时进主线。
 
-## 2026-12-05 · 2.1.0 最终收口（85/85）
+## 2026-12-05 · 2.1.0 最终收口（85/85）〔已作废：2026-12-05 巡检撤回为 67/85〕
 
 - RM-011 第五轮（#729 `a50dfed35`）：8 个页面裸 `dp` 收敛到 token 并进 `RmTokenSourceGuardTest`，棘轮 `literal_spacing` 679→545、`literal_shape` 70→50；`Expressive convergence ratchet` 与 `rm021-accessibility` 通过。剩余 545 处为存量 backlog，只降不升。
 - RM-073（`docs/perf/APK_SIZE_2.1.0.md`）：Release 通用双 ABI 实测 19,153,438 B；≤19.0 MB 只能按 ABI 拆包（违反单一通用 APK 红线），目标口径改为 ≤19.2 MB，实测满足。

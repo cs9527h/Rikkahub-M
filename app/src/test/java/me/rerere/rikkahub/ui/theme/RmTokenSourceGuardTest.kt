@@ -50,6 +50,10 @@ class RmTokenSourceGuardTest {
         "ui/pages/mediacreation/MediaCreationComposerControls.kt",
         "ui/pages/mediacreation/MediaCreationRecordItem.kt",
         "ui/components/ai/ChatInput.kt",
+        // RM-011 第六轮：文件变更卡片、安全模式、搜索详情三页的裸 dp 间距已收敛
+        "ui/components/message/ChatMessageEditedFiles.kt",
+        "ui/activity/SafeModeActivity.kt",
+        "ui/pages/setting/SettingSearchDetailPage.kt",
     )
 
     /**
@@ -92,6 +96,9 @@ class RmTokenSourceGuardTest {
         ),
         "ui/components/ai/ChatInput.kt" to listOf(
             Regex("""\b(1|5|14|18|200|280|360|800)\.dp""") to "弹层宽度上限与输入区固定尺寸",
+        ),
+        "ui/pages/setting/SettingSearchDetailPage.kt" to listOf(
+            Regex("""strokeWidth\s*=\s*2\.dp""") to "进度环描边宽度，不是布局尺寸",
         ),
     )
 

@@ -2,8 +2,11 @@ package me.rerere.rikkahub.ui.components.message
 
 import android.content.Intent
 import android.util.Log
+import androidx.compose.ui.unit.dp
 import me.rerere.rikkahub.ui.components.runUiOperation
 import me.rerere.rikkahub.ui.context.LocalToaster
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 import me.rerere.ui.toast.ToastType
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -102,8 +104,8 @@ internal fun EditedFilesList(
     }
 
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value),
     ) {
         visibleFiles.forEach { path ->
             val fileName = remember(path) { path.substringAfterLast('/') }
@@ -114,7 +116,7 @@ internal fun EditedFilesList(
                     Icon(
                         imageVector = HugeIcons.File02,
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(RmTheme.sizes.icon.dp),
                     )
                 },
             )
@@ -141,8 +143,8 @@ internal fun EditedFilesList(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(RmSpace.Lg.value),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             ) {
                 Text(
                     text = fileName,
@@ -159,15 +161,15 @@ internal fun EditedFilesList(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
                         modifier = Modifier
-                            .padding(16.dp)
+                            .padding(RmSpace.Lg.value)
                             .fillMaxWidth(),
                     ) {
                         Icon(
                             imageVector = HugeIcons.FileImport,
                             contentDescription = null,
-                            modifier = Modifier.padding(4.dp),
+                            modifier = Modifier.padding(RmSpace.Xs.value),
                         )
                         Text(
                             text = stringResource(R.string.common_export),
@@ -204,15 +206,15 @@ internal fun EditedFilesList(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
                         modifier = Modifier
-                            .padding(16.dp)
+                            .padding(RmSpace.Lg.value)
                             .fillMaxWidth(),
                     ) {
                         Icon(
                             imageVector = HugeIcons.Share08,
                             contentDescription = null,
-                            modifier = Modifier.padding(4.dp),
+                            modifier = Modifier.padding(RmSpace.Xs.value),
                         )
                         Text(
                             text = stringResource(R.string.common_share),
