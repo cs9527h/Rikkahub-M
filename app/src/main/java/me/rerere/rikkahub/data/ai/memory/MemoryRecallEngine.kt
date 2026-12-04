@@ -531,10 +531,15 @@ internal object MemoryRecallEngine {
         // 属性约束：问题问的是价格/品牌/版权…，而这条记忆完全没提该类信息时，
         // 只有标题命中（标题本身讲的就是这个主题）才保留；仅正文顺带提到实体的一律丢弃。
         // 这是精度约束，不是猜答案：留下的记忆仍可让模型回答「记得这件事，但没记过价格」。
-        if (!query.broad && headingHits < PROPERTY_HEADING_PROOF && !headingPhraseHit &&
-            query.properties.isNotEmpty() && MemoryQueryProperties.missing(file, query).isNotEmpty()
-        ) {
-            return null
+        if (!query.broad && !headingPhraseHit && query.properties.isNotEmpty()) {
+            val missing = MemoryQueryProperties.missing(file, query)
+            // 数值型属性（价格/数量/型号…）没有「标题命中即保留」的豁免：记忆里一个数都没有就答不了。
+            if (missing.isNotEmpty() &&
+                (headingHits < PROPERTY_HEADING_PROOF ||
+                    missing.any { it in MemoryQueryProperties.NUMERIC_VALUE_PROPERTIES })
+            ) {
+                return null
+            }
         }
 
         // 第三阶段：语义近似（中文二元组包含度）与主题扩展
@@ -650,9 +655,15 @@ internal object MemoryRecallEngine {
         }
         val coverage = if (coverageBase > 0) (covered / coverageBase).coerceAtMost(1.0) else 0.0
         // 与强命中同一条属性约束：问了价格/品牌…而记忆没提，且标题也没有佐证时，不在兜底里复活。
-        if (!query.broad && headingHits < PROPERTY_HEADING_PROOF && query.properties.isNotEmpty() &&
-            MemoryQueryProperties.missing(file, query).isNotEmpty()
-        ) return null
+        if (!query.broad && query.properties.isNotEmpty()) {
+            val missing = MemoryQueryProperties.missing(file, query)
+            if (missing.isNotEmpty() &&
+                (headingHits < PROPERTY_HEADING_PROOF ||
+                    missing.any { it in MemoryQueryProperties.NUMERIC_VALUE_PROPERTIES })
+            ) {
+                return null
+            }
+        }
         // 弱命中兜底不能凭单个宽泛词就把一条记忆顶出来：要么标题直接佐证，要么至少两个不同词被覆盖。
         if (hits == 0 || coverage < WEAK_MIN_COVERAGE || (!headingHit && hits < 2)) return null
         // 中文再兜一层实词汉字覆盖：问「医疗险报销比例」时，「医疗险」笔记只覆盖三成实词，
