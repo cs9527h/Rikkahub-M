@@ -17,7 +17,6 @@ import me.rerere.ai.ui.StreamChunk
 import me.rerere.ai.ui.UIMessage
 import me.rerere.rikkahub.data.db.dao.UsageRecordDAO
 import me.rerere.rikkahub.data.db.entity.UsageRecordEntity
-import me.rerere.rikkahub.utils.ApiDiagnostics
 import me.rerere.rikkahub.utils.DiagnosticsMetrics
 import kotlin.uuid.Uuid
 
@@ -82,34 +81,9 @@ class UsageRecorder(
         }
     }
 
-/**
-     * 首 Token 与生成速度只对聊天请求统计：标题、翻译、记忆整理这些后台请求混进来会把
-     * 「用户感知的首字延迟」稀释成看不出问题的平均值。
-     */
-    private fun recordFirstToken(tag: UsageTag, firstTokenMs: Long) {
-        if (tag.source != UsageSource.CHAT || firstTokenMs < 0) return
-        DiagnosticsMetrics.record(DiagnosticsMetrics.MetricId.API_FIRST_TOKEN_MS, firstTokenMs)
-    }
-
-    private fun recordSpeed(tag: UsageTag, usage: TokenUsage, startedAt: Long) {
-        if (tag.source != UsageSource.CHAT) return
-        val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000
-        val tps = ApiDiagnostics.tokensPerSecond(usage.completionTokens, elapsedMs)
-        if (tps > 0) DiagnosticsMetrics.increment(DiagnosticsMetrics.MetricId.API_GEN_SPEED_TPS, tps.toLong())
-    }
-
-    /** 异常只映射到固定错误码：不上传异常原文、URL、模型名或请求体。取消不算失败。 */
-    private fun recordApiError(tag: UsageTag, t: Throwable) {
-        if (tag.source != UsageSource.CHAT) return
-        if (t is kotlinx.coroutines.CancellationException) return
-        val code = ApiDiagnostics.classify(t)
-        if (code == DiagnosticsMetrics.ErrorCode.API_TIMEOUT) {
-            DiagnosticsMetrics.increment(DiagnosticsMetrics.MetricId.API_TIMEOUT_COUNT)
-        }
-        DiagnosticsMetrics.increment(DiagnosticsMetrics.MetricId.API_ERROR_COUNT)
-        DiagnosticsMetrics.recordError(code)
-    }
-
+    // #638：首 Token 延迟、生成速度与 API 失败分类只由 ChatService 的 Agent 事件记录一次
+    // （DiagnosticsChatMetrics）。这里过去也记了一遍，同一个请求会被计成两次，p50/P95 与
+    // 失败数全部翻倍；用量本身仍只在这里累加 TOKENS_*，那是唯一来源。
     private inner class UsageRecordingProvider<T : ProviderSetting>(
         private val delegate: Provider<T>,
         private val tag: UsageTag,
@@ -119,17 +93,8 @@ class UsageRecorder(
             messages: List<UIMessage>,
             params: TextGenerationParams,
         ): TextGenerationResult {
-            val startedAt = System.nanoTime()
-            val result = try {
-                delegate.generateText(providerSetting, messages, params)
-            } catch (t: Throwable) {
-                recordApiError(tag, t)
-                throw t
-            }
-            result.usage?.let { usage ->
-                record(tag, providerSetting, params, usage)
-                recordSpeed(tag, usage, startedAt)
-            }
+            val result = delegate.generateText(providerSetting, messages, params)
+            result.usage?.let { usage -> record(tag, providerSetting, params, usage) }
             return result
         }
 
@@ -142,29 +107,16 @@ class UsageRecorder(
             return flow {
                 // 同一次请求里的 usage 是逐步更新的快照，按 merge 合并；中途取消或出错时已经产生的用量也要记下
                 var usage: TokenUsage? = null
-                val startedAt = System.nanoTime()
-                var firstTokenMs = -1L
-                var failure: Throwable? = null
                 try {
                     upstream.collect { chunk ->
                         if (chunk is StreamChunk.Usage) {
                             usage = usage.merge(chunk.usage)
-                        } else if (firstTokenMs < 0) {
-                            // 首 Token = 第一个非 usage 的分片（文本/推理/工具调用）到达的时刻
-                            firstTokenMs = (System.nanoTime() - startedAt) / 1_000_000
-                            recordFirstToken(tag, firstTokenMs)
                         }
                         emit(chunk)
                     }
-                } catch (t: Throwable) {
-                    failure = t
-                    recordApiError(tag, t)
-                    throw t
                 } finally {
-                    usage?.let {
-                        record(tag, providerSetting, params, it)
-                        if (failure == null) recordSpeed(tag, it, startedAt)
-                    }
+                    // 中途取消或出错时已经产生的用量也要记下；失败分类由 ChatService 负责
+                    usage?.let { record(tag, providerSetting, params, it) }
                 }
             }
         }

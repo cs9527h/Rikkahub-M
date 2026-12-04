@@ -177,14 +177,12 @@ class ChatToolFactory(
         val execute = tool.execute
         return tool.copy(
             execute = { args ->
-                // #638 工具执行成功率：只记成功/失败次数，不记工具名、参数与返回内容
                 try {
-                    truncateOutput(execute(args)).also {
-                        DiagnosticsMetrics.increment(DiagnosticsMetrics.MetricId.TOOL_EXEC_SUCCESS)
-                    }
+                    truncateOutput(execute(args))
                 } catch (t: Throwable) {
+                    // #638：成功/失败次数统一由 Agent 的 ToolExecuted 事件统计（一处一次），
+                    // 这里再记一遍会把每个本地工具的调用算成两次。这里只补固定错误码。
                     if (t !is kotlinx.coroutines.CancellationException) {
-                        DiagnosticsMetrics.increment(DiagnosticsMetrics.MetricId.TOOL_EXEC_FAILURE)
                         DiagnosticsMetrics.recordError(DiagnosticsMetrics.ErrorCode.TOOL_ERROR)
                     }
                     throw t
