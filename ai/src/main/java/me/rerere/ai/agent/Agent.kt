@@ -114,6 +114,12 @@ sealed interface AgentEvent {
         val cause: Throwable,
     ) : AgentEvent
 
+    /** 一步请求拿到第一个流式分片的时间；多步工具循环里每步各发一次。只带耗时，不带内容。 */
+    data class FirstToken(val latencyMs: Long) : AgentEvent
+
+    /** 一条工具调用有了结果；只说明成功与否，不带工具名、参数或输出。 */
+    data class ToolExecuted(val success: Boolean) : AgentEvent
+
     /** 运行结束，总是最后一个事件；出错时直接抛出异常，不会发出这个事件 */
     data class Finished(val message: UIMessage, val reason: AgentFinishReason) : AgentEvent
 }
