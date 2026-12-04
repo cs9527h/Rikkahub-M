@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -31,6 +32,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowDown01
@@ -74,6 +76,25 @@ internal fun MemoryStatusSwitches(
                 )
             },
         )
+        if (assistant.workspaceId != null) {
+            switchItem(
+                checked = assistant.useProjectMemory && !assistant.useGlobalMemory,
+                enabled = assistant.enableMemory && !assistant.useGlobalMemory,
+                onCheckedChange = { onUpdateAssistant(assistant.copy(useProjectMemory = it)) },
+                headlineContent = { Text("使用项目记忆") },
+                supportingContent = {
+                    Text(
+                        if (assistant.useGlobalMemory) {
+                            "已在使用共享记忆库，项目记忆暂不生效。"
+                        } else if (assistant.useProjectMemory) {
+                            "写入和整理都进当前项目的项目库，同一项目下的助手共用这一份；自己的旧记忆仍可读。"
+                        } else {
+                            "只读写当前助手自己的记忆库；同一项目的其它助手不会看到。"
+                        },
+                    )
+                },
+            )
+        }
         switchItem(
             checked = assistant.autoConsolidateMemory,
             onCheckedChange = { onUpdateAssistant(assistant.copy(autoConsolidateMemory = it)) },
@@ -289,3 +310,44 @@ internal fun MemoryAdvancedSettings(
 }
 
 private enum class BudgetKind { RUN, DAY }
+
+/**
+ * RM-039 显式共享：只读并入其它助手已经整理好的记忆库。
+ *
+ * 未列进这里时，别的助手的私有库对当前助手完全不可见；关掉任一侧的记忆开关就只剩空库。
+ */
+@Composable
+internal fun MemorySharingSection(
+    assistant: Assistant,
+    onUpdateAssistant: (Assistant) -> Unit,
+) {
+    val settingsStore: SettingsStore = koinInject()
+    val settings by settingsStore.settingsFlow.collectAsStateWithLifecycle()
+    val others = settings.assistants
+    val candidates = others.filter { it.id != assistant.id && it.enableMemory && !it.useGlobalMemory }
+    CardGroup(title = { Text("共享记忆库") }) {
+        if (candidates.isEmpty()) {
+            Text(
+                text = "还没有可共享的记忆库。其它助手开启记忆后会出现在这里。",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
+        }
+        candidates.forEach { other ->
+            switchItem(
+                checked = other.id in assistant.sharedMemoryGrants,
+                enabled = assistant.enableMemory && !assistant.useGlobalMemory,
+                onCheckedChange = { checked ->
+                    val grants = if (checked) {
+                        (assistant.sharedMemoryGrants + other.id).distinct()
+                    } else {
+                        assistant.sharedMemoryGrants.filterNot { it == other.id }
+                    }
+                    onUpdateAssistant(assistant.copy(sharedMemoryGrants = grants))
+                },
+                headlineContent = { Text(other.name.ifBlank { "未命名助手" }) },
+                supportingContent = { Text("只读取对方的记忆，不会写入，也不会把自己的记忆给对方。") },
+            )
+        }
+    }
+}

@@ -127,16 +127,33 @@ internal class HistoryMemoryManager(
      */
     suspend fun prepareIncremental(scope: String, assistant: Assistant): Plan? = withContext(Dispatchers.IO) {
         val since = dao.state(scope)?.lastOrganizedAt ?: 0L
-        // 每个助手的记忆库只吸收自己的聊天：否则给助手 A 整理记忆时，会把其他角色卡的
-        // 私人聊天一起发给模型，写进 A 的库，之后在 A 的对话里被召回注入。
-        val owner = scope.takeIf { it != MemoryRepository.GLOBAL_MEMORY_ID }
-        val sources = if (since <= 0L) {
-            conversations.historySources(Long.MIN_VALUE, Long.MAX_VALUE, owner)
-        } else {
-            conversations.historySourcesUpdatedSince(since, owner)
-        }
+        val sources = scopedSources(scope, since)
         if (sources.isEmpty()) return@withContext null
         prepare(scope, assistant, sources)
+    }
+
+    /**
+     * 按记忆库归属挑历史来源：
+     * - 助手私有库只吸收自己的聊天（否则给 A 整理时会把别的角色卡的私人聊天写进 A 的库）；
+     * - 项目库吸收同一 workspace 下所有助手的聊天；
+     * - 全局库吸收全部。
+     */
+    private suspend fun scopedSources(scope: String, since: Long): List<HistoryConversationSource> {
+        val owners = MemoryScopes.assistantsForScope(scope, settingsStore.awaitLoaded().assistants)
+            .map { it.id.toString() }
+        if (owners.isEmpty()) return emptyList()
+        val all = if (scope == MemoryRepository.GLOBAL_MEMORY_ID) {
+            if (since <= 0L) conversations.historySources(Long.MIN_VALUE, Long.MAX_VALUE, null)
+            else conversations.historySourcesUpdatedSince(since, null)
+        } else if (owners.size == 1) {
+            if (since <= 0L) conversations.historySources(Long.MIN_VALUE, Long.MAX_VALUE, owners.single())
+            else conversations.historySourcesUpdatedSince(since, owners.single())
+        } else {
+            if (since <= 0L) conversations.historySources(Long.MIN_VALUE, Long.MAX_VALUE, null)
+            else conversations.historySourcesUpdatedSince(since, null)
+        }
+        return if (scope == MemoryRepository.GLOBAL_MEMORY_ID) all
+        else all.filter { it.assistantId in owners }
     }
 
     suspend fun lastOrganizedAt(scope: String): Long = withContext(Dispatchers.IO) {
@@ -406,8 +423,12 @@ internal class HistoryMemoryManager(
                     throw ExtractionFailure(stage, MemoryFailureCode.CONSENT, "本机授权已失效，请重新确认提取范围")
                 }
                 val settings = settingsStore.awaitLoaded()
-                if (scope != MemoryRepository.GLOBAL_MEMORY_ID && settings.assistants.none { it.id.toString() == scope }) {
-                    throw ExtractionFailure(stage, MemoryFailureCode.CONFIG, "目标助手已不存在")
+                if (!MemoryScopes.scopeExists(scope, settings.assistants)) {
+                    throw ExtractionFailure(
+                        stage,
+                        MemoryFailureCode.CONFIG,
+                        if (MemoryScopes.isProjectScope(scope)) "目标项目已不存在" else "目标助手已不存在",
+                    )
                 }
                 val model = settings.findModelById(Uuid.parse(job.modelId))
                     ?: throw ExtractionFailure(stage, MemoryFailureCode.CONFIG, "已确认的模型已移除，请重新创建任务")

@@ -143,7 +143,7 @@ interface ConversationDAO {
      * 传 null 表示全局记忆库，允许整理所有助手的聊天。
      */
     @Query("""
-        SELECT id, title, create_at AS createdAt, update_at AS updatedAt
+        SELECT id, title, assistant_id AS assistantId, create_at AS createdAt, update_at AS updatedAt
         FROM conversationentity
         WHERE create_at >= :from AND create_at < :until
           AND (:owner IS NULL OR assistant_id = :owner)
@@ -153,7 +153,7 @@ interface ConversationDAO {
 
     /** 增量整理：只取上次整理之后有改动的会话（新建或继续聊过）。[owner] 含义同 [historySources]。 */
     @Query("""
-        SELECT id, title, create_at AS createdAt, update_at AS updatedAt
+        SELECT id, title, assistant_id AS assistantId, create_at AS createdAt, update_at AS updatedAt
         FROM conversationentity
         WHERE update_at > :since
           AND (:owner IS NULL OR assistant_id = :owner)
@@ -187,4 +187,11 @@ data class ConversationDayCount(val day: String, val count: Int)
 
 data class AssistantConversationCount(val assistantId: String, val count: Int)
 
-data class HistoryConversationSource(val id: String, val title: String, val createdAt: Long, val updatedAt: Long)
+data class HistoryConversationSource(
+    val id: String,
+    val title: String,
+    /** 这条会话属于哪个助手；项目记忆按 workspace 收集来源时用得到。 */
+    val assistantId: String?,
+    val createdAt: Long,
+    val updatedAt: Long,
+)

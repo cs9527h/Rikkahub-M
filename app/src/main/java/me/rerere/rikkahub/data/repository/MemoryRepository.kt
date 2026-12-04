@@ -23,6 +23,7 @@ import me.rerere.rikkahub.data.db.entity.MemoryFileEntity
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.MemoryFile
 import java.util.Locale
+import me.rerere.rikkahub.data.ai.memory.MemoryScopes
 
 sealed interface MemoryWriteResult {
     /** [file] 为 null 表示文件已被删除 */
@@ -501,9 +502,18 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
     )
 }
 
-/** 助手读写的记忆库：开启全局记忆后所有助手共用一份 */
+/**
+ * 助手读写的记忆库。
+ *
+ * 优先级：全局 > 项目 > 助手私有。项目记忆需要同时具备 [Assistant.useProjectMemory] 与
+ * `workspaceId`，缺一个就退回助手私有库，不会写到一个不存在的项目库。
+ */
 val Assistant.memoryId: String
-    get() = if (useGlobalMemory) MemoryRepository.GLOBAL_MEMORY_ID else id.toString()
+    get() = when {
+        useGlobalMemory -> MemoryRepository.GLOBAL_MEMORY_ID
+        useProjectMemory && workspaceId != null -> MemoryScopes.projectScope(workspaceId)
+        else -> id.toString()
+    }
 
 private fun MemoryFileEntity.toMemoryFile() =
     MemoryFile(path = path, content = content, updatedAt = updatedAt, deletedAt = deletedAt)

@@ -49,7 +49,8 @@ class MemoryScopeIsolationTest {
         assertTrue(scopes.none { it.label == "shared" })
 
         val sharedScopes = MemoryScopes.visibleScopes(assistantShared, conversationId = null)
-        assertTrue(sharedScopes.any { it.label == "shared" && it.scope == MemoryScopes.sharedScope(grantId) })
+        // 共享作用域就是被共享助手库本身的键（grant 存的是助手 id），这样才真的读到内容。
+        assertTrue(sharedScopes.any { it.label == "shared" && it.scope == grantId.toString() })
 
         val global = assistantA.copy(useGlobalMemory = true)
         assertEquals(listOf("global"), MemoryScopes.visibleScopes(global, null).map { it.label })
@@ -104,9 +105,10 @@ class MemoryScopeIsolationTest {
     @Test
     fun `explicit grant shares a store while ungranted assistants cannot read it`() = runBlocking {
         val repo = repo()
-        write(repo, MemoryScopes.sharedScope(grantId), "/topics/shared-g.md", "团队共享的值班轮换规则")
+        // 共享的是「grantId 这个助手自己的库」，作用域键与该助手库一致。
+        write(repo, grantId.toString(), "/topics/shared-g.md", "团队共享的值班轮换规则")
 
-        val granted = repo.searchRecallWithDiagnostics(MemoryScopes.sharedScope(grantId), "值班轮换").files
+        val granted = repo.searchRecallWithDiagnostics(grantId.toString(), "值班轮换").files
         assertTrue(granted.any { it.path == "/topics/shared-g.md" })
 
         // 未授权助手的私有检索路径里不会出现该共享库。
@@ -124,5 +126,87 @@ class MemoryScopeIsolationTest {
         assertTrue(repo.deleteFile(aId.toString(), "/topics/delete-me.md") is MemoryWriteResult.Success)
         val after = repo.searchRecallWithDiagnostics(aId.toString(), "这条记忆").files
         assertFalse("删除后下一轮不能再召回已删记忆", after.any { it.path == "/topics/delete-me.md" })
+    }
+
+    // ---- RM-039 真正落地：项目库是可写入的库，不是只读的投影 ----
+
+    private val projectAssistant = Assistant(
+        name = "项目助手",
+        id = Uuid.random(),
+        workspaceId = Uuid.random(),
+        enableMemory = true,
+        useProjectMemory = true,
+    )
+
+    @Test
+    fun `project mode writes and reads the project store`() = runBlocking {
+        val repo = repo()
+        write(repo, projectAssistant.memoryId, "/topics/plan.md", "这个项目周三发版，发版前必须跑完整验收")
+
+        assertEquals(
+            MemoryScopes.projectScope(projectAssistant.workspaceId!!),
+            projectAssistant.memoryId,
+        )
+        val hit = repo.searchRecallWithDiagnostics(projectAssistant.memoryId, "什么时候发版").files
+        assertTrue(hit.any { it.path == "/topics/plan.md" })
+        // 项目库不是助手私有库的别名：私有库里不该出现这条记录
+        val privateHit = repo.searchRecallWithDiagnostics(projectAssistant.id.toString(), "什么时候发版").files
+        assertFalse("项目模式下写入必须落在项目库", privateHit.any { it.path == "/topics/plan.md" })
+    }
+
+    @Test
+    fun `global beats project and project falls back to private without workspace`() {
+        val both = projectAssistant.copy(useGlobalMemory = true)
+        assertEquals(MemoryRepository.GLOBAL_MEMORY_ID, both.memoryId)
+        val noWorkspace = projectAssistant.copy(workspaceId = null)
+        assertEquals(noWorkspace.id.toString(), noWorkspace.memoryId)
+        val privateOnly = projectAssistant.copy(useProjectMemory = false)
+        assertEquals(privateOnly.id.toString(), privateOnly.memoryId)
+    }
+
+    @Test
+    fun `project mode keeps private memories readable`() {
+        val scopes = MemoryScopes.visibleScopes(projectAssistant, conversationId = null).map { it.scope }
+        assertTrue("项目库优先", MemoryScopes.isProjectScope(scopes.first()))
+        assertTrue("切换模式后旧私有记忆仍可读", projectAssistant.id.toString() in scopes)
+    }
+
+    @Test
+    fun `project store absorbs conversations of every assistant in the workspace`() {
+        val assistants = listOf(assistantA, assistantB, assistantC, assistantD)
+        val owners = MemoryScopes.assistantsForScope(MemoryScopes.projectScope(wId), assistants)
+        assertEquals(setOf(assistantA.id, assistantC.id), owners.map { it.id }.toSet())
+        assertTrue(
+            "项目外助手的聊天不得进入项目库",
+            owners.none { it.id == assistantB.id || it.id == assistantD.id },
+        )
+    }
+
+    @Test
+    fun `project scope is invalid once no assistant uses it`() {
+        val assistants = listOf(assistantA, assistantB)
+        assertTrue(MemoryScopes.scopeExists(MemoryScopes.projectScope(wId), assistants))
+        assertFalse(MemoryScopes.projectScopeInUse(wId, assistants))
+        assertFalse(
+            "项目被删掉后整理任务必须停下",
+            MemoryScopes.scopeExists(MemoryScopes.projectScope(wId), listOf(assistantB)),
+        )
+    }
+
+    @Test
+    fun `old settings json without the project flag still deserializes`() = runBlocking {
+        val json = kotlinx.serialization.json.Json { encodeDefaults = true }
+        val encoded = json.encodeToString(
+            Assistant.serializer(),
+            Assistant(name = "旧配置", id = aId, enableMemory = true),
+        )
+        // 模拟升级前的设置文件：完全不含 useProjectMemory 这个键
+        val legacy = encoded
+            .replace("\"useProjectMemory\":false,", "")
+            .replace(",\"useProjectMemory\":false", "")
+        assertFalse("测试前提：旧 JSON 里确实没有这个字段", legacy.contains("useProjectMemory"))
+        val parsed = json.decodeFromString(Assistant.serializer(), legacy)
+        assertFalse("旧 JSON 没有该字段时必须默认关闭项目记忆", parsed.useProjectMemory)
+        assertEquals(aId.toString(), parsed.memoryId)
     }
 }

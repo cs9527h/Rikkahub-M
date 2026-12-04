@@ -46,6 +46,7 @@ import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.repository.MemoryRepository
 import me.rerere.rikkahub.data.repository.memoryId
 import kotlin.uuid.Uuid
+import me.rerere.rikkahub.data.ai.memory.MemoryScopes
 
 private const val TAG = "MemoryConsolidator"
 
@@ -104,13 +105,19 @@ class MemoryConsolidator(
             assistantIds = assistants.map { it.id.toString() },
             since = System.currentTimeMillis() - PENDING_WINDOW_MS,
         ).toSet()
+        // memoryId 已经是「全局 > 项目 > 私有」解析后的结果：项目模式下同项目的助手会收敛到同一个项目库，
+        // 所以这里按 memoryId 去重即可，不能再额外把项目库加一遍（否则私有模式助手的聊天也会被塞进项目库）。
         assistants.filter { it.id.toString() in updated }.map { it.memoryId }.distinct()
     }
 
     override suspend fun findPending(memoryId: String): List<PendingMemoryConversation> =
         withContext(Dispatchers.IO) {
-            val assistants = settingsStore.awaitLoaded().assistants
-                .filter { it.enableMemory && it.memoryId == memoryId }
+            val all = settingsStore.awaitLoaded().assistants
+            // 项目库要收同一项目下所有开记忆的助手；私有库和全局库仍按 memoryId 对齐。
+            val assistants = MemoryScopes.assistantsForScope(memoryId, all)
+                .filter { it.enableMemory }
+                // 项目库只收真正在用它的人：同项目但用私有库的助手，聊天不该被写进项目库
+                .filter { !MemoryScopes.isProjectScope(memoryId) || it.useProjectMemory }
             // 开着和关了自动整理的助手分开找：混在一起截断的话，关了的助手的对话一直不整理、一直排在前面，
             // 会把要自动整理的对话挤掉
             assistants.partition { it.autoConsolidateMemory }.toList()
@@ -156,7 +163,10 @@ class MemoryConsolidator(
         fullReview: Boolean,
     ): MemoryConsolidationRun? {
         val settings = settingsStore.awaitLoaded()
-        val assistants = settings.assistants.filter { it.enableMemory && it.memoryId == memoryId }
+        // 项目库要收同项目所有在用它的助手，私有/全局库仍是一对一
+        val assistants = MemoryScopes.assistantsForScope(memoryId, settings.assistants)
+            .filter { it.enableMemory }
+            .filter { !MemoryScopes.isProjectScope(memoryId) || it.useProjectMemory }
         if (assistants.isEmpty()) return null
         val assistantIds = assistants.map { it.id }.toSet()
 

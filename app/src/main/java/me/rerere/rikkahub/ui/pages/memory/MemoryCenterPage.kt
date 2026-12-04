@@ -114,6 +114,7 @@ import me.rerere.rikkahub.ui.pages.assistant.detail.MemoryAdvancedSettings
 import me.rerere.rikkahub.ui.pages.assistant.detail.MemoryReextractPicker
 import me.rerere.rikkahub.ui.pages.assistant.detail.MemoryReviewScreen
 import me.rerere.rikkahub.ui.pages.assistant.detail.MemoryStatusSwitches
+import me.rerere.rikkahub.ui.pages.assistant.detail.MemorySharingSection
 import me.rerere.rikkahub.ui.pages.assistant.detail.MemoryTaskHistoryScreen
 import me.rerere.rikkahub.ui.pages.assistant.detail.MemoryUsageScreen
 import me.rerere.rikkahub.ui.theme.CustomColors
@@ -575,6 +576,11 @@ private fun MemoryCenterHome(
             // 1) 使用状态：三个开关决定所选助手的聊天到底用不用记忆
             item(key = "usage-switches") {
                 MemoryStatusSwitches(assistant = assistant, onUpdateAssistant = onUpdateAssistant)
+            }
+
+            // 1.5) 显式共享：只读并入别的助手的记忆库，没有授权就互不可见
+            item(key = "sharing") {
+                MemorySharingSection(assistant = assistant, onUpdateAssistant = onUpdateAssistant)
             }
 
             // 2) 记忆库浏览：只换视角，不动聊天配置
