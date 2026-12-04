@@ -1,5 +1,31 @@
 # 质量与需求台账
 
+## 2026-12-04 · 2.1.0 排空轮：PR 去重与真实代码合入（第一轮）
+
+计划书勾选仍为 **55 / 85**。本节合入的都是「代码完成 / 自动化通过」级证据，没有条目因此改变六态；Draft 与红灯 PR 单独记账。
+
+**已合入**（逐个核对 PR 自身 head 的 Build / Instrumented 结论后才 squash）：
+
+- [#504](https://github.com/cs9527h/Rikkahub-M/pull/504) → `5f1ee218b`：RM-059 删除生成记录时串行化「同记录的重试与恢复」，避免删除与重试并发把记录写回。`Build, test and lint` SUCCESS（[47251653496](https://github.com/cs9527h/Rikkahub-M/actions/runs/47251653496)）；Instrumented 因改动纯 JVM 逻辑跳过。**未验证**：真机图像/视频生成整链（无设备）。
+- [#507](https://github.com/cs9527h/Rikkahub-M/pull/507) → `407a2c44e`：RM-019 页面级深色对比度断言（聊天/设置/主题/文件/关于 × 正常/加载/错误/空态）。Build SUCCESS（[47252125584](https://github.com/cs9527h/Rikkahub-M/actions/runs/47252125584)）。这是**断言层证据**，全页面实际配色修复仍未做，RM-019 不勾选。
+- [#514](https://github.com/cs9527h/Rikkahub-M/pull/514) → `4a040d7f0`：RM-014 抽屉删除整段对话先弹二次确认，与顶栏/消息/历史删除路径一致。Build + Instrumented 均 SUCCESS（[47253052295](https://github.com/cs9527h/Rikkahub-M/actions/runs/47253052295)）。**未验证**：真机长按/误触回归。
+- [#505](https://github.com/cs9527h/Rikkahub-M/pull/505) → `55c7ff16e`：RM-085 每 3 小时巡检 85 项进度、停滞红灯 PR 与发布边界（只读 workflow）。Build SUCCESS（[47252809427](https://github.com/cs9527h/Rikkahub-M/actions/runs/47252809427)）。
+
+**去重**（同一任务只留一份实现）：
+
+- [#503](https://github.com/cs9527h/Rikkahub-M/pull/503) 关闭：RM-039 由 #496/#501 负责，数据层增量的交接清单写在该 PR 评论里。
+- [#510](https://github.com/cs9527h/Rikkahub-M/pull/510) 关闭：与 [#509](https://github.com/cs9527h/Rikkahub-M/pull/509) 是同一 RM-032 实现（同批文件、同提交标题），保留 #509。
+- [#532](https://github.com/cs9527h/Rikkahub-M/pull/532) 关闭：与 [#527](https://github.com/cs9527h/Rikkahub-M/pull/527) 是同一 RM-038 实现，保留 #527（多一条生产回退用例）。
+- [#526](https://github.com/cs9527h/Rikkahub-M/pull/526) 关闭：与 [#529](https://github.com/cs9527h/Rikkahub-M/pull/529) 是同一 RM-033 标注集，保留 #529（有无答案探针 + 生产路径评测）。
+- [#518](https://github.com/cs9527h/Rikkahub-M/pull/518)、[#528](https://github.com/cs9527h/Rikkahub-M/pull/528)、[#525](https://github.com/cs9527h/Rikkahub-M/pull/525) 关闭：纯文档/盘点脚本，不作为任何条目的开发证据。
+
+**红灯诊断**（读过失败日志，不是重跑掩盖）：
+
+- [#512](https://github.com/cs9527h/Rikkahub-M/pull/512) `Build, test and lint` 红是**真实缺陷**：`FinalHttpRequestFieldRegressionTest.capture()` 在非 suspend 函数里调用 suspend 的 `streamText`（[47252861308](https://github.com/cs9527h/Rikkahub-M/actions/runs/47252861308)）。分支已以 `beca8e3f3` 把 `capture` 修为 suspend。
+- [#501](https://github.com/cs9527h/Rikkahub-M/pull/501) `Instrumented tests` 红是 **androidTest 编译错误**：`ProjectMemoryLibraryTest` 对 `AppDatabase` 用了 `use {}`，而它不实现 `Closeable`（[47252402948](https://github.com/cs9527h/Rikkahub-M/actions/runs/47252402948)）。改法（`try/finally { db.close() }`）已写进 PR 评论，未擅自改他人分支。
+- [#508](https://github.com/cs9527h/Rikkahub-M/pull/508) 首轮 `Chat window regression` 红在**用例自身**：harness 的 `historyStart`/`nodes` 不是 Compose 状态，`rebaseHistory` 从未被触发，断言拿局部 `start` 比全局下标。分支已重写为状态机层面的 10k/20k 压力用例。
+- [#506](https://github.com/cs9527h/Rikkahub-M/pull/506) 的 RM-064 用例红在两条**代理断言**不可靠：Activity 实例能否被 GC 受 `ActivityThread.mActivities` 影响，Compose 快照也可能被框架短暂持有。已转 Draft，评论写明改成可确定契约（`isDestroyed` + ViewModel 释放 + 卸载后无残留行）。
+
 ## 2026-12-04 · 2.1.0 开发基线与发布门禁
 
 - [正式版 v2.0.0](https://github.com/cs9527h/Rikkahub-M/releases/tag/v2.0.0) 已于 2026-12-04 01:20:14 UTC 发布，标签对应 `cba75cad8c184fbd8b313643f4039a308fc98e39`。公开 APK 大小为 19,115,746 B，SHA-256 为 `8f10f9b3f98d01303eaedecec03cafc9e02c675371a95512e29a322733260a3f`，与发布资产的 `SHA256SUMS.txt` 一致。下节未发布的记录指的是此前候选阶段，不是现状。
