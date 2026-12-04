@@ -230,7 +230,7 @@ class LongMessagePeekAnchorTest {
      * 注意：语义查询（`getUnclippedBoundsInRoot`）内部会 `waitForIdle`，**不能**放进
      * `runOnIdle {}` 里，否则会抛 IllegalStateException。所以先在测试线程取几何，再断言状态。
      */
-    private fun assertPeekPinned(fixture: Fixture, stage: String) {
+    private fun assertPeekPinned(fixture: Fixture, stage: String, expectAtBottom: Boolean = true) {
         val startTop = markerTop(fixture, START_MARKER)
         val endBottom = markerBottom(fixture, END_MARKER)
         val (viewportTop, rootHeight) = viewportOrigin(fixture)
@@ -294,20 +294,32 @@ class LongMessagePeekAnchorTest {
                 measured >= rendered - 8,
             )
 
-            // 不能留可滚动的空白：补白要把内容一直铺到内容区底部。
-            // 注意方向——末行底边必须 **≥** 视口底边（末行可能在底部被裁掉几像素），
-            // 小于它就是「内容结束得比视口早」，也就是回复下面那段滚不到头的空白。
+            // 「不留可滚动的空白」只在生成结束、窗口已裁回最近一页时成立：那时补白把内容
+            // 正好铺到内容区底部。流式增长期间锚点钉在旧消息上、列表**本来就不在底部**，
+            // 末行底边必然会超出内容区底边，这时候断言「铺到底」等于要求两个互斥状态同时成立。
             val last = layout.visibleItemsInfo.last()
             val lastEnd = last.offset + last.size
             val contentBottom = layout.viewportSize.height - after
-            assertTrue(
-                "$stage：内容必须铺到内容区底部，不能留空白（lastEnd=$lastEnd limit=$contentBottom）",
-                lastEnd >= contentBottom - 2,
-            )
-            assertTrue(
-                "$stage：内容不能超出内容区太多，否则说明没有停在底部（lastEnd=$lastEnd limit=$contentBottom）",
-                lastEnd <= contentBottom + 16,
-            )
+            if (expectAtBottom) {
+                // 方向：末行底边必须 **≥** 内容区底边（末行可能在底部被裁掉几像素）；
+                // 小于它就是「内容结束得比视口早」，也就是回复下面那段滚不到头的空白。
+                assertTrue(
+                    "$stage：内容必须铺到内容区底部，不能留空白（lastEnd=$lastEnd limit=$contentBottom）",
+                    lastEnd >= contentBottom - 2,
+                )
+                assertTrue(
+                    "$stage：内容不能超出内容区太多，否则说明没有停在底部（lastEnd=$lastEnd limit=$contentBottom）",
+                    lastEnd <= contentBottom + 16,
+                )
+            } else {
+                // 流式期间：补白仍会把行撑到内容区底部，所以不能拿 lastEnd 判定；
+                // 真正要证的是「锚点之后还有内容在长」——回复行必须已经排在锚点下面。
+                assertTrue(
+                    "$stage：流式期间锚点之后必须还有回复行（anchorIndex=${row.index} " +
+                        "visible=${layout.visibleItemsInfo.map { it.index }}）",
+                    layout.visibleItemsInfo.any { it.index > row.index },
+                )
+            }
         }
     }
 
@@ -372,6 +384,9 @@ class LongMessagePeekAnchorTest {
         show(fixture)
         send(fixture)
         assertPeekPinned(fixture, "发送后")
+        // 流式增长前记下锚点位置：增长过程中它必须原地不动。
+        val offsetBeforeGrowth = fixture.list.firstVisibleItemScrollOffset
+        val bottomBeforeGrowth = markerBottom(fixture, END_MARKER) - viewportOrigin(fixture).first
 
         // 流式回复变高：末尾节点补白重算，锚点不能被顶离 Peek 位置。
         compose.runOnIdle {
@@ -395,7 +410,20 @@ class LongMessagePeekAnchorTest {
             )
         }
         compose.waitForIdle()
-        assertPeekPinned(fixture, "流式回复增长后")
+        // 流式期间列表不在底部（还有回复在长），所以不要求「铺到底」，只要求
+        // 锚点仍是同一条消息、露出量仍在 Peek 带内、且偏移不随回复增长而漂移。
+        assertPeekPinned(fixture, "流式回复增长后", expectAtBottom = false)
+        val bottomAfterGrowth = markerBottom(fixture, END_MARKER) - viewportOrigin(fixture).first
+        assertEquals(
+            "流式增长期间锚点偏移不能漂移（before=$offsetBeforeGrowth）",
+            offsetBeforeGrowth,
+            fixture.list.firstVisibleItemScrollOffset,
+        )
+        assertEquals(
+            "流式增长期间露出量不能变（before=$bottomBeforeGrowth）",
+            bottomBeforeGrowth,
+            bottomAfterGrowth,
+        )
     }
 
     @Test
