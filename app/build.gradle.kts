@@ -139,6 +139,10 @@ android {
             excludes += "META-INF/com/android/build/gradle/app-metadata.properties"
             excludes += "META-INF/native-image/**"
             excludes += "META-INF/*.version"
+            // RM-073：同一个路径在 APK 里出现 10 次（10 个 AAR 各自打了一份
+            // androidx.annotation 的 LICENSE.txt，字节完全相同）。pickFirsts 保留一份、
+            // 丢掉其余 9 份，许可文本仍然在包里，只是不再重复 10 行同样的字。
+            pickFirsts += "META-INF/androidx/annotation/annotation/LICENSE.txt"
         }
     }
     tasks.withType<KotlinCompile>().configureEach {
