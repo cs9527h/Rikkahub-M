@@ -31,10 +31,20 @@
 | androidTest | 页面标题/双页签/表单可达、200% 字号下命中区域断言 | 随 `a8bbf737` CI |
 | 设计/工程门禁（本次踩到的真实门禁，已全部修好） | `test_rm011_inventory.py`（Expressive 棘轮）、`dead_code_scan --check-baseline`、lint（`MissingTranslation`、`LocalContextGetResourceValueCall`） | 随 CI |
 
-## 3. 外部环境最终验收（未完成，登记缺口）
+## 3. 外部环境最终验收
 
-1. **生产部署未完成**：`/telemetry` 现有部署只挂了统计与诊断，nginx 还没转发 `/telemetry/v1/feedback*`、`/telemetry/admin/api/feedback*`，请求体上限也需提到 24 MiB。当前在真机上提交会得到真实失败（404/连接错误），客户端会显示错误并允许手动重试——**这不算可用**。
-2. **真实链路联调未做**：没有真实 201 返回 `public_id`/`query_token` 的真机记录，也没有管理端在真实数据上的截图验证。
+### 已完成（2026-12-04 深夜，生产环境实测）
+
+1. **生产部署**：`8.133.167.195` 的 `rm-telemetry-telemetry-1` 已用 master 代码重新构建（镜像 `rm-telemetry-telemetry:latest`，旧镜像留 `:prev` 标签，代码目录留 `/opt/rm-telemetry/app_prev`，配置留 `/root/mate-https.conf.bak.feedback-telemetry.*`）。nginx 新增三条通道后 `nginx -t` 通过并 reload：
+   - `/telemetry/v1/feedback`（`client_max_body_size 24m`，`proxy_read_timeout 60s`，`access_log off`）
+   - `/telemetry/admin/api/feedback`、`/telemetry/admin/api/announcements`（`limit_req zone=rmtelconsole burst=10`，令牌由容器逐请求校验）
+   原来 `location /telemetry/` 的 `client_max_body_size 64k` 会把带图反馈直接 413 掉，这是「合了代码也用不了」的真正原因。
+2. **真实链路联调（无 mock）**：对 `https://8.133.167.195/telemetry` 发 12 条真实请求，全过：
+   `/v1/feedback/policy` 200 且返回真实配置（保留 180 天 / ≤3 张 / 单张 4 MiB）→ 带图私密提交 201 拿到 `public_id` + `query_token` → 凭证读详情 200、匿名读 403 → 私密不进公开流 → 管理列表可见、`stats` 计数正确 → 错误令牌 401 → 管理员回复 200 → 标记 `resolved` 200 → 管理端取图 200（重编码后 139 B JPEG）→ 作者删除 204 → 删除后详情 404。
+   另用一张 786 KB JPEG（JSON 体 1.05 MB）单独验证体积通道：201 提交成功，随即删除，证明不再被 64k 拦截。
+
+### 仍未完成（登记缺口）
+
 3. **UI 观感未人工验收**：窄屏、200% 字号、深色主题、各语言只有静态保证与一条冒烟用例，缺人工过目与录屏。
 4. **i18n 未完成**：用户端新增文案本轮放在 `values/` 并标 `translatable="false"`（英文用户会看到中文），补 9 个语言的 `strings_feedback.xml` 是下一轮独立工作。
 5. **管理端缺项**（服务端契约限制）：工单没有 `title`/`pinned` 字段，列表用 `public_id` + 正文摘要；分页游标已支持但界面只拉首页；分类筛选接口支持但未做 UI chip。
