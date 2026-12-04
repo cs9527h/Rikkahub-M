@@ -25,6 +25,17 @@ interface EmbeddingProvider {
      */
     fun embed(text: String): FloatArray?
 
+    /**
+     * 查询向量。默认走同步 [embed]（离线实现）；远端实现覆盖成 suspend 的带超时请求。
+     */
+    suspend fun embedQuery(text: String): FloatArray? = embed(text)
+
+    /**
+     * 批量文档向量，顺序与入参严格对应；某项返回 null 表示这条没有可用向量。
+     * 默认逐条调用 [embed]，远端实现一次请求批量编码。
+     */
+    suspend fun embedDocuments(texts: List<String>): List<FloatArray?> = texts.map { embed(it) }
+
     /** 向量维度；同一次召回里记忆向量与查询向量必须同维度。 */
     val dimension: Int
 

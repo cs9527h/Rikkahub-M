@@ -180,6 +180,9 @@ internal val SETTINGS_FIELDS: List<SettingsField<*, *>> = with(SettingsStore) {
         // 备份提醒
         json(BACKUP_REMINDER_CONFIG, Settings::backupReminderConfig) { copy(backupReminderConfig = it) },
 
+        // RM-038 语义向量召回（全局）。删掉这个键等于回到纯关键词召回。
+        json(MEMORY_EMBEDDING, Settings::memoryEmbedding) { copy(memoryEmbedding = it) },
+
     )
 }
 

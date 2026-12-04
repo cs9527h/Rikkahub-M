@@ -1,5 +1,8 @@
 package me.rerere.rikkahub.ui.pages.assistant.detail
 
+import me.rerere.rikkahub.ui.theme.RmTheme
+import me.rerere.ai.provider.ProviderSetting
+import me.rerere.rikkahub.data.ai.memory.supportsEmbeddings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -147,6 +150,8 @@ internal fun MemoryAdvancedSettings(
     val scope = rememberCoroutineScope()
     var budgetDialog by remember { mutableStateOf<BudgetKind?>(null) }
     var budgetInput by remember { mutableStateOf("") }
+    var embeddingModelDialog by remember { mutableStateOf(false) }
+    var embeddingModelInput by remember { mutableStateOf("") }
     var timeDialog by remember(assistant.id) { mutableStateOf(false) }
     var timeInput by remember(assistant.id) { mutableStateOf("") }
 
@@ -173,6 +178,34 @@ internal fun MemoryAdvancedSettings(
                 }) { Text(stringResource(R.string.assistant_page_save)) }
             },
             dismissButton = { TextButton(onClick = { timeDialog = false }) { Text(stringResource(R.string.assistant_page_cancel)) } },
+        )
+    }
+
+    if (embeddingModelDialog) {
+        AlertDialog(
+            onDismissRequest = { embeddingModelDialog = false },
+            title = { Text("Embedding 模型") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value)) {
+                    Text("填写所选供应商的向量模型名，例如 text-embedding-3-small、BAAI/bge-m3。模型或维度写错时召回会自动退回关键词，不会给出错误结果。")
+                    TextField(
+                        value = embeddingModelInput,
+                        onValueChange = { embeddingModelInput = it.take(120) },
+                        label = { Text("模型名") },
+                        singleLine = true,
+                    )
+                }
+            },
+            confirmButton = {
+                val model = embeddingModelInput.trim()
+                TextButton(enabled = model.isNotEmpty(), onClick = {
+                    scope.launch {
+                        settingsStore.update { it.copy(memoryEmbedding = it.memoryEmbedding.copy(model = model)) }
+                    }
+                    embeddingModelDialog = false
+                }) { Text("保存") }
+            },
+            dismissButton = { TextButton(onClick = { embeddingModelDialog = false }) { Text("取消") } },
         )
     }
 
@@ -276,6 +309,61 @@ internal fun MemoryAdvancedSettings(
                         supportingContent = { Text("所有助手共用的整理模型；未配置时使用快速模型或聊天模型。") },
                         onClick = onOpenModels,
                     )
+                }
+                val embedding = settings.memoryEmbedding
+                val embeddingCandidates = settings.providers.filter { it.supportsEmbeddings() }
+                CardGroup(title = { Text("语义向量召回（全局）") }) {
+                    switchItem(
+                        checked = embedding.enabled,
+                        enabled = embeddingCandidates.isNotEmpty(),
+                        onCheckedChange = { on ->
+                            scope.launch {
+                                settingsStore.update { current ->
+                                    val config = current.memoryEmbedding
+                                    val picked = config.providerId ?: embeddingCandidates.firstOrNull()?.id
+                                    current.copy(memoryEmbedding = config.copy(enabled = on, providerId = picked))
+                                }
+                            }
+                        },
+                        headlineContent = { Text("启用向量召回") },
+                        supportingContent = {
+                            Text(
+                                if (embeddingCandidates.isEmpty()) {
+                                    "需要一个 OpenAI 兼容、提供 /embeddings 的 API Key 供应商。"
+                                } else {
+                                    "开启后会把记忆片段正文发给所选服务计算向量；超时或失败自动退回关键词召回。"
+                                }
+                            )
+                        },
+                    )
+                    if (embedding.enabled && embeddingCandidates.isNotEmpty()) {
+                        val current = embeddingCandidates.firstOrNull { it.id == embedding.providerId }
+                            ?: embeddingCandidates.first()
+                        item(
+                            headlineContent = { Text("向量供应商") },
+                            supportingContent = {
+                                Text("${current.name} · ${(current as? ProviderSetting.OpenAI)?.baseUrl.orEmpty()}")
+                            },
+                            onClick = {
+                                val next = embeddingCandidates[
+                                    (embeddingCandidates.indexOf(current) + 1) % embeddingCandidates.size
+                                ]
+                                scope.launch {
+                                    settingsStore.update {
+                                        it.copy(memoryEmbedding = it.memoryEmbedding.copy(providerId = next.id))
+                                    }
+                                }
+                            },
+                        )
+                        item(
+                            headlineContent = { Text("向量模型") },
+                            supportingContent = { Text(embedding.model) },
+                            onClick = {
+                                embeddingModelInput = embedding.model
+                                embeddingModelDialog = true
+                            },
+                        )
+                    }
                 }
                 val sharable = shareableMemoryTargets(assistant, settings.assistants)
                 if (sharable.isNotEmpty() && !assistant.useGlobalMemory) {
