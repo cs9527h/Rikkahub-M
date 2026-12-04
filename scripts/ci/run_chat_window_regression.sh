@@ -22,6 +22,8 @@ classes=(
   me.rerere.rikkahub.ui.pages.chat.ComposeCompositionLeakTest
   # RM-002：长会话编辑/删除/分叉/翻页的压力回归
   me.rerere.rikkahub.ui.pages.chat.LongChatEditDeleteBranchStressTest
+  # RM-004：键盘弹出不遮挡输入框、反复 IME 切换列表不漂移
+  me.rerere.rikkahub.ui.pages.chat.ChatComposerOcclusionTest
 )
 
 results=app/build/outputs/androidTest-results

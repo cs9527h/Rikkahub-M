@@ -28,6 +28,7 @@ on:
       - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/ChatSessionMemoryPssTest.kt
       - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/ComposeCompositionLeakTest.kt
       - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/LongChatEditDeleteBranchStressTest.kt
+      - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/ChatComposerOcclusionTest.kt
       - .github/workflows/chat-window-regression.yml
       - scripts/ci/run_chat_window_regression.sh
   workflow_dispatch:
@@ -62,6 +63,7 @@ jobs:
           changed=$(git diff --name-only FETCH_HEAD HEAD)
           if printf '%s\n' "$changed" | grep -qE \
             '(ChatList|ChatMessageWindow|ChatScrollAnchor|ChatPage)\.kt|ConversationSession\.kt|ChatService\.kt|ChatWindowScrollRegressionTest|LongChatSendAnchorTest|LongChatSendLifecycleTest|ChatSessionMemoryPssTest|ComposeCompositionLeakTest|LongChatEditDeleteBranchStressTest|chat-window-regression\.yml|run_chat_window_regression\.sh'; then
+            '(ChatList|ChatMessageWindow|ChatScrollAnchor|ChatPage)\.kt|ConversationSession\.kt|ChatService\.kt|ChatWindowScrollRegressionTest|LongChatSendAnchorTest|LongChatSendLifecycleTest|ChatSessionMemoryPssTest|ComposeCompositionLeakTest|ChatComposerOcclusionTest|chat-window-regression\.yml|run_chat_window_regression\.sh'; then
             echo relevant=true >> "$GITHUB_OUTPUT"
           else
             echo relevant=false >> "$GITHUB_OUTPUT"
