@@ -1,47 +1,86 @@
 {
   "schema": 1,
-  "note": "RM-073 体积基线。数字来自 .github/workflows/apk-size.yml 的真实构建产物（同一次运行同时构建 debug 与 release，同 ABI、同签名配置、同 R8 规则），由 scripts/ci/apk_size_report.py 统计。更新基线必须在同一个 PR 里说明增长原因。",
+  "note": "RM-073 体积基线。数字来自 .github/workflows/apk-size.yml 的真实构建产物（同一次运行同时构建 debug 与 release，同 ABI、同签名配置、同 R8 规则），由 scripts/ci/apk_size_report.py 统计。更新基线必须在同一个 PR 里说明增长原因。 本轮（#? RM-073）在测量分支上做了同 commit 的 -repackageclasses A/B：开启 19,153,438 B / 关闭 19,163,690 B，收益 10,252 B（见 docs/perf/APK_SIZE.md 第 6 节）；相对基线 8785b2a58 的增长来自其间合入的功能 PR，不是本轮改动。",
   "measured_at": "2026-12-04",
   "source": {
     "repository": "cs9527h/Rikkahub-M",
-    "commit": "8785b2a5829e9907f9d597582857f79df3ed5df9",
+    "commit": "b36d1f6ba",
     "workflow": ".github/workflows/apk-size.yml",
-    "ci_run": "https://github.com/cs9527h/Rikkahub-M/actions/runs/47147873160",
+    "ci_run": "https://github.com/cs9527h/Rikkahub-M/actions/runs/47279058081",
     "device_kind": "n/a",
     "build_flavor": "github",
-    "abis": ["arm64-v8a", "x86_64"]
+    "abis": [
+      "arm64-v8a",
+      "x86_64"
+    ]
   },
   "variants": {
     "release": {
       "file": "app-github-release.apk",
-      "size": 18890454,
-      "entries_uncompressed": 44279586,
+      "size": 19153438,
+      "entries_uncompressed": 44682527,
       "dex_count": 2,
-      "dex_uncompressed": 19741648,
-      "class_count": 16785,
+      "dex_uncompressed": 19932168,
+      "class_count": 16903,
       "categories": {
-        "dex": {"uncompressed": 19741648, "compressed": 8885101},
-        "so": {"uncompressed": 13108864, "compressed": 5559705},
-        "other": {"uncompressed": 3819779, "compressed": 2185310},
-        "assets": {"uncompressed": 6391821, "compressed": 1437691},
-        "res": {"uncompressed": 1116744, "compressed": 722135},
-        "META-INF": {"uncompressed": 109572, "compressed": 40101}
+        "dex": {
+          "uncompressed": 19932168,
+          "compressed": 8946364
+        },
+        "so": {
+          "uncompressed": 13108864,
+          "compressed": 5559705
+        },
+        "other": {
+          "uncompressed": 4017891,
+          "compressed": 2383417
+        },
+        "assets": {
+          "uncompressed": 6397090,
+          "compressed": 1441233
+        },
+        "res": {
+          "uncompressed": 1116928,
+          "compressed": 722171
+        },
+        "META-INF": {
+          "uncompressed": 109586,
+          "compressed": 40113
+        }
       }
     },
     "debug": {
       "file": "app-github-debug.apk",
-      "size": 64067590,
-      "entries_uncompressed": 169186502,
+      "size": 64498758,
+      "entries_uncompressed": 169963115,
       "dex_count": 39,
-      "dex_uncompressed": 139006656,
-      "class_count": 77689,
+      "dex_uncompressed": 139569272,
+      "class_count": 77970,
       "categories": {
-        "dex": {"uncompressed": 139006656, "compressed": 49660367},
-        "so": {"uncompressed": 13145656, "compressed": 6045091},
-        "res": {"uncompressed": 6063860, "compressed": 3598808},
-        "other": {"uncompressed": 4484543, "compressed": 2845659},
-        "assets": {"uncompressed": 6376982, "compressed": 1667086},
-        "META-INF": {"uncompressed": 109654, "compressed": 40124}
+        "dex": {
+          "uncompressed": 139569272,
+          "compressed": 49880160
+        },
+        "so": {
+          "uncompressed": 13145656,
+          "compressed": 6045091
+        },
+        "res": {
+          "uncompressed": 6064044,
+          "compressed": 3598846
+        },
+        "other": {
+          "uncompressed": 4694439,
+          "compressed": 3055559
+        },
+        "assets": {
+          "uncompressed": 6380050,
+          "compressed": 1668528
+        },
+        "META-INF": {
+          "uncompressed": 109654,
+          "compressed": 40124
+        }
       }
     }
   }

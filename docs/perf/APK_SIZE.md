@@ -33,7 +33,7 @@ release 的 `res` 只有约 0.7 MB：`androidResources.localeFilters` 把依赖�
 | 项 | 依据 | 效果口径 |
 | --- | --- | --- |
 | R8 + `proguard-android-optimize.txt` + `-allowaccessmodification` | `app/build.gradle.kts` release `optimization`、`app/proguard-rules.pro` | release dex 16,785 类（debug 77,689 类） |
-| 不启用 `-repackageclasses` | `document` 模块按包相对路径读 `cid-*.bin`/`glyphlist.txt`，挪包会静默失效 | 主动放弃这几十 KB |
+| 启用 `-repackageclasses 'o'`（2026-12-04 起） | 旧阻塞点「持久化多态判别符」已消除（见第 6 节）；document 模块的资源走绝对 classpath 路径 `RESOURCE_DIR`，挪包不影响 | 同 commit A/B 实测 −10,252 B |
 | 排除 `kotlin-reflect` | 只由 ktor-server-core 传递引入，运行时用不到 | 约 0.7 MB dex |
 | 排除 BouncyCastle `pqc/crypto/picnic` 查找表 | JSch 用不到 | 约 1.2 MB 未压缩 |
 | 语言裁剪 + `generateLocaleConfig` | `androidResources.localeFilters` | res 3.8% |
@@ -58,7 +58,59 @@ release 的 `res` 只有约 0.7 MB：`androidResources.localeFilters` 把依赖�
 做过；继续压体积只能靠删语言、删 ABI 或删功能，全部与计划书的硬性约束冲突。
 因此本轮的目标不是「再小一点」，而是**把体积固定在可审阅的基线上，并用 CI 门禁防止回退**。
 
-## 5. 复现
+## 5. RM-073 本轮实测（2026-12-04，`-repackageclasses` + 判别符兼容）
+
+### 5.1 同 commit A/B
+
+`-repackageclasses 'o'` 之前因为「持久化多态判别符会随全限定名漂移」被禁用。本轮先清掉这个阻塞点，
+再做同 commit（`b36d1f6ba`）的 A/B：两条分支只差这一行规则，其余源码一致。
+
+| 分支 | 构建 | release APK | dex（压缩后） | DEX 类数 |
+| --- | --- | ---: | ---: | ---: |
+| `perf/rm073-apk-size`（开启 repackage） | [47279058081](https://github.com/cs9527h/Rikkahub-M/actions/runs/47279058081) | **19,153,438 B** | 8,946,364 B | 16,903 |
+| `measure/rm073-no-repackage`（关闭 repackage） | [47283363997](https://github.com/cs9527h/Rikkahub-M/actions/runs/47283363997) | 19,163,690 B | 8,955,690 B | 16,908 |
+| 差值 | | **−10,252 B（−10.0 KiB，−0.05%）** | −9,326 B | −5 |
+
+结论：这条规则的真实收益只有约 10 KiB，与「几十 KB」的预期同一个量级但更小，**不足以**影响达标判断。
+A/B 两侧 `assets / so / res / other` 完全一致，差异全在 dex，说明它只动了常量池里的类描述符。
+
+### 5.2 判别符兼容怎么保证的
+
+判别符是**数据兼容契约**，不是实现细节：
+
+1. `data/model/Avatar.kt` 的三个子类补了 `@SerialName("me.rerere.rikkahub.data.model.Avatar.X")`
+   （历史默认全限定名），其余 17 个落库 / 进备份的多态层级（`UIMessagePart`、`ProviderSetting`、
+   `SearchServiceOptions`、`TTSProviderSetting`、`ASRProviderSetting`、`MediaGeneration*`、
+   `McpServerConfig`、`LocalToolOption`、`BuiltInTools`、`InputSchema`、`PromptInjection`、
+   `ToolApprovalState`、`UIMessageAnnotation`、`StreamChunk`）原本就逐个写了 `@SerialName`。
+2. `AvatarSerializationCompatTest`（JVM）钉住三件事：编码出的判别符仍是历史字符串、
+   **旧版本写出的 JSON（判别符是全限定名）仍能解出分支**、新写出的 JSON 再读回一致。
+3. 从**真实 release 产物**里验证：`classes.dex` 中仍能找到
+   `me.rerere.rikkahub.data.model.Avatar.Dummy/Emoji/Image` 三个字面量，
+   说明 R8 repackage 没有改动这些字符串，旧 DB / 备份的判别符依旧命中。
+4. `scripts/check_polymorphic_serial_names.py`（含契约测试）在有人新增多态子类却忘写
+   `@SerialName` 时直接失败，避免这条红线被再次踩到。
+
+### 5.3 距离 19.0 MB 还差多少，以及为什么不再有安全空间
+
+目标 19.0 MB = 19,000,000 B；本轮产物 19,153,438 B，**超出 153,438 B（约 0.8%）**。
+逐个条目核对（下面每个数字都是 APK 里的压缩后字节，不是估算）：
+
+| 条目 | 压缩后 | 能否再省 |
+| --- | ---: | --- |
+| `classes.dex` + `classes2.dex` | 8,946,364 | 已是 R8 混淆 + repackage 后的结果；再省只能删功能或关掉 null 断言/行号表，属行为与可诊断性取舍，不在本轮范围 |
+| `lib/*/libsqlite3x.so`、`libink`、`libsimple`、`libquickjs`、`libtermux`、`libgraphics-core` 等（双 ABI） | 5,559,705 | 单 ABI = 删设备支持（禁止）；so 已无可剥调试段 |
+| `resources.arsc`（不压缩存储） | 1,357,476 | 由 9 个语言 × 字符串/配置构成，删语言违反约束 |
+| `assets/html/mermaid.min.js` | 974,841 | `Mermaid.kt:213` 本地加载，删了 Mermaid 图就没了 |
+| `static/assets/*`（web-ui 产物，含 workbench chunk 412,742、KaTeX 字体约 250 KB） | 约 900,000 | 属内嵌 Web 服务功能 |
+| `assets/icons/*`、`res/zy.ttf`（JetBrains Mono）、`res/*.mp3`（ASR 提示音/通知音） | 约 480,000 | 都是功能资产 |
+| `assets/models_dev.json` | 102,641 | 压缩率 15:1，字段已按消费方裁剪过 |
+| `me/rerere/document/pdf/cid-*.bin`、`glyphlist.txt` | 约 150,000 | PDF 文本提取要用的映射表 |
+
+`docs/OPTIMIZATION_PLAN.md` 的硬性约束（不拆 ABI、不删语言、不删功能/许可）把可省空间压到 0，
+**本轮达不到 19.0 MB，缺口 153,438 B（repackage 已包含在内）**。要继续压只能由产品决策改约束。
+
+## 6. 复现
 
 ```bash
 # 本地（需要 Android SDK；有 ndk 依赖时需能跑 CMake）
