@@ -317,7 +317,9 @@ class ChatService(
             // 先压缩再处理收件箱：压缩任务结束时会再回到这里
             if (cause == null && launchAutoCompressIfNeeded(session) != null) return@launch
             // 没有页面引用、没有排队消息时，落库已完成，安全裁回最近一页；数据库仍是全量。
-            if (cause == null) session.trimHistoryToRecent()
+            // 失败和用户停止也要走这一步：这一轮失败后会话仍然停在万条全量上，页面一旦离开，
+            // 那份全量就再没有理由留在内存里，而旧实现只在成功时裁剪（RM-006）。
+            session.trimHistoryToRecent()
             dispatchInbox(session.id)
         }
     }

@@ -1068,6 +1068,56 @@ class ConversationSessionTest {
         assertEquals(10_000, store.persisted!!.messageNodes.size)
     }
 
+    /** 万条会话，每条带一张图片：附件引用缓存会以节点为键把它们记下来 */
+    private fun longAttachedConversation(id: Uuid, total: Int = 10_000): Conversation =
+        Conversation.ofId(id).updateCurrentMessages(
+            (0 until total).map { index ->
+                UIMessage.user("m$index")
+                    .copy(parts = listOf(UIMessagePart.Image("file:///tmp/attached-$index.png")))
+            }
+        )
+
+    @Test
+    fun `trimming releases the nodes the attachment reference cache is keyed on`() = runBlocking {
+        val id = Uuid.random()
+        val full = longAttachedConversation(id)
+        val store = FakeConversationStore(full)
+        val session = ConversationSession(id, full, this, store, {})
+        session.initialize(load = { full })
+
+        // ChatService 每次会话更新都会取一次附件引用快照，缓存因此把整份历史的节点收成 IdentityHashMap 的键
+        session.attachmentReferenceSnapshot()
+        assertEquals(10_000, session.retainedAttachmentCacheCount)
+
+        assertTrue(session.trimHistoryToRecent(keep = 120))
+
+        // 只有状态换成窗口、缓存还留着整份历史的实现会让这个数字停在 10,000，9,880 个节点就仍被引用
+        assertEquals(120, session.retainedNodeCount)
+        assertEquals(0, session.retainedAttachmentCacheCount)
+
+        // 再取一次快照只重建窗口那一页；窗口外节点的附件仍按 URL 受保护，后台清理不会删掉它们
+        val snapshot = session.attachmentReferenceSnapshot()
+        assertEquals(120, session.retainedAttachmentCacheCount)
+        assertTrue(snapshot.referencesComplete)
+        assertTrue("file:///tmp/attached-0.png" in snapshot.protectedUrls)
+        assertTrue("file:///tmp/attached-9999.png" in snapshot.protectedUrls)
+    }
+
+    @Test
+    fun `evicting a session also releases the nodes its attachment cache still holds`() = runBlocking {
+        val id = Uuid.random()
+        val full = longAttachedConversation(id, total = 2_000)
+        val store = FakeConversationStore(full)
+        val session = ConversationSession(id, full, this, store, {})
+        session.initialize(load = { full })
+        session.attachmentReferenceSnapshot()
+        assertEquals(2_000, session.retainedAttachmentCacheCount)
+
+        // 注册表回收会话时可能还有页面/事件流短暂持有这个对象，缓存不能继续把历史钉在内存里
+        session.cleanup()
+        assertEquals(0, session.retainedAttachmentCacheCount)
+    }
+
     @Test
     fun `reloading full history after a trim restores a full write baseline`() = runBlocking {
         val id = Uuid.random()
