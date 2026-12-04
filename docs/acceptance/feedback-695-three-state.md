@@ -1,0 +1,46 @@
+# #695 帮助与反馈：三态记录（2026-12-04）
+
+新增专项，**不动原 85 项分母与验收标准**。状态按「生产代码 / AI 可执行自动化 / 外部环境最终验收」三态分开记，不合并。
+
+## 1. 生产代码
+
+| 层 | 位置 | 状态 |
+| --- | --- | --- |
+| 服务端 | `telemetry-server/app/feedback.py`（+ `db.py` 表、`main.py` 挂载与启动期清理、`cleanup.py` 保留期） | 已合入 master（`2f0cf5d13`） |
+| 服务端契约 | `docs/FEEDBACK.md` | 已合入 master |
+| 客户端数据层 | `app/.../data/feedback/`：`FeedbackContract.kt`（与服务端逐字对齐）、`FeedbackClient.kt`、`FeedbackLocalStore.kt`、`FeedbackScreenshots.kt`、`FeedbackDiagnostics.kt` | PR #708 |
+| 用户端 UI | `app/.../ui/pages/feedback/`：`HelpFeedbackPage.kt`（全部/我的双页签、公告、公开信息流、搜索）、`FeedbackSubmitSection.kt`（分类/正文/联系方式/可见性/≤3 张截图/可选诊断二次确认/`/policy` 真值）、`FeedbackDetailSection.kt`（状态、往来消息、补充说明、凭证打码与复制、删除二次确认）、`FeedbackParts.kt` | PR #708 |
+| 入口 | `SettingPage.kt`「关于」与「快速入门」之间新增「帮助与反馈」 | PR #708 |
+| 管理后台 | `data/feedback/FeedbackAdminClient.kt`、`ui/pages/setting/SettingFeedbackAdminPage.kt`（令牌复用 `DeveloperOptions.adminToken`，反馈 + 公告两页签）、`SettingDeveloperPage.kt` 入口 | PR #706 |
+
+关键约束落实情况：
+
+- **复用基础设施**：同一台服务端与 HTTPS（`https://8.133.167.195/telemetry`）、同一枚 `TELEMETRY_ADMIN_TOKEN`，一次授权统计/诊断/反馈三块通用；未新建管理员账号体系。
+- **公开与私密隔离**：`visibility` 默认 `private`，只有用户显式选择才 `public`；公开信息流只回摘要（不含联系方式与截图）。
+- **凭证不可枚举**：`public_id` 可给人读，但查询/补充/删除/取图都必须带 `X-Feedback-Token`，服务端只存 `sha256(query_token)`；凭证不写日志、不随设置备份外流（独立 DataStore 文件）。
+- **不伪造**：`/policy` 拿不到就禁用提交并可重试；提交失败显示服务端真实错误，不做假成功；截图在客户端重编码为 PNG（剥 EXIF）并按 3 MiB/张自检，服务端再按真实字节做结构校验与元数据剥离。
+- **无额外后台开销**：无轮询、无 WorkManager 周期任务，全部用户动作触发。
+
+## 2. AI 可执行自动化
+
+| 门禁 | 覆盖 | 结果 |
+| --- | --- | --- |
+| `telemetry-server/tests/test_feedback.py` | 提交 / 越权 / 限流 / 容量 / 类型 / 去元数据 / 回复 / 完成与重开 / 删除 / 公告 / 保留期（含启动期清理） | 84→88 passed |
+| JVM 单测 `FeedbackClientTest` / `FeedbackDiagnosticsTest` / `FeedbackLocalStoreTest` | 契约解析（未知字段、缺省值、坏负载）、错误分类（429/403/404/5xx/IO）、凭证往返与去重、白名单字段、日志行不含凭证 | 随 PR #708 CI |
+| JVM 单测 `FeedbackAdminClientTest` | 列表/统计/详情/公告解析、401/403/429/5xx/422 分类、三态流转 | 随 PR #706 CI |
+| `HelpFeedbackPageTest`（androidTest） | 标题/副标题/双页签存在、入口打开表单、200% 字号下主操作命中 ≥48dp | 随 PR #708 CI |
+| 设计/工程门禁 | `test_rm011_inventory.py`（Expressive 棘轮）、`dead_code_scan --check-baseline`、lint（`MissingTranslation`、`LocalContextGetResourceValueCall`） | 随 CI |
+
+## 3. 外部环境最终验收（未完成，登记缺口）
+
+1. **生产部署未完成**：`/telemetry` 现有部署只挂了统计与诊断，nginx 还没转发 `/telemetry/v1/feedback*`、`/telemetry/admin/api/feedback*`，请求体上限也需提到 24 MiB。当前在真机上提交会得到真实失败（404/连接错误），客户端会显示错误并允许手动重试——**这不算可用**。
+2. **真实链路联调未做**：没有真实 201 返回 `public_id`/`query_token` 的真机记录，也没有管理端在真实数据上的截图验证。
+3. **UI 观感未人工验收**：窄屏、200% 字号、深色主题、各语言只有静态保证与一条冒烟用例，缺人工过目与录屏。
+4. **i18n 未完成**：用户端新增文案本轮放在 `values/` 并标 `translatable="false"`（英文用户会看到中文），补 9 个语言的 `strings_feedback.xml` 是下一轮独立工作。
+5. **管理端缺项**（服务端契约限制）：工单没有 `title`/`pinned` 字段，列表用 `public_id` + 正文摘要；分页游标已支持但界面只拉首页；分类筛选接口支持但未做 UI chip。
+
+## 4. 已知风险
+
+- 限流是进程内存态：多 worker 或重启即重置，NAT 后的用户会互相挤占额度。
+- 管理端令牌即全量读图权限：令牌泄露等于反馈正文 + 截图泄露（既有设计，非本次引入）。
+- JPEG 只剥 APP1–APP15/COM（保留 APP0/JFIF），PNG 保留 `pHYs`/`gAMA`：这些不含个人标识，但要「零元数据」还需再权衡解码兼容性。
