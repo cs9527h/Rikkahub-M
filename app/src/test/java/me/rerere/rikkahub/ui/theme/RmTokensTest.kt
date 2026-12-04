@@ -49,6 +49,7 @@ class RmTokensTest {
         assertTrue("按下后的气泡圆角要小于常态，才有收拢感", shapes.bubblePressed < shapes.bubble)
         assertTrue("气泡尾巴圆角必须小于主体圆角", shapes.bubbleTail < shapes.bubble)
         assertEquals("卡片/气泡按压中间态不能超过常态圆角", true, shapes.bubblePressed in 1 until shapes.bubble)
+        assertTrue("列表卡片圆角必须夹在中号与大号之间：${shapes.card}", shapes.card in (shapes.md + 1) until shapes.lg)
     }
 
     @Test
