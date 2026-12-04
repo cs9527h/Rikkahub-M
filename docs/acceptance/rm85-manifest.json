@@ -8,15 +8,25 @@
     {
       "id": "RM-001",
       "checked": false,
-      "evidence": {},
+      "evidence": {
+        "prs": [
+          528
+        ],
+        "commits": [
+          "56045bc"
+        ],
+        "ci_runs": [
+          47254363327
+        ]
+      },
       "limits": [
-        "同机 P50 未测）"
+        "同机 P50 未测） 证据：[#528]"
       ],
       "blockers": [
         "benchmark"
       ],
       "evidence_gap": false,
-      "note": "**冷启动** — 延迟非必要初始化；同机 P50 目标降低15%。"
+      "note": "**冷启动** — 延迟非必要初始化；同机 P50 目标降低15%。 证据：[#528]；云端模拟器冷启动 TTID P50/P95 回填：https://github.com/cs9527h/Rikkahub-M/actions/runs/47254363327。"
     },
     {
       "id": "RM-002",
@@ -51,15 +61,22 @@
     {
       "id": "RM-003",
       "checked": false,
-      "evidence": {},
+      "evidence": {
+        "prs": [
+          513
+        ],
+        "commits": [
+          "85b9f10"
+        ]
+      },
       "limits": [
-        "待帧率实测）"
+        "待帧率实测） 证据：[#513]"
       ],
       "blockers": [
         "benchmark"
       ],
       "evidence_gap": false,
-      "note": "**流式输出与 Markdown** — 增量解析；文本完整、掉帧减少。"
+      "note": "**流式输出与 Markdown** — 增量解析；文本完整、掉帧减少。 证据：[#513]。"
     },
     {
       "id": "RM-004",
@@ -88,20 +105,40 @@
     {
       "id": "RM-005",
       "checked": false,
-      "evidence": {},
+      "evidence": {
+        "prs": [
+          455,
+          520
+        ],
+        "commits": [
+          "009eb06",
+          "1d12df4"
+        ]
+      },
       "limits": [],
       "blockers": [
         "device"
       ],
       "evidence_gap": false,
-      "note": "**图片加载与缓存** — 按尺寸解码；重复加载无异常内存增长。"
+      "note": "**图片加载与缓存** — 按尺寸解码；重复加载无异常内存增长。 证据：[#520]、[#455]。"
     },
     {
       "id": "RM-006",
       "checked": false,
-      "evidence": {},
+      "evidence": {
+        "prs": [
+          388,
+          454,
+          511
+        ],
+        "commits": [
+          "85f93bb",
+          "b7b4c31",
+          "f4f66f9"
+        ]
+      },
       "limits": [
-        "未覆盖图片缓存与真机长时驻留）"
+        "未覆盖图片缓存与真机长时驻留） 证据：[#511]、[#454]、[#388]"
       ],
       "blockers": [
         "device"
@@ -112,13 +149,22 @@
     {
       "id": "RM-007",
       "checked": false,
-      "evidence": {},
+      "evidence": {
+        "prs": [
+          413,
+          521
+        ],
+        "commits": [
+          "093045b",
+          "56934ff"
+        ]
+      },
       "limits": [],
       "blockers": [
         "benchmark"
       ],
       "evidence_gap": false,
-      "note": "**后台耗电** — 减少轮询唤醒；同场景耗电下降。"
+      "note": "**后台耗电** — 减少轮询唤醒；同场景耗电下降。 证据：[#521]、[#413]。"
     },
     {
       "id": "RM-008",
@@ -159,23 +205,37 @@
     {
       "id": "RM-010",
       "checked": false,
-      "evidence": {},
+      "evidence": {
+        "prs": [
+          588
+        ],
+        "commits": [
+          "d8016be"
+        ]
+      },
       "limits": [],
       "blockers": [
         "device",
         "benchmark"
       ],
       "evidence_gap": false,
-      "note": "**真机基准** — Macrobenchmark/Perfetto；记录设备、P50/P95、掉帧、内存、耗电。"
+      "note": "**真机基准** — Macrobenchmark/Perfetto；记录设备、P50/P95、掉帧、内存、耗电。 证据：[#588]。"
     },
     {
       "id": "RM-011",
       "checked": false,
-      "evidence": {},
+      "evidence": {
+        "prs": [
+          459
+        ],
+        "commits": [
+          "9e5f827"
+        ]
+      },
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
-      "note": "**M3 Expressive** — 统一组件、颜色、字体、间距及动效。"
+      "note": "**M3 Expressive** — 统一组件、颜色、字体、间距及动效。 证据：[#459]。"
     },
     {
       "id": "RM-012",
@@ -193,13 +253,22 @@
     {
       "id": "RM-013",
       "checked": false,
-      "evidence": {},
+      "evidence": {
+        "prs": [
+          142,
+          459
+        ],
+        "commits": [
+          "9e5f827",
+          "d5c793a"
+        ]
+      },
       "limits": [],
       "blockers": [
         "uiflow"
       ],
       "evidence_gap": false,
-      "note": "**聊天布局** — 统一视觉层级。"
+      "note": "**聊天布局** — 统一视觉层级。 证据：[#459]、[#142]。"
     },
     {
       "id": "RM-014",
@@ -306,14 +375,25 @@
     {
       "id": "RM-020",
       "checked": false,
-      "evidence": {},
+      "evidence": {
+        "prs": [
+          138,
+          411,
+          442
+        ],
+        "commits": [
+          "40b3698",
+          "79843e5",
+          "7be3194"
+        ]
+      },
       "limits": [],
       "blockers": [
         "device",
         "uiflow"
       ],
       "evidence_gap": false,
-      "note": "**平板折叠屏横屏** — 布局连续、状态保留。"
+      "note": "**平板折叠屏横屏** — 布局连续、状态保留。 证据：[#442]、[#411]、[#138]。"
     },
     {
       "id": "RM-021",
@@ -511,13 +591,28 @@
     {
       "id": "RM-033",
       "checked": false,
-      "evidence": {},
+      "evidence": {
+        "prs": [
+          529,
+          557,
+          558,
+          578
+        ],
+        "commits": [
+          "21ca555",
+          "3bed192",
+          "8a87063"
+        ],
+        "ci_runs": [
+          47268513842
+        ]
+      },
       "limits": [],
       "blockers": [
         "corpus"
       ],
       "evidence_gap": false,
-      "note": "**召回准确率** — 至少100条标注，Recall@5建议85%。"
+      "note": "**召回准确率** — 至少100条标注，Recall@5建议85%。 证据：[#578]、[#558]、[#557]、[#529]；CI https://github.com/cs9527h/Rikkahub-M/actions/runs/47268513842。"
     },
     {
       "id": "RM-034",
@@ -712,13 +807,20 @@
     {
       "id": "RM-046",
       "checked": false,
-      "evidence": {},
+      "evidence": {
+        "prs": [
+          345
+        ],
+        "commits": [
+          "eaab0d2"
+        ]
+      },
       "limits": [],
       "blockers": [
         "device"
       ],
       "evidence_gap": false,
-      "note": "**跨设备恢复** — 两台真机验证全部数据。"
+      "note": "**跨设备恢复** — 两台真机验证全部数据。 证据：[#345]。"
     },
     {
       "id": "RM-047",
@@ -914,11 +1016,22 @@
     {
       "id": "RM-059",
       "checked": false,
-      "evidence": {},
+      "evidence": {
+        "prs": [
+          402,
+          420,
+          457
+        ],
+        "commits": [
+          "48a8ba7",
+          "87c86a4",
+          "d6ef002"
+        ]
+      },
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
-      "note": "**图像视频生成** — 进度取消保存失败处理。"
+      "note": "**图像视频生成** — 进度取消保存失败处理。 证据：[#457]、[#420]、[#402]。"
     },
     {
       "id": "RM-060",
