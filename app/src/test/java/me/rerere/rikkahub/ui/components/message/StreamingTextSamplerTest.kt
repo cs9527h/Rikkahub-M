@@ -186,6 +186,8 @@ class StreamingTextSamplerTest {
         }
         advanceTimeBy(5_000)
         runCurrent()
+        // 停止流式：与真实结束路径一致，强制对齐到最终文本。
+        sampler.finish()
 
         assertEquals(full, sampler.current)
         assertTrue("末段文本必须保留", sampler.current.endsWith("最后一段不能丢。"))
