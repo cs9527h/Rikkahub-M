@@ -116,6 +116,22 @@ internal fun MemoryStatusSwitches(
  *
  * [reduceMotion] 跟随系统“移除动画”：为 true 时不做高度与旋转动画，直接切换内容。
  */
+/**
+ * 可以作为「共享记忆库」来源的助手。
+ *
+ * 只列真正拥有独立库的助手：排除自己、关闭记忆、以及开启全局记忆的助手——后者的 [Assistant.memoryId]
+ * 是全局库，授权它等于把全局库塞进另一个助手的召回，既不是用户以为的「共享某人的记忆」，也会绕过
+ * 全局开关。同一项目下多个助手指向同一 `project:` 库时只保留一条，避免列表里重复开关同一个作用域。
+ */
+internal fun shareableMemoryTargets(
+    current: Assistant,
+    assistants: List<Assistant>,
+): List<Assistant> = assistants
+    .asSequence()
+    .filter { it.id != current.id && it.enableMemory && !it.useGlobalMemory }
+    .distinctBy { it.memoryId }
+    .toList()
+
 @Composable
 internal fun MemoryAdvancedSettings(
     assistant: Assistant,
@@ -260,8 +276,7 @@ internal fun MemoryAdvancedSettings(
                         onClick = onOpenModels,
                     )
                 }
-                val sharable = settings.assistants
-                    .filter { it.id != assistant.id && it.enableMemory }
+                val sharable = shareableMemoryTargets(assistant, settings.assistants)
                 if (sharable.isNotEmpty() && !assistant.useGlobalMemory) {
                     CardGroup(title = { Text("共享记忆库") }) {
                         item(
