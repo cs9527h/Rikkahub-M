@@ -79,6 +79,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 import androidx.compose.ui.util.fastForEach
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.ui.toast.ToastType
@@ -229,9 +231,9 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
                 title = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
                     ) {
-                        AutoAIIcon(provider.name, modifier = Modifier.size(22.dp))
+                        AutoAIIcon(provider.name, modifier = Modifier.size(RmTheme.sizes.avatarMicro.dp))
                         Text(text = provider.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 },
@@ -261,8 +263,8 @@ fun SettingProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
             PagerTabs(
                 pagerState = pager,
                 tabs = ProviderDetailTab.entries,
-                modifier = Modifier.padding(vertical = 4.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp),
+                modifier = Modifier.padding(vertical = RmSpace.Xs.value),
+                contentPadding = PaddingValues(horizontal = RmSpace.Lg.value),
             )
 
             HorizontalPager(
@@ -334,8 +336,8 @@ private fun SettingProviderConfigPage(
                 )
                 .verticalScroll(rememberScrollState())
                 // 底部留出悬浮工具栏的位置
-                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 128.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(start = RmSpace.Lg.value, top = RmSpace.Lg.value, end = RmSpace.Lg.value, bottom = RmTheme.sizes.scrollContentBottomInset.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
         ) {
             ProviderConfigure(
                 provider = internalProvider,
@@ -361,7 +363,7 @@ private fun SettingProviderConfigPage(
                 SiliconFlowPowerByIcon(
                     modifier = Modifier
                         .align(Alignment.CenterHorizontally)
-                        .padding(vertical = 16.dp)
+                        .padding(vertical = RmSpace.Lg.value)
                 )
             }
         }
@@ -410,7 +412,7 @@ private fun SettingProviderConfigPage(
                         )
                         AnimatedVisibility(expanded) {
                             Row {
-                                Spacer(modifier = Modifier.size(8.dp))
+                                Spacer(modifier = Modifier.size(RmSpace.Sm.value))
                                 Text(stringResource(R.string.setting_provider_page_save))
                             }
                         }
@@ -480,8 +482,8 @@ private fun SettingProviderAdvancedPage(
             .fillMaxSize()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(RmSpace.Lg.value),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
     ) {
         CustomHeaders(
             headers = provider.customHeaders,
@@ -542,9 +544,9 @@ private fun ModelList(
                         onExpand = { expanded = true },
                         onCollapse = { expanded = false },
                     ),
-                contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 128.dp),
+                contentPadding = PaddingValues(start = RmSpace.Lg.value, top = RmSpace.Sm.value, end = RmSpace.Lg.value, bottom = RmTheme.sizes.scrollContentBottomInset.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 state = lazyListState
             ) {
                 items(providerSetting.models, key = { it.id }) { item ->
@@ -622,10 +624,10 @@ private fun ModelSettingsForm(
                 ModelFormTab.BASIC -> {
                     // 基本设置页面
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(vertical = 16.dp)
+                            .padding(vertical = RmSpace.Lg.value)
                             .verticalScroll(rememberScrollState())
                     ) {
                         OutlinedTextField(
@@ -706,8 +708,8 @@ private fun ModelSettingsForm(
                         modifier = Modifier
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState())
-                            .padding(vertical = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                            .padding(vertical = RmSpace.Lg.value),
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value)
                     ) {
                         ModelPricingSettings(
                             modelId = model.id,
@@ -782,7 +784,7 @@ private fun AddModelButton(
     val scope = rememberCoroutineScope()
 
     Row(
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ModelPicker(
@@ -824,7 +826,7 @@ private fun AddModelButton(
                 )
                 AnimatedVisibility(expanded) {
                     Row {
-                        Spacer(modifier = Modifier.size(8.dp))
+                        Spacer(modifier = Modifier.size(RmSpace.Sm.value))
                         Text(stringResource(R.string.setting_provider_page_add_new_model))
                     }
                 }
@@ -858,8 +860,8 @@ private fun AddModelButton(
                     modifier = Modifier
                         .fillMaxWidth()
                         .fillMaxHeight(0.95f)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                        .padding(RmSpace.Lg.value),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
@@ -867,7 +869,7 @@ private fun AddModelButton(
                         style = MaterialTheme.typography.titleLarge
                     )
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
@@ -882,7 +884,7 @@ private fun AddModelButton(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value, Alignment.End),
                     ) {
                         TextButton(
                             onClick = {
@@ -945,15 +947,15 @@ private fun ModelPicker(
                 modifier = Modifier
                     .fillMaxWidth()
                     .fillMaxHeight(0.9f)
-                    .padding(8.dp)
+                    .padding(RmSpace.Sm.value)
                     .imePadding(),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)
             ) {
                 // 标题栏和添加所有按钮
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(horizontal = RmSpace.Sm.value, vertical = RmSpace.Xs.value),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -993,7 +995,7 @@ private fun ModelPicker(
                     LinearWavyProgressIndicator(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
+                            .padding(horizontal = RmSpace.Lg.value)
                     )
                 }
 
@@ -1003,7 +1005,7 @@ private fun ModelPicker(
                         color = MaterialTheme.colorScheme.errorContainer,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp),
+                            .padding(horizontal = RmSpace.Sm.value),
                     ) {
                         Text(
                             text = error.message ?: error.javaClass.simpleName,
@@ -1011,7 +1013,7 @@ private fun ModelPicker(
                             color = MaterialTheme.colorScheme.onErrorContainer,
                             maxLines = 4,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(12.dp),
+                            modifier = Modifier.padding(RmSpace.Md.value),
                         )
                     }
                 }
@@ -1021,7 +1023,7 @@ private fun ModelPicker(
                         .fillMaxWidth()
                         .weight(1f),
                     verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-                    contentPadding = PaddingValues(8.dp),
+                    contentPadding = PaddingValues(RmSpace.Sm.value),
                 ) {
                     itemsIndexed(filteredModels) { index, it ->
                         val saved = selectedByModelId[it.modelId]
@@ -1031,20 +1033,18 @@ private fun ModelPicker(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(
-                                    12.dp
+                                horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(start = 12.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
+                                    .padding(start = RmSpace.Md.value, top = RmSpace.Sm.value, end = RmSpace.Sm.value, bottom = RmSpace.Sm.value),
                             ) {
                                 AutoAIIcon(
                                     it.modelId,
-                                    Modifier.size(32.dp)
+                                    Modifier.size(RmTheme.sizes.actionTarget.dp)
                                 )
                                 Column(
-                                    verticalArrangement = Arrangement.spacedBy(
-                                        4.dp
+                                    verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value
                                     ),
                                     modifier = Modifier.weight(1f),
                                 ) {
@@ -1055,7 +1055,7 @@ private fun ModelPicker(
 
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value)
                                     ) {
                                         val modelMeta = remember(it, saved, remoteModels.hasCapabilityMetadata) {
                                             it.previewCapabilities(saved, remoteModels.hasCapabilityMetadata, providerType)
@@ -1315,8 +1315,8 @@ private fun ModelCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .fillMaxHeight(0.95f)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                        .padding(RmSpace.Lg.value),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(
@@ -1340,7 +1340,7 @@ private fun ModelCard(
                         )
                     }
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
@@ -1355,7 +1355,7 @@ private fun ModelCard(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value, Alignment.End),
                     ) {
                         TextButton(
                             onClick = {
@@ -1382,7 +1382,7 @@ private fun ModelCard(
     Card(
         onClick = { dialogState.open(model.copy()) },
         modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(RmTheme.shapes.lg.dp),
         colors = CardDefaults.cardColors(
             containerColor = CustomColors.listItemColors.containerColor
         ),
@@ -1390,8 +1390,8 @@ private fun ModelCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(start = RmSpace.Lg.value, top = RmSpace.Md.value, end = RmSpace.Xs.value, bottom = RmSpace.Md.value),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
@@ -1400,12 +1400,12 @@ private fun ModelCard(
             ) {
                 AutoAIIcon(
                     name = model.modelId,
-                    modifier = Modifier.size(36.dp),
+                    modifier = Modifier.size(RmTheme.sizes.avatarTiny.dp),
                 )
             }
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
             ) {
                 Text(
                     text = model.displayName,
@@ -1414,8 +1414,8 @@ private fun ModelCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                 ) {
                     if (model.providerOverwrite != null) {
                         Tag(type = TagType.INFO) {
@@ -1468,8 +1468,8 @@ internal fun BuiltInToolsSettings(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(vertical = RmSpace.Lg.value),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value)
     ) {
         Text(
             text = stringResource(R.string.setting_page_built_in_tools),
@@ -1529,7 +1529,7 @@ private fun ProviderOverrideSettings(
     var editingProvider by remember { mutableStateOf<ProviderSetting?>(null) }
 
     Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
     ) {
         Text(
             text = stringResource(R.string.setting_provider_page_provider_override),
@@ -1545,22 +1545,22 @@ private fun ProviderOverrideSettings(
         if (providerOverride != null) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(RmTheme.shapes.lg.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, top = 8.dp, end = 4.dp, bottom = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(start = RmSpace.Lg.value, top = RmSpace.Sm.value, end = RmSpace.Xs.value, bottom = RmSpace.Sm.value),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
                 ) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         AutoAIIcon(
                             providerOverride.name,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(RmTheme.sizes.iconAction.dp)
                         )
                         Text(
                             text = "${providerOverride.name} (Override)",
@@ -1599,7 +1599,7 @@ private fun ProviderOverrideSettings(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(HugeIcons.Add01, contentDescription = null)
-                Spacer(modifier = Modifier.size(8.dp))
+                Spacer(modifier = Modifier.size(RmSpace.Sm.value))
                 Text(stringResource(R.string.setting_provider_page_add_provider_override))
             }
         }
@@ -1621,8 +1621,8 @@ private fun ProviderOverrideSettings(
                     modifier = Modifier
                         .fillMaxWidth()
                         .fillMaxHeight(0.9f)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                        .padding(RmSpace.Lg.value),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value)
                 ) {
                     Text(
                         text = stringResource(R.string.setting_provider_page_configure_provider_override),
@@ -1633,7 +1633,7 @@ private fun ProviderOverrideSettings(
                         modifier = Modifier
                             .weight(1f)
                             .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value)
                     ) {
                         ProviderConfigure(
                             provider = internalProvider,
@@ -1644,7 +1644,7 @@ private fun ProviderOverrideSettings(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value, Alignment.End),
                     ) {
                         TextButton(
                             onClick = {

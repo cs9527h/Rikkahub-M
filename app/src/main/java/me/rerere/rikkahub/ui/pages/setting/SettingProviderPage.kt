@@ -64,6 +64,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 import me.rerere.ui.toast.ToastType
 import kotlin.uuid.Uuid
 import me.rerere.ai.provider.ProviderSetting
@@ -181,7 +183,7 @@ fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
                 onValueChange = { searchQuery = it },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = RmSpace.Lg.value, vertical = RmSpace.Sm.value),
                 placeholder = { Text(stringResource(R.string.setting_provider_page_search_providers)) },
                 leadingIcon = {
                     Icon(HugeIcons.Search01, contentDescription = null)
@@ -209,9 +211,9 @@ fun SettingProviderPage(vm: SettingVM = koinViewModel()) {
                     .fillMaxWidth()
                     .weight(1f)
                     .imePadding(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp) +
+                contentPadding = PaddingValues(horizontal = RmSpace.Lg.value, vertical = RmSpace.Sm.value) +
                     PaddingValues(bottom = innerPadding.calculateBottomPadding()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 state = lazyListState,
             ) {
                 items(filteredProviders, key = { it.id }) { provider ->
@@ -308,7 +310,7 @@ private fun ImportProviderButton(
             },
             text = {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(24.dp)
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Xxl.value)
                 ) {
                     Text(
                         text = stringResource(R.string.setting_provider_page_import_dialog_message),
@@ -318,7 +320,7 @@ private fun ImportProviderButton(
 
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value)
                     ) {
                         // 主要操作：扫描二维码
                         Button(
@@ -328,7 +330,7 @@ private fun ImportProviderButton(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(56.dp),
+                                .height(RmTheme.sizes.buttonHeight.dp),
                             shape = MaterialTheme.shapes.large
                         ) {
                             Row(
@@ -339,9 +341,9 @@ private fun ImportProviderButton(
                                 Icon(
                                     imageVector = HugeIcons.Camera01,
                                     contentDescription = null,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(RmTheme.sizes.iconLarge.dp)
                                 )
-                                Spacer(modifier = Modifier.width(12.dp))
+                                Spacer(modifier = Modifier.width(RmSpace.Md.value))
                                 Text(
                                     text = stringResource(R.string.setting_provider_page_scan_qr_code),
                                     style = MaterialTheme.typography.labelLarge
@@ -361,7 +363,7 @@ private fun ImportProviderButton(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(56.dp),
+                                .height(RmTheme.sizes.buttonHeight.dp),
                             shape = MaterialTheme.shapes.large
                         ) {
                             Row(
@@ -372,9 +374,9 @@ private fun ImportProviderButton(
                                 Icon(
                                     imageVector = HugeIcons.Image02,
                                     contentDescription = null,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(RmTheme.sizes.iconLarge.dp)
                                 )
-                                Spacer(modifier = Modifier.width(12.dp))
+                                Spacer(modifier = Modifier.width(RmSpace.Md.value))
                                 Text(
                                     text = stringResource(R.string.setting_provider_page_select_from_gallery),
                                     style = MaterialTheme.typography.labelLarge
@@ -487,14 +489,14 @@ private fun AddButton(onAdd: (ProviderSetting) -> Unit) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(horizontal = RmSpace.Lg.value)
+                    .padding(bottom = RmSpace.Lg.value),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
             ) {
                 Text(
                     text = stringResource(R.string.setting_provider_page_add_provider),
                     style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(bottom = 4.dp)
+                    modifier = Modifier.padding(bottom = RmSpace.Xs.value)
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                     templates.fastForEachIndexed { index, template ->
@@ -509,14 +511,14 @@ private fun AddButton(onAdd: (ProviderSetting) -> Unit) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    .padding(horizontal = RmSpace.Lg.value, vertical = RmSpace.Md.value),
+                                horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 val typeName = template.typeName()
                                 AutoAIIcon(
                                     name = typeName,
-                                    modifier = Modifier.size(40.dp)
+                                    modifier = Modifier.size(RmTheme.sizes.avatarSmall.dp)
                                 )
                                 Text(
                                     text = typeName,
@@ -552,7 +554,7 @@ private fun ProviderItem(
 ) {
     Card(
         modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(RmTheme.shapes.lg.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (provider.enabled) {
                 CustomColors.listItemColors.containerColor
@@ -563,17 +565,17 @@ private fun ProviderItem(
         }
     ) {
         Row(
-            modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.padding(start = RmSpace.Lg.value, top = RmSpace.Md.value, end = RmSpace.Xs.value, bottom = RmSpace.Md.value),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AutoAIIcon(
                 name = provider.name,
-                modifier = Modifier.size(40.dp)
+                modifier = Modifier.size(RmTheme.sizes.avatarSmall.dp)
             )
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
             ) {
                 Text(
                     text = provider.name,
@@ -587,8 +589,8 @@ private fun ProviderItem(
                     }
                 }
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)
                 ) {
                     Tag(type = if (provider.enabled) TagType.SUCCESS else TagType.WARNING) {
                         Text(stringResource(if (provider.enabled) R.string.setting_provider_page_enabled else R.string.setting_provider_page_disabled))
