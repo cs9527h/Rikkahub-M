@@ -262,6 +262,10 @@ class MemoryRecallBoundedTest {
         val files = (1..20).map { memory(it) }
         dao.upsertFiles(files)
         val repository = MemoryRepository(dao)
+        // 本条锁「无向量路径」的契约：仓库顺序必须与 rank() 逐条一致。
+        // 默认挂载的 LocalDeterministicEmbeddingProvider 属于 RM-038 的混合排序，
+        // 会按相似度加减分，顺序有意不同——那部分由 MemoryHybridRecallTest 覆盖。
+        repository.embeddingProvider = null
         val assistant = Assistant(name = "bounded", enableMemory = true)
         val scope = assistant.id.toString()
         dao.upsertFiles((1..20).map { memory(it).copy(assistantId = scope) })
