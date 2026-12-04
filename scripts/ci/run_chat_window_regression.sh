@@ -61,9 +61,9 @@ for class_name in "${classes[@]}"; do
       cp -a -- "$directory"/. "$artifact/$(basename "$directory")/$class_name"/
     fi
   done
-  # 逐轮内存序列（RM-006）：用例写在设备 app 私有目录。每跑完一类就拉一次，
-  # 免得后面的类重装 APK 清掉数据；也免得判红时因为退出码把证据丢掉。
-  bash scripts/ci/collect_perf_evidence.sh "$artifact/perf" || true
+  # 逐轮内存序列（RM-006）：从这一类的 logcat 归档里还原成 CSV。每跑完一类就做一次，
+  # connectedAndroidTest 会卸掉 APK，事后再去设备上取就没得取了；红了也要留证据。
+  python3 scripts/ci/collect_perf_evidence.py "$artifact/perf" || true
   if (( run_status != 0 )) && grep -Fqx 'shared-classpath-maven-429-exhausted' "$failure_marker"; then
     echo "::error title=Chat window infrastructure failure::Shared build-logic classpath is rate limited after retries; remaining batches cannot start. Re-run this job."
     exit "$run_status"

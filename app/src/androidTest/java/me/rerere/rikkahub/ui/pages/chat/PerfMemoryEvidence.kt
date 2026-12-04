@@ -12,8 +12,9 @@ import org.junit.Assert.assertTrue
  *
  * 之前只有「一段打印 + 一个 40MB 上限」：序列不落盘、不归档，红了也看不出是哪一轮涨的。
  * 这里把每次采样变成一条可归档的记录（PSS 三段 + Java 堆容量与存活量 + 逐轮增量），
- * 写进设备上 app 私有目录的 CSV，由 `scripts/ci/collect_perf_evidence.sh` 拉回
- * `CI-chat-window-regression` artifact，同时按 `RM006_PERF` 打一条 logcat。
+ * 写进设备上 app 私有目录的 CSV，同时按 `RM006_PERF` 打 logcat；CI 里由
+ * `scripts/ci/collect_perf_evidence.py` 从 AGP 归档的 logcat 还原成
+ * `CI-chat-window-regression` 的 `perf/` CSV（connectedAndroidTest 跑完会卸包，事后 run-as 取不到）。
  *
  * 收敛判定沿用计划书的口径，不做放宽：
  * - 稳定态从第 3 轮（0 基下标 [WARM_ROUND_INDEX]）开始；
@@ -144,7 +145,8 @@ internal object PerfMemoryEvidence {
     }
 
     /**
-     * 把序列落成可复核的证据：设备私有目录下的 CSV + 一条 `RM006_PERF` logcat。
+     * 把序列落成可复核的证据：一条 `RM006_PERF` logcat（CI 归档路径）+ 设备私有目录下的 CSV
+     * （本机接设备调试用；CI 里以 logcat 还原的 CSV 为准）。
      *
      * 写文件失败不掩盖断言结果，只记一条警告：证据缺失时断言本身仍然有效。
      */

@@ -29,7 +29,8 @@ import kotlin.uuid.Uuid
  * - 每轮采样前 GC 三轮、取三次读数里 totalPss 居中的那一条（`PerfMemoryEvidence.sample`）；
  * - 稳定态从第 3 轮开始；**末 4 轮每轮增量 < 2MB 且末轮 ≤ 第 3 轮 + 20MB**，不放宽；
  * - 另判 Java 存活堆：真泄漏时它先涨，allocator/缓存水位上涨时它是平的；
- * - 每条序列写成 perf 目录下的 CSV 落到 artifact，断言消息里也带整条序列与增量序列。
+ * - 每条序列打成 RM006_PERF logcat，由 scripts/ci/collect_perf_evidence.py 还原成 artifact 里的 CSV，
+ *   断言消息里也带整条序列与增量序列。
  *
  * 第二个用例走真实会话对象：`ConversationSession` 每轮补齐全量 → 取附件引用快照 →
  * 裁回一页，断言「状态里的节点数」和「附件引用缓存里的节点数」同时落到窗口大小。
