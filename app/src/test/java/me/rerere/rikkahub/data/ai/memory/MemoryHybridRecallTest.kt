@@ -68,5 +68,57 @@ class MemoryHybridRecallTest {
         assertTrue("无答案查询不应被本地哈希向量顶出结果", recall.files.isEmpty())
     }
 
+    @Test
+    fun `vector cannot restore a note without the requested lens size`() = runBlocking {
+        assertVectorRespectsRejection(
+            query = "observatory telescope lens size",
+            answer = "The observatory telescope lens size is 80 mm.",
+            incomplete = "Store the observatory telescope lens in a case. " +
+                "Inspect the observatory telescope lens before closing the case.",
+            rejection = RecallOutcome.FILTERED_UNANSWERABLE_PROPERTY,
+        )
+    }
+
+    @Test
+    fun `vector cannot restore a transcript note without PDF support`() = runBlocking {
+        assertVectorRespectsRejection(
+            query = "conversation transcript export pdf",
+            answer = "The conversation transcript export supports PDF.",
+            incomplete = "The conversation transcript export supports markdown. " +
+                "The conversation transcript export was tested again.",
+            rejection = RecallOutcome.FILTERED_UNANSWERABLE_TARGET,
+        )
+    }
+
+    private suspend fun assertVectorRespectsRejection(
+        query: String,
+        answer: String,
+        incomplete: String,
+        rejection: RecallOutcome,
+    ) {
+        val acceptedPath = "/topics/verified.md"
+        val incompletePath = "/topics/inventory.md"
+        val dao = FakeMemoryDAO()
+        dao.upsertFiles(
+            listOf(
+                MemoryFileEntity(scope, acceptedPath, "---\ntitle: Verified specification\n---\n\n$answer", 1L),
+                MemoryFileEntity(
+                    scope, incompletePath, "---\ntitle: Workshop inventory\nimportance: 4\n---\n\n$incomplete", 1L,
+                ),
+            ),
+        )
+        val repository = MemoryRepository(dao)
+        val provider = requireNotNull(repository.embeddingProvider)
+        val candidate = repository.getFiles(scope).single { it.path == incompletePath }
+        val cosine = requireNotNull(
+            cosineSimilarity(requireNotNull(provider.embed(query)), requireNotNull(provider.embed(candidate.recallContent))),
+        )
+        assertTrue("Fixture must reach the real vector threshold", cosine >= provider.minCosine)
+
+        val recall = repository.searchRecallWithDiagnostics(scope, query, 5)
+        assertTrue(recall.decisions.any { it.path == incompletePath && it.outcome == rejection })
+        assertEquals(listOf(acceptedPath), recall.files.map { it.path })
+    }
+
     private suspend fun seedFiles(): List<me.rerere.rikkahub.data.model.MemoryFile> = seedRepository().getFiles(scope)
 }

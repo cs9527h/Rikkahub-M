@@ -283,7 +283,14 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
             if (provider == null || queryVector.isEmpty() || strong.isEmpty()) {
                 strong.sortedWith(Comparator { a, b -> compareCandidates(a, b) })
             } else {
-                val pool = strong.map { it.file } + fallback.filter { file -> strong.none { it.file.path == file.path } }
+                // Similar wording cannot supply a missing format/channel or answer attribute.
+                // Keep vector boosting for accepted candidates, but apply both gates to vector-only additions.
+                val vectorOnly = fallback.filter { file ->
+                    strong.none { it.file.path == file.path } &&
+                        MemoryRecallEngine.targetGapReason(file, recallQuery) == null &&
+                        MemoryQueryProperties.missing(file, recallQuery).isEmpty()
+                }
+                val pool = strong.map { it.file } + vectorOnly
                 val entries = pool.mapNotNull { file ->
                     provider.embed(file.recallContent)?.takeIf { it.size == queryVector.size }?.let { vector ->
                         file.path to MemoryVector(file.version, vector)
