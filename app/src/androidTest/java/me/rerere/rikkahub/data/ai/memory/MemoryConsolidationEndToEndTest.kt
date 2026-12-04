@@ -11,8 +11,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.TimeZone
@@ -54,6 +54,7 @@ import me.rerere.rikkahub.data.model.MemoryFile
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.repository.FilesRepository
 import me.rerere.rikkahub.data.repository.MemoryRepository
+import me.rerere.rikkahub.data.repository.WorkspaceMemoryAccess
 import me.rerere.rikkahub.utils.JsonInstant
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
@@ -111,7 +112,8 @@ class MemoryConsolidationEndToEndTest {
             val provider = ProviderSetting.OpenAI(name = "fixture", models = listOf(model))
             val fixture = MemoryWritingProvider()
             // 任何真实凭据都拿不到：这个 provider 永远不会走网络
-            val providers = ProviderManager(OkHttpClient(), context) { _, _ -> error("fixture provider has no credentials") }
+            val providers =
+                ProviderManager(OkHttpClient(), context) { _, _ -> error("fixture provider has no credentials") }
             providers.registerProvider("openai", fixture)
 
             val memory = MemoryRepository(db.memoryDao())
@@ -123,6 +125,8 @@ class MemoryConsolidationEndToEndTest {
                 conversationRepo = conversations,
                 consolidationDao = db.memoryConsolidationDao(),
                 settingsStore = settings,
+                workspaceDao = db.workspaceDao(),
+                workspaceMemoryAccess = WorkspaceMemoryAccess(db.workspaceDao()),
             )
             // 一轮就够触发自动整理，不必等两分钟空闲
             val scheduler = MemoryConsolidationScheduler(
@@ -386,6 +390,7 @@ class MemoryConsolidationEndToEndTest {
     /** 第一次请求返回一次 memory_write 工具调用；工具执行完后返回普通文本，让 agent 循环收尾 */
     private class MemoryWritingProvider : Provider<ProviderSetting.OpenAI> {
         var attempts = 0
+
         @Volatile var returnBlank = false
         var inspect: (suspend (List<UIMessage>, TextGenerationParams) -> Unit)? = null
 
@@ -418,7 +423,7 @@ class MemoryConsolidationEndToEndTest {
                     role = MessageRole.ASSISTANT,
                     parts = listOf(
                         UIMessagePart.Tool(
-                            toolCallId = "fixture-write-${attempts}",
+                            toolCallId = "fixture-write-$attempts",
                             toolName = MemoryToolNames.WRITE,
                             input = buildJsonObject {
                                 put("path", "/topics/e2e.md")
@@ -440,7 +445,11 @@ class MemoryConsolidationEndToEndTest {
     }
 
     /** 真实 ConversationRepository：整理器要从库里把会话和消息读回来 */
-    private fun conversationRepository(context: Context, db: AppDatabase, filesScope: AppScope) = ConversationRepository(
+    private fun conversationRepository(
+        context: Context,
+        db: AppDatabase,
+        filesScope: AppScope
+    ) = ConversationRepository(
         conversationDAO = db.conversationDao(),
         messageNodeDAO = db.messageNodeDao(),
         favoriteDAO = db.favoriteDao(),
@@ -491,7 +500,9 @@ class MemoryConsolidationEndToEndTest {
                     id = Uuid.random().toString(),
                     conversationId = conversationId.toString(),
                     nodeIndex = 1,
-                    messages = JsonInstant.encodeToString(listOf(UIMessage.assistant("好，我记住了").copy(createdAt = replyTime))),
+                    messages = JsonInstant.encodeToString(
+                        listOf(UIMessage.assistant("好，我记住了").copy(createdAt = replyTime))
+                    ),
                     selectIndex = 0,
                 ),
             )
@@ -506,5 +517,4 @@ class MemoryConsolidationEndToEndTest {
         }
         checkNotNull(file)
     }
-
 }

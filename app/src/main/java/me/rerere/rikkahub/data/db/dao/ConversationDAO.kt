@@ -134,7 +134,7 @@ interface ConversationDAO {
         modeInjectionIds: String,
         lorebookIds: String,
         workspaceCwd: String,
-        workspaceId: String,
+        workspaceId: String = "",
     )
 
     @Query("UPDATE conversationentity SET folder_id = '' WHERE folder_id = :folderId")

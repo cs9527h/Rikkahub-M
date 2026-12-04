@@ -51,7 +51,7 @@ import me.rerere.rikkahub.data.model.getAssistantOf
 import me.rerere.rikkahub.data.model.getChatModelOf
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.repository.MemoryRepository
-import me.rerere.rikkahub.data.repository.WorkspaceRepository
+import me.rerere.rikkahub.data.repository.WorkspaceMemoryAccess
 import me.rerere.rikkahub.data.repository.memoryId
 import me.rerere.rikkahub.utils.JsonInstant
 import kotlin.uuid.Uuid
@@ -87,7 +87,7 @@ class MemoryConsolidator(
     private val conversationRepo: ConversationRepository,
     private val consolidationDao: MemoryConsolidationDAO,
     private val workspaceDao: WorkspaceDAO,
-    private val workspaceRepository: WorkspaceRepository,
+    private val workspaceMemoryAccess: WorkspaceMemoryAccess,
     private val settingsStore: SettingsStore,
 ) : MemoryConsolidationWorker {
 
@@ -285,7 +285,7 @@ class MemoryConsolidator(
             val liveId = projectId.toString()
             rawTools.map { tool ->
                 tool.copy(execute = { args ->
-                    workspaceRepository.memoryAccess.whileLive(liveId) { tool.execute(args) }
+                    workspaceMemoryAccess.whileLive(liveId) { tool.execute(args) }
                         ?: listOf(
                             UIMessagePart.Text(
                                 """{"error":"This project no longer exists. Its memory is unavailable."}"""
