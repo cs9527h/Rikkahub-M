@@ -13,7 +13,6 @@ import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequest
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
-import io.modelcontextprotocol.kotlin.sdk.types.Tool
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -291,16 +290,24 @@ internal class McpSessionRegistry(
     ): McpServerConfig {
         val serverTools = loadMcpToolCatalog { request -> sdkClient.listTools(request) }
         Log.i(TAG, "Synced ${serverTools.size} tools from ${connectionConfig.id}")
-        var updatedConfig = connectionConfig
+        val expectedKey = connectionConfig.connectionKey()
+        var applied: McpServerConfig? = null
         settingsStore.update { old ->
-            old.copy(
-                mcpServers = old.mcpServers.map { storedConfig ->
-                    if (storedConfig.id != connectionConfig.id) return@map storedConfig
-                    val tools = mergeTools(storedConfig.commonOptions.tools, serverTools)
-                    storedConfig.clone(commonOptions = storedConfig.commonOptions.copy(tools = tools))
-                        .also { updatedConfig = it }
-                }
-            )
+            val stored = old.mcpServers.firstOrNull { it.id == connectionConfig.id }
+            val merged = mergeToolCatalogInto(stored, expectedKey, serverTools)
+            if (merged == null || sessions[connectionConfig.id] !== session) {
+                // 目录属于已经失效的连接（地址/凭据改过、被禁用/删除），或会话已被替换：
+                // 写回会把新配置的工具表覆盖成旧服务的内容，这里原样保留设置。
+                old
+            } else {
+                applied = merged
+                old.copy(mcpServers = old.mcpServers.map { if (it.id == merged.id) merged else it })
+            }
+        }
+        val updatedConfig = applied ?: run {
+            Log.i(TAG, "Dropped stale tool catalog for ${connectionConfig.id}")
+            // 不拿旧快照覆盖会话：session.config 可能已被 reconcile 更新成新地址。
+            return session.config
         }
         session.config = updatedConfig
         return updatedConfig
@@ -474,20 +481,5 @@ private fun McpServerConfig.resolvedHeaders(): List<Pair<String, String>> {
         base + ("Authorization" to "Bearer $token")
     } else {
         base
-    }
-}
-
-private fun mergeTools(storedTools: List<McpTool>, serverTools: List<Tool>): List<McpTool> {
-    val toolsByName = storedTools.associateBy { it.name }
-    return serverTools.map { serverTool ->
-        toolsByName[serverTool.name]?.copy(
-            description = serverTool.description,
-            inputSchema = serverTool.inputSchema.toSchema(),
-        ) ?: McpTool(
-            name = serverTool.name,
-            description = serverTool.description,
-            enable = true,
-            inputSchema = serverTool.inputSchema.toSchema(),
-        )
     }
 }
