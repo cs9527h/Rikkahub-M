@@ -6,16 +6,23 @@
 # 仍由 keep 规则与 AGP 生成规则决定。
 -allowaccessmodification
 
-# 明确不加 -repackageclasses（2026-12-04 RM-073 复核）：
+# -repackageclasses（2026-12-04 RM-073）：把所有类搬进单字母包 `o`，dex 里的全限定名字符串
+# 变短，同时让包内可见性合并更容易生效。
 #
-# 旧理由已排除：document 模块的 PDF CID 映射 / glyphlist 资源走的是绝对
-# classpath 路径（RESOURCE_DIR = "/me/rerere/document/pdf"，见 PdfObjects.kt），
-# 类被挪到别的包后绝对路径仍能取到，资源加载并不受 repackageclasses 影响。
+# 之前不敢开的唯一原因是**持久化序列化的多态判别符**：若干 @Serializable 密封子类没有显式
+# @SerialName，kotlinx.serialization 默认拿子类全限定名当判别符，repackage 之后旧数据库 /
+# 备份 JSON 里的判别符就对不上，反序列化会静默丢分支。
 #
-# 真正的阻塞点是持久化序列化：若干 @Serializable sealed 子类没有显式
-# @SerialName，kotlinx.serialization 的多态判别符默认取类的全限定名；
-# repackageclasses 会把类统一挪到单一包名，旧数据库 / 备份 JSON 里记录的判别符
-# 就对不上，反序列化会静默丢分支（数据兼容约束不允许冒这个险）。已知缺
-# @SerialName 的持久化密封类：app/src/main/java/me/rerere/rikkahub/data/model/Avatar.kt。
-# 若以后要开：先给所有落库 / 进备份的密封子类补 @SerialName，再在 CI 同口径
-# Release 上实测 dex 体积与回归；该开关的体积收益通常只有几十 KB。
+# 2026-12-04 全仓核对后该阻塞点已清除：
+#   * 唯一缺 @SerialName 的落库层级是 `data/model/Avatar.kt`，已补成历史全限定名，
+#     由 `AvatarSerializationCompatTest` 钉住（编码出的判别符、旧 JSON 解码、写回再读）；
+#   * 其余落库 / 进备份的多态层级（UIMessagePart、ProviderSetting、SearchServiceOptions、
+#     TTSProviderSetting、ASRProviderSetting、MediaGeneration*、McpServerConfig、
+#     LocalToolOption、BuiltInTools、InputSchema、PromptInjection、ToolApprovalState、
+#     UIMessageAnnotation、StreamChunk）原本就逐个写了 @SerialName；
+#   * `scripts/check_polymorphic_serial_names.py`（含 `scripts/test_polymorphic_serial_names.py`）
+#     会在有人新增多态子类却忘写 @SerialName 时直接失败，避免这条红线再次被踩到。
+#
+# document 模块的 PDF CID 映射 / glyphlist 走绝对 classpath 路径（PdfObjects.kt 的
+# RESOURCE_DIR），类被挪包后路径仍能取到资源，不受 repackage 影响。
+-repackageclasses 'o'
