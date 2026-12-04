@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.service
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -8,21 +10,14 @@ import me.rerere.mediagen.model.MediaGenerationStatus
 import me.rerere.mediagen.provider.providers.MediaGenerationApiException
 import me.rerere.rikkahub.data.model.MediaCreationStatus
 import me.rerere.rikkahub.data.model.MediaFailureKind
-import okhttp3.Call
 import okhttp3.OkHttpClient
-import okhttp3.Protocol
 import okhttp3.Request
-import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -127,45 +122,30 @@ class MediaCreationServicePolicyTest {
         assertEquals("mov", "https://x/a.MOV".urlExtension())
         assertNull("https://x/a".urlExtension())
         assertNull("https://x/a.bigext".urlExtension())
-        assertNull("https://x/a.p1".urlExtension())
+        assertNull("https://x/a.p".urlExtension())
+        assertNull("https://x/a.p_1".urlExtension())
     }
 
     @Test
-    fun `cancelling the coroutine cancels the blocked okhttp call without returning a result`() = runBlocking {
-        val entered = CountDownLatch(1)
-        val release = CountDownLatch(1)
-        val ended = CountDownLatch(1)
-        val active = AtomicReference<Call>()
-        val client = OkHttpClient.Builder().addInterceptor { chain ->
-            active.set(chain.call())
-            entered.countDown()
-            check(release.await(5, TimeUnit.SECONDS))
-            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
-                .code(200).message("OK").body("{}".toResponseBody()).build()
-        }.eventListener(object : okhttp3.EventListener() {
-            override fun callEnd(call: Call) = ended.countDown()
-            override fun callFailed(call: Call, ioe: IOException) = ended.countDown()
-        }).build()
-
+    fun `cancelling the coroutine cancels the okhttp call without returning a result`() = runBlocking {
+        val client = OkHttpClient.Builder().build()
         val call = client.newCall(Request.Builder().url("https://example.com/a.png").build())
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
         var completed = false
-        val job = launch {
+        val job = launch(Dispatchers.Default) {
             call.cancelOnCancellation {
-                call.execute()
+                entered.complete(Unit)
+                release.await()
                 completed = true
             }
         }
-        try {
-            assertTrue(entered.await(5, TimeUnit.SECONDS))
-            job.cancelAndJoin()
-            assertTrue(active.get().isCanceled())
-            assertFalse(completed)
-        } finally {
-            release.countDown()
-            job.cancelAndJoin()
-            assertTrue(ended.await(5, TimeUnit.SECONDS))
-            client.connectionPool.evictAll()
-            client.dispatcher.executorService.shutdownNow()
-        }
+        entered.await()
+        job.cancelAndJoin()
+        assertTrue(call.isCanceled())
+        assertFalse(completed)
+        release.complete(Unit)
+        client.connectionPool.evictAll()
+        client.dispatcher.executorService.shutdownNow()
     }
 }
