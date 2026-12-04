@@ -1905,7 +1905,7 @@
   <string name="chat_message_usage_panel_steps">%1$d단계</string>
   <string name="chat_message_usage_panel_total_section">세션 합계</string>
   <string name="chat_message_usage_panel_source_title">출처 및 계산 방식</string>
-  <string name="chat_message_usage_panel_source_body">제공자가 보고한 값만 표시합니다. 누락된 항목은 '보고되지 않음'으로 두고 추정하거나 0으로 채우지 않습니다.</string>
+  <string name="chat_message_usage_panel_source_body">제공자가 보고한 값만 표시합니다. 누락된 항목은 보고되지 않음으로 두고 추정하거나 0으로 채우지 않습니다.</string>
   <string name="chat_message_usage_panel_hit_formula">적중률 = 캐시 읽기 ÷ (캐시 읽기 + 캐시되지 않은 입력). 캐시 쓰기는 일회성 비용이므로 미스로 계산하지 않습니다.</string>
   <string name="chat_message_usage_panel_context_note">컨텍스트 사용량은 마지막으로 보고된 입력 + 출력 토큰을 모델 윈도로 나눈 값이며 캐시 적중률과는 다릅니다.</string>
   <string name="chat_message_usage_panel_expand_notes">계산 세부 정보 표시</string>
