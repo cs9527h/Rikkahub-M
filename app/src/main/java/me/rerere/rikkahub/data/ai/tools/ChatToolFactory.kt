@@ -131,6 +131,8 @@ class ChatToolFactory(
                         description = tool.description ?: "",
                         parameters = { tool.inputSchema },
                         needsApproval = { tool.needsApproval },
+                        // 远端 MCP 工具可能写库、发消息或改账号；恢复时不能把同一次调用重跑一遍
+                        sideEffects = true,
                         execute = { mcpManager.callTool(serverId, tool.name, it.jsonObject) },
                     )
                 )

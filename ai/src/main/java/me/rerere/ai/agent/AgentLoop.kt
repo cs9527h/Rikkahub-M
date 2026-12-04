@@ -19,6 +19,7 @@ import me.rerere.ai.ui.finishReasoning
 import me.rerere.ai.util.json
 import me.rerere.ai.util.toolArgumentsMessage
 import me.rerere.ai.util.toolFailureMessage
+import me.rerere.ai.util.toolInterruptedMessage
 import me.rerere.ai.util.toolNotFoundMessage
 import me.rerere.common.android.Logging
 import me.rerere.common.util.formatExceptionForLog
@@ -57,6 +58,7 @@ internal class AgentLoop(
     }
 
     suspend fun run() {
+        settleInterruptedToolExecutions()
         var steps = 0
         while (true) {
             val current = message
@@ -76,6 +78,34 @@ internal class AgentLoop(
             steps++
         }
     }
+
+    /**
+     * 上一次运行在副作用工具执行途中被打断时（开始时间已落盘、结果为空），不再自动重跑。
+     *
+     * 只看可能改变外部状态的工具：读类工具重跑没有副作用，让模型直接拿到结果更省一步。
+     * 标记过的工具会带着一条可解释的失败结果回给模型，让它先核对当前状态再决定是否再次调用。
+     */
+    private suspend fun settleInterruptedToolExecutions() {
+        val current = message ?: return
+        if (current.getTools().none { it.isUnfinishedSideEffect() }) return
+        update(
+            current.copy(
+                parts = current.parts.map { part ->
+                    if (part is UIMessagePart.Tool && part.isUnfinishedSideEffect()) {
+                        part.copy(
+                            output = errorOutput(toolInterruptedMessage(part.toolName)),
+                            finishedAt = part.finishedAt ?: Clock.System.now(),
+                        )
+                    } else {
+                        part
+                    }
+                }
+            )
+        )
+    }
+
+    private fun UIMessagePart.Tool.isUnfinishedSideEffect(): Boolean =
+        startedAt != null && !isExecuted && findTool(toolName)?.sideEffects == true
 
     // 新的工具调用按定义判断是否需要审批，需要的标为 Pending；返回仍在等待审批的调用
     private suspend fun requestApprovals(current: UIMessage): Set<String> {
@@ -255,11 +285,31 @@ internal class AgentLoop(
         for (tool in tools) {
             // 只给真正运行的工具计时；开始时先写一次，界面才能在执行中实时显示耗时
             val runs = tool.approvalState == ToolApprovalState.Auto || tool.approvalState == ToolApprovalState.Approved
-            if (runs) updateTool(tool.toolCallId) { it.copy(startedAt = Clock.System.now(), finishedAt = null) }
+            if (runs) {
+                updateTool(tool.toolCallId) { it.copy(startedAt = Clock.System.now(), finishedAt = null) }
+                // 副作用工具在动手前把「已开始」落盘：中途被杀后下一次运行才不会重跑同一次写入/点击。
+                if (findTool(tool.toolName)?.sideEffects == true) {
+                    persistToolStart(tool.toolCallId)
+                }
+            }
             val output = execute(tool)
             updateTool(tool.toolCallId) {
                 it.copy(output = output, finishedAt = if (runs) Clock.System.now() else it.finishedAt)
             }
+        }
+    }
+
+    private suspend fun persistToolStart(toolCallId: String) {
+        val current = checkNotNull(message)
+        val started = current.getTools().firstOrNull { it.toolCallId == toolCallId } ?: return
+        try {
+            hooks.onToolExecutionStarted(current, started)
+        } catch (e: CancellationException) {
+            // 用户停止时不能再继续执行工具
+            throw e
+        } catch (e: Throwable) {
+            // 落盘失败只降低恢复精度，不阻止这次调用；取消语义已经在上面单独处理
+            Logging.log("AgentLoop.tool", formatExceptionForLog("tool.start-checkpoint", e))
         }
     }
 

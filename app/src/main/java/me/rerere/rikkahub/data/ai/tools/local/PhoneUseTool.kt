@@ -188,6 +188,8 @@ internal fun buildPhoneUseTool(
                 }
             }.getOrDefault(false)
         },
+        // 每一步都会改动手机上的真实界面：中途被杀后不能自动重放同一次点击
+        sideEffects = true,
         execute = { session.execute(it.jsonObject) },
     )
 }
@@ -285,16 +287,12 @@ private class PhoneUseSession(
 
             "tap", "long_press" -> {
                 ensureOperable(controller)
-                // 支付、删除等按钮先看文字再动手，确认这一步只能由用户自己完成
-                params.int("element")?.let { index ->
-                    val screen = lastScreen ?: capture(controller)
-                    val element = screen.element(index)
-                    check(!PHONE_USE_SENSITIVE_LABEL.containsMatchIn(element.label)) {
-                        "The button \"${element.label}\" is a payment or destructive action, so the assistant cannot tap it. " +
-                            "Ask the user to confirm and press it themselves, then continue with the rest of the task."
-                    }
-                }
+                // 支付、删除等按钮先看文字再动手，确认这一步只能由用户自己完成。
+                // 坐标点击同样要查：模型可以照着截图直接点按钮中心，绕过元素下标这条路径。
                 val (x, y) = targetPoint(controller, params)
+                val screen = lastScreen ?: capture(controller)
+                val target = params.int("element")?.let { screen.element(it) } ?: screen.sensitiveElementAt(x, y)
+                if (target != null) rejectSensitive(target)
                 val duration = if (action == "tap") TAP_MS else LONG_PRESS_MS
                 act(controller, action) { controller.gesture(x, y, x, y, duration) }
             }
@@ -392,6 +390,13 @@ private class PhoneUseSession(
         return screen.packages.blocked()?.let(::blockedMessage) ?: describe(screen)
     }
 
+    private fun rejectSensitive(element: PhoneElement) {
+        check(!PHONE_USE_SENSITIVE_LABEL.containsMatchIn(element.label)) {
+            "The button \"${element.label}\" is a payment or destructive action, so the assistant cannot tap it. " +
+                "Ask the user to confirm and press it themselves, then continue with the rest of the task."
+        }
+    }
+
     private fun Set<String>.blocked(): String? = firstOrNull { it in PHONE_USE_BLOCKED_APPS }
 
     private fun blockedMessage(packageName: String) =
@@ -421,6 +426,22 @@ private fun text(text: String) = listOf(UIMessagePart.Text(text))
 
 private fun PhoneScreen.element(index: Int): PhoneElement =
     elements.getOrNull(index) ?: error("Element $index is not in the latest element list. Observe the screen again.")
+
+/**
+ * 坐标点击时命中的元素，只用来判断这个位置是不是支付/删除按钮。
+ *
+ * 取包含该点、面积最小且带文字的元素：无障碍树里按钮通常是最小可点击节点，容器的文字属于整块区域。
+ * 没有带文字的元素时退回面积最小的那个。画布、游戏等自定义视图可能没有任何元素，此处无法判断。
+ */
+private fun PhoneScreen.sensitiveElementAt(x: Float, y: Float): PhoneElement? {
+    val hits = elements.filter { x >= it.left && x <= it.right && y >= it.top && y <= it.bottom }
+    if (hits.isEmpty()) return null
+    fun area(element: PhoneElement) =
+        (element.right - element.left).toLong() * (element.bottom - element.top).toLong()
+    val labeled = hits.filter { it.label.isNotBlank() }
+    val target = labeled.minByOrNull(::area) ?: hits.minByOrNull(::area) ?: return null
+    return target.takeIf { PHONE_USE_SENSITIVE_LABEL.containsMatchIn(it.label) }
+}
 
 private fun PhoneScreen.gridToX(value: Double) = (value.coerceIn(0.0, GRID.toDouble()) / GRID * width).toFloat()
 

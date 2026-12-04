@@ -7,7 +7,7 @@ import io.ktor.util.StringValues
 import io.modelcontextprotocol.kotlin.sdk.client.Client
 import io.modelcontextprotocol.kotlin.sdk.client.SseClientTransport
 import io.modelcontextprotocol.kotlin.sdk.client.StreamableHttpClientTransport
-import io.modelcontextprotocol.kotlin.sdk.shared.AbstractTransport
+import io.modelcontextprotocol.kotlin.sdk.shared.Transport
 import io.modelcontextprotocol.kotlin.sdk.shared.RequestOptions
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequest
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequestParams
@@ -75,6 +75,8 @@ internal class McpSessionRegistry(
     private val httpClient: HttpClient,
     private val oauthCoordinator: McpOAuthCoordinator,
     private val statusStore: McpStatusStore,
+    /** 连接层工厂；默认用真实 SSE / Streamable HTTP，测试可替换成进程内实现。 */
+    private val transportFactory: ((McpServerConfig) -> Transport)? = null,
 ) {
     private val sessions = ConcurrentHashMap<Uuid, McpSession>()
 
@@ -316,7 +318,7 @@ internal class McpSessionRegistry(
     private fun installTransportCallbacks(
         config: McpServerConfig,
         sdkClient: Client,
-        transport: AbstractTransport,
+        transport: Transport,
     ) {
         transport.onClose {
             Log.i(TAG, "Transport closed for ${config.id} (${config.commonOptions.name})")
@@ -417,18 +419,23 @@ internal class McpSessionRegistry(
         clientInfo = Implementation(name = config.commonOptions.name, version = "1.0")
     )
 
-    private fun createTransport(config: McpServerConfig): AbstractTransport = when (config) {
-        is McpServerConfig.SseTransportServer -> SseClientTransport(
-            urlString = config.url,
-            client = httpClient,
-            requestBuilder = { appendResolvedHeaders(config) },
-        )
+    private fun createTransport(config: McpServerConfig): Transport {
+        // 包装后 SDK 的 Protocol 回调与注册表的重连回调可以并存，断线才能真正触发重连
+        transportFactory?.let { factory -> return TransportCallbackFanout(factory(config)) }
+        val transport = when (config) {
+            is McpServerConfig.SseTransportServer -> SseClientTransport(
+                urlString = config.url,
+                client = httpClient,
+                requestBuilder = { appendResolvedHeaders(config) },
+            )
 
-        is McpServerConfig.StreamableHTTPServer -> StreamableHttpClientTransport(
-            url = config.url,
-            client = httpClient,
-            requestBuilder = { appendResolvedHeaders(config) },
-        )
+            is McpServerConfig.StreamableHTTPServer -> StreamableHttpClientTransport(
+                url = config.url,
+                client = httpClient,
+                requestBuilder = { appendResolvedHeaders(config) },
+            )
+        }
+        return TransportCallbackFanout(transport)
     }
 
     private fun HttpRequestBuilder.appendResolvedHeaders(config: McpServerConfig) {

@@ -211,6 +211,7 @@ class ChatRequestFactory(
         processingStatus: MutableStateFlow<String?>,
         takePendingParts: suspend () -> List<UIMessagePart> = { emptyList() },
         pauseAfterTools: (UIMessage) -> Boolean = { false },
+        onToolExecutionStarted: suspend () -> Unit = {},
     ): Pair<AgentRequest, AgentHooks> {
         // 备用模型只在用户显式选过、并且与主模型不同时才生效；模型被删除或提供商不可用时静默关闭。
         // 用量仍记在同一条 CHAT 账上：失败的请求没有 usage，成功的那次只记一次。
@@ -261,6 +262,10 @@ class ChatRequestFactory(
                 }
 
             override suspend fun pendingParts() = takePendingParts()
+
+            override suspend fun onToolExecutionStarted(message: UIMessage, tool: UIMessagePart.Tool) {
+                onToolExecutionStarted()
+            }
 
             override suspend fun shouldPause(message: UIMessage) = pauseAfterTools(message)
         }

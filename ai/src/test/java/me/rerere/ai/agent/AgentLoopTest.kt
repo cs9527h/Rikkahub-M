@@ -31,6 +31,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import kotlin.time.Clock
 
 class AgentLoopTest {
     private val model = Model(modelId = "test-model")
@@ -658,6 +659,130 @@ class AgentLoopTest {
         assertEquals(0, noticeHooks.calls)
         assertTrue(message.parts.none { it is UIMessagePart.Notice })
     }
+
+    @Test
+    fun `an interrupted side-effect tool is not executed twice`() = runTest {
+        var runs = 0
+        val tools = listOf(
+            tool("workspace_write_file", sideEffects = true) {
+                runs++
+                ok()
+            },
+        )
+        // 上一次运行已经开始执行、结果还没写回就中断了（进程被杀或用户停止）
+        val interrupted = assistant(
+            UIMessagePart.Tool(
+                toolCallId = "call-1",
+                toolName = "workspace_write_file",
+                input = """{"path":"/workspace/a.txt","text":"hi"}""",
+                startedAt = Clock.System.now(),
+            ),
+        )
+        provider.stream {
+            text("checked the file")
+            finish()
+        }
+
+        val finished = runToEnd(
+            request(messages = listOf(UIMessage.user("hi"), interrupted), tools = tools),
+        ).finished()
+
+        assertEquals(0, runs)
+        val tool = finished.message.tool("call-1")
+        assertTrue(tool.outputText().contains("did not finish"))
+        assertTrue(tool.outputText().contains("already have taken effect"))
+        assertNotNull(tool.finishedAt)
+        assertEquals(AgentFinishReason.Completed, finished.reason)
+    }
+
+    @Test
+    fun `an interrupted read-only tool is allowed to run again`() = runTest {
+        var runs = 0
+        val tools = listOf(
+            tool("workspace_read_file") {
+                runs++
+                ok()
+            },
+        )
+        val interrupted = assistant(
+            UIMessagePart.Tool(
+                toolCallId = "call-1",
+                toolName = "workspace_read_file",
+                input = """{"path":"/workspace/a.txt"}""",
+                startedAt = Clock.System.now(),
+            ),
+        )
+        provider.stream {
+            text("read it")
+            finish()
+        }
+
+        val finished = runToEnd(
+            request(messages = listOf(UIMessage.user("hi"), interrupted), tools = tools),
+        ).finished()
+
+        assertEquals(1, runs)
+        assertEquals("ok", finished.message.tool("call-1").outputText())
+    }
+
+    @Test
+    fun `a side-effect tool persists its start before the body runs`() = runTest {
+        val order = mutableListOf<String>()
+        val tools = listOf(
+            tool("workspace_write_file", sideEffects = true) {
+                order += "run"
+                ok()
+            },
+        )
+        val persisting = object : AgentHooks by hooks {
+            override suspend fun onToolExecutionStarted(message: UIMessage, tool: UIMessagePart.Tool) {
+                // 落盘发生在工具动手之前，消息上已经有开始时间且还没有结果
+                assertNotNull(message.tool(tool.toolCallId).startedAt)
+                assertFalse(message.tool(tool.toolCallId).isExecuted)
+                order += "persist"
+            }
+        }
+        provider.stream {
+            toolCall("call-1", "workspace_write_file")
+            finish()
+        }
+        provider.stream {
+            text("done")
+            finish()
+        }
+
+        runToEnd(request(tools = tools), persisting)
+
+        assertEquals(listOf("persist", "run"), order)
+    }
+
+    @Test
+    fun `a read-only tool does not persist a start marker`() = runTest {
+        val order = mutableListOf<String>()
+        val tools = listOf(
+            tool("workspace_read_file") {
+                order += "run"
+                ok()
+            },
+        )
+        val persisting = object : AgentHooks by hooks {
+            override suspend fun onToolExecutionStarted(message: UIMessage, tool: UIMessagePart.Tool) {
+                order += "persist"
+            }
+        }
+        provider.stream {
+            toolCall("call-1", "workspace_read_file")
+            finish()
+        }
+        provider.stream {
+            text("done")
+            finish()
+        }
+
+        runToEnd(request(tools = tools), persisting)
+
+        assertEquals(listOf("run"), order)
+    }
 }
 
 /** 按调用顺序依次返回预设的响应，并记录每次请求 */
@@ -758,8 +883,15 @@ private suspend fun FlowCollector<StreamChunk>.finish() {
 private fun tool(
     name: String,
     needsApproval: Boolean = false,
+    sideEffects: Boolean = false,
     execute: suspend (JsonElement) -> List<UIMessagePart> = { ok() },
-) = Tool(name = name, description = name, needsApproval = { needsApproval }, execute = execute)
+) = Tool(
+    name = name,
+    description = name,
+    needsApproval = { needsApproval },
+    sideEffects = sideEffects,
+    execute = execute,
+)
 
 private fun ok() = listOf(UIMessagePart.Text("ok"))
 
