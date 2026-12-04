@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import me.rerere.rikkahub.data.ai.memory.MemoryQueryProperties
 import me.rerere.rikkahub.data.ai.memory.MemoryRecallEngine
 import me.rerere.rikkahub.data.ai.memory.MemoryScopes
 import me.rerere.rikkahub.data.ai.memory.RecallCandidate
@@ -173,15 +174,29 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
                 if (file.isOutdated || file.isDeleted) continue
                 val candidate = MemoryRecallEngine.score(file, recallQuery, weights)
                 if (candidate == null) {
-                    countReason("内容不相关")
-                    filtered++
-                    record(
-                        RecallDecision(
-                            path = file.path,
-                            outcome = RecallOutcome.FILTERED_LOW_RELEVANCE,
-                            reason = "未过相关性门槛",
+                    val missingProperties = MemoryQueryProperties.missing(file, recallQuery)
+                    if (missingProperties.isNotEmpty()) {
+                        val label = missingProperties.joinToString("、") { it.label }
+                        countReason("缺少属性：$label")
+                        filtered++
+                        record(
+                            RecallDecision(
+                                path = file.path,
+                                outcome = RecallOutcome.FILTERED_UNANSWERABLE_PROPERTY,
+                                reason = "记忆没有提到$label，标题也未命中",
+                            )
                         )
-                    )
+                    } else {
+                        countReason("内容不相关")
+                        filtered++
+                        record(
+                            RecallDecision(
+                                path = file.path,
+                                outcome = RecallOutcome.FILTERED_LOW_RELEVANCE,
+                                reason = "未过相关性门槛",
+                            )
+                        )
+                    }
                     MemoryRecallEngine.scoreWeak(file, recallQuery, weights)?.let { weak += it }
                 } else {
                     strong += candidate
