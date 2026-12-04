@@ -47,11 +47,11 @@ class UsageCostProvenanceBridgeTest {
         )
         // 与 StatsVM 的调用点一致：逐桶传入，不做二次估算
         val cost = UsageCost.of(
-            promptTokens = usage.promptTokens,
-            completionTokens = usage.completionTokens,
-            cachedTokens = usage.cachedTokens,
-            cacheWriteTokens = usage.cacheWriteTokens,
-            reasoningTokens = usage.reasoningTokens,
+            promptTokens = usage.promptTokens.toLong(),
+            completionTokens = usage.completionTokens.toLong(),
+            cachedTokens = usage.cachedTokens.toLong(),
+            cacheWriteTokens = usage.cacheWriteTokens.toLong(),
+            reasoningTokens = usage.reasoningTokens.toLong(),
             pricing = pricing,
         )
         // 未命中输入 = 60 - 30 - 20 = 10；可见输出 = 50 - 8 = 42；推理 8
