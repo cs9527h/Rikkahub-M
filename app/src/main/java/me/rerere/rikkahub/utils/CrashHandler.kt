@@ -16,12 +16,12 @@ object CrashHandler {
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             Log.e(TAG, "Uncaught exception on thread ${thread.name}", throwable)
-            // #638：只累加计数与固定错误码，堆栈仍只落在本机 crash_handler 偏好里，不进诊断载荷。
-            DiagnosticsMetrics.increment(DiagnosticsMetrics.MetricId.CRASH_COUNT)
-            DiagnosticsMetrics.recordError(
-                if (throwable is OutOfMemoryError) DiagnosticsMetrics.ErrorCode.OOM
-                else DiagnosticsMetrics.ErrorCode.CRASH_JAVA
-            )
+            // #638：崩溃后进程马上结束，在内存聚合器里 +1 永远等不到上报。
+            // 这里只把固定分类码写进 commit 的 prefs，下次启动由 Diagnostics 补报
+            // crash_count 与错误码，然后清空；堆栈仍只落在本机 SafeMode。
+            runCatching {
+                Diagnostics.recordPendingCrash(appContext, pendingCrashCode(throwable))
+            }
             markCrashed(appContext, thread, throwable)
             defaultHandler?.uncaughtException(thread, throwable)
         }
