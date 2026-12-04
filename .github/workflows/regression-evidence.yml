@@ -1,0 +1,46 @@
+name: Regression evidence
+
+# RM-072：改生产 Kotlin/Java 源码必须同时改测试，或在 PR 描述里显式 `[no-test]` + 理由。
+#
+# 设计要点（Issue #294 的同类教训：检查存在但永远不会红等于不存在）：
+# 1. 每个 PR 都跑，不用 paths 过滤，检查名固定，可被分支保护勾选；
+# 2. 只判断「动了生产代码却没有测试证据」，不替代 Build/Instrumented 本身；
+# 3. 豁免必须写进 PR 描述，不能靠 label 或提交信息绕过。
+
+on:
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: regression-evidence-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  evidence:
+    name: Regression evidence (RM-072)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Diff base..head and require test evidence
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin "$BASE_SHA"
+          printf '%s' "$PR_BODY" > /tmp/pr-body.md
+          python3 scripts/ci/check_regression_evidence.py \
+            --base "$BASE_SHA" --head "$HEAD_SHA" --pr-body-file /tmp/pr-body.md
+
+      - name: Self-test the checker
+        # 运行器不保证装了 pytest；这组用例只用标准库，unittest 直接跑。
+        run: python3 -m unittest scripts.test_ci_scripts.RegressionEvidenceGateTest -v
