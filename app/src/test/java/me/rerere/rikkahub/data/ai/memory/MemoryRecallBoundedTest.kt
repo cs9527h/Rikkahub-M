@@ -4,7 +4,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.TimeoutCancellationException
+import me.rerere.rikkahub.data.ai.memory.LocalDeterministicEmbeddingProvider
 import me.rerere.rikkahub.data.ai.memory.MemoryRecallEngine
+import me.rerere.rikkahub.data.ai.memory.MemoryVector
+import me.rerere.rikkahub.data.ai.memory.MemoryVectorIndex
 import me.rerere.rikkahub.data.ai.memory.MemoryRecallStore
 import me.rerere.rikkahub.data.ai.memory.RecallOutcome
 import me.rerere.rikkahub.data.ai.memory.RecallResult
