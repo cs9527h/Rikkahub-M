@@ -412,14 +412,6 @@ private fun Assistant.consolidationScope(config: ConversationConfig?): String? =
     else -> copy(workspaceId = config.workspaceId).memoryId
 }
 
-private fun Settings.consolidationAssistants(scope: String): List<Assistant> = assistants.filter {
-    it.enableMemory && when {
-        scope == MemoryRepository.GLOBAL_MEMORY_ID -> it.useGlobalMemory
-        scope.startsWith(MemoryScopes.PROJECT_PREFIX) -> !it.useGlobalMemory && it.writeToProjectMemory
-        else -> !it.useGlobalMemory && it.id.toString() == scope
-    }
-}
-
 private class Batch(val conversation: Conversation, val pending: PendingMemoryTurns) {
     val input: MemoryConsolidationConversation by lazy {
         val messages = conversation.dialogueMessages().withIndex().filterNot { it.value.isContextCheckpoint }
