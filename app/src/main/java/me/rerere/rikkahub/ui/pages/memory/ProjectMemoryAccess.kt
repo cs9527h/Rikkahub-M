@@ -34,15 +34,20 @@ internal class ProjectMemoryAccess(
         }
 
     /** Check current membership and live workspace on every action, not just at screen entry. */
-    suspend fun canAccess(scope: String, assistantId: String): Boolean {
+    suspend fun canAccess(scope: String, assistantId: String): Boolean =
+        liveTarget(scope, assistantId) != null
+
+    /** Returns the current owner/identity pair; safe to resolve before the first list emission. */
+    suspend fun liveTarget(scope: String, assistantId: String): ProjectMemoryTarget? {
         fun assignedWorkspace() = currentAssistants()
             .firstOrNull { it.id.toString() == assistantId }
             ?.workspaceId
             ?.takeIf { MemoryScopes.projectScope(it) == scope }
 
-        val workspaceId = assignedWorkspace() ?: return false
-        val workspace = getWorkspace(workspaceId.toString()) ?: return false
-        return workspace.id == workspaceId.toString() && assignedWorkspace() == workspaceId
+        val workspaceId = assignedWorkspace() ?: return null
+        val workspace = getWorkspace(workspaceId.toString()) ?: return null
+        if (workspace.id != workspaceId.toString() || assignedWorkspace() != workspaceId) return null
+        return ProjectMemoryTarget(scope, assistantId, workspace.name)
     }
 }
 

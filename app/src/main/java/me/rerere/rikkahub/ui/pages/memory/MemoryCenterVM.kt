@@ -58,6 +58,14 @@ internal class MemoryCenterVM(
     val project = projectAccess.observeProject(settings.map { it.memorySettingsAssistant(assistantId) })
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    suspend fun liveProjectForEditor(scope: String, requestedAssistantId: String): ProjectMemoryTarget? {
+        fun selectedAssistantId() = settings.value.memorySettingsAssistant(assistantId)?.id?.toString()
+
+        if (selectedAssistantId() != requestedAssistantId) return null
+        return projectAccess.liveTarget(scope, requestedAssistantId)
+            ?.takeIf { selectedAssistantId() == requestedAssistantId }
+    }
+
     fun projectFiles(target: ProjectMemoryTarget, deleted: Boolean = false): Flow<List<MemoryFile>> =
         projectAccess.observeAccess(target.scope, target.assistantId).distinctUntilChanged().flatMapLatest { allowed ->
             when {

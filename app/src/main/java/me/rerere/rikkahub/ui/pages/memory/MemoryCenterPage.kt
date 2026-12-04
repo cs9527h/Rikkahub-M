@@ -59,6 +59,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -77,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Add01
@@ -150,6 +152,7 @@ fun MemoryCenterPage(assistantId: String? = null, path: String? = null) {
     val vm: MemoryCenterVM = koinViewModel(parameters = { parametersOf(assistantId) })
     val history: HistoryMemoryManager = koinInject()
     val navController = LocalNavController.current
+    val navigationScope = rememberCoroutineScope()
     val context = LocalContext.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
@@ -208,14 +211,27 @@ fun MemoryCenterPage(assistantId: String? = null, path: String? = null) {
         ) == 0f
     }
 
-    // 深链只在第一次进来时用：之后作用域切换不该再跳回那个文件
+    suspend fun editorRoute(targetScope: String, filePath: String?, editorAssistantId: String): Screen.MemoryFile? =
+        resolveMemoryEditorRoute(targetScope, filePath, editorAssistantId, vm::liveProjectForEditor)
+
+    fun navigateToEditor(route: Screen.MemoryFile?) {
+        if (route == null) vm.showError(projectUnavailable)
+        else navController.navigate(route)
+    }
+
+    fun openMemoryEditor(targetScope: String, filePath: String?, editorAssistantId: String = assistant.id.toString()) {
+        navigationScope.launch { navigateToEditor(editorRoute(targetScope, filePath, editorAssistantId)) }
+    }
+
+    // 深链只在第一次进来时用：之后作用域切换不该再跳回那个文件。
     LaunchedEffect(path, scope, assistant, resolvedAssistant) {
         val target = path
         if (!deepLinkHandled && target != null && assistantAvailable &&
             assistant == resolvedAssistant && scope == assistant.memoryId
         ) {
+            val route = editorRoute(scope, target, assistant.id.toString())
             deepLinkHandled = true
-            navController.navigate(Screen.MemoryFile(scope, target))
+            navigateToEditor(route)
         }
     }
 
@@ -331,8 +347,8 @@ fun MemoryCenterPage(assistantId: String? = null, path: String? = null) {
                         onOpenReview = { section = CenterSection.REVIEW },
                         onOpenTaskHistory = { section = CenterSection.TASK_HISTORY },
                         onOpenUsage = { section = CenterSection.USAGE },
-                        onOpenMemory = { memoryPath -> navController.navigate(Screen.MemoryFile(scope, memoryPath)) },
-                        onCreateMemory = { navController.navigate(Screen.MemoryFile(scope, null)) },
+                        onOpenMemory = { memoryPath -> openMemoryEditor(scope, memoryPath) },
+                        onCreateMemory = { openMemoryEditor(scope, null) },
                         onDelete = { vm.deleteMemory(it) },
                         onRestore = { vm.restoreMemory(it) },
                         onPurge = { vm.purgeMemory(it) },
@@ -368,9 +384,7 @@ fun MemoryCenterPage(assistantId: String? = null, path: String? = null) {
                                     vm = vm,
                                     target = target,
                                     availableInChat = assistant.enableMemory && !assistant.useGlobalMemory,
-                                    onOpenFile = { path ->
-                                        navController.navigate(Screen.MemoryFile(target.scope, path, target.assistantId))
-                                    },
+                                    onOpenFile = { path -> openMemoryEditor(target.scope, path, target.assistantId) },
                                     onRestore = { vm.restoreProjectMemory(target, it, projectUnavailable) },
                                 )
                             }
@@ -436,7 +450,7 @@ fun MemoryCenterPage(assistantId: String? = null, path: String? = null) {
             candidate = candidate,
             onDismiss = { editing = null },
             openSource = { navController.navigate(Screen.Chat(it)) },
-            openMemory = { target, memoryPath -> navController.navigate(Screen.MemoryFile(target, memoryPath)) },
+            openMemory = { target, memoryPath -> openMemoryEditor(target, memoryPath) },
         ) { corrected, mergeInto ->
             editing = null
             vm.resolveCandidate(candidate, corrected, mergeInto)
