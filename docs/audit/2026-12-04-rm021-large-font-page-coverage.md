@@ -55,9 +55,26 @@
 同一次合成里（同一 fontScale、同一宽度），长标题若仍被限制成一行，其文字高度与短标题相同；
 换行后高度翻倍。阈值取 1.7 倍，留出行高取整的余量。
 
+## 判定入口（补记：三合一跑法实测只执行了第一个类）
+
+把两个类用逗号塞进一次 `-Pandroid.testInstrumentationRunnerArguments.class` 时，
+AGP 只把第一个类名交给 AndroidJUnitRunner：首次真跑（run 47280628150 / job 144865068645）
+`CONNECTED_TEST_EVIDENCE cases=9 failed=0`——正好只有 `LargeFontAccessibilityTest` 的 9 条，
+`LargeFontPageCoverageTest` 一条都没跑，证据步骤报
+`required case or class not executed: me.rerere.rikkahub.ui.a11y.LargeFontPageCoverageTest`。
+静默漏跑比判红更危险，所以改成逐类执行：
+
+- 新增 `scripts/ci/run-rm021-accessibility.sh`：按 `A11Y_TEST_CLASSES` 逐类跑
+  `:app:connectedGithubDebugAndroidTest`，每类结束后把 `androidTest-results`/`reports`
+  归档进 `rm021-evidence/`（后一次 Gradle 调用会重写 outputs，必须先归档）；
+- workflow 的 emulator `script:` 变成单行调用该脚本，证据步骤校验归档目录
+  `rm021-evidence/results`，判定仍是两个类全部用例 passed；
+- 新增 `scripts/test_rm021_accessibility_gate.py`（4 例，纯 Python）：禁止整串类名进 `-P`、
+  要求脚本逐类传参并归档、类清单与两个测试源码一一对应、证据步骤不接受 `|| true`。
+
 ## 证据
 
-- `python3 -m pytest scripts -q`：317 passed；5 failed 全部来自
+- `python3 -m pytest scripts -q`：321 passed；5 failed 全部来自
   `scripts/test_chat_window_shared_classpath.py`，在未改动的 `origin/master` 检出上实测同样 5 failed。
 - 仪器化用例的实际结论以本 PR 的 `RM-021 accessibility evidence` 运行结果为准；
   本地没有 JDK / Android SDK，无法在手机上编译或运行 instrumented 测试。

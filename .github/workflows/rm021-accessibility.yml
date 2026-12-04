@@ -13,6 +13,7 @@ on:
       - 'app/src/main/java/me/rerere/rikkahub/ui/pages/memory/**'
       - 'app/src/androidTest/java/me/rerere/rikkahub/ui/a11y/**'
       - 'app/src/test/java/me/rerere/rikkahub/ui/a11y/**'
+      - 'scripts/ci/run-rm021-accessibility.sh'
 
 permissions:
   contents: read
@@ -65,14 +66,14 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          script: >-
-            bash scripts/ci/gradle-retry.sh ./gradlew :app:connectedGithubDebugAndroidTest
-            "-Pandroid.testInstrumentationRunnerArguments.class=$A11Y_TEST_CLASSES"
-            --stacktrace --no-daemon
+          # AGP 只把 android.testInstrumentationRunnerArguments.class 的第一个类名交给
+          # AndroidJUnitRunner（逗号列表会被静默截断，实测 cases=9 只有第一个类），
+          # 所以逐类执行与结果归档放进 scripts/ci/run-rm021-accessibility.sh。
+          script: bash scripts/ci/run-rm021-accessibility.sh
       - name: Verify every accessibility case passed
         run: |
           python3 scripts/ci/verify_android_test_results.py \
-            app/build/outputs/androidTest-results \
+            rm021-evidence/results \
             "me.rerere.rikkahub.ui.a11y.LargeFontAccessibilityTest" \
             "me.rerere.rikkahub.ui.a11y.LargeFontPageCoverageTest"
       - name: Preserve accessibility evidence
@@ -81,6 +82,7 @@ jobs:
         with:
           name: CI-rm021-accessibility
           path: |
+            rm021-evidence/**
             app/build/reports/androidTests/**
             app/build/outputs/androidTest-results/**
           if-no-files-found: warn
