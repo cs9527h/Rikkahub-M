@@ -73,6 +73,54 @@ CREATE TABLE IF NOT EXISTS diagnostics_legacy_batches (
     crash_chars  INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_diagnostics_legacy_day ON diagnostics_legacy_batches(day);
+-- RM-695 应用内反馈。与诊断批次完全隔离：这里存的是用户主动写的内容，
+-- 只服务「用户自己查看/删除」和「管理员处理」，不进任何聚合报表。
+-- token_hash 是查询凭证的 sha256；public_id 可以公开，但单独拿它换不到内容。
+CREATE TABLE IF NOT EXISTS feedback (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id   TEXT NOT NULL UNIQUE,
+    token_hash  TEXT NOT NULL,
+    category    TEXT NOT NULL,
+    body        TEXT NOT NULL,
+    contact     TEXT,
+    app_version TEXT NOT NULL,
+    sdk_major   INTEGER NOT NULL,
+    locale      TEXT,
+    diagnostics TEXT,
+    visibility  TEXT NOT NULL DEFAULT 'private',
+    status      TEXT NOT NULL DEFAULT 'open',
+    created_at  TEXT NOT NULL,
+    updated_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_feedback_created ON feedback(created_at);
+CREATE INDEX IF NOT EXISTS idx_feedback_status ON feedback(status, created_at);
+CREATE TABLE IF NOT EXISTS feedback_messages (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    feedback_id INTEGER NOT NULL REFERENCES feedback(id) ON DELETE CASCADE,
+    role        TEXT NOT NULL,
+    body        TEXT NOT NULL,
+    created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_feedback_messages ON feedback_messages(feedback_id, id);
+CREATE TABLE IF NOT EXISTS feedback_attachments (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    feedback_id INTEGER NOT NULL REFERENCES feedback(id) ON DELETE CASCADE,
+    mime        TEXT NOT NULL,
+    size        INTEGER NOT NULL,
+    sha256      TEXT NOT NULL,
+    bytes       BLOB NOT NULL,
+    created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_feedback_attachments ON feedback_attachments(feedback_id);
+CREATE TABLE IF NOT EXISTS feedback_announcements (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    title      TEXT NOT NULL,
+    body       TEXT NOT NULL,
+    pinned     INTEGER NOT NULL DEFAULT 0,
+    published  INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
 """
 
 

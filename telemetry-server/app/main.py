@@ -25,7 +25,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Res
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
-from . import db, diagnostics as diag, diagnostics_legacy as legacy
+from . import db, diagnostics as diag, diagnostics_legacy as legacy, feedback
 
 INSTALL_ID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 APP_VERSION = re.compile(r"^\d{1,3}\.\d{1,3}\.\d{1,3}(-[0-9A-Za-z.]{1,32})?$")
@@ -189,6 +189,19 @@ def create_app() -> FastAPI:
     limiter = RateLimiter(limit)
     diag_limiter = RateLimiter(diag_limit)
     keyer = SourceKeyer()
+
+    # 反馈单独限流：提交与「凭凭证查询」分开计数，避免正常查看被提交上限拖住。
+    feedback.register(
+        app,
+        admin_dependency=require_admin,
+        submit_limiter=RateLimiter(
+            int(os.environ.get("FEEDBACK_RATE_LIMIT", "6")), window_seconds=3600.0
+        ),
+        owner_limiter=RateLimiter(
+            int(os.environ.get("FEEDBACK_QUERY_RATE_LIMIT", "60")), window_seconds=3600.0
+        ),
+        keyer=keyer,
+    )
 
     @app.middleware("http")
     async def _limit(request: Request, call_next):
