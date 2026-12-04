@@ -6,6 +6,9 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
+import java.io.IOException
+import java.net.ConnectException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -21,7 +24,8 @@ class OAuthLoopbackCallbackServerTest {
         val session = server.openSession("expected-state")
         try {
             assertTrue(session.redirectUri.startsWith("http://localhost:"))
-            execute("${session.redirectUri}?code=wrong-code&state=wrong-state").use { response ->
+            // 服务器只绑 127.0.0.1：请求直接打到绑定地址，避免 `localhost` 先解析到 ::1 时整次连接被拒。
+            execute(callbackUrl(session, "code=wrong-code&state=wrong-state")).use { response ->
                 assertEquals(400, response.code)
             }
 
@@ -29,7 +33,7 @@ class OAuthLoopbackCallbackServerTest {
                 session.awaitCallback(2.seconds).also { session.close() }
             }
             withContext(Dispatchers.IO) {
-                execute("${session.redirectUri}?code=auth-code&state=expected-state").use { response ->
+                execute(callbackUrl(session, "code=auth-code&state=expected-state")).use { response ->
                     assertEquals(200, response.code)
                     assertTrue(response.body.string().contains("Authorization complete"))
                 }
@@ -44,7 +48,30 @@ class OAuthLoopbackCallbackServerTest {
         }
     }
 
-    private fun execute(url: String) = httpClient.newCall(
+    private fun callbackUrl(session: OAuthLoopbackCallbackSession, query: String): String =
+        session.redirectUri.replaceFirst("localhost", "127.0.0.1") + "?" + query
+
+    /**
+     * CIO 的 `startSuspend(wait = false)` 返回后端口已经绑定，但极慢的 CI 上仍可能有一小段
+     * 内核还没开始 accept 的窗口（表现为 ConnectException）。这里只在连接被拒时短暂重试，
+     * HTTP 层错误照常断言，不放宽任何状态码。
+     */
+    private fun execute(url: String): Response {
+        var last: ConnectException? = null
+        repeat(20) {
+            try {
+                return executeOnce(url)
+            } catch (e: ConnectException) {
+                last = e
+                Thread.sleep(50)
+            } catch (e: IOException) {
+                throw e
+            }
+        }
+        throw last!!
+    }
+
+    private fun executeOnce(url: String) = httpClient.newCall(
         Request.Builder()
             .url(url)
             .build()
