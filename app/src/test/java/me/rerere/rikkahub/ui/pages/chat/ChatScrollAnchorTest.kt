@@ -108,6 +108,44 @@ class ChatScrollAnchorTest {
         assertEquals(0, chatAnchorLastNodeMinHeight(-1, 0))
     }
 
+    @Test fun minHeightCountsTheAnchorPeekOffset() {
+        // 锚点滚到顶部之上的部分也要算进补白高度，否则回复下面会留一屏空白。
+        assertEquals(900, chatAnchorLastNodeMinHeight(800, 200, anchorOffset = 300))
+        assertEquals(0, chatAnchorLastNodeMinHeight(800, 1200, anchorOffset = 300))
+    }
+
+    @Test fun peekOffsetIsNonZeroAndBoundedByMessageHeightForLongMessages() {
+        // 900px 的长消息、露出高度 480px：首行必须滚出非零偏移，且偏移不会超过消息自身高度。
+        val offset = chatAnchorPeekOffset(messageHeight = 900, peekPx = 480)
+        assertTrue(offset > 0)
+        assertTrue(offset <= 900)
+        assertEquals(420, offset)
+    }
+
+    @Test fun shortMessageHasZeroPeekOffset() {
+        // 消息不高于露出高度时不往上滚；恰好等高也不产生偏移。
+        assertEquals(0, chatAnchorPeekOffset(messageHeight = 100, peekPx = 480))
+        assertEquals(0, chatAnchorPeekOffset(messageHeight = 480, peekPx = 480))
+    }
+
+    @Test fun measuredAnchorHeightAndOffsetSurviveWindowCoordinateSwitch() {
+        val anchor = ChatScrollAnchorState()
+        val user = node(MessageRole.USER)
+        anchor.anchorNextUserMessage(emptyList())
+        anchor.onMessagesChanged(listOf(user))
+        anchor.anchorMessageHeight = 900
+
+        // 会话坐标整体换掉（窗口态 ↔ 全量态）后，量到的高度与据此算出的偏移不能被重置或漂移。
+        anchor.updateWindow(ChatWindowCoordinates(historyStart = 9_880, start = 0, topOffset = 1, endExclusive = 120))
+        anchor.updateWindow(ChatWindowCoordinates(historyStart = 0, start = 8_760, topOffset = 0, endExclusive = 8_880))
+
+        assertEquals(900, anchor.anchorMessageHeight)
+        assertEquals(420, chatAnchorPeekOffset(anchor.anchorMessageHeight, peekPx = 480))
+        // 坐标快照本身按新窗口解析，不残留旧 start 拷贝。
+        assertEquals(-1, anchor.arrayToLazy(0))
+        assertEquals(0, anchor.arrayToLazy(8_760))
+    }
+
     @Test fun anchorIndexRejectsBothSidesOfTheMeasuredWindow() {
         val anchor = ChatScrollAnchorState()
         // 窗口态：加载数组全局起点 9880，窗口在数组里占 [0,120)，顶部表头占一行。
