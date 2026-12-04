@@ -288,22 +288,25 @@ class PromptPrefixRequestTest {
         assertTrue(turn1.systemText().contains(systemPrompt))
         assertFalse("召回数据不能进系统消息", turn1.systemText().contains(RECALL_MARKER))
 
-        // 已经发过的那条用户消息，在后续请求里不再被改写：本轮召回只追加在本轮最新消息末尾
+        // 已经发过的那条用户消息，在后续请求里不再被改写：召回是紧跟本轮问题之后的独立合成消息
         val users1 = turn1.userTexts()
         val users2 = turn2.userTexts()
         val users3 = turn3.userTexts()
-        assertEquals(6, users1.size + users2.size + users3.size)
+        // 每条请求在末尾多一条召回合成的 user 消息，历史里的用户消息逐条保持原样
+        assertEquals(2, users1.size)
+        assertEquals(3, users2.size)
+        assertEquals(4, users3.size)
         assertEquals("历史保持原始文本", first.toText(), users2[0])
         assertFalse("上一轮注入的召回不能写回历史", users2[0].contains(RECALL_MARKER))
         assertEquals("历史保持原始文本", second.toText(), users3[1])
         assertFalse(users3[1].contains(RECALL_MARKER))
 
-        // 召回只在本轮最新一条用户消息的末尾，原问题完整保留在前面
-        assertTrue(users1[0].startsWith(first.toText()))
-        assertTrue(users1[0].contains(RECALL_MARKER))
-        assertTrue(users3[2].startsWith(third.toText()))
-        assertTrue(users3[2].contains(RECALL_MARKER))
-        assertEquals("只有最新一条用户消息带召回", 1, turn3.count { it.toText().contains(RECALL_MARKER) })
+        // 召回是本轮问题之后的一条独立消息：原问题逐字保留，不带召回文本
+        assertEquals(first.toText(), users1[0])
+        assertTrue(users1[1].contains(RECALL_MARKER))
+        assertEquals(third.toText(), users3[2])
+        assertTrue(users3[3].contains(RECALL_MARKER))
+        assertEquals("只有末尾那条合成消息带召回", 1, turn3.count { it.toText().contains(RECALL_MARKER) })
     }
 
     @Test

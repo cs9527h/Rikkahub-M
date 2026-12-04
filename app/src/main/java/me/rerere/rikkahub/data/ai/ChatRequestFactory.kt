@@ -325,36 +325,18 @@ class ChatRequestFactory(
     ): StepRequest {
         val assistant = turn.assistant
         val hasTools = ModelAbility.TOOL in turn.model.abilities
-        val baseMessages = buildList {
-            val system = buildString {
-                val effectiveSystemPrompt =
-                    if (assistant.allowConversationSystemPrompt && !turn.conversationSystemPrompt.isNullOrBlank()) {
-                        turn.conversationSystemPrompt
-                    } else {
-                        assistant.systemPrompt
-                    }
-                if (effectiveSystemPrompt.isNotBlank()) {
-                    append(effectiveSystemPrompt)
-                }
-
-                // 工具prompt
-                turn.tools.forEach { tool ->
-                    appendLine()
-                    append(tool.systemPrompt(turn.model, messages))
-                }
-
-                // 记忆写入规则与具体问题无关：放在系统消息里保持逐字稳定，
-                // 每轮变化的召回结果只接在最后一条用户消息后面。
-                if (assistant.enableMemory && hasTools) {
-                    appendLine()
-                    append(buildMemoryToolRules())
-                }
-            }
-            if (system.isNotBlank()) {
-                add(UIMessage.system(prompt = system).copy(isSynthetic = true))
-            }
-            addAll(messages.limitContext(assistant.contextMessageLimit).withContinuationHint())
-        }.transforms(
+        val system = buildSystemPrompt(
+            assistant = assistant,
+            conversationSystemPrompt = turn.conversationSystemPrompt,
+            tools = turn.tools,
+            model = turn.model,
+            messages = messages,
+        )
+        val baseMessages = buildBaseMessages(
+            systemPrompt = system,
+            messages = messages,
+            contextMessageLimit = assistant.contextMessageLimit,
+        ).transforms(
             transformers = inputTransformers,
             context = context,
             model = turn.model,
@@ -403,6 +385,8 @@ class ChatRequestFactory(
                 Log.w(TAG, formatExceptionForLog("memory.save-recall-diagnostics", error))
             }
         }
+        // 召回单独成一条合成消息，紧跟本轮问题之后：问题本身保持逐字不变（下一轮它仍是可复用前缀），
+        // 随问题变化的内容全部落在尾巴上；多步工具调用之间位置固定，不会前后漂移。
         val requestMessages = baseMessages.withRecallInjection(injection, latestUser?.id)
         if (BuildConfig.DEBUG) {
             // 只记录条数、角色/长度结构和哈希；不落正文、工具参数或密钥。
@@ -435,6 +419,55 @@ class ChatRequestFactory(
         )
         return StepRequest(requestMessages, params)
     }
+}
+
+/**
+ * 组装请求最前面的系统提示词：人设 + 工具说明 + 记忆写入规则。
+ *
+ * 抽成纯函数是为了让「最终发出去的字节」能被用例直接驱动：这一段是缓存前缀的头部，
+ * 任何随轮次变化的东西都不能进来。
+ */
+internal fun buildSystemPrompt(
+    assistant: Assistant,
+    conversationSystemPrompt: String?,
+    tools: List<Tool>,
+    model: Model,
+    messages: List<UIMessage>,
+): String = buildString {
+    val effectiveSystemPrompt =
+        if (assistant.allowConversationSystemPrompt && !conversationSystemPrompt.isNullOrBlank()) {
+            conversationSystemPrompt
+        } else {
+            assistant.systemPrompt
+        }
+    if (effectiveSystemPrompt.isNotBlank()) {
+        append(effectiveSystemPrompt)
+    }
+
+    // 工具prompt
+    tools.forEach { tool ->
+        appendLine()
+        append(tool.systemPrompt(model, messages))
+    }
+
+    // 记忆写入规则与具体问题无关：放在系统消息里保持逐字稳定，
+    // 每轮变化的召回结果作为紧随本轮问题的一条合成消息发出，不进系统消息。
+    if (assistant.enableMemory && ModelAbility.TOOL in model.abilities) {
+        appendLine()
+        append(buildMemoryToolRules())
+    }
+}
+
+/** 系统消息 + 截断后的历史；召回注入在转换链之后另行追加 */
+internal fun buildBaseMessages(
+    systemPrompt: String,
+    messages: List<UIMessage>,
+    contextMessageLimit: Int,
+): List<UIMessage> = buildList {
+    if (systemPrompt.isNotBlank()) {
+        add(UIMessage.system(prompt = systemPrompt).copy(isSynthetic = true))
+    }
+    addAll(messages.limitContext(contextMessageLimit).withContinuationHint())
 }
 
 /** 应用默认的输入转换链：时间提醒 → 提示词注入 → 占位符 → 文档/OCR → 模板 → 工作区提示 */

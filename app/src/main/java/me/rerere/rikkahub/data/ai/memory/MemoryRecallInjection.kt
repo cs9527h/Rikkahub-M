@@ -74,9 +74,9 @@ internal suspend fun buildRecallInjection(
     val excerpts = (listOfNotNull(preferences) + merged.files.filter { it.path != preferences?.path })
         .mapNotNull { file -> recallExcerpts(listOf(file), maxChars = maxChars).singleOrNull() }
     val matches = merged.files.map { it.path }
-    // 按实际发出的 JSON（说明、转义、路径清单）逐字估算；接在用户消息前的两个换行不占字符上限、
-    // 也不计空白 Token。
-    val payload = fitRecallDataPrompt(excerpts, matches, hasTools, maxChars - RECALL_SEPARATOR.length, tokenBudget)
+    // 按实际发出的 JSON（说明、转义、路径清单）逐字估算；召回现在是独立消息，正文即上限，
+    // 不再为旧实现里接在用户消息前的两个换行预留字符。
+    val payload = fitRecallDataPrompt(excerpts, matches, hasTools, maxChars, tokenBudget)
         ?: return null
     return RecallInjection(
         scope = primaryScope,
@@ -115,8 +115,6 @@ private fun mergeRecalls(recalls: List<RecallResult>): RecallResult {
         decisions = decisions,
     )
 }
-
-private const val RECALL_SEPARATOR = "\n\n"
 
 private data class FittedRecallData(val prompt: String, val excerpts: List<RecallExcerpt>)
 
@@ -187,10 +185,19 @@ internal val UIMessage.isRecallUser: Boolean
     get() = role == MessageRole.USER && !isSynthetic && !isNoticeOnly && !isContextCheckpoint
 
 /**
- * 把召回文本接到最新一条用户消息后面，而不是系统消息里。
+ * 把召回文本作为**单独一条合成用户消息**接在最新一条用户消息之后。
  *
- * 记忆检索结果随问题变化；放进系统消息会把整段历史前缀改掉，所有按前缀工作的缓存都失效。
- * 接在最后一条用户消息上，系统消息和之前的历史保持逐字不变，只让本轮新增内容变化。
+ * 三层约束决定了这个位置：
+ *
+ * 1. 不能进系统消息。检索结果随问题变化，放进系统消息会把整段历史前缀改掉，所有按前缀
+ *    工作的缓存都失效（这是 RM-031 修掉的老问题）。
+ * 2. 也不能并进用户消息本身。用户消息随后会作为历史进入下一轮请求，一旦被追加过召回，
+ *    下一轮同一位置就逐字不同：前缀从这轮问题开始作废，粘进来的大段原文（粘贴代码、
+ *    长引用）也跟着一起重算。拆成独立消息后，用户消息保持原样，可复用的前缀包含它。
+ * 3. 位置固定在「最新用户消息之后」，多步工具调用之间不会漂移。
+ *
+ * 这条合成消息只存在于本次请求，不写回会话历史：删除/更新记忆后下一轮自然消失，
+ * 也不影响别的助手（[scope] 由调用方按助手记忆库决定）。
  *
  * [injection] 为 null 时原样返回同一个列表——关掉记忆的会话不该看到任何多出来的东西。
  */
@@ -203,7 +210,12 @@ internal fun List<UIMessage>.withRecallInjection(
     // Never turn omitted history into a system message: some providers pick only the first one.
     if (index < 0) return this
     val target = this[index]
-    return toMutableList().also {
-        it[index] = target.copy(parts = target.parts + UIMessagePart.Text(RECALL_SEPARATOR + injection.prompt))
-    }
+    val recallMessage = UIMessage(
+        role = MessageRole.USER,
+        parts = listOf(UIMessagePart.Text(injection.prompt)),
+        // 沿用被注入消息的时间戳：时间提示/占位符不会因为这条合成消息而认为「用户又说话了」。
+        createdAt = target.createdAt,
+        isSynthetic = true,
+    )
+    return toMutableList().also { it.add(index + 1, recallMessage) }
 }

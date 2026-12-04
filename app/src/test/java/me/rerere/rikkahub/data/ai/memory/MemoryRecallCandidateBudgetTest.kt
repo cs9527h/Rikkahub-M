@@ -29,10 +29,13 @@ class MemoryRecallCandidateBudgetTest {
         val outgoing = original.withRecallInjection(injection, original.last().id)
 
         assertSame(original.first(), outgoing.first())
+        assertSame("问题本身不被改写", original.last(), outgoing[1])
         assertEquals(listOf(rejected.path, viable.path), injection.matches)
         assertEquals(listOf(RecallExcerpt(viable.path, viable.content)), injection.excerpts)
+        assertEquals(3, outgoing.size)
+        assertTrue(outgoing.last().isSynthetic)
         val tail = outgoing.last().parts.last() as UIMessagePart.Text
-        assertEquals("\n\n" + injection.prompt, tail.text)
+        assertEquals(injection.prompt, tail.text)
         assertTrue(estimateTokenCount(tail.text) <= 500)
     }
 

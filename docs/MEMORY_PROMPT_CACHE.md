@@ -20,14 +20,15 @@
 ### 2.1 请求布局
 
 ```text
-[system] 人设 + 工具 systemPrompt + 稳定记忆工具规则
-[history] 历史消息（逐字不变）
-[latest user] 用户原文 + 本轮召回数据
+[system]   人设 + 工具 systemPrompt + 稳定记忆工具规则      ← 跨轮逐字不变
+[history]  历史消息（逐字不变）
+[latest user] 本轮用户原文                                  ← 逐字保留，下一轮原样进入历史
+[recall]   本轮召回数据（独立合成 user 消息，isSynthetic）   ← 只在本轮存在，不写回历史
 ```
 
 - `MemoryPrompts.buildRecallDataPrompt(excerpts, paths, hasTools)`：只放本轮记忆 JSON 和路径清单，不含固定规则。
 - `MemoryPrompts.buildMemoryToolRules()`：`memory_read` 用法、只在用户明确要求时写/删、`MEMORY_FORMAT_PROMPT` 等稳定规则，放在系统消息。
-- `MemoryRecallInjection.withRecallInjection(injection, latestUserId)`：把召回追加到最新用户消息的 parts 末尾，保留消息 ID、角色和时间；找不到最新用户消息时才回退系统消息。
+- `MemoryRecallInjection.withRecallInjection(injection, latestUserId)`：在最新用户消息**之后**插入一条独立合成 user 消息（`isSynthetic=true`、`createdAt` 沿用被注入消息），用户消息本身逐字不改；找不到最新用户消息时不注入（也不再回退系统消息）。早期版本把召回并进用户消息 parts，见 §10 的最终 HTTP 抓包结论。
 - 没有召回数据时返回 `null`，不再为带工具模型伪造空召回。
 
 ### 2.2 稳定排序与去重
@@ -67,7 +68,7 @@
 ## 4. Provider 角色顺序与缓存兼容
 
 - 召回不再改 system 消息，system 始终在请求最前；历史消息角色顺序不变。
-- `withRecallInjection` 只修改最后一条用户消息的 parts，不新增合成消息，避免某些 Provider 对连续同角色消息或额外 system 消息的兼容问题。
+- `withRecallInjection` 在当前用户消息后插入一条**合成 user 消息**，不新增 system 消息（部分 Provider 只取第一条 system）。连续 user 消息在四个协议里都是合法序列：OpenAI Chat/Responses 按 role 原样排列，Claude `messages` 无角色交替限制，Gemini `contents` 逐条映射 role。
 - 压缩请求继续复用同一系统提示词、工具定义和 sessionId，只在末尾追加压缩指令；`max_tokens` 不属于前缀。
 - OpenAI 等没有“缓存写入”字段的 Provider，`cacheWriteTokens` 保持 0；Claude 映射 `cache_creation_input_tokens`。不同 Provider 的 prompt 语义是否包含缓存写入/读取，尚未用真实 API 全量核对。
 
@@ -153,3 +154,69 @@
 - 没有真机验收：悬浮球双击与拖动、删除消息、长会话滚动。
 - 记忆删除 / 隐私设置变更后的真实数据库 + UI 端到端失效仍未验证。
 - 会话级记忆快照未实现；引入前必须先做失效与显式刷新。
+
+## 10. 2026-12-04 第五轮：最终 HTTP 请求级根因
+
+### 10.1 结论：整条记忆链路里唯一会动的头前缀，是「上一轮用户消息本身」
+
+把生产装配路径（`buildSystemPrompt` / `buildBaseMessages` / `withRecallInjection`）拼出的消息交给
+四个真实 Provider，用 OkHttp 拦截器取到**序列化后的请求体**，再用
+`ai/src/main/java/me/rerere/ai/provider/diagnostics/RequestPrefixDiff.kt` 做元素级比较，得到：
+
+- **系统提示词与工具数组跨轮逐字节不变**（`previousBodyHash` 与 `currentBodyHash` 的差异只出现在消息数组内部；首个差异元素的下标恒为 `元素数-1` 或更后）。
+- 记忆关闭时，第二轮请求的整条消息数组都能复用（实测 100.0%，首个差异元素 = 上一轮元素数，即只有新增消息）。
+- 记忆开启且召回并进用户消息（旧行为）时，差异落在**上一轮那条用户消息**上：它进历史后召回被摘掉，于是这条消息本身、它之后的回复、本轮问题全部要重写。3000 字符粘贴问题的实测可复用比例是 **83.5%**。
+- 召回改成独立合成消息（新行为）后，同一场景是 **97.7%**（+14.2pt），剩余损失只有召回块与它自己。
+
+也就是说：用户看到的「切后台回来命中率掉」，在请求层对应的是**上一轮用户消息被就地改写**，而不是系统提示词或工具定义变化。这也解释了为什么 20K/40K/50K 都出现、且关闭记忆就恢复——关掉记忆后这条改写消失。
+
+### 10.2 第二个协议级缺陷：Claude 的消息级断点落错了位置
+
+`ClaudeProvider.insertMessagesCacheControl` 取「倒数第二条非 tool_result 的 user 消息」作为断点。
+召回并进用户消息时，这条倒数第二是**上一轮问题**，本轮问题（含召回）永远落在断点之后：既不被复用，也不进入可缓存的段。
+召回拆成独立消息后，倒数第二正好是**本轮问题**，断点语义回到「可复用的前缀到这里为止」。
+
+回归用例 `PromptCachePrefixTest.claude cache breakpoint lands on the current question not on recall`：
+解析最终 Claude 请求体，断言消息级断点只有一个、落在本轮问题原文、且末尾的召回消息不带 `cache_control`。
+断点总数仍是 1 条消息级 + system 末尾 + 最后一个 tool，未超过 Anthropic 的 4 断点上限，`promptCacheTtl` 语义未变。
+
+### 10.3 实测矩阵（最终请求体，非内部对象）
+
+来源：`app/build/prompt-cache/prefix-matrix.md`（每个用例都会重写，数据由
+`PromptCachePrefixTest` 的 20K/40K/50K × 四协议 × 场景矩阵产出）。「消息内可复用」只算消息数组，
+不含排在 `messages` 之后的 `tools` 等顶层字段。
+
+| 场景 | 元素数 | 首个差异（前→后角色） | 消息内可复用 | 整份公共前缀 |
+|---|---|---|---|---|
+| memory off · steady turn | 21→23 | 21（新增） | 100.0% | 13314/16450 |
+| memory on · steady turn | 23→25 | 22（user→assistant） | 97.3% | 18054/21675 |
+| memory on · background update | 23→25 | 22（user→assistant） | 97.3% | 18053/21674 |
+| memory on · 3000 字符粘贴 | 23→25 | 22（user→assistant） | 97.7% | 21054/24675 |
+| 旧布局（召回并进问题）· 同场景 | 22→24 | 21（user→user） | **83.5%** | 18030/24701 |
+| gap 5m / 11m | 24→24 | 无差异 | 100.0% | 逐字节相同 |
+| branch（换候选回复） | 24→24 | 23（assistant→assistant） | 99.8% | 18571/21720 |
+| OPENAI_CHAT 20K/40K/50K | 23→24 / 43→44 / 53→54 | 末位前一位（user→assistant） | 97.1 / 98.3 / 98.6% | — |
+| OPENAI_RESPONSES 20K/40K/50K | 22→23 / 42→43 / 52→53 | 同上 | 96.1 / 98.0 / 98.4% | — |
+| CLAUDE 20K/40K/50K | 22→23 / 42→43 / 52→53 | 同上 | 95.6 / 97.8 / 98.2% | — |
+| GEMINI 20K/40K/50K | 22→23 / 42→43 / 52→53 | 同上 | 96.0 / 97.9 / 98.4% | — |
+
+Claude/Gemini 的「整份公共前缀」比 OpenAI 小，是因为这两个协议的 `system`/`systemInstruction`
+排在 `messages` 之后（字节层面在消息数组里就断开了），不是前缀缺陷；按消息数组算的可复用比例才是可比口径。
+
+### 10.4 动态日期 / 占位符 / 其他注入源的复核结论
+
+- `{{cur_date}}` 按**消息自身 `createdAt`** 渲染，历史不会因为跨天重渲染；5 分钟、11 分钟间隔用例证明间隔本身不改前缀。
+- 系统消息由 `UIMessage.system()` 创建（`createdAt=now`），因此 `{{battery_level}}` / `{{locale}}` 这类**每次请求重算**的占位符若写进人设，会每轮改写头前缀。这是用户可配置内容，不擅自改语义；已在残余清单保留告警。
+- 世界书 `TOP_OF_CHAT` 注入仍可能前移分叉点；`findSafeInsertIndex` 只保证不插在 USER→ASSISTANCE(tool) 之间。
+- 工作区 `AGENTS.md` 每次请求读取，远程侧有 `RemoteEnvironmentCache`（失败 TTL 60s）。
+
+### 10.5 计费口径（RM-025 / RM-026）
+
+- 缓存读/写/普通输入的拆分已由 `ProviderTokenUsageSplitTest` 覆盖四个协议的真实 usage 报文；Claude 的 `input_tokens` 不含缓存部分，已相加归一。
+- 本轮补上的缺口：`UsageCost` 在 `cacheReadPerMillion` / `cacheWritePerMillion` 未配置（=0）时，原实现把缓存 Token 当免费。现改为**退回输入价**——这是下界，不会把缓存读算成 0，也不会高于输入价高估；配了单价仍以配置为准。新增两条 `UsageCostTest` 用例锁定。
+
+### 10.6 仍然没有证据的部分（外部阻塞）
+
+- 环境内**没有可用的真实 API Key**，因此：真实缓存命中（`cached_tokens` / `cache_read_input_tokens` 的真实数值）、账单差异、Provider 侧 TTL 与逐出行为**均未验证**，本文件与 PR 都不给出命中率百分比。
+- 由此无法证伪的假设：切后台数分钟后 Provider 缓存过期导致的首次冷启动（与记忆无关）、后台整理请求占用同一账号缓存配额导致聊天缓存被逐出。这两条只能在真实 API 上做对照实验（同上下文、记忆开/关各跑一组连续请求）。
+- 模拟器 `PromptPrefixRequestTest` / `MemoryConsolidationEndToEndTest` 已按新契约更新断言，但本机无 AVD，**未执行**。
