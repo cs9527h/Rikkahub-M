@@ -14,6 +14,8 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.InterruptedIOException
+import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -30,8 +32,59 @@ private val wereadHttp by lazy {
     OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS)
+        // 整次调用的硬上限：网关卡住时不要让一次工具调用无限期挂着
+        .callTimeout(60, TimeUnit.SECONDS)
         .build()
 }
+
+/**
+ * 微信读书接口的固定错误分类。
+ *
+ * 只用枚举 wire 值，不回传异常原文：OkHttp 的异常 message 里可能带请求地址，
+ * 而 Authorization 头里的 Key 绝不能出现在任何返回体或日志里。
+ */
+internal enum class WereadError(val wire: String) {
+    NO_KEY("no_api_key"),
+    UNAUTHORIZED("unauthorized"),
+    RATE_LIMITED("rate_limited"),
+    BAD_REQUEST("bad_request"),
+    SERVER("server"),
+    BAD_RESPONSE("bad_response"),
+    TIMEOUT("timeout"),
+    NETWORK("network"),
+}
+
+/** HTTP 状态码 → 固定错误码：401/403 是 Key 失效，429 是限流，5xx 是网关自身问题。 */
+internal fun classifyWereadStatus(code: Int): WereadError = when {
+    code == 401 || code == 403 -> WereadError.UNAUTHORIZED
+    code == 429 -> WereadError.RATE_LIMITED
+    code in 400..499 -> WereadError.BAD_REQUEST
+    code in 500..599 -> WereadError.SERVER
+    else -> WereadError.BAD_RESPONSE
+}
+
+/** 异常类型 → 固定错误码：超时单独一类，其余连接问题归 network。 */
+internal fun classifyWereadFailure(error: Throwable): WereadError {
+    var cursor: Throwable? = error
+    var depth = 0
+    while (cursor != null && depth < 4) {
+        when (cursor) {
+            is SocketTimeoutException, is InterruptedIOException -> return WereadError.TIMEOUT
+        }
+        cursor = cursor.cause
+        depth++
+    }
+    return WereadError.NETWORK
+}
+
+/** 统一错误回包：只有固定码 + 一句可操作的说明，绝不含 Key、地址或异常原文。 */
+internal fun wereadErrorJson(error: WereadError, message: String): String =
+    """{"error":"${error.wire}","message":"$message"}"""
+
+/** 401/403 时给用户的动作提示：去设置里换 Key，而不是让模型反复重试。 */
+internal const val WEREAD_UNAUTHORIZED_MESSAGE =
+    "微信读书授权失败（Key 无效或已过期）：请到「设置 → 扩展 → 预制 → 微信读书」重新填入 WEREAD_API_KEY。"
 
 private val wereadJsonMedia = "application/json; charset=utf-8".toMediaType()
 
@@ -41,7 +94,10 @@ internal suspend fun callWeread(
     params: Map<String, JsonPrimitive>,
 ): String {
     if (apiKey.isBlank()) {
-        return """{"error":"no_api_key","message":"微信读书未授权：请在「设置 → 扩展 → 预制 → 微信读书」填入 WEREAD_API_KEY（wrk- 开头），保存后再试。"}"""
+        return wereadErrorJson(
+            WereadError.NO_KEY,
+            "微信读书未授权：请在「设置 → 扩展 → 预制 → 微信读书」填入 WEREAD_API_KEY（wrk- 开头），保存后再试。",
+        )
     }
     return withContext(Dispatchers.IO) {
         val body = buildJsonObject {
@@ -58,7 +114,16 @@ internal suspend fun callWeread(
             wereadHttp.newCall(request).execute().use { response ->
                 val text = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
-                    """{"error":"http_${response.code}","message":"微信读书接口返回 ${response.code}"}"""
+                    val error = classifyWereadStatus(response.code)
+                    wereadErrorJson(
+                        error,
+                        when (error) {
+                            WereadError.UNAUTHORIZED -> WEREAD_UNAUTHORIZED_MESSAGE
+                            WereadError.RATE_LIMITED -> "微信读书接口限流（429），请稍后再试。"
+                            WereadError.SERVER -> "微信读书服务端异常（${response.code}），请稍后再试。"
+                            else -> "微信读书接口拒绝了这次请求（${response.code}）。"
+                        },
+                    )
                 } else {
                     // 控制返回体长度：官方回包可能很长，截断避免吃掉上下文
                     if (text.length > WEREAD_MAX_CHARS) {
@@ -67,7 +132,16 @@ internal suspend fun callWeread(
                 }
             }
         }.getOrElse { e ->
-            """{"error":"network","message":"请求微信读书失败：${e.message ?: e::class.simpleName}"}"""
+            // 异常原文不进返回体（可能带请求地址）：只留固定分类与一句提示
+            val error = classifyWereadFailure(e)
+            wereadErrorJson(
+                error,
+                if (error == WereadError.TIMEOUT) {
+                    "请求微信读书超时，请检查网络后重试。"
+                } else {
+                    "请求微信读书失败（网络不可达或连接被中断）。"
+                },
+            )
         }
     }
 }
