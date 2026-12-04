@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.di
 
+import me.rerere.rikkahub.AppScope
+import me.rerere.rikkahub.data.ai.memory.MemoryEmbeddingWiring
 import android.content.Context
 import me.rerere.rikkahub.data.files.AvatarStorage
 import me.rerere.rikkahub.data.files.FileFolders
@@ -35,6 +37,15 @@ val repositoryModule = module {
 
     single {
         MemoryRepository(get())
+    }
+
+    single {
+        MemoryEmbeddingWiring(
+            settingsStore = get(),
+            client = get(),
+            repository = get(),
+            scope = get<AppScope>(),
+        )
     }
 
     single {
