@@ -1,6 +1,7 @@
 package me.rerere.ai.agent
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
@@ -177,14 +178,13 @@ class ToolFailureEndToEndTest {
             val contextTool = secondRequest.messages.last().getTools().single { it.toolCallId == "call-1" }
             val contextOutput = contextTool.output.filterIsInstance<UIMessagePart.Text>()
                 .joinToString("") { it.text }
-            assertNoLeak(scenario.label, contextOutput)
+            assertContextClean(scenario.label, contextOutput)
             // 入参正文（含 token）不回显到结果里
             assertFalse(scenario.label, contextOutput.contains(secretToken))
 
-            // 日志诊断也不带泄漏内容
+            // 日志诊断只保留类型与堆栈帧，不保留 message 里的 token / 主机 / 路径 / 响应体
             val logged = Logging.getTextLogs().joinToString("\n") { it.message }
-            assertNoLeak(scenario.label + " [log]", logged)
-            assertFalse(scenario.label + " [log]", logged.contains(secretToken))
+            assertLogClean(scenario.label + " [log]", logged)
         }
     }
 
@@ -231,12 +231,21 @@ class ToolFailureEndToEndTest {
         assertFalse(executed)
     }
 
-    private fun assertNoLeak(label: String, text: String) {
+    /** 回到模型的工具结果：连堆栈帧、响应体痕迹都不能带。 */
+    private fun assertContextClean(label: String, text: String) {
         assertFalse(label, text.contains(secretToken))
         assertFalse(label, text.contains(internalHost))
         assertFalse(label, text.contains(devicePath))
         assertFalse(label, text.contains("at me.rerere"))
         assertFalse(label, text.contains("stackTrace"))
+        assertFalse(label, text.contains("body="))
+    }
+
+    /** 落日志的诊断：[formatExceptionForLog] 有意保留类型与堆栈帧，这里只查 message 里的敏感载荷。 */
+    private fun assertLogClean(label: String, text: String) {
+        assertFalse(label, text.contains(secretToken))
+        assertFalse(label, text.contains(internalHost))
+        assertFalse(label, text.contains(devicePath))
         assertFalse(label, text.contains("body="))
     }
 
@@ -260,7 +269,11 @@ class ToolFailureEndToEndTest {
             params: TextGenerationParams,
         ): TextGenerationResult {
             requests += Request(messages, params)
-            return TextGenerationResult(id = "result", model = "test-model", message = UIMessage(role = MessageRole.ASSISTANT))
+            return TextGenerationResult(
+                id = "result",
+                model = "test-model",
+                message = UIMessage(role = MessageRole.ASSISTANT, parts = emptyList()),
+            )
         }
 
         override suspend fun streamText(
