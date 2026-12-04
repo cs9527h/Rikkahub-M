@@ -9,15 +9,15 @@
 [下載安裝](https://github.com/cs9527h/Rikkahub-M/releases) · [更新日誌](CHANGELOG_MATE.md) · [使用指南](docs/MATE_USER_GUIDE.md) · [回報問題](https://github.com/cs9527h/Rikkahub-M/issues)
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v2.0.0**（2026-12-04，commit `cba75cad`）
+> **最新正式版：v2.1.0**（2026-12-04，commit `3fa9ec1b`）
 >
-> 安裝包：[Rikkahub-M-2.0.0.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v2.0.0/Rikkahub-M-2.0.0.apk) · 18.2 MB · universal（arm64-v8a + x86_64）
+> 安裝包：[Rikkahub-M-2.1.0.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v2.1.0/Rikkahub-M-2.1.0.apk) · 18.5 MB · universal（arm64-v8a + x86_64）
 >
-> SHA-256：`8f10f9b3f98d01303eaedecec03cafc9e02c675371a95512e29a322733260a3f`
+> SHA-256：`72d5b971e90b617b5ddb42ba3d7e60481e6de22987892510e87c45ead3c31593`
 >
-> 本版摘要：85 项优化计划的主体落地：全新视觉体系、万条长会话、长期记忆与备份恢复。
+> 本版摘要：优化计划收尾：长期记忆更稳、反馈中心上线、备份恢复可验证，诊断口径双端一致。
 >
-> 完整說明見 [v2.0.0 更新日誌](docs/releases/2.0.0.md)。
+> 完整說明見 [v2.1.0 更新日誌](docs/releases/2.1.0.md)。
 <!-- RELEASE-BLOCK:END -->
 
 ## 快速開始
