@@ -9,6 +9,7 @@
 - [#504](https://github.com/cs9527h/Rikkahub-M/pull/504) → `5f1ee218b`：RM-059 删除生成记录时串行化「同记录的重试与恢复」，避免删除与重试并发把记录写回。`Build, test and lint` SUCCESS（[47251653496](https://github.com/cs9527h/Rikkahub-M/actions/runs/47251653496)）；Instrumented 因改动纯 JVM 逻辑跳过。**未验证**：真机图像/视频生成整链（无设备）。
 - [#507](https://github.com/cs9527h/Rikkahub-M/pull/507) → `407a2c44e`：RM-019 页面级深色对比度断言（聊天/设置/主题/文件/关于 × 正常/加载/错误/空态）。Build SUCCESS（[47252125584](https://github.com/cs9527h/Rikkahub-M/actions/runs/47252125584)）。这是**断言层证据**，全页面实际配色修复仍未做，RM-019 不勾选。
 - [#514](https://github.com/cs9527h/Rikkahub-M/pull/514) → `4a040d7f0`：RM-014 抽屉删除整段对话先弹二次确认，与顶栏/消息/历史删除路径一致。Build + Instrumented 均 SUCCESS（[47253052295](https://github.com/cs9527h/Rikkahub-M/actions/runs/47253052295)）。**未验证**：真机长按/误触回归。
+- [#520](https://github.com/cs9527h/Rikkahub-M/pull/520) → `009eb065c`：RM-005 图片解码尺寸审计清单 + 重复加载确定性用例。Build SUCCESS（[47253599228](https://github.com/cs9527h/Rikkahub-M/actions/runs/47253599228)）。**未验证**：真机上的重复解码内存曲线（无设备），RM-005 不勾选。
 - [#505](https://github.com/cs9527h/Rikkahub-M/pull/505) → `55c7ff16e`：RM-085 每 3 小时巡检 85 项进度、停滞红灯 PR 与发布边界（只读 workflow）。Build SUCCESS（[47252809427](https://github.com/cs9527h/Rikkahub-M/actions/runs/47252809427)）。
 
 **去重**（同一任务只留一份实现）：
