@@ -24,7 +24,7 @@ class HistoryMemoryExtractionTest {
               {"segment":4,"category":"projects","subject":"测试项目","fact":"测试项目用 Kotlin。","evidence":"测试项目用 Kotlin"}
             ]
         """.trimIndent()
-        val facts = parseHistoryCandidates(payload, excerpts, "synthetic-job", "synthetic-conversation")
+        val facts = parseHistoryCandidates(payload, excerpts, "synthetic-job", "synthetic-conversation").candidates
         assertEquals(1, facts.size)
         assertEquals("synthetic-message", facts.single().messageId)
         assertEquals("synthetic-conversation", facts.single().conversationId)

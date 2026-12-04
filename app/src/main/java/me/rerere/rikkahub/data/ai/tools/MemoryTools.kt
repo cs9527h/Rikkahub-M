@@ -16,6 +16,8 @@ import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.memory.MemoryConflictDetector
+import me.rerere.rikkahub.data.ai.memory.MemoryDropReason
+import me.rerere.rikkahub.data.ai.memory.MemoryGateRejections
 import me.rerere.rikkahub.data.ai.memory.MemoryValueGate
 import me.rerere.rikkahub.data.ai.memory.statedFactKeys
 import me.rerere.rikkahub.data.model.MemoryFile
@@ -137,6 +139,7 @@ fun buildMemoryTools(
                 // 以后每轮都会被召回的记忆。已经有正文的文件不动，避免误删用户内容。
                 val stored = repository.getFile(assistantId, path)?.let { statedFactKeys(it.body) }.orEmpty()
                 val judged = valueGate.judgeBody(content, stored)
+                MemoryGateRejections.recordAll(judged.dropped)
                 if (judged.kept.isEmpty() && judged.dropped.isNotEmpty()) {
                     return@run toolOutput {
                         put("status", "skipped")
@@ -211,6 +214,7 @@ fun buildMemoryTools(
                 val stored = repository.getFile(assistantId, path)?.let { statedFactKeys(it.body) }.orEmpty()
                 val verdict = valueGate.judgeMemoryLine(content, stored)
                 if (verdict.dropped) {
+                    MemoryGateRejections.record(verdict.reason ?: MemoryDropReason.FILLER_ONLY)
                     return@run toolOutput {
                         put("status", "skipped")
                         put("path", path)
