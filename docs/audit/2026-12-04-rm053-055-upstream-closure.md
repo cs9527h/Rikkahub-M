@@ -1,7 +1,7 @@
 # RM-053 / RM-054 / RM-055 上游差异收口：27 条最终结论（可勾选证据）
 
 - 上游对照：`rikkahub/rikkahub`，分叉基点 `eb417de21` → 上游 HEAD `496c6311d`
-- 收口复核基线：RM `origin/master` `bd59be9c1e789e6c081ab98c5e7f6575a4166e19`（2026-12-04 11:42 +0800）
+- 收口复核基线：RM `origin/master` `0799bbd3b31161fffce67e4de99d3c94c022c0d2`（2026-12-04 复核，行号已在该基线重定位）
 - 前置矩阵：[2026-12-04-rm053-055-upstream-full-matrix.md](2026-12-04-rm053-055-upstream-full-matrix.md)（分类与上游证据出处）；本文是该矩阵的**最终收口**，逐条给在最新 master 上复核过的结论、证据 `file:line`，以及两条转交并行执行者的待办补丁点与风险。
 - 本文只做文档收口，未改动 `service/ChatService.kt`、`ui/pages/chat/*`、`ui/hooks/*`（A/B 组维护目录），也未改 `OPTIMIZATION_PLAN.md` / manifest / ledger（集成角色负责勾选）。
 
@@ -21,7 +21,7 @@
 
 ## 2. 逐条最终结论
 
-| # | 上游提交 | 标题 | 最终结论 | RM 证据（master `bd59be9c1`） | 备注 |
+| # | 上游提交 | 标题 | 最终结论 | RM 证据（master `0799bbd3b`） | 备注 |
 |---|---|---|---|---|---|
 | 1 | `22b3473db` | feat(mediagen): 新增 APIMart 提供商 | 已等价 | `mediagen/.../apimart/ApiMartMediaGenerationProvider.kt` 等供应商/能力/设置文件与测试在 RM 存在；`ApiMartMediaGenerationProvider.kt` 把 `runCatching` 换成 `runCatchingCancellable`（RM-059 取消语义） | 逐字节同构，仅取消语义差异 |
 | 2 | `e258d9de2` | perf(mediagen): 轮询间隔 15s→5s | 已等价 | `mediagen/src/main/java/me/rerere/mediagen/provider/MediaGenerationManager.kt:56` `interval: Duration = 5.seconds` | 已复核为 5s |
@@ -57,7 +57,7 @@
 
 **性质**：纯注释/格式整理，无行为变化。上游把「// 错误状态」「// 添加消息到列表」「// 开始补全」「// Set loading state for translation」等复述代码动作的注释删掉，`collect { /* ... */ }` 改为 `collect()`。
 
-**当前 master `bd59be9c1` 仍存在的位置**（`app/src/main/java/me/rerere/rikkahub/service/ChatService.kt`）：
+**当前 master `0799bbd3b` 仍存在的位置**（`app/src/main/java/me/rerere/rikkahub/service/ChatService.kt`）：
 
 | 行 | 现状注释 | 处置建议 |
 |---|---|---|
