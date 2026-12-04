@@ -44,8 +44,9 @@ private const val DIAGNOSTICS_DISCLOSURE =
 /**
  * 开发者选项二级页。
  *
- * 安装后默认隐藏，关于页连点图标 6 次才会出现。页内只有三件事：匿名统计开关、
- * 进入「统计数据」二级页、以及重新隐藏入口；看板数据本身不在这一层展开。
+ * 安装后默认隐藏，关于页连点图标 6 次才会出现。页内是：匿名统计开关、上传诊断、
+ * 「统计数据」与「反馈管理」两个二级页，以及重新隐藏入口；数据本身不在这一层展开。
+ * #695：反馈管理复用同一个管理员令牌，一次授权三块通用。
  */
 @Composable
 fun SettingDeveloperPage() {
@@ -134,6 +135,12 @@ fun SettingDeveloperPage() {
                         onClick = { navController.navigate(Screen.SettingTelemetryStats) },
                         headlineContent = { Text(stringResource(R.string.setting_telemetry_console)) },
                         supportingContent = { Text("安装规模、活跃、版本与系统分布") },
+                    )
+                    // #695：与统计、诊断共用同一个管理员令牌
+                    item(
+                        onClick = { navController.navigate(Screen.FeedbackAdmin) },
+                        headlineContent = { Text("反馈管理") },
+                        supportingContent = { Text("处理用户反馈、发布公告") },
                     )
                 }
             }
