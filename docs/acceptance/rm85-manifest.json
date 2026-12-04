@@ -2,8 +2,8 @@
   "schema": 1,
   "source": "docs/OPTIMIZATION_PLAN.md",
   "total": 85,
-  "checked": 67,
-  "plan_header_count": 67,
+  "checked": 68,
+  "plan_header_count": 68,
   "items": [
     {
       "id": "RM-001",
@@ -1007,23 +1007,25 @@
     },
     {
       "id": "RM-059",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
           402,
           420,
-          457
+          457,
+          550
         ],
         "commits": [
           "48a8ba7",
           "87c86a4",
-          "d6ef002"
+          "d6ef002",
+          "b71e7892e"
         ]
       },
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
-      "note": "**图像视频生成** — 进度取消保存失败处理。 证据：[#457]、[#420]、[#402]。"
+      "note": "**图像视频生成** — 进度取消保存失败处理。 2026-12-04 收口：进度采样 `MediaProgressElapsed`；取消经 `MediaCreationTransitions.serialize` + 协程 `ensureActive` 逐块中断；相册保存 `saveGalleryOutput` 事务失败回滚、不覆盖既有文件；空结果不落盘；失败按 `MediaFailureKind` 分类并过 `MediaRetryGate`。由 `MediaProgressElapsedTest`/`MediaRetryGateTest`/`MediaResultFileTest`/`MediaCreationTransitionsTest`/`MediaComposerStateTest`/`MediaFailureTest`/`GallerySaveTransactionTest` 与 #550 的轮询退避/取消连线用例覆盖。未覆盖：真实供应商 Key 下的整链延迟、限流与失败码（需真机 + 真实服务）。"
     },
     {
       "id": "RM-060",

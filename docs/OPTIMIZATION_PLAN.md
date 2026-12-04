@@ -2,7 +2,7 @@
 
 用户确认范围：85 项，8 个领域。基线 v1.1.8（versionCode 65，`d26009f9`）。所有任务初始为待源码核对，未声称已实现或已验收。逐项真实状态见 [2026-11-29 状态矩阵](audit/2026-11-29-rm85-status-matrix.md)。
 
-当前进度：正式勾选 **67 / 85（78.8%）**，2026-12-04 并行收口复核（RM-072 门禁 + 六态矩阵 + 各组证据）。第十轮收尾记录：Lint 0 error / 68 warning / 3 hint，单测 1634 例 0 失败（历史快照）。
+当前进度：正式勾选 **68 / 85（80.0%）**，2026-12-04 并行收口复核（RM-072 门禁 + 六态矩阵 + 各组证据）。第十轮收尾记录：Lint 0 error / 68 warning / 3 hint，单测 1634 例 0 失败（历史快照）。
 
 ## 永久原则
 
@@ -91,7 +91,7 @@
 - [x] RM-056 **MCP与Skills** — 连接鉴权工具调用错误处理。（2026-12-04 [#329](https://github.com/cs9527h/Rikkahub-M/pull/329)：工具执行失败只回分类文案——401/403 要求重新授权、429（含 0 额度不可重试）、400/422 参数、5xx、超时、DNS/连接、权限分别给出下一步动作；异常 message 与 `stackTraceToString()` 不再进入模型上下文，原始诊断经 `formatExceptionForLog` 脱敏写入 `Logging`；未知工具与坏 JSON 单独文案且不回显参数。`ToolFailureTest` 7 例 + `AgentLoopTest` 更新两条旧断言，`:ai:testDebugUnitTest` 463 例 0 失败。未验证真实 MCP 401/超时端到端与错误卡片 UI。2026-12-04 收口 [#544](https://github.com/cs9527h/Rikkahub-M/pull/544) 合入 `f47e93d7b`：`AgentLoop.errorOutput` 的 `{"error":...}` 信封被失败卡片正确解包，端到端断言覆盖分类文案、不回显参数、不泄漏堆栈，ai CI run 47260111013 success。真实 MCP 401/超时端到端仍需真实凭据。）
 - [x] RM-057 **Workspace** — 文件终端权限隔离。（2026-12-03 核查：文件工具统一经工作区后端读写，本地写入在 PRoot 内执行、绝对路径软链由 PRoot 解析；`WorkspaceFileSystem.resolvePath` 用 `canonicalFile` + 根目录前缀拒绝越界与软链逃逸，根目录删除/移动被拒；`workspace_shell` 默认强制审批，后台命令按会话归属并可随会话终止。[#417](https://github.com/cs9527h/Rikkahub-M/pull/417) 合入 `128ce3af` 补上伪文件系统边界：`/proc`、`/sys`、`/dev` 经词法归一化后一律拒绝，`WorkspacePathGuardTest` 覆盖 7 条拒绝 / 5 条放行 / 1 条归一化放行。）
 - [ ] RM-058 **Phone Use** — 授权、中断、敏感操作确认。（2026-12-03 [#393](https://github.com/cs9527h/Rikkahub-M/pull/393) 合入 `6040b46c1`：支付/付款/购买/下单/转账/删除/清空/卸载/格式化/注销/解绑/重置等按钮按元素文字强制拒绝，`tap`/`long_press` 不发手势，要求用户自己确认并按下；`type`+`submit` 与 `press enter` 接入 `AgentLoop` 审批（Pending），普通点击不弹窗；`PhoneUseToolTest` 新增 2 例。中断仍依赖悬浮窗可见与用户停止，真机验收时确认。）
-- [ ] RM-059 **图像视频生成** — 进度取消保存失败处理。 证据：[#457]、[#420]、[#402]（`d6ef002`、`48a8ba7`、`87c86a4`）。
+- [x] RM-059 **图像视频生成** — 进度取消保存失败处理。（2026-12-04 收口：进度按 `MediaProgressElapsed` 采样、取消经 `MediaCreationTransitions.serialize` 与协程 `ensureActive` 逐块中断、相册保存走 `saveGalleryOutput` 事务（失败 `discard` 回滚且不覆盖已存在文件）、空结果不落盘、失败按 `MediaFailureKind` 分类并过 `MediaRetryGate`。契约用例：`MediaProgressElapsedTest`、`MediaRetryGateTest`、`MediaResultFileTest`、`MediaCreationTransitionsTest`、`MediaComposerStateTest`、`MediaFailureTest`、`GallerySaveTransactionTest`，加上 #550 合入 `b71e7892e` 的轮询退避/取消连线/落盘分类用例。**未覆盖**：真实供应商 Key 下的整链延迟、限流与失败码，需真机 + 真实服务。） 证据：[#457]、[#420]、[#402]、[#550]（`d6ef002`、`48a8ba7`、`87c86a4`、`b71e7892e`）。
 - [x] RM-060 **更新追踪** — 待评估、待适配、待测试、已验收及拒绝理由。（2026-12-03 `17739023..496c6311` 7 条全部给出状态：待评估 0／待适配 0／待测试 0／已验收 0／已存在 2／拒绝 5（含理由），见 [上游复核第 4 节](audit/2026-12-04-upstream-496c6311.md)）（`f85e85aab`）
 
 ### 代码质量与安全（14项）
