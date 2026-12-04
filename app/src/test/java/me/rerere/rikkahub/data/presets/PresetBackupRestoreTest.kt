@@ -2,6 +2,8 @@ package me.rerere.rikkahub.data.presets
 
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import me.rerere.rikkahub.data.ai.mcp.McpCommonOptions
+import me.rerere.rikkahub.data.ai.mcp.McpServerConfig
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.sync.BackupManager
 import me.rerere.rikkahub.data.datastore.migration.SettingsJsonMigrator
@@ -89,6 +91,40 @@ class PresetBackupRestoreTest {
         assertEquals("Key 被剔除后应回到空串，恢复出来不能是脏值", "", restored.wereadApiKey)
         // 只有用户显式选择「携带凭据」时才保留。
         assertTrue(encodePortable(withKey, includeCredentials = true).contains("wrk-secret-123"))
+    }
+
+    @Test
+    fun `mcp headers and oauth tokens are stripped from the default backup`() {
+        val serverId = Uuid.random()
+        val server = McpServerConfig.StreamableHTTPServer(
+            id = serverId,
+            commonOptions = McpCommonOptions(
+                enable = true,
+                name = "preset-server",
+                headers = listOf("Authorization" to "Bearer SECRET-header"),
+            ),
+            url = "https://example.com/mcp",
+        )
+        val withServer = Settings().copy(mcpServers = listOf(server))
+
+        val portable = encodePortable(withServer)
+        assertFalse("MCP 自定义 header 里的凭据不能进不含凭据的备份", portable.contains("SECRET-header"))
+        assertFalse("连 header 名都不该留（会暴露鉴权方式）", portable.contains("Authorization"))
+        assertTrue("服务器本身要保留，否则恢复后用户配置全丢", portable.contains(serverId.toString()))
+
+        // 只有用户显式选择「携带凭据」时才保留
+        assertTrue(encodePortable(withServer, includeCredentials = true).contains("SECRET-header"))
+    }
+
+    @Test
+    fun `preset extension state carries no credential fields`() {
+        val withKey = Settings().copy(presetExtensions = states, wereadApiKey = "wrk-secret-123")
+        val portable = encodePortable(withKey)
+        assertFalse("预制状态里不能出现凭据", portable.contains("wrk-secret-123"))
+        // 诊断计数（feature_use / markdown_render）只在内存聚合器里，不属于 Settings，备份里不该出现
+        assertFalse("备份不能包含诊断计数", portable.contains("feature_use_count"))
+        assertFalse("备份不能包含诊断计数", portable.contains("markdown_render_ms"))
+        assertFalse("备份不能包含诊断聚合", portable.contains("rm-diag"))
     }
 
     @Test
