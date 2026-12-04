@@ -90,3 +90,42 @@
 - 不宣称"完全匿名"：`install_id` 是假名化数据，长期稳定，理论上可与其它信息拼接；
 - 重装、清数据、多设备会重复计数，指标是"参与统计的安装实例数"，不是人数；
 - 远程停用不是瞬时生效：已缓存配置的客户端最多再报一次直到配置过期，服务端同时拒写兜底。
+
+## 9. 技术诊断批量上报（2.1.0 起，#638）
+
+`POST https://<host>/v1/diagnostics`，`Content-Type: application/json`，无安装标识、无自由文本。
+
+```json
+{
+  "schema": "rm-diag-1",
+  "app_version": "2.1.0",
+  "sdk_major": 34,
+  "abi": "arm64-v8a",
+  "device_tier": 2,
+  "window_start": "2026-12-04",
+  "window_end": "2026-12-04",
+  "metrics": [
+    {"id": "startup_cold_ms", "count": 3, "sum": 1234, "p50": 420, "p95": 610, "max": 650}
+  ],
+  "errors": [{"code": "api_timeout", "count": 2}]
+}
+```
+
+约束（客户端与服务端各自独立校验，任何一侧都不信任另一侧）：
+
+| 字段 | 约束 |
+| --- | --- |
+| `schema` | 固定 `rm-diag-1` |
+| `app_version` | `^[0-9]+(\.[0-9]+){1,3}(-(alpha\|beta\|rc)[0-9]+)?$`，≤20 字符 |
+| `abi` | 五个枚举值之一 |
+| `device_tier` | 0–3 |
+| `window_start` / `window_end` | `YYYY-MM-DD`，同一天，且等于服务端当日（拒绝历史窗口） |
+| `metrics` | ≤40 条；`id` 必须在固定 37 项白名单内；`count` 1–100000；`sum/p50/p95/max` 0–86400000 且 `p50≤p95≤max` |
+| `errors` | ≤20 条；`code` 必须在固定 20 项白名单内；`count` 1–100000 |
+
+拒绝语义：未知字段（任意层级）、未知 id、自由文本/超长字符串、非法枚举、数值越界、嵌套对象 → `400`；
+超过 32KB → `413`；同来源超频 → `429 + Retry-After`；`schema` 不匹配 → `400`（旧客户端仍走原有 `/v1/ping` 与旧诊断体，互不影响）。
+
+响应：`202 Accepted`（入库，不返回任何回执标识）。服务端不记录 IP/UA/请求头，不提供按请求查询原始内容的能力；聚合查询只走管理员令牌 `GET /v1/diagnostics/report`，且对样本批数 <5 的分组做抑制。
+
+隐私边界、指标含义、开销与部署状态见 [TELEMETRY.md](TELEMETRY.md) 的「技术诊断」章节。
