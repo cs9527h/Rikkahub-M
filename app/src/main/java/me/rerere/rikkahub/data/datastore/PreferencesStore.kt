@@ -151,6 +151,10 @@ class SettingsStore internal constructor(
         // MCP
         val MCP_SERVERS = stringPreferencesKey("mcp_servers")
 
+        // 预制扩展：删除/禁用/改过状态随备份走；微信读书 Key 只存本机
+        val PRESET_EXTENSIONS = stringPreferencesKey("preset_extensions")
+        val WEREAD_API_KEY = stringPreferencesKey("weread_api_key")
+
         // WebDAV
         val WEBDAV_CONFIG = stringPreferencesKey("webdav_config")
 
