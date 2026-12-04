@@ -1,15 +1,32 @@
 name: RM-018 draft switching during generation evidence
 
-# Runs only for the two same-repository RM-018 regression branches.
+# 这个门禁以前只在两个写死的同一仓库分支名（test/rm018-draft-switch-while-generating、
+# fix/rm018-flush-draft-on-stop）上运行，所以其他 PR 上永远是 skipped：任务看板上
+# 「草稿在生成中可编辑、切换会话不丢、进程重建后可恢复、编辑已发消息不被覆盖」这四条
+# 长期没有任何自动化判定。改成按路径触发后，任何改动草稿持久化、输入框状态或门禁自身的
+# 同仓库 PR 都会真跑一次三组用例。
 on:
   pull_request:
     branches: [master]
+    paths:
+      - '.github/workflows/rm018-draft-switch-while-generating.yml'
+      - 'app/src/main/java/me/rerere/rikkahub/data/chat/**'
+      - 'app/src/main/java/me/rerere/rikkahub/ui/hooks/ChatComposerDraft.kt'
+      - 'app/src/main/java/me/rerere/rikkahub/ui/hooks/ChatInputState.kt'
+      - 'app/src/main/java/me/rerere/rikkahub/ui/components/ai/ChatInput.kt'
+      - 'app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatPage.kt'
+      - 'app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatVM.kt'
+      - 'app/src/androidTest/java/me/rerere/rikkahub/data/chat/**'
+      - 'app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/ChatDraft*Test.kt'
+      - 'scripts/ci/run-rm018-draft-gate.sh'
+      - 'scripts/ci/gradle-retry.sh'
+      - 'scripts/ci/verify_android_test_results.py'
 
 permissions:
   contents: read
 
 concurrency:
-  group: rm018-draft-switch-while-generating-${{ github.event.pull_request.number }}
+  group: rm018-draft-gate-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -18,14 +35,12 @@ jobs:
     if: >-
       github.event_name == 'pull_request' &&
       github.repository == 'cs9527h/Rikkahub-M' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      (github.head_ref == 'test/rm018-draft-switch-while-generating' ||
-       github.head_ref == 'fix/rm018-flush-draft-on-stop')
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
-      DRAFT_TEST_CLASS: "${{ github.head_ref == 'fix/rm018-flush-draft-on-stop' && 'me.rerere.rikkahub.ui.pages.chat.ChatDraftStopLifecycleTest' || 'me.rerere.rikkahub.ui.pages.chat.ChatDraftSwitchWhileGeneratingTest' }}"
-      DRAFT_TEST_CASE: "${{ github.head_ref == 'fix/rm018-flush-draft-on-stop' && 'stopFlushesTheLatestNormalDraftWithoutRevivingSentText' || 'switchingWhileGeneratingKeepsBothDraftsAndSeparatesSentMessageEdits' }}"
+      # 一个类一个断言面：切换会话/生成中编辑、ON_STOP 同步落盘、Store 层重建与清理。
+      DRAFT_TEST_CLASSES: me.rerere.rikkahub.ui.pages.chat.ChatDraftSwitchWhileGeneratingTest,me.rerere.rikkahub.ui.pages.chat.ChatDraftStopLifecycleTest,me.rerere.rikkahub.data.chat.ChatDraftPersistenceTest
       GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
     steps:
       - uses: actions/checkout@v4
@@ -62,43 +77,29 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Run the exact synthetic draft case on Android
+      - name: Run the draft cases on Android
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           arch: x86_64
-          script: bash scripts/ci/gradle-retry.sh ./gradlew :app:connectedGithubDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class="$DRAFT_TEST_CLASS#$DRAFT_TEST_CASE" --stacktrace --no-daemon
-      - name: Require the exact successful XML case
+          # AGP 只把 android.testInstrumentationRunnerArguments.class 的第一个类名交给
+          # AndroidJUnitRunner（逗号列表会被静默截断，6086e2fc 实测只跑了 1 条用例），
+          # 而 emulator script 是逐行 sh -c 执行的，写不了多行 for：
+          # 三组用例的逐类执行与结果合并都放进 scripts/ci/run-rm018-draft-gate.sh。
+          script: bash scripts/ci/run-rm018-draft-gate.sh rm018-evidence/results
+      - name: Require every draft case to pass
         run: |
-          python3 - <<'PY'
-          from collections import Counter
-          import os
-          from pathlib import Path
-          import xml.etree.ElementTree as ET
-
-          class_name = os.environ["DRAFT_TEST_CLASS"]
-          name = os.environ["DRAFT_TEST_CASE"]
-          expected = Counter({(class_name, name): 1})
-          seen = Counter()
-          nonpassing = []
-          for report in sorted(Path("app/build/outputs/androidTest-results").rglob("TEST-*.xml")):
-              for case in ET.parse(report).iter("testcase"):
-                  key = case.get("classname"), case.get("name")
-                  seen[key] += 1
-                  if any(case.find(tag) is not None for tag in ("failure", "error", "skipped")):
-                      nonpassing.append(key)
-          if seen != expected or nonpassing:
-              raise SystemExit(
-                  f"Invalid draft switching evidence: missing={dict(expected - seen)}, "
-                  f"unexpected or duplicate={dict(seen - expected)}, nonpassing={nonpassing!r}"
-              )
-
-          checkout = Path("rm018-evidence/checkout.txt").read_text(encoding="utf-8").strip()
-          summary = f"### Scoped Android draft evidence: 1/1 passed\n- `{name}`\n- Checkout: `{checkout}`\n"
-          print(summary)
-          with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as stream:
-              stream.write(summary)
-          PY
+          python3 scripts/ci/verify_android_test_results.py \
+            rm018-evidence/results \
+            "me.rerere.rikkahub.ui.pages.chat.ChatDraftSwitchWhileGeneratingTest#switchingWhileGeneratingKeepsBothDraftsAndSeparatesSentMessageEdits" \
+            "me.rerere.rikkahub.ui.pages.chat.ChatDraftStopLifecycleTest#stopFlushesTheLatestNormalDraftWithoutRevivingSentText" \
+            "me.rerere.rikkahub.data.chat.ChatDraftPersistenceTest#typingSurvivesLosingTheStoreInstance" \
+            "me.rerere.rikkahub.data.chat.ChatDraftPersistenceTest#switchingConversationsKeepsEachDraftApart" \
+            "me.rerere.rikkahub.data.chat.ChatDraftPersistenceTest#sendingTheMessageClearsTheStoredDraft" \
+            "me.rerere.rikkahub.data.chat.ChatDraftPersistenceTest#deletingTheConversationDropsItsDraft" \
+            "me.rerere.rikkahub.data.chat.ChatDraftPersistenceTest#cancellingAnEditBringsTheHalfTypedDraftBack" \
+            "me.rerere.rikkahub.data.chat.ChatDraftPersistenceTest#editingAMessageNeverWritesTheOriginalTextIntoTheDraft" \
+            "me.rerere.rikkahub.data.chat.ChatDraftPersistenceTest#anUnexpectedExitStillLeavesTheLastTypedText"
       - name: Upload synthetic draft switching evidence
         if: always()
         uses: actions/upload-artifact@v4
