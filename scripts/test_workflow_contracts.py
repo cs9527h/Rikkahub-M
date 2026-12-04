@@ -268,6 +268,23 @@ class WorkflowContractsTest(unittest.TestCase):
         # 工具链缺失时必须明确标注“这不是 lint 违规”，不能伪装成违规结论。
         self.assertIn("not a lint violation", lint.group(0))
 
+    def test_release_lint_gate_brings_its_own_node(self):
+        """Lint 前置不能假设 Node 已经装好。
+
+        回归案例 run 47225012577 / job 144673774330：connected 测试先失败，
+        setup-node 被跳过，lint 前置只剩 `corepack` 判定，直接报
+        `node/corepack unavailable; cannot provision pnpm`，签名门禁因此永远红。
+        Lint 前必须有一个 !cancelled() 的 setup-node，且核心工具缺失时有 npm 兜底。
+        """
+        build = job(RELEASE, "build")
+        node = re.search(r"(?ms)- name: Provide Node for the lint gate\n(.*?)(?=\n      - name:)", build)
+        self.assertIsNotNone(node, "Lint 之前必须自备 Node")
+        self.assertIn("!cancelled()", node.group(1))
+        self.assertIn("actions/setup-node@v4", node.group(1))
+        prep = re.search(r"(?ms)- name: Prepare web-ui toolchain for lint\n(.*?)(?=      - name: Android Lint)", build)
+        self.assertIsNotNone(prep)
+        self.assertIn("npm install --global pnpm@", prep.group(1), "corepack 缺失时必须有 npm 兜底")
+
 
     def test_every_workflow_gradle_call_goes_through_the_retry_wrapper(self):
         """所有工作流的 Gradle 调用都必须走 gradle-retry.sh。

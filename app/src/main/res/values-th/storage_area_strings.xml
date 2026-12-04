@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="file_manager_area_chat">ไฟล์แชท</string>
+    <string name="file_manager_area_avatars">อวตาร</string>
+    <string name="file_manager_avatars_hint">อวตารถูกเก็บแยกไว้ รูปที่ถูกแทนที่จะถูกลบเมื่อไม่มีผู้ใช้อ้างอิงแล้วเท่านั้น และอวตารจากระยะไกลจะไม่ถูกคัดลอกมาไว้ในโฟลเดอร์นี้</string>
+    <string name="file_manager_avatars_all">อวตารทั้งหมด</string>
+    <string name="file_manager_avatar_user">อวตารของฉัน</string>
+    <string name="file_manager_avatars_shared">อวตารที่แชร์</string>
+    <string name="file_manager_avatar_historical">อวตารก่อนหน้า</string>
+    <string name="file_manager_avatar_in_use">ใช้งานอยู่: %1$s</string>
+    <string name="file_manager_avatar_retained">อวตารยังถูกอ้างอิงอยู่หรือลบไม่ได้ ไฟล์ต้นฉบับยังถูกเก็บไว้</string>
+    <string name="file_manager_avatar_empty">ไม่มีอวตารในเครื่อง</string>
+</resources>
