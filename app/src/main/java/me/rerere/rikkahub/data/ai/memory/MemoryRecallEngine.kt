@@ -32,6 +32,11 @@ internal data class RecallQuery(
     val targets: Set<String> = emptySet(),
     /** 查询问到的通用主题（乐器、棋类、外语…）；记忆必须给出该主题下的具体说法才命中 */
     val concepts: Set<String> = emptySet(),
+    /**
+     * 查询明确在问某个量纲的**取值**（多少度 / 利率几 / 多久）；记忆里必须真的出现取值形态，
+     * 只提到属性名不算。null 表示这一问不是在问取值。
+     */
+    val valueQuantity: MemoryQuantity? = null,
 ) {
     val normalized = raw.normalizedRecallText()
     /** 参与打分的全部查询词（原词 + 同义扩展），用于统计文档频率 */
@@ -298,6 +303,7 @@ internal object MemoryRecallEngine {
             properties = MemoryQueryProperties.of(normalized),
             targets = MemoryQueryTargets.of(normalized),
             concepts = concepts,
+            valueQuantity = MemoryValueQuestions.of(normalized),
         )
     }
 
@@ -452,6 +458,21 @@ internal object MemoryRecallEngine {
      * 与属性缺口不同，这里不给「标题命中」的豁免：标题只能证明主题相近，不能证明它会导出 PDF
      * 或能同步到微信。返回 null 表示没有缺口。
      */
+    /**
+     * 查询在问某个量纲的取值，而这条记忆**只有属性名、没有取值**。
+     *
+     * 与「属性缺口」不同，这条不看标题豁免：标题写着「房贷利率」确实说明主题对得上，
+     * 但「基准利率是几点几」需要的是一个数，记忆里没有数就只能弃权——让模型拿一条只写了
+     * 「浮动加点、每年一月重定价」的记忆去回答利率数值，就是在硬凑。
+     *
+     * 有取值绝不弃权（哪怕取值不是用户要的那一年），因为那种情况模型可以如实说明口径。
+     */
+    internal fun valueGapReason(file: MemoryFile, query: RecallQuery): String? {
+        val quantity = query.valueQuantity ?: return null
+        if (MemoryValueQuestions.evidenced(file, quantity)) return null
+        return "记忆只有${quantity.label}的说法、没有取值"
+    }
+
     internal fun targetGapReason(file: MemoryFile, query: RecallQuery): String? {
         val missing = MemoryQueryTargets.missing(file, query)
         if (missing.isEmpty()) return null
@@ -461,6 +482,7 @@ internal object MemoryRecallEngine {
     fun score(file: MemoryFile, query: RecallQuery, weights: RecallWeights = RecallWeights.NONE): RecallCandidate? {
         if (file.isOutdated || file.isDeleted) return null
         if (targetGapReason(file, query) != null) return null
+        if (valueGapReason(file, query) != null) return null
         val heading = file.headingText
         val body = file.recallBody.normalizedRecallText()
         val reasons = mutableListOf<String>()
@@ -627,6 +649,7 @@ internal object MemoryRecallEngine {
     fun scoreWeak(file: MemoryFile, query: RecallQuery, weights: RecallWeights = RecallWeights.NONE): RecallCandidate? {
         if (file.isOutdated || file.isDeleted) return null
         if (targetGapReason(file, query) != null) return null
+        if (valueGapReason(file, query) != null) return null
         val heading = file.headingText
         val body = file.recallBody.normalizedRecallText()
         var covered = 0.0

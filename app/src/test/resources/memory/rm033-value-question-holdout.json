@@ -1,0 +1,396 @@
+{
+  "facts": [
+    {
+      "id": "wh-temp",
+      "title": "热水器温度",
+      "body": "燃气热水器温度定在四十三度，夏天调到四十度"
+    },
+    {
+      "id": "wh-fee",
+      "title": "物业费",
+      "body": "物业费每平方米两块八，一年一交，二号楼一层缴费窗口"
+    },
+    {
+      "id": "wh-rent",
+      "title": "房租",
+      "body": "房租每月三千二，押一付三，含物业不含水电"
+    },
+    {
+      "id": "car-mileage",
+      "title": "保养里程",
+      "body": "车每跑七千五百公里保养一次，全合成机油"
+    },
+    {
+      "id": "car-range",
+      "title": "续航",
+      "body": "充满电能跑四百二十公里，冬天差不多打八折"
+    },
+    {
+      "id": "car-insure-fee",
+      "title": "车险保费",
+      "body": "今年车险保费四千一百六，比去年便宜三百"
+    },
+    {
+      "id": "cat-age",
+      "title": "猫的年龄",
+      "body": "橘猫已经三岁半，去年生日是五月二十号"
+    },
+    {
+      "id": "cat-weight",
+      "title": "猫体重",
+      "body": "猫现在四点二公斤，医生说偏胖要减一点"
+    },
+    {
+      "id": "cat-litter-price",
+      "title": "猫砂价格",
+      "body": "豆腐猫砂一箱五十九块，能用一个月"
+    },
+    {
+      "id": "med-insure",
+      "title": "医疗险保额",
+      "body": "百万医疗险保额是三百万，免赔额一万"
+    },
+    {
+      "id": "med-premium",
+      "title": "医疗险保费",
+      "body": "保费每年一千八百二，三十岁买的"
+    },
+    {
+      "id": "med-wait",
+      "title": "等待期",
+      "body": "保单等待期是三十天，住院报销要过等待期"
+    },
+    {
+      "id": "bank-limit",
+      "title": "转账限额",
+      "body": "手机银行单笔转账限额五万，一天最多二十万"
+    },
+    {
+      "id": "bank-rate",
+      "title": "存款利率",
+      "body": "定期三年期利率两点六，提前取按活期零点二算"
+    },
+    {
+      "id": "bank-bill",
+      "title": "信用卡账单",
+      "body": "信用卡账单日每月十二号，还款日往后推二十天"
+    },
+    {
+      "id": "salary-net",
+      "title": "到手工资",
+      "body": "税后到手一万一千八，年终奖另算"
+    },
+    {
+      "id": "salary-bonus",
+      "title": "年终奖",
+      "body": "年终奖大概三个月工资，一月中旬发"
+    },
+    {
+      "id": "salary-social",
+      "title": "社保基数",
+      "body": "社保基数一万二，公积金按百分之十二提"
+    },
+    {
+      "id": "rent-deposit",
+      "title": "押金",
+      "body": "押金两个月房租，退租要提前一个月说"
+    },
+    {
+      "id": "util-water",
+      "title": "水费",
+      "body": "水费一吨四块二，两个月抄一次表"
+    }
+  ],
+  "probes": [
+    {
+      "tag": "PARAPHRASE",
+      "query": "热水器一般开到多少度合适",
+      "answer": "wh-temp"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "洗澡水你平时设几度",
+      "answer": "wh-temp"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "物业费一平米多少钱，去哪儿交",
+      "answer": "wh-fee"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "房子一个月租金多少，押几付几",
+      "answer": "wh-rent"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "车多久保养一次，跑多少公里",
+      "answer": "car-mileage"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "这车充满电大概能跑多远",
+      "answer": "car-range"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "车险一年保费多少钱",
+      "answer": "car-insure-fee"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "猫多大了",
+      "answer": "cat-age"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "猫现在的体重是多少公斤",
+      "answer": "cat-weight"
+    },
+    {
+      "tag": "DISTRACTOR",
+      "query": "猫砂一箱多少钱，大概用多久",
+      "answer": "cat-litter-price"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "医疗险保额是多少，免赔额多少",
+      "answer": "med-insure"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "医疗险一年保费交多少",
+      "answer": "med-premium"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "保单的等待期是多久",
+      "answer": "med-wait"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "手机银行一次最多转多少，一天限额多少",
+      "answer": "bank-limit"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "定存三年期利率是多少，提前取按什么算",
+      "answer": "bank-rate"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "信用卡几号出账单，还款日是哪天",
+      "answer": "bank-bill"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "每个月到手工资多少钱",
+      "answer": "salary-net"
+    },
+    {
+      "tag": "DISTRACTOR",
+      "query": "年终奖大概几个月工资，什么时候发",
+      "answer": "salary-bonus"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "社保基数多少，公积金按几成交",
+      "answer": "salary-social"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "押金要交几个月，退租提前多久说",
+      "answer": "rent-deposit"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "水费一吨多少钱，多久抄一次表",
+      "answer": "util-water"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "燃气热水器设的温度是多少",
+      "answer": "wh-temp"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "保养间隔是多少公里",
+      "answer": "car-mileage"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "车险比去年便宜了多少",
+      "answer": "car-insure-fee"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "猫是三岁还是四岁",
+      "answer": "cat-age"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "医生对猫的体重怎么评价，具体多少",
+      "answer": "cat-weight"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "猫砂一个月花多少钱",
+      "answer": "cat-litter-price"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "百万医疗的保额具体多少",
+      "answer": "med-insure"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "医疗险每年要交多少钱",
+      "answer": "med-premium"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "住院报销要过多少天等待期",
+      "answer": "med-wait"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "转账一天最多能转多少",
+      "answer": "bank-limit"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "三年定存的利率现在是多少",
+      "answer": "bank-rate"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "账单日是几号，还款日是几号",
+      "answer": "bank-bill"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "税后到手是多少",
+      "answer": "salary-net"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "年终奖相当于几个月工资",
+      "answer": "salary-bonus"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "公积金按百分之几交",
+      "answer": "salary-social"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "退租要提前多久讲，押金几个月",
+      "answer": "rent-deposit"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "水费单价多少",
+      "answer": "util-water"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "热水器温度现在调几度",
+      "answer": "wh-temp"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "车加满电实际能开多少公里",
+      "answer": "car-range"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "猫称出来多重",
+      "answer": "cat-weight"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "这箱猫砂多少钱",
+      "answer": "cat-litter-price"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "保费一年多少",
+      "answer": "med-premium"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "手机银行能转多少",
+      "answer": "bank-limit"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "到手一个月多少",
+      "answer": "salary-net"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "水费一吨几块",
+      "answer": "util-water"
+    },
+    {
+      "tag": "CROSS_SESSION",
+      "query": "上次说的那个温度设定是多少度",
+      "answer": "wh-temp"
+    },
+    {
+      "tag": "CROSS_SESSION",
+      "query": "之前提到的保费数字是多少",
+      "answer": "med-premium"
+    },
+    {
+      "tag": "CROSS_SESSION",
+      "query": "前面说的限额是多少",
+      "answer": "bank-limit"
+    },
+    {
+      "tag": "CROSS_SESSION",
+      "query": "那个利率是多少来着",
+      "answer": "bank-rate"
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "现在央行基准利率是几点几",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "今天室外温度多少度",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "房贷是固定还是浮动，年利率多少",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "我的车百公里油耗多少",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "猫每年的驱虫药多少钱",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "医保报销比例是多少",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "公积金贷款额度能贷多少",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "单位体检套餐多少钱",
+      "answer": null
+    }
+  ]
+}
