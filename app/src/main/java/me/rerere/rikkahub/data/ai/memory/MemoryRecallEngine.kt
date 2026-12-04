@@ -1,7 +1,6 @@
 package me.rerere.rikkahub.data.ai.memory
 
 import me.rerere.rikkahub.data.model.MemoryFile
-import java.text.Normalizer
 import java.util.Locale
 
 /**
@@ -32,8 +31,9 @@ internal data class RecallQuery(
     /** 查询点名的具体格式或渠道（PDF、Markdown、微信…），记忆必须真的提到它 */
     val targets: Set<String> = emptySet(),
 ) {
+    val normalized = raw.normalizedRecallText()
     /** 参与打分的全部查询词（原词 + 同义扩展），用于统计文档频率 */
-    val allTerms: Set<String> get() = if (expanded.isEmpty()) terms else terms + expanded
+    val allTerms: Set<String> = if (expanded.isEmpty()) terms else terms + expanded
 }
 
 internal data class RecallCandidate(
@@ -99,6 +99,9 @@ internal class RecallWeights private constructor(
     val documentFrequency: Map<String, Int> = emptyMap(),
     /** 查询实词汉字的区分度权重：某个字出现在越少的记忆里越值钱。 */
     val charWeights: Map<Char, Double> = emptyMap(),
+    val charDocumentFrequency: Map<Char, Int> = emptyMap(),
+    val characterOverlapTotal: Double = 0.0,
+    val rareCharacterLimit: Int = 0,
 ) {
     val total: Double = weights.values.sum()
     val charTotal: Double = charWeights.values.sum()
@@ -113,19 +116,22 @@ internal class RecallWeights private constructor(
             total: Int,
             documentFrequency: Map<String, Int>,
             charDocumentFrequency: Map<Char, Int> = emptyMap(),
+            queryCharacterCount: Int = charDocumentFrequency.size,
         ): RecallWeights {
             if (total <= 0) return NONE
             // 整库都没出现过的字不可能是证据，权重记 0：既不能给候选加分，也不能把分母灌大。
             val charWeights = charDocumentFrequency.mapValues { (_, hits) ->
                 if (hits <= 0) 0.0 else ln(1.0 + total.toDouble() / hits)
             }.filterValues { it > 0.0 }
-            if (documentFrequency.isEmpty()) return RecallWeights(emptyMap(), emptyMap(), charWeights)
             return RecallWeights(
                 documentFrequency.mapValues { (_, hits) ->
                     if (hits <= 0) 0.0 else ln(1.0 + total.toDouble() / hits)
                 },
                 documentFrequency,
                 charWeights,
+                charDocumentFrequency,
+                charWeights.values.sum() + (queryCharacterCount - charWeights.size) * ln(1.0 + total),
+                maxOf(1, total / 8),
             )
         }
 
@@ -136,7 +142,7 @@ internal class RecallWeights private constructor(
             val charDf = HashMap<Char, Int>(query.contentChars.size)
             for (file in files) {
                 count++
-                val text = file.headingText + " " + file.recallBody.lowercase(Locale.ROOT)
+                val text = file.headingText + " " + file.recallBody.normalizedRecallText()
                 for (term in query.allTerms) {
                     if (text.containsRecallLexeme(term)) df[term] = (df[term] ?: 0) + 1
                 }
@@ -144,7 +150,7 @@ internal class RecallWeights private constructor(
                     if (text.indexOf(ch) >= 0) charDf[ch] = (charDf[ch] ?: 0) + 1
                 }
             }
-            return ofCounts(count, df, charDf)
+            return ofCounts(count, df, charDf, query.contentChars.size)
         }
     }
 }
@@ -176,7 +182,7 @@ internal object MemoryRecallEngine {
     /** 实词字面近似的最低加权覆盖率 */
     private const val SEMANTIC_MIN_COVERAGE = 0.55
     /** 实词字面近似最多补几条 */
-    private const val SEMANTIC_LIMIT = 3
+    const val SEMANTIC_LIMIT = 3
     /** 实词字面近似的 stage 编号：1 短语/别名、2 标题、3 正文、4 宽泛、5 弱命中、6 向量 */
     private const val SEMANTIC_STAGE = 7
 
@@ -255,7 +261,7 @@ internal object MemoryRecallEngine {
      */
     fun analyze(text: String, expandSynonyms: Boolean = true): RecallQuery {
         val raw = text.take(2_000).trim()
-        val normalized = Normalizer.normalize(raw, Normalizer.Form.NFKC).lowercase(Locale.ROOT)
+        val normalized = raw.normalizedRecallText()
         val phrases = phraseSplit.split(normalized)
             .map { it.trim() }
             .filter { it.length in 3..80 }
@@ -324,7 +330,7 @@ internal object MemoryRecallEngine {
         // 关键词一条都没命中：先用「实词字面近似」补一次。中文换说法常常只共享部分汉字
         // （「换机油」↔「该换油了」、「暑期班」↔「暑假班」），二元组切分对不上，但字面覆盖仍然成立。
         // 只有覆盖足够高、且至少两个实词对得上才补，避免把泛相关笔记顶进来。
-        val semantic = semanticCandidates(files, query)
+        val semantic = semanticCandidates(files, query, weights)
         if (semantic.isNotEmpty()) return semantic.take(limit).toList()
         // 最后才是弱命中兜底，最多两条；宁可给模型两条「可能相关」的笔记，也不要整段记忆为空
         return files.asSequence()
@@ -342,53 +348,44 @@ internal object MemoryRecallEngine {
      * 不到门槛宁可返回空，交给弱命中兜底，而不是硬塞一条泛相关记忆。至少命中三个实词字，
      * 是为了避免「怎么修改登录密码」这类无答案问题只凭「密/码」两个字就召回隐私笔记。
      */
-    private fun semanticCandidates(files: List<MemoryFile>, query: RecallQuery): List<RecallCandidate> {
-        if (query.contentChars.size < 2 || files.isEmpty()) return emptyList()
-        val n = files.size
-        // 第一遍只统计查询实词在多少份记忆里出现，用来给常见字降权。
-        val df = HashMap<Char, Int>(query.contentChars.size)
-        for (file in files) {
-            if (file.isOutdated || file.isDeleted) continue
-            val text = semanticTextOf(file)
-            for (ch in query.contentChars) if (text.indexOf(ch) >= 0) df[ch] = (df[ch] ?: 0) + 1
-        }
-        // 整库都没出现过的字按最高权重计入分母：它是最有区分度的证据，命中不了就说明这条记忆没覆盖问题主体
-        // （「狗现在几个月大」不能因为「月」在租房台账里出现过就顶上来）。
-        val weightOf = query.contentChars.associateWith { ch ->
-            val hits = df[ch] ?: 0
-            if (hits == 0) ln(1.0 + n) else ln(1.0 + n.toDouble() / hits)
-        }
-        val total = weightOf.values.sum()
-        if (total <= 0.0) return emptyList()
-        return files.asSequence()
-            .mapNotNull { file ->
-                if (file.isOutdated || file.isDeleted) return@mapNotNull null
-                // 与强命中、弱命中同一条属性约束：问了价格/品牌…而记忆没提，字面再像也不能当答案。
-                if (!query.broad && query.properties.isNotEmpty() &&
-                    MemoryQueryProperties.missing(file, query).isNotEmpty()
-                ) return@mapNotNull null
-                val text = semanticTextOf(file)
-                val matched = query.contentChars.filter { text.indexOf(it) >= 0 }
-                if (matched.size < 3) return@mapNotNull null
-                // 至少命中一个「稀有」实词字：全是「月/个/大」这类到处都有的字时，近似只是巧合
-                val rareFloor = maxOf(1, n / 8)
-                if (matched.none { (df[it] ?: 0) <= rareFloor }) return@mapNotNull null
-                val coverage = matched.sumOf { weightOf.getValue(it) } / total
-                if (coverage < SEMANTIC_MIN_COVERAGE) return@mapNotNull null
-                RecallCandidate(
-                    file = file,
-                    score = 10 + (coverage * 12).toInt(),
-                    stage = SEMANTIC_STAGE,
-                    reasons = listOf("实词近似 ${(coverage * 100).toInt()}%"),
-                )
-            }
-            .sortedWith(compareByDescending<RecallCandidate> { it.score }.thenBy { it.file.path })
-            .take(SEMANTIC_LIMIT)
-            .toList()
-    }
+    private fun semanticCandidates(
+        files: List<MemoryFile>,
+        query: RecallQuery,
+        weights: RecallWeights,
+    ): List<RecallCandidate> = files.asSequence()
+        .mapNotNull { scoreCharacterOverlap(it, query, weights) }
+        .sortedWith(compareByDescending<RecallCandidate> { it.score }.thenBy { it.file.path })
+        .take(SEMANTIC_LIMIT)
+        .toList()
 
-    private fun semanticTextOf(file: MemoryFile): String =
-        file.headingText + " " + file.recallBody.lowercase(Locale.ROOT)
+    /** A bounded lexical fallback for Han queries whose words were split differently. */
+    internal fun scoreCharacterOverlap(file: MemoryFile, query: RecallQuery, weights: RecallWeights): RecallCandidate? {
+        if (query.contentChars.size < 3 || weights.characterOverlapTotal <= 0.0 || file.isDeleted || file.isOutdated) {
+            return null
+        }
+        val heading = file.headingText
+        val body = file.recallBody
+        var hits = 0
+        var rareHit = false
+        var covered = 0.0
+        for (ch in query.contentChars) {
+            if (ch !in heading && ch !in body) continue
+            hits++
+            covered += weights.charWeights[ch] ?: 0.0
+            val frequency = weights.charDocumentFrequency[ch] ?: continue
+            if (frequency <= weights.rareCharacterLimit) rareHit = true
+        }
+        val coverage = covered / weights.characterOverlapTotal
+        if (hits < 3 || !rareHit || coverage < SEMANTIC_MIN_COVERAGE ||
+            targetGapReason(file, query) != null || MemoryQueryProperties.missing(file, query).isNotEmpty()
+        ) return null
+        return RecallCandidate(
+            file = file,
+            score = 10 + (coverage * 12).toInt(),
+            stage = SEMANTIC_STAGE,
+            reasons = listOf("实词字面重合 ${(coverage * 100).toInt()}%"),
+        )
+    }
 
     /**
      * 把向量结果并进关键词结果。
@@ -453,7 +450,7 @@ internal object MemoryRecallEngine {
         if (file.isOutdated || file.isDeleted) return null
         if (targetGapReason(file, query) != null) return null
         val heading = file.headingText
-        val body = file.recallBody.lowercase(Locale.ROOT)
+        val body = file.recallBody.normalizedRecallText()
         val reasons = mutableListOf<String>()
         var score = 0
         var stage = 3
@@ -476,8 +473,8 @@ internal object MemoryRecallEngine {
             }
         }
         for (alias in file.aliases) {
-            val normalizedAlias = alias.trim().lowercase(Locale.ROOT)
-            if (normalizedAlias.length >= 2 && query.raw.lowercase(Locale.ROOT).containsRecallLexeme(normalizedAlias)) {
+            val normalizedAlias = alias.trim().normalizedRecallText()
+            if (normalizedAlias.length >= 2 && query.normalized.containsRecallLexeme(normalizedAlias)) {
                 score += 18
                 stage = 1
                 reasons += "别名「$alias」"
@@ -529,17 +526,19 @@ internal object MemoryRecallEngine {
         }
 
         // 第三阶段：语义近似（中文二元组包含度）与主题扩展
-        var fuzzy = 0.0
-        if (query.bigrams.isNotEmpty()) {
-            val textBigrams = bigramsOf(file)
-            if (textBigrams.isNotEmpty()) {
-                fuzzy = query.bigrams.count { it in textBigrams }.toDouble() / query.bigrams.size
+        val fuzzy = if (query.bigrams.isEmpty()) 0.0 else {
+            val hits = if (query.bigrams.size <= 64) {
+                query.bigrams.count { heading.containsHanGram(it) || body.containsHanGram(it) }
+            } else {
+                val grams = cjkBigrams(heading + " " + body)
+                query.bigrams.count { it in grams }
             }
+            hits.toDouble() / query.bigrams.size
         }
         if (fuzzy >= 0.25) {
             score += (fuzzy * 26).toInt()
             if (stage > 2) stage = 2
-            reasons += "语义近似 ${(fuzzy * 100).toInt()}%"
+            reasons += "中文二元组重合 ${(fuzzy * 100).toInt()}%"
         }
 
         val specific = score > 0
@@ -598,7 +597,7 @@ internal object MemoryRecallEngine {
         if (file.isOutdated || file.isDeleted) return null
         if (targetGapReason(file, query) != null) return null
         val heading = file.headingText
-        val body = file.recallBody.lowercase(Locale.ROOT)
+        val body = file.recallBody.normalizedRecallText()
         var covered = 0.0
         var hits = 0
         var headingHits = 0
@@ -668,7 +667,7 @@ internal object MemoryRecallEngine {
             run.setLength(0)
         }
         for (ch in text) {
-            if (Character.UnicodeScript.of(ch.code) == Character.UnicodeScript.HAN) {
+            if (ch.isHan()) {
                 run.append(ch)
             } else {
                 flush()
@@ -678,33 +677,17 @@ internal object MemoryRecallEngine {
         return result
     }
 
-    private fun bigramsOf(file: MemoryFile): Set<String> {
-        val key = "${file.path}:${file.updatedAt}:${file.version}"
-        BigramCache.get(key)?.let { return it }
-        val value = cjkBigrams(
-            (file.title + " " + file.description + " " + file.aliases.joinToString(" ") + " " + file.recallBody)
-                .lowercase(Locale.ROOT),
-        )
-        BigramCache.put(key, value)
-        return value
+    private fun String.containsHanGram(gram: String): Boolean {
+        if (gram.length > 1) return gram in this
+        var index = indexOf(gram)
+        while (index >= 0) {
+            if (getOrNull(index - 1)?.isHan() != true && getOrNull(index + 1)?.isHan() != true) return true
+            index = indexOf(gram, index + 1)
+        }
+        return false
     }
 
-    /** 小容量 LRU：同一批记忆在连续多轮聊天中不必重复切词。 */
-    private object BigramCache {
-        private const val MAX = 2_048
-        private val map = object : LinkedHashMap<String, Set<String>>(256, 0.75f, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Set<String>>?): Boolean =
-                size > MAX
-        }
-
-        @Synchronized
-        fun get(key: String): Set<String>? = map[key]
-
-        @Synchronized
-        fun put(key: String, value: Set<String>) {
-            if (value.isNotEmpty()) map[key] = value
-        }
-    }
+    private fun Char.isHan(): Boolean = Character.UnicodeScript.of(code) == Character.UnicodeScript.HAN
 }
 
 /** 过滤原因统计，用于“为什么这轮只有 3 条”。 */
@@ -717,7 +700,7 @@ internal fun MemoryFile.filteringReason(query: RecallQuery): String? = when {
 /** 候选的可见标题、描述和别名；存储路径不是语义证据，显式读取仍使用路径。 */
 internal val MemoryFile.headingText: String
     get() = listOf(title, description, aliases.joinToString(" "))
-        .joinToString(" ").lowercase(Locale.ROOT)
+        .joinToString(" ").normalizedRecallText()
 
 /**
  * ASCII 词界匹配（沿用开放 PR #340 的规则）：`art` 不再命中 `cart`，`42` 不会命中 `142`；

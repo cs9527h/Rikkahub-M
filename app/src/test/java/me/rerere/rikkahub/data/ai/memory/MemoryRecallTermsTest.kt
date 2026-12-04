@@ -9,7 +9,7 @@ import org.junit.Test
  *
  * 背景：API 26 的 java.util.regex 不支持 `\p{IsHan}`，MemoryRecall 的 words 曾经在类初始化时
  * 抛 PatternSyntaxException，模拟器上第一次召回就崩。汉字分支改用显式 BMP 区间后，这里用
- * 纯 JVM 用例固定住「汉字连续段切二元组、含 ASCII 的混合段按整词、停用词丢弃」的语义，
+ * 纯 JVM 用例固定住「汉字连续段切二元组、拉丁词保留、停用词丢弃」的语义，
  * 避免以后换回某个只在桌面 JVM 上成立的写法而悄悄改变分词结果。
  */
 class MemoryRecallTermsTest {
@@ -33,11 +33,10 @@ class MemoryRecallTermsTest {
     }
 
     @Test
-    fun `mixed ascii and chinese segment stays whole when it does not start with chinese`() {
-        // 命中「记忆」后，第二分支把 rm-065项目隔离 当作一个整体词；这是修复前的既有语义。
+    fun `mixed ascii and chinese segment splits on both script boundaries`() {
         assertEquals(
-            setOf("记忆", "rm-065项目隔离"),
-            recallTerms("记忆rm-065项目隔离"),
+            setOf("记忆", "rm-065", "项目", "目隔", "隔离"),
+            recallTerms("记忆ＲＭ－０６５项目隔离"),
         )
     }
 

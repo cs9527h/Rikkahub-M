@@ -10,6 +10,7 @@ import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.tools.MemoryToolNames
 import me.rerere.rikkahub.data.model.MemoryFile
 import java.security.MessageDigest
+import java.text.Normalizer
 import java.util.Locale
 
 // Android 8.0（API 26）的 java.util.regex 不认脚本属性写法 `\p{IsHan}`，在
@@ -22,12 +23,12 @@ private const val HAN_RANGES =
     "\\u2E80-\\u2EFF\\u3005\\u3007\\u3021-\\u3029\\u3038-\\u303B" +
         "\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uF900-\\uFAFF"
 
-private val words = Regex("[$HAN_RANGES]+|[\\p{L}\\p{N}_-]+")
+private val words = Regex("[$HAN_RANGES]+|(?:(?![$HAN_RANGES])[\\p{L}\\p{M}\\p{N}_-])+")
 private val stopWords = setOf("the", "and", "for", "what", "how", "can", "you", "that", "with", "about", "this",
     "我的", "你的", "什么", "怎么", "一下", "这个", "那个", "我想", "帮我", "知道", "是否", "之前", "现在")
 
 internal fun recallTerms(query: String): Set<String> =
-    words.findAll(query.take(2_000).lowercase(Locale.ROOT)).flatMap { match ->
+    words.findAll(query.take(2_000).normalizedRecallText()).flatMap { match ->
         val text = match.value
         if (Character.UnicodeScript.of(text[0].code) == Character.UnicodeScript.HAN && text.length >= 2) {
             text.windowed(2).asSequence()
@@ -35,6 +36,9 @@ internal fun recallTerms(query: String): Set<String> =
             sequenceOf(text)
         }
     }.filter { it.length >= 2 && it !in stopWords }.distinct().take(48).toSet()
+
+internal fun String.normalizedRecallText(): String =
+    Normalizer.normalize(this, Normalizer.Form.NFKC).lowercase(Locale.ROOT)
 
 internal data class MemoryMatch(
     /** 标题、路径、别名的命中次数 */
