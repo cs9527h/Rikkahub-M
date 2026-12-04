@@ -244,8 +244,12 @@
           "9e5f827"
         ]
       },
-      "limits": [],
-      "blockers": [],
+      "limits": [
+        "仍不勾选：统计/备份/记忆/助手/图片生成等页未收敛，真机观感未验收"
+      ],
+      "blockers": [
+        "device"
+      ],
       "evidence_gap": false,
       "note": "**M3 Expressive** — 统一组件、颜色、字体、间距及动效。 证据：[#459]。 合入 `616662aa`与 [#684]。仍不勾选：`ChatInput.kt`、助手/记忆/图片生成页未全部收敛，material motionScheme 仍用自带，「统一组件、颜色、字体、间距及动效」未全覆盖。证据"
     },
