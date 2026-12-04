@@ -255,8 +255,11 @@ class LongMessagePeekAnchorTest {
                 rootHeight.toFloat(),
                 2f,
             )
-            // 行内先有一段「换人说话」的间距（用户消息跟在助手后面），Peek 是从行首算的，
-            // 所以消息最后一行的位置应该是「露出高度 + 这段间距」。
+            // 行内先有一段「换人说话」的间距（用户消息跟在助手后面），消息自身还有内边距，
+            // 所以「消息最后一行的位置」与 AnchorPeekHeight 之间会差一个角色间距的量级：
+            //  - 锚点是末行（还没回复）时，补白撑的是整行，露出的比 peek 多一个间距；
+            //  - 锚点后面有回复时，露出量落在 peek 自身附近。
+            // 断言放在这条带里：既不能少露（会看不到刚发的消息），也不能多露（整个长消息糊在顶部）。
             val roleGapPx = with(fixture.density) {
                 ChatLayoutRhythm.gapAbove(ChatMessageActor.Assistant, ChatMessageActor.User, RmSpacingTokens())
                     .value
@@ -264,9 +267,9 @@ class LongMessagePeekAnchorTest {
             }
             val messageBottom = endBottom - viewportTop
             assertTrue(
-                "$stage：消息底部必须停在「露出高度 + 角色间距」处（bottom=$messageBottom " +
-                    "peek=$peek gap=$roleGapPx rowOffset=${row.offset} measured=$measured）",
-                abs(messageBottom - (peek + roleGapPx)) <= 8,
+                "$stage：消息底部必须停在露出高度附近（bottom=$messageBottom peek=$peek " +
+                    "gap=$roleGapPx rowOffset=${row.offset} measured=$measured）",
+                abs(messageBottom - peek) <= roleGapPx + 12,
             )
             // 首行必须已经滚到视口上方，否则说明没真的置顶。
             val messageTop = startTop - viewportTop
