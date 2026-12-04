@@ -8,7 +8,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import me.rerere.rikkahub.data.ai.memory.EmbeddingProvider
 import me.rerere.rikkahub.data.ai.memory.MemoryRecallEngine
+import me.rerere.rikkahub.data.ai.memory.MemoryVector
+import me.rerere.rikkahub.data.ai.memory.MemoryVectorIndex
 import me.rerere.rikkahub.data.ai.memory.RecallCandidate
 import me.rerere.rikkahub.data.ai.memory.RecallDecision
 import me.rerere.rikkahub.data.ai.memory.RecallOutcome
@@ -54,6 +57,13 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
 
     // 读取、校验版本、写入必须一起完成，否则两个写入方会互相覆盖
     private val writeLock = Mutex()
+
+    /**
+     * RM-038 向量来源。默认 null：生产召回逐字节走纯关键词路径（与接入向量前一致）。
+     * 需要混合检索时由 DI / 测试注入 [EmbeddingProvider]（内置离线实现为
+     * [LocalDeterministicEmbeddingProvider]）；实现返回 null 或全部向量为空时同样回退。
+     */
+    var embeddingProvider: EmbeddingProvider? = null
 
     fun getFilesFlow(assistantId: String): Flow<List<MemoryFile>> =
         memoryDAO.getFilesOfAssistantFlow(assistantId).map { entities -> entities.map { it.toMemoryFile() } }
@@ -157,6 +167,7 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
         val weights = RecallWeights.ofCounts(total, documentFrequency)
         val strong = mutableListOf<RecallCandidate>()
         val weak = mutableListOf<RecallCandidate>()
+        val activeFiles = mutableListOf<MemoryFile>()
         var peakCandidates = 0
 
         // 第二趟：重新分页打分，候选按分数保留有界数量。
@@ -170,6 +181,7 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
                 val file = entity.toMemoryFile()
                 scannedChars += file.content.length
                 if (file.isOutdated || file.isDeleted) continue
+                activeFiles += file
                 val candidate = MemoryRecallEngine.score(file, recallQuery, weights)
                 if (candidate == null) {
                     countReason("内容不相关")
@@ -237,10 +249,24 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
                 }
         }
 
+        // RM-038：向量混合召回。provider 为空、查询向量算不出、或没有任何可用记忆向量时，
+        // 完全沿用上面的关键词结果（逐字节回退）；有向量时交给引擎做加法融合。
+        val hybridRanked: List<RecallCandidate>? = run {
+            val provider = embeddingProvider ?: return@run null
+            val queryVector = provider.embed(query) ?: return@run null
+            val entries = activeFiles.mapNotNull { file ->
+                provider.embed(file.recallContent)?.let { file.path to MemoryVector(file.version, it) }
+            }.toMap()
+            if (entries.isEmpty()) return@run null
+            val index = MemoryVectorIndex(entries)
+            MemoryRecallEngine.rank(activeFiles, recallQuery, maxResults, index, queryVector)
+        }
+
         // 标题去重与引擎 rank() 一致：同一标题只保留排在最前的一份。
         val seenTitles = HashSet<String>()
         val picked = mutableListOf<RecallCandidate>()
-        for (candidate in strong.sortedWith(Comparator { a, b -> compareCandidates(a, b) })) {
+        val ranked = hybridRanked ?: strong.sortedWith(Comparator { a, b -> compareCandidates(a, b) })
+        for (candidate in ranked) {
             val title = candidate.file.title.lowercase(Locale.ROOT)
             if (!seenTitles.add(title)) {
                 countReason("标题重复")
