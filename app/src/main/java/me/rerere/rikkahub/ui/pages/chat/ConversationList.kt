@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -55,6 +56,8 @@ import androidx.paging.compose.itemKey
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.ConversationSortOrder
 import me.rerere.rikkahub.data.model.Conversation
+import me.rerere.rikkahub.ui.a11y.AccessibilityPolicy
+import me.rerere.rikkahub.ui.a11y.minimumTouchTarget
 import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.ui.theme.RmTheme
 import me.rerere.rikkahub.ui.theme.capsule
@@ -248,7 +251,7 @@ private fun PinnedHeader(
 }
 
 @Composable
-private fun ConversationItem(
+internal fun ConversationItem(
     conversation: Conversation,
     selected: Boolean,
     loading: Boolean,
@@ -267,6 +270,8 @@ private fun ConversationItem(
     // RM-019：选中行原来是 surfaceColorAtElevation(8.dp)（surface 上叠 primary 的 tonal elevation），
     // 叠出来的颜色取不到具体 token，深色下既难断言也容易在个别预设里和抽屉底色混在一起。
     // 改成显式的 surfaceVariant：和抽屉里「当前助手」等其它选中态一致，正文 7.22:1、置顶图标 4.82:1。
+    // 200% 字号时单行标题只放得下十来个汉字，放宽到两行；默认字号保持原来的单行密度。
+    val titleMaxLines = AccessibilityPolicy.titleMaxLines(LocalDensity.current.fontScale)
     val backgroundColor = if (selected) {
         MaterialTheme.colorScheme.surfaceVariant
     } else {
@@ -277,6 +282,8 @@ private fun ConversationItem(
     }
     Box(
         modifier = modifier
+            // 视觉还是一行紧凑的标题，命中区域补到 48dp（列表项整行可点）。
+            .minimumTouchTarget()
             .clip(RmTheme.shapes.capsule())
             .combinedClickable(
                 interactionSource = interactionSource,
@@ -305,7 +312,7 @@ private fun ConversationItem(
         ) {
             Text(
                 text = conversation.title.ifBlank { stringResource(id = R.string.chat_page_new_message) },
-                maxLines = 1,
+                maxLines = titleMaxLines,
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.weight(1f))

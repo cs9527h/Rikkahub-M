@@ -71,6 +71,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -107,6 +108,7 @@ import me.rerere.rikkahub.data.db.entity.HistoryMemoryJob
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.MemoryFile
 import me.rerere.rikkahub.data.repository.memoryId
+import me.rerere.rikkahub.ui.a11y.AccessibilityPolicy
 import me.rerere.rikkahub.ui.components.ai.ExtensionEmptyState
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
@@ -1240,9 +1242,11 @@ private fun ProjectMemoryLibrary(
 }
 
 @Composable
-private fun MemoryRow(memory: MemoryFile, onOpen: () -> Unit, onDelete: (() -> Unit)? = null) {
+internal fun MemoryRow(memory: MemoryFile, onOpen: () -> Unit, onDelete: (() -> Unit)? = null) {
     // 过期只做提示：文件仍在召回里，用户打开详情页确认后就会重新计时
     val needsReconfirmation = remember(memory.version) { memory.needsReconfirmation(LocalDate.now()) }
+    // 200% 字号时 1 行标题只放得下十来个汉字，记忆条目标题放宽到 3 行；默认字号保持单行。
+    val titleMaxLines = AccessibilityPolicy.titleMaxLines(LocalDensity.current.fontScale, large = 3)
     CardGroup {
         item(
             onClick = onOpen,
@@ -1265,7 +1269,7 @@ private fun MemoryRow(memory: MemoryFile, onOpen: () -> Unit, onDelete: (() -> U
                         needsReconfirmation -> "待确认 · ${memory.title}"
                         else -> memory.title
                     },
-                    maxLines = 1,
+                    maxLines = titleMaxLines,
                     overflow = TextOverflow.Ellipsis,
                 )
             },

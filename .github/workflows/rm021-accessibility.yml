@@ -6,9 +6,13 @@ on:
       - '.github/workflows/rm021-accessibility.yml'
       - 'app/src/main/java/me/rerere/rikkahub/ui/a11y/**'
       - 'app/src/main/java/me/rerere/rikkahub/ui/components/ui/ConnectedChoiceButtons.kt'
+      - 'app/src/main/java/me/rerere/rikkahub/ui/components/ui/CardGroup.kt'
       - 'app/src/main/java/me/rerere/rikkahub/ui/components/ai/ChatInput.kt'
       - 'app/src/main/java/me/rerere/rikkahub/ui/components/ai/ModelList.kt'
+      - 'app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ConversationList.kt'
+      - 'app/src/main/java/me/rerere/rikkahub/ui/pages/memory/**'
       - 'app/src/androidTest/java/me/rerere/rikkahub/ui/a11y/**'
+      - 'app/src/test/java/me/rerere/rikkahub/ui/a11y/**'
 
 permissions:
   contents: read
@@ -26,7 +30,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      A11Y_TEST_CLASS: me.rerere.rikkahub.ui.a11y.LargeFontAccessibilityTest
+      # 一个类跑通用控件（输入区、选项组、凭据、模型选择），一个类跑四个页面的入口控件
+      # （设置页行、会话列表行、聊天页动作、记忆条目）。逗号分隔，不留空格。
+      A11Y_TEST_CLASSES: me.rerere.rikkahub.ui.a11y.LargeFontAccessibilityTest,me.rerere.rikkahub.ui.a11y.LargeFontPageCoverageTest
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,13 +67,14 @@ jobs:
           arch: x86_64
           script: >-
             bash scripts/ci/gradle-retry.sh ./gradlew :app:connectedGithubDebugAndroidTest
-            -Pandroid.testInstrumentationRunnerArguments.class=${{ env.A11Y_TEST_CLASS }}
+            "-Pandroid.testInstrumentationRunnerArguments.class=$A11Y_TEST_CLASSES"
             --stacktrace --no-daemon
       - name: Verify every accessibility case passed
         run: |
           python3 scripts/ci/verify_android_test_results.py \
             app/build/outputs/androidTest-results \
-            "$A11Y_TEST_CLASS"
+            "me.rerere.rikkahub.ui.a11y.LargeFontAccessibilityTest" \
+            "me.rerere.rikkahub.ui.a11y.LargeFontPageCoverageTest"
       - name: Preserve accessibility evidence
         uses: actions/upload-artifact@v4
         if: always()

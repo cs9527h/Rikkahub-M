@@ -42,6 +42,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import me.rerere.rikkahub.ui.theme.RmShapeTokens
@@ -328,11 +330,14 @@ private fun CardGroupListItem(
             )
             .then(
                 if (item.onClick != null) {
-                    Modifier.clickable(
-                        interactionSource = interactionSource,
-                        indication = LocalIndication.current,
-                        onClick = item.onClick,
-                    )
+                    Modifier
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = LocalIndication.current,
+                            onClick = item.onClick,
+                        )
+                        // 可点整行要能被读屏念成「按钮」，否则只有一句标题听不出能不能点。
+                        .semantics { role = Role.Button }
                 } else Modifier
             ),
         overlineContent = item.overlineContent,

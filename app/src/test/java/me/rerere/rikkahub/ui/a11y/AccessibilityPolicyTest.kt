@@ -70,4 +70,26 @@ class AccessibilityPolicyTest {
         assertFalse(AccessibilityPolicy.shouldStackChoiceGroup(fontScale = 2f, optionCount = 0))
         assertFalse(AccessibilityPolicy.shouldStackChoiceGroup(fontScale = Float.NaN, optionCount = 3))
     }
+
+    @Test
+    fun `list titles keep one line at default font scale`() {
+        assertEquals(1, AccessibilityPolicy.titleMaxLines(1f))
+        assertEquals(1, AccessibilityPolicy.titleMaxLines(1.49f))
+        assertEquals(1, AccessibilityPolicy.titleMaxLines(Float.NaN))
+        // 记忆列表允许 3 行，默认字号下仍然是 1 行
+        assertEquals(1, AccessibilityPolicy.titleMaxLines(1f, large = 3))
+    }
+
+    @Test
+    fun `list titles get extra lines from one hundred and fifty percent`() {
+        assertEquals(2, AccessibilityPolicy.titleMaxLines(1.5f))
+        assertEquals(2, AccessibilityPolicy.titleMaxLines(2f))
+        assertEquals(3, AccessibilityPolicy.titleMaxLines(2f, large = 3))
+        assertEquals(3, AccessibilityPolicy.titleMaxLines(3f, large = 3))
+    }
+
+    @Test
+    fun `title lines never drop below one`() {
+        assertEquals(1, AccessibilityPolicy.titleMaxLines(2f, normal = 0, large = 0))
+    }
 }
