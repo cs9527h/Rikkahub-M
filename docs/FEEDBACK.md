@@ -93,3 +93,27 @@
 3. **外部验收**：生产服务器尚未部署反馈路由（`/telemetry` 现有部署只挂了统计）。
    客户端联调必须等服务器更新；在那之前应用内提交失败要显示真实错误并允许手动重试，
    不允许用模拟响应冒充成功。
+
+## 客户端（Android）
+
+| 位置 | 作用 |
+| --- | --- |
+| `data/feedback/FeedbackClient.kt` | 接口客户端 + 最小传输层；失败只有 `Failed` / `Offline` 两种，调用方必须展示并允许重试 |
+| `data/feedback/MyFeedbackStore.kt` | 本机保存「我提交过的」编号、凭证、摘要与状态（最多 50 条） |
+| `data/feedback/FeedbackScreenshots.kt` | 解码 → 按方向摆正 → 缩到 1600px → 重新编码 JPEG，元数据随之消失 |
+| `ui/pages/setting/SettingFeedbackPage.kt` | 「全部 / 我的」双页签、搜索、公告、公开信息流、我的反馈 |
+| `ui/pages/setting/SettingFeedbackComposePage.kt` | 分类、正文、截图、联系方式、公开开关、可选诊断（默认关，可预览白名单） |
+| `ui/pages/setting/SettingFeedbackDetailPage.kt` | 状态、往来消息、补充说明、删除 |
+| `ui/pages/setting/SettingFeedbackAdminPage.kt` | 开发者模式里的反馈管理：筛选、回复、完成/重开、删除、公告增删改与置顶 |
+
+- 入口在设置「关于」分组里、紧接「关于」、在「快速入门」之前。
+- 管理端复用 `DeveloperOptions.adminToken`，与统计数据、技术诊断是同一个
+  `TELEMETRY_ADMIN_TOKEN`，输一次三处通用。
+- 默认私密；「公开到反馈区」是显式开关，且只公开正文。
+- 提交成功只认服务端 201 返回的编号与凭证；网络失败、429、5xx 都留在表单上显示真实
+  原因并提供「重试」，不做后台静默重发。
+
+### 已知缺口
+
+- 界面文案目前只有中文（与开发者选项页一致），其余语言回落到中文；11 个语言的翻译待补。
+- 生产服务器尚未部署反馈路由，客户端联调需要先更新服务端。

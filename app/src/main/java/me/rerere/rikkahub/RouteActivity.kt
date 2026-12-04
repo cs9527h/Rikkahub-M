@@ -120,6 +120,10 @@ import me.rerere.rikkahub.ui.pages.mediacreation.MediaCreationPage
 import me.rerere.rikkahub.ui.pages.mediacreation.MediaCreationSessionsPage
 import me.rerere.rikkahub.ui.pages.search.SearchPage
 import me.rerere.rikkahub.ui.pages.setting.SettingAboutPage
+import me.rerere.rikkahub.ui.pages.setting.SettingFeedbackAdminPage
+import me.rerere.rikkahub.ui.pages.setting.SettingFeedbackComposePage
+import me.rerere.rikkahub.ui.pages.setting.SettingFeedbackDetailPage
+import me.rerere.rikkahub.ui.pages.setting.SettingFeedbackPage
 import me.rerere.rikkahub.ui.pages.setting.SettingDeveloperPage
 import me.rerere.rikkahub.ui.pages.setting.SettingTelemetryStatsPage
 import me.rerere.rikkahub.ui.pages.setting.SettingPreferencesPage
@@ -591,6 +595,22 @@ class RouteActivity : ComponentActivity() {
                                 SettingTelemetryStatsPage()
                             }
 
+                            entry<Screen.SettingFeedback> {
+                                SettingFeedbackPage()
+                            }
+
+                            entry<Screen.FeedbackCompose> {
+                                SettingFeedbackComposePage()
+                            }
+
+                            entry<Screen.FeedbackDetail> { key ->
+                                SettingFeedbackDetailPage(publicId = key.publicId)
+                            }
+
+                            entry<Screen.FeedbackAdmin> {
+                                SettingFeedbackAdminPage()
+                            }
+
                             entry<Screen.MateChangelog> {
                                 MateChangelogPage()
                             }
@@ -877,6 +897,19 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object SettingTelemetryStats : Screen
+
+    // #695 帮助与反馈：入口在设置「关于」分组，管理端在开发者模式里复用同一管理员令牌
+    @Serializable
+    data object SettingFeedback : Screen
+
+    @Serializable
+    data object FeedbackCompose : Screen
+
+    @Serializable
+    data class FeedbackDetail(val publicId: String) : Screen
+
+    @Serializable
+    data object FeedbackAdmin : Screen
 
     @Serializable
     data object SettingSearch : Screen

@@ -47,6 +47,7 @@ import me.rerere.hugeicons.stroke.GlobalSearch
 import me.rerere.hugeicons.stroke.ImageUpload
 import me.rerere.hugeicons.stroke.LookTop
 import me.rerere.hugeicons.stroke.McpServer
+import me.rerere.hugeicons.stroke.MessageQuestion
 import me.rerere.hugeicons.stroke.Megaphone01
 import me.rerere.hugeicons.stroke.Moon02
 import me.rerere.hugeicons.stroke.Package
@@ -288,6 +289,13 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
                         leadingContent = { CardGroupIcon(HugeIcons.Clapping01, containerColor = containerColor, contentColor = contentColor) },
                         supportingContent = { Text(stringResource(R.string.setting_page_about_desc)) },
                         headlineContent = { Text(stringResource(R.string.setting_page_about)) },
+                    )
+                    // #695：帮助与反馈紧接「关于」，在「快速入门」之前
+                    item(
+                        onClick = { navController.navigate(Screen.SettingFeedback) },
+                        leadingContent = { CardGroupIcon(HugeIcons.MessageQuestion, containerColor = containerColor, contentColor = contentColor) },
+                        supportingContent = { Text("常见问题、意见建议与问题反馈") },
+                        headlineContent = { Text("帮助与反馈") },
                     )
                     item(
                         onClick = { navController.navigate(Screen.QuickStart) },
