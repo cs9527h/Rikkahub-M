@@ -85,3 +85,62 @@
 - `:app:testGithubDebugUnitTest`（全量，防连带）
 
 CI 结果以 PR 上的 check 为准。
+
+---
+
+# 第三轮：设置/扩展页三文件收敛（2026-12-04，基线 `d4aae51e1`）
+
+第二轮把抽屉、会话列表、分组卡片收敛干净，并把「裸 dp」守卫立起来。这一轮接着收**设置与扩展页**：
+`SettingThemePage.kt`、`SettingMcpDetailPage.kt`、`PromptPage.kt` 三个文件里的 120 处裸 `dp`
+全部改成 token 取值，并一起进了 `RmTokenSourceGuardTest` 的守卫列表。
+
+## 一、新增的 token
+
+`ui/theme/RmTokens.kt`：
+
+| token | 值 | 为什么单独给位 |
+| --- | --- | --- |
+| `RmShapeTokens.card` | 16dp | 设置行/卡片既有视觉是 16dp，而形状标度里 `md=14`、`lg=20` 中间没有 16；给它一个语义位，而不是为了对齐标度把卡片悄悄改圆或改方 |
+| `RmSizeTokens.scrollContentBottomInset` | 128dp | 长列表底部留白，原本在扩展页、服务商详情页、MCP 详情页各写一遍 |
+| `RmSizeTokens.multilineEditorHeight` | 150dp | 多行编辑框（4 行可见） |
+| `RmSizeTokens.multilineEditorHeightWide` | 200dp | 多行编辑框（5 行可见） |
+
+间距一律走 `RmSpace` 标度（2/4/6/8/10/12/16/20/24/32/40），图标与点击区走 `RmSizeTokens`
+（`icon`/`iconSmall`/`iconMedium`/`avatarSmall`/`actionTarget`）。
+
+## 二、收敛结果（棘轮计数）
+
+`python3 scripts/ci/rm011_expressive_inventory.py --baseline docs/perf/rm011-expressive-baseline.json`
+
+| 类别 | 收敛前 | 收敛后 | 变化 |
+| --- | --- | --- | --- |
+| `literal_spacing` | 774 | 726 | −48 |
+| `literal_shape` | 78 | 74 | −4 |
+| `legacy_card` | 54 | 54 | 0 |
+| `hardcoded_fontsize` | 19 | 19 | 0 |
+| `hardcoded_color` / `legacy_divider` | 0 / 0 | 0 / 0 | 0 |
+
+注意：`literal_spacing` 只统计 `padding(N.dp)` 与 `Arrangement.spacedBy(N.dp)` 这类**匿名**写法，
+三个文件里带参数名的 `padding(start = 16.dp, …)` 不进这个计数——实际搬走的裸 `dp` 是 120 处，
+棘轮数字只是**下界**。
+
+## 三、组合期取值的处理
+
+`SettingThemePage` 的色环圆点半径原本写在 `Canvas` 的绘制回调里（`10.dp.toPx()`）。
+绘制回调不是 `@Composable`，不能直接读 `RmTheme`，所以改成在 `CustomThemeItem` 组合期用
+`LocalDensity` 把 `shapes.sm` / `shapes.xs` 换算成像素再传进 `Canvas`，数值不变、取值仍只有一处。
+
+## 四、守卫与测试
+
+- `RmTokenSourceGuardTest.guardedFiles` += 上述三个文件：以后在这三个文件里写回 `16.dp` 直接红。
+- `RmTokensTest.shapeScaleIsMonotonic` += 断言 `md < card < lg`。
+- 单元测试（CI 判定，本机无 JDK）：
+  `:app:testGithubDebugUnitTest --tests '*RmTokensTest*' --tests '*RmTokenSourceGuardTest*'` + 全量。
+
+## 五、仍未覆盖（不勾选 RM-011 的理由）
+
+1. 设置页其余页面（服务商详情 32 处、存储/备份 15 处、统计页 27 处含 6 个裸 `Card`、图片生成 14 处…）、
+   助手页、记忆页、`ChatInput.kt`（属 RM-020 自适应外壳）仍未收敛，`legacy_card` 54 个也没动。
+2. 动效 token 仍未接管 Material 组件（`MotionScheme` 无自定义工厂）。
+3. **真机观感未验收**：token 化只能证明「取值只有一个来源」，不能证明「200% 字号 / 折叠屏下更好看」。
+   这一条按计划书仍属 RM-011 的未完成项，所以本轮**不勾选** RM-011。

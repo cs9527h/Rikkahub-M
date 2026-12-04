@@ -107,6 +107,8 @@ import me.rerere.rikkahub.ui.components.ui.longPressReorder
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.hooks.useEditState
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 import me.rerere.rikkahub.utils.plus
 import me.rerere.ui.components.FormItem
 import me.rerere.ui.components.RikkaConfirmDialog
@@ -153,8 +155,8 @@ fun PromptPage(vm: PromptVM = koinViewModel()) {
             PagerTabs(
                 pagerState = pagerState,
                 tabs = PromptTab.entries,
-                modifier = Modifier.padding(bottom = 4.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp),
+                modifier = Modifier.padding(bottom = RmSpace.Xs.value),
+                contentPadding = PaddingValues(horizontal = RmSpace.Lg.value),
             )
 
             HorizontalPager(
@@ -229,8 +231,8 @@ private fun ModeInjectionTab(
                         onExpand = { expanded = true },
                         onCollapse = { expanded = false }
                     ),
-                contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 128.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(start = RmSpace.Lg.value, top = RmSpace.Sm.value, end = RmSpace.Lg.value, bottom = RmTheme.sizes.scrollContentBottomInset.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 state = lazyListState
             ) {
                 items(modeInjections, key = { it.id }) { injection ->
@@ -269,7 +271,7 @@ private fun ModeInjectionTab(
                     Icon(HugeIcons.Add01, null)
                     AnimatedVisibility(expanded) {
                         Row {
-                            Spacer(modifier = Modifier.size(8.dp))
+                            Spacer(modifier = Modifier.size(RmSpace.Sm.value))
                             Text(stringResource(R.string.prompt_page_add_mode_injection))
                         }
                     }
@@ -304,7 +306,7 @@ private fun ModeInjectionCard(
     Card(
         onClick = onEdit,
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(RmTheme.shapes.lg.dp),
         colors = CardDefaults.cardColors(
             containerColor = CustomColors.listItemColors.containerColor
         )
@@ -312,8 +314,8 @@ private fun ModeInjectionCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(start = RmSpace.Lg.value, top = RmSpace.Md.value, end = RmSpace.Xs.value, bottom = RmSpace.Md.value),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 停用的条目图标褪成中性色
@@ -332,7 +334,7 @@ private fun ModeInjectionCard(
             )
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)
             ) {
                 Text(
                     text = injection.name.ifEmpty { stringResource(R.string.prompt_page_unnamed) },
@@ -341,7 +343,7 @@ private fun ModeInjectionCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)
                 ) {
                     Tag(type = TagType.INFO) {
                         Text(getPositionLabel(injection.position))
@@ -425,8 +427,8 @@ private fun ModeInjectionEditSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.9f)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(RmSpace.Lg.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value)
         ) {
             Text(
                 text = stringResource(R.string.prompt_page_edit_mode_injection),
@@ -438,7 +440,7 @@ private fun ModeInjectionEditSheet(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value)
             ) {
                 OutlinedTextField(
                     value = injection.name,
@@ -489,7 +491,7 @@ private fun ModeInjectionEditSheet(
                 }
 
                 AnimatedVisibility(visible = injection.position.usesStandaloneMessage()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value)) {
                         Text(
                             stringResource(R.string.prompt_page_injection_role),
                             style = MaterialTheme.typography.titleSmall
@@ -507,14 +509,14 @@ private fun ModeInjectionEditSheet(
                     label = { Text(stringResource(R.string.prompt_page_injection_content)) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(200.dp),
+                        .height(RmTheme.sizes.multilineEditorHeightWide.dp),
                     minLines = 5
                 )
             }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value, Alignment.End)
             ) {
                 TextButton(onClick = onDismiss) {
                     Text(stringResource(R.string.prompt_page_cancel))
@@ -635,8 +637,8 @@ private fun LorebookTab(
                         onExpand = { expanded = true },
                         onCollapse = { expanded = false }
                     ),
-                contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 128.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(start = RmSpace.Lg.value, top = RmSpace.Sm.value, end = RmSpace.Lg.value, bottom = RmTheme.sizes.scrollContentBottomInset.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 state = lazyListState
             ) {
                 items(lorebooks, key = { it.id }) { book ->
@@ -675,7 +677,7 @@ private fun LorebookTab(
                     Icon(HugeIcons.Add01, null)
                     AnimatedVisibility(expanded) {
                         Row {
-                            Spacer(modifier = Modifier.size(8.dp))
+                            Spacer(modifier = Modifier.size(RmSpace.Sm.value))
                             Text(stringResource(R.string.prompt_page_add_lorebook))
                         }
                     }
@@ -710,7 +712,7 @@ private fun LorebookCard(
     Card(
         onClick = onEdit,
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(RmTheme.shapes.lg.dp),
         colors = CardDefaults.cardColors(
             containerColor = CustomColors.listItemColors.containerColor
         )
@@ -718,8 +720,8 @@ private fun LorebookCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(start = RmSpace.Lg.value, top = RmSpace.Md.value, end = RmSpace.Xs.value, bottom = RmSpace.Md.value),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 停用的条目图标褪成中性色
@@ -738,7 +740,7 @@ private fun LorebookCard(
             )
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)
             ) {
                 Text(
                     text = book.name.ifEmpty { stringResource(R.string.prompt_page_unnamed_lorebook) },
@@ -756,7 +758,7 @@ private fun LorebookCard(
                     )
                 }
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)
                 ) {
                     Tag(type = TagType.INFO) {
                         Text(
@@ -850,8 +852,8 @@ private fun LorebookEditSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.95f)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(RmSpace.Lg.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value)
         ) {
             Text(
                 text = stringResource(R.string.prompt_page_edit_lorebook),
@@ -863,7 +865,7 @@ private fun LorebookEditSheet(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value)
             ) {
                 OutlinedTextField(
                     value = book.name,
@@ -937,7 +939,7 @@ private fun LorebookEditSheet(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value, Alignment.End)
             ) {
                 TextButton(onClick = onDismiss) {
                     Text(stringResource(R.string.prompt_page_cancel))
@@ -978,13 +980,13 @@ private fun RegexInjectionEntryCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(start = RmSpace.Lg.value, top = RmSpace.Md.value, end = RmSpace.Xs.value, bottom = RmSpace.Md.value),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)
             ) {
                 Text(
                     text = entry.name.ifEmpty { stringResource(R.string.prompt_page_unnamed_entry) },
@@ -1040,7 +1042,7 @@ private fun RegexInjectionEditDialog(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .imePadding(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)
             ) {
                 OutlinedTextField(
                     value = entry.name,
@@ -1093,8 +1095,8 @@ private fun RegexInjectionEditDialog(
                 // 关键词
                 Text(stringResource(R.string.prompt_page_keywords_label), style = MaterialTheme.typography.titleSmall)
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)
                 ) {
                     entry.keywords.forEach { keyword ->
                         InputChip(
@@ -1106,9 +1108,9 @@ private fun RegexInjectionEditDialog(
                                     onClick = {
                                         onEdit(entry.copy(keywords = entry.keywords - keyword))
                                     },
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(RmTheme.sizes.icon.dp)
                                 ) {
-                                    Icon(HugeIcons.Cancel01, null, modifier = Modifier.size(12.dp))
+                                    Icon(HugeIcons.Cancel01, null, modifier = Modifier.size(RmTheme.sizes.iconSmall.dp))
                                 }
                             }
                         )
@@ -1116,7 +1118,7 @@ private fun RegexInjectionEditDialog(
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     OutlinedTextField(
@@ -1180,7 +1182,7 @@ private fun RegexInjectionEditDialog(
                 )
 
                 AnimatedVisibility(visible = entry.position.usesStandaloneMessage()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)) {
                         Text(
                             stringResource(R.string.prompt_page_injection_role),
                             style = MaterialTheme.typography.titleSmall
@@ -1200,7 +1202,7 @@ private fun RegexInjectionEditDialog(
                     label = { Text(stringResource(R.string.prompt_page_injection_content)) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(150.dp),
+                        .height(RmTheme.sizes.multilineEditorHeight.dp),
                     minLines = 4
                 )
             }

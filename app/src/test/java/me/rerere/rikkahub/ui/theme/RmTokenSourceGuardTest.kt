@@ -32,6 +32,9 @@ class RmTokenSourceGuardTest {
         "ui/pages/chat/ConversationList.kt",
         "ui/pages/chat/ChatDrawer.kt",
         "ui/components/ui/CardGroup.kt",
+        "ui/pages/setting/SettingThemePage.kt",
+        "ui/pages/setting/SettingMcpDetailPage.kt",
+        "ui/pages/extensions/PromptPage.kt",
     )
 
     /**
