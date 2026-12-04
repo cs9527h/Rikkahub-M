@@ -125,11 +125,15 @@ class MemoryConsolidator(
             assistantIds = assistants.map { it.id.toString() },
             since = since,
         ).toSet()
+        // 项目模式的助手没有「自己的那一份库」：它的记忆库由会话所在项目决定，
+        // 所以只有非项目模式的助手才按 assistant.id 上报，项目库统一由下面的 workspace 查询给出。
+        // 否则 A 项目助手在处理 B 项目的会话时，会把 A 的项目库误报成「有待整理」。
         val assistantScopes = assistants
+            .filter { !it.writeToProjectMemory || it.useGlobalMemory }
             .filter { it.id.toString() in updated }
             .map { it.memoryId }
             .filterNot { it == MemoryScopes.UNAVAILABLE_PROJECT_SCOPE }
-        // 同一助手在会话里固定到另一个项目时，项目库也要被恢复/补整理。
+        // 会话里固定到的项目库（含同一助手服务多个项目的情况）按持久化的 workspace id 上报。
         val projectScopes = if (assistants.any { it.writeToProjectMemory && !it.useGlobalMemory }) {
             consolidationDao.getWorkspaceIdsWithUpdates(since)
                 .filter { workspaceDao.getById(it) != null }

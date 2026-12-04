@@ -165,6 +165,23 @@ class ProjectMemoryIsolationMatrixTest {
     }
 
     @Test
+    fun `assistant mode keeps its private library first and reads the project read-only`() {
+        // RM-039 原文：项目模式召回只读项目库；助手模式仍读私有库，并可选读同工作区项目库。
+        // 这条把「助手模式」那一半钉住：本助手自己的库可写，同工作区项目库只读补充。
+        val assistant = projectAssistant(projectA).copy(writeToProjectMemory = false)
+        val scopes = MemoryScopes.visibleScopes(assistant, conversationA1)
+
+        assertEquals(
+            listOf(assistantId.toString(), MemoryScopes.projectScope(projectA), MemoryScopes.sessionScope(conversationA1)),
+            scopes.map { it.scope },
+        )
+        assertEquals(listOf("assistant", "project", "session"), scopes.map { it.label })
+        assertTrue("助手模式下只有私有库可写", scopes.single { it.writable }.scope == assistantId.toString())
+        assertEquals(MemoryScopes.writeScope(assistant, conversationA1), assistantId.toString())
+        assertEquals(assistantId.toString(), assistant.memoryId)
+    }
+
+    @Test
     fun `disabled memory never searches even when project exists`() = runBlocking {
         newRepository()
         write(MemoryScopes.projectScope(projectA), "/topics/a.md", "A 项目发布通道")

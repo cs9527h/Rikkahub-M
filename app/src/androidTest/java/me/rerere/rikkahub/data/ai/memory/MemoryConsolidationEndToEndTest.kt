@@ -371,9 +371,12 @@ class MemoryConsolidationEndToEndTest {
             for (id in denied) assertNull(db.memoryConsolidationDao().getConsolidatedAt(id.toString()))
 
             val remainingScopes = consolidator.memoryIdsWithUpdates()
-            assertEquals(setOf(yScope, privateScope), remainingScopes.toSet())
+            // 项目模式只报项目库：这个助手自己的库由会话所在项目决定，不再上报 assistant.id。
+            // 已整理完的 x 项目没有新的轮次，所以只剩还挂着会话的 y 项目。
+            assertEquals(setOf(yScope), remainingScopes.toSet())
             assertEquals(listOf(pinnedY), consolidator.findPending(yScope).map { it.conversationId })
-            assertEquals(listOf(explicitNull), consolidator.findPending(privateScope).map { it.conversationId })
+            // 项目模式没有私有库：会话显式清空项目后不属于任何库，既不会被整理也不会落到 assistant.id。
+            assertTrue(consolidator.findPending(privateScope).isEmpty())
             assertNull(consolidator.pendingOf(checkNotNull(conversations.getConversationById(stale))))
             assertTrue(consolidator.findPending(xScope).isEmpty())
             assertTrue(memory.getFiles(yScope).isEmpty())

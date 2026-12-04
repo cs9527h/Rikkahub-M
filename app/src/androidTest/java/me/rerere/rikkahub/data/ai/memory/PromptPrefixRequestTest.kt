@@ -315,8 +315,10 @@ class PromptPrefixRequestTest {
         )
         val history = listOf(UIMessage.user("这个项目的约定是什么？"))
 
-        val inA = send(history, factory.createContext(settings, conversation(projectA))).userTexts().single()
-        val inB = send(history, factory.createContext(settings, conversation(projectB))).userTexts().single()
+        // 召回是独立合成消息（#605 之后的装配）：这里把所有 user 文本拼起来看，
+        // 断言的是「这一轮请求里能不能出现某条哨兵」，与它落在哪条 user 消息无关。
+        val inA = send(history, factory.createContext(settings, conversation(projectA))).userTexts().joinToString("\n")
+        val inB = send(history, factory.createContext(settings, conversation(projectB))).userTexts().joinToString("\n")
 
         assertTrue("A 会话必须看到 A 项目记忆", inA.contains("PROJECT_A_ONLY"))
         assertFalse("A 会话不能看到 B 项目记忆", inA.contains("PROJECT_B_ONLY"))
@@ -327,7 +329,8 @@ class PromptPrefixRequestTest {
 
         // 项目删除后：同一助手、同一会话不再拿到任何库，尤其不能退回私有库。
         workspaces.deleteById(projectA.toString())
-        val afterDeletion = send(history, factory.createContext(settings, conversation(projectA))).userTexts().single()
+        val afterDeletion = send(history, factory.createContext(settings, conversation(projectA)))
+            .userTexts().joinToString("\n")
         assertFalse(afterDeletion.contains("PROJECT_A_ONLY"))
         assertFalse(afterDeletion.contains("PROJECT_B_ONLY"))
         assertFalse("项目删除后不能退回私有记忆", afterDeletion.contains("PRIVATE_ONLY"))

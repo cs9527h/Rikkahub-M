@@ -59,7 +59,7 @@ class ProjectMemoryConcurrencyTest {
             assertEquals(paths.size, repo.getFiles(scope).size)
 
             val samePath = "/topics/same-path.md"
-            (1..12).map { index ->
+            val samePathResults = (1..12).map { index ->
                 async {
                     repo.writeFile(
                         scope,
@@ -68,7 +68,18 @@ class ProjectMemoryConcurrencyTest {
                         MemoryRepository.NEW_FILE_VERSION,
                     )
                 }
-            }.awaitAll().forEach { assertTrue(it is MemoryWriteResult.Success) }
+            }.awaitAll()
+            // NEW_FILE_VERSION 的契约是「只在还不存在时创建」：并发创建同一路径时只允许一个赢，
+            // 其余按版本冲突拒绝（而不是后写覆盖先写）。关键是绝不能落成两行。
+            assertEquals(
+                "并发创建同一路径只能有一个成功：${samePathResults.map { it::class.simpleName }}",
+                1,
+                samePathResults.count { it is MemoryWriteResult.Success },
+            )
+            assertTrue(
+                "其余必须是版本冲突，不能是静默成功或内部错误：${samePathResults.map { it::class.simpleName }}",
+                samePathResults.filterNot { it is MemoryWriteResult.Success }.all { it is MemoryWriteResult.Conflict },
+            )
             val final = repo.getFiles(scope).filter { it.path == samePath }
             assertEquals("同一路径只能有一行", 1, final.size)
         } finally {
