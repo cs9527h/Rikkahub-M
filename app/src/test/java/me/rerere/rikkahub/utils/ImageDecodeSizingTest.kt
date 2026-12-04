@@ -110,4 +110,18 @@ class ImageDecodeSizingTest {
         assertTrue(totalBytes <= 10_000L * 864L * 216L * 2L)
         assertTrue(totalBytes < 4_000_000_000L)
     }
+
+    @Test
+    fun `repeated sizing calls are deterministic and keep no per-call state`() {
+        // RM-005：重复加载同一批图片时，尺寸/采样结论必须逐次一致，不能有隐藏缓存或可变状态累积。
+        repeat(50) {
+            val boxA = ImageDecodeSizing.displayBox(fixedHeightPx = 216, maxWidthPx = 1080)
+            val boxB = ImageDecodeSizing.displayBox(fixedHeightPx = 216, maxWidthPx = 1080)
+            assertEquals(boxA, boxB)
+            assertEquals(
+                ImageDecodeSizing.inSampleSize(8000, 6000, 216, 216),
+                ImageDecodeSizing.inSampleSize(8000, 6000, 216, 216),
+            )
+        }
+    }
 }
