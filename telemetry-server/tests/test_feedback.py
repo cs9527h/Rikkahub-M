@@ -184,9 +184,9 @@ def test_submit_is_rate_limited(tmp_path, monkeypatch):
 
 def test_request_body_cap(tmp_path, monkeypatch):
     client = make_client(tmp_path, monkeypatch)
-    blob = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * (17 * 1024 * 1024)).decode()
+    blob = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * (20 * 1024 * 1024)).decode()
     response = client.post("/v1/feedback", json=body(attachments=[{"mime": "image/png", "data_base64": blob}]))
-    assert response.status_code in (413, 400)
+    assert response.status_code == 413
 
 
 # --------------------------------------------------------------------------- #

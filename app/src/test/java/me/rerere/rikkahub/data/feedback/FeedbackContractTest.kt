@@ -54,6 +54,13 @@ class FeedbackContractTest {
     }
 
     @Test
+    fun `contact limit matches server MAX_CONTACT_CHARS`() {
+        // 服务端 MAX_CONTACT_CHARS = 120，客户端放宽会在提交时变成 422
+        assertTrue(FeedbackDraft(body = "body text", contact = "a".repeat(120)).isValid())
+        assertEquals("contact_too_long", FeedbackDraft(body = "body text", contact = "a".repeat(121)).validate())
+    }
+
+    @Test
     fun `public visibility and base64 attachments`() {
         val payload = FeedbackPayloads.submit(
             draft = FeedbackDraft(
