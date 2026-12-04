@@ -2,28 +2,19 @@ package me.rerere.rikkahub.data.ai.tools
 
 import me.rerere.ai.provider.Model
 import me.rerere.ai.ui.UIMessage
-import me.rerere.rikkahub.data.ai.tools.local.WereadError
-import me.rerere.rikkahub.data.ai.tools.local.buildWereadTools
-import me.rerere.rikkahub.data.ai.tools.local.callWeread
-import me.rerere.rikkahub.data.ai.tools.local.classifyWereadFailure
-import me.rerere.rikkahub.data.ai.tools.local.classifyWereadStatus
-import me.rerere.rikkahub.data.ai.tools.local.wereadErrorJson
 import me.rerere.rikkahub.data.skills.SkillMetadata
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
-import java.net.SocketTimeoutException
 
 /**
- * 扩展「进不进模型上下文」的隔离契约（E 组要求 3/4）。
+ * 扩展「进不进模型上下文」的隔离契约（E 组要求 3）。
  *
- * 只有启用（且授权可用）的扩展才允许出现在 system/tools 里：
- * - 技能：`use_skill` 的 `<available_skills>` 只列启用集合，禁用项连名字都不出现；
- * - 微信读书：没填 Key 时 `buildWereadTools` 返回空列表，工具定义与文字一个 token 都不占；
- * - 任何错误回包都不得把用户的 API Key 或异常原文带出去。
+ * 只有启用的技能才允许出现在 system 前缀里：`use_skill` 的 `<available_skills>`
+ * 只列启用集合，禁用项连名字都不出现，也不为它付 token。
+ * 微信读书等凭据型工具的同类契约在独立的 WereadToolsTest（PR #694）里。
  */
 class ExtensionsContextTest {
 
@@ -77,54 +68,14 @@ class ExtensionsContextTest {
     }
 
     @Test
-    fun `weread tools cost nothing without a key`() {
-        assertTrue("未填 Key 时不得装配任何微信读书工具", buildWereadTools { "" }.isEmpty())
-        assertTrue(buildWereadTools { "   " }.isEmpty())
-    }
-
-    @Test
-    fun `weread tools appear only with a key and never embed it`() {
-        val secret = "wrk-very-secret-123"
-        val tools = buildWereadTools { secret }
-        assertTrue(tools.isNotEmpty())
-        tools.forEach { tool ->
-            assertFalse("工具描述不得包含 Key", tool.description.contains(secret))
-            assertFalse("工具参数不得包含 Key", tool.parameters().toString().contains(secret))
-            assertFalse("系统提示不得包含 Key", tool.systemPrompt(Model(), emptyList()).contains(secret))
-        }
-    }
-
-    @Test
-    fun `weread errors are fixed codes and never echo the key`() = runBlocking {
-        val key = "wrk-should-never-leak"
-        val noKey = callWeread(apiKey = "", apiName = "/shelf/sync", params = emptyMap())
-        assertTrue(noKey.contains("no_api_key"))
-        assertFalse(noKey.contains("wrk-"))
-
-        val unauthorized = wereadErrorJson(WereadError.UNAUTHORIZED, "授权失败")
-        assertTrue(unauthorized.contains("\"error\":\"unauthorized\""))
-        assertFalse("错误回包不得包含 Key", unauthorized.contains(key))
-    }
-
-    @Test
-    fun `weread http status maps to fixed error codes`() {
-        assertEquals(WereadError.UNAUTHORIZED, classifyWereadStatus(401))
-        assertEquals(WereadError.UNAUTHORIZED, classifyWereadStatus(403))
-        assertEquals(WereadError.RATE_LIMITED, classifyWereadStatus(429))
-        assertEquals(WereadError.BAD_REQUEST, classifyWereadStatus(400))
-        assertEquals(WereadError.SERVER, classifyWereadStatus(503))
-        assertEquals(WereadError.BAD_RESPONSE, classifyWereadStatus(302))
-    }
-
-    @Test
-    fun `weread failures distinguish timeout from network`() {
-        assertEquals(WereadError.TIMEOUT, classifyWereadFailure(SocketTimeoutException("timeout")))
+    fun `enabled set is matched by exact name, not prefix`() {
+        val prompt = systemPromptOf(setOf("alpha"), listOf(skill("alpha"), skill("alpha-extra")))
+        assertTrue(prompt.contains("<name>alpha</name>"))
+        assertFalse("名字前缀相同的技能不能被当成同一个", prompt.contains("alpha-extra"))
         assertEquals(
-            "cause 链上的超时也要认出来",
-            WereadError.TIMEOUT,
-            classifyWereadFailure(RuntimeException("wrapper", SocketTimeoutException("timeout"))),
+            "只装配一个 use_skill 工具，未启用的技能不额外造工具",
+            1,
+            createSkillTools(setOf("alpha"), listOf(skill("alpha"), skill("alpha-extra"))).size,
         )
-        assertEquals(WereadError.NETWORK, classifyWereadFailure(java.net.ConnectException("refused")))
-        assertEquals(WereadError.NETWORK, classifyWereadFailure(IllegalStateException("boom")))
     }
 }

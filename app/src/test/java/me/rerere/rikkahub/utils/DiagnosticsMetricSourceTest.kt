@@ -127,6 +127,55 @@ class DiagnosticsMetricSourceTest {
         assertTrue(owners.single().endsWith("FrameAndMemoryMonitor.kt"))
     }
 
+    /**
+     * 去重后的硬约束：这组指标**必须恰好一个**生产写入点，且不能是零个。
+     *
+     * 名单比对只能证明"和当前认知一致"；这条断言证明"不会再被加回来"，
+     * 也不会因为删过头变成没有来源的报告空指标。
+     */
+    @Test
+    fun `deduplicated metrics keep exactly one production write site`() {
+        val deduplicated = listOf(
+            "FRAME_TIME_MS",
+            "JANK_COUNT",
+            "HEAP_JAVA_KB",
+            "HEAP_NATIVE_KB",
+            "PSS_KB",
+            "API_FIRST_TOKEN_MS",
+            "API_GEN_SPEED_TPS",
+            "API_ERROR_COUNT",
+            "API_TIMEOUT_COUNT",
+            "TOOL_EXEC_SUCCESS",
+            "TOOL_EXEC_FAILURE",
+            "CHAT_PAGE_LOAD_MS",
+        )
+        val problems = deduplicated.mapNotNull { metric ->
+            val owners = productionOwners(metric)
+            when {
+                owners.isEmpty() -> "$metric 没有任何生产写入点（会变成永远为 0 的空指标）"
+                owners.size > 1 -> "$metric 又出现了多个写入点：$owners"
+                else -> null
+            }
+        }
+        assertTrue("去重后必须恰好一个来源：\n${problems.joinToString("\n")}", problems.isEmpty())
+    }
+
+    @Test
+    fun `deduplicated metrics are owned by the expected module`() {
+        assertEquals(
+            setOf("me/rerere/rikkahub/utils/DiagnosticsChatMetrics.kt"),
+            productionOwners("API_FIRST_TOKEN_MS"),
+        )
+        assertEquals(
+            setOf("me/rerere/rikkahub/utils/DiagnosticsRuntimeMetrics.kt"),
+            productionOwners("PSS_KB"),
+        )
+        assertEquals(
+            setOf("me/rerere/rikkahub/utils/DiagnosticsRuntimeMetrics.kt"),
+            productionOwners("FRAME_TIME_MS"),
+        )
+    }
+
     @Test
     fun `metrics without production data are explicitly empty`() {
         listOf("MARKDOWN_RENDER_MS", "FEATURE_USE_COUNT").forEach { metric ->
