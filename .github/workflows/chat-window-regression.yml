@@ -59,8 +59,9 @@ jobs:
         run: |
           set -euo pipefail
           git fetch --depth=1 origin "$BASE_SHA"
-          git show FETCH_HEAD:scripts/test_chat_window_gate_discovery.py > "$RUNNER_TEMP/gate.py"
-          python3 "$RUNNER_TEMP/gate.py"
+          # 就地覆盖再执行：脚本用 Path(__file__).parent.parent 推仓库根，拷到 $RUNNER_TEMP 会算错根目录。
+          git show FETCH_HEAD:scripts/test_chat_window_gate_discovery.py > scripts/test_chat_window_gate_discovery.py
+          python3 scripts/test_chat_window_gate_discovery.py
       - id: diff
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
