@@ -278,11 +278,19 @@ class LongMessagePeekAnchorTest {
                 measured <= rendered + 48,
             )
 
+            // 不能留可滚动的空白：补白要把内容一直铺到内容区底部。
+            // 注意方向——末行底边必须 **≥** 视口底边（末行可能在底部被裁掉几像素），
+            // 小于它就是「内容结束得比视口早」，也就是回复下面那段滚不到头的空白。
             val last = layout.visibleItemsInfo.last()
+            val lastEnd = last.offset + last.size
+            val contentBottom = layout.viewportSize.height - after
             assertTrue(
-                "$stage：内容必须正好铺到底，不能留可滚动的空白（lastEnd=${last.offset + last.size} " +
-                    "limit=${layout.viewportSize.height - after}）",
-                last.offset + last.size <= layout.viewportSize.height - after + 2,
+                "$stage：内容必须铺到内容区底部，不能留空白（lastEnd=$lastEnd limit=$contentBottom）",
+                lastEnd >= contentBottom - 2,
+            )
+            assertTrue(
+                "$stage：内容不能超出内容区太多，否则说明没有停在底部（lastEnd=$lastEnd limit=$contentBottom）",
+                lastEnd <= contentBottom + 16,
             )
         }
     }
