@@ -366,10 +366,18 @@ private fun AdminFeedbackCard(item: AdminFeedbackItem, onClick: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            if (!item.title.isNullOrBlank()) {
+                Text(
+                    text = (if (item.pinned) "📌 " else "") + item.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Text(
                 text = item.body,
                 style = MaterialTheme.typography.bodyMedium,
-                maxLines = 3,
+                maxLines = if (item.title.isNullOrBlank()) 3 else 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
@@ -584,6 +592,39 @@ fun FeedbackAdminDetailPage(feedbackId: Long) {
                                     )
                                 }
                             }
+                        }
+                    }
+                    item("pinned") {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.feedback_pinned),
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                            FilterChip(
+                                selected = value.pinned,
+                                enabled = !busy,
+                                onClick = {
+                                    scope.launch {
+                                        busy = true
+                                        repository.adminSetPinned(feedbackId, !value.pinned)
+                                            .onSuccess { reload() }
+                                            .onFailure { failed = true }
+                                        busy = false
+                                    }
+                                },
+                                label = {
+                                    Text(
+                                        stringResource(
+                                            if (value.pinned) R.string.feedback_admin_unpin
+                                            else R.string.feedback_admin_pin
+                                        )
+                                    )
+                                },
+                            )
                         }
                     }
                     value.attachments.forEach { attachment ->

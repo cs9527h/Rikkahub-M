@@ -49,6 +49,8 @@ data class FeedbackItem(
     val visibility: String = "private",
     val body: String? = null,
     val excerpt: String? = null,
+    val title: String? = null,
+    val pinned: Boolean = false,
     val replies: Int = 0,
     val cursor: Long? = null,
     val contact: String? = null,
@@ -81,6 +83,8 @@ data class PublicFeedbackItem(
     val status: String = "open",
     @SerialName("created_at") val createdAt: String = "",
     val excerpt: String = "",
+    val title: String? = null,
+    val pinned: Boolean = false,
     val replies: Int = 0,
     val cursor: Long? = null,
 ) {
@@ -152,6 +156,8 @@ data class AdminFeedbackItem(
     val visibility: String = "private",
     val body: String = "",
     val excerpt: String? = null,
+    val title: String? = null,
+    val pinned: Boolean = false,
     @SerialName("has_contact") val hasContact: Boolean = false,
     val attachments: Int = 0,
     @SerialName("app_version") val appVersion: String? = null,
@@ -171,7 +177,7 @@ data class AdminFeedbackListResponse(
 )
 
 @Serializable
-data class StatusPatch(val status: String)
+data class StatusPatch(val status: String? = null, val pinned: Boolean? = null)
 
 /** 本机保存的「我的反馈」索引：服务端没有 /mine，只有凭凭证按编号查询。 */
 @Serializable
@@ -187,6 +193,7 @@ data class MyFeedbackRecord(
 /** 提交前本地校验；服务端仍会独立校验，这里只拦明显错误。 */
 data class FeedbackDraft(
     val category: FeedbackCategory = FeedbackCategory.BUG,
+    val title: String = "",
     val body: String = "",
     val contact: String = "",
     val visibilityPublic: Boolean = false,
@@ -199,6 +206,7 @@ data class FeedbackDraft(
         val maxAttachments = policy?.maxAttachments ?: MAX_ATTACHMENTS
         val maxBytes = policy?.maxAttachmentBytes ?: MAX_ATTACHMENT_BYTES
         return when {
+            title.trim().length > MAX_TITLE -> "title_too_long"
             body.trim().length < min -> "body_too_short"
             body.trim().length > max -> "body_too_long"
             contact.length > MAX_CONTACT -> "contact_too_long"
@@ -211,6 +219,7 @@ data class FeedbackDraft(
     fun isValid(policy: FeedbackPolicy? = null): Boolean = validate(policy) == null
 
     companion object {
+        const val MAX_TITLE = 80
         const val MIN_BODY = 4
         const val MAX_BODY = 4_000
         const val MAX_CONTACT = 120

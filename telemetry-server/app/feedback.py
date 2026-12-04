@@ -27,7 +27,7 @@ from typing import Annotated, Any, Callable
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response, status
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from . import db
 
@@ -38,6 +38,7 @@ STATUSES = ("open", "replied", "resolved")
 MAX_BODY_CHARS = 4000
 MIN_BODY_CHARS = 4
 MAX_CONTACT_CHARS = 120
+MAX_TITLE_CHARS = 80
 MAX_ATTACHMENTS = 3
 MAX_ATTACHMENT_BYTES = 4 * 1024 * 1024
 # 3 张 4 MiB 截图 base64 后约 16.8 MiB，再叠加 JSON 外壳，16 MiB 会把满额附件误拒。
@@ -200,6 +201,7 @@ class AttachmentIn(BaseModel):
 
 class FeedbackIn(BaseModel):
     category: str = Field(max_length=16)
+    title: str | None = Field(default=None, max_length=MAX_TITLE_CHARS)
     body: str = Field(min_length=MIN_BODY_CHARS, max_length=MAX_BODY_CHARS)
     contact: str | None = Field(default=None, max_length=MAX_CONTACT_CHARS)
     app_version: str = Field(min_length=1, max_length=32)
@@ -222,6 +224,14 @@ class FeedbackIn(BaseModel):
         if value not in VISIBILITIES:
             raise ValueError("visibility 只支持 private / public")
         return value
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        text = clean_text(value)[:MAX_TITLE_CHARS]
+        return text or None
 
     @field_validator("body")
     @classmethod
@@ -267,14 +277,23 @@ class ReplyIn(MessageIn):
 
 
 class StatusIn(BaseModel):
-    status: str = Field(max_length=16)
+    status: str | None = Field(default=None, max_length=16)
+    pinned: bool | None = None
 
     @field_validator("status")
     @classmethod
-    def _status(cls, value: str) -> str:
+    def _status(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
         if value not in STATUSES:
             raise ValueError("status 只支持 open / replied / resolved")
         return value
+
+    @model_validator(mode="after")
+    def _not_empty(self):
+        if self.status is None and self.pinned is None:
+            raise ValueError("至少要改 status 或 pinned")
+        return self
 
 
 class AnnouncementIn(BaseModel):
@@ -336,13 +355,14 @@ def create_feedback(connection, payload: FeedbackIn) -> tuple[str, str]:
     now = _now()
     cursor = connection.execute(
         """INSERT INTO feedback
-           (public_id, token_hash, category, body, contact, app_version, sdk_major,
-            locale, diagnostics, visibility, status, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)""",
+           (public_id, token_hash, category, title, body, contact, app_version, sdk_major,
+            locale, diagnostics, visibility, status, pinned, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', 0, ?, ?)""",
         (
             public_id,
             _token_hash(token),
             payload.category,
+            payload.title,
             payload.body,
             payload.contact,
             payload.app_version,
@@ -378,6 +398,8 @@ def _row_to_item(row, *, include_body: bool = True) -> dict[str, Any]:
         "category": row["category"],
         "status": row["status"],
         "visibility": row["visibility"],
+        "title": row["title"],
+        "pinned": bool(row["pinned"]),
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
     }
@@ -481,7 +503,8 @@ def list_public(
     if query:
         sql += "AND body LIKE ? "
         params.append(f"%{query}%")
-    sql += "ORDER BY id DESC LIMIT ?"
+    # 置顶只在公开流里生效：管理员用它把公告性反馈顶到最前，不影响「我的」。
+    sql += "ORDER BY pinned DESC, id DESC LIMIT ?"
     params.append(limit)
     rows = connection.execute(sql, params).fetchall()
     items = []
@@ -496,6 +519,8 @@ def list_public(
                 "public_id": row["public_id"],
                 "category": row["category"],
                 "status": row["status"],
+                "title": row["title"],
+                "pinned": bool(row["pinned"]),
                 "created_at": row["created_at"],
                 "excerpt": body[:280],
                 "replies": replies,
@@ -524,12 +549,12 @@ def list_admin(
         sql += "AND category = ? "
         params.append(category)
     if query:
-        sql += "AND (body LIKE ? OR public_id LIKE ?) "
-        params.extend([f"%{query}%", f"%{query.upper()}%"])
+        sql += "AND (body LIKE ? OR title LIKE ? OR public_id LIKE ?) "
+        params.extend([f"%{query}%", f"%{query}%", f"%{query.upper()}%"])
     if before_id:
         sql += "AND id < ? "
         params.append(before_id)
-    sql += "ORDER BY id DESC LIMIT ?"
+    sql += "ORDER BY pinned DESC, id DESC LIMIT ?"
     params.append(limit)
     rows = connection.execute(sql, params).fetchall()
     items = []
@@ -827,11 +852,16 @@ def register(
             ).fetchone()
             if row is None:
                 raise HTTPException(status.HTTP_404_NOT_FOUND, "反馈不存在")
+            current = connection.execute(
+                "SELECT status, pinned FROM feedback WHERE id = ?", (feedback_id,)
+            ).fetchone()
+            next_status = payload.status or current["status"]
+            next_pinned = current["pinned"] if payload.pinned is None else int(payload.pinned)
             connection.execute(
-                "UPDATE feedback SET status = ?, updated_at = ? WHERE id = ?",
-                (payload.status, _now(), feedback_id),
+                "UPDATE feedback SET status = ?, pinned = ?, updated_at = ? WHERE id = ?",
+                (next_status, next_pinned, _now(), feedback_id),
             )
-            return {"id": feedback_id, "status": payload.status}
+            return {"id": feedback_id, "status": next_status, "pinned": bool(next_pinned)}
 
     @app.delete("/admin/api/feedback/{feedback_id}", status_code=status.HTTP_204_NO_CONTENT,
                 dependencies=[admin_gate()])

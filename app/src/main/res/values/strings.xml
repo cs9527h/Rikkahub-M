@@ -2007,4 +2007,6 @@
   <string name="feedback_subtitle">FAQ, suggestions and issue reports</string>
   <string name="feedback_admin_entry_desc">Review, reply, resolve and delete user feedback, and publish announcements</string>
     <string name="feedback_reply">Reply</string>
+  <string name="feedback_admin_pin">Pin to top</string>
+  <string name="feedback_admin_unpin">Unpin</string>
 </resources>

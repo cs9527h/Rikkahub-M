@@ -65,6 +65,7 @@ fun FeedbackComposePage() {
 
     var policy by remember { mutableStateOf<FeedbackPolicy?>(null) }
     var category by remember { mutableStateOf(FeedbackCategory.BUG) }
+    var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
     var contact by remember { mutableStateOf("") }
     var publicVisible by remember { mutableStateOf(false) }
@@ -104,6 +105,7 @@ fun FeedbackComposePage() {
 
     val draft = FeedbackDraft(
         category = category,
+        title = title,
         body = body,
         contact = contact,
         visibilityPublic = publicVisible,
@@ -145,6 +147,14 @@ fun FeedbackComposePage() {
             }
             item("fields") {
                 Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)) {
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it.take(FeedbackDraft.MAX_TITLE) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.feedback_field_title)) },
+                        shape = MaterialTheme.shapes.large,
+                    )
                     OutlinedTextField(
                         value = body,
                         onValueChange = { body = it.take(maxBody) },

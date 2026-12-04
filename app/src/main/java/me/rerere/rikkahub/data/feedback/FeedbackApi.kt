@@ -134,11 +134,24 @@ class FeedbackApi(
             .build(),
     ) { text -> json.decodeFromString(FeedbackItem.serializer(), text) }
 
-    suspend fun adminSetStatus(adminToken: String, feedbackId: Long, status: String): Unit = execute(
+    suspend fun adminSetStatus(adminToken: String, feedbackId: Long, status: String): Unit =
+        adminPatch(adminToken, feedbackId, status = status)
+
+    suspend fun adminSetPinned(adminToken: String, feedbackId: Long, pinned: Boolean): Unit =
+        adminPatch(adminToken, feedbackId, pinned = pinned)
+
+    private suspend fun adminPatch(
+        adminToken: String,
+        feedbackId: Long,
+        status: String? = null,
+        pinned: Boolean? = null,
+    ): Unit = execute(
         Request.Builder()
             .url(url("admin/api/feedback/$feedbackId").build())
             .admin(adminToken)
-            .patch(json.encodeToString(StatusPatch.serializer(), StatusPatch(status)).toRequestBody(JSON))
+            .patch(
+                json.encodeToString(StatusPatch.serializer(), StatusPatch(status, pinned)).toRequestBody(JSON)
+            )
             .build(),
     ) { }
 
@@ -251,6 +264,7 @@ class FeedbackApiException(
 @Serializable
 data class SubmitPayload(
     val category: String,
+    val title: String? = null,
     val body: String,
     val contact: String? = null,
     @SerialName("app_version") val appVersion: String,
@@ -288,6 +302,7 @@ object FeedbackPayloads {
         diagnostics: JsonElement? = null,
     ): SubmitPayload = SubmitPayload(
         category = draft.category.wire,
+        title = draft.title.trim().ifBlank { null },
         body = draft.body.trim(),
         contact = draft.contact.trim().ifBlank { null },
         appVersion = appVersion,

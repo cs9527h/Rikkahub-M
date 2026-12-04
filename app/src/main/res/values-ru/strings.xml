@@ -2008,4 +2008,6 @@
   <string name="feedback_admin_resolved_note">Примечание о решении</string>
   <string name="feedback_admin_resolution_version">Исправлено в версии</string>
     <string name="feedback_reply">Ответить</string>
+  <string name="feedback_admin_pin">Закрепить сверху</string>
+  <string name="feedback_admin_unpin">Открепить</string>
 </resources>

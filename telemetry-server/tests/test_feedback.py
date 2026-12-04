@@ -508,3 +508,108 @@ def test_policy_reports_real_limits(tmp_path, monkeypatch):
     assert policy["max_attachments"] == 3
     assert policy["max_body_chars"] == 4000
     assert set(policy["categories"]) == {"bug", "feature", "ui", "performance", "other"}
+
+
+def test_title_round_trip_and_public_feed_carries_it(tmp_path, monkeypatch):
+    client = make_client(tmp_path, monkeypatch)
+    created = submit(client, title="导出卡在 99%", visibility="public")
+    assert created["public_id"]
+    detail = client.get(
+        f"/v1/feedback/{created['public_id']}",
+        headers={"X-Feedback-Token": created["query_token"]},
+    ).json()
+    assert detail["title"] == "导出卡在 99%"
+    assert detail["pinned"] is False
+    feed = client.get("/v1/feedback/public").json()["items"]
+    assert feed[0]["title"] == "导出卡在 99%"
+    assert feed[0]["pinned"] is False
+
+
+def test_blank_title_is_stored_as_null(tmp_path, monkeypatch):
+    client = make_client(tmp_path, monkeypatch)
+    created = submit(client, title="   ")
+    detail = client.get(
+        f"/v1/feedback/{created['public_id']}",
+        headers={"X-Feedback-Token": created["query_token"]},
+    ).json()
+    assert detail["title"] is None
+
+
+def test_admin_pin_moves_item_to_top_of_public_feed(tmp_path, monkeypatch):
+    client = make_client(tmp_path, monkeypatch)
+    first = submit(client, body="较早的一条公开反馈", visibility="public")
+    second = submit(client, body="较新的一条公开反馈", visibility="public")
+    feed = client.get("/v1/feedback/public").json()["items"]
+    assert [i["public_id"] for i in feed] == [second["public_id"], first["public_id"]]
+
+    listed = client.get("/admin/api/feedback", headers=admin_headers()).json()["items"]
+    target = next(i for i in listed if i["public_id"] == first["public_id"])
+    response = client.patch(
+        f"/admin/api/feedback/{target['id']}", json={"pinned": True}, headers=admin_headers()
+    )
+    assert response.status_code == 200, response.text
+    assert response.json() == {"id": target["id"], "status": "open", "pinned": True}
+
+    feed = client.get("/v1/feedback/public").json()["items"]
+    assert feed[0]["public_id"] == first["public_id"]
+    assert feed[0]["pinned"] is True
+
+
+def test_admin_patch_without_fields_is_rejected(tmp_path, monkeypatch):
+    client = make_client(tmp_path, monkeypatch)
+    created = submit(client)
+    listed = client.get("/admin/api/feedback", headers=admin_headers()).json()["items"]
+    target = next(i for i in listed if i["public_id"] == created["public_id"])
+    response = client.patch(
+        f"/admin/api/feedback/{target['id']}", json={}, headers=admin_headers()
+    )
+    assert response.status_code == 422
+
+
+def test_admin_search_matches_title(tmp_path, monkeypatch):
+    client = make_client(tmp_path, monkeypatch)
+    submit(client, title="只有标题里有这个词")
+    hits = client.get(
+        "/admin/api/feedback", params={"q": "只有标题里"}, headers=admin_headers()
+    ).json()["items"]
+    assert len(hits) == 1
+
+
+def test_init_db_migrates_old_feedback_table(tmp_path, monkeypatch):
+    """线上库是旧结构（没有 title/pinned），init_db 要能原地补列且旧行可读。"""
+    import sqlite3
+
+    path = tmp_path / "old.db"
+    connection = sqlite3.connect(path)
+    connection.executescript(
+        """
+        CREATE TABLE feedback (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            public_id TEXT NOT NULL UNIQUE,
+            token_hash TEXT NOT NULL,
+            category TEXT NOT NULL,
+            body TEXT NOT NULL,
+            contact TEXT,
+            app_version TEXT NOT NULL,
+            sdk_major INTEGER NOT NULL,
+            locale TEXT,
+            diagnostics TEXT,
+            visibility TEXT NOT NULL DEFAULT 'private',
+            status TEXT NOT NULL DEFAULT 'open',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        INSERT INTO feedback (public_id, token_hash, category, body, app_version,
+                              sdk_major, visibility, status, created_at, updated_at)
+        VALUES ('FB-OLD-1', 'x', 'bug', '旧库里的反馈', '2.0.0', 34, 'public', 'open',
+                '2026-12-01T00:00:00+00:00', '2026-12-01T00:00:00+00:00');
+        """
+    )
+    connection.commit()
+    connection.close()
+
+    db.init_db(str(path))
+    with db.connect(str(path)) as opened:
+        row = opened.execute("SELECT * FROM feedback WHERE public_id = 'FB-OLD-1'").fetchone()
+        assert row["title"] is None
+        assert row["pinned"] == 0

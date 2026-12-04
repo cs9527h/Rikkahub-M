@@ -81,6 +81,7 @@ CREATE TABLE IF NOT EXISTS feedback (
     public_id   TEXT NOT NULL UNIQUE,
     token_hash  TEXT NOT NULL,
     category    TEXT NOT NULL,
+    title       TEXT,
     body        TEXT NOT NULL,
     contact     TEXT,
     app_version TEXT NOT NULL,
@@ -89,6 +90,7 @@ CREATE TABLE IF NOT EXISTS feedback (
     diagnostics TEXT,
     visibility  TEXT NOT NULL DEFAULT 'private',
     status      TEXT NOT NULL DEFAULT 'open',
+    pinned      INTEGER NOT NULL DEFAULT 0,
     created_at  TEXT NOT NULL,
     updated_at  TEXT NOT NULL
 );
@@ -156,6 +158,24 @@ def connect(path: str | None = None) -> Iterator[sqlite3.Connection]:
 def init_db(path: str | None = None) -> None:
     with connect(path) as connection:
         connection.executescript(SCHEMA)
+        _migrate_feedback(connection)
+
+
+# 线上库是 CREATE TABLE IF NOT EXISTS 建出来的，加列必须单独补，不能指望建表语句。
+# (列名, 列类型)：只在缺失时 ADD COLUMN，已有数据保持不动，默认值让旧行可读。
+_FEEDBACK_COLUMNS = (
+    ("title", "TEXT"),
+    ("pinned", "INTEGER NOT NULL DEFAULT 0"),
+)
+
+
+def _migrate_feedback(connection: sqlite3.Connection) -> None:
+    existing = {
+        row["name"] for row in connection.execute("PRAGMA table_info(feedback)").fetchall()
+    }
+    for name, ddl in _FEEDBACK_COLUMNS:
+        if name not in existing:
+            connection.execute(f"ALTER TABLE feedback ADD COLUMN {name} {ddl}")
 
 
 def record_ping(

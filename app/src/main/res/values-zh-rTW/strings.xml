@@ -1994,4 +1994,6 @@
   <string name="feedback_admin_resolved_note">解決說明</string>
   <string name="feedback_admin_resolution_version">修正版本</string>
     <string name="feedback_reply">回覆</string>
+  <string name="feedback_admin_pin">置頂</string>
+  <string name="feedback_admin_unpin">取消置頂</string>
 </resources>
