@@ -11,6 +11,7 @@ import me.rerere.ai.provider.Model
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.mcp.McpManager
 import me.rerere.rikkahub.data.ai.tools.local.LocalTools
+import me.rerere.rikkahub.data.ai.tools.local.buildWereadTools
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.utils.DiagnosticsMetrics
 import me.rerere.rikkahub.data.files.FileFolders
@@ -100,6 +101,18 @@ class ChatToolFactory(
     private val workspaceRepository: WorkspaceRepository,
     private val backgroundShellManager: BackgroundShellManager,
 ) {
+    internal companion object {
+        /**
+         * 微信读书工具是否进入本次请求。
+         *
+         * 两个条件缺一不可：助手的技能列表里启用了 weread、设置里有非空 Key。
+         * 只满足前者时工具定义会照常进上下文，但每次调用必然 401——既花 Token，
+         * 又让模型误判自己「有权限」，属于未授权工具泄漏。
+         */
+        fun shouldInjectWereadTools(assistant: Assistant, settings: Settings): Boolean =
+            "weread" in assistant.enabledSkills && settings.wereadApiKey.isNotBlank()
+    }
+
     suspend fun createTools(
         settings: Settings,
         assistant: Assistant,
@@ -115,6 +128,12 @@ class ChatToolFactory(
                 addAll(createSearchTools(settings))
             }
             addAll(localTools.getTools(assistant.localTools))
+            // 微信读书：必须在助手的技能列表里启用 weread **且**填了 Key 才装配。
+            // 未启用或未授权时零工具定义进入请求——拿着空白凭据把 5 个工具塞进上下文，
+            // 既浪费 Token，也让模型以为自己「有权限」去调一个必然失败的服务。
+            if (shouldInjectWereadTools(assistant, settings)) {
+                addAll(buildWereadTools { settings.wereadApiKey })
+            }
             if (assistant.enableRecentChatsReference) {
                 addAll(createConversationTools(conversationRepository, assistant.id))
             }
@@ -136,18 +155,27 @@ class ChatToolFactory(
             if (invalidNames.isNotEmpty()) {
                 throw InvalidMcpServerNamesException(invalidNames)
             }
-            mcpTools.forEach { (serverId, serverName, tool) ->
-                add(
-                    Tool(
-                        name = "mcp__${serverName}__${tool.name}",
-                        description = tool.description ?: "",
-                        parameters = { tool.inputSchema },
-                        needsApproval = { tool.needsApproval },
-                        // 远端 MCP 工具可能写库、发消息或改账号；恢复时不能把同一次调用重跑一遍
-                        sideEffects = true,
-                        execute = { mcpManager.callTool(serverId, tool.name, it.jsonObject) },
+            val orderedMcpTools = McpToolInjectionPolicy.stableOrder(
+                tools = mcpTools,
+                serverName = { it.second },
+                toolName = { it.third.name },
+            )
+            when (McpToolInjectionPolicy.mode(orderedMcpTools.size)) {
+                McpToolInjectionPolicy.Mode.FULL -> orderedMcpTools.forEach { (serverId, serverName, tool) ->
+                    add(
+                        Tool(
+                            name = "mcp__${serverName}__${tool.name}",
+                            description = tool.description ?: "",
+                            parameters = { tool.inputSchema },
+                            needsApproval = { tool.needsApproval },
+                            // 远端 MCP 工具可能写库、发消息或改账号；恢复时不能把同一次调用重跑一遍
+                            sideEffects = true,
+                            execute = { mcpManager.callTool(serverId, tool.name, it.jsonObject) },
+                        )
                     )
-                )
+                }
+                // 工具太多时不再把几十份 JSON Schema 塞进请求，改成两个元工具按需发现与调用
+                McpToolInjectionPolicy.Mode.ON_DEMAND -> addAll(buildMcpOnDemandTools(mcpManager, assistant))
             }
         }
         // 过长的输出存成文件让模型用 shell 按需读取；没有 shell 时模型读不到文件，只能原样返回。
