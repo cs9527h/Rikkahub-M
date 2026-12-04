@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -52,11 +53,11 @@ class LongChatSendAnchorTest {
     private data class Viewport(val stage: Stage, val visibleMessages: List<Uuid>)
     private data class OlderPage(val previousStart: Int, val newStart: Int, val insertedCount: Int)
 
-    private class Fixture(size: Int) {
+    private class Fixture(size: Int, userText: String = "Synthetic newly sent user turn") {
         val history = List(size) { index -> historyMessage(index) }
         val recent = history.takeLast(ChatMessageWindowState.DEFAULT_PAGE_SIZE)
         val visibleTail = recent.mapTo(mutableSetOf()) { it.id }
-        val user = node(size, UIMessage.user("Synthetic newly sent user turn"))
+        val user = node(size, UIMessage.user(userText))
         val response = node(size + 1, UIMessage.assistant("Synthetic streamed reply"))
         val anchor = ChatScrollAnchorState()
         val full = Conversation(
@@ -308,6 +309,36 @@ class LongChatSendAnchorTest {
                 "the earlier-history header must not cause a one-item landing error",
                 target.id,
                 firstVisibleKey(fixture.list),
+            )
+        }
+    }
+
+    @Test
+    fun aVeryLongUserTurnLeavesOnlyItsPeekAndKeepsTheReplyOnScreen() {
+        val fixture = Fixture(
+            size = 2_000,
+            userText = List(30) { "Long synthetic user line $it." }.joinToString("\n\n"),
+        )
+        show(fixture)
+        startSend(fixture)
+        // 产品约定：置顶消息最多露出 120dp（ChatScrollAnchor.kt 的 AnchorPeekHeight）。
+        val peekPx = with(compose.density) { 120.dp.roundToPx() }
+        compose.runOnIdle {
+            assertEquals(fixture.user.id, fixture.anchor.nodeId)
+            val height = fixture.anchor.anchorMessageHeight
+            assertTrue("the anchor message must be taller than one peek: $height", height > peekPx)
+            val item = fixture.list.layoutInfo.visibleItemsInfo.first { it.key == fixture.user.id }
+            assertEquals(
+                "the long turn must scroll up by height - peek so the reply stays on screen",
+                -chatAnchorPeekOffset(height, peekPx),
+                item.offset,
+            )
+        }
+        renderReply(fixture, finished = true)
+        compose.runOnIdle {
+            assertTrue(
+                "the reply must stay on screen under a tall pinned user turn",
+                fixture.list.layoutInfo.visibleItemsInfo.any { it.key == fixture.response.id },
             )
         }
     }
