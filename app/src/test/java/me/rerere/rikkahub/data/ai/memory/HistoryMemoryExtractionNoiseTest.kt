@@ -31,7 +31,7 @@ class HistoryMemoryExtractionNoiseTest {
               {"segment":0,"category":"profile","subject":"客套","fact":"谢谢。","evidence":"谢谢"}
             ]
         """.trimIndent()
-        val facts = parseHistoryCandidates(payload, excerpts, "synthetic-job", "synthetic-conversation")
+        val facts = parseHistoryCandidates(payload, excerpts, "synthetic-job", "synthetic-conversation").candidates
 
         assertEquals(2, facts.size)
         assertEquals(listOf("我住在杭州西湖区文一西路", "我不吃香菜，点外卖要注意"), facts.map { it.fact })
@@ -53,7 +53,7 @@ class HistoryMemoryExtractionNoiseTest {
               {"segment":0,"category":"ongoing","subject":"任务","fact":"给我总结一下上面那段代码做了什么","evidence":"给我总结一下"}
             ]
         """.trimIndent()
-        val facts = parseHistoryCandidates(payload, excerpts, "synthetic-job", "synthetic-conversation")
+        val facts = parseHistoryCandidates(payload, excerpts, "synthetic-job", "synthetic-conversation").candidates
         assertTrue("只有问句和临时任务时不该留下候选", facts.isEmpty())
     }
 
@@ -64,6 +64,6 @@ class HistoryMemoryExtractionNoiseTest {
               {"segment":0,"category":"profile","subject":"居住地","fact":"我住在广州天河区体育西路。","evidence":"我住在广州天河区体育西路"}
             ]
         """.trimIndent()
-        assertNull(parseHistoryCandidates(payload, excerpts, "job", "conversation").firstOrNull())
+        assertNull(parseHistoryCandidates(payload, excerpts, "job", "conversation").candidates.firstOrNull())
     }
 }
