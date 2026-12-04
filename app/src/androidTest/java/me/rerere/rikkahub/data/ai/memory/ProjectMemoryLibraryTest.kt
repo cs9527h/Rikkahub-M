@@ -34,8 +34,10 @@ class ProjectMemoryLibraryTest {
     @Test
     fun projectEditorWritesOnlyTheAssignedLiveLibraryAndRecallRespectsTheBoundary() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .openHelperFactory(RequerySQLiteOpenHelperFactory()).build().use { db ->
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .openHelperFactory(RequerySQLiteOpenHelperFactory()).build()
+        // AppDatabase 不是 java.io.Closeable，`use { }` 无法收尾；用 try/finally 关闭内存库。
+        try {
                 val projectA = Uuid.random()
                 val projectB = Uuid.random()
                 val assistantA = Assistant(id = Uuid.random(), workspaceId = projectA, enableMemory = true)
@@ -104,6 +106,8 @@ class ProjectMemoryLibraryTest {
                 } finally {
                     listOf(main, forged, missingRoute, edit).forEach { it.viewModelScope.cancel() }
                 }
-            }
+        } finally {
+            db.close()
+        }
     }
 }
