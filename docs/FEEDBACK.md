@@ -1,74 +1,95 @@
-# 帮助与反馈（#695）双端契约
+# 应用内反馈（#695）服务端契约
 
-本文是「帮助与反馈」的唯一线上契约：客户端（Kotlin）、服务端（FastAPI）、管理后台三方照着它对齐。
-字段名改动必须三处同时改，`telemetry-server/tests/test_feedback.py` 与
-`app/src/main/java/me/rerere/rikkahub/data/feedback/FeedbackContract.kt` 是机器可执行的版本。
+设置「关于」→「帮助与反馈」的用户端提交、查询、补充、删除，以及开发者模式里的
+反馈管理后台，都走这一套接口。**与匿名统计共进程、共 SQLite 文件、共管理员令牌，
+但路由、表、保留策略完全独立**：反馈正文、联系方式、截图永远不会进入技术诊断聚合
+或公开报表。
 
-## 站点与认证
+代码：`telemetry-server/app/feedback.py`，表结构在 `app/db.py` 的 `SCHEMA`。
+测试：`telemetry-server/tests/test_feedback.py`（真实 FastAPI + 真实 SQLite，无 mock 上传）。
 
-- 复用 #638 已部署的同一台服务端与 HTTPS；反馈只占独立路由前缀 `/feedback`。
-- 用户端：**无需登录**。提交成功后服务端返回 `code`（人类可读编号）与 `credential`（随机凭证）。
-  查询、补充、删除都只认 `credential`，公开 ID 一律不可枚举。
-- 管理端：`Authorization: Bearer $TELEMETRY_ADMIN_TOKEN`，与统计看板、技术诊断共用同一枚令牌。
-  服务端不存明文令牌，比较走常量时间哈希。未配置令牌时管理路由一律 403。
+## 隐私边界
 
-## 用户端路由
+| 存 | 不存 |
+| --- | --- |
+| 用户主动写的正文、可选联系方式 | IP、UA、请求时间戳 |
+| 用户主动勾选附带的扁平诊断标量（白名单，≤40 项） | 聊天、记忆、提示词、文件、剪贴板、日志原文 |
+| 截图（去 EXIF/XMP/文本块后入库） | 截图的原始元数据、原始文件名 |
+| 编号 `public_id` + 查询凭证的 sha256 | 查询凭证明文 |
+
+- 编号可以给人看、可以贴进聊天，但**只凭编号换不到内容**。查询、补充、删除都必须
+  带创建时返回的一次性 `query_token`；服务端只存 sha256，丢了无法找回。
+- 越权与不存在统一返回 403/404，避免用编号枚举出「谁提过反馈」。
+- 公开信息流只取用户显式选择公开、且未完成的条目，只展示正文摘要，联系方式与截图
+  永不出现。
+- 反馈正文一律当纯文本存取，不解析 Markdown、不执行其中的任何指令。
+
+## 用户端
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/feedback/v1/announcements?q=` | 公告列表。`pinned` 排前面，其后按 `updated_at` 倒序 |
-| POST | `/feedback/v1/tickets` | 提交反馈，返回 `{code, credential}` |
-| GET | `/feedback/v1/tickets/{credential}` | 查自己的工单：正文、状态、开发者回复、附件元数据 |
-| POST | `/feedback/v1/tickets/{credential}/notes` | 补充说明 `{body}`，追加为 `author=user` 的回复 |
-| DELETE | `/feedback/v1/tickets/{credential}` | 真删：正文、回复、附件全部删除，不留 tombstone |
-| GET | `/feedback/v1/tickets/{credential}/attachments/{id}` | 取附件字节，**必须带对凭证**，不做公开直链 |
+| GET | `/v1/feedback/policy` | 保留期、容量上限、分类与收集说明（客户端必须展示服务端真值） |
+| POST | `/v1/feedback` | 提交，201 返回 `public_id`、`query_token`、`retention_days` |
+| GET | `/v1/feedback/{public_id}` | 凭 `X-Feedback-Token` 查看状态、往来消息、附件列表 |
+| POST | `/v1/feedback/{public_id}/messages` | 补充说明；已完成的反馈会被重新打开 |
+| POST | `/v1/feedback/{public_id}/delete` | 本人删除，连同回复与截图物理删除，204 |
+| GET | `/v1/feedback/{public_id}/attachments/{id}` | 凭凭证取自己的截图 |
+| GET | `/v1/feedback/announcements` | 已发布公告，置顶在前 |
+| GET | `/v1/feedback/public` | 公开信息流，支持 `q` / `before` / `limit` |
 
-提交体：
+提交体（字段名即契约）：
 
 ```json
 {
-  "category": "bug|feature|ui|performance|other",
-  "title": "≤120 字",
-  "body": "≤4000 字",
-  "contact": "可选 ≤120 字",
-  "screenshots": ["<base64 PNG/JPEG，不带 data: 前缀>"],
-  "diagnostics": "可选，已通过白名单预览的技术诊断文本",
-  "diagnosticsConsent": true
+  "category": "bug",
+  "body": "导出备份时进度条卡在 99%……",
+  "contact": "可选",
+  "app_version": "2.1.0",
+  "sdk_major": 34,
+  "locale": "zh-CN",
+  "visibility": "private",
+  "diagnostics": {"startup_ms": 812, "device_tier": 2},
+  "attachments": [{"mime": "image/png", "data_base64": "..."}]
 }
 ```
 
-约束：
+- `category`：`bug` / `feature` / `ui` / `performance` / `other`
+- `visibility`：默认 `private`，只有用户显式选择才 `public`
+- 正文 4–4000 字；最多 3 张截图，每张 ≤ 4 MiB，请求体 ≤ 16 MiB
+- 截图只认真实内容的 JPEG/PNG/WebP（魔数 + 结构校验），落库前剥掉 EXIF/XMP/tEXt 等
 
-- 截图最多 3 张，单张 ≤2 MiB；服务端解码后校验**实际内容**（PNG/JPEG 魔数与可解析性），
-  并剥掉 EXIF/APPn 等元数据后才落盘。
-- 正文与标题做长度校验；空标题/空正文 422。
-- 限流：同一来源 10 分钟 5 条、1 天 30 条（内存滑动窗口，不落 IP）。
-- 提交成功后 `credential` 只在客户端本地保存，服务端只留 `sha256(credential)`。
+## 管理端
 
-## 管理端路由
+全部复用统计后台的 `Authorization: Bearer <TELEMETRY_ADMIN_TOKEN>`，**不另建管理员
+账号体系，一次授权三块通用**。
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/feedback/admin/api/tickets?status=&category=&q=&limit=` | 列表 + 各状态计数 |
-| GET | `/feedback/admin/api/tickets/{id}` | 详情 |
-| POST | `/feedback/admin/api/tickets/{id}/replies` | 回复 `{body}`，作者固定 `developer` |
-| PATCH | `/feedback/admin/api/tickets/{id}` | `{"status": "open|in_progress|needs_info|done", "pinned": bool}` |
-| DELETE | `/feedback/admin/api/tickets/{id}` | 删除工单与附件 |
-| GET | `/feedback/admin/api/announcements` | 公告列表（含未置顶） |
-| POST | `/feedback/admin/api/announcements` | 新建 `{title, body, pinned}` |
-| PATCH | `/feedback/admin/api/announcements/{id}` | 修改 |
-| DELETE | `/feedback/admin/api/announcements/{id}` | 删除 |
+| GET | `/admin/api/feedback` | 列表 + `stats`，支持 `status` / `category` / `q` / `before` / `limit` |
+| GET | `/admin/api/feedback/{id}` | 详情，含联系方式、诊断标量与附件列表 |
+| POST | `/admin/api/feedback/{id}/reply` | 回复，状态转 `replied` |
+| PATCH | `/admin/api/feedback/{id}` | 改状态：`open` / `replied` / `resolved` |
+| DELETE | `/admin/api/feedback/{id}` | 删除，连带回复与截图 |
+| GET | `/admin/api/feedback/{id}/attachments/{aid}` | 取截图（`no-store`） |
+| GET/POST | `/admin/api/announcements` | 公告列表 / 新建 |
+| PATCH/DELETE | `/admin/api/announcements/{id}` | 编辑（含置顶、上下线）/ 删除 |
 
-## 存储与保留
+## 保留与清理
 
-- 表：`feedback_tickets`、`feedback_replies`、`feedback_attachments`、`feedback_announcements`，
-  全部在同一个 SQLite 文件里，与技术诊断表**物理隔离**，不进聚合报表。
-- 保留期 `FEEDBACK_RETENTION_DAYS`（默认 180）：到期由 `cleanup.expired()` 真删，
-  与遥测的 `retention.py` 同一套语义。
-- 附件以 BLOB 存在库内，路由侧只做带凭证的读取，不产生公开 URL。
+`FEEDBACK_RETENTION_DAYS` 默认 180 天，`python3 -m app.cleanup` 会按保留期物理删除
+到期反馈及其回复、截图。`/v1/feedback/policy` 返回的就是这个真实值，客户端不得写死。
 
-## 隐私
+## 限流
 
-- 不采集 IP、UA、请求头；限流键是内存里的短期哈希。
-- 技术诊断是**独立授权**的：不跟随匿名遥测开关，默认不勾选；客户端提交前展示将要发送的白名单内容。
-- 反馈原文不会被自动发到 GitHub，也不会进入任何公开报表。
+- 提交：`FEEDBACK_RATE_LIMIT`，默认每小时 6 条/IP 级别（内存计数，不落盘）。
+- 凭凭证查询/补充/删除/取图：`FEEDBACK_QUERY_RATE_LIMIT`，默认每小时 60 次。
+- 超限返回 429 + `Retry-After`；客户端必须显示「稍后再试」，不得静默丢弃。
+
+## 部署与三态
+
+1. **生产代码**：本目录实现已完成，接口与存储均可运行。
+2. **自动化**：`python3 -m pytest tests/`（84 passed）覆盖提交、越权、限流、
+   容量、类型、去元数据、回复、完成/重开、删除、公告、保留期。
+3. **外部验收**：生产服务器尚未部署反馈路由（`/telemetry` 现有部署只挂了统计）。
+   客户端联调必须等服务器更新；在那之前应用内提交失败要显示真实错误并允许手动重试，
+   不允许用模拟响应冒充成功。
