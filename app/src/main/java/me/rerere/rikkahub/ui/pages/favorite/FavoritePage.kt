@@ -39,6 +39,7 @@ import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.navigateToChatPage
 import me.rerere.rikkahub.utils.plus
 import me.rerere.rikkahub.utils.toLocalDateTime
+import me.rerere.rikkahub.ui.theme.RmTextEmphasis
 import org.koin.androidx.compose.koinViewModel
 import java.time.Instant
 
@@ -80,7 +81,7 @@ fun FavoritePage(vm: FavoriteVM = koinViewModel()) {
             ) {
                 Text(
                     text = stringResource(R.string.favorite_page_no_favorites),
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                    color = RmTextEmphasis.secondary(MaterialTheme.colorScheme),
                 )
             }
             return@Scaffold
