@@ -3,12 +3,13 @@ package me.rerere.rikkahub.ui.a11y
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.requiredHeight
-import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
@@ -64,17 +65,26 @@ class MessageUsagePanelLayoutTest {
         contextWindow = 1_000_000,
     )!!
 
+    /**
+     * 按指定 dp 宽度渲染面板。
+     *
+     * 模拟器窗口只有 320~411dp，直接 `width(600.dp)` 会被父约束夹回屏宽，量到的还是窄屏排版。
+     * 这里把密度按 `窗口宽度 / 目标宽度` 缩小，让 600dp 正好铺满窗口：dp 尺寸、字号比例、
+     * 换行行为都不变，只是整体等比缩放，能在一台窄屏模拟器上验证平板/横屏的排布。
+     */
     private fun showPanel(fontScale: Float, widthDp: Int) {
         compose.setContent {
             val base = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale)) {
+            val windowDp = LocalConfiguration.current.screenWidthDp.toFloat().coerceAtLeast(1f)
+            val fit = (windowDp / widthDp).coerceAtMost(1f)
+            CompositionLocalProvider(
+                LocalDensity provides Density(base.density * fit, fontScale)
+            ) {
                 MaterialExpressiveTheme {
                     Box(
-                        // requiredWidth 不受窗口约束：测试要在 411dp 的手机上验证 600dp 平板的排版，
-                        // 用 width() 会被父约束夹回屏宽，量到的还是窄屏
                         Modifier
-                            .requiredWidth(widthDp.dp)
-                            .requiredHeight(2000.dp)
+                            .width(widthDp.dp)
+                            .height(2000.dp)
                             .background(Color.White)
                     ) {
                         MessageUsageContent(data = data, maxHeight = 2000.dp)
