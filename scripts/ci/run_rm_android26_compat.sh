@@ -4,7 +4,9 @@ set -euo pipefail
 device=emulator-5554
 evidence=rm-api26-evidence
 results=app/build/outputs/androidTest-results
-mkdir -p "$evidence"
+rm -rf -- "$evidence/shards"
+rm -f -- "$evidence/verified-cases.txt"
+mkdir -p "$evidence/shards"
 
 property() { adb -s "$device" shell getprop "$1" | tr -d '\r'; }
 api=$(property ro.build.version.sdk)
@@ -20,23 +22,40 @@ fi
 migration=me.rerere.rikkahub.data.db.migrations.FullMigrationMatrixTest
 tools=me.rerere.rikkahub.data.ai.memory.ChatProjectMemoryToolTest
 library=me.rerere.rikkahub.data.ai.memory.ProjectMemoryLibraryTest
-rm -rf -- "$results"
-bash scripts/ci/gradle-retry.sh ./gradlew :app:connectedGithubDebugAndroidTest \
-    "-Pandroid.testInstrumentationRunnerArguments.class=$migration,$tools,$library" \
-    --stacktrace --no-daemon
+run_shard() {
+    local shard=$1 class=$2 status=0
+    shift 2
+    local archive="$evidence/shards/$shard"
+    mkdir -p "$archive" || return $?
+    rm -rf -- "$results" || return $?
+    # The first API 26 run only executed the first class of the comma-separated
+    # selector. Keep one class per Gradle invocation and archive before the next.
+    bash scripts/ci/gradle-retry.sh ./gradlew :app:connectedGithubDebugAndroidTest \
+        "-Pandroid.testInstrumentationRunnerArguments.class=$class" \
+        --stacktrace --no-daemon || status=$?
+    if [[ -d "$results" ]]; then
+        cp -a -- "$results" "$archive/androidTest-results" || return $?
+    fi
+    if (( status != 0 )); then
+        return "$status"
+    fi
+    python3 scripts/ci/verify_android_test_results.py "$archive/androidTest-results" "$class" "$@" |
+        tee "$archive/verified-cases.txt"
+}
 
-# Check every selected class for failing/skipped cases and every current test by name so an
-# accidentally narrowed runner filter cannot stand in for the full migration or isolation case.
-python3 scripts/ci/verify_android_test_results.py "$results" \
-    "$migration" \
+status=0
+run_shard migration "$migration" \
     "$migration#everyHistoricalVersionMigratesToLatestWithoutLosingData" \
-    "$migration#usageRecordKeepsRowsAndDefaultsReasoningTokenFromEveryVersionThatHasIt" \
-    "$tools" \
+    "$migration#usageRecordKeepsRowsAndDefaultsReasoningTokenFromEveryVersionThatHasIt" || status=1
+run_shard chat-project-tools "$tools" \
     "$tools#existingProjectToolsAreRevokedWithoutRedirectingToAnotherLibrary" \
-    "$tools#workspaceDeletionWaitsForInFlightBoundedAccess" \
-    "$library" \
-    "$library#projectEditorWritesOnlyTheAssignedLiveLibraryAndRecallRespectsTheBoundary" |
-    tee "$evidence/verified-cases.txt"
+    "$tools#workspaceDeletionWaitsForInFlightBoundedAccess" || status=1
+run_shard project-library "$library" \
+    "$library#projectEditorWritesOnlyTheAssignedLiveLibraryAndRecallRespectsTheBoundary" || status=1
+if (( status != 0 )); then
+    exit "$status"
+fi
+cat "$evidence"/shards/*/verified-cases.txt | tee "$evidence/verified-cases.txt"
 
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
     {

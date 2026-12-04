@@ -68,8 +68,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: RM-Android26-x86_64-verification
-          path: |
-            rm-api26-evidence/
-            app/build/outputs/androidTest-results/**/TEST-*.xml
+          path: rm-api26-evidence/
           if-no-files-found: warn
           retention-days: 14
