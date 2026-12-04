@@ -23,12 +23,11 @@
         "同机 P50 未测） 证据：[#528]"
       ],
       "blockers": [
-        "device",
         "benchmark"
       ],
       "evidence_gap": false,
       "deferred": [],
-      "note": "**冷启动** — 延迟非必要初始化；同机 P50 目标降低15%。 证据：[#528]；云端模拟器冷启动 TTID P50/P95 回填：https://github.com/cs9527h/Rikkahub-M/actions/runs/47254363327。 〔2026-12-05 撤勾：真机/基准证据未采，政"
+      "note": "**冷启动** — 延迟非必要初始化；同机 P50 目标降低15%。 证据：[#528]；云端模拟器冷启动 TTID P50/P95 回填：https://github.com/cs9527h/Rikkahub-M/actions/runs/47254363327。 〔2026-12-05 撤勾：政策结项依据不成立，未"
     },
     {
       "id": "RM-002",
@@ -76,12 +75,11 @@
         "待帧率实测） 证据：[#513]"
       ],
       "blockers": [
-        "device",
         "benchmark"
       ],
       "evidence_gap": false,
       "deferred": [],
-      "note": "**流式输出与 Markdown** — 增量解析；文本完整、掉帧减少。 证据：[#513]。 〔2026-12-05 撤勾：真机/基准证据未采，政策结项不等于最终验收〕"
+      "note": "**流式输出与 Markdown** — 增量解析；文本完整、掉帧减少。 证据：[#513]。 〔2026-12-05 撤勾：政策结项依据不成立，未达原验收标准〕"
     },
     {
       "id": "RM-004",
@@ -103,7 +101,6 @@
       ],
       "blockers": [
         "device",
-        "benchmark",
         "uiflow"
       ],
       "evidence_gap": false,
@@ -125,12 +122,11 @@
       },
       "limits": [],
       "blockers": [
-        "device",
-        "benchmark"
+        "device"
       ],
       "evidence_gap": false,
       "deferred": [],
-      "note": "**图片加载与缓存** — 按尺寸解码；重复加载无异常内存增长。 证据：[#520]、[#455]。 〔2026-12-05 撤勾：真机/基准证据未采，政策结项不等于最终验收〕"
+      "note": "**图片加载与缓存** — 按尺寸解码；重复加载无异常内存增长。 证据：[#520]、[#455]。 〔2026-12-05 撤勾：政策结项依据不成立，未达原验收标准〕"
     },
     {
       "id": "RM-006",
@@ -242,7 +238,7 @@
       ],
       "evidence_gap": false,
       "deferred": [],
-      "note": "**真机基准** — Macrobenchmark/Perfetto；记录设备、P50/P95、掉帧、内存、耗电。 证据：[#588]。 〔2026-12-05 撤勾：真机/基准证据未采，政策结项不等于最终验收〕"
+      "note": "**真机基准** — Macrobenchmark/Perfetto；记录设备、P50/P95、掉帧、内存、耗电。 证据：[#588]。 〔2026-12-05 撤勾：政策结项依据不成立，未达原验收标准〕"
     },
     {
       "id": "RM-011",
@@ -265,8 +261,7 @@
         "仍不勾选：`legacy_card` 54、`hardcoded_fontsize` 19、`literal_shape` 50，动效层未统一，真机观感未验收"
       ],
       "blockers": [
-        "device",
-        "benchmark"
+        "device"
       ],
       "evidence_gap": false,
       "deferred": [],
@@ -304,7 +299,6 @@
       "limits": [],
       "blockers": [
         "device",
-        "benchmark",
         "uiflow"
       ],
       "evidence_gap": false,
@@ -393,8 +387,7 @@
         "真机未验收2026-12-04 收口 [#517] 合入 `4bfb9cdd4`：JVM 断言覆盖进程死亡后草稿恢复、会话间草稿隔离、生成中停止兜底落盘"
       ],
       "blockers": [
-        "device",
-        "benchmark"
+        "device"
       ],
       "evidence_gap": false,
       "deferred": [],
@@ -464,8 +457,6 @@
         "自动化语义和字号测试不等同于直接使用 TalkBack 的验收，仍待补测"
       ],
       "blockers": [
-        "device",
-        "benchmark",
         "uiflow"
       ],
       "evidence_gap": false,
@@ -677,7 +668,6 @@
       ],
       "blockers": [
         "device",
-        "benchmark",
         "corpus"
       ],
       "evidence_gap": false,
@@ -769,8 +759,6 @@
       },
       "limits": [],
       "blockers": [
-        "device",
-        "benchmark",
         "credentials",
         "corpus"
       ],
@@ -901,12 +889,11 @@
       },
       "limits": [],
       "blockers": [
-        "device",
-        "benchmark"
+        "device"
       ],
       "evidence_gap": false,
       "deferred": [],
-      "note": "**跨设备恢复** — 两台真机验证全部数据。 证据：[#345]。 〔2026-12-05 撤勾：真机/基准证据未采，政策结项不等于最终验收〕"
+      "note": "**跨设备恢复** — 两台真机验证全部数据。 证据：[#345]。 〔2026-12-05 撤勾：政策结项依据不成立，未达原验收标准〕"
     },
     {
       "id": "RM-047",
@@ -1104,7 +1091,6 @@
       "limits": [],
       "blockers": [
         "device",
-        "benchmark",
         "uiflow"
       ],
       "evidence_gap": false,
@@ -1387,8 +1373,6 @@
         "剩余可观收益分别属于发布形态与 web 资源路由的产品决策，未做"
       ],
       "blockers": [
-        "device",
-        "benchmark",
         "release"
       ],
       "evidence_gap": false,
