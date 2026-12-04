@@ -172,14 +172,36 @@ internal class RecallWeights private constructor(
  * 换句话说，「有直接证据」的时候不启用这条，避免误伤换说法但词面有重叠的正常召回。
  */
 internal object MemoryAbstention {
-    /** 主干不存在的判定：整库没出现过的实词字 ≥3 个，且超过查询实词字的一半。 */
+    /** 主干不存在的判定：整库没出现过的实词字 ≥3 个，且达到查询实词字的一半。 */
     private const val MIN_ABSENT_CHARS = 3
 
-    fun queryOutOfLibrary(query: RecallQuery, weights: RecallWeights): Boolean {
+    /**
+     * 兜底通道（实词字面近似、弱命中）：主干不存在时一律弃权。
+     * 这两条通道本来就只是「可能相关」，没有证据支撑就是在硬凑。
+     */
+    fun queryOutOfLibrary(query: RecallQuery, weights: RecallWeights): Boolean =
+        absentContentChars(query, weights) >= MIN_ABSENT_CHARS && halfOrMoreAbsent(query, weights)
+
+    /**
+     * 强命中通道：只拦「浅命中」——查询的实词只有一两个（含扩展词）在这条记忆里出现，
+     * 同时问题主干一半以上的实词字整库都不存在。
+     *
+     * 为什么不是一律拦：明确证据（同一实体 + 同一动作）命中时必须保留，否则「租房这边每个月
+     * 开销大概控制在多少」这类**用全新说法问同一件事**的查询会被误杀——那正是召回的下限。
+     */
+    fun shallowMatchOnMissingSubject(
+        query: RecallQuery,
+        weights: RecallWeights,
+        matchedTerms: Int,
+    ): Boolean = matchedTerms <= 2 && queryOutOfLibrary(query, weights)
+
+    private fun absentContentChars(query: RecallQuery, weights: RecallWeights): Int =
+        query.contentChars.count { (weights.charDocumentFrequency[it] ?: 0) == 0 }
+
+    private fun halfOrMoreAbsent(query: RecallQuery, weights: RecallWeights): Boolean {
         val chars = query.contentChars
         if (chars.size < 4) return false
-        val absent = chars.count { (weights.charDocumentFrequency[it] ?: 0) == 0 }
-        return absent >= MIN_ABSENT_CHARS && absent * 2 >= chars.size
+        return absentContentChars(query, weights) * 2 >= chars.size
     }
 }
 
@@ -628,6 +650,9 @@ internal object MemoryRecallEngine {
             fuzzy >= 0.35 ||
             conceptHits.isNotEmpty()
         if (!relevant || score < if (sparse) SPARSE_MIN_SCORE else MIN_SCORE) return null
+        // 只靠一两个查询词命中、而问题主干一半以上的实词字整库都不存在：这是「拿属性词硬凑主题」，
+        // 例如「火星表面平均温度是多少」只因为记忆标题里有「温度」就召回了洗澡水温度那条。
+        if (MemoryAbstention.shallowMatchOnMissingSubject(query, weights, headingHits + bodyHits)) return null
         // 关键词强命中也要看实词覆盖：二元组会跨词边界误命中（「狗几个月大」→「下个月房租」）。
         // 只拦「分数本来就低」的命中：标题/正文多处命中（score 高）不受影响，避免短问法被整条丢掉。
         if (query.contentChars.size >= 3 && weights.charTotal > 0.0 && stage != 1 && fuzzy < 0.35 &&

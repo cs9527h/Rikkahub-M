@@ -117,7 +117,10 @@ class Rm033AbstentionHoldoutTest {
             val top5 = result.files.map { it.path }
             assertTrue("结果不能超过 topK", top5.size <= TOP_K)
             val rank = probe.answer?.let { top5.indexOf("/topics/$it.md") + 1 } ?: 0
-            Row(probe.tag, probe.query, probe.answer, rank, top5)
+            val decisions = result.decisions
+                .filter { it.path in top5 }
+                .joinToString(", ") { "${it.path}:stage=${it.stage}:score=${it.score}" }
+            Row(probe.tag, probe.query, probe.answer, rank, top5, decisions)
         }
 
         val labeledRows = rows.filter { it.answer != null }
@@ -135,7 +138,9 @@ class Rm033AbstentionHoldoutTest {
         labeledRows.filter { it.rank !in 1..TOP_K }.forEach {
             println("RM-033 ABSTAIN MISS [${it.tag}] ${it.query} -> ${it.answer} top5=${it.top5}")
         }
-        falsePositives.forEach { println("RM-033 ABSTAIN FP ${it.query} top5=${it.top5}") }
+        falsePositives.forEach {
+            println("RM-033 ABSTAIN FP ${it.query} top5=${it.top5} path=[${it.decisions}]")
+        }
 
         // 已知硬凑的两条必须返回空：修复前这里就是红，修复后必须绿。
         for (query in MUST_ABSTAIN) {
@@ -163,6 +168,7 @@ class Rm033AbstentionHoldoutTest {
         val answer: String?,
         val rank: Int,
         val top5: List<String>,
+        val decisions: String = "",
     )
 
     private fun writeReport(
