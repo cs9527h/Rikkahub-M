@@ -153,11 +153,7 @@
     {
       "id": "RM-010",
       "checked": false,
-      "evidence": {
-        "commits": [
-          "46617332176"
-        ]
-      },
+      "evidence": {},
       "limits": [],
       "blockers": [
         "device",
