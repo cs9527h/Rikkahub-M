@@ -193,6 +193,8 @@ curl -s -H "Authorization: Bearer $TELEMETRY_ADMIN_TOKEN" \
   'https://<host>/v1/diagnostics/report?from=2026-11-28&to=2026-12-04&version=2.2.0&baseline=2.1.0'
 ```
 
+加 `&format=csv` 得到同一份聚合数字的 CSV（指标一段、错误码一段），同样不含逐行记录。
+
 返回按版本的批数/设备档位/SDK/ABI 分布、每指标的 count 总和与**分桶加权** P50/P95/max、
 错误码排行（次数 + 涉及版本数）、关键指标版本对比百分比。批数 <5 的分组一律抑制
 （`suppressed_groups` 计数）。**只返回聚合值，不含任何逐行/逐设备记录。**

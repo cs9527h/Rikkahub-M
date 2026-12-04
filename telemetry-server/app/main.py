@@ -268,8 +268,13 @@ def create_app() -> FastAPI:
         date_to: str | None = Query(default=None, alias="to"),
         version: str | None = Query(default=None),
         baseline: str | None = Query(default=None),
-    ) -> dict[str, object]:
-        """聚合报告：只给分组统计，绝不返回逐行/逐设备记录。"""
+        fmt: str = Query(default="json", alias="format"),
+    ) -> Response:
+        """聚合报告：只给分组统计，绝不返回逐行/逐设备记录。
+
+        `format=csv` 给的是同一份聚合数字的表格视图（指标一段、错误码一段），
+        同样不含任何逐行记录，方便直接贴进表格或喂给别的工具。
+        """
         today = _today()
         start = date_from or (today - timedelta(days=6)).isoformat()
         end = date_to or today.isoformat()
@@ -279,9 +284,38 @@ def create_app() -> FastAPI:
         if start > end:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "from 不能晚于 to")
         with db.connect() as connection:
-            return diag.build_report(
+            report = diag.build_report(
                 connection, start=start, end=end, version=version, baseline=baseline
             )
+
+        if fmt == "json":
+            return JSONResponse(report)
+        if fmt != "csv":
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "format 只支持 json 或 csv")
+
+        lines = ["section,version,key,value"]
+        for entry in report["versions"]:
+            for dimension in ("device_tier", "sdk", "abi"):
+                for bucket, count in entry[dimension].items():
+                    lines.append(
+                        f"version_distribution,{entry['version']},{dimension}:{bucket},{count}"
+                    )
+            lines.append(f"version_samples,{entry['version']},batches,{entry['samples']}")
+        for metric_id, block in report["metrics"].items():
+            for field in ("count", "p50", "p95", "max", "batches"):
+                lines.append(f"metric,{metric_id},{field},{block[field]}")
+        for err in report["errors"]:
+            lines.append(f"error,{err['code']},count,{err['count']}")
+            lines.append(f"error,{err['code']},versions,{err['versions']}")
+        if report["comparison"] and not report["comparison"].get("suppressed"):
+            for metric_id, block in report["comparison"]["metrics"].items():
+                lines.append(f"comparison_p50_pct,{metric_id},p50_change,{block['p50_change_pct']}")
+                lines.append(f"comparison_p95_pct,{metric_id},p95_change,{block['p95_change_pct']}")
+        return Response(
+            content="\n".join(lines) + "\n",
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="diagnostics-report.csv"'},
+        )
 
     @app.get("/admin", response_class=HTMLResponse)
     def admin_page() -> str:

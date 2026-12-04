@@ -226,6 +226,20 @@ def test_report_weighted_percentile_across_batches(client):
     assert block["count"] == 50
 
 
+def test_report_csv_export_has_no_rows(client):
+    _seed("2.1.0", 5)
+    response = client.get(
+        "/v1/diagnostics/report?format=csv",
+        headers={"Authorization": "Bearer test-admin-token"},
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/csv")
+    body = response.text
+    assert "metric,startup_cold_ms,p50,400" in body
+    assert "install_id" not in body
+    assert client.get("/v1/diagnostics/report?format=xml", headers={"Authorization": "Bearer test-admin-token"}).status_code == 400
+
+
 def test_report_suppresses_rare_groups(client):
     _seed("2.1.0", 5)
     _seed("2.2.0", 2)  # 批数 < 5，整版本抑制
