@@ -114,6 +114,14 @@ class PageContrastMatrixTest {
                 ),
                 ColorPair("错误横幅 onErrorContainer", scheme.onErrorContainer, scheme.errorContainer, Contrast.TEXT_MIN),
                 ColorPair("反色提示 inverseOnSurface", scheme.inverseOnSurface, scheme.inverseSurface, Contrast.TEXT_MIN),
+                // 搜索命中只换底色时，正文色在黑色主题浅色方案里是深灰压深灰（1.57:1）；
+                // SearchPage.kt:305 连同文字一起换成 onTertiaryContainer，这里断言的就是实际那一对。
+                ColorPair(
+                    "搜索命中高亮 onTertiaryContainer/tertiaryContainer",
+                    scheme.onTertiaryContainer,
+                    scheme.tertiaryContainer,
+                    Contrast.TEXT_MIN,
+                ),
             ).forEach { assertRatio(label, it) }
         }
     }
