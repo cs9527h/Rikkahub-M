@@ -41,6 +41,7 @@ import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelType
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.components.ai.ExtensionEmptyState
 import me.rerere.rikkahub.ui.components.ai.ModelListState
 import me.rerere.rikkahub.ui.components.ai.ModelSelectorButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
@@ -312,6 +313,34 @@ class LargeFontAccessibilityTest {
             assertEquals(2, toggles)
             assertEquals(false, visible.value)
         }
+    }
+
+    @Test
+    fun emptyStateActionIsLabeledAndReachableAtTwoHundredPercent() {
+        // 空态：标题/说明在 200% 字号下不被裁掉，主操作按钮有文字标签且命中区域 ≥48dp。
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
+                MaterialExpressiveTheme {
+                    ExtensionEmptyState(
+                        message = "No extensions yet",
+                        description = "Add an extension to get started",
+                        buttonText = "Add",
+                        onAction = {},
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("No extensions yet").assertIsDisplayed()
+        compose.onNodeWithText("Add an extension to get started").assertIsDisplayed()
+        val action = compose.onNodeWithText("Add").assertIsDisplayed().assertHasClickAction()
+        val bounds = action.getUnclippedBoundsInRoot()
+        assertTrue(
+            "空态主操作命中区域应 ≥48dp，实际 ${bounds.right - bounds.left} x ${bounds.bottom - bounds.top}",
+            bounds.right - bounds.left >= (AccessibilityPolicy.MIN_TOUCH_TARGET_DP - 1f).dp &&
+                bounds.bottom - bounds.top >= (AccessibilityPolicy.MIN_TOUCH_TARGET_DP - 1f).dp,
+        )
     }
 
     private fun showChoiceGroup(fontScale: Float) {
