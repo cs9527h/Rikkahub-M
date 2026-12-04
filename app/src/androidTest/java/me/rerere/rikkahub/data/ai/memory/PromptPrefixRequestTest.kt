@@ -11,6 +11,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.Tool
 import me.rerere.ai.provider.Model
@@ -20,6 +25,7 @@ import me.rerere.ai.provider.ProviderManager
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.provider.TextGenerationResult
+import me.rerere.ai.provider.providers.claude.ClaudeProvider
 import me.rerere.ai.ui.StreamChunk
 import me.rerere.ai.ui.UIMessage
 import me.rerere.rikkahub.data.ai.ChatRequestFactory
@@ -36,10 +42,15 @@ import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.repository.MemoryRepository
 import me.rerere.rikkahub.data.repository.memoryId
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -310,6 +321,85 @@ class PromptPrefixRequestTest {
         assertEquals(request.id.toString(), params.currentUserMessageId)
         assertNotNull(params.tools)
         assertTrue("工具定义属于请求前缀，不能随轮次增删", params.tools.any { it.name == "fixture_lookup" })
+    }
+
+    @Test
+    fun claudeHttpKeepsPersonaWhenContextDropsTheRecallUser() = runBlocking {
+        var capturedBody: String? = null
+        val claude = ClaudeProvider(OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val request = chain.request()
+                val content = Buffer()
+                checkNotNull(request.body).writeTo(content)
+                capturedBody = content.readUtf8()
+                Response.Builder()
+                    .request(request)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body("""{"id":"fixture","model":"fixture","stop_reason":"end_turn","content":[{"type":"text","text":"ok"}]}""".toResponseBody())
+                    .build()
+            }
+            .build())
+        val claudeSetting = ProviderSetting.Claude(
+            apiKey = "test-key",
+            baseUrl = "https://example.invalid/v1",
+            promptCaching = true,
+        )
+        suspend fun body(history: List<UIMessage>, current: ChatTurnContext): Pair<String, JsonObject> {
+            val (_, hooks) = factory.createAgent(
+                turn = current,
+                messages = history,
+                processingStatus = MutableStateFlow(null),
+            )
+            val step = hooks.prepareStep(history)
+            capturedBody = null
+            claude.generateText(claudeSetting, step.messages, step.params)
+            val serialized = checkNotNull(capturedBody)
+            return serialized to Json.parseToJsonElement(serialized).jsonObject
+        }
+
+        val constrained = assistant.copy(contextMessageLimit = 1, enableTimeReminder = false)
+        for (size in listOf(20_000, 40_000, 50_000)) {
+            // These sizes are synthetic characters in the actual HTTP payload, not measured tokens.
+            val retainedReply = "x".repeat(size)
+            val reply = UIMessage.assistant(retainedReply)
+            val questionA = UIMessage.user("我的项目用什么技术栈？")
+            val questionB = UIMessage.user("我的项目技术栈和数据库有什么约定？")
+            val original = turn(constrained)
+            val freshFork = turn(constrained)
+            val (_, normal) = body(listOf(questionA), original)
+            val normalSystem = normal.getValue("system")
+            val normalUser = normal.getValue("messages").jsonArray.single().jsonObject
+            assertTrue(normalSystem.toString().contains(systemPrompt))
+            assertFalse(normalSystem.toString().contains(RECALL_MARKER))
+            assertTrue(normalUser.toString().contains(RECALL_MARKER))
+            assertNotNull("positive control cached recall", original.recall)
+
+            // Assistant-only continuation after clipping; both an already prepared turn and
+            // a fresh context with a different dropped question must send identical bytes.
+            val (warmBytes, clipped) = body(listOf(questionA, reply), original)
+            val (coldBytes, _) = body(listOf(questionB, reply), freshFork)
+            assertEquals(normalSystem, clipped.getValue("system"))
+            assertEquals(listOf("assistant"), clipped.getValue("messages").jsonArray.map {
+                it.jsonObject.getValue("role").jsonPrimitive.content
+            })
+            val wireContent = clipped.getValue("messages").jsonArray.single()
+                .jsonObject.getValue("content").jsonArray.single().jsonObject
+            assertEquals(retainedReply, wireContent.getValue("text").jsonPrimitive.content)
+            assertFalse(warmBytes.contains(RECALL_MARKER))
+            assertFalse(warmBytes.contains("/topics/project.md"))
+            assertEquals(warmBytes, coldBytes)
+            assertNull("a clipped question should not trigger recall", freshFork.recall)
+            // A checkpoint is stored as USER for provider compatibility, not a new question.
+            val checkpoint = UIMessage.user("Summary for this continuation").copy(isContextCheckpoint = true)
+            val compressedTurn = turn(constrained)
+            val (compressedBytes, compressed) = body(listOf(questionA, checkpoint, reply), compressedTurn)
+            assertEquals(normalSystem, compressed.getValue("system"))
+            assertTrue(compressedBytes.contains("Summary for this continuation"))
+            assertFalse(compressedBytes.contains(RECALL_MARKER))
+            assertNull("a checkpoint shouldn't trigger recall", compressedTurn.recall)
+        }
     }
 
     private class CapturingProvider : Provider<ProviderSetting.OpenAI> {
