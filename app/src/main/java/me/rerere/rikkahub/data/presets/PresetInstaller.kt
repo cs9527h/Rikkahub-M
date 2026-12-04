@@ -188,8 +188,8 @@ class PresetInstaller(
                 mcpServers = servers,
                 presetExtensions = nextStates,
                 assistants = current.assistants.map { assistant ->
-                    val kept = assistant.enabledSkills.filterNot { it in allPresetSkillNames }
-                    val merged = if (enabled) (kept + visibleSkillNames).toSet() else kept
+                    val kept = assistant.enabledSkills.filterNot { it in allPresetSkillNames }.toSet()
+                    val merged: Set<String> = if (enabled) kept + visibleSkillNames else kept
                     if (merged == assistant.enabledSkills) assistant else assistant.copy(enabledSkills = merged)
                 },
             )
