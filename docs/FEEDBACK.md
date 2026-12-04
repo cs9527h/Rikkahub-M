@@ -93,3 +93,25 @@
 3. **外部验收**：生产服务器尚未部署反馈路由（`/telemetry` 现有部署只挂了统计）。
    客户端联调必须等服务器更新；在那之前应用内提交失败要显示真实错误并允许手动重试，
    不允许用模拟响应冒充成功。
+
+## 客户端（2.1.0 实现）
+
+代码：`app/src/main/java/me/rerere/rikkahub/data/feedback/` 与 `ui/pages/feedback/`。
+
+- 入口：设置 → 关于 → 「帮助与反馈」（在「快速上手」之上）；管理员入口在开发者选项。
+- 「全部」= `/v1/feedback/announcements` + `/v1/feedback/public`，只渲染摘要，不请求正文；
+  「我的」= 本机保存的 `public_id + query_token` 逐条查 `/v1/feedback/{public_id}`。
+- 查询凭证与管理员令牌存 `SecureTokenStore`（Android Keystore AES/GCM），
+  不写日志、不进备份、不进模型上下文；旧版明文管理员令牌首次读取时迁移并删除。
+- 提交前拉取 `/v1/feedback/policy`，保留期、字数、附件上限全部按服务端真值展示；
+  默认 `private`，公开与诊断均需主动勾选，诊断可逐项预览。
+- 截图走系统照片选择器，客户端先重新编码去掉 EXIF/XMP，再按 1.5 MiB 以内压缩；
+  服务端仍会二次校验魔数并再剥一次元数据。
+- 管理员：列表带 `stats`，状态仅 `open / replied / resolved`，复用同一个
+  `TELEMETRY_ADMIN_TOKEN`；普通开发者开关不构成权限。
+
+### 联调状态
+
+服务端代码与 pytest 已合入；**生产服务器（`/telemetry`）尚未部署反馈路由**。
+在此之前，应用内提交会显示真实网络/服务端错误并允许重试，不会伪造成功。
+客户端 JVM 契约测试：`app/src/test/java/me/rerere/rikkahub/data/feedback/FeedbackContractTest.kt`。

@@ -119,6 +119,11 @@ import me.rerere.rikkahub.ui.pages.log.LogPage
 import me.rerere.rikkahub.ui.pages.mediacreation.MediaCreationPage
 import me.rerere.rikkahub.ui.pages.mediacreation.MediaCreationSessionsPage
 import me.rerere.rikkahub.ui.pages.search.SearchPage
+import me.rerere.rikkahub.ui.pages.feedback.FeedbackAdminDetailPage
+import me.rerere.rikkahub.ui.pages.feedback.FeedbackAdminPage
+import me.rerere.rikkahub.ui.pages.feedback.FeedbackCenterPage
+import me.rerere.rikkahub.ui.pages.feedback.FeedbackComposePage
+import me.rerere.rikkahub.ui.pages.feedback.FeedbackDetailPage
 import me.rerere.rikkahub.ui.pages.setting.SettingAboutPage
 import me.rerere.rikkahub.ui.pages.setting.SettingDeveloperPage
 import me.rerere.rikkahub.ui.pages.setting.SettingTelemetryStatsPage
@@ -591,6 +596,26 @@ class RouteActivity : ComponentActivity() {
                                 SettingTelemetryStatsPage()
                             }
 
+                            entry<Screen.Feedback> {
+                                FeedbackCenterPage()
+                            }
+
+                            entry<Screen.FeedbackCompose> {
+                                FeedbackComposePage()
+                            }
+
+                            entry<Screen.FeedbackDetail> { key ->
+                                FeedbackDetailPage(publicId = key.publicId)
+                            }
+
+                            entry<Screen.FeedbackAdmin> {
+                                FeedbackAdminPage()
+                            }
+
+                            entry<Screen.FeedbackAdminDetail> { key ->
+                                FeedbackAdminDetailPage(feedbackId = key.feedbackId)
+                            }
+
                             entry<Screen.MateChangelog> {
                                 MateChangelogPage()
                             }
@@ -877,6 +902,21 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object SettingTelemetryStats : Screen
+
+    @Serializable
+    data object Feedback : Screen
+
+    @Serializable
+    data object FeedbackCompose : Screen
+
+    @Serializable
+    data class FeedbackDetail(val publicId: String) : Screen
+
+    @Serializable
+    data object FeedbackAdmin : Screen
+
+    @Serializable
+    data class FeedbackAdminDetail(val feedbackId: Long) : Screen
 
     @Serializable
     data object SettingSearch : Screen

@@ -135,6 +135,11 @@ fun SettingDeveloperPage() {
                         headlineContent = { Text(stringResource(R.string.setting_telemetry_console)) },
                         supportingContent = { Text("安装规模、活跃、版本与系统分布") },
                     )
+                    item(
+                        onClick = { navController.navigate(Screen.FeedbackAdmin) },
+                        headlineContent = { Text(stringResource(R.string.feedback_admin_title)) },
+                        supportingContent = { Text(stringResource(R.string.feedback_admin_entry_desc)) },
+                    )
                 }
             }
 
