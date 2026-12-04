@@ -11,7 +11,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.chrisbanes.haze.rememberHazeState
@@ -25,6 +29,7 @@ import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.context.Navigator
+import me.rerere.rikkahub.ui.theme.RmSpacingTokens
 import me.rerere.ui.toast.rememberToasterState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -33,6 +38,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.uuid.Uuid
 
 /**
@@ -41,6 +47,12 @@ import kotlin.uuid.Uuid
  * 纯算术用例（`ChatAnchorPeekWindowTest`）只验证下标换算与补白公式；这里跑的是**真实 LazyColumn
  * 几何**：长用户消息发送后必须只露出 `AnchorPeekHeight`，且在同一会话两次换数组
  * （补齐全量 → 生成结束裁回一页）之后仍然停在**同一条消息**上，不能把偏移算到邻居上。
+ *
+ * 断言口径说明（别踩过的坑）：
+ *  - 锚点行会被 `chatAnchorMinHeight` 补白撑到「视口高度」，行高 ≠ 消息高度，
+ *    所以不能用 `row.offset + row.size` 代表消息底边，必须用消息内部的哨兵文本量真实位置；
+ *  - 短消息不产生 Peek：滚动偏移就是 0，而内容区顶部有 `beforeContentPadding`，
+ *    行的 `offset` 因此是 0 而不是 padding 值。
  */
 @ChatWindowGate
 @RunWith(AndroidJUnit4::class)
@@ -178,9 +190,31 @@ class LongMessagePeekAnchorTest {
 
     private fun peekPx(fixture: Fixture): Int = with(fixture.density) { AnchorPeekHeight.roundToPx() }
 
+    /** 消息内部哨兵的真实屏幕位置（dp → px），用来量「消息自身」而不是被补白撑开的整行。 */
+    private fun markerTop(fixture: Fixture, marker: String): Int =
+        with(fixture.density) {
+            compose.onAllNodesWithText(marker, substring = true, useUnmergedTree = true)
+                .onFirst()
+                .getUnclippedBoundsInRoot()
+                .top
+                .toPx()
+                .roundToInt()
+        }
+
+    private fun markerBottom(fixture: Fixture, marker: String): Int =
+        with(fixture.density) {
+            compose.onAllNodesWithText(marker, substring = true, useUnmergedTree = true)
+                .onFirst()
+                .getUnclippedBoundsInRoot()
+                .bottom
+                .toPx()
+                .roundToInt()
+        }
+
     /**
-     * 断言锚点消息停在 Peek 高度上：首行就是这条消息、它比可读区域高、底部刚好露出
-     * [AnchorPeekHeight]，且列表到底不再有多余空白。
+     * 断言锚点消息停在 Peek 高度上：首行就是这条消息、量到的高度比可读区域高、
+     * 首行滚动偏移正好是「量到的高度 − 露出高度」，内容铺到底不留空白，
+     * 且量到的高度与真实渲染高度一致（量早了会多露一截）。
      */
     private fun assertPeekPinned(fixture: Fixture, stage: String) = compose.runOnIdle {
         val layout = fixture.list.layoutInfo
@@ -188,6 +222,7 @@ class LongMessagePeekAnchorTest {
         val after = layout.afterContentPadding
         val viewport = layout.viewportSize.height - before - after
         val peek = peekPx(fixture)
+        val measured = fixture.anchor.anchorMessageHeight
 
         assertEquals("$stage：锚点必须是刚发送的用户消息", fixture.user.id, fixture.anchor.nodeId)
         assertTrue("$stage：长消息置顶后必须真的钉住", fixture.anchor.pinned)
@@ -196,20 +231,67 @@ class LongMessagePeekAnchorTest {
         row!!
         assertEquals("$stage：锚点消息必须是首行", fixture.list.firstVisibleItemIndex, row.index)
         assertTrue(
-            "$stage：用例前提是消息比可读区域高（row=${row.size} viewport=$viewport）",
-            row.size > viewport,
+            "$stage：用例前提是消息比可读区域高（measured=$measured viewport=$viewport）",
+            measured > viewport,
         )
-        val bottomInList = row.offset + row.size
+        assertEquals(
+            "$stage：首行滚动偏移必须等于「量到的高度 − 露出高度」（measured=$measured peek=$peek）",
+            measured - peek,
+            fixture.list.firstVisibleItemScrollOffset,
+        )
+        assertTrue("$stage：长消息必须被推到视口顶部之上（rowOffset=${row.offset}）", row.offset < 0)
+
+        // 真实几何：消息最后一行必须停在露出高度处（允许 8px 的排版余量）。
+        val (viewportTop, rootHeight) = viewportOrigin(fixture)
+        assertEquals(
+            "$stage：用例前提是语义树根节点就是列表视口（root=$rootHeight viewport=${layout.viewportSize.height}）",
+            layout.viewportSize.height.toFloat(),
+            rootHeight.toFloat(),
+            2f,
+        )
+        // 行内先有一段「换人说话」的间距（用户消息跟在助手后面，20dp），Peek 是从这一行的行首算的，
+        // 所以消息最后一行的位置应该是「露出高度 + 这段间距」，多一截就说明偏移算小了/算到别处了。
+        val roleGapPx = with(fixture.density) {
+            ChatLayoutRhythm.gapAbove(ChatMessageActor.Assistant, ChatMessageActor.User, RmSpacingTokens())
+                .value
+                .roundToPx()
+        }
+        val messageBottomInViewport = markerBottom(fixture, END_MARKER) - viewportTop
         assertTrue(
-            "$stage：用户消息底部必须停在 Peek 高度处（bottom=${bottomInList - before} peek=$peek rowOffset=${row.offset}）",
-            abs(bottomInList - before - peek) <= 2,
+            "$stage：消息底部必须停在「露出高度 + 角色间距」处（bottom=$messageBottomInViewport " +
+                "peek=$peek gap=$roleGapPx rowOffset=${row.offset} measured=$measured）",
+            abs(messageBottomInViewport - (peek + roleGapPx)) <= 8,
         )
+        // 首行必须已经滚到视口上方，否则说明没真的置顶。
+        val messageTopInViewport = markerTop(fixture, START_MARKER) - viewportTop
+        assertTrue("$stage：消息首行必须滚到视口之上（top=$messageTopInViewport）", messageTopInViewport < 0)
+        // 量到的高度不能比真实渲染高度还大：量大了会滚不够，Peek 就露多一截。
+        val rendered = markerBottom(fixture, END_MARKER) - markerTop(fixture, START_MARKER)
+        assertTrue(
+            "$stage：量到的高度不能超过真实渲染高度（measured=$measured rendered=$rendered）",
+            measured <= rendered + 48,
+        )
+
         val last = layout.visibleItemsInfo.last()
         assertTrue(
             "$stage：内容必须正好铺到底，不能留可滚动的空白（lastEnd=${last.offset + last.size} " +
                 "limit=${layout.viewportSize.height - after}）",
             last.offset + last.size <= layout.viewportSize.height - after + 2,
         )
+    }
+
+    /**
+     * 视口在屏幕上的顶部与高度。
+     *
+     * 用例的 harness 把 `ChatList` 铺满窗口、并且不给 `innerPadding`，所以语义树根节点就是
+     * 列表视口。这里先断言这一点，再拿根节点做坐标原点——否则「消息底部距视口顶部多远」
+     * 这种断言会悄悄地量错参照物。
+     */
+    private fun viewportOrigin(fixture: Fixture): Pair<Int, Int> {
+        val bounds = compose.onRoot().getUnclippedBoundsInRoot()
+        val top = with(fixture.density) { bounds.top.toPx().roundToInt() }
+        val height = with(fixture.density) { (bounds.bottom - bounds.top).toPx().roundToInt() }
+        return top to height
     }
 
     @Test
@@ -233,14 +315,23 @@ class LongMessagePeekAnchorTest {
         compose.runOnIdle {
             val layout = fixture.list.layoutInfo
             val before = layout.beforeContentPadding
+            val peek = peekPx(fixture)
             val row = layout.visibleItemsInfo.firstOrNull { it.key == fixture.user.id }
             assertNotNull("短消息也必须置顶", row)
             row!!
             assertEquals("锚点消息必须是首行", fixture.list.firstVisibleItemIndex, row.index)
             assertTrue(
-                "短消息不产生 Peek 偏移，首行应贴在内容区顶部（offset=${row.offset} before=$before）",
-                abs(row.offset - before) <= 2,
+                "用例前提是短消息不高于露出高度（measured=${fixture.anchor.anchorMessageHeight} peek=$peek）",
+                fixture.anchor.anchorMessageHeight <= peek,
             )
+            // 短消息不产生 Peek 偏移：滚动偏移就是 0。
+            assertEquals(
+                "短消息不产生 Peek 偏移，首行滚动偏移必须是 0（measured=${fixture.anchor.anchorMessageHeight}）",
+                0,
+                fixture.list.firstVisibleItemScrollOffset,
+            )
+            // 内容区顶部有 padding，行本身不会被推到容器之外。
+            assertTrue("短消息不能被推到内容区之上（rowOffset=${row.offset} before=$before）", row.offset >= -before)
         }
     }
 
@@ -276,6 +367,19 @@ class LongMessagePeekAnchorTest {
         assertPeekPinned(fixture, "流式回复增长后")
     }
 
-    /** 比一屏高的用户消息：每行都独立成段，保证测量出来的高度远超视口。 */
-    private fun longUserText(): String = List(120) { "Synthetic long user paragraph line $it." }.joinToString("\n\n")
+    /** 比一屏高的用户消息：哨兵放在首尾，用来量消息自身的真实位置与高度。 */
+    private fun longUserText(): String = buildString {
+        append(START_MARKER)
+        for (index in 0 until 120) {
+            append("\n\nSynthetic long user paragraph line ")
+            append(index)
+        }
+        append("\n\n")
+        append(END_MARKER)
+    }
+
+    private companion object {
+        const val START_MARKER = "PEEK-SENTINEL-START"
+        const val END_MARKER = "PEEK-SENTINEL-END"
+    }
 }

@@ -86,7 +86,7 @@ JVM（`app/src/test/.../ChatAnchorPeekWindowTest.kt`，8 例，假 `LazyListLayo
 
 | 用例 | 断言的真实几何 |
 |---|---|
-| `longUserTurnExposesOnlyThePeekAndSurvivesTheTrimAfterGenerationEnd` | 10 000 条会话里发送长消息：首行就是该消息、行高大于可读区域、消息底部落在 `AnchorPeekHeight` 处（±2px）、内容正好铺到底不留空白；生成结束裁回一页后同一组断言仍对**同一条消息**成立 |
+| `longUserTurnExposesOnlyThePeekAndSurvivesTheTrimAfterGenerationEnd` | 10 000 条会话里发送长消息：首行就是该消息、量到的高度大于可读区域、首行滚动偏移等于「量到的高度 − 露出高度」、消息最后一行落在「露出高度 + 角色间距」处（±8px，哨兵文本实测，不用被补白撑开的整行）、内容正好铺到底不留空白；生成结束裁回一页后同一组断言仍对**同一条消息**成立 |
 | `peekKeepsTheSameMessageWhileTheReplyStreams` | 流式回复变高导致补白重算时，锚点不被顶离 Peek 位置 |
 | `shortUserTurnLandsOnTheViewportTopWithoutPeek` | 短消息不产生偏移，首行贴在内容区顶部 |
 
@@ -103,6 +103,25 @@ JVM（`app/src/test/.../ChatAnchorPeekWindowTest.kt`，8 例，假 `LazyListLayo
 - **多窗口/分屏**：视口高度在 `lastNodeMinHeight` 每帧重算，未做分屏拖拽过程中的连续采样。
 - 上述边界不影响 RM-054 的勾选依据：上游补丁的行为差异（露出高度、二次校正、补白）都已在
   JVM + 模拟器几何两个层面用非恒真断言覆盖。
+
+### 6.1 用例口径的一次纠错（记录，避免重犯）
+
+第一版模拟器用例用 `row.offset + row.size` 代表「消息底边」，CI 直接红了：
+
+```
+AssertionError: 发送后：用户消息底部必须停在 Peek 高度处（bottom=575 peek=120 rowOffset=-7568）
+AssertionError: 短消息不产生 Peek 偏移，首行应贴在内容区顶部（offset=0 before=16）
+```
+
+两条都不是生产缺陷，是断言量错了对象：
+
+- `chatAnchorMinHeight` 会把**末行**撑到「视口高度」，所以锚点是末行时行高 ≠ 消息高度。
+  `rowOffset=-7568`、补白后的行高 8143、内容区 575 这组数字正好自洽：`-7568 + 7688 = 120 = peek`，
+  即消息真实底边就在露出高度处，生产逻辑是对的。
+- 短消息的滚动偏移是 0，而内容区顶部有 `beforeContentPadding`（16px），行的 `offset` 因此是 0 而不是 16。
+
+改法是给消息首尾放哨兵文本，量**消息自身**的屏幕位置，并用 `firstVisibleItemScrollOffset`
+（相对行首）而不是行高来断言 Peek。
 
 ## 7. 复跑方式
 
