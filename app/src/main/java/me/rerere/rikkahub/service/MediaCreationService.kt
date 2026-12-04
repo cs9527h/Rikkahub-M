@@ -204,8 +204,9 @@ class MediaCreationService(
     }
 
     suspend fun deleteRecord(recordId: Uuid) = inAppScope {
-        jobs.remove(recordId)?.cancelAndJoin()
-        repository.getRecord(recordId)?.let { repository.deleteRecord(it) }
+        transitions.deleteAfterStopping(recordId, takeRunner = { jobs.remove(recordId) }) {
+            repository.getRecord(recordId)?.let { repository.deleteRecord(it) }
+        }
     }
 
     /** 删除时间线上的若干项，连同它们的所有版本，返回删掉的记录。 */
