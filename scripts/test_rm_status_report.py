@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from ci.rm_status_report import render, stale_red_prs  # noqa: E402
+from ci.rm_status_report import plan_truth, render, stale_red_prs  # noqa: E402
 
 
 def pr(number: int, failing: list[str], hours_ago: int, draft: bool = False) -> dict:
@@ -34,23 +34,44 @@ class RenderTest(unittest.TestCase):
 
     def test_counts_and_blockers_appear(self):
         text = render(self.status(55, ["RM-046"]), ("abc1234", "now"), [], {
-            "latest_v2_tag": "v2.0.0", "latest_release": None})
+            "latest_v2_tag": "v2.0.0", "latest_release": None}, truth={"checked": 55, "total": 85})
         self.assertIn("55/85", text)
         self.assertIn("RM-046", text)
         self.assertIn("v2.0.0", text)
 
     def test_evidence_gap_is_flagged(self):
         text = render(self.status(55, [], ["RM-027"]), ("abc1234", "now"), [], {
-            "latest_v2_tag": "无", "latest_release": None})
+            "latest_v2_tag": "无", "latest_release": None}, truth={"checked": 55, "total": 85})
         self.assertIn("已勾选但缺证据", text)
         self.assertIn("RM-027", text)
 
     def test_ready_and_draft_pr_are_distinguished(self):
         text = render(self.status(55, []), ("abc1234", "now"),
                       [pr(40, [], 1, draft=True), pr(41, [], 1)], {
-                          "latest_v2_tag": "无", "latest_release": None})
+                          "latest_v2_tag": "无", "latest_release": None}, truth={"checked": 55, "total": 85})
         self.assertIn("#40 [draft]", text)
         self.assertIn("#41 [ready]", text)
+
+    def test_manifest_behind_plan_is_called_out(self):
+        # 巡检只读 manifest 时，旧分支上跑出来的进度会比计划书小；这种「少报」必须显式告警
+        text = render(self.status(56, ["RM-011"]), ("abc1234", "now"), [], {
+            "latest_v2_tag": "无", "latest_release": None}, truth={"checked": 67, "total": 85})
+        self.assertIn("67/85", text)
+        self.assertIn("manifest 停在 56/85", text)
+        self.assertIn("acceptance_manifest.py import", text)
+
+    def test_consistent_manifest_has_no_warning(self):
+        text = render(self.status(67, []), ("abc1234", "now"), [], {
+            "latest_v2_tag": "无", "latest_release": None}, truth={"checked": 67, "total": 85})
+        self.assertNotIn("manifest 停在", text)
+
+
+class PlanTruthTest(unittest.TestCase):
+    def test_plan_truth_matches_the_shipped_plan(self):
+        # 真仓库里计划书与 manifest 必须一致；不一致说明有人改了勾选没重生成 manifest
+        truth = plan_truth()
+        self.assertEqual(85, truth["total"])
+        self.assertEqual(67, truth["checked"])
 
 
 if __name__ == "__main__":

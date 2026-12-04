@@ -19,6 +19,17 @@ on:
       - scripts/ci/check_ledger_progress.py
       - scripts/test_check_ledger_progress.py
       - .github/workflows/acceptance-ledger.yml
+  push:
+    # 计划书/manifest 直接推到 master 也要核对一次：只在 PR 上拦的话，一次「先合后改」
+    # 就会让 master 上的 manifest 落后于计划书，巡检脚本读 manifest 报出的进度就会偏小。
+    branches: [master]
+    paths:
+      - docs/OPTIMIZATION_PLAN.md
+      - docs/acceptance/rm85-manifest.json
+      - docs/acceptance/rm85-status-matrix.md
+      - docs/QUALITY_LEDGER.md
+      - scripts/ci/acceptance_manifest.py
+      - scripts/ci/check_ledger_progress.py
   schedule:
     # 每周一 03:41 UTC：并行开发结束后必须能自动核对一次全量清单
     - cron: '41 3 * * 1'
