@@ -808,7 +808,18 @@ private fun MemoryCenterHome(
                                         ),
                                     )
                                 },
-                                headlineContent = { Text(memory.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                // 回收站里的记忆标题和主列表同一套规则：200% 字号下放宽到 3 行，
+                                // 默认字号仍是 1 行（不然「已删除」列表里的长标题只剩几个字）
+                                headlineContent = {
+                                    Text(
+                                        text = memory.title,
+                                        maxLines = AccessibilityPolicy.titleMaxLines(
+                                            LocalDensity.current.fontScale,
+                                            large = 3,
+                                        ),
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
                                 supportingContent = {
                                     Text(
                                         stringResource(R.string.memory_deleted_at, relativeTimeOf(memory.deletedAt)),

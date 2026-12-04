@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,6 +53,7 @@ import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.Delete01
 import me.rerere.hugeicons.stroke.PencilEdit01
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.a11y.AccessibilityPolicy
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.model.MemoryFile
 import me.rerere.rikkahub.data.model.MemoryHistorySource
@@ -157,7 +159,8 @@ fun MemoryFilePage(memoryId: String, path: String?, projectAssistantId: String? 
                     Text(
                         text = (file?.title ?: MemoryFile(path = path ?: draftPath, content = "", updatedAt = 0).title)
                             .ifEmpty { stringResource(R.string.memory_file_page_new) },
-                        maxLines = 1,
+                        // 顶栏标题在 200% 字号下放宽到 2 行：单行时记忆标题只剩几个字
+                        maxLines = AccessibilityPolicy.titleMaxLines(LocalDensity.current.fontScale),
                         overflow = TextOverflow.Ellipsis,
                     )
                 },
