@@ -149,6 +149,7 @@ import me.rerere.rikkahub.ui.pages.webview.WebViewPage
 import me.rerere.rikkahub.ui.theme.RikkahubTheme
 import me.rerere.rikkahub.utils.CrashHandler
 import me.rerere.rikkahub.utils.Diagnostics
+import me.rerere.rikkahub.utils.FrameAndMemoryMonitor
 import me.rerere.rikkahub.utils.openUsageAccessSettings
 import okhttp3.OkHttpClient
 import org.koin.android.ext.android.inject
@@ -249,6 +250,17 @@ class RouteActivity : ComponentActivity() {
                 Diagnostics.recordFirstFrame(drawnAt)
             }
         }
+    }
+
+    // #638 帧/内存采样只在前台窗口可见时进行；后台与关闭诊断时立刻停，不额外唤醒设备。
+    override fun onStart() {
+        super.onStart()
+        FrameAndMemoryMonitor.start(this)
+    }
+
+    override fun onStop() {
+        FrameAndMemoryMonitor.stop()
+        super.onStop()
     }
 
     private fun disableNavigationBarContrast() {

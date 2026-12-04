@@ -145,7 +145,16 @@ object UpdateInstaller {
             setDataAndType(uri, "application/vnd.android.package-archive")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(intent)
+        try {
+            context.startActivity(intent)
+            // #638：只记「系统安装器已接起」，不记包名、版本号或文件路径。
+            // 是否真正装成功由下一次启动的版本变化判断，这里不猜测。
+            DiagnosticsMetrics.record(DiagnosticsMetrics.MetricId.UPDATE_INSTALL_RESULT, 1L)
+        } catch (t: Throwable) {
+            DiagnosticsMetrics.record(DiagnosticsMetrics.MetricId.UPDATE_INSTALL_RESULT, 2L)
+            DiagnosticsMetrics.recordError(DiagnosticsMetrics.ErrorCode.UPDATE_INSTALL_ERROR)
+            throw t
+        }
         // 安装器已经接管：撤掉「发现新版本」和「下载完成」两条通知。
         // 下载完成通知用的是前台服务 id（0x0A51），之前只撤 0x0A52，所以它一直挂着。
         runCatchingCancellable {
