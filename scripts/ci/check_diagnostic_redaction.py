@@ -7,7 +7,7 @@ logcat（崩溃上报关闭后仍可能被用户导出或第三方日志工具�
 2. `Log.<level>(...)` 里用 `.message` 插值：异常正文常见端点 URL、密钥片段与
    请求体。
 
-规则只扫 `app/src/main` 下的 Kotlin 源码，注释行不算。需要保留原样的位置（例如
+规则扫 `app/src/main` 与 `ai/src/main` 的 Kotlin 源码，注释行不算。需要保留原样的位置（例如
 崩溃处理把堆栈写进用户可见的崩溃文件）应改用显式白名单，而不是放宽规则。
 """
 from __future__ import annotations
@@ -18,7 +18,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-DEFAULT_SOURCE_ROOT = ROOT / "app" / "src" / "main"
+DEFAULT_SOURCE_ROOTS = (
+    ROOT / "app" / "src" / "main",
+    ROOT / "ai" / "src" / "main",
+)
 
 PRINT_STACK_TRACE = re.compile(r"\.printStackTrace\(\s*\)")
 LOG_MESSAGE = re.compile(r"\bLog\.[vdiew]\w*\(")
@@ -74,7 +77,12 @@ def scan_tree(source_root: Path) -> list[tuple[str, int, str]]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source-root", default=str(DEFAULT_SOURCE_ROOT))
+    parser.add_argument(
+        "--source-root",
+        action="append",
+        default=None,
+        help="可重复；默认扫 app/src/main 与 ai/src/main",
+    )
     parser.add_argument(
         "--check",
         action="store_true",
@@ -82,12 +90,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    root = Path(args.source_root)
-    if not root.is_dir():
-        print(f"source root not found: {root}", file=sys.stderr)
+    roots = [Path(item) for item in args.source_root] if args.source_root else list(DEFAULT_SOURCE_ROOTS)
+    missing = [root for root in roots if not root.is_dir()]
+    if missing:
+        for root in missing:
+            print(f"source root not found: {root}", file=sys.stderr)
         return 2
 
-    problems = scan_tree(root)
+    problems = [problem for root in roots for problem in scan_tree(root)]
     if not problems:
         print("diagnostic redaction: ok")
         return 0
