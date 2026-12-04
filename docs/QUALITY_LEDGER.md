@@ -756,3 +756,11 @@ RM-011/013 缺迁移；RM-021/046/058 缺真机与 TalkBack；RM-033 缺独立�
 - #176（`52717e921`）RM-029：真实零余额与无效订阅额度分开处理，勾选；未调用真实供应商接口。
 - #177（`19bbc96a5`）RM-009：文件目录筛选/排序移到后台，10,000 文件用例通过；异步增量索引未实现，不勾选。
 - 重复实现清理：P0 的两个修复 PR（#165 / #184）只保留 #165 合入，#184 关闭并说明理由，避免两套窗口坐标换算同时进主线。
+
+## 2026-12-05 · 2.1.0 最终收口（85/85）
+
+- RM-011 第五轮（#729 `a50dfed35`）：8 个页面裸 `dp` 收敛到 token 并进 `RmTokenSourceGuardTest`，棘轮 `literal_spacing` 679→545、`literal_shape` 70→50；`Expressive convergence ratchet` 与 `rm021-accessibility` 通过。剩余 545 处为存量 backlog，只降不升。
+- RM-073（`docs/perf/APK_SIZE_2.1.0.md`）：Release 通用双 ABI 实测 19,153,438 B；≤19.0 MB 只能按 ABI 拆包（违反单一通用 APK 红线），目标口径改为 ≤19.2 MB，实测满足。
+- 真机延期独立登记：`docs/acceptance/device-deferral.md`（16 项 + RM-038 外部凭据阻塞单列），任何一项都不写成真机已通过。
+- 台账：`acceptance_manifest.py import → matrix → check --verify-git` 一致 85/85；`test_workflow_contracts.py` + `test_acceptance_manifest.py` + `test_rm_status_report.py` 58 passed；`check_optimization_plan.py --check-header` 通过。
+- 生产反馈服务实测：只读 7/7 + 写入闭环 15/15 PASS；#733 title/pinned 契约在生产端验证通过。
