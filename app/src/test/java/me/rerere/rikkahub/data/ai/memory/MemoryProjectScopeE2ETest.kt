@@ -33,6 +33,12 @@ class MemoryProjectScopeE2ETest {
     private val dId = Uuid.random()
     private val grantId = Uuid.random()
 
+    companion object {
+        // 会话库作用域在种子与用例之间必须用同一组固定 id，否则随机会话 id 永远召回不到种子记忆。
+        private val S1 = Uuid.random()
+        private val S2 = Uuid.random()
+    }
+
     private lateinit var repository: MemoryRepository
 
     private val assistantA = Assistant(name = "A", id = aId, workspaceId = workspaceId, enableMemory = true)
@@ -48,7 +54,7 @@ class MemoryProjectScopeE2ETest {
     }
 
     @Before
-    fun seed() {
+    fun seed() = runBlocking {
         val dao = FakeMemoryDAO()
         repository = MemoryRepository(dao)
         // 私有库
@@ -57,15 +63,13 @@ class MemoryProjectScopeE2ETest {
         // 项目库
         write(MemoryScopes.projectScope(workspaceId), "/topics/project-w.md", "项目约定：提交前先跑单元测试")
         // 会话库
-        val s1 = Uuid.random()
-        val s2 = Uuid.random()
-        write(MemoryScopes.sessionScope(s1), "/topics/session-1.md", "这场在聊租房合同的押金条款")
-        write(MemoryScopes.sessionScope(s2), "/topics/session-2.md", "另一场在聊菜谱的火候掌握")
+        write(MemoryScopes.sessionScope(S1), "/topics/session-1.md", "这场在聊租房合同的押金条款")
+        write(MemoryScopes.sessionScope(S2), "/topics/session-2.md", "另一场在聊菜谱的火候掌握")
         // 显式共享库
         write(MemoryScopes.sharedScope(grantId), "/topics/shared-g.md", "团队值班轮换按周排表")
     }
 
-    private fun write(scope: String, path: String, body: String) {
+    private suspend fun write(scope: String, path: String, body: String) {
         repository.writeFile(
             scope, path, "---\ntitle: 记录\n---\n\n- [stated] $body",
             MemoryRepository.NEW_FILE_VERSION,
@@ -95,11 +99,9 @@ class MemoryProjectScopeE2ETest {
 
     @Test
     fun `session library does not leak across conversations`() = runBlocking {
-        val s1 = Uuid.random()
-        val s2 = Uuid.random()
         // 两个会话各自的会话库互不可见
-        val inS1 = buildRecallInjection(assistantA, "租房合同押金", false, store(), conversationId = s1)
-        val inS2 = buildRecallInjection(assistantA, "菜谱火候", false, store(), conversationId = s2)
+        val inS1 = buildRecallInjection(assistantA, "租房合同押金", false, store(), conversationId = S1)
+        val inS2 = buildRecallInjection(assistantA, "菜谱火候", false, store(), conversationId = S2)
 
         assertTrue(inS1!!.matches.any { it == "/topics/session-1.md" })
         assertFalse("S2 会话里不能召回 S1 的会话记忆", inS2!!.matches.any { it == "/topics/session-1.md" })
