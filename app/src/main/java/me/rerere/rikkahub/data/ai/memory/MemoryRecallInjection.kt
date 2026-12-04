@@ -74,8 +74,15 @@ internal suspend fun buildRecallInjection(
     val preferences = store.file(primaryScope, MemoryFile.PREFERENCES_PATH)?.takeUnless { it.isOutdated }
     // The renderer owns the aggregate allowance. An earlier candidate may not fit
     // once its path/text is escaped; it must not consume a later candidate's opportunity.
+    // 偏好文件整段注入（每轮都算相关，不该被这一轮的问题筛掉）；召回到的记忆按本轮问题挑条目，
+    // 避免一个领域文件里无关的事实占掉预算，也避免答案条目排在 1 250 字符之后被整段截掉。
+    // 焦点只算一次：同一轮注入里所有候选文件用同一份查询词面。
+    val focus = RecallEntryFocus.of(query)
     val excerpts = (listOfNotNull(preferences) + merged.files.filter { it.path != preferences?.path })
-        .mapNotNull { file -> recallExcerpts(listOf(file), maxChars = maxChars).singleOrNull() }
+        .mapNotNull { file ->
+            val fileFocus = if (file.path == preferences?.path) null else focus
+            recallExcerpts(listOf(file), maxChars, fileFocus).singleOrNull()
+        }
     val matches = merged.files.map { it.path }
     // 按实际发出的 JSON（说明、转义、路径清单）逐字估算；召回现在是独立消息，正文即上限，
     // 不再为旧实现里接在用户消息前的两个换行预留字符。
