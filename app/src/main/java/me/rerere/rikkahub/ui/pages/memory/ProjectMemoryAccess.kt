@@ -4,13 +4,20 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import me.rerere.rikkahub.data.ai.memory.MemoryScopes
+import me.rerere.rikkahub.data.ai.memory.ProjectMemoryIdentity
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 
 /** An explicit workspace library selected by one of its assigned assistants. */
-internal data class ProjectMemoryTarget(val scope: String, val assistantId: String, val name: String)
+internal data class ProjectMemoryTarget(
+    val scope: String,
+    val assistantId: String,
+    val name: String,
+    /** 项目的稳定身份：持久化 workspace id，不随助手变化。 */
+    val identity: ProjectMemoryIdentity,
+)
 
 internal class ProjectMemoryAccess(
     private val assistants: Flow<List<Assistant>>,
@@ -50,7 +57,12 @@ private fun projectTarget(assistant: Assistant?, workspaces: List<WorkspaceEntit
     val member = assistant ?: return null
     val workspaceId = member.workspaceId ?: return null
     val workspace = workspaces.firstOrNull { it.id == workspaceId.toString() } ?: return null
-    return ProjectMemoryTarget(MemoryScopes.projectScope(workspaceId), member.id.toString(), workspace.name)
+    return ProjectMemoryTarget(
+        scope = MemoryScopes.projectScope(workspaceId),
+        assistantId = member.id.toString(),
+        name = workspace.name,
+        identity = ProjectMemoryIdentity(workspaceId, workspace.name),
+    )
 }
 
 /** Internal denial reason mapped to the localized missing-project message by the editor. */

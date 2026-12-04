@@ -5,6 +5,7 @@ import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.repository.FakeMemoryDAO
 import me.rerere.rikkahub.data.repository.MemoryRepository
 import me.rerere.rikkahub.data.repository.memoryId
+import me.rerere.rikkahub.data.repository.projectMemoryUnavailable
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -59,9 +60,11 @@ class ProjectMemoryWriteTest {
     }
 
     @Test
-    fun `project switch without workspace falls back to assistant memory`() {
+    fun `project switch without workspace refuses to fall back to assistant memory`() {
         val noWorkspace = projectAssistant.copy(workspaceId = null)
-        assertEquals(assistantId.toString(), noWorkspace.memoryId)
+        assertEquals(MemoryScopes.UNAVAILABLE_PROJECT_SCOPE, noWorkspace.memoryId)
+        assertTrue("项目模式没有项目时不能展开私有库", MemoryScopes.visibleScopes(noWorkspace).isEmpty())
+        assertTrue(noWorkspace.projectMemoryUnavailable)
     }
 
     @Test

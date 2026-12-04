@@ -172,18 +172,66 @@ internal class HistoryMemoryManager(
      */
     suspend fun prepareIncremental(scope: String, assistant: Assistant): Plan? = withContext(Dispatchers.IO) {
         val since = dao.state(scope)?.lastOrganizedAt ?: 0L
-        // 每个助手的记忆库只吸收自己的聊天：否则给助手 A 整理记忆时，会把其他角色卡的
-        // 私人聊天一起发给模型，写进 A 的库，之后在 A 的对话里被召回注入。
+        // 每个记忆库只吸收自己的聊天：助手库按 assistant_id，项目库按会话固定的
+        // workspace_id，会话库只属于自己的 conversation_id，全局库才允许所有助手。
         val owner = scope.takeIf { it != MemoryRepository.GLOBAL_MEMORY_ID }
         val sources = when {
             scope.startsWith(MemoryScopes.PROJECT_PREFIX) ->
                 projectSources(scope, Long.MIN_VALUE, Long.MAX_VALUE, since.takeIf { it > 0 })
+            scope.startsWith(MemoryScopes.SESSION_PREFIX) -> scopedSources(scope, since)
             since <= 0L -> conversations.historySources(Long.MIN_VALUE, Long.MAX_VALUE, owner)
             else -> conversations.historySourcesUpdatedSince(since, owner)
         }
         if (sources.isEmpty()) return@withContext null
         prepare(scope, assistant, sources)
     }
+
+    private suspend fun scopedSources(scope: String, since: Long): List<HistoryConversationSource> {
+        val filter = MemoryScopes.historyFilter(scope)
+        val scoped = since > 0L
+        return when (filter) {
+            MemoryHistoryFilter.All ->
+                if (scoped) conversations.historySourcesUpdatedSince(since)
+                else conversations.historySourcesScoped(Long.MIN_VALUE, Long.MAX_VALUE)
+            is MemoryHistoryFilter.Assistant ->
+                if (scoped) conversations.historySourcesUpdatedSinceScoped(since, assistantId = filter.assistantId)
+                else conversations.historySourcesScoped(Long.MIN_VALUE, Long.MAX_VALUE, assistantId = filter.assistantId)
+            is MemoryHistoryFilter.Project ->
+                if (scoped) {
+                    conversations.historySourcesUpdatedSinceScoped(since, workspaceId = filter.workspaceId.toString())
+                } else {
+                    conversations.historySourcesScoped(
+                        Long.MIN_VALUE,
+                        Long.MAX_VALUE,
+                        workspaceId = filter.workspaceId.toString(),
+                    )
+                }
+            is MemoryHistoryFilter.Session ->
+                if (scoped) {
+                    conversations.historySourcesUpdatedSinceScoped(since, conversationId = filter.conversationId.toString())
+                } else {
+                    conversations.historySourcesScoped(
+                        Long.MIN_VALUE,
+                        Long.MAX_VALUE,
+                        conversationId = filter.conversationId.toString(),
+                    )
+                }
+        }
+    }
+
+    /** 重新整理选择器：列出目标记忆库允许吸收的会话，而不是只列某个助手的聊天。 */
+    suspend fun sourcesForScope(scope: String, from: Long, until: Long): List<HistoryConversationSource> =
+        withContext(Dispatchers.IO) {
+            when (val filter = MemoryScopes.historyFilter(scope)) {
+                MemoryHistoryFilter.All -> conversations.historySourcesScoped(from, until)
+                is MemoryHistoryFilter.Assistant ->
+                    conversations.historySourcesScoped(from, until, assistantId = filter.assistantId)
+                is MemoryHistoryFilter.Project ->
+                    conversations.historySourcesScoped(from, until, workspaceId = filter.workspaceId.toString())
+                is MemoryHistoryFilter.Session ->
+                    conversations.historySourcesScoped(from, until, conversationId = filter.conversationId.toString())
+            }
+        }
 
     suspend fun lastOrganizedAt(scope: String): Long = withContext(Dispatchers.IO) {
         dao.state(scope)?.lastOrganizedAt ?: 0L

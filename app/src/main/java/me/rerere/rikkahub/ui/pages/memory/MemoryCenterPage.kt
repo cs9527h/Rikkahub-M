@@ -434,6 +434,8 @@ fun MemoryCenterPage(assistantId: String? = null, path: String? = null) {
                 reextractTarget = null
                 vm.startReextract(pickerTarget, sources)
             },
+            // 作用域决定能吸收哪些聊天：项目库按项目、助手库按助手、全局库列全部。
+            targetScope = pickerTarget.scope,
             ownerAssistantId = pickerTarget.sourceOwner,
         )
     }

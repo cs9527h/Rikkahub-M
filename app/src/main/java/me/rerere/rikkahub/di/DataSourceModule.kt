@@ -142,6 +142,8 @@ val dataSourceModule = module {
             memoryRepository = get(),
             conversationRepo = get(),
             consolidationDao = get(),
+            workspaceDao = get(),
+            workspaceRepository = get(),
             settingsStore = get(),
         )
     }

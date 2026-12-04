@@ -39,6 +39,7 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.repository.memoryId
+import me.rerere.rikkahub.data.repository.projectMemoryUnavailable
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.switchItem
 import org.koin.compose.koinInject
@@ -128,7 +129,7 @@ internal fun shareableMemoryTargets(
     assistants: List<Assistant>,
 ): List<Assistant> = assistants
     .asSequence()
-    .filter { it.id != current.id && it.enableMemory && !it.useGlobalMemory }
+    .filter { it.id != current.id && it.enableMemory && !it.useGlobalMemory && !it.projectMemoryUnavailable }
     .distinctBy { it.memoryId }
     .toList()
 

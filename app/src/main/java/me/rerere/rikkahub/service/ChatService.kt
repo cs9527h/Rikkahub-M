@@ -54,6 +54,7 @@ import me.rerere.rikkahub.data.ai.ConversationMetaGenerator
 import me.rerere.rikkahub.data.ai.MemoryConsolidationScheduler
 import me.rerere.rikkahub.data.ai.TranslationHandler
 import me.rerere.rikkahub.data.ai.mcp.McpManager
+import me.rerere.rikkahub.data.ai.memory.MemoryScopes
 import me.rerere.rikkahub.data.ai.prompts.buildCompressPrompt
 import me.rerere.rikkahub.data.ai.tools.InvalidMcpServerNamesException
 import me.rerere.rikkahub.data.ai.tools.shouldUseExternalWebSearch
@@ -86,6 +87,7 @@ import me.rerere.rikkahub.data.model.withToolApproval
 import me.rerere.rikkahub.data.model.withTranslation
 import me.rerere.rikkahub.data.model.withoutConversationFields
 import me.rerere.rikkahub.data.model.withoutUnresumableToolCalls
+import me.rerere.rikkahub.data.repository.MemoryRepository
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.repository.HISTORY_PAGE_SIZE
 import me.rerere.rikkahub.data.repository.FolderRepository
@@ -147,6 +149,7 @@ class ChatService(
     private val filesManager: FilesManager,
     private val folderRepository: FolderRepository,
     private val backgroundShellManager: BackgroundShellManager,
+    private val memoryRepository: MemoryRepository,
 ) {
     /** 一次 agent 运行发给模型的消息，和回复要写进的节点 */
     private class ReplyTarget(val history: List<UIMessage>, val nodeId: Uuid) {
@@ -1659,6 +1662,8 @@ class ChatService(
             previous?.let { filesManager.deleteChatFiles(it.files) }
         }
         sessionManager.removeIfIdle(session)
+        // 会话库只属于这条会话；会话删了就不再保留，避免日后复用同一 id 时旧记忆复活。
+        memoryRepository.purgeScope(MemoryScopes.sessionScope(conversationId))
         // 后台命令随会话一起终止, 撤销删除也不会恢复; 终止要等宽限期, 不阻塞删除
         appScope.launch { backgroundShellManager.killConversation(conversationId) }
     }
@@ -1754,6 +1759,11 @@ class ChatService(
         // 新会话直接落库，打开时再从数据库加载
         val forkConversation = conversationStore.prepareWrite()(fork)
         conversationRepo.insertConversation(forkConversation)
+        // 会话库跟着分支走：新分支继承分叉点之前的会话记忆，之后两边各写各的、互不覆盖。
+        memoryRepository.copyScope(
+            MemoryScopes.sessionScope(source.id),
+            MemoryScopes.sessionScope(forkConversation.id),
+        )
         memoryConsolidationScheduler.onConversationForked(forkConversation)
         return forkConversation
     }

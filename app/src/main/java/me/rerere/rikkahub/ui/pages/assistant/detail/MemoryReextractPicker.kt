@@ -44,7 +44,9 @@ internal fun MemoryReextractPicker(
     history: HistoryMemoryManager,
     onDismiss: () -> Unit,
     onChoose: (List<HistoryConversationSource>) -> Unit,
-    /** 助手 ID 或项目作用域；全局记忆库为 null，允许挑选所有助手的聊天。 */
+    /** 目标记忆库作用域；项目库按项目列出聊天，助手库只列该助手，全局库列全部。 */
+    targetScope: String? = null,
+    /** 兼容旧入口：没有传作用域时，按助手 ID 过滤；null 表示全局，允许挑选所有助手的聊天。 */
     ownerAssistantId: String? = null,
 ) {
     var from by rememberSaveable { mutableStateOf("") }
@@ -57,12 +59,13 @@ internal fun MemoryReextractPicker(
     val fromTime = dateBoundary(from, false)
     val untilTime = dateBoundary(through, true)
     val valid = fromTime != null && untilTime != null && fromTime < untilTime
-    LaunchedEffect(fromTime, untilTime, ownerAssistantId) {
+    LaunchedEffect(fromTime, untilTime, targetScope, ownerAssistantId) {
         sources = null
         failed = false
         if (fromTime != null && untilTime != null && valid) {
             try {
-                sources = history.sources(fromTime, untilTime, ownerAssistantId)
+                sources = targetScope?.let { history.sourcesForScope(it, fromTime, untilTime) }
+                    ?: history.sources(fromTime, untilTime, ownerAssistantId)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

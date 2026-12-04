@@ -2,9 +2,12 @@ package me.rerere.rikkahub.data.db.entity
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity
+@Entity(
+    indices = [Index(value = ["workspace_id"])],
+)
 data class ConversationEntity(
     @PrimaryKey
     val id: String,
@@ -34,4 +37,12 @@ data class ConversationEntity(
     val folderId: String = "",
     @ColumnInfo("config", defaultValue = "")
     val config: String = "",
+    /**
+     * 会话固定绑定的项目（workspace id）的持久化副本，用于按项目筛选会话。
+     *
+     * 值来自 [config] 的 `workspaceId`；空串表示会话还没有固定项目，仍跟随助手。
+     * 这是项目记忆整理/删除/迁移的索引列，不改变产品上的「工作区即项目」设计。
+     */
+    @ColumnInfo("workspace_id", defaultValue = "")
+    val workspaceId: String = "",
 )

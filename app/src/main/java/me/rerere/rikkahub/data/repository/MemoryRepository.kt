@@ -74,6 +74,32 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
     suspend fun getFiles(assistantId: String): List<MemoryFile> =
         memoryDAO.getFilesOfAssistant(assistantId).map { it.toMemoryFile() }
 
+    /**
+     * 会话分叉时把源会话的会话库复制给新会话。
+     *
+     * 只在目标库为空（或同路径不存在）时写入：分支继承记忆，但后续两边各自演进、互不覆盖。
+     * 只复制仍然在库里的文件，最近删除不跟着分支走。
+     */
+    internal suspend fun copyScope(from: String, to: String): Int = writeLock.withLock {
+        if (from.isBlank() || to.isBlank() || from == to) return@withLock 0
+        val source = memoryDAO.getFilesOfAssistant(from)
+        if (source.isEmpty()) return@withLock 0
+        val existingPaths = memoryDAO.getFilesOfAssistant(to).map { it.path }.toSet()
+        val copies = source
+            .filterNot { it.path in existingPaths }
+            .map { it.copy(assistantId = to, updatedAt = System.currentTimeMillis(), deletedAt = 0) }
+        if (copies.isNotEmpty()) memoryDAO.upsertFiles(copies)
+        copies.size
+    }
+
+    /** 会话被删除时清掉它的会话库，避免孤儿记忆在以后复用同一 id 时复活。 */
+    internal suspend fun purgeScope(scope: String): Int = writeLock.withLock {
+        if (scope.isBlank()) return@withLock 0
+        val count = memoryDAO.getFilesOfAssistant(scope).size
+        memoryDAO.deleteFilesOfAssistant(scope)
+        count
+    }
+
     internal suspend fun listForChat(scope: String, prefix: String, limit: Int): List<MemoryFile> =
         memoryDAO.listByPrefix(scope, prefix, limit).map { it.toMemoryFile() }
 
@@ -596,15 +622,22 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
  * 助手读写的记忆库。
  *
  * - 开启全局记忆：所有助手共用 [MemoryRepository.GLOBAL_MEMORY_ID]；
- * - 开启项目记忆且绑定了工作区：读写 `project:<workspaceId>`，同工作区的助手共享一条库；
+ * - 开启项目记忆：读写 `project:<workspaceId>`，同项目的所有会话/助手共享一条库；
+ *   项目尚未绑定时得到 [MemoryScopes.UNAVAILABLE_PROJECT_SCOPE]，**绝不回退到私有库**；
  * - 其余情况：助手私有库 `assistant.id`（默认，保持既有隔离）。
  */
 val Assistant.memoryId: String
     get() = when {
         useGlobalMemory -> MemoryRepository.GLOBAL_MEMORY_ID
-        writeToProjectMemory && workspaceId != null -> MemoryScopes.projectScope(workspaceId)
+        writeToProjectMemory -> workspaceId
+            ?.let(MemoryScopes::projectScope)
+            ?: MemoryScopes.UNAVAILABLE_PROJECT_SCOPE
         else -> id.toString()
     }
+
+/** 项目模式是否因为项目缺失而无法读写；调用方据此跳过工具注册与召回。 */
+val Assistant.projectMemoryUnavailable: Boolean
+    get() = !useGlobalMemory && writeToProjectMemory && workspaceId == null
 
 private fun MemoryFileEntity.toMemoryFile() =
     MemoryFile(path = path, content = content, updatedAt = updatedAt, deletedAt = deletedAt)
