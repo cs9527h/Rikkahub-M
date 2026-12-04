@@ -491,7 +491,7 @@ fun FeedbackAdminDetailPage(feedbackId: Long) {
     val scope = rememberCoroutineScope()
     val repository = remember { FeedbackRepository(context) }
 
-    var item by remember { mutableStateOf<FeedbackItem?>(null) }
+    var detail by remember { mutableStateOf<FeedbackItem?>(null) }
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
     var reply by remember { mutableStateOf("") }
@@ -501,7 +501,7 @@ fun FeedbackAdminDetailPage(feedbackId: Long) {
     suspend fun reload() {
         loading = true
         repository.adminDetail(feedbackId)
-            .onSuccess { item = it; failed = false }
+            .onSuccess { detail = it; failed = false }
             .onFailure { failed = true }
         loading = false
     }
@@ -525,7 +525,7 @@ fun FeedbackAdminDetailPage(feedbackId: Long) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) { CircularProgressIndicator() }
 
-            failed || item == null -> Column(
+            failed || detail == null -> Column(
                 Modifier.fillMaxSize().padding(innerPadding),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -536,7 +536,7 @@ fun FeedbackAdminDetailPage(feedbackId: Long) {
                 }
             }
 
-            else -> item?.let { value ->
+            else -> detail?.let { value ->
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = innerPadding,
@@ -627,7 +627,7 @@ fun FeedbackAdminDetailPage(feedbackId: Long) {
                                         scope.launch {
                                             busy = true
                                             repository.adminReply(feedbackId, reply)
-                                                .onSuccess { item = it; reply = "" }
+                                                .onSuccess { detail = it; reply = "" }
                                                 .onFailure { failed = true }
                                             busy = false
                                         }
