@@ -68,9 +68,9 @@ object Diagnostics {
      * 只写枚举码与次数：不写堆栈、线程名、异常 message、文件路径或任何正文。
      */
     fun recordPendingCrash(context: Context, code: DiagnosticsMetrics.ErrorCode) {
-        // 用户关掉诊断后不再落任何新数据：连本机的崩溃计数也不写，
+        // 用户关掉诊断或关掉匿名统计后都不再落任何新数据：连本机的崩溃计数也不写，
         // 否则关闭期间攒下的计数会在重新打开时被当成「刚发生」上传。
-        if (!isEnabled(context)) return
+        if (!shouldRecordCrash(isEnabled(context), Telemetry.isCollectionAllowed(context))) return
         val store = prefs(context)
         val key = pendingCrashKey(code)
         val next = (store.getLong(key, 0L) + 1L).coerceAtMost(MAX_PENDING_CRASHES)
@@ -392,6 +392,15 @@ internal fun classifyCrash(stackTrace: String): DiagnosticsMetrics.ErrorCode = w
 /** 手动诊断上传必须同时具备用户明确操作和打开的统计开关。 */
 internal fun canUploadManually(explicitlyConfirmed: Boolean, statisticsAllowed: Boolean): Boolean =
     explicitlyConfirmed && statisticsAllowed
+
+/**
+ * 崩溃计数是否该落本地：诊断开关与匿名统计主开关必须同时打开。
+ *
+ * 与 [shouldAutoUpload] 同一个口径，区别只在于一个决定「写不写本地」，
+ * 一个决定「发不发网络」——两者都不能只看其中一个开关。
+ */
+internal fun shouldRecordCrash(diagnosticsEnabled: Boolean, statisticsEnabled: Boolean): Boolean =
+    diagnosticsEnabled && statisticsEnabled
 
 /** 自动诊断上传的纯策略，供 JVM 测试；手动“立即上传”不走这里。 */
 internal fun shouldAutoUpload(

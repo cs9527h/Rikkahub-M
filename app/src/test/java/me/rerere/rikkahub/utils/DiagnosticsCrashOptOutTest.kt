@@ -31,9 +31,9 @@ class DiagnosticsCrashOptOutTest {
         val body = functionBody("fun recordPendingCrash(")
         assertTrue(
             "recordPendingCrash 必须先检查 isEnabled，否则关闭期间仍会攒崩溃计数",
-            body.contains("if (!isEnabled(context)) return"),
+            body.contains("if (!shouldRecordCrash(isEnabled(context), Telemetry.isCollectionAllowed(context))) return"),
         )
-        val guardAt = body.indexOf("if (!isEnabled(context)) return")
+        val guardAt = body.indexOf("if (!shouldRecordCrash(")
         val firstWriteAt = body.indexOf("store.edit")
         assertTrue("开关检查必须在写 prefs 之前", guardAt >= 0 && firstWriteAt > guardAt)
     }
