@@ -31,7 +31,11 @@ for class in $(printf '%s' "$classes" | tr ',' ' '); do
     exit 1
   fi
   mkdir -p app/build/outputs/androidTest-results
-  cp -R app/build/outputs/androidTest-results/. "$out/"
+  # AGP 每次运行都写同一个文件名（TEST-<device>.xml），平铺合并会把上一类的报告覆盖掉：
+  # 上一轮平铺后 verify 报「required case or class not executed: ChatDraftSwitchWhileGeneratingTest#...」，
+  # 而三次运行的 cases 其实是 1 + 1 + 7。按类名分目录保存，rglob 仍能一次找全。
+  mkdir -p "$out/$class"
+  cp -R app/build/outputs/androidTest-results/. "$out/$class/"
   echo "::endgroup::"
 done
 

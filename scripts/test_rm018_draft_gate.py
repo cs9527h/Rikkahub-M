@@ -106,7 +106,7 @@ class Rm018DraftGateTest(unittest.TestCase):
         runner = RUNNER_SCRIPT.read_text(encoding="utf-8")
         self.assertIn("""for class in $(printf '%s' "$classes" | tr ',' ' ')""", runner)
         self.assertIn("-Pandroid.testInstrumentationRunnerArguments.class=$class", runner)
-        self.assertIn('"$out/"', runner)
+        self.assertIn('"$out/$class/"', runner)
 
     def test_runner_script_is_wired_into_the_trigger_paths(self):
         """改逐类执行脚本本身也要触发门禁，否则改坏了不会被发现。"""
