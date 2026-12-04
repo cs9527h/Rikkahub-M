@@ -1,0 +1,347 @@
+package me.rerere.rikkahub.data.presets
+
+import android.content.Context
+import android.content.res.AssetManager
+import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import me.rerere.common.util.formatExceptionForLog
+import me.rerere.rikkahub.data.ai.mcp.McpCommonOptions
+import me.rerere.rikkahub.data.ai.mcp.McpServerConfig
+import me.rerere.rikkahub.data.datastore.Settings
+import me.rerere.rikkahub.data.datastore.SettingsStore
+import java.io.File
+import kotlin.uuid.Uuid
+
+/**
+ * 官方预制扩展的安装器：唯一负责“清单 → 用户配置”的落地。
+ *
+ * 硬规则（对应产品要求第五节）：
+ * - 用户删除过（state.removed）的项，安装器永远跳过；升级、重启、恢复备份都不复活；
+ * - 用户禁用（state.disabled）的项保留文件但不可见、不进入模型请求；
+ * - 用户改过（state.userModified）的项升级时不覆盖；
+ * - 删除只动这一项：不碰其他 MCP、技能目录与聊天记录。
+ */
+class PresetInstaller(
+    private val context: Context,
+    private val settingsStore: SettingsStore,
+    private val catalog: PresetCatalog = loadCatalog(context),
+) {
+    companion object {
+        private const val TAG = "PresetInstaller"
+        private const val ASSET_ROOT = "presets"
+        private const val CATALOG_ASSET = "$ASSET_ROOT/catalog.json"
+
+        fun loadCatalog(context: Context): PresetCatalog = runCatching {
+            PresetCatalogLoader.parse(context.assets.open(CATALOG_ASSET).bufferedReader().use { it.readText() })
+        }.getOrElse {
+            Log.w(TAG, formatExceptionForLog("presets.catalog", it))
+            PresetCatalog()
+        }
+
+        fun skillsRoot(context: Context): File =
+            context.filesDir.resolve(me.rerere.rikkahub.data.files.FileFolders.SKILLS)
+
+        /**
+         * 禁用的预制技能名：SkillManager 用它把技能从“可用列表”里摘掉，
+         * 这样模型系统提示与 use_skill 都看不到它，文件仍保留以便恢复。
+         */
+        fun hiddenSkillNames(settings: Settings, catalog: PresetCatalog): Set<String> {
+            val bySkill = catalog.items
+                .filter { it.kind == PresetKind.SKILL && !it.skillName.isNullOrBlank() }
+                .associateBy { it.id }
+            return settings.presetExtensions.mapNotNull { state ->
+                val item = bySkill[state.id] ?: return@mapNotNull null
+                if (state.removed || state.disabled) item.skillName else null
+            }.toSet()
+        }
+    }
+
+    /** 启动/进入设置时调用：补齐缺失项，跳过用户删过的。返回是否有变更。 */
+    suspend fun sync(): Boolean = withContext(Dispatchers.IO) {
+        val settings = settingsStore.settingsFlow.value
+        val plan = planInstall(settings, existingSkillNames())
+        if (plan.isEmpty()) return@withContext false
+
+        // 先落文件：文件失败就不写状态，避免“标记已装但目录缺失”
+        plan.skillsToInstall.forEach { installSkillFiles(it) }
+
+        settingsStore.update { current ->
+            var servers = current.mcpServers
+            plan.mcpToAdd.forEach { item ->
+                val id = PresetCatalogLoader.stableServerId(item.id)
+                if (servers.none { it.id.toString() == id }) {
+                    servers = servers + buildServer(item, id, enabled = !plan.disabledIds.contains(item.id))
+                }
+            }
+            // 禁用状态同步到 MCP 的 enable 位
+            val disabled = plan.disabledIds
+            servers = servers.map { server ->
+                val owner = plan.serverOwner[server.id.toString()] ?: return@map server
+                if (owner in disabled) server.withEnabled(false) else server
+            }
+            current.copy(
+                mcpServers = servers,
+                presetExtensions = plan.nextStates,
+            )
+        }
+        true
+    }
+
+    suspend fun setEnabled(presetId: String, enabled: Boolean): Boolean = withContext(Dispatchers.IO) {
+        val item = catalog.items.firstOrNull { it.id == presetId } ?: return@withContext false
+        settingsStore.update { settings ->
+            val state = settings.presetExtensions.stateOf(presetId)
+                .copy(disabled = !enabled, removed = false, updatedAt = System.currentTimeMillis())
+            var servers = settings.mcpServers
+            if (item.kind == PresetKind.MCP) {
+                val serverId = state.serverId ?: PresetCatalogLoader.stableServerId(item.id)
+                servers = servers.map { server ->
+                    if (server.id.toString() == serverId) server.withEnabled(enabled) else server
+                }
+            }
+            settings.copy(
+                mcpServers = servers,
+                presetExtensions = settings.presetExtensions.upsert(state),
+                assistants = if (item.kind == PresetKind.SKILL && item.skillName != null) {
+                    settings.assistants.map { assistant ->
+                        val names = if (enabled) {
+                            assistant.enabledSkills + item.skillName
+                        } else {
+                            assistant.enabledSkills - item.skillName
+                        }
+                        if (names == assistant.enabledSkills) assistant else assistant.copy(enabledSkills = names)
+                    }
+                } else settings.assistants,
+            )
+        }
+        true
+    }
+
+    /** 用户删除：停止加载、移除配置、删文件、清状态为 removed，之后永不自动恢复。 */
+    suspend fun remove(presetId: String): Boolean = withContext(Dispatchers.IO) {
+        val item = catalog.items.firstOrNull { it.id == presetId } ?: return@withContext false
+        if (item.kind == PresetKind.SKILL && item.skillName != null) {
+            deleteSkillFiles(item.skillName)
+        }
+        settingsStore.update { settings ->
+            val state = settings.presetExtensions.stateOf(presetId)
+                .copy(removed = true, disabled = false, serverId = null, updatedAt = System.currentTimeMillis())
+            val servers = if (item.kind == PresetKind.MCP) {
+                val serverId = state.serverId ?: PresetCatalogLoader.stableServerId(item.id)
+                settings.mcpServers.filterNot { it.id.toString() == serverId }
+            } else settings.mcpServers
+            settings.copy(
+                mcpServers = servers,
+                presetExtensions = settings.presetExtensions.upsert(state),
+                assistants = if (item.kind == PresetKind.SKILL && item.skillName != null) {
+                    settings.assistants.map { assistant ->
+                        if (item.skillName in assistant.enabledSkills) {
+                            assistant.copy(enabledSkills = assistant.enabledSkills - item.skillName)
+                        } else assistant
+                    }
+                } else settings.assistants,
+            )
+        }
+        true
+    }
+
+    /** 用户主动恢复：清 removed/disabled 后重新安装。 */
+    suspend fun restore(presetId: String): Boolean = withContext(Dispatchers.IO) {
+        val item = catalog.items.firstOrNull { it.id == presetId } ?: return@withContext false
+        settingsStore.update { settings ->
+            settings.copy(
+                presetExtensions = settings.presetExtensions.upsert(
+                    settings.presetExtensions.stateOf(presetId)
+                        .copy(removed = false, disabled = false, userModified = false, updatedAt = System.currentTimeMillis()),
+                ),
+            )
+        }
+        if (item.kind == PresetKind.SKILL) installSkillFiles(item)
+        sync()
+        true
+    }
+
+    suspend fun removeAllPresets(): Int = withContext(Dispatchers.IO) {
+        var count = 0
+        catalog.items.forEach { item ->
+            if (remove(item.id)) count++
+        }
+        count
+    }
+
+    suspend fun restoreAll(): Int = withContext(Dispatchers.IO) {
+        var count = 0
+        catalog.items.forEach { item ->
+            if (restore(item.id)) count++
+        }
+        count
+    }
+
+    /** 用户编辑过配置后调用：升级不再覆盖它。 */
+    suspend fun markUserModified(presetId: String) = withContext(Dispatchers.IO) {
+        settingsStore.update { settings ->
+            settings.copy(
+                presetExtensions = settings.presetExtensions.upsert(
+                    settings.presetExtensions.stateOf(presetId).copy(userModified = true, updatedAt = System.currentTimeMillis()),
+                ),
+            )
+        }
+    }
+
+    fun definitions(): List<PresetDefinition> = catalog.items
+
+    // ---- 纯计划：不碰 IO，便于单测 ----
+
+    internal data class InstallPlan(
+        val skillsToInstall: List<PresetDefinition> = emptyList(),
+        val mcpToAdd: List<PresetDefinition> = emptyList(),
+        val nextStates: List<PresetExtensionState> = emptyList(),
+        val disabledIds: Set<String> = emptySet(),
+        val serverOwner: Map<String, String> = emptyMap(),
+        val stateChanged: Boolean = false,
+    ) {
+        fun isEmpty(): Boolean =
+            skillsToInstall.isEmpty() && mcpToAdd.isEmpty() && !stateChanged
+    }
+
+    internal fun existingSkillNames(): Set<String> = skillsRoot(context).listFiles()
+        ?.filter { it.isDirectory && !it.name.startsWith(".") }
+        ?.map { it.name }?.toSet().orEmpty()
+
+    internal fun planInstall(settings: Settings, existingSkills: Set<String>): InstallPlan =
+        computeInstallPlan(catalog, settings, existingSkills)
+
+    // ---- 文件与配置 ----
+
+    private fun installSkillFiles(item: PresetDefinition) {
+        val skillName = item.skillName ?: return
+        val root = skillsRoot(context)
+        if (!root.exists()) root.mkdirs()
+        val target = root.resolve(skillName)
+        // 只在目录不存在时复制：用户改过的技能不覆盖
+        if (target.exists()) return
+        val staging = root.resolve(".$skillName.staging")
+        staging.deleteRecursively()
+        staging.mkdirs()
+        runCatching {
+            context.assets.copyTree("$ASSET_ROOT/skills/$skillName", staging)
+            if (!staging.renameTo(target)) error("rename failed")
+        }.onFailure {
+            staging.deleteRecursively()
+            Log.w(TAG, formatExceptionForLog("presets.install-skill:$skillName", it))
+        }
+    }
+
+    private fun deleteSkillFiles(skillName: String) {
+        val root = skillsRoot(context)
+        val target = root.resolve(skillName)
+        if (target.parentFile?.canonicalFile == root.canonicalFile) target.deleteRecursively()
+    }
+
+    private fun buildServer(item: PresetDefinition, id: String, enabled: Boolean): McpServerConfig {
+        val options = McpCommonOptions(enable = enabled, name = item.name)
+        return when (item.transport) {
+            "sse" -> McpServerConfig.SseTransportServer(
+                id = Uuid.parse(id),
+                commonOptions = options,
+                url = item.url.orEmpty(),
+            )
+            else -> McpServerConfig.StreamableHTTPServer(
+                id = Uuid.parse(id),
+                commonOptions = options,
+                url = item.url.orEmpty(),
+            )
+        }
+    }
+
+    private fun McpServerConfig.withEnabled(enabled: Boolean): McpServerConfig =
+        clone(commonOptions = commonOptions.copy(enable = enabled))
+
+    private fun AssetManager.copyTree(assetPath: String, target: File) {
+        val children = list(assetPath).orEmpty()
+        if (children.isNotEmpty()) {
+            target.mkdirs()
+            children.forEach { copyTree("$assetPath/$it", target.resolve(it)) }
+            return
+        }
+        try {
+            open(assetPath).use { input -> target.outputStream().use { input.copyTo(it) } }
+        } catch (_: Exception) {
+            target.mkdirs()
+        }
+    }
+
+}
+
+internal fun List<PresetExtensionState>.stateOf(id: String): PresetExtensionState =
+    firstOrNull { it.id == id } ?: PresetExtensionState(id = id)
+
+internal fun List<PresetExtensionState>.upsert(state: PresetExtensionState): List<PresetExtensionState> =
+    map { if (it.id == state.id) state else it } + if (any { it.id == state.id }) emptyList() else listOf(state)
+
+/** 纯计划计算：不碰 Android/IO，单测直接喂 catalog 与已存在的技能目录名。 */
+internal fun computeInstallPlan(
+    catalog: PresetCatalog,
+    settings: Settings,
+    existingSkills: Set<String>,
+): PresetInstaller.InstallPlan {
+
+    val servers = settings.mcpServers
+    val states = settings.presetExtensions
+    val nextStates = mutableListOf<PresetExtensionState>()
+    val skills = mutableListOf<PresetDefinition>()
+    val mcps = mutableListOf<PresetDefinition>()
+    val disabled = mutableSetOf<String>()
+    val owner = mutableMapOf<String, String>()
+
+    catalog.items.forEach { item ->
+        val state = states.stateOf(item.id)
+        owner[state.serverId ?: PresetCatalogLoader.stableServerId(item.id)] = item.id
+        if (state.removed) {
+        nextStates += state
+        return@forEach
+        }
+        if (state.disabled) disabled += item.id
+
+        val installed = state.serverId != null &&
+        servers.any { it.id.toString() == state.serverId }
+        val skillPresent = item.skillName != null && item.skillName in existingSkills
+        val needsInstall = when (item.kind) {
+        PresetKind.SKILL -> !skillPresent
+        PresetKind.MCP -> !installed
+        }
+        val needsUpgrade = !needsInstall &&
+        !state.userModified &&
+        state.installedVersion < item.version
+
+        if (needsInstall) {
+        when (item.kind) {
+            PresetKind.SKILL -> skills += item
+            PresetKind.MCP -> mcps += item
+        }
+        }
+        if (needsInstall || needsUpgrade) {
+        nextStates += state.copy(
+            installedVersion = item.version,
+            serverId = if (item.kind == PresetKind.MCP) {
+            state.serverId ?: PresetCatalogLoader.stableServerId(item.id)
+            } else null,
+            updatedAt = System.currentTimeMillis(),
+        )
+        } else if (state.installedVersion == 0) {
+        // 已存在文件但清单里没记录（例如用户自己装过同名技能）：只补记录，不覆盖
+        nextStates += state.copy(
+            installedVersion = item.version,
+            userModified = true,
+            updatedAt = System.currentTimeMillis(),
+        )
+        } else {
+        nextStates += state
+        }
+    }
+
+    val next = catalog.items.map { item -> nextStates.first { it.id == item.id } }
+    val changed = next.associateBy { it.id } != states.associateBy { it.id }
+    return InstallPlan(skills, mcps, next, disabled, owner, changed)
+}

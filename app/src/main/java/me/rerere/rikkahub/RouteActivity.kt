@@ -131,6 +131,7 @@ import me.rerere.rikkahub.ui.pages.setting.SettingThemePage
 import me.rerere.rikkahub.ui.pages.setting.SettingFilesPage
 import me.rerere.rikkahub.ui.pages.setting.SettingMcpDetailPage
 import me.rerere.rikkahub.ui.pages.setting.SettingMcpPage
+import me.rerere.rikkahub.ui.pages.setting.SettingPresetsPage
 import me.rerere.rikkahub.ui.pages.setting.SettingModelPage
 import me.rerere.rikkahub.ui.pages.setting.SettingPage
 import me.rerere.rikkahub.ui.pages.setting.SettingProviderDetailPage
@@ -599,6 +600,10 @@ class RouteActivity : ComponentActivity() {
                                 SettingMediaProviderDetailPage(id = Uuid.parse(key.providerId))
                             }
 
+                            entry<Screen.SettingPresets> {
+                                SettingPresetsPage()
+                            }
+
                             entry<Screen.SettingMcp> {
                                 SettingMcpPage()
                             }
@@ -871,6 +876,9 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data class SettingMediaProviderDetail(val providerId: String) : Screen
+
+    @Serializable
+    data object SettingPresets : Screen
 
     @Serializable
     data object SettingMcp : Screen
