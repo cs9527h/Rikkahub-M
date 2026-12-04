@@ -31,6 +31,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.lang.ref.WeakReference
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.runBlocking
 
 /**
  * RM-064：反复进出会话页之后，页面持有的对象必须能被回收。
@@ -163,7 +164,7 @@ class ChatSessionRetentionTest {
     }
 
     /** 写一条真实 Room 会话，让会话页走的是完整加载路径，而不是空态占位。 */
-    private fun seedConversation(context: Context, nodeCount: Int): String {
+    private fun seedConversation(context: Context, nodeCount: Int): String = runBlocking {
         val db = AppDatabaseFactory.create(context)
         val conversationId = Uuid.random().toString()
         val now = System.currentTimeMillis()
@@ -199,10 +200,10 @@ class ChatSessionRetentionTest {
             }
         )
         db.close()
-        return conversationId
+        conversationId
     }
 
-    private fun deleteConversation(context: Context, conversationId: String) {
+    private fun deleteConversation(context: Context, conversationId: String) = runBlocking {
         val db = AppDatabaseFactory.create(context)
         try {
             val entity = db.conversationDao().getConversationById(conversationId)
