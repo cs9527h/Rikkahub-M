@@ -1668,6 +1668,11 @@
   <string name="setting_model_page_memory_model">기억 통합 모델</string>
   <string name="setting_model_page_memory_model_desc">기억 정리용 모델, 비우면 빠른 모델</string>
   <string name="setting_model_page_memory_model_follow_fast">빠른 모델과 동일</string>
+  <string name="setting_model_page_memory_embedding">기억 임베딩</string>
+  <string name="setting_model_page_memory_embedding_model_desc">기억 검색에 사용할 임베딩 모델(비우면 로컬 임베딩)</string>
+  <string name="setting_model_page_memory_embedding_enabled">원격 임베딩 사용</string>
+  <string name="setting_model_page_memory_embedding_offline">로컬 임베딩</string>
+  <string name="setting_model_page_memory_embedding_desc">공급자의 /embeddings로 의미 검색을 보강하며, 사용할 수 없으면 키워드 검색으로 대체합니다</string>
   <string name="background_tasks_running">백그라운드 작업: %1$d개 실행 중</string>
   <string name="background_tasks_title">백그라운드 작업</string>
   <string name="background_tasks_empty">이 대화에는 백그라운드 작업이 없습니다</string>

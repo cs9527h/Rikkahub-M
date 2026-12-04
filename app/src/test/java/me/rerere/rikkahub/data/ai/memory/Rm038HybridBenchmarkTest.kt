@@ -1,4 +1,5 @@
 package me.rerere.rikkahub.data.ai.memory
+import kotlinx.coroutines.runBlocking
 
 import me.rerere.rikkahub.data.model.MemoryFile
 import org.junit.Assert.assertTrue
@@ -86,7 +87,7 @@ class Rm038HybridBenchmarkTest {
     )
 
     @Test
-    fun `keyword vs hybrid benchmark writes report`() {
+    fun `keyword vs hybrid benchmark writes report`() = runBlocking {
         val files = corpus.map { it.toMemoryFile() }
         val provider = LocalDeterministicEmbeddingProvider()
 
@@ -111,7 +112,7 @@ class Rm038HybridBenchmarkTest {
         assertTrue("混合路径无答案误召回必须为 0", hybrid.noAnswerFalsePositive == 0)
     }
 
-    private fun evaluate(
+    private suspend fun evaluate(
         group: String,
         files: List<MemoryFile>,
         provider: EmbeddingProvider,

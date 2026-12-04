@@ -104,6 +104,15 @@ internal val SETTINGS_FIELDS: List<SettingsField<*, *>> = with(SettingsStore) {
         reasoningLevel(MEMORY_MODEL_REASONING_LEVEL, Settings::memoryModelReasoningLevel) {
             copy(memoryModelReasoningLevel = it)
         },
+        plain(MEMORY_EMBEDDING_ENABLED, Settings::memoryEmbeddingEnabled) { copy(memoryEmbeddingEnabled = it) },
+        SettingsField(
+            MEMORY_EMBEDDING_MODEL,
+            Settings::memoryEmbeddingModelId,
+            { copy(memoryEmbeddingModelId = it) },
+            // 没选时不存这个 key
+            encode = { it?.toString() },
+            decode = { Uuid.parse(it) },
+        ),
         plain(MEMORY_RUN_TOKEN_BUDGET, Settings::memoryRunTokenBudget) { copy(memoryRunTokenBudget = it) },
         plain(MEMORY_DAILY_TOKEN_BUDGET, Settings::memoryDailyTokenBudget) { copy(memoryDailyTokenBudget = it) },
         uuid(TRANSLATE_MODEL, Settings::translateModeId) { copy(translateModeId = it) },

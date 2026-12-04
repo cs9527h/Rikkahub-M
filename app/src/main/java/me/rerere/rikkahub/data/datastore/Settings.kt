@@ -47,6 +47,13 @@ data class Settings(
     /** 每天整理的估算 Token 预算，0 表示不限制。 */
     val memoryDailyTokenBudget: Int = 0,
     val memoryModelReasoningLevel: ReasoningLevel = ReasoningLevel.AUTO,
+    /**
+     * 记忆召回是否使用远端 embedding（OpenAI 兼容 `/embeddings`）。
+     * 关闭或没选模型时走内置离线确定性向量：不联网、不需要 Key，行为与纯关键词召回一致。
+     */
+    val memoryEmbeddingEnabled: Boolean = false,
+    /** 远端 embedding 用的模型；为空时回退到本地确定性向量，不报错。 */
+    val memoryEmbeddingModelId: Uuid? = null,
     val imageGenerationModelId: Uuid = Uuid.random(),
     val enableAutoTitle: Boolean = true,
     val titlePrompt: String = DEFAULT_TITLE_PROMPT,

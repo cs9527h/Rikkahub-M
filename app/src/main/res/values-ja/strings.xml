@@ -1668,6 +1668,11 @@
   <string name="setting_model_page_memory_model">記憶整理モデル</string>
   <string name="setting_model_page_memory_model_desc">記憶整理用モデル、空欄は高速モデル</string>
   <string name="setting_model_page_memory_model_follow_fast">高速モデルと同じ</string>
+  <string name="setting_model_page_memory_embedding">記憶の埋め込み</string>
+  <string name="setting_model_page_memory_embedding_model_desc">記憶の検索に使う埋め込みモデル（空 = ローカル埋め込み）</string>
+  <string name="setting_model_page_memory_embedding_enabled">リモート埋め込みを使用</string>
+  <string name="setting_model_page_memory_embedding_offline">ローカル埋め込み</string>
+  <string name="setting_model_page_memory_embedding_desc">プロバイダーの /embeddings で意味検索を補助。利用できない場合はキーワード検索に戻ります</string>
   <string name="background_tasks_running">バックグラウンドタスク: %1$d件実行中</string>
   <string name="background_tasks_title">バックグラウンドタスク</string>
   <string name="background_tasks_empty">この会話にはバックグラウンドタスクはありません</string>

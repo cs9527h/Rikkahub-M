@@ -1685,6 +1685,11 @@
   <string name="setting_model_page_memory_model">Memory Consolidation Model</string>
   <string name="setting_model_page_memory_model_desc">Model for memory curation; empty = fast model</string>
   <string name="setting_model_page_memory_model_follow_fast">Same as fast model</string>
+  <string name="setting_model_page_memory_embedding">Memory embedding</string>
+  <string name="setting_model_page_memory_embedding_model_desc">Embedding model used for memory recall; empty = offline vectors</string>
+  <string name="setting_model_page_memory_embedding_enabled">Use remote embedding</string>
+  <string name="setting_model_page_memory_embedding_offline">Offline vectors</string>
+  <string name="setting_model_page_memory_embedding_desc">Semantic recall via the provider /embeddings endpoint; falls back to keyword search when unavailable</string>
   <string name="background_tasks_running">Background tasks: %1$d running</string>
   <string name="background_tasks_title">Background tasks</string>
   <string name="background_tasks_empty">No background tasks in this conversation</string>

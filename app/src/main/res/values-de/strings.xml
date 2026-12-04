@@ -1671,6 +1671,11 @@
   <string name="setting_model_page_memory_model">Erinnerungskonsolidierungsmodell</string>
   <string name="setting_model_page_memory_model_desc">Modell fürs Gedächtnis; leer = schnelles</string>
   <string name="setting_model_page_memory_model_follow_fast">Wie das schnelle Modell</string>
+  <string name="setting_model_page_memory_embedding">Memory-Embedding</string>
+  <string name="setting_model_page_memory_embedding_model_desc">Embedding-Modell für die Erinnerungssuche; leer = lokales Embedding</string>
+  <string name="setting_model_page_memory_embedding_enabled">Remote-Embedding verwenden</string>
+  <string name="setting_model_page_memory_embedding_offline">Lokales Embedding</string>
+  <string name="setting_model_page_memory_embedding_desc">Semantische Suche über /embeddings des Anbieters; bei Ausfall Rückfall auf Stichwortsuche</string>
   <string name="background_tasks_running">Hintergrundaufgaben: %1$d laufen</string>
   <string name="background_tasks_title">Hintergrundaufgaben</string>
   <string name="background_tasks_empty">Keine Hintergrundaufgaben in dieser Unterhaltung</string>

@@ -52,7 +52,7 @@ class MemoryRepositoryEmbeddingFallbackTest {
         val repository = repositoryWithFiles()
         repository.embeddingProvider = object : EmbeddingProvider {
             override val dimension: Int = 128
-            override fun embed(text: String): FloatArray? = null
+            override suspend fun embed(text: String): FloatArray? = null
         }
 
         val result = repository.searchRecallWithDiagnostics(scope, "渡船自行车怎么上车", limit = 5)

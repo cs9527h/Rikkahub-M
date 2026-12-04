@@ -1644,6 +1644,11 @@
   <string name="setting_model_page_memory_model">โมเดลการรวมความจำ</string>
   <string name="setting_model_page_memory_model_desc">โมเดลที่ใช้จัดระเบียบบทสนทนาให้เป็นความจำระยะยาวในเบื้องหลัง จะใช้โมเดลแบบเร็วเมื่อไม่ได้ตั้งค่า</string>
   <string name="setting_model_page_memory_model_follow_fast">เหมือนกับโมเดลแบบเร็ว</string>
+  <string name="setting_model_page_memory_embedding">การฝังความจำ</string>
+  <string name="setting_model_page_memory_embedding_model_desc">โมเดลการฝังที่ใช้ค้นคืนความจำ; ว่าง = ฝังในเครื่อง</string>
+  <string name="setting_model_page_memory_embedding_enabled">ใช้การฝังระยะไกล</string>
+  <string name="setting_model_page_memory_embedding_offline">ฝังในเครื่อง</string>
+  <string name="setting_model_page_memory_embedding_desc">ค้นหาเชิงความหมายผ่าน /embeddings ของผู้ให้บริการ หากใช้ไม่ได้จะกลับไปค้นด้วยคำ</string>
   <string name="background_tasks_running">งานเบื้องหลัง: %1$d รายการกำลังทำงาน</string>
   <string name="background_tasks_title">งานเบื้องหลัง</string>
   <string name="background_tasks_empty">ไม่มีงานเบื้องหลังในบทสนทนานี้</string>

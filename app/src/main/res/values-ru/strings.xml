@@ -1668,6 +1668,11 @@
   <string name="setting_model_page_memory_model">Модель консолидации памяти</string>
   <string name="setting_model_page_memory_model_desc">Модель для памяти; пусто — быстрая</string>
   <string name="setting_model_page_memory_model_follow_fast">Как у быстрой модели</string>
+  <string name="setting_model_page_memory_embedding">Эмбеддинг памяти</string>
+  <string name="setting_model_page_memory_embedding_model_desc">Модель эмбеддинга для поиска по памяти; пусто = локальный эмбеддинг</string>
+  <string name="setting_model_page_memory_embedding_enabled">Использовать удалённый эмбеддинг</string>
+  <string name="setting_model_page_memory_embedding_offline">Локальный эмбеддинг</string>
+  <string name="setting_model_page_memory_embedding_desc">Семантический поиск через /embeddings провайдера; при недоступности — откат к поиску по словам</string>
   <string name="background_tasks_running">Фоновые задачи: %1$d в работе</string>
   <string name="background_tasks_title">Фоновые задачи</string>
   <string name="background_tasks_empty">В этом диалоге нет фоновых задач</string>

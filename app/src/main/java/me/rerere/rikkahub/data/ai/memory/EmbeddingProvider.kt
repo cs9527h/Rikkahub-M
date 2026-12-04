@@ -23,7 +23,7 @@ interface EmbeddingProvider {
      * 把一段文本编码成定长向量；算不出时返回 null。
      * 返回的向量维度必须与该实现的 [dimension] 一致。
      */
-    fun embed(text: String): FloatArray?
+    suspend fun embed(text: String): FloatArray?
 
     /** 向量维度；同一次召回里记忆向量与查询向量必须同维度。 */
     val dimension: Int

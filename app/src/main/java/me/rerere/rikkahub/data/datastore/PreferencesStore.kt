@@ -117,6 +117,8 @@ class SettingsStore internal constructor(
         val FAST_MODEL_REASONING_LEVEL = stringPreferencesKey("fast_model_reasoning_level")
         val MEMORY_MODEL = stringPreferencesKey("memory_model")
         val MEMORY_MODEL_REASONING_LEVEL = stringPreferencesKey("memory_model_reasoning_level")
+        val MEMORY_EMBEDDING_ENABLED = booleanPreferencesKey("memory_embedding_enabled")
+        val MEMORY_EMBEDDING_MODEL = stringPreferencesKey("memory_embedding_model")
         val MEMORY_RUN_TOKEN_BUDGET = intPreferencesKey("memory_run_token_budget")
         val MEMORY_DAILY_TOKEN_BUDGET = intPreferencesKey("memory_daily_token_budget")
         val TRANSLATE_MODEL = stringPreferencesKey("translate_model")

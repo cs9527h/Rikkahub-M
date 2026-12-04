@@ -59,6 +59,8 @@ class SettingsFieldsTest {
         assertEquals("title", stored["title_prompt"])
         assertEquals("00000000-0000-0000-0000-000000000001", stored["chat_model"])
         assertEquals("LOW", stored["fast_model_reasoning_level"])
+        assertEquals(true, stored["memory_embedding_enabled"])
+        assertEquals("00000000-0000-0000-0000-000000000032", stored["memory_embedding_model"])
         assertEquals("""[{"id":"00000000-0000-0000-0000-000000000007","name":"tag"}]""", stored["assistant_tags"])
         assertEquals("""{"resultSize":3}""", stored["search_common"])
     }
@@ -126,6 +128,8 @@ private val SAMPLE = Settings(
     fastModelReasoningLevel = ReasoningLevel.LOW,
     memoryModelId = id(6),
     memoryModelReasoningLevel = ReasoningLevel.HIGH,
+    memoryEmbeddingEnabled = true,
+    memoryEmbeddingModelId = id(32),
     imageGenerationModelId = id(3),
     enableAutoTitle = false,
     titlePrompt = "title",
@@ -185,6 +189,8 @@ private val STORED_KEYS = setOf(
     "fast_model_reasoning_level",
     "memory_model",
     "memory_model_reasoning_level",
+    "memory_embedding_enabled",
+    "memory_embedding_model",
     "memory_run_token_budget",
     "memory_daily_token_budget",
     "translate_model",

@@ -126,6 +126,15 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
      */
     var embeddingProvider: EmbeddingProvider? = LocalDeterministicEmbeddingProvider()
 
+    /**
+     * RM-038：按设置动态选择向量来源。设置非空时以它为准（返回 null 表示不用向量），
+     * 为空时沿用 [embeddingProvider]，便于测试与离线调用方直接注入。
+     */
+    var embeddingProviderResolver: (() -> EmbeddingProvider?)? = null
+
+    private fun effectiveEmbeddingProvider(): EmbeddingProvider? =
+        embeddingProviderResolver?.invoke() ?: embeddingProvider
+
     internal suspend fun searchRecallWithDiagnostics(
         assistantId: String,
         query: String,
@@ -338,7 +347,7 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
         // RM-038：向量只做加法融合——关键词候选按余弦加分，兜底池里词面达标但关键词零命中的记忆补一条低分候选。
         // 不替换关键词两趟分页的选择结果，因此 maxResults、弱命中兜底、取消语义与去重规则都不变。
         val ranked = run {
-            val provider = embeddingProvider
+            val provider = effectiveEmbeddingProvider()
             val queryVector = provider?.embed(query) ?: FloatArray(0)
             if (provider == null || queryVector.isEmpty() || strong.isEmpty()) {
                 strong.sortedWith(Comparator { a, b -> compareCandidates(a, b) })
@@ -351,11 +360,14 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
                         MemoryQueryProperties.missing(file, recallQuery).isEmpty()
                 }
                 val pool = strong.map { it.file } + vectorOnly
-                val entries = pool.mapNotNull { file ->
-                    provider.embed(file.recallContent)?.takeIf { it.size == queryVector.size }?.let { vector ->
-                        file.path to MemoryVector(file.version, vector)
+                val entries = buildMap {
+                    for (file in pool) {
+                        val vector = provider.embed(file.recallContent)
+                        if (vector != null && vector.size == queryVector.size) {
+                            put(file.path, MemoryVector(file.version, vector))
+                        }
                     }
-                }.toMap()
+                }
                 if (entries.isEmpty()) {
                     strong.sortedWith(Comparator { a, b -> compareCandidates(a, b) })
                 } else {

@@ -150,6 +150,11 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingVM, contentPadding:
         providers = settings.providers,
         type = ModelType.CHAT,
     )
+    val embeddingModel = rememberModelListState(
+        modelId = settings.memoryEmbeddingModelId,
+        providers = settings.providers,
+        type = ModelType.EMBEDDING,
+    )
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -240,6 +245,27 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingVM, contentPadding:
                         },
                     )
                 }
+                // RM-038：远端 embedding 只影响召回时是否补语义通道；关掉仍是完全离线的本地向量。
+                switchItem(
+                    checked = settings.memoryEmbeddingEnabled,
+                    onCheckedChange = { enabled ->
+                        vm.updateSettings { latest -> latest.copy(memoryEmbeddingEnabled = enabled) }
+                    },
+                    headlineContent = { Text(stringResource(R.string.setting_model_page_memory_embedding_enabled)) },
+                    supportingContent = {
+                        Text(stringResource(R.string.setting_model_page_memory_embedding_desc))
+                    },
+                )
+                modelItem(
+                    icon = HugeIcons.Brain02,
+                    title = R.string.setting_model_page_memory_embedding,
+                    description = R.string.setting_model_page_memory_embedding_model_desc,
+                    state = embeddingModel,
+                    iconContainerColor = containerColor,
+                    iconContentColor = contentColor,
+                    placeholder = R.string.setting_model_page_memory_embedding_offline,
+                    onClear = { vm.updateSettings { latest -> latest.copy(memoryEmbeddingModelId = null) } },
+                )
             }
         }
         item {
@@ -280,6 +306,9 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingVM, contentPadding:
     }
     ModelListSheet(state = ocrModel) {
         vm.updateSettings { latest -> latest.copy(ocrModelId = it.id) }
+    }
+    ModelListSheet(state = embeddingModel) {
+        vm.updateSettings { latest -> latest.copy(memoryEmbeddingModelId = it.id) }
     }
 }
 

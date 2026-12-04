@@ -1,6 +1,9 @@
 package me.rerere.rikkahub.di
 
 import android.content.Context
+import me.rerere.ai.provider.ProviderManager
+import me.rerere.rikkahub.data.ai.memory.MemoryEmbeddingResolver
+import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.files.AvatarStorage
 import me.rerere.rikkahub.data.files.FileFolders
 import me.rerere.rikkahub.data.files.FilesManager
@@ -34,7 +37,15 @@ val repositoryModule = module {
     }
 
     single {
-        MemoryRepository(get())
+        MemoryRepository(get()).apply {
+            // RM-038：每次召回按当前设置选择向量源；未配置远端时用离线确定性向量。
+            embeddingProviderResolver = {
+                MemoryEmbeddingResolver.resolve(
+                    settings = get<SettingsStore>().settingsFlow.value,
+                    providers = get<ProviderManager>(),
+                )
+            }
+        }
     }
 
     single {

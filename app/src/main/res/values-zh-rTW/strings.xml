@@ -1668,6 +1668,11 @@
   <string name="setting_model_page_memory_model">記憶整理模型</string>
   <string name="setting_model_page_memory_model_desc">記憶整理用模型，留空用快速模型</string>
   <string name="setting_model_page_memory_model_follow_fast">跟隨快速模型</string>
+  <string name="setting_model_page_memory_embedding">記憶向量</string>
+  <string name="setting_model_page_memory_embedding_model_desc">記憶召回使用的向量模型；留空則使用本機離線向量</string>
+  <string name="setting_model_page_memory_embedding_enabled">使用遠端向量</string>
+  <string name="setting_model_page_memory_embedding_offline">本機離線向量</string>
+  <string name="setting_model_page_memory_embedding_desc">透過供應商 /embeddings 補充語意召回；無法使用時自動回退關鍵字檢索</string>
   <string name="background_tasks_running">背景任務：%1$d 個執行中</string>
   <string name="background_tasks_title">背景任務</string>
   <string name="background_tasks_empty">此對話中沒有背景任務</string>

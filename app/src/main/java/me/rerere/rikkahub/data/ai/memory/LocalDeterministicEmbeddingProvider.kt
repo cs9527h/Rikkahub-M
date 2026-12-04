@@ -31,7 +31,7 @@ class LocalDeterministicEmbeddingProvider : EmbeddingProvider {
      */
     override val minCosine: Float = 0.42f
 
-    override fun embed(text: String): FloatArray? {
+    override suspend fun embed(text: String): FloatArray? {
         val tokens = recallTokens(text)
         if (tokens.isEmpty()) return null
         val vector = FloatArray(DIM)
