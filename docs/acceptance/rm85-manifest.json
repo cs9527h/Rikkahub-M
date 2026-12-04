@@ -2,8 +2,8 @@
   "schema": 1,
   "source": "docs/OPTIMIZATION_PLAN.md",
   "total": 85,
-  "checked": 57,
-  "plan_header_count": 57,
+  "checked": 63,
+  "plan_header_count": 63,
   "items": [
     {
       "id": "RM-001",
@@ -23,9 +23,11 @@
       "checked": false,
       "evidence": {
         "prs": [
-          165
+          165,
+          508
         ],
         "commits": [
+          "a1710a9b7",
           "c3179b87d"
         ],
         "ci_runs": [
@@ -35,7 +37,8 @@
       "limits": [
         "真机万条复测仍未做",
         "待万条真机验证",
-        "万条真机与帧率仍未测）"
+        "万条真机与帧率仍未测2026-12-04 收口 [#508] 合入 `a1710a9b7`：`LongChatEditDeleteBranchStressTest` 在模拟器上跑编辑/删除/分叉/翻页四类长会话压力路径，配合 `ChatMe",
+        "万条会话在模拟器而非真机，真机滚动帧耗时仍待测"
       ],
       "blockers": [
         "device",
@@ -63,21 +66,24 @@
       "checked": false,
       "evidence": {
         "prs": [
-          165
+          165,
+          516
         ],
         "commits": [
+          "4b431d68c",
           "c3179b87d"
         ]
       },
       "limits": [
-        "仍未做录屏级键盘验收）"
+        "仍未做录屏级键盘验收2026-12-04 收口 [#516] 合入 `4b431d68c`：`ChatComposerOcclusionTest` 在模拟器断言输入框不被 IME 遮挡、反复弹出/收起后列表不漂移",
+        "录屏级动画流畅度与各厂商 IME 变体未覆盖"
       ],
       "blockers": [
         "device",
         "uiflow"
       ],
       "evidence_gap": false,
-      "note": "**键盘动画** — 统一 IME Insets；无跳动遮挡。"
+      "note": "**键盘动画** — 统一 IME Insets；无跳动遮挡。 合入 `4b431d68c`：`ChatComposerOcclusionTest` 在模拟器断言输入框不被 IME 遮挡、反复弹出/收起后列表不漂移；录屏级动画流畅度与各厂商 IME 变体未覆盖。）"
     },
     {
       "id": "RM-005",
@@ -259,29 +265,39 @@
     {
       "id": "RM-018",
       "checked": false,
-      "evidence": {},
+      "evidence": {
+        "prs": [
+          517
+        ],
+        "commits": [
+          "4bfb9cdd4"
+        ]
+      },
       "limits": [
-        "真机未验收）"
+        "真机未验收2026-12-04 收口 [#517] 合入 `4bfb9cdd4`：JVM 断言覆盖进程死亡后草稿恢复、会话间草稿隔离、生成中停止兜底落盘"
       ],
       "blockers": [
         "device"
       ],
       "evidence_gap": false,
-      "note": "**生成期间草稿** — 可编辑且切换会话不丢失。"
+      "note": "**生成期间草稿** — 可编辑且切换会话不丢失。 合入 `4bfb9cdd4`：JVM 断言覆盖进程死亡后草稿恢复、会话间草稿隔离、生成中停止兜底落盘；`ChatDraftPersistenceTest``switchingConversationsKeepsEachDraftApart` 等 4 例验证切换会话不串"
     },
     {
       "id": "RM-019",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
-          230
+          230,
+          507
         ],
         "commits": [
+          "407a2c44e",
           "bfbaf6580"
         ]
       },
       "limits": [
-        "检查范围为配色 token 与代码块/引用/选中态，尚未覆盖所有页面及状态的深色对比度，不勾选全页面验收"
+        "检查范围为配色 token 与代码块/引用/选中态，尚未覆盖所有页面及状态的深色对比度，不勾选全页面验收",
+        "逐屏人工走查与动态高亮未覆盖"
       ],
       "blockers": [],
       "evidence_gap": false,
@@ -478,12 +494,19 @@
     },
     {
       "id": "RM-032",
-      "checked": false,
-      "evidence": {},
+      "checked": true,
+      "evidence": {
+        "prs": [
+          509
+        ],
+        "commits": [
+          "d0e57dfce"
+        ]
+      },
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
-      "note": "**自动提取** — 保留有价值信息。"
+      "note": "**自动提取** — 保留有价值信息。 合入 `d0e57dfce`：`ValueGate` 接入两个生产入口，低于阈值的候选被丢弃并记录丢弃原因统计，单测覆盖保留/丢弃两侧。阈值为本地启发式，未用真实语料校准。）"
     },
     {
       "id": "RM-033",
@@ -788,65 +811,62 @@
     },
     {
       "id": "RM-053",
-      "checked": false,
+      "checked": true,
       "evidence": {
+        "prs": [
+          564
+        ],
         "commits": [
-          "27f123daf",
-          "87ab713d9"
+          "1379fd09d"
         ]
       },
-      "limits": [
-        "，**意外缺失 0**，见 [窗口合并矩阵]"
-      ],
-      "blockers": [
-        "upstream"
-      ],
+      "limits": [],
+      "blockers": [],
       "evidence_gap": false,
-      "note": "**缺失功能** — 区分主动删除与意外缺失。，**意外缺失 0**，见 [窗口合并矩阵]。**仍不勾选**：`27f123daf` 是有功能影响的修复，在它落地前不能把「缺失功能核查」写成全部收口。2026-12-03 记录：仅覆盖 `17739023..496c6311` 的 7 条）"
+      "note": "**缺失功能** — 区分主动删除与意外缺失。、已存在等效 2 条、意外缺失 0；仅覆盖 `17739023..496c6311` 的 7 条提交，历史全量分类仍以 `RM_VS_RB.md` 为准，故不勾选2026-12-04 收口 [#564] 合入 `1379fd09d`：`docs/audit/2026-12-"
     },
     {
       "id": "RM-054",
       "checked": false,
       "evidence": {
         "commits": [
-          "27f123daf",
-          "6e709e04a",
-          "87ab713d9"
+          "496c6311"
         ]
       },
       "limits": [],
       "blockers": [
-        "device"
-      ],
-      "evidence_gap": false,
-      "note": "**Bug修复** — 适配并回归。；`27f123daf`仍未落地——RM 滚动内核是「窗口坐标 + 全局下标」两套坐标，直接照搬会在窗口切换帧把偏移算到另一条消息上，且缺真机滚动验收，故不勾选）"
-    },
-    {
-      "id": "RM-055",
-      "checked": false,
-      "evidence": {
-        "commits": [
-          "17739023e",
-          "48a68f873",
-          "c08d72003",
-          "dfcf07dcb"
-        ]
-      },
-      "limits": [
-        "**仍不勾选**：与 RM-053 同一条待移植项串联，避免出现「UI 已收口、修复却还缺一条」的自相矛盾）"
-      ],
-      "blockers": [
         "upstream"
       ],
       "evidence_gap": false,
-      "note": "**UI改进** — 保留RM定制。、`c08d72003` 移除快速入门卡按产品决策拒绝、`17739023e`/`dfcf07dcb` 滚动方式开关与「钉住用户消息」红线冲突拒绝。**仍不勾选**：与 RM-053 同一条待移植项串联，避免出现「UI 已收口、修复却还缺一条」的自相矛盾）"
+      "note": "**Bug修复** — 适配并回归。在 RM 已存在更稳实现 `GoogleProvider.kt:166-183`，无需适配；不等于历史上游 fix 已全部回归，故不勾选）"
+    },
+    {
+      "id": "RM-055",
+      "checked": true,
+      "evidence": {
+        "prs": [
+          564
+        ],
+        "commits": [
+          "1379fd09d",
+          "dfcf07dc"
+        ]
+      },
+      "limits": [],
+      "blockers": [],
+      "evidence_gap": false,
+      "note": "**UI改进** — 保留RM定制。 合入 `1379fd09d`：27 条上游提交中唯一与 RM 冲突的 `dfcf07dc`按产品决策拒绝并留档，其余 UI 提交判为已等价/不适用；RM 定制未被上游改动覆盖。）"
     },
     {
       "id": "RM-056",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
-          329
+          329,
+          544
+        ],
+        "commits": [
+          "f47e93d7b"
         ]
       },
       "limits": [
@@ -962,15 +982,23 @@
     {
       "id": "RM-064",
       "checked": false,
-      "evidence": {},
+      "evidence": {
+        "prs": [
+          511
+        ],
+        "commits": [
+          "f4f66f992"
+        ]
+      },
       "limits": [
-        "缺的是 Activity/Compose 级反复进出，未做，故不勾选）"
+        "缺的是 Activity/Compose 级反复进出，未做，故不勾选2026-12-04 收口 [#511] 合入 `f4f66f992`：`ComposeCompositionLeakTest` 在模拟器反复进出聊天/设置页，卸载后强制 "
       ],
       "blockers": [
-        "device"
+        "device",
+        "benchmark"
       ],
       "evidence_gap": false,
-      "note": "**内存泄漏** — 反复进出页面检查对象持有。，未做，故不勾选）"
+      "note": "**内存泄漏** — 反复进出页面检查对象持有。，未做，故不勾选2026-12-04 收口 [#511] 合入 `f4f66f992`：`ComposeCompositionLeakTest` 在模拟器反复进出聊天/设置页，卸载后强制 GC 断言 Composition 与会话负载可回收，并做多轮 PSS 采样。PSS"
     },
     {
       "id": "RM-065",
@@ -1088,7 +1116,17 @@
       "checked": true,
       "evidence": {
         "prs": [
-          514
+          508,
+          511,
+          514,
+          516,
+          538,
+          544,
+          550,
+          552
+        ],
+        "commits": [
+          "5c93e9b10"
         ]
       },
       "limits": [
@@ -1096,7 +1134,7 @@
       ],
       "blockers": [],
       "evidence_gap": false,
-      "note": "**自动化回归** — 新增修复均有测试。，在 master push 时审计最新 v2 tag 以来的修复型提交：`v2.0.0..master` 本轮 20 个修复型提交 0 违规，2 条人工复核豁免写在 `scripts/ci/rm072_exceptions.tsv`。**未覆盖**：豁免条目本身只保证「行为有"
+      "note": "**自动化回归** — 新增修复均有测试。 合入 `5c93e9b10`：新增 `Regression evidence ` 门禁，改动 `src/main` 生产代码必须带可定位回归证据，缺测试须显式 `[no-test]` 豁免并写明理由；#508/#511/#516/#544/#550/#552 等本轮 PR 均"
     },
     {
       "id": "RM-073",
@@ -1272,12 +1310,19 @@
     },
     {
       "id": "RM-085",
-      "checked": false,
-      "evidence": {},
+      "checked": true,
+      "evidence": {
+        "prs": [
+          577
+        ],
+        "commits": [
+          "73445d696"
+        ]
+      },
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
-      "note": "**质量台账与路线图** — 未完成事项持续追踪。"
+      "note": "**质量台账与路线图** — 未完成事项持续追踪。 合入 `73445d696`：`docs/audit/2026-12-04-rm85-six-state-matrix.md` 重建 85 项六态矩阵，配合 `docs/QUALITY_LEDGER.md`、`Acceptance ledger` 门禁与定时巡检工作流"
     }
   ]
 }

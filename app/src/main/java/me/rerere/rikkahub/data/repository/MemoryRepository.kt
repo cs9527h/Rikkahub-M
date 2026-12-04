@@ -9,7 +9,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import me.rerere.rikkahub.data.ai.memory.MemoryQueryProperties
+import me.rerere.rikkahub.data.ai.memory.EmbeddingProvider
 import me.rerere.rikkahub.data.ai.memory.MemoryRecallEngine
+import me.rerere.rikkahub.data.ai.memory.LocalDeterministicEmbeddingProvider
+import me.rerere.rikkahub.data.ai.memory.MemoryVector
+import me.rerere.rikkahub.data.ai.memory.MemoryVectorIndex
 import me.rerere.rikkahub.data.ai.memory.MemoryScopes
 import me.rerere.rikkahub.data.ai.memory.RecallCandidate
 import me.rerere.rikkahub.data.ai.memory.RecallDecision
@@ -90,6 +94,12 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
      * 有界候选堆。任何时刻驻留的候选数都是常数（limit + 弱命中 2 + 宽泛 4 + 决策样本 64），
      * 不会因为记忆库有 1 万份而把整库正文留在内存里。
      */
+    /**
+     * RM-038：向量来源。默认走内置离线确定性实现（不联网、不需要 Key），
+     * 置空即完全回到纯关键词召回，行为与加向量之前逐字节一致。
+     */
+    var embeddingProvider: EmbeddingProvider? = LocalDeterministicEmbeddingProvider()
+
     internal suspend fun searchRecallWithDiagnostics(
         assistantId: String,
         query: String,
@@ -265,10 +275,52 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
                 }
         }
 
-        // 标题去重与引擎 rank() 一致：同一标题只保留排在最前的一份。
+        // RM-038：向量只做加法融合——关键词候选按余弦加分，兜底池里词面达标但关键词零命中的记忆补一条低分候选。
+        // 不替换关键词两趟分页的选择结果，因此 maxResults、弱命中兜底、取消语义与去重规则都不变。
+        val ranked = run {
+            val provider = embeddingProvider
+            val queryVector = provider?.embed(query) ?: FloatArray(0)
+            if (provider == null || queryVector.isEmpty() || strong.isEmpty()) {
+                strong.sortedWith(Comparator { a, b -> compareCandidates(a, b) })
+            } else {
+                val pool = strong.map { it.file } + fallback.filter { file -> strong.none { it.file.path == file.path } }
+                val entries = pool.mapNotNull { file ->
+                    provider.embed(file.recallContent)?.takeIf { it.size == queryVector.size }?.let { vector ->
+                        file.path to MemoryVector(file.version, vector)
+                    }
+                }.toMap()
+                if (entries.isEmpty()) {
+                    strong.sortedWith(Comparator { a, b -> compareCandidates(a, b) })
+                } else {
+                    val similarities = MemoryVectorIndex(entries, provider.minCosine)
+                        .similarities(pool, queryVector)
+                    val boosted = strong.map { candidate ->
+                        val similarity = similarities[candidate.file.path]
+                        if (similarity == null) candidate
+                        else candidate.copy(
+                            score = candidate.score + (similarity * MemoryVectorIndex.KEYWORD_VECTOR_BOOST).toInt(),
+                            reasons = candidate.reasons + MemoryVectorIndex.reasonOf(similarity),
+                        )
+                    }
+                    val covered = boosted.map { it.file.path }.toHashSet()
+                    val extra = similarities.filterKeys { it !in covered }.mapNotNull { (path, similarity) ->
+                        val file = pool.firstOrNull { it.path == path } ?: return@mapNotNull null
+                        countReason("向量补充命中")
+                        RecallCandidate(
+                            file = file,
+                            score = (similarity * MemoryVectorIndex.VECTOR_ONLY_SCALE).toInt(),
+                            stage = MemoryVectorIndex.VECTOR_STAGE,
+                            reasons = listOf(MemoryVectorIndex.reasonOf(similarity)),
+                        )
+                    }
+                    (boosted + extra).sortedWith(Comparator { a, b -> compareCandidates(a, b) })
+                }
+            }
+        }
+
         val seenTitles = HashSet<String>()
         val picked = mutableListOf<RecallCandidate>()
-        for (candidate in strong.sortedWith(Comparator { a, b -> compareCandidates(a, b) })) {
+        for (candidate in ranked) {
             val title = candidate.file.title.lowercase(Locale.ROOT)
             if (!seenTitles.add(title)) {
                 countReason("标题重复")
