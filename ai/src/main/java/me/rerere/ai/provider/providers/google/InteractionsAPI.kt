@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.channels.onFailure
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.callbackFlow
@@ -123,6 +124,8 @@ internal class InteractionsAPI(
         messages: List<UIMessage>,
         params: TextGenerationParams,
     ): Flow<StreamChunk> = callbackFlow {
+        // 取消与「读取线程迟到的失败」之间的竞争要靠它判定（见 onFailure）。
+        val producerScope = this
         val requestBody = buildRequestBody(messages, params, stream = true)
         val request = buildRequest(providerSetting, params, requestBody)
 
@@ -156,6 +159,12 @@ internal class InteractionsAPI(
             }
 
             override fun onFailure(eventSource: EventSource, t: Throwable?, response: Response?) {
+                // 客户端取消时 OkHttp 会用 IOException 结束正在阻塞的读取；那之后的失败属于
+                // 「这条流已经被取消」，不能再 close(failure) 把它变成流的终止原因：
+                // callbackFlow 关闭协程时会把它当未捕获异常抛给收集方，runBlocking 里直接
+                // 冒泡成测试失败（ProviderCancellationTest 的偶发 IOException 就是这个）。
+                // 取消就是取消，不需要第二个原因。
+                if (!producerScope.isActive) return
                 val failure = streamFailure("InteractionsAPI.stream", t, response)
                 Log.w(TAG, formatExceptionForLog("InteractionsAPI.stream", failure))
                 close(failure)

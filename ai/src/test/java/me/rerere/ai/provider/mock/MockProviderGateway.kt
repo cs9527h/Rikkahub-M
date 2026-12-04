@@ -142,7 +142,10 @@ private fun stalledBody(call: Call, firstEvent: String): ResponseBody {
                 }
                 Thread.sleep(10)
             }
-            throw IOException("stream canceled by client")
+            // 客户端取消：抛 OkHttp 约定的取消异常文本「Canceled」，而不是自造的
+            // "stream canceled by client"。两者都是 IOException，区别在语义——
+            // 调用方/日志按 "Canceled" 识别为用户取消，不是服务端断流。
+            throw IOException("Canceled")
         }
     }
     return source.buffer().asResponseBody(EVENT_STREAM_TYPE)
