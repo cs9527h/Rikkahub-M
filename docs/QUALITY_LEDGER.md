@@ -1,5 +1,24 @@
 # 质量与需求台账
 
+## 2026-12-04 · 2.1.0 排空轮（第三轮：合入与 RM-072 收口）
+
+计划书勾选 **57 / 85**（本轮把 RM-072 从「只有逐 PR 门禁」补成「逐 PR + 历史审计」双门禁）。
+
+**已合入（squash，逐条核对 PR 自身 head 的检查结论后才合）**
+
+- [#557](https://github.com/cs9527h/Rikkahub-M/pull/557) → `592366210`：RM-033/RM-038 召回评测与混合对照报告（docs only）。`Chat window regression gate`、`Regression evidence (RM-072)` 等全绿。
+- [#516](https://github.com/cs9527h/Rikkahub-M/pull/516) → `4b431d68c`：RM-004 IME 遮挡/漂移 Compose 用例；`Instrumented tests` 8m02s 通过。
+- [#573](https://github.com/cs9527h/Rikkahub-M/pull/573) → `d7b0a6446`：自动提取保留数值与时间事实、改量提示；`Build, test and lint` 11m56s 通过。
+- [#550](https://github.com/cs9527h/Rikkahub-M/pull/550) → `b71e7892e`：RM-059 轮询退避/取消连线用例；全绿。
+- [#556](https://github.com/cs9527h/Rikkahub-M/pull/556) → `e2ca6b7eb`、[#580](https://github.com/cs9527h/Rikkahub-M/pull/580) → `c670e2436`、[#586](https://github.com/cs9527h/Rikkahub-M/pull/586) → `8a6971f33`：记忆召回排除存储路径、共享目标排除全局库/去重、历史整理按打开时项目固定范围。
+- [#584](https://github.com/cs9527h/Rikkahub-M/pull/584) → `1327c7731`、[#575](https://github.com/cs9527h/Rikkahub-M/pull/575) → `fec41334b`、[#581](https://github.com/cs9527h/Rikkahub-M/pull/581) → `846d79669`：PR 按模块跑测试、窗口门禁改 `@ChatWindowGate` 自动发现、ai 模块日志脱敏与静态门禁。
+- [#579](https://github.com/cs9527h/Rikkahub-M/pull/579) → `1b70991a9`、[#559](https://github.com/cs9527h/Rikkahub-M/pull/559) → `4c037c54d`、[#588](https://github.com/cs9527h/Rikkahub-M/pull/588)、[#587](https://github.com/cs9527h/Rikkahub-M/pull/587)：迁移矩阵到 v44、项目删除后撤销聊天记忆工具、RM-010 冷启动分布回填、回归证据门禁覆盖渠道源集。
+
+**本条完成**
+
+- RM-072 勾选：`check_regression_evidence.py` 逐 PR 拦「改生产代码不带测试」；新增 `scripts/ci/audit_fix_coverage.py` 在 master push 时审计 `v2.0.0..HEAD` 的修复型提交（本分支 9 例单测；审计结果本轮 20 个修复型提交 0 违规，2 条人工复核豁免见 `scripts/ci/rm072_exceptions.tsv`）。#514 的删除确认契约由 `ConversationDeleteGateTest` 补齐，抽屉改为经 `ConversationDeleteGate` 登记、确认后才删除。
+- 明确未覆盖：豁免只证明「行为有既有用例」，不等于抽屉点击路径的真机回归；RM-014 仍按真机待验处理。
+
 ## 2026-12-04 · 2.1.0 排空轮第二轮：批量合入与门禁修正
 
 计划书勾选 **56 / 85**（#547 依据 #514 + `MessageMenuActions` 顺序/确认矩阵与 CI 47257326436 勾选 RM-014）。

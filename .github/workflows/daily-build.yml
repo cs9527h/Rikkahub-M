@@ -30,9 +30,11 @@ on:
 # 按 SHA 分组后每次 push 都有自己的排队位，再由 preflight 把"已经有更新提交"的运行
 # 在 30 秒内主动跳过，既不会互相顶掉，也不会让过期提交白占 20 分钟 runner。
 concurrency:
-  # PR 按 PR 号取消旧运行；master 按 SHA 分组且**不**取消——合并高峰期真正的旧运行由
-  # preflight 在 30 秒内跳过，不能靠 cancel 互相顶掉（#591 改成 ref + 无条件 cancel 后，
-  # 实测 master 连续多次被下一次合并取消，主线长期没有一份完整证据）。
+  # PR 用 PR 号、master 用 SHA：PR 上新提交取消旧运行；master 每次 push 独立排队，
+  # 不允许下一次 push 把排队中的 master 运行顶成 cancelled（#374 的契约由
+  # scripts/test_workflow_contracts.py 守着）。#591 改成 ref + 无条件 cancel 后实测 master
+  # 连续多次被下一次合并取消、主线长期没有一份完整证据，故 master 侧取消关闭（#609）；
+  # 合并高峰期真正的旧运行由 preflight 在 30 秒内跳过，不能靠 cancel 互相顶掉。
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
