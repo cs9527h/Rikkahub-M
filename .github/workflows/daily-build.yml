@@ -160,6 +160,11 @@ jobs:
         # RM-074：仓库 Actions 默认权限是 write，缺 permissions 的 workflow 会拿到
         # 可写令牌。这个脚本对每个 workflow 断言最小权限、危险触发器与发布门禁。
         run: python3 scripts/ci/check_workflow_permissions.py
+      - name: Diagnostic redaction gate
+        # RM-066：异常 message / 完整堆栈不能直接进 logcat。源码层门禁，任何 PR 都跑。
+        run: |
+          python3 scripts/ci/check_diagnostic_redaction.py --check
+          python3 scripts/test_check_diagnostic_redaction.py
       - name: Docs-only contract checks
         # 只改文档/计划书的 PR 跳过 Gradle，但不能跳过计划书与工作流契约本身。
         if: needs.scope.outputs.docs_only == 'true'

@@ -7,17 +7,20 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
+import android.util.Log
 import androidx.exifinterface.media.ExifInterface
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
+import me.rerere.common.util.formatExceptionForLog
 
 /**
  * 图片处理工具类
  * 提供图片压缩、旋转修正、二维码解析等功能
  */
 object ImageUtils {
+    private const val TAG = "ImageUtils"
 
     /**
      * 优化的图片加载方法，避免OOM
@@ -64,7 +67,7 @@ object ImageUtils {
             // 第三步：处理图片旋转（如果需要）
             bitmap?.let { correctImageOrientation(context, uri, it) }
         }.onFailure {
-            it.printStackTrace()
+            Log.w(TAG, formatExceptionForLog("image.loadOptimized", it))
         }.getOrNull()
     }
 
@@ -123,7 +126,7 @@ object ImageUtils {
             }
             rotatedBitmap
         }.onFailure {
-            it.printStackTrace()
+            Log.w(TAG, formatExceptionForLog("image.correctOrientation", it))
         }.getOrDefault(bitmap)
     }
 
@@ -148,7 +151,7 @@ object ImageUtils {
 
             result.text
         }.onFailure {
-            it.printStackTrace()
+            Log.w(TAG, formatExceptionForLog("image.decodeQrCode", it))
         }.getOrNull()
     }
 
@@ -213,7 +216,7 @@ object ImageUtils {
                 null
             }
         }.onFailure {
-            it.printStackTrace()
+            Log.w(TAG, formatExceptionForLog("image.getInfo", it))
         }.getOrNull()
     }
 
