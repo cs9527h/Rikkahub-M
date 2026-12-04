@@ -335,6 +335,27 @@ class WorkflowContractsTest(unittest.TestCase):
                 missing.append(path.name + "(无 cancel-in-progress)")
         self.assertEqual(missing, [], "模拟器工作流缺少 concurrency: " + ", ".join(missing))
 
+    def test_regression_evidence_jobs_are_event_scoped(self):
+        """每个 job 只能在它需要的那个事件上跑。
+
+        `pull_request.*` 上下文在 push 上是空的：逐 PR 的 evidence 作业如果没有事件守卫，
+        主线每次合并都会拿空 BASE_SHA 跑 `git fetch`，以 exit 128 把 master 刷红
+        （47280607920 就是这么红的）。反过来 fix-coverage 审计依赖完整历史，
+        它在 PR 上既跑不动也重复，必须只挂在 push 上。
+        """
+        workflow = (ROOT / ".github/workflows/regression-evidence.yml").read_text()
+        self.assertIn("pull_request:", workflow)
+        self.assertIn("push:", workflow)
+        self.assertIn("if: github.event_name == 'pull_request'", job(workflow, "evidence"))
+        self.assertIn("if: github.event_name == 'push'", job(workflow, "fix-coverage"))
+        # 两个 job 都必须带事件守卫，不能靠 checkout ref 为空时"自然失败"。
+        for name in ("evidence", "fix-coverage"):
+            self.assertRegex(
+                job(workflow, name),
+                r"(?m)^    if: github\.event_name ==",
+                f"{name} 缺少 github.event_name 守卫",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
