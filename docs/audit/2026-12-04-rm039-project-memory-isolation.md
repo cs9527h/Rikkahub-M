@@ -57,7 +57,7 @@ JVM（本机，JDK 17 / Android SDK / Room 45 schema）：
   -x :web:buildWebUi --continue
 ```
 
-最新变基后本机完整过滤套件 **187 例全部通过**（34 个测试类，0 失败 / 0 错误 / 0 跳过），其中 `ProjectMemoryIsolationMatrixTest` 6 例、`MemoryProjectScopeE2ETest` 5 例、`ProjectMemoryWriteTest` 8 例、`MemoryBackupCodecTest` 15 例、`MemoryRecallInjectionTest` 17 例；`:app:compileGithubDebugKotlin`、`:app:compileGithubDebugAndroidTestKotlin`、`:app:compileGithubDebugUnitTestKotlin` 与 `spotlessCheck` 同步通过。完整套件结果见 CI 的 `testGithubDebugUnitTest` 报告与本文件附带的测试 XML。
+最新变基后本机完整过滤套件 **189 例，0 失败 / 0 错误，1 跳过**（35 个测试类；跳过的是需要真实 API 的 `MemoryPromptCacheRealApiBenchmarkTest`），其中 `ProjectMemoryIsolationMatrixTest` 7 例、`MemoryProjectScopeE2ETest` 5 例、`ProjectMemoryWriteTest` 8 例、`MemoryBackupCodecTest` 15 例、`MemoryRecallInjectionTest` 17 例；`:app:compileGithubDebugKotlin`、`:app:compileGithubDebugAndroidTestKotlin`、`:app:compileGithubDebugUnitTestKotlin` 与 `spotlessCheck` 同步通过。完整套件结果见 CI 的 `testGithubDebugUnitTest` 报告与本文件附带的测试 XML。
 
 本机无法启动 Android 模拟器，`ConversationProjectMigrationTest`、`ProjectMemoryConcurrencyTest`、`PromptPrefixRequestTest` 由 `daily-build.yml` 的 Instrumented 批次执行；CI 已显式将这些类加入 `verify_android_test_results.py` 的必过列表。
 
