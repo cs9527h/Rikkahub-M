@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.components.message
 
 import me.rerere.ai.core.MessageRole
+import me.rerere.rikkahub.ui.a11y.AccessibilityPolicy
 
 /**
  * 消息菜单里的一项动作。
@@ -176,4 +177,31 @@ internal fun messageMenuLayout(
         .take(PRIMARY_ACTION_LIMIT)
     val overflow = candidates.filter { it !in primary }
     return MessageMenuLayout(primary = primary, overflow = overflow, danger = danger)
+}
+
+/**
+ * 主操作行改成整宽排列的宽度阈值。
+ *
+ * 320dp 是最窄的常见手机宽度，360dp 是「四个图标+标签还排得下」的下限：
+ * 再窄就必须竖排，否则 FlowRow 会给同一行后续子项只剩几十 dp，标签被省略号吃掉
+ * （模拟器用例 `menuOffersFrequentActionsBeforeDangerousOnes` 抓到的就是这个）。
+ */
+internal const val PRIMARY_ACTION_STACK_WIDTH_DP = 360f
+
+/**
+ * 主操作行是否该从「并排紧凑按钮」改成「整宽纵向排列」。
+ *
+ * 判断依据只有两条：可用宽度放不下，或字号放大到横排开始吃紧
+ * （[AccessibilityPolicy.STACKED_CHOICE_FONT_SCALE]，与其他横排选项组共用同一个阈值）。
+ * 纯函数，JVM 用例直接断言，不需要为了一个布局判断跑模拟器。
+ */
+internal fun shouldStackPrimaryActions(
+    fontScale: Float,
+    availableWidthDp: Float,
+    actionCount: Int,
+): Boolean {
+    if (actionCount <= 1) return false
+    // 拿不到宽度时按最保守的「放不下」处理：宁可竖排，也不要出现被截断的标签
+    if (availableWidthDp.isNaN() || availableWidthDp < PRIMARY_ACTION_STACK_WIDTH_DP) return true
+    return AccessibilityPolicy.shouldStackChoiceGroup(fontScale, actionCount)
 }

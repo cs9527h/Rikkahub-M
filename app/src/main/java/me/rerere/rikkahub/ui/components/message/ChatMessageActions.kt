@@ -399,7 +399,11 @@ fun ChatMessageActionsContent(
         // 窄屏或大字号时改成整宽纵向排列：动作数量不变，标签永远能排满一行或折两行。
         val fontScale = LocalDensity.current.fontScale
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val stacked = maxWidth < 360.dp || fontScale > 1.5f
+            val stacked = shouldStackPrimaryActions(
+                fontScale = fontScale,
+                availableWidthDp = maxWidth.value,
+                actionCount = layout.primary.size,
+            )
             if (stacked) {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.inlineGap.value)) {
                     layout.primary.fastForEach { actionId ->

@@ -117,6 +117,22 @@ class MessageCompactLayoutTest {
         assertEquals(bare.all.size.toLong(), bare.all.distinct().size.toLong())
     }
 
+    @Test
+    fun `narrow screen or large font stacks the primary row instead of truncating`() {
+        // 320dp 窄屏：并排四个动作每个只剩几十 dp，标签会被省略号吃掉 -> 竖排
+        assertTrue("320dp 必须竖排", shouldStackPrimaryActions(fontScale = 1f, availableWidthDp = 320f, actionCount = 4))
+        // 411dp 常字号：并排排得下，保持一行紧凑按钮
+        assertFalse("411dp + 常字号不该变成竖排列表", shouldStackPrimaryActions(fontScale = 1f, availableWidthDp = 411f, actionCount = 4))
+        // 字号 200%：复用 AccessibilityPolicy 的横排阈值
+        assertTrue("200% 字号必须竖排", shouldStackPrimaryActions(fontScale = 2f, availableWidthDp = 411f, actionCount = 4))
+        assertTrue("150% 是标称的临界档位", shouldStackPrimaryActions(fontScale = 1.5f, availableWidthDp = 411f, actionCount = 4))
+        assertFalse("149% 仍然横排", shouldStackPrimaryActions(fontScale = 1.49f, availableWidthDp = 411f, actionCount = 4))
+        // 只有一项动作时没必要占满一行
+        assertFalse(shouldStackPrimaryActions(fontScale = 2f, availableWidthDp = 320f, actionCount = 1))
+        // 宽度未知时按「放不下」处理，宁可竖排也不要截断
+        assertTrue(shouldStackPrimaryActions(Float.NaN, Float.NaN, 4))
+    }
+
     // ---- 用量弹窗 ----
 
     @Test
