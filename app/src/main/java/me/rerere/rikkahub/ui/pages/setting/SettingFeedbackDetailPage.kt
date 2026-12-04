@@ -40,6 +40,9 @@ import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.plus
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmShapeTokens
+import me.rerere.rikkahub.ui.components.ui.RmSurfaceCard
 
 /**
  * 单条反馈详情：状态、往来消息、补充说明、删除。
@@ -101,8 +104,8 @@ fun SettingFeedbackDetailPage(
     ) { innerPadding ->
         if (record == null) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(innerPadding).padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxSize().padding(innerPadding).padding(RmSpace.Xxl.value),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
             ) {
                 Text("本机没有这条反馈的查询凭证", style = MaterialTheme.typography.titleMedium)
                 Text(
@@ -118,10 +121,10 @@ fun SettingFeedbackDetailPage(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = innerPadding + PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
         ) {
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                     Text(
                         "${self.publicId} · ${feedbackCategoryLabel(self.category)}",
                         style = MaterialTheme.typography.labelMedium,
@@ -132,13 +135,13 @@ fun SettingFeedbackDetailPage(
 
             when {
                 loading && detail == null -> item {
-                    Row(modifier = Modifier.fillMaxWidth().padding(24.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(RmSpace.Xxl.value)) {
                         CircularProgressIndicator()
                     }
                 }
 
                 error != null -> item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                         Text(error!!, color = MaterialTheme.colorScheme.error)
                         TextButton(onClick = { refresh() }) { Text("重试") }
                     }
@@ -147,10 +150,10 @@ fun SettingFeedbackDetailPage(
                 detail != null -> {
                     val current = detail!!
                     item {
-                        Card(modifier = Modifier.fillMaxWidth()) {
+                        RmSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                             Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(RmSpace.Lg.value),
+                                verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                             ) {
                                 Text(
                                     feedbackStatusLabel(current.status),
@@ -177,10 +180,10 @@ fun SettingFeedbackDetailPage(
                     if (current.messages.isNotEmpty()) {
                         item { Text("往来消息", style = MaterialTheme.typography.titleSmall) }
                         items(current.messages) { message ->
-                            Card(modifier = Modifier.fillMaxWidth()) {
+                            RmSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                                 Column(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.padding(RmSpace.Md.value),
+                                    verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                                 ) {
                                     Text(
                                         if (message.role == "admin") "开发者" else "我",
@@ -206,10 +209,10 @@ fun SettingFeedbackDetailPage(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(RmShapeTokens().card.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                .padding(RmSpace.Md.value),
+                            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                         ) {
                             OutlinedTextField(
                                 value = note,

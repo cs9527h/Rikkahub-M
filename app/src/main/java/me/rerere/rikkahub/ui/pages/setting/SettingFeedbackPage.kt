@@ -56,6 +56,8 @@ import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.DeveloperOptions
 import me.rerere.rikkahub.utils.openUrl
 import me.rerere.rikkahub.utils.plus
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.components.ui.RmSurfaceCard
 
 /**
  * 设置「关于」→「帮助与反馈」。
@@ -165,7 +167,7 @@ fun SettingFeedbackPage(client: FeedbackClient = remember { FeedbackClient() }) 
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = innerPadding + PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
                 ) {
                     item {
                         OutlinedTextField(
@@ -179,10 +181,10 @@ fun SettingFeedbackPage(client: FeedbackClient = remember { FeedbackClient() }) 
 
                     // 帮助只复用真实存在的入口：快速上手指南与仓库文档，不另写一份「常见问题」
                     item {
-                        Card(modifier = Modifier.fillMaxWidth()) {
+                        RmSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                             Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(RmSpace.Lg.value),
+                                verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                             ) {
                                 Text(
                                     "帮助",
@@ -217,10 +219,10 @@ fun SettingFeedbackPage(client: FeedbackClient = remember { FeedbackClient() }) 
 
                     if (announcements.isNotEmpty()) {
                         item {
-                            Card(modifier = Modifier.fillMaxWidth()) {
+                            RmSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                                 Column(
-                                    modifier = Modifier.padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.padding(RmSpace.Lg.value),
+                                    verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                                 ) {
                                     Text("公告", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                     announcements.take(3).forEach { announcement ->
@@ -273,8 +275,8 @@ fun SettingFeedbackPage(client: FeedbackClient = remember { FeedbackClient() }) 
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.padding(32.dp),
+                            verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
+                            modifier = Modifier.padding(RmSpace.Xxxl.value),
                         ) {
                             Text("还没有提交过反馈", style = MaterialTheme.typography.titleMedium)
                             Text(
@@ -291,10 +293,10 @@ fun SettingFeedbackPage(client: FeedbackClient = remember { FeedbackClient() }) 
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = innerPadding + PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
                     ) {
                         items(mine, key = { it.publicId }) { record ->
-                            Card(
+                            RmSurfaceCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
@@ -302,8 +304,8 @@ fun SettingFeedbackPage(client: FeedbackClient = remember { FeedbackClient() }) 
                                     },
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.padding(RmSpace.Lg.value),
+                                    verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
@@ -347,10 +349,10 @@ fun SettingFeedbackPage(client: FeedbackClient = remember { FeedbackClient() }) 
 
 @Composable
 private fun PublicFeedbackCard(item: PublicFeedback) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    RmSurfaceCard(modifier = Modifier.fillMaxWidth()) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(RmSpace.Lg.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -380,10 +382,10 @@ private fun PublicFeedbackCard(item: PublicFeedback) {
 @Composable
 private fun LoadingRow() {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = RmSpace.Xxl.value),
         horizontalArrangement = Arrangement.Center,
     ) {
-        CircularProgressIndicator(modifier = Modifier.padding(8.dp))
+        CircularProgressIndicator(modifier = Modifier.padding(RmSpace.Sm.value))
     }
 }
 
@@ -395,8 +397,8 @@ private fun InlineError(message: String, onRetry: () -> Unit) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(RmSpace.Lg.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         ) {
             Text(message, color = MaterialTheme.colorScheme.onErrorContainer)
             TextButton(onClick = onRetry) { Text("重试") }
@@ -407,7 +409,7 @@ private fun InlineError(message: String, onRetry: () -> Unit) {
 @Composable
 private fun EmptyHint(text: String) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = RmSpace.Xxxl.value),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(

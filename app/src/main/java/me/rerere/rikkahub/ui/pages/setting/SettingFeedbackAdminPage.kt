@@ -48,6 +48,8 @@ import me.rerere.rikkahub.data.feedback.FeedbackStats
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.DeveloperOptions
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.components.ui.RmSurfaceCard
 
 private val ADMIN_STATUS_FILTERS = listOf(
     null to "全部",
@@ -145,8 +147,8 @@ fun SettingFeedbackAdminPage(client: FeedbackClient = remember { FeedbackClient(
         ) {
             if (editingToken) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(RmSpace.Lg.value),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 ) {
                     OutlinedTextField(
                         value = tokenInput,
@@ -161,7 +163,7 @@ fun SettingFeedbackAdminPage(client: FeedbackClient = remember { FeedbackClient(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                         TextButton(
                             enabled = tokenInput.isNotBlank() && !loading,
                             onClick = {
@@ -186,7 +188,7 @@ fun SettingFeedbackAdminPage(client: FeedbackClient = remember { FeedbackClient(
                     Text(
                         error!!,
                         color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(RmSpace.Lg.value),
                     )
                 }
 
@@ -194,8 +196,8 @@ fun SettingFeedbackAdminPage(client: FeedbackClient = remember { FeedbackClient(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            .padding(horizontal = RmSpace.Md.value, vertical = RmSpace.Sm.value),
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                     ) {
                         ADMIN_STATUS_FILTERS.forEach { (value, label) ->
                             FilterChip(
@@ -209,7 +211,7 @@ fun SettingFeedbackAdminPage(client: FeedbackClient = remember { FeedbackClient(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
                     ) {
                         stats?.let { summary ->
                             item {
@@ -223,7 +225,7 @@ fun SettingFeedbackAdminPage(client: FeedbackClient = remember { FeedbackClient(
                             }
                         }
                         if (loading && page.isEmpty()) {
-                            item { CircularProgressIndicator(modifier = Modifier.padding(16.dp)) }
+                            item { CircularProgressIndicator(modifier = Modifier.padding(RmSpace.Lg.value)) }
                         }
                         if (!loading && page.isEmpty()) {
                             item {
@@ -235,10 +237,10 @@ fun SettingFeedbackAdminPage(client: FeedbackClient = remember { FeedbackClient(
                             }
                         }
                         items(page, key = { it.id }) { item ->
-                            Card(modifier = Modifier.fillMaxWidth()) {
+                            RmSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                                 Column(
-                                    modifier = Modifier.padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.padding(RmSpace.Lg.value),
+                                    verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
                                 ) {
                                     Row {
                                         Text(
@@ -270,16 +272,16 @@ fun SettingFeedbackAdminPage(client: FeedbackClient = remember { FeedbackClient(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
                     ) {
                         item {
                             TextButton(onClick = { creating = true }) { Text("发布公告") }
                         }
                         items(announcements, key = { it.id }) { announcement ->
-                            Card(modifier = Modifier.fillMaxWidth()) {
+                            RmSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                                 Column(
-                                    modifier = Modifier.padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.padding(RmSpace.Lg.value),
+                                    verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
                                 ) {
                                     Text(
                                         announcement.title,
@@ -293,7 +295,7 @@ fun SettingFeedbackAdminPage(client: FeedbackClient = remember { FeedbackClient(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                                         TextButton(onClick = { editing = announcement }) { Text("编辑") }
                                         TextButton(
                                             onClick = {
@@ -433,7 +435,7 @@ private fun FeedbackAdminDialog(
                 modifier = Modifier
                     .heightIn(max = 460.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             ) {
                 val current = detail
                 if (current == null) {
@@ -543,7 +545,7 @@ private fun AnnouncementEditor(
         onDismissRequest = onDismiss,
         title = { Text(if (initial == null) "发布公告" else "编辑公告") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },

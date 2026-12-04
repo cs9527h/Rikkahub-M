@@ -62,6 +62,9 @@ import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.plus
 import me.rerere.rikkahub.utils.writeClipboardText
 import java.util.Locale
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmShapeTokens
+import me.rerere.rikkahub.ui.components.ui.RmSurfaceCard
 
 private val FEEDBACK_CATEGORIES = listOf(
     "bug" to "问题",
@@ -188,13 +191,13 @@ fun SettingFeedbackComposePage(client: FeedbackClient = remember { FeedbackClien
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = innerPadding + PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
         ) {
             item {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                RmSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.padding(RmSpace.Lg.value),
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
                     ) {
                         Text("反馈类型", style = MaterialTheme.typography.titleSmall)
                         FeedbackCategoryChips(selected = category, onSelect = { category = it })
@@ -213,10 +216,10 @@ fun SettingFeedbackComposePage(client: FeedbackClient = remember { FeedbackClien
             }
 
             item {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                RmSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.padding(RmSpace.Lg.value),
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
                     ) {
                         Text("截图（可选，最多 3 张）", style = MaterialTheme.typography.titleSmall)
                         Text(
@@ -227,7 +230,7 @@ fun SettingFeedbackComposePage(client: FeedbackClient = remember { FeedbackClien
                         screenshots.forEachIndexed { index, prepared ->
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
                             ) {
                                 val bitmap = remember(prepared.bytes) {
                                     BitmapFactory.decodeByteArray(prepared.bytes, 0, prepared.bytes.size)
@@ -239,7 +242,7 @@ fun SettingFeedbackComposePage(client: FeedbackClient = remember { FeedbackClien
                                         contentDescription = null,
                                         modifier = Modifier
                                             .size(72.dp)
-                                            .clip(RoundedCornerShape(12.dp))
+                                            .clip(RoundedCornerShape(RmShapeTokens().md.dp))
                                             .background(MaterialTheme.colorScheme.surfaceVariant),
                                     )
                                 }
@@ -258,7 +261,7 @@ fun SettingFeedbackComposePage(client: FeedbackClient = remember { FeedbackClien
                                 ) { Text("移除") }
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value)) {
                             TextButton(
                                 enabled = !preparing && screenshots.size < FeedbackScreenshots.MAX_COUNT,
                                 onClick = {
@@ -275,10 +278,10 @@ fun SettingFeedbackComposePage(client: FeedbackClient = remember { FeedbackClien
             }
 
             item {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                RmSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(RmSpace.Lg.value),
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
@@ -296,10 +299,10 @@ fun SettingFeedbackComposePage(client: FeedbackClient = remember { FeedbackClien
             }
 
             item {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                RmSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(RmSpace.Lg.value),
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(
@@ -319,10 +322,10 @@ fun SettingFeedbackComposePage(client: FeedbackClient = remember { FeedbackClien
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(RmShapeTokens().md.dp))
                                     .background(MaterialTheme.colorScheme.surfaceVariant)
-                                    .padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    .padding(RmSpace.Md.value),
+                                verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value),
                             ) {
                                 diagnostics.forEach { (key, value) ->
                                     Text("$key = $value", style = MaterialTheme.typography.labelSmall)
@@ -355,7 +358,7 @@ fun SettingFeedbackComposePage(client: FeedbackClient = remember { FeedbackClien
 
             if (error != null) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                         Text(
                             error!!,
                             style = MaterialTheme.typography.bodyMedium,
@@ -394,7 +397,7 @@ fun SettingFeedbackComposePage(client: FeedbackClient = remember { FeedbackClien
             },
             title = { Text("已提交") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                     Text("反馈编号：${value.publicId}")
                     Text(
                         "查询凭证（只显示这一次，请保存好）：",
@@ -440,7 +443,7 @@ fun SettingFeedbackComposePage(client: FeedbackClient = remember { FeedbackClien
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FeedbackCategoryChips(selected: String, onSelect: (String) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
         FEEDBACK_CATEGORIES.forEach { (value, label) ->
             FilterChip(
                 selected = selected == value,
