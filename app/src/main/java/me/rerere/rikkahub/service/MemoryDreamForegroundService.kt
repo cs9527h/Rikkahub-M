@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.service
 
+import me.rerere.rikkahub.utils.DiagnosticsRuntimeMetrics
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
@@ -66,6 +67,8 @@ class MemoryDreamForegroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // #638：应用不可见时启动前台服务才计一次后台唤醒。
+        if (intent?.action == ACTION_ACQUIRE) DiagnosticsRuntimeMetrics.onForegroundServiceStarted()
         when (intent?.action) {
             ACTION_ACQUIRE -> acquire(intent)
             ACTION_RELEASE -> release(intent, startId)

@@ -53,6 +53,7 @@ import me.rerere.rikkahub.ui.hooks.warmUpRikahubPreferences
 import me.rerere.rikkahub.utils.CrashHandler
 import me.rerere.rikkahub.utils.DatabaseUtil
 import me.rerere.rikkahub.utils.Diagnostics
+import me.rerere.rikkahub.utils.DiagnosticsRuntimeMetrics
 import me.rerere.rikkahub.utils.UpdateChecker
 import me.rerere.telemetry.Telemetry
 import me.rerere.rikkahub.utils.JsonInstant
@@ -140,6 +141,10 @@ class RikkaHubApp : Application() {
 
         // install crash handler
         CrashHandler.install(this)
+
+        // #638：帧耗时/掉帧、堆与 PSS、CPU 的生产采集点。首帧前只挂监听，不做任何采样。
+        DiagnosticsRuntimeMetrics.install(this)
+        DiagnosticsRuntimeMetrics.startProcessSampling(get<AppScope>())
 
         // 冷启动阶段只做必须抢在首帧之前的事；清理类任务统一推迟到首帧之后串行执行，
         // 否则十几个协程同时读写磁盘/数据库，会把白屏和首屏列表都拖慢。
