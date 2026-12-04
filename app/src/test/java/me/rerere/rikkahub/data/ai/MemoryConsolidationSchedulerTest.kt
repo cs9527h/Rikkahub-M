@@ -442,6 +442,20 @@ class MemoryConsolidationSchedulerTest {
     }
 
     @Test
+    fun `idle scheduler wakes up for no consolidation without a finished turn`() = runTest {
+        // RM-007：没有用户操作（没有回合结束、没有手动整理）时，空闲调度器不能周期唤醒整理。
+        val scheduler = scheduler()
+        advanceTimeBy(10.minutes)
+        assertTrue(worker.calls.isEmpty())
+
+        // 切后台 / 离开对话在没有待整理内容时同样不应触发整理任务。
+        scheduler.onAppHidden()
+        scheduler.onConversationLeft(chat.id)
+        runCurrent()
+        assertTrue(worker.calls.isEmpty())
+    }
+
+    @Test
     fun `organizing keeps going until every pending conversation is consolidated`() = runTest {
         val scheduler = scheduler()
         val third = Conversation(assistantId = Uuid.random(), messageNodes = emptyList())
