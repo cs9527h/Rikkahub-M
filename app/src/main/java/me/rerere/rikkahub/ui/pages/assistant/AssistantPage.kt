@@ -392,7 +392,7 @@ private fun AssistantCreationSheet(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value, Alignment.End)
                 ) {
                     TextButton(
                         onClick = {

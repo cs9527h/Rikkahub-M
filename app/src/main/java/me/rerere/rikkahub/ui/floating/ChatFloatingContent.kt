@@ -405,7 +405,7 @@ private fun PendingToolCard(
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value, Alignment.End),
             ) {
                 if (isAskUser) {
                     // 问答有多个问题和选项，在应用里回答
