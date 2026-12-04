@@ -8,6 +8,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.nio.file.Files
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /**
  * 扩展「进不进模型上下文」的隔离契约（E 组要求 3）。
@@ -77,5 +81,86 @@ class ExtensionsContextTest {
             1,
             createSkillTools(setOf("alpha"), listOf(skill("alpha"), skill("alpha-extra"))).size,
         )
+    }
+
+    // ---- 三种启用态下的「注入内容 + token 成本 + 正文零泄漏」----
+
+    private fun skillWithBody(name: String): SkillMetadata {
+        val dir = Files.createTempDirectory("skill-$name").toFile()
+        dir.resolve("SKILL.md").writeText(
+            """
+            ---
+            name: $name
+            description: 演示技能 $name
+            ---
+            BODY_MARKER_$name
+            """.trimIndent(),
+        )
+        return SkillMetadata(name = name, description = "演示技能 $name", skillDir = dir)
+    }
+
+    private fun execSkill(all: List<SkillMetadata>, enabled: Set<String>, name: String): String? {
+        val tool = createSkillTools(enabledSkills = enabled, allSkills = all).singleOrNull() ?: return null
+        val args = buildJsonObject { put("name", name) }
+        return runBlocking { runCatching { tool.execute(args) }.getOrNull() }
+            ?.filterIsInstance<me.rerere.ai.ui.UIMessagePart.Text>()
+            ?.joinToString("") { it.text }
+    }
+
+    @Test
+    fun `injected context only grows with enabled skills and never leaks disabled bodies`() {
+        val all = listOf(skillWithBody("alpha"), skillWithBody("beta"), skillWithBody("gamma"))
+        val allNames = all.map { it.name }
+
+        data class Case(val label: String, val enabled: Set<String>)
+        // 按启用数量递增排列：0 → 1 → 全部，token 成本必须单调增长
+        val cases = listOf(
+            Case("禁用全部", emptySet()),
+            Case("只启用 1 个", setOf("alpha")),
+            Case("禁用 0 个（全部启用）", allNames.toSet()),
+        )
+
+        var previousTokens = 0
+        cases.forEachIndexed { index, case ->
+            val tools = createSkillTools(enabledSkills = case.enabled, allSkills = all)
+            if (case.enabled.isEmpty()) {
+                assertTrue("${case.label}：不应装配 use_skill", tools.isEmpty())
+                assertEquals("${case.label}：前缀 0 token", 0, previousTokens)
+                return@forEachIndexed
+            }
+            val prompt = tools.single().systemPrompt(Model(), emptyList<UIMessage>())
+            val tokens = tokens(prompt)
+            assertTrue("${case.label}：token 数应随启用项增长（$previousTokens → $tokens）", tokens > previousTokens)
+            previousTokens = tokens
+
+            allNames.forEach { name ->
+                val enabled = name in case.enabled
+                assertEquals(
+                    "${case.label}：$name 的出现与否必须与启用态一致",
+                    enabled,
+                    prompt.contains("<name>$name</name>"),
+                )
+                // 正文（SKILL.md）永远不进 system 前缀：只有 name/description 进前缀，
+                // 正文只能由 use_skill 按需读入。禁用项连名字都不出现，更别说正文。
+                assertFalse(
+                    "${case.label}：SKILL.md 正文不得进入系统提示（$name）",
+                    prompt.contains("BODY_MARKER_$name"),
+                )
+            }
+            assertTrue("${case.label}：启用数量越多前缀越大", index > 0 || tokens > 0)
+        }
+    }
+
+    @Test
+    fun `use_skill refuses disabled skills and only returns enabled bodies`() {
+        val all = listOf(skillWithBody("alpha"), skillWithBody("beta"))
+
+        val enabledBody = execSkill(all, setOf("alpha"), "alpha")
+        assertTrue("启用的技能必须能读出正文", enabledBody != null && enabledBody.contains("BODY_MARKER_alpha"))
+
+        val disabledBody = execSkill(all, setOf("alpha"), "beta")
+        assertTrue("未启用的技能不能通过 use_skill 读到正文", disabledBody == null)
+
+        assertTrue("全部禁用时连工具都不装配", createSkillTools(emptySet(), all).isEmpty())
     }
 }
