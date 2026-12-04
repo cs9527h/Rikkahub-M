@@ -147,6 +147,8 @@ private fun createWriteFileTool(
         )
     },
     needsApproval = { needsApproval("workspace_write_file") || it.pathOutsideWritableRoots(layout, "path") },
+    // 会改变工作区内容或拉起进程：执行前落盘「已开始」，中途被杀后不自动重跑
+    sideEffects = true,
     execute = {
         val params = it.jsonObject
         val path = requireWorkspaceFilePath(params.absolutePath("path"))
@@ -191,6 +193,8 @@ private fun createEditFileTool(
         )
     },
     needsApproval = { needsApproval("workspace_edit_file") || it.pathOutsideWritableRoots(layout, "path") },
+    // 会改变工作区内容或拉起进程：执行前落盘「已开始」，中途被杀后不自动重跑
+    sideEffects = true,
     execute = {
         val params = it.jsonObject
         val path = requireWorkspaceFilePath(params.absolutePath("path"))
@@ -299,6 +303,8 @@ private fun createShellTool(
         )
     },
     needsApproval = { needsApproval("workspace_shell") },
+    // 会改变工作区内容或拉起进程：执行前落盘「已开始」，中途被杀后不自动重跑
+    sideEffects = true,
     execute = {
         val params = it.jsonObject
         val command = params.string("command") ?: error("command is required")
@@ -372,6 +378,8 @@ private fun createShellOutputTool(background: BackgroundShell) = Tool(
 
 private fun createShellKillTool(background: BackgroundShell) = Tool(
     name = "workspace_shell_kill",
+    // 终止进程也是外部状态变化：被杀后恢复时不能自动再杀一次
+    sideEffects = true,
     description = "Stop a background command started by workspace_shell with run_in_background, together with every process it started.",
     parameters = {
         InputSchema.Obj(

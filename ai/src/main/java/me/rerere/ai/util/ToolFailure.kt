@@ -29,6 +29,15 @@ fun toolNotFoundMessage(toolName: String): String =
 fun mcpUnavailableMessage(toolName: String): String =
     "Tool \"${safeToolName(toolName)}\" failed: the MCP server is not connected. Reconnect it in Settings, then retry."
 
+/**
+ * 上一次运行在工具执行中途被中断（进程被杀、用户停止），结果没有落盘。
+ *
+ * 这类工具可能已经生效，重跑一次会把写文件、支付点击或远端调用做两遍，所以只报告、不自动重试。
+ */
+fun toolInterruptedMessage(toolName: String): String =
+    "Tool \"${safeToolName(toolName)}\" did not finish: the previous run was interrupted before its result was saved. " +
+        "It may already have taken effect, so check the current state before calling it again."
+
 /** 参数不是合法 JSON：不复制原文（可能含用户数据），只说明要修参数。 */
 fun toolArgumentsMessage(toolName: String): String =
     "Tool \"${safeToolName(toolName)}\" failed: arguments are not valid JSON. Fix the arguments and retry."

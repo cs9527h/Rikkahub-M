@@ -216,6 +216,44 @@ class PhoneUseToolTest {
     }
 
     @Test
+    fun `coordinate taps on a payment button are refused like element taps`() = runTest {
+        manager.attach(controller)
+        call { put("action", "observe") }
+        // (185, 146) 是网格坐标，落在「立即支付」按钮（像素 100..300 × 300..400）内部
+        listOf("tap", "long_press").forEach { action ->
+            val error = runCatching {
+                call {
+                    put("action", action)
+                    put("x", 185)
+                    put("y", 146)
+                }
+            }.exceptionOrNull()
+            assertTrue(action, error!!.message!!.contains("payment or destructive"))
+        }
+        assertTrue(controller.gestures.isEmpty())
+
+        // 同一个界面上的普通按钮不受影响
+        call {
+            put("action", "tap")
+            put("x", 500)
+            put("y", 500)
+        }
+        assertEquals(1, controller.gestures.size)
+    }
+
+    @Test
+    fun `coordinate taps outside any element are allowed`() = runTest {
+        manager.attach(controller)
+        call {
+            put("action", "tap")
+            put("x", 5)
+            put("y", 5)
+        }
+        // 左上角空白处没有任何元素，画布类界面也要能点
+        assertEquals(listOf(5.4f, 12f, 5.4f, 12f), controller.gestures.single())
+    }
+
+    @Test
     fun `scroll down moves the finger up`() = runTest {
         manager.attach(controller)
         call {

@@ -79,6 +79,14 @@ interface AgentHooks {
     suspend fun pendingParts(): List<UIMessagePart> = emptyList()
 
     /**
+     * 一个可能产生外部副作用的工具即将执行（开始时间已经写进消息）。
+     *
+     * 调用方在这里把当前消息落盘，进程被杀后下一次运行才能判断出「这个工具已经开始过」，
+     * 从而不自动重跑。必须在工具真正执行之前返回；失败只影响恢复精度，不阻止工具运行。
+     */
+    suspend fun onToolExecutionStarted(message: UIMessage, tool: UIMessagePart.Tool) = Unit
+
+    /**
      * 一批工具执行完、再次请求模型之前调用，返回 true 时以 [AgentFinishReason.Paused] 结束这次运行。
      *
      * 这时 [message] 上的工具调用都已经有结果，调用方可以在这里改写历史（比如压缩上下文）再开始下一次运行。

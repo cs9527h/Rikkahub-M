@@ -69,6 +69,8 @@ fun buildMemoryTools(
     ) { paths -> readMemoryFiles(repository, assistantId, paths) },
     Tool(
         name = MemoryToolNames.WRITE,
+        // 改的是用户记忆文件：中断后不能自动再写/再删一次
+        sideEffects = true,
         description = """
             Create a memory file or overwrite it entirely. content is the complete file; lines not included are removed.
             if_version: pass "new" for a new file, or the version returned by the most recent read or write of an existing file.
@@ -121,6 +123,8 @@ fun buildMemoryTools(
     ),
     Tool(
         name = MemoryToolNames.STR_REPLACE,
+        // 改的是用户记忆文件：中断后不能自动再写/再删一次
+        sideEffects = true,
         description = """
             Replace the single occurrence of old_str in a memory file with new_str. An empty new_str deletes it.
             Rejected when old_str matches zero or several places.
@@ -148,6 +152,8 @@ fun buildMemoryTools(
     ),
     Tool(
         name = MemoryToolNames.APPEND,
+        // 改的是用户记忆文件：中断后不能自动再写/再删一次
+        sideEffects = true,
         description = "Append one line to the end of a memory file.",
         parameters = {
             InputSchema.Obj(
@@ -239,6 +245,8 @@ fun buildMemoryTools(
     ),
     Tool(
         name = MemoryToolNames.DELETE,
+        // 改的是用户记忆文件：中断后不能自动再写/再删一次
+        sideEffects = true,
         description = "Remove an entire memory file from recall. It moves to Recently deleted, so the user " +
             "can restore it. Only use when the user explicitly asks to forget a whole topic.",
         parameters = {

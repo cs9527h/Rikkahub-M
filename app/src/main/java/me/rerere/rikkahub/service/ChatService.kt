@@ -952,6 +952,9 @@ class ChatService(
                             }
                             true
                         },
+                        // 副作用工具动手前先落盘：进程被杀后下一次运行能看出「已经开始过」，
+                        // 不会把同一次写文件 / 点击 / 远端调用重跑一遍。
+                        onToolExecutionStarted = { saveTurnCheckpoint(session) },
                     )
                     finishReason = null
                     runAgent(request, hooks).flowOn(Dispatchers.IO).collect { event ->
