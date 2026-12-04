@@ -2,7 +2,9 @@ package me.rerere.rikkahub.data.ai.tools
 
 import android.content.Context
 import android.util.Log
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
 import me.rerere.ai.core.Tool
 import me.rerere.ai.provider.BuiltInTools
 import me.rerere.ai.provider.Model
@@ -14,6 +16,7 @@ import me.rerere.rikkahub.data.files.FileFolders
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.repository.MemoryRepository
+import me.rerere.rikkahub.data.repository.WorkspaceMemoryAccess
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.data.repository.memoryId
 import me.rerere.rikkahub.data.skills.SkillManager
@@ -32,6 +35,44 @@ private val TOOLS_WITHOUT_OUTPUT_TRUNCATION = setOf("search_web")
 internal fun shouldUseExternalWebSearch(assistant: Assistant, model: Model): Boolean {
     return assistant.enableWebSearch && BuiltInTools.Search !in model.tools
 }
+
+/** Keep the selected library fixed for the life of a tool set. No fallback on revocation. */
+internal suspend fun createChatMemoryTools(
+    assistant: Assistant,
+    memoryRepository: MemoryRepository,
+    projectMemoryAccess: WorkspaceMemoryAccess,
+): List<Tool> {
+    if (!assistant.enableMemory) return emptyList()
+    val assignedProject = assistant.workspaceId?.takeUnless { assistant.useGlobalMemory }
+    val writeProject = assignedProject?.takeIf { assistant.writeToProjectMemory }?.toString()
+    val maxReadChars = 2 * assistant.memoryRecallTokenBudget.coerceIn(500, 4_000)
+    return buildList {
+        if (writeProject == null || projectMemoryAccess.isLive(writeProject)) {
+            val tools = buildMemoryTools(
+                memoryRepository, assistant.memoryId, maxReadChars = maxReadChars, maxListedFiles = 40,
+            )
+            addAll(if (writeProject == null) tools else tools.map { it.whileProjectLive(writeProject, projectMemoryAccess) })
+        }
+        if (assignedProject != null) {
+            buildProjectMemoryReadToolIfAvailable(
+                repository = memoryRepository,
+                assistant = assistant,
+                maxReadChars = maxReadChars,
+                workspaceExists = { projectMemoryAccess.isLive(it.toString()) },
+            )?.let { add(it.whileProjectLive(assignedProject.toString(), projectMemoryAccess)) }
+        }
+    }
+}
+
+private fun Tool.whileProjectLive(projectId: String, access: WorkspaceMemoryAccess): Tool =
+    copy(execute = { args ->
+        // Tool sets are frozen across steps and approval resumption. Order the bounded tool
+        // operation with local project deletion, without redirecting to a different scope.
+        access.whileLive(projectId) { execute(args) }
+            ?: listOf(UIMessagePart.Text(buildJsonObject {
+                put("error", "This workspace no longer exists. Its memory is unavailable.")
+            }.toString()))
+    })
 
 class InvalidMcpServerNamesException(val names: List<String>) :
     IllegalStateException("Invalid MCP server names: ${names.joinToString(", ")}")
@@ -57,21 +98,7 @@ class ChatToolFactory(
         val workspaceTools =
             createWorkspaceToolsIfReady(assistant.workspaceId?.toString(), workspaceCwd, conversationId)
         val tools = buildList {
-            if (assistant.enableMemory) {
-                addAll(
-                    buildMemoryTools(
-                        memoryRepository, assistant.memoryId,
-                        maxReadChars = 2 * assistant.memoryRecallTokenBudget.coerceIn(500, 4_000),
-                        maxListedFiles = 40,
-                    )
-                )
-                buildProjectMemoryReadToolIfAvailable(
-                    repository = memoryRepository,
-                    assistant = assistant,
-                    maxReadChars = 2 * assistant.memoryRecallTokenBudget.coerceIn(500, 4_000),
-                    workspaceExists = { workspaceRepository.getById(it.toString()) != null },
-                )?.let(::add)
-            }
+            addAll(createChatMemoryTools(assistant, memoryRepository, workspaceRepository.memoryAccess))
             if (shouldUseExternalWebSearch(assistant, model)) {
                 addAll(createSearchTools(settings))
             }
