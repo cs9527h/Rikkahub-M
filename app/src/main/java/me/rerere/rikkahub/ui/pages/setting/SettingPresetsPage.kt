@@ -185,6 +185,23 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                         Text("管理自己的 Skills")
                     }
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value),
+                ) {
+                    TextButton(onClick = {
+                        scope.launch {
+                            installer.setAllEnabled(true)
+                            snackbar.showSnackbar("已启用全部预制项（已删除的会跳过）")
+                        }
+                    }) { Text("全部启用") }
+                    TextButton(onClick = {
+                        scope.launch {
+                            installer.setAllEnabled(false)
+                            snackbar.showSnackbar("已禁用全部预制项")
+                        }
+                    }) { Text("全部禁用") }
+                }
             }
         }
     }
