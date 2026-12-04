@@ -31,8 +31,13 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-PRODUCTION_RE = re.compile(r"^(?:[A-Za-z0-9._-]+/)+src/main/(?:java|kotlin)/.*\.(?:kt|java)$")
-TEST_RE = re.compile(r"^(?:[A-Za-z0-9._-]+/)+src/(?:test|androidTest)/")
+# 生产源码不止 src/main：github/play 渠道源码、debug/release 源集同样是会进包的 Kotlin/Java。
+# 只排除 test/androidTest（含 testGithub 这类变体），否则改渠道代码可以绕过回归证据门禁。
+PRODUCTION_RE = re.compile(
+    r"^(?:[A-Za-z0-9._-]+/)+src/(?!test[^/]*/|androidTest[^/]*/)"
+    r"[A-Za-z0-9._-]+/(?:java|kotlin)/.*\.(?:kt|java)$"
+)
+TEST_RE = re.compile(r"^(?:[A-Za-z0-9._-]+/)+src/(?:test[^/]*|androidTest[^/]*)/")
 WAIVER_TOKEN = "[no-test]"
 MIN_WAIVER_CHARS = 30
 
