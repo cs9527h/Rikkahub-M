@@ -41,7 +41,9 @@ class WereadToolsTest {
     fun `blank key never triggers a request and never echoes a key`() = runBlocking {
         val body = callWeread(apiKey = "", apiName = "/shelf/sync", params = emptyMap())
         assertTrue("必须返回可操作的固定错误码", body.contains("\"error\":\"no_api_key\""))
-        assertFalse("回包里不能出现 wrk- 前缀的任何字符串", body.contains("wrk-"))
+        // 提示语本身会写「wrk- 开头」，所以只禁止真实形态的 Key 片段，而不是禁止 "wrk-"
+        assertFalse("回包里不能出现 Key 片段", Regex("wrk-[A-Za-z0-9_-]{8,}").containsMatchIn(body))
+        assertFalse("回包里不能出现 Authorization 头", body.contains("Bearer"))
     }
 
     @Test
