@@ -1,0 +1,38 @@
+name: RM-011 expressive inventory
+
+# RM-011 / RM-013：Expressive 收敛只能靠「一项项迁移 + 不许变多」来保证。
+# 这里跑扫描脚本的棘轮模式：基线里每个类别记一个数，改动后变大就红。
+# 不做全量 UI 截图对比，也不声称「已统一」——那是迁移本身要做的事。
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'app/src/main/java/me/rerere/rikkahub/ui/**'
+      - 'scripts/ci/rm011_expressive_inventory.py'
+      - 'docs/perf/rm011-expressive-baseline.json'
+      - '.github/workflows/rm011-expressive-inventory.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rm011-inventory-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  inventory:
+    name: Expressive convergence ratchet
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit-test the inventory script
+        run: python3 -m unittest scripts.test_rm011_inventory -v
+      - name: Counts must not grow
+        run: |
+          python3 scripts/ci/rm011_expressive_inventory.py \
+            --check \
+            --baseline docs/perf/rm011-expressive-baseline.json | tee inventory.md
+          cat inventory.md >> "$GITHUB_STEP_SUMMARY"

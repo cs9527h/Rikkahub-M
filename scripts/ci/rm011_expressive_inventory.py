@@ -14,7 +14,14 @@
 
 用法：
     python3 scripts/ci/rm011_expressive_inventory.py            # 打印分类计数与命中明细
-    python3 scripts/ci/rm011_expressive_inventory.py --check   # 有新增违规即非零退出
+    python3 scripts/ci/rm011_expressive_inventory.py --check   # 有阻断类违规即非零退出
+    python3 scripts/ci/rm011_expressive_inventory.py --baseline docs/perf/rm011-expressive-baseline.json
+                                                               # 只许降不许升（迁移棘轮）
+
+棘轮的意义：RM-011/RM-013 的「收敛」是一件件迁移出来的，迁移进度不能靠人记。
+基线里每个类别记一个数，改动后计数变大就说明这一轮又新写了绕过 token 的代码，直接红；
+变小说明有人真的迁移了，输出提示让人把基线改小（改小必须跟同一次改动一起提交，避免
+「数字悄悄变好看」）。
 """
 from __future__ import annotations
 
@@ -98,11 +105,27 @@ def summarize(findings: dict[str, list[tuple[str, int, str]]]) -> dict[str, int]
     return {key: len(values) for key, values in findings.items()}
 
 
+def compare_baseline(totals: dict[str, int], baseline: dict) -> tuple[list[str], list[str]]:
+    """返回 (变差的描述, 变好的描述)。只按基线里出现过的类别比较。"""
+    worse: list[str] = []
+    better: list[str] = []
+    for key, before in (baseline.get("totals") or {}).items():
+        after = totals.get(key)
+        if after is None:
+            continue
+        if after > before:
+            worse.append(f"{key}: {before} → {after}（+{after - before}）")
+        elif after < before:
+            better.append(f"{key}: {before} → {after}（-{before - after}）")
+    return worse, better
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="有阻断类违规即非零退出")
     parser.add_argument("--json", action="store_true", help="输出机器可读明细")
     parser.add_argument("--root", type=Path, default=UI_SRC, help="待扫描 UI 源码根目录")
+    parser.add_argument("--baseline", type=Path, default=None, help="棘轮基线 JSON；计数变大即失败")
     args = parser.parse_args(argv)
 
     findings = scan(args.root)
@@ -120,11 +143,27 @@ def main(argv: list[str] | None = None) -> int:
             for rel, lineno, hit in findings[category]:
                 print(f"  ! {category} {rel}:{lineno} {hit}")
 
+    worse: list[str] = []
+    better: list[str] = []
+    if args.baseline is not None:
+        import json
+
+        baseline = json.loads(args.baseline.read_text(encoding="utf-8"))
+        worse, better = compare_baseline(totals, baseline)
+        if worse:
+            print(f"棘轮失败：相对 {args.baseline} 有类别变差", file=sys.stderr)
+            for line in worse:
+                print(f"  + {line}", file=sys.stderr)
+        for line in better:
+            print(f"棘轮（变好，记得同步基线）：{line}")
+
     if args.check:
         violations = sum(len(findings[category]) for category in BLOCKING)
         if violations:
             print(f"--check: 发现 {violations} 处阻断类违规（{', '.join(BLOCKING)}）", file=sys.stderr)
             return 1
+    if worse:
+        return 1
     return 0
 
 

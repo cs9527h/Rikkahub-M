@@ -82,6 +82,7 @@ WORKFLOW_MANIFEST: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "apk-size.yml": (frozenset({"workflow_dispatch", "pull_request"}), frozenset()),
     "rm010-startup-benchmark.yml": (frozenset({"workflow_dispatch", "pull_request"}), frozenset()),
     "rm007-background-wakeup.yml": (frozenset({"workflow_dispatch", "pull_request"}), frozenset()),
+    "rm011-expressive-inventory.yml": (frozenset({"pull_request", "workflow_dispatch"}), frozenset()),
     "chat-avatar-layout-test.yml": (frozenset({"pull_request"}), frozenset()),
     "ci-fast.yml": (frozenset({"workflow_dispatch", "pull_request"}), frozenset()),
     "daily-build.yml": (frozenset({"push", "pull_request", "workflow_dispatch", "schedule"}), frozenset()),
