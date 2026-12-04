@@ -34,6 +34,12 @@ internal enum class MemoryProperty(val label: String) {
     COLOR("颜色"),
     QUANTITY("数量"),
 
+    /**
+     * 「哪家/哪款/哪个牌子」问的是一个**具体实体**（店、型号、平台）。
+     * 个人记忆里答得上的前提是它真的写过某个实体名，只写偏好不算答案。
+     */
+    ENTITY("具体对象"),
+
     /** 密码与口令：账号出现不代表记过改密码的方法。 */
     PASSWORD("密码"),
 
@@ -56,14 +62,25 @@ internal object MemoryQueryProperties {
         MemoryProperty.POWER to listOf("功率", "瓦数", "多少瓦", "watt", "power"),
         MemoryProperty.CAPACITY to listOf("容量", "多少升", "装多少", "capacity"),
         MemoryProperty.SPEED to listOf("风速", "时速", "转速", "速度", "speed"),
-        MemoryProperty.DIMENSION to listOf("尺寸", "直径", "长宽", "多长", "多宽", "多高", "size", "diameter"),
+        // 「多长」既问尺寸也问时长（「等待期有多长」「保修期多长」），不收；只留明确的尺寸说法。
+        MemoryProperty.DIMENSION to listOf("尺寸", "直径", "长宽", "多宽", "多高", "长几厘米", "size", "diameter"),
         MemoryProperty.WEIGHT to listOf("重量", "多重", "克重", "weight"),
         MemoryProperty.MODEL to listOf("型号", "规格", "model"),
         MemoryProperty.CONTACT to listOf("电话", "手机号", "联系方式", "邮箱", "phone", "email"),
         MemoryProperty.ADDRESS to listOf("地址", "门牌", "address"),
-        MemoryProperty.DEADLINE to listOf("截止", "期限", "到期", "deadline"),
+        // 「保修期/有效期/等待期多长」问的是某个期限的长度：要求记忆里真的写了那个期限，
+        // 给出具体天数不算（「每两周翻一次」这类周期不是期限证据）。
+        MemoryProperty.DEADLINE to listOf(
+            "截止", "期限", "到期", "保修期", "有效期", "等待期", "保质期", "deadline", "warranty",
+        ),
         MemoryProperty.AUTHOR to listOf("作者", "谁写", "谁画", "author"),
-        MemoryProperty.SOURCE to listOf("来源", "出处", "source"),
+        // 「办理渠道」的答案往往写成具体去处（大厅/窗口/柜台/小程序），不一定出现「渠道」二字。
+        MemoryProperty.SOURCE to listOf(
+            "来源", "出处", "渠道", "商店", "应用商店", "官网",
+            "大厅", "窗口", "柜台", "小程序", "自助机",
+            "source", "channel",
+        ),
+        MemoryProperty.ENTITY to listOf("哪家", "哪一家", "哪一间", "哪款", "哪个牌子", "什么牌子", "哪个平台", "哪一家店"),
         MemoryProperty.COLOR to listOf("颜色", "色号", "强调色", "配色", "色板", "color", "theme color"),
         MemoryProperty.QUANTITY to listOf("数量", "多少个", "几瓶", "几盒", "quantity"),
         MemoryProperty.PASSWORD to listOf("密码", "口令", "passcode"),
@@ -85,6 +102,11 @@ internal object MemoryQueryProperties {
         MemoryProperty.SPEED to Regex("""\d+(?:\.\d+)?\s*(?:m/s|km/h|节|转/分)""", RegexOption.IGNORE_CASE),
         MemoryProperty.DIMENSION to Regex("""\d+(?:\.\d+)?\s*(?:mm|cm|寸|英寸)""", RegexOption.IGNORE_CASE),
         MemoryProperty.WEIGHT to Regex("""\d+(?:\.\d+)?\s*(?:kg|g|克|千克|斤)""", RegexOption.IGNORE_CASE),
+        // 编号形态本身就是型号证据：玄关灯泡「E27 螺口」没有「型号」两个字，但答的就是规格。
+        // 只认「字母+数字」或「数字+字母」的短编号，避免把普通数字当成型号。
+        MemoryProperty.MODEL to Regex("""(?:[a-z]{1,4}[-_]?\d{2,4}\b|\b\d{2,4}[a-z]{1,3}\b)""", RegexOption.IGNORE_CASE),
+        // 具体对象：实体名本身就是证据（社区医院、招商银行、官方渠道…）
+        MemoryProperty.ENTITY to Regex("""医院|银行|超市|药店|诊所|学校|大学|车站|机场|商场|门店|平台|渠道|品牌|官网|公司|影院|餐厅|酒店"""),
         MemoryProperty.QUANTITY to Regex("""\d+\s*(?:个|只|瓶|盒|件|张|份)"""),
         MemoryProperty.CONTACT to Regex("""[\w.+-]+@[\w-]+\.[\w.-]+"""),
     )

@@ -30,6 +30,8 @@ internal data class RecallQuery(
     val properties: Set<MemoryProperty> = emptySet(),
     /** 查询点名的具体格式或渠道（PDF、Markdown、微信…），记忆必须真的提到它 */
     val targets: Set<String> = emptySet(),
+    /** 查询问到的通用主题（乐器、棋类、外语…）；记忆必须给出该主题下的具体说法才命中 */
+    val concepts: Set<String> = emptySet(),
 ) {
     val normalized = raw.normalizedRecallText()
     /** 参与打分的全部查询词（原词 + 同义扩展），用于统计文档频率 */
@@ -173,6 +175,9 @@ internal object MemoryRecallEngine {
     private const val WEAK_FALLBACK_LIMIT = 2
     /** 同义扩展词只按原词六成权重计分，避免扩展词反客为主 */
     private const val EXPANDED_WEIGHT = 0.6
+
+    /** 一次主题命中的基础分：只够证明「谈的是同一件事」，盖不过明确的关键词命中。 */
+    private const val CONCEPT_HIT_SCORE = 12
     /**
      * 问了属性、记忆却没提时，标题必须命中多少个查询词才认为「它讲的就是这个主题」。
      * 只命中一个实体词（「油墨」→《油墨干燥》）不算：那只能证明实体相同，不能证明能回答属性；
@@ -268,7 +273,13 @@ internal object MemoryRecallEngine {
             .distinct()
             .take(4)
         val terms = recallTerms(raw)
-        val expanded = if (expandSynonyms) expandQuerySynonyms(terms) else emptySet()
+        // 主题识别用整句词面：「乐器」「棋类」这类上位词切出来的二元组常常跨词边界，
+        // 只有按原句匹配才认得出来。它只提供主题证据，不往查询词里塞扩展词，避免污染 IDF 统计。
+        val concepts = MemoryLexicon.conceptsInQuery(normalized)
+        // 主题扩展词只做加分（按 0.6 权重），不改变相关性判定；关掉同义扩展时一并关掉，
+        // 让「无同义扩展」这条消融基线仍然只考察原始词面。
+        val conceptTerms = MemoryLexicon.evidenceTermsOf(concepts).minus(terms).take(24).toSet()
+        val expanded = if (expandSynonyms) expandQuerySynonyms(terms) + conceptTerms else emptySet()
         // 只有明确询问历史记忆、又没有具体主题时，才按重要度或最近更新兜底。
         // 词少不等于宽泛，空输入和未命中的短问也不应该带出无关记忆。
         val memoryIntent = memoryIntentHints.any { it in normalized } || terms.any { it in latinMemoryIntentHints }
@@ -286,6 +297,7 @@ internal object MemoryRecallEngine {
             expanded = expanded,
             properties = MemoryQueryProperties.of(normalized),
             targets = MemoryQueryTargets.of(normalized),
+            concepts = concepts,
         )
     }
 
@@ -541,6 +553,17 @@ internal object MemoryRecallEngine {
             reasons += "中文二元组重合 ${(fuzzy * 100).toInt()}%"
         }
 
+        // 主题通道：查询用的是上位词（乐器/棋类/外语/干果），记忆写的是具体说法（木吉他/
+        // 国际象棋/日语/扁桃仁）时，二元组没有交集、字面近似也够不上，任何阈值都救不回来。
+        // 双向判定：查询要有该主题的说法，记忆要有该主题的具体证据，缺一边都不算命中——
+        // 所以「问了但记忆里没写」仍然召回不到，泛相关记忆不会因此被塞进上下文。
+        val conceptHits = MemoryLexicon.conceptsInMemory(heading + " " + body, query.concepts)
+        if (conceptHits.isNotEmpty()) {
+            score += minOf(conceptHits.size, 2) * CONCEPT_HIT_SCORE
+            if (stage > 2) stage = 2
+            reasons += "主题匹配 " + conceptHits.take(3).joinToString("/") { MemoryLexicon.labelOf(it) }
+        }
+
         val specific = score > 0
         // 宽泛问题：没有具体命中时，用重要程度与近期更新兜底，而不是机械要求两个关键词
         if (!specific && query.broad) {
@@ -569,11 +592,14 @@ internal object MemoryRecallEngine {
             coverage >= 0.45 ||
             headingHits >= 1 && headingHits + bodyHits >= 2 ||
             bodyHits >= 2 ||
-            fuzzy >= 0.35
+            fuzzy >= 0.35 ||
+            conceptHits.isNotEmpty()
         if (!relevant || score < if (sparse) SPARSE_MIN_SCORE else MIN_SCORE) return null
         // 关键词强命中也要看实词覆盖：二元组会跨词边界误命中（「狗几个月大」→「下个月房租」）。
         // 只拦「分数本来就低」的命中：标题/正文多处命中（score 高）不受影响，避免短问法被整条丢掉。
-        if (query.contentChars.size >= 3 && weights.charTotal > 0.0 && stage != 1 && fuzzy < 0.35) {
+        if (query.contentChars.size >= 3 && weights.charTotal > 0.0 && stage != 1 && fuzzy < 0.35 &&
+            conceptHits.isEmpty()
+        ) {
             val charCoverage = query.contentChars
                 .filter { heading.contains(it) || body.contains(it) }
                 .sumOf { weights.charWeights[it] ?: 0.0 } / weights.charTotal
