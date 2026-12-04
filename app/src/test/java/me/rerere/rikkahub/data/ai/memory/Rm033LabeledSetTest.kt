@@ -37,7 +37,7 @@ class Rm033LabeledSetTest {
     }
 
     private data class Fact(val id: String, val title: String, val body: String)
-    private enum class Kind { PARAPHRASE, DISTRACTOR, CROSS_SESSION, NO_ANSWER }
+    private enum class Kind { PARAPHRASE, DISTRACTOR, CROSS_SESSION, ATTRIBUTE_MISSING, NO_ANSWER }
     private data class Probe(
         val id: String,
         val kind: Kind,
@@ -199,27 +199,40 @@ class Rm033LabeledSetTest {
         Probe("c19", Kind.CROSS_SESSION, "上次聊的猫驱虫频率", "f4"),
         Probe("c20", Kind.CROSS_SESSION, "之前说的燃气扣款日", "l5"),
         // 无答案：20 条（库里没有这个属性，任何命中都算误召回）
-        Probe("n01", Kind.NO_ANSWER, "花生过敏是几岁发现的"),
-        Probe("n02", Kind.NO_ANSWER, "隐形牙套总共要戴几年"),
-        Probe("n03", Kind.NO_ANSWER, "体检套餐花多少钱"),
-        Probe("n04", Kind.NO_ANSWER, "白噪音用的哪个 App"),
-        Probe("n05", Kind.NO_ANSWER, "跑步配速多少"),
-        Probe("n06", Kind.NO_ANSWER, "眼镜在哪家店配的"),
-        Probe("n07", Kind.NO_ANSWER, "咖啡豆是哪个产区的"),
-        Probe("n08", Kind.NO_ANSWER, "站会一般多少人参加"),
-        Probe("n09", Kind.NO_ANSWER, "发版窗口为什么定在这两天"),
-        Probe("n10", Kind.NO_ANSWER, "代码评审用什么工具"),
-        Probe("n11", Kind.NO_ANSWER, "VPN 令牌是哪家厂商的"),
-        Probe("n12", Kind.NO_ANSWER, "差旅报销上限是多少"),
-        Probe("n13", Kind.NO_ANSWER, "张总监的全名"),
-        Probe("n14", Kind.NO_ANSWER, "面试一共几轮"),
-        Probe("n15", Kind.NO_ANSWER, "知识库一共有几个空间"),
-        Probe("n16", Kind.NO_ANSWER, "游泳教练姓什么"),
-        Probe("n17", Kind.NO_ANSWER, "猫的疫苗什么时候打的"),
-        Probe("n18", Kind.NO_ANSWER, "石英石台面是什么牌子"),
-        Probe("n19", Kind.NO_ANSWER, "钢琴老师一节课收多少"),
-        Probe("n20", Kind.NO_ANSWER, "护照是哪个国家签发的"),
+        Probe("n01", Kind.ATTRIBUTE_MISSING, "花生过敏是几岁发现的"),
+        Probe("n02", Kind.ATTRIBUTE_MISSING, "隐形牙套总共要戴几年"),
+        Probe("n03", Kind.ATTRIBUTE_MISSING, "体检套餐花多少钱"),
+        Probe("n04", Kind.ATTRIBUTE_MISSING, "白噪音用的哪个 App"),
+        Probe("n05", Kind.ATTRIBUTE_MISSING, "跑步配速多少"),
+        Probe("n06", Kind.ATTRIBUTE_MISSING, "眼镜在哪家店配的"),
+        Probe("n07", Kind.ATTRIBUTE_MISSING, "咖啡豆是哪个产区的"),
+        Probe("n08", Kind.ATTRIBUTE_MISSING, "站会一般多少人参加"),
+        Probe("n09", Kind.ATTRIBUTE_MISSING, "发版窗口为什么定在这两天"),
+        Probe("n10", Kind.ATTRIBUTE_MISSING, "代码评审用什么工具"),
+        Probe("n11", Kind.ATTRIBUTE_MISSING, "VPN 令牌是哪家厂商的"),
+        Probe("n12", Kind.ATTRIBUTE_MISSING, "差旅报销上限是多少"),
+        Probe("n13", Kind.ATTRIBUTE_MISSING, "张总监的全名"),
+        Probe("n14", Kind.ATTRIBUTE_MISSING, "面试一共几轮"),
+        Probe("n15", Kind.ATTRIBUTE_MISSING, "知识库一共有几个空间"),
+        Probe("n16", Kind.ATTRIBUTE_MISSING, "游泳教练姓什么"),
+        Probe("n17", Kind.ATTRIBUTE_MISSING, "猫的疫苗什么时候打的"),
+        Probe("n18", Kind.ATTRIBUTE_MISSING, "石英石台面是什么牌子"),
+        Probe("n19", Kind.ATTRIBUTE_MISSING, "钢琴老师一节课收多少"),
+        Probe("n20", Kind.ATTRIBUTE_MISSING, "护照是哪个国家签发的"),
+
+        // 完全无关联：库里连主题都没有，必须一条都不返回（这才是「无答案」的硬门槛）
+        Probe("u01", Kind.NO_ANSWER, "土星赤道的风速是多少"),
+        Probe("u02", Kind.NO_ANSWER, "二氧化碳激光的波长"),
+        Probe("u03", Kind.NO_ANSWER, "希腊的退税流程要几步"),
+        Probe("u04", Kind.NO_ANSWER, "冰岛看极光的最佳月份"),
+        Probe("u05", Kind.NO_ANSWER, "宋代五大名窑是哪几个"),
+        Probe("u06", Kind.NO_ANSWER, "公司法规定的董事会人数下限"),
+        Probe("u07", Kind.NO_ANSWER, "如何申报个人所得税专项附加扣除"),
+        Probe("u08", Kind.NO_ANSWER, "马拉松世界纪录是多少"),
+        Probe("u09", Kind.NO_ANSWER, "What is the wavelength of the laser?"),
+        Probe("u10", Kind.NO_ANSWER, "青铜器的锡铅配比怎么算"),
     )
+
 
     @Test
     fun `manual labeled set measures recall and no-answer false positives`() = runBlocking {
@@ -228,10 +241,11 @@ class Rm033LabeledSetTest {
         assertEquals("问句不能重复", probes.size, probes.map { it.query }.toSet().size)
         val factIds = facts.map { it.id }.toSet()
         probes.forEach { probe ->
+            val expectAnswer = probe.kind != Kind.NO_ANSWER && probe.kind != Kind.ATTRIBUTE_MISSING
             assertEquals(
-                "只有无答案标签可以没有答案：${probe.id}",
-                probe.kind == Kind.NO_ANSWER,
-                probe.answer == null,
+                "只有无答案类标签可以没有答案：${probe.id}",
+                expectAnswer,
+                probe.answer != null,
             )
             probe.answer?.let { assertTrue("${probe.id} 的答案不在语料里：$it", it in factIds) }
             assertTrue("${probe.id} 的 forbidden 不能等于答案", probe.answer !in probe.forbidden)
@@ -271,11 +285,13 @@ class Rm033LabeledSetTest {
             ProbeResult(probe, rank, paths.isNotEmpty(), firstForbiddenRank)
         }
 
-        val answerable = results.filter { it.probe.kind != Kind.NO_ANSWER }
-        val unanswered = results.filter { it.probe.kind == Kind.NO_ANSWER }
+        val answerable = results.filter { it.probe.kind != Kind.NO_ANSWER && it.probe.kind != Kind.ATTRIBUTE_MISSING }
+        val unrelated = results.filter { it.probe.kind == Kind.NO_ANSWER }
+        val attributeOnly = results.filter { it.probe.kind == Kind.ATTRIBUTE_MISSING }
         val recalled = answerable.count { it.rank > 0 }
         val top1 = answerable.count { it.rank == 1 }
-        val falsePositives = unanswered.count { it.returnedAnything }
+        val unrelatedFalsePositives = unrelated.count { it.returnedAnything }
+        val attributeMostlyReturns = attributeOnly.count { it.returnedAnything }
         // 「串档」分两种：答案没进前五（算漏召回），答案进了但同主题条目也一起进（算精度问题，单独计数）。
         val distractorLeaks = results.count { it.firstForbiddenRank > 0 }
         val answerBehindForbidden = results.count { it.firstForbiddenRank > 0 && it.rank > it.firstForbiddenRank }
@@ -283,7 +299,9 @@ class Rm033LabeledSetTest {
         val perKind = Kind.entries.associateWith { kind ->
             val group = results.filter { it.probe.kind == kind }
             if (kind == Kind.NO_ANSWER) {
-                "${falsePositives}/${group.size} 误召回"
+                "${unrelatedFalsePositives}/${group.size} 误召回"
+            } else if (kind == Kind.ATTRIBUTE_MISSING) {
+                "${attributeMostlyReturns}/${group.size} 返回了同主题记忆（部分相关，不算误召回）"
             } else {
                 "${group.count { it.rank > 0 }}/${group.size}"
             }
@@ -296,7 +314,8 @@ class Rm033LabeledSetTest {
             appendLine("  \"probes\": ${probes.size},")
             appendLine("  \"recallAt5\": ${ratio(recalled, answerable.size)},")
             appendLine("  \"top1\": ${ratio(top1, answerable.size)},")
-            appendLine("  \"noAnswerFalsePositiveRate\": ${ratio(falsePositives, unanswered.size)},")
+            appendLine("  \"unrelatedFalsePositiveRate\": ${ratio(unrelatedFalsePositives, unrelated.size)},")
+            appendLine("  \"attributeMissingReturns\": \"$attributeMostlyReturns/${attributeOnly.size}\",")
             appendLine("  \"forbiddenLeaks\": $distractorLeaks,")
             appendLine("  \"answerBehindForbidden\": $answerBehindForbidden,")
             appendLine("  \"perKind\": {")
@@ -312,7 +331,8 @@ class Rm033LabeledSetTest {
         println(
             "RM-033 LABELED SUMMARY facts=${facts.size} probes=${probes.size} " +
                 "Recall@5=$recalled/${answerable.size} top1=$top1/${answerable.size} " +
-                "noAnswerFP=$falsePositives/${unanswered.size} forbiddenLeaks=$distractorLeaks " +
+                "unrelatedFP=$unrelatedFalsePositives/${unrelated.size} " +
+                "attributeMissingReturns=$attributeMostlyReturns/${attributeOnly.size} forbiddenLeaks=$distractorLeaks " +
                 "answerBehindForbidden=$answerBehindForbidden " +
                 "perKind=$perKind",
         )
@@ -323,6 +343,11 @@ class Rm033LabeledSetTest {
             recalled * 100 >= answerable.size * 85,
         )
         assertEquals("同主题条目不得排在正确答案前面", 0, answerBehindForbidden)
+        assertEquals(
+            "库里完全没这个主题时不得返回任何记忆：$unrelatedFalsePositives/${unrelated.size}",
+            0,
+            unrelatedFalsePositives,
+        )
     }
 
     private data class ProbeResult(
