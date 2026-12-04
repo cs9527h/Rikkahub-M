@@ -43,7 +43,7 @@
 | 6 | 提取/召回/整理/编辑/删除/管理界面 | `MemoryProjectWriteTest`、`HistoryMemoryManager` 作用域筛选、`MemoryCenter`/`ProjectMemoryAccess`、`MemoryReextractPicker` | JVM + UI 源码路径 |
 | 7 | 项目切换/会话迁移/分支/备份/迁移 | `PromptPrefixRequestTest` 切换用例、`ChatService` fork/delete、`MemoryBackupCodecTest`、`ConversationProjectMigrationTest` | JVM + Instrumented |
 | 8 | 关闭记忆不注入 | `ProjectMemoryIsolationMatrixTest#disabled memory...`、`MemoryRecallInjectionTest#turning memory off...` | JVM 注入链路 |
-| 9 | 并发写入/删除/进程恢复/异常 | `ProjectMemoryConcurrencyTest`（20 并发、12 同路径、删除与写入串行、删除后拒绝写入） | Instrumented Room |
+| 9 | 并发写入/删除/进程恢复/异常 | `ProjectMemoryConcurrencyTest`（20 并发建文件、12 并发同路径按 `NEW_FILE_VERSION` 只成功一次其余 Conflict、删除与写入串行、删除后拒绝写入、关闭并重开数据库模拟进程重启后项目库仍按作用域可见） | Instrumented Room |
 | 10 | 最终 HTTP 请求不含其他项目记忆 | `PromptPrefixRequestTest#same assistant serving two projects...`（真实 `ChatRequestFactory` 抓 `StepRequest.messages`） | Instrumented 最终请求 |
 
 ## 验证命令与结果

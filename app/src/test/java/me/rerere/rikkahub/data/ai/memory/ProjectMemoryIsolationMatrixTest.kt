@@ -172,7 +172,11 @@ class ProjectMemoryIsolationMatrixTest {
         val scopes = MemoryScopes.visibleScopes(assistant, conversationA1)
 
         assertEquals(
-            listOf(assistantId.toString(), MemoryScopes.projectScope(projectA), MemoryScopes.sessionScope(conversationA1)),
+            listOf(
+                assistantId.toString(),
+                MemoryScopes.projectScope(projectA),
+                MemoryScopes.sessionScope(conversationA1)
+            ),
             scopes.map { it.scope },
         )
         assertEquals(listOf("assistant", "project", "session"), scopes.map { it.label })

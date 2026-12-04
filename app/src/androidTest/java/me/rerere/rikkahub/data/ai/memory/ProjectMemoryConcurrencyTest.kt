@@ -125,6 +125,72 @@ class ProjectMemoryConcurrencyTest {
     }
 
     @Test
+    fun projectMemorySurvivesDatabaseReopenAfterProcessDeath() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "rm039-recovery-${Uuid.random()}.db"
+        val workspace = Uuid.random()
+        val scope = MemoryScopes.projectScope(workspace)
+        val assistantId = Uuid.random()
+        val privateScope = assistantId.toString()
+        fun open() = Room.databaseBuilder(context, AppDatabase::class.java, name)
+            .openHelperFactory(RequerySQLiteOpenHelperFactory())
+            .build()
+
+        var db = open()
+        try {
+            db.workspaceDao().upsert(
+                WorkspaceEntity(
+                    id = workspace.toString(),
+                    name = "Recovered project",
+                    root = "root-$workspace",
+                    createdAt = 1,
+                    updatedAt = 1,
+                )
+            )
+            val repo = MemoryRepository(db.memoryDao())
+            repo.writeFile(
+                scope,
+                "/topics/recovered.md",
+                "- [stated] 进程重启后仍然有效的项目规则",
+                MemoryRepository.NEW_FILE_VERSION,
+            )
+            // 同一路径在助手私有库放一条不同内容：重启后如果串库，就会读到这条。
+            repo.writeFile(
+                privateScope,
+                "/topics/recovered.md",
+                "- [stated] 助手私有库规则",
+                MemoryRepository.NEW_FILE_VERSION,
+            )
+        } finally {
+            // 模拟进程被杀：连接在这里关闭，内存中的 DAO/Repository 全部作废。
+            db.close()
+        }
+
+        db = open()
+        try {
+            val repo = MemoryRepository(db.memoryDao())
+            assertTrue("项目身份必须持久化", db.workspaceDao().getById(workspace.toString()) != null)
+            val projectFile = repo.getFile(scope, "/topics/recovered.md")
+            assertTrue(
+                "重启后必须仍能按项目作用域召回原内容",
+                projectFile?.content?.contains("进程重启后仍然有效的项目规则") == true,
+            )
+            assertTrue(
+                "重启后不能串到同一路径的助手私有内容",
+                projectFile?.content?.contains("助手私有库规则") == false,
+            )
+            assertTrue(
+                "助手私有库本身仍只在自己的作用域",
+                repo.getFile(privateScope, "/topics/recovered.md")?.content?.contains("助手私有库规则") == true,
+            )
+            assertEquals("重启后不能多出别的作用域文件", 1, repo.getFiles(scope).size)
+        } finally {
+            db.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test
     fun deletedProjectScopeIsStillInvisibleWithoutFallback() = runBlocking {
         val db = database()
         try {
