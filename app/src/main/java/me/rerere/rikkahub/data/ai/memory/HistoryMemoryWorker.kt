@@ -20,10 +20,9 @@ class HistoryMemoryWorker(context: Context, params: WorkerParameters) :
     private val history: HistoryMemoryManager by inject()
 
     override suspend fun doWork(): Result {
-        // #638 后台唤醒计数：只累加次数，不记 scope/id/次数以外的任何内容。
-        me.rerere.rikkahub.utils.DiagnosticsMetrics.increment(
-            me.rerere.rikkahub.utils.DiagnosticsMetrics.MetricId.BG_WAKEUP_COUNT,
-        )
+        // #638 后台唤醒统一由 DiagnosticsRuntimeMetrics 判可见性后计数（Worker 与前台服务共用），
+        // 不在这里直接写指标，避免同一进程被两条路径各记一次。
+        me.rerere.rikkahub.utils.DiagnosticsRuntimeMetrics.onBackgroundWorkStarted()
         val scope = inputData.getString("scope") ?: return Result.failure()
         val id = inputData.getString("id") ?: return Result.failure()
         return if (history.run(scope, id, inputData.getLong("generation", 0))) Result.retry() else Result.success()

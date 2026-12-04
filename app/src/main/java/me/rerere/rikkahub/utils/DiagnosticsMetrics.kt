@@ -110,6 +110,10 @@ object DiagnosticsMetrics {
         if (!enabled) clear()
     }
 
+    /** 采集总开关的当前状态；高频采样器据此决定要不要挂回调、读 /proc。 */
+    @Synchronized
+    fun isCollecting(): Boolean = collectionEnabled
+
     /** 记录一次耗时。调用方保证已在后台/非主线程高频路径做了采样。 */
     @Synchronized
     fun record(id: MetricId, valueMs: Long) {

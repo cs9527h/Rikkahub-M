@@ -68,7 +68,7 @@ class MemoryDreamForegroundService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // #638：应用不可见时启动前台服务才计一次后台唤醒。
-        if (intent?.action == ACTION_ACQUIRE) DiagnosticsRuntimeMetrics.onForegroundServiceStarted()
+        if (intent?.action == ACTION_ACQUIRE) DiagnosticsRuntimeMetrics.onBackgroundWorkStarted()
         when (intent?.action) {
             ACTION_ACQUIRE -> acquire(intent)
             ACTION_RELEASE -> release(intent, startId)

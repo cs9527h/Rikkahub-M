@@ -18,6 +18,7 @@ import me.rerere.ai.ui.UIMessage
 import me.rerere.rikkahub.data.db.dao.UsageRecordDAO
 import me.rerere.rikkahub.data.db.entity.UsageRecordEntity
 import me.rerere.rikkahub.utils.ApiDiagnostics
+import me.rerere.rikkahub.utils.DiagnosticsChatMetrics
 import me.rerere.rikkahub.utils.DiagnosticsMetrics
 import kotlin.uuid.Uuid
 
@@ -102,7 +103,7 @@ class UsageRecorder(
     private fun recordApiError(tag: UsageTag, t: Throwable) {
         if (tag.source != UsageSource.CHAT) return
         if (t is kotlinx.coroutines.CancellationException) return
-        val code = ApiDiagnostics.classify(t)
+        val code = DiagnosticsChatMetrics.classify(t)
         if (code == DiagnosticsMetrics.ErrorCode.API_TIMEOUT) {
             DiagnosticsMetrics.increment(DiagnosticsMetrics.MetricId.API_TIMEOUT_COUNT)
         }

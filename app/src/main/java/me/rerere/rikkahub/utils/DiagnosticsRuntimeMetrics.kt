@@ -10,7 +10,6 @@ import android.os.HandlerThread
 import android.os.Process
 import android.view.FrameMetrics
 import android.view.Window
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -93,12 +92,19 @@ object DiagnosticsRuntimeMetrics {
 
     private var lastSnapshot: ProcessSnapshot? = null
 
-    /** 应用不可见时启动前台服务才算一次后台唤醒；用户正在用的时候启动不算。 */
-    fun onForegroundServiceStarted() {
-        val state = runCatching { ProcessLifecycleOwner.get().lifecycle.currentState }.getOrNull() ?: return
-        if (state.isAtLeast(Lifecycle.State.STARTED)) return
+    /**
+     * 后台唤醒的唯一计数入口：应用不可见时启动前台服务或后台 Worker 才算一次；
+     * 用户正在用的时候启动不算。前台服务与 Worker 都走这里，避免同一次唤醒被两边各记一次。
+     */
+    fun onBackgroundWorkStarted() {
+        // Worker 在后台线程调用：只读一个 volatile 标记，不去碰 LifecycleRegistry（有主线程断言）
+        if (appVisible) return
         DiagnosticsMetrics.increment(MetricId.BG_WAKEUP_COUNT)
     }
+
+    /** 应用是否处于前台（STARTED 及以上）。只在主线程的 lifecycle 回调里写。 */
+    @Volatile
+    private var appVisible = false
 
     /**
      * 进程健康采样循环。由 Application 在首帧后启动，跟随进程生命周期，不做任何持久化调度。
@@ -107,6 +113,8 @@ object DiagnosticsRuntimeMetrics {
         scope.launch(Dispatchers.IO) {
             while (isActive) {
                 delay(intervalMs)
+                // 关闭采集后不再读 /proc；重新打开时下一轮自然恢复
+                if (!DiagnosticsMetrics.isCollecting()) continue
                 runCatching { sampleAndRecord() }
             }
         }
@@ -132,6 +140,8 @@ object DiagnosticsRuntimeMetrics {
         }
 
         override fun onActivityResumed(activity: Activity) {
+            // 采集总开关关闭时连监听都不挂：不能一边说「已关闭」一边还在每帧回调里做计算
+            if (!DiagnosticsMetrics.isCollecting()) return
             runCatching { activity.window.addOnFrameMetricsAvailableListener(listener, handler) }
         }
 
@@ -155,8 +165,14 @@ object DiagnosticsRuntimeMetrics {
         runCatching {
             ProcessLifecycleOwner.get().lifecycle.addObserver(
                 object : androidx.lifecycle.DefaultLifecycleObserver {
+                    override fun onStart(owner: androidx.lifecycle.LifecycleOwner) {
+                        appVisible = true
+                    }
+
                     override fun onStop(owner: androidx.lifecycle.LifecycleOwner) {
+                        appVisible = false
                         // 切后台时补一次快照：进程随时可能被冻结，等不到下一个 5 分钟。
+                        if (!DiagnosticsMetrics.isCollecting()) return
                         runCatching { sampleAndRecord() }
                     }
                 }

@@ -1000,13 +1000,9 @@ class ChatService(
                                 }
                             }
 
-                            is AgentEvent.FirstToken -> {
-                                DiagnosticsChatMetrics.recordFirstToken(event.latencyMs)
-                            }
-
-                            is AgentEvent.ToolExecuted -> {
-                                DiagnosticsChatMetrics.recordToolExecuted(event.success)
-                            }
+                            // 首 Token 与工具成败已在 provider/工具执行单点计数（UsageRecorder、ChatToolFactory），
+                            // 这里只消费事件，不再重复写指标。
+                            is AgentEvent.FirstToken, is AgentEvent.ToolExecuted -> Unit
 
                             is AgentEvent.Retrying -> {
                                 logRetry(event.attempt)
@@ -1027,11 +1023,6 @@ class ChatService(
                             is AgentEvent.Finished -> {
                                 Log.i(TAG, "runTurn: finished (${event.reason})")
                                 finishReason = event.reason
-                                // #638：输出 Token / 整轮耗时，只在本轮结束时记一次；用量缺失时不上报。
-                                DiagnosticsChatMetrics.recordGenerationSpeed(
-                                    outputTokens = event.message.usage?.completionTokens?.toLong() ?: 0L,
-                                    elapsedMs = turnStart.elapsedNow().inWholeMilliseconds,
-                                )
                             }
                         }
                     }
@@ -1104,8 +1095,8 @@ class ChatService(
             Logging.log(TAG, formatExceptionForLog("chat.generate.empty-reply", e))
             return TurnResult.Failed
         } catch (e: Exception) {
-            // #638：只记错误码与次数，异常原文仍只走本机日志。
-            DiagnosticsChatMetrics.recordApiFailure(e)
+            // #638：模型请求失败已由 UsageRecorder 在 provider 单点计数（错误码 + 次数），
+            // 这里再记一次会把同一个异常算成两次；本条路径只保留本机日志。
             // 兜底取消 Live Update 通知（生成开始前失败时上面的 finally 不会执行）
             markReplyInterrupted(session)
             appEventBus.tryEmit(AppEvent.ChatGenerationEnded(conversationId, senderName, null, senderAvatar))
@@ -1114,7 +1105,8 @@ class ChatService(
             Logging.log(TAG, formatExceptionForLog("chat.generate", e))
             return TurnResult.Failed
         } catch (e: OutOfMemoryError) {
-            DiagnosticsChatMetrics.recordApiFailure(e)
+            // 组装请求体（多张大图 base64）时的 OOM 不经过 provider，只有这里能看到，单独计一次
+            DiagnosticsChatMetrics.recordOom()
             markReplyInterrupted(session)
             // 组装请求体时一次性分配上百 MB（多张大图的 base64）会 OOM。它不是 Exception，
             // 上面的 catch 接不住，不处理就只会落到 AppScope 打日志，界面看不到任何错误。

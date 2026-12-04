@@ -62,56 +62,11 @@ class DiagnosticsChatMetricsTest {
     }
 
     @Test
-    fun `cancellation is never counted as an api failure`() {
-        assertEquals(ErrorCode.UNKNOWN_CLASSIFIED, DiagnosticsChatMetrics.classify(CancellationException("stop")))
-        DiagnosticsChatMetrics.recordApiFailure(CancellationException("stop"))
+    fun `oom is recorded as its own code without pretending to be an api failure`() {
+        DiagnosticsChatMetrics.recordOom()
+        assertEquals(1L, errorCount(ErrorCode.OOM.wire))
+        // OOM 不经过 provider，不能算进 API 失败率
         assertEquals(null, metric(MetricId.API_ERROR_COUNT.wire))
-        assertEquals(null, errorCount(ErrorCode.UNKNOWN_CLASSIFIED.wire))
-    }
-
-    @Test
-    fun `timeout failures bump both the timeout counter and the error code`() {
-        DiagnosticsChatMetrics.recordApiFailure(SocketTimeoutException("slow"))
-        assertEquals(1L, metric(MetricId.API_ERROR_COUNT.wire)?.getLong("count"))
-        assertEquals(1L, metric(MetricId.API_TIMEOUT_COUNT.wire)?.getLong("count"))
-        assertEquals(1L, errorCount(ErrorCode.API_TIMEOUT.wire))
-
-        // 非超时失败只记总失败数，不应该污染超时计数
-        DiagnosticsChatMetrics.recordApiFailure(HttpException("auth", 401))
-        assertEquals(2L, metric(MetricId.API_ERROR_COUNT.wire)?.getLong("count"))
-        assertEquals(1L, metric(MetricId.API_TIMEOUT_COUNT.wire)?.getLong("count"))
-        assertEquals(1L, errorCount(ErrorCode.API_AUTH.wire))
-    }
-
-    @Test
-    fun `first token rejects negative latency and keeps the value as milliseconds`() {
-        DiagnosticsChatMetrics.recordFirstToken(-5)
-        assertEquals(null, metric(MetricId.API_FIRST_TOKEN_MS.wire))
-
-        DiagnosticsChatMetrics.recordFirstToken(320)
-        val entry = metric(MetricId.API_FIRST_TOKEN_MS.wire)!!
-        assertEquals(1L, entry.getLong("count"))
-        assertEquals(320L, entry.getLong("sum"))
-        assertEquals(320L, entry.getLong("max"))
-    }
-
-    @Test
-    fun `generation speed needs both tokens and elapsed time`() {
-        DiagnosticsChatMetrics.recordGenerationSpeed(outputTokens = 0, elapsedMs = 1_000)
-        DiagnosticsChatMetrics.recordGenerationSpeed(outputTokens = 100, elapsedMs = 0)
-        assertEquals(null, metric(MetricId.API_GEN_SPEED_TPS.wire))
-
-        DiagnosticsChatMetrics.recordGenerationSpeed(outputTokens = 120, elapsedMs = 2_000)
-        assertEquals(60L, metric(MetricId.API_GEN_SPEED_TPS.wire)?.getLong("sum"))
-    }
-
-    @Test
-    fun `tool outcomes are counted on both sides`() {
-        DiagnosticsChatMetrics.recordToolExecuted(true)
-        DiagnosticsChatMetrics.recordToolExecuted(true)
-        DiagnosticsChatMetrics.recordToolExecuted(false)
-        assertEquals(2L, metric(MetricId.TOOL_EXEC_SUCCESS.wire)?.getLong("count"))
-        assertEquals(1L, metric(MetricId.TOOL_EXEC_FAILURE.wire)?.getLong("count"))
     }
 
     @Test

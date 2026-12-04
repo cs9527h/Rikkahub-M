@@ -240,6 +240,12 @@ jobs:
         run: |
           python3 scripts/ci/check_diagnostic_redaction.py --check
           python3 scripts/test_check_diagnostic_redaction.py
+      - name: Metric single-writer gate
+        # #638：并行接测量点时，同一指标很容易被两处各写一次（同一请求计两次、直方图翻倍）。
+        # 每个指标只允许一个生产写入点；脚本自测保证它既能拦住双写，也不误报跨行写法。
+        run: |
+          python3 scripts/ci/check_metric_single_writer.py --check
+          python3 scripts/test_check_metric_single_writer.py
       - name: Docs-only contract checks
         # 只改文档/计划书的 PR 跳过 Gradle，但不能跳过计划书与工作流契约本身。
         if: needs.scope.outputs.docs_only == 'true'
