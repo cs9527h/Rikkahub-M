@@ -17,7 +17,11 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.provider.Model
@@ -41,9 +45,11 @@ import me.rerere.rikkahub.data.db.AppDatabase
 import me.rerere.rikkahub.data.db.AppDatabaseFactory
 import me.rerere.rikkahub.data.db.entity.ConversationEntity
 import me.rerere.rikkahub.data.db.entity.MessageNodeEntity
+import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.db.fts.MessageFtsManager
 import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.model.Assistant
+import me.rerere.rikkahub.data.model.ConversationConfig
 import me.rerere.rikkahub.data.model.MemoryFile
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.repository.FilesRepository
@@ -52,6 +58,7 @@ import me.rerere.rikkahub.utils.JsonInstant
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -116,6 +123,7 @@ class MemoryConsolidationEndToEndTest {
                 conversationRepo = conversations,
                 consolidationDao = db.memoryConsolidationDao(),
                 settingsStore = settings,
+                workspaceDao = db.workspaceDao(),
             )
             // 一轮就够触发自动整理，不必等两分钟空闲
             val scheduler = MemoryConsolidationScheduler(
@@ -235,6 +243,112 @@ class MemoryConsolidationEndToEndTest {
             assertTrue(consolidator.findPending(emptyScope).isEmpty())
             assertEquals("/topics/e2e.md", awaitFile(memory, emptyScope).path)
 
+            // ---- 5) 同一助手固定到不同（或空）项目：后台输入、搜索和读取必须一致 ----
+            val projectX = Uuid.random()
+            val projectY = Uuid.random()
+            val deletedProject = Uuid.random()
+            val now = System.currentTimeMillis()
+            for (id in listOf(projectX, projectY, deletedProject)) {
+                db.workspaceDao().upsert(WorkspaceEntity(
+                    id = id.toString(),
+                    name = "synthetic-workspace",
+                    root = File(folder, id.toString()).absolutePath,
+                    createdAt = now,
+                    updatedAt = now,
+                ))
+            }
+            val scopedAssistant = Assistant(
+                name = "project fixture",
+                enableMemory = true,
+                workspaceId = projectX,
+                writeToProjectMemory = true,
+            )
+            settings.update { it.copy(assistants = listOf(auto, manualOnly, off, empty, scopedAssistant)) }
+
+            suspend fun scopedConversation(config: ConversationConfig?, marker: String): Uuid {
+                val id = Uuid.random()
+                insertConversation(db, id, scopedAssistant.id, config, "harborfixture $marker")
+                MessageFtsManager(db).indexConversation(checkNotNull(conversations.getConversationById(id)))
+                return id
+            }
+
+            val followsX = scopedConversation(null, "defaultfixture")
+            val pinnedX = scopedConversation(ConversationConfig(workspaceId = projectX), "allowedfixture")
+            val pinnedY = scopedConversation(ConversationConfig(workspaceId = projectY), "foreignfixture")
+            val explicitNull = scopedConversation(ConversationConfig(workspaceId = null), "privatefixture")
+            val stale = scopedConversation(ConversationConfig(workspaceId = deletedProject), "deletedfixture")
+            db.workspaceDao().deleteById(deletedProject.toString())
+            val malformed = scopedConversation(null, "malformedfixture")
+            val literalNull = scopedConversation(null, "literalnullfixture")
+            db.conversationDao().updateConfig(malformed.toString(), "{", "[]", "[]", "")
+            db.conversationDao().updateConfig(literalNull.toString(), "null", "[]", "[]", "")
+
+            val xScope = MemoryScopes.projectScope(projectX)
+            val yScope = MemoryScopes.projectScope(projectY)
+            val privateScope = scopedAssistant.id.toString()
+            val discovered = consolidator.memoryIdsWithUpdates()
+            assertTrue(discovered.containsAll(listOf(xScope, yScope, privateScope)))
+            assertFalse(MemoryScopes.projectScope(deletedProject) in discovered)
+            assertEquals(setOf(followsX, pinnedX), consolidator.findPending(xScope).map { it.conversationId }.toSet())
+            assertEquals(listOf(pinnedY), consolidator.findPending(yScope).map { it.conversationId })
+            assertEquals(listOf(explicitNull), consolidator.findPending(privateScope).map { it.conversationId })
+            assertNull(consolidator.pendingOf(checkNotNull(conversations.getConversationById(stale))))
+
+            var testedTools = false
+            fixture.inspect = { messages, params ->
+                if (!testedTools) {
+                    testedTools = true
+                    val input = messages.joinToString("\n") { it.toText() }
+                    assertTrue("Both authorized transcripts reach the provider", "defaultfixture" in input && "allowedfixture" in input)
+                    for (excluded in listOf("foreignfixture", "privatefixture", "deletedfixture", "malformedfixture", "literalnullfixture")) {
+                        assertFalse("Outside-scope transcript reached the provider", excluded in input)
+                    }
+                    val search = params.tools.single { it.name == "conversation_search" }
+                    val found = search.execute(buildJsonObject { put("query", "harborfixture") })
+                        .single() as UIMessagePart.Text
+                    val ids = Json.parseToJsonElement(found.text).jsonArray.map {
+                        it.jsonObject.getValue("conversation_id").jsonPrimitive.content
+                    }.toSet()
+                    assertEquals(setOf(followsX.toString(), pinnedX.toString()), ids)
+                    val read = params.tools.single { it.name == "conversation_read" }
+                    val readBack = read.execute(buildJsonObject { put("conversation_id", pinnedX.toString()) })
+                        .single() as UIMessagePart.Text
+                    assertTrue("allowedfixture" in readBack.text)
+                    for (excluded in listOf(pinnedY, explicitNull, stale, malformed, literalNull)) {
+                        val denied = runCatching {
+                            read.execute(buildJsonObject { put("conversation_id", excluded.toString()) })
+                        }
+                        assertEquals("conversation not found", denied.exceptionOrNull()?.message)
+                    }
+                }
+            }
+            val scopedRun = consolidator.consolidate(
+                xScope, setOf(followsX, pinnedX, pinnedY, explicitNull, stale), fullReview = false,
+            )
+            assertTrue(testedTools)
+            assertEquals(setOf(followsX, pinnedX), scopedRun?.advancedConversations)
+            assertEquals(listOf("/topics/e2e.md"), scopedRun?.changedPaths)
+            assertEquals(1, memory.getFiles(xScope).size)
+            assertTrue(memory.getFiles(yScope).isEmpty())
+            assertTrue(memory.getFiles(privateScope).isEmpty())
+            assertTrue(memory.getFiles(MemoryScopes.projectScope(deletedProject)).isEmpty())
+
+            // Provider 在同一轮返回工具调用前，用户将会话移出项目：旧项目不得发生写入。
+            var movedWhileGenerating = false
+            fixture.inspect = { _, _ ->
+                movedWhileGenerating = true
+                db.conversationDao().updateConfig(
+                    pinnedY.toString(), JsonInstant.encodeToString(ConversationConfig()), "[]", "[]", "",
+                )
+            }
+            val rejected = runCatching {
+                consolidator.consolidate(yScope, setOf(pinnedY), fullReview = false)
+            }
+            assertTrue(movedWhileGenerating)
+            assertEquals("Memory consolidation scope changed", rejected.exceptionOrNull()?.message)
+            assertTrue(memory.getFiles(yScope).isEmpty())
+            assertEquals(setOf(pinnedY, explicitNull), consolidator.findPending(privateScope).map { it.conversationId }.toSet())
+
             // 前两个记忆库里的文件不受影响
             assertEquals(1, memory.getFiles(autoScope).size)
             assertEquals(1, memory.getFiles(manualScope).size)
@@ -253,6 +367,7 @@ class MemoryConsolidationEndToEndTest {
     private class MemoryWritingProvider : Provider<ProviderSetting.OpenAI> {
         var attempts = 0
         @Volatile var returnBlank = false
+        var inspect: (suspend (List<UIMessage>, TextGenerationParams) -> Unit)? = null
 
         override suspend fun listModels(providerSetting: ProviderSetting.OpenAI) = emptyList<Model>()
 
@@ -268,6 +383,7 @@ class MemoryConsolidationEndToEndTest {
             params: TextGenerationParams,
         ): TextGenerationResult {
             attempts++
+            inspect?.invoke(messages, params)
             if (returnBlank) return TextGenerationResult(
                 id = "fixture-blank",
                 model = params.model.modelId,
@@ -313,7 +429,13 @@ class MemoryConsolidationEndToEndTest {
         messageFtsManager = MessageFtsManager(db),
     )
 
-    private suspend fun insertConversation(db: AppDatabase, conversationId: Uuid, assistantId: Uuid) {
+    private suspend fun insertConversation(
+        db: AppDatabase,
+        conversationId: Uuid,
+        assistantId: Uuid,
+        config: ConversationConfig? = null,
+        fact: String = FACT,
+    ) {
         // The stored update time must follow both messages, even if SQL/serialization takes
         // several milliseconds. Rediscovery compares updateAt to the first user's checkpoint.
         val now = System.currentTimeMillis()
@@ -330,6 +452,7 @@ class MemoryConsolidationEndToEndTest {
                 updateAt = now,
                 chatSuggestions = "[]",
                 isPinned = false,
+                config = config?.let { JsonInstant.encodeToString(it) }.orEmpty(),
             )
         )
         // 一个节点只放一条消息：currentMessages 是「每个节点取 selectIndex 那一条」，
@@ -341,7 +464,7 @@ class MemoryConsolidationEndToEndTest {
                     id = Uuid.random().toString(),
                     conversationId = conversationId.toString(),
                     nodeIndex = 0,
-                    messages = JsonInstant.encodeToString(listOf(UIMessage.user(FACT).copy(createdAt = userTime))),
+                    messages = JsonInstant.encodeToString(listOf(UIMessage.user(fact).copy(createdAt = userTime))),
                     selectIndex = 0,
                 ),
                 MessageNodeEntity(

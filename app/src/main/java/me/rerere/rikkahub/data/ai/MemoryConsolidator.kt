@@ -26,6 +26,7 @@ import me.rerere.rikkahub.data.ai.prompts.MemoryConsolidationConversation
 import me.rerere.rikkahub.data.ai.prompts.buildMemoryConsolidationInput
 import me.rerere.rikkahub.data.ai.prompts.buildMemoryConsolidationPrompt
 import me.rerere.rikkahub.data.ai.tools.MemoryToolNames
+import me.rerere.rikkahub.data.ai.memory.MemoryScopes
 import me.rerere.rikkahub.data.ai.memory.MemoryValueGate
 import me.rerere.rikkahub.data.ai.tools.buildMemoryTools
 import me.rerere.rikkahub.data.ai.tools.createMemoryConversationTools
@@ -37,14 +38,17 @@ import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.data.datastore.findProvider
 import me.rerere.rikkahub.data.datastore.getAssistantById
 import me.rerere.rikkahub.data.db.dao.MemoryConsolidationDAO
+import me.rerere.rikkahub.data.db.dao.WorkspaceDAO
 import me.rerere.rikkahub.data.db.entity.MemoryConsolidationEntity
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Conversation
+import me.rerere.rikkahub.data.model.ConversationConfig
 import me.rerere.rikkahub.data.model.MemoryFile
 import me.rerere.rikkahub.data.model.getChatModelOf
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.repository.MemoryRepository
 import me.rerere.rikkahub.data.repository.memoryId
+import me.rerere.rikkahub.utils.JsonInstant
 import kotlin.uuid.Uuid
 
 private const val TAG = "MemoryConsolidator"
@@ -78,54 +82,110 @@ class MemoryConsolidator(
     private val conversationRepo: ConversationRepository,
     private val consolidationDao: MemoryConsolidationDAO,
     private val settingsStore: SettingsStore,
+    private val workspaceDao: WorkspaceDAO,
 ) : MemoryConsolidationWorker {
 
     override suspend fun pendingOf(conversation: Conversation): PendingMemoryConversation? =
         withContext(Dispatchers.IO) {
             val assistant = settingsStore.awaitLoaded().getAssistantById(conversation.assistantId)
-                ?.takeIf { it.enableMemory } ?: return@withContext null
-            val pending = loadPendingTurns(conversation)
-            if (pending.turns.isEmpty()) {
-                null
-            } else {
-                PendingMemoryConversation(
-                    conversationId = conversation.id,
-                    memoryId = assistant.memoryId,
-                    turns = pending.totalTurns,
-                    automatic = assistant.autoConsolidateMemory,
-                )
-            }
+                ?: return@withContext null
+            pendingOf(conversation, assistant)
         }
 
+    private suspend fun workspaceIsLive(id: Uuid): Boolean = workspaceDao.getById(id.toString()) != null
+
+    private suspend fun liveScope(assistant: Assistant, config: ConversationConfig?): String? =
+        consolidationMemoryScope(assistant, config, ::workspaceIsLive)
+
+    private suspend fun sourceScope(
+        assistant: Assistant,
+        serializedConfig: String,
+        workspaceExists: suspend (Uuid) -> Boolean = ::workspaceIsLive,
+    ): String? {
+        // 持久化契约：空字符串表示未固定；JSON 内的空 workspaceId 表示明确没有项目。
+        // 旧导入中若出现字面 null 或不可解码的固定配置，拒绝此条，不把它误当成助手默认项目。
+        val pinned = if (serializedConfig.isEmpty()) null else {
+            runCatching { JsonInstant.decodeFromString<ConversationConfig>(serializedConfig) }.getOrNull()
+                ?: return null
+        }
+        return consolidationMemoryScope(assistant, pinned, workspaceExists)
+    }
+
+    // 缓存只用于选择候选；加载正文、请求以及工具执行时仍重新校验实时权限。
+    private fun workspaceScan(): suspend (Uuid) -> Boolean {
+        val observed = mutableMapOf<Uuid, Boolean>()
+        return { id -> observed.getOrPut(id) { workspaceIsLive(id) } }
+    }
+
+    private suspend fun pendingOf(
+        conversation: Conversation,
+        assistant: Assistant,
+        expectedScope: String? = null,
+    ): PendingMemoryConversation? {
+        val scope = liveScope(assistant, conversation.config) ?: return null
+        if (expectedScope != null && scope != expectedScope) return null
+        val pending = loadPendingTurns(conversation)
+        return PendingMemoryConversation(
+            conversationId = conversation.id,
+            memoryId = scope,
+            turns = pending.totalTurns,
+            automatic = assistant.autoConsolidateMemory,
+        ).takeIf { pending.turns.isNotEmpty() }
+    }
+
     override suspend fun memoryIdsWithUpdates(): List<String> = withContext(Dispatchers.IO) {
-        val assistants = settingsStore.awaitLoaded().assistants.filter { it.enableMemory }
+        val assistants = settingsStore.awaitLoaded().assistants.filter { it.enableMemory }.associateBy { it.id.toString() }
         if (assistants.isEmpty()) return@withContext emptyList()
-        val updated = consolidationDao.getAssistantIdsWithUpdatedConversations(
-            assistantIds = assistants.map { it.id.toString() },
+        val updated = consolidationDao.getUpdatedScopes(
+            assistantIds = assistants.keys.toList(),
             since = System.currentTimeMillis() - PENDING_WINDOW_MS,
-        ).toSet()
-        assistants.filter { it.id.toString() in updated }.map { it.memoryId }.distinct()
+        )
+        val scanWorkspace = workspaceScan()
+        updated.mapNotNull { row ->
+            val assistant = assistants[row.assistantId] ?: return@mapNotNull null
+            sourceScope(assistant, row.config, scanWorkspace)
+        }.distinct()
     }
 
     override suspend fun findPending(memoryId: String): List<PendingMemoryConversation> =
         withContext(Dispatchers.IO) {
-            val assistants = settingsStore.awaitLoaded().assistants
-                .filter { it.enableMemory && it.memoryId == memoryId }
-            // 开着和关了自动整理的助手分开找：混在一起截断的话，关了的助手的对话一直不整理、一直排在前面，
-            // 会把要自动整理的对话挤掉
+            val assistants = settingsStore.awaitLoaded().consolidationAssistants(memoryId)
+            // 自动与手动组分开限制，不能让另一组抢掉待处理名额。
             assistants.partition { it.autoConsolidateMemory }.toList()
                 .filter { it.isNotEmpty() }
-                .flatMap { group -> findPendingOf(group.map { it.id.toString() }) }
+                .flatMap { group -> findPendingOf(memoryId, group.associateBy { it.id.toString() }) }
         }
 
-    private suspend fun findPendingOf(assistantIds: List<String>): List<PendingMemoryConversation> {
-        val candidates = consolidationDao.getUpdatedConversationIds(
-            assistantIds = assistantIds,
-            since = System.currentTimeMillis() - PENDING_WINDOW_MS,
-            limit = MAX_SCANNED_CONVERSATIONS,
-        )
+    private suspend fun findPendingOf(
+        memoryId: String,
+        assistants: Map<String, Assistant>,
+    ): List<PendingMemoryConversation> {
+        val since = System.currentTimeMillis() - PENDING_WINDOW_MS
+        var beforeUpdateAt = Long.MAX_VALUE
+        var beforeId = ""
+        val candidates = mutableListOf<Uuid>()
+        val scanWorkspace = workspaceScan()
+        // 外部项目的元数据不计入加载聊天正文的上限。用键集分页保持内存与聊天历史大小无关。
+        while (candidates.size < MAX_SCANNED_CONVERSATIONS) {
+            val rows = consolidationDao.getUpdatedSources(
+                assistants.keys.toList(), since, MAX_SCANNED_CONVERSATIONS, beforeUpdateAt, beforeId,
+            )
+            if (rows.isEmpty()) break
+            for (row in rows) {
+                val assistant = assistants[row.assistantId] ?: continue
+                if (sourceScope(assistant, row.config, scanWorkspace) == memoryId) {
+                    candidates += Uuid.parse(row.id)
+                    if (candidates.size >= MAX_SCANNED_CONVERSATIONS) break
+                }
+            }
+            if (rows.size < MAX_SCANNED_CONVERSATIONS) break
+            beforeUpdateAt = rows.last().updateAt
+            beforeId = rows.last().id
+        }
         return collectPending(candidates, limit = MAX_CONVERSATIONS_PER_RUN) { id ->
-            conversationRepo.getConversationById(Uuid.parse(id))?.let { pendingOf(it) }
+            val conversation = conversationRepo.getConversationById(id) ?: return@collectPending null
+            val assistant = assistants[conversation.assistantId.toString()] ?: return@collectPending null
+            pendingOf(conversation, assistant, expectedScope = memoryId)
         }
     }
 
@@ -156,40 +216,82 @@ class MemoryConsolidator(
         fullReview: Boolean,
     ): MemoryConsolidationRun? {
         val settings = settingsStore.awaitLoaded()
-        val assistants = settings.assistants.filter { it.enableMemory && it.memoryId == memoryId }
+        val assistants = settings.consolidationAssistants(memoryId)
         if (assistants.isEmpty()) return null
         val assistantIds = assistants.map { it.id }.toSet()
+        val assistantsById = assistants.associateBy { it.id }
+        val projectId = memoryId.takeIf { it.startsWith(MemoryScopes.PROJECT_PREFIX) }
+            ?.removePrefix(MemoryScopes.PROJECT_PREFIX)
+        suspend fun isProjectLive(): Boolean = projectId == null || workspaceDao.getById(projectId) != null
+        if (!isProjectLive()) return null
+
+        suspend fun canReadConversation(id: Uuid): Boolean {
+            val row = consolidationDao.getSource(id.toString()) ?: return false
+            val assistant = settingsStore.awaitLoaded().getAssistantById(Uuid.parse(row.assistantId))
+                ?.takeIf { it.id in assistantIds } ?: return false
+            return sourceScope(assistant, row.config) == memoryId
+        }
 
         val batches = conversationIds
+            .filter { canReadConversation(it) }
             .mapNotNull { conversationRepo.getConversationById(it) }
-            .filter { it.assistantId in assistantIds }
+            .filter { conversation ->
+                val assistant = assistantsById[conversation.assistantId] ?: return@filter false
+                liveScope(assistant, conversation.config) == memoryId
+            }
             .sortedByDescending { it.updateAt }
             .mapNotNull { conversation ->
                 val pending = loadPendingTurns(conversation)
                 if (pending.turns.isEmpty()) null else Batch(conversation, pending)
             }
             .withinTranscriptBudget()
+        if (!isProjectLive()) return null
+        // 无合格对话时，仍允许现有设置绑定的主库做手动复查，但不凭任意 project:<id> 放开其它项目。
+        if (batches.isEmpty() && assistants.none { it.memoryId == memoryId }) return null
         val files = memoryRepository.getFiles(memoryId).filterNot { it.isOutdated }
         // 没有新的轮次时，只有手动清理且记忆库里有东西才值得调用模型
         if (batches.isEmpty() && (!fullReview || files.isEmpty())) return null
 
         val (model, reasoningLevel) = settings.consolidationModel(
             batches.firstOrNull()?.conversation,
-            assistants.first()
+            batches.firstOrNull()?.conversation?.let { assistantsById[it.assistantId] }
+                ?: assistants.first { it.memoryId == memoryId }
         )
             ?: error("No model available")
         val providerSetting = model.findProvider(settings.providers) ?: error("Provider not found")
         // 自动整理只增改；删文件只在用户手动要求清理整个记忆库时才允许
         // RM-032：后台整理是自动写记忆的主路径，写入前先过本地「值不值得记」判定，
         // 别让「帮我查一下」「谢谢」这类噪声落库后被每轮召回带上。
-        val tools = buildMemoryTools(memoryRepository, memoryId, valueGate = MemoryValueGate)
-            .filter { fullReview || it.name != MemoryToolNames.DELETE } +
-            createMemoryConversationTools(conversationRepo, assistantIds)
+        val conversationContext = batches.mapTo(mutableSetOf()) { it.conversation.id }
+        suspend fun ensureRunScope() {
+            val reviewStillAllowed = if (batches.isNotEmpty()) true else {
+                settingsStore.awaitLoaded().consolidationAssistants(memoryId).any {
+                    it.id in assistantIds && it.memoryId == memoryId
+                }
+            }
+            check(isProjectLive() && reviewStillAllowed && conversationContext.all { canReadConversation(it) }) {
+                "Memory consolidation scope changed"
+            }
+        }
+        val tools = (
+            buildMemoryTools(memoryRepository, memoryId, valueGate = MemoryValueGate)
+                .filter { fullReview || it.name != MemoryToolNames.DELETE } +
+                createMemoryConversationTools(conversationRepo, assistantIds) { id ->
+                    canReadConversation(id).also { if (it) conversationContext.add(id) }
+                }
+            ).map { tool ->
+            tool.copy(execute = { args ->
+                // 权限可能在 provider 生成工具调用期间改变，不能只在发送前校验。
+                ensureRunScope()
+                tool.execute(args)
+            })
+        }
         val systemPrompt = buildMemoryConsolidationPrompt(fullReview)
         // 整次整理的每一步用同一个会话 ID，服务端才能命中前面几步的缓存
         val params = backgroundTextGenerationParams(model, Uuid.random(), reasoningLevel)
         val hooks = object : AgentHooks {
             override suspend fun prepareStep(messages: List<UIMessage>): StepRequest {
+                ensureRunScope()
                 val system = (listOf(systemPrompt) + tools.map { it.systemPrompt(model, messages) })
                     .filter { it.isNotBlank() }
                     .joinToString("\n")
@@ -225,7 +327,8 @@ class MemoryConsolidator(
 
         // 生成中途失败会抛出，走不到这里：进度不推进，下次连同新的轮次一起重试
         val advanced = batches.filter { batch ->
-            batch.pending.consolidatedThrough?.let { advance(batch.conversation.id, it) } == true
+            canReadConversation(batch.conversation.id) &&
+                batch.pending.consolidatedThrough?.let { advance(batch.conversation.id, it) } == true
         }
 
         val steps = finished.message.getTools()
@@ -266,6 +369,28 @@ class MemoryConsolidator(
         // 对话在整理期间被删掉时外键约束会拒绝写入
         Logging.log(TAG, formatExceptionForLog("memory.advance-progress", it))
     }.isSuccess
+}
+
+/** 候选助手由写入规则决定，而不是从只读共享范围推导。真正权限按每条会话的固定配置复核。 */
+private fun Settings.consolidationAssistants(memoryId: String): List<Assistant> = assistants.filter { assistant ->
+    assistant.enableMemory && when {
+        memoryId == MemoryRepository.GLOBAL_MEMORY_ID -> assistant.useGlobalMemory
+        memoryId.startsWith(MemoryScopes.PROJECT_PREFIX) -> !assistant.useGlobalMemory && assistant.writeToProjectMemory
+        else -> !assistant.useGlobalMemory && assistant.id.toString() == memoryId
+    }
+}
+
+/** 已固定的空项目不同于尚未固定；已删除的项目则拒绝整理，不改写进另一库。 */
+internal suspend fun consolidationMemoryScope(
+    assistant: Assistant,
+    config: ConversationConfig?,
+    workspaceExists: suspend (Uuid) -> Boolean,
+): String? {
+    if (!assistant.enableMemory) return null
+    if (assistant.useGlobalMemory || !assistant.writeToProjectMemory) return assistant.memoryId
+    val workspace = if (config == null) assistant.workspaceId else config.workspaceId
+    if (workspace == null) return assistant.id.toString()
+    return MemoryScopes.projectScope(workspace).takeIf { workspaceExists(workspace) }
 }
 
 private class Batch(val conversation: Conversation, val pending: PendingMemoryTurns) {

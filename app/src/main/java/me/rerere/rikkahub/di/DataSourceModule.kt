@@ -143,6 +143,7 @@ val dataSourceModule = module {
             conversationRepo = get(),
             consolidationDao = get(),
             settingsStore = get(),
+            workspaceDao = get(),
         )
     }
 
