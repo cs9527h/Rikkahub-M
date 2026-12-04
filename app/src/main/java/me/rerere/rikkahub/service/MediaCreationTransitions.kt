@@ -1,5 +1,7 @@
 package me.rerere.rikkahub.service
 
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.uuid.Uuid
@@ -23,6 +25,16 @@ internal class MediaCreationTransitions {
                 if (entry.users == 0) entries.remove(id)
             }
         }
+    }
+
+    /** Keep retry/recovery out until both the current runner and its record are gone. */
+    suspend fun <T> deleteAfterStopping(
+        id: Uuid,
+        takeRunner: () -> Job?,
+        deleteRecord: suspend () -> T,
+    ): T = serialize(id) {
+        takeRunner()?.cancelAndJoin()
+        deleteRecord()
     }
 
     /** The enumeration was a snapshot; read the current active record inside the same gate as stop. */
