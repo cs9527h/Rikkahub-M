@@ -228,12 +228,14 @@ Claude/Gemini 的「整份公共前缀」比 OpenAI 小，是因为这两个协�
 
 - 凭据只从环境变量读：`RIKKAHUB_CACHE_BENCH_BASE_URL`、`RIKKAHUB_CACHE_BENCH_API_KEY`、
   `RIKKAHUB_CACHE_BENCH_MODEL`，可选 `RIKKAHUB_CACHE_BENCH_SIZES`（默认 20000,40000,50000 字符）。
-- 每档构造一段稳定系统消息（逐字可复现，不含时间/随机数），先发一次冷请求，再发一次
-  「前缀逐字不变、只在最新用户消息末尾追加 `<memory>` 块」的请求，模拟记忆注入。
-- 读 `usage.prompt_tokens`、`prompt_tokens_details.cached_tokens`（Anthropic 侧兼容
-  `cache_read_input_tokens`），记录耗时，写 `build/reports/memory-recall/prompt-cache-real-api.json`。
-- 没有凭据时整类 `assumeTrue` 跳过，不产生任何数字；有凭据但第二轮 `cached_tokens == 0` 时直接断言失败，
-  不把「看起来该命中」写成命中。
+- 目前仅测 **OpenAI 兼容 Chat Completions**。每档最多两次请求：先发固定的合成长历史和第一轮问题，
+  再保留该前缀、追加上一轮合成答复和第二轮问题。第二轮走生产 `withRecallInjection` 与 OpenAI 供应商序列化，
+  在用户原文之后单独放当前轮的召回消息；不改写用户原文。三个默认档位共六次请求，可能计费。
+- 无网络用例检查最终请求体和完整消息前缀；只从真实响应的 `usage.prompt_tokens` 和
+  `usage.prompt_tokens_details.cached_tokens` 读数字，遗漏记为 `null`、显式 0 保持为 0，另记录耗时。
+  报告写入 `build/reports/memory-recall/prompt-cache-real-api.json`，不包含正文、地址或凭据。
+- 没有凭据时只跳过真实调用，不生成新报告。配置凭据仍须事先授权；第二轮缓存字段缺失或为 0 均不计作通过。
+  这是下一轮请求有无命中的探针，不是同条件的记忆开关 A/B，也不验证 Claude、Gemini、网关兼容或实际账单。
 
 跑法：`./gradlew :app:testGithubDebugUnitTest --tests "*MemoryPromptCacheRealApiBenchmarkTest*"`。
 拿到真实数据之前，§9.4 第 1 条仍然成立：文档里不写命中率。
