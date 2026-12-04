@@ -2,6 +2,7 @@ package me.rerere.rikkahub.data.ai.memory
 
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -210,6 +211,42 @@ class RemoteEmbeddingProviderTest {
 
         assertEquals(listOf(0.1f, 0.2f), provider.embedDocuments(listOf("a", "b")).map { it?.single() })
         assertEquals(listOf(null, null, null), provider.embedDocuments(listOf("a", "b", "c")))
+    }
+
+    @Test
+    fun `a delegate returning more vectors than requested cannot shift the cache`() = runTest {
+        val cache = MemoryEmbeddingCache(capacity = 8)
+        // 契约只保证「顺序与入参对应」，没有保证长度：多回来的向量必须被忽略，
+        // 不能越界抛异常把整批缓存丢掉，更不能把自己的向量配给别的文本。
+        val delegate = object : FakeProvider() {
+            override suspend fun embedDocuments(texts: List<String>): List<FloatArray?> =
+                texts.map { floatArrayOf(it.length.toFloat(), 1f) } + listOf(floatArrayOf(9f, 9f), floatArrayOf(9f, 9f))
+        }
+        val provider = CachingEmbeddingProvider(delegate, cache, prefetchScope = this, queryTimeoutMs = 1_000)
+
+        provider.embedDocuments(listOf("甲", "乙"))
+        advanceUntilIdle()
+
+        assertEquals(2, cache.size())
+        assertArrayEquals(floatArrayOf(1f, 1f), checkNotNull(cache.get(MemoryEmbeddingCache.keyOf("甲"))), 1e-6f)
+        assertArrayEquals(floatArrayOf(1f, 1f), checkNotNull(cache.get(MemoryEmbeddingCache.keyOf("乙"))), 1e-6f)
+    }
+
+    @Test
+    fun `a delegate returning fewer vectors only fills the prefix`() = runTest {
+        val cache = MemoryEmbeddingCache(capacity = 8)
+        val delegate = object : FakeProvider() {
+            override suspend fun embedDocuments(texts: List<String>): List<FloatArray?> =
+                listOf(floatArrayOf(1f, 0f))
+        }
+        val provider = CachingEmbeddingProvider(delegate, cache, prefetchScope = this, queryTimeoutMs = 1_000)
+
+        provider.embedDocuments(listOf("甲", "乙"))
+        advanceUntilIdle()
+
+        assertEquals(1, cache.size())
+        assertArrayEquals(floatArrayOf(1f, 0f), checkNotNull(cache.get(MemoryEmbeddingCache.keyOf("甲"))), 1e-6f)
+        assertNull("没拿到向量的文本不能借用别人的向量", cache.get(MemoryEmbeddingCache.keyOf("乙")))
     }
 
     private fun providerReturning(body: String): RemoteEmbeddingProvider {
