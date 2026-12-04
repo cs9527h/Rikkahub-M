@@ -1,0 +1,73 @@
+name: RM Android 8 compatibility evidence
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - .github/workflows/rm-android26-compat.yml
+      - scripts/ci/run_rm_android26_compat.sh
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rm-android26-compat-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android26:
+    name: Android 8.0 x86_64 migration and project isolation
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify source checkout
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test -n "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          mkdir -p rm-api26-evidence
+          git rev-parse HEAD > rm-api26-evidence/checkout.txt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare web-ui build tools
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.15.0 --activate
+          bash scripts/ci/pnpm-install.sh
+      - name: Install Android SDK packages
+        run: bash scripts/ci/install-android-sdk.sh
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run local debug instrumentation on Android 8.0
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 26
+          target: google_apis
+          arch: x86_64
+          emulator-port: 5554
+          script: bash scripts/ci/run_rm_android26_compat.sh
+      - name: Upload Android 8.0 evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: RM-Android26-x86_64-verification
+          path: rm-api26-evidence/
+          if-no-files-found: warn
+          retention-days: 14

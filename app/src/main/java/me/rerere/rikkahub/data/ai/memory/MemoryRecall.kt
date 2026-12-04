@@ -12,7 +12,17 @@ import me.rerere.rikkahub.data.model.MemoryFile
 import java.security.MessageDigest
 import java.util.Locale
 
-private val words = Regex("[\\p{IsHan}]+|[\\p{L}\\p{N}_-]+")
+// Android 8.0（API 26）的 java.util.regex 不认脚本属性写法 `\p{IsHan}`，在
+// Pattern.<clinit>/<init> 阶段直接抛 PatternSyntaxException: U_ILLEGAL_ARGUMENT_ERROR，
+// 召回第一次解析查询就崩（RM-065 的 API 26 取证用例 ProjectMemoryLibraryTest 就是在这里挂的）。
+// 改成显式的 BMP 汉字区间：命中集合与 script=Han 的常用部分一致，且不依赖系统 ICU 属性表。
+// 增补平面（Ext-B 起）的汉字不在 BMP 区间里，会落到第二分支的 \p{L}：只会少了「首字即大字符」的
+// 二元组切分，不会崩；要做到完全等价需要代理对写法，超出这次修复范围。
+private const val HAN_RANGES =
+    "\\u2E80-\\u2EFF\\u3005\\u3007\\u3021-\\u3029\\u3038-\\u303B" +
+        "\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uF900-\\uFAFF"
+
+private val words = Regex("[$HAN_RANGES]+|[\\p{L}\\p{N}_-]+")
 private val stopWords = setOf("the", "and", "for", "what", "how", "can", "you", "that", "with", "about", "this",
     "我的", "你的", "什么", "怎么", "一下", "这个", "那个", "我想", "帮我", "知道", "是否", "之前", "现在")
 
