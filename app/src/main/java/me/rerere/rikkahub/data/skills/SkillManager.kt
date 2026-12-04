@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.rerere.common.util.formatExceptionForLog
 import me.rerere.rikkahub.data.datastore.SettingsStore
+import me.rerere.rikkahub.data.presets.PresetInstaller
 import me.rerere.rikkahub.data.files.FileFolders
 import java.io.File
 
@@ -54,7 +55,18 @@ class SkillManager(
     fun listSkills(): List<SkillMetadata> = mergeWithBuiltinSkills(
         local = listSkillsIn(getSkillsDir(), builtin = false),
         builtin = listBuiltinSkills(),
-    )
+    ).filterNot { it.name in hiddenPresetSkills() }
+
+    /**
+     * 用户删除或禁用的官方预制技能：文件可以还在，但不出现在可用列表里，
+     * 因此不会进入系统提示、use_skill 和任何模型请求。
+     */
+    private fun hiddenPresetSkills(): Set<String> = runCatching {
+        PresetInstaller.hiddenSkillNames(
+            settingsStore.settingsFlow.value,
+            PresetInstaller.loadCatalog(context),
+        )
+    }.getOrDefault(emptySet())
 
     fun findSkill(name: String): SkillMetadata? = listSkills().firstOrNull { it.name == name }
 
