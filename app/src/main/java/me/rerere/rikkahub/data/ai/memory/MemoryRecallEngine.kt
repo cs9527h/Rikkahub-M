@@ -136,13 +136,14 @@ internal object MemoryRecallEngine {
         "的了是我你他她它在有和与就都也还又很把被让给对从到为以于之而其这那个么什怎哪谁吗呢吧啊哦嗯要会能可需前后先再才只更最不没记得问过聊说忘回忆曾提起啥".toSet()
 
     private val phraseSplit = Regex("""[，。！？；,!?;\n]+""")
-    private val broadHints = listOf(
-        "记得", "记不记得", "还记得", "以前", "之前", "曾经", "聊过", "问过",
-        "说过", "什么", "哪些", "有没有", "忘了", "回忆",
+    private val memoryIntentHints = listOf("记得", "聊过", "问过", "说过", "忘了", "回忆")
+    private val broadHints = memoryIntentHints + listOf(
+        "记不记得", "还记得", "以前", "之前", "曾经", "什么", "哪些", "有没有",
     )
-    private val latinStop = setOf(
+    private val latinMemoryIntentHints = setOf("remember", "recall")
+    private val latinStop = latinMemoryIntentHints + setOf(
         "the", "and", "for", "what", "how", "can", "you", "that", "with", "about", "this",
-        "remember", "before", "did", "does", "have", "your", "was", "were", "are",
+        "before", "do", "did", "does", "have", "your", "was", "were", "are",
     )
 
     /** 疑问套话自身的二元组，不能当作「具体主题」。 */
@@ -206,11 +207,10 @@ internal object MemoryRecallEngine {
             .take(4)
         val terms = recallTerms(raw)
         val expanded = expandSynonyms(terms)
-        // 旧判定用「有没有 >=3 字的词」区分宽泛问题，但中文切出来的是二元组，长度几乎总是 2，
-        // 于是只要句子里带「什么/怎么」就整条被判成宽泛问题，具体问题也去走重要度兜底，
-        // 返回一堆按路径排序的无关记忆。这里改为看「除了疑问套话之外还有没有实词」。
-        val concrete = terms.any(::isConcreteTerm)
-        val broad = terms.size < 3 || (broadHints.any { it in normalized } && !concrete)
+        // 只有明确询问历史记忆、又没有具体主题时，才按重要度或最近更新兜底。
+        // 词少不等于宽泛，空输入和未命中的短问也不应该带出无关记忆。
+        val memoryIntent = memoryIntentHints.any { it in normalized } || terms.any { it in latinMemoryIntentHints }
+        val broad = memoryIntent && terms.none(::isConcreteTerm)
         return RecallQuery(
             raw = raw,
             terms = terms,
@@ -222,7 +222,7 @@ internal object MemoryRecallEngine {
     }
 
     private fun isConcreteTerm(term: String): Boolean =
-        term !in broadHintBigrams && term.any { it !in functionChars }
+        term !in broadHintBigrams && term !in latinStop && term.any { it !in functionChars }
 
     /**
      * 排序并返回召回结果。
