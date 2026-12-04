@@ -1,0 +1,81 @@
+name: RM-020 foldable layout evidence
+
+# 折叠屏展开/合拢、旋转时「不重建 Activity + 布局连续 + 状态保留」的证据。
+# 只由相关改动触发；判定用例是 ChatAdaptiveFoldStateTest。
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - '.github/workflows/rm020-foldable-config.yml'
+      - 'app/src/main/AndroidManifest.xml'
+      - 'app/src/main/java/me/rerere/rikkahub/RouteActivity.kt'
+      - 'app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatAdaptivePolicy.kt'
+      - 'app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatAdaptiveScaffold.kt'
+      - 'app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatPage.kt'
+      - 'app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/ChatAdaptiveFoldStateTest.kt'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rm020-foldable-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rm020-foldable:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      FOLD_TEST_CLASS: me.rerere.rikkahub.ui.pages.chat.ChatAdaptiveFoldStateTest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare web-ui build tools
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.15.0 --activate
+          bash scripts/ci/pnpm-install.sh
+      - name: Install Android SDK packages
+        run: bash scripts/ci/install-android-sdk.sh
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run foldable layout cases on API 35
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          script: >-
+            bash scripts/ci/gradle-retry.sh ./gradlew :app:connectedGithubDebugAndroidTest
+            -Pandroid.testInstrumentationRunnerArguments.class=${{ env.FOLD_TEST_CLASS }}
+            --stacktrace --no-daemon
+      - name: Verify every foldable case passed
+        run: |
+          python3 scripts/ci/verify_android_test_results.py \
+            app/build/outputs/androidTest-results \
+            "$FOLD_TEST_CLASS"
+      - name: Preserve foldable evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CI-rm020-foldable-config
+          path: |
+            app/build/reports/androidTests/**
+            app/build/outputs/androidTest-results/**
+          if-no-files-found: warn
+          retention-days: 7

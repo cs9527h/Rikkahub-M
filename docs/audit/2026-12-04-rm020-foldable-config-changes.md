@@ -58,6 +58,14 @@ Compose 只重组受影响的子树，`remember` 状态对象原地保留。
    - 双栏 → 单栏：草稿仍在，正文回到窗口左边缘；
    - 全程记录每次重组看到的 `ChatPageUiState` 实例，断言只有一个实例（切换形态没有重建状态）。
 
+## 判定入口
+
+共享的 `daily-build` 仪器化批次不会跑这两个用例（它只跑 memory/dao/richtext/files/message 之外的固定批次），
+所以新增 `rm020-foldable-config.yml`：只在 Manifest、`RouteActivity`、`ChatAdaptivePolicy`/
+`ChatAdaptiveScaffold`/`ChatPage` 或该用例本身变化时触发，在 API 35 模拟器上跑
+`ChatAdaptiveFoldStateTest`，并用 `scripts/ci/verify_android_test_results.py` 逐条要求通过
+（`failure`/`error`/`skipped` 都判红）。
+
 ## 证据边界（如实标注）
 
 - 本仓库本地环境没有 JDK / Android SDK，`connectedGithubDebugAndroidTest` 只能由 GitHub
