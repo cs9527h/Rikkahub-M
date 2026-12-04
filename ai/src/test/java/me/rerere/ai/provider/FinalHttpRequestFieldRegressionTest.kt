@@ -316,6 +316,7 @@ class FinalHttpRequestFieldRegressionTest {
         body["tools"]?.jsonArray?.forEach { tool ->
             assertFalse("tool 不应带 cache_control", tool.jsonObject.containsKey("cache_control"))
         }
+        Unit
     }
 
     // ---- 6. 记忆召回只改最新用户消息：Responses / Claude / Gemini 的前缀字节稳定性 ----
