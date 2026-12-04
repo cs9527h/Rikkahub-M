@@ -30,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -262,8 +261,11 @@ private fun ConversationItem(
     val focusManager = LocalFocusManager.current
     // semantics 的 lambda 不是 @Composable，先把文案取出来再进语义块。
     val generatingLabel = stringResource(R.string.chat_conversation_generating)
+    // RM-019：选中行原来是 surfaceColorAtElevation(8.dp)（surface 上叠 primary 的 tonal elevation），
+    // 叠出来的颜色取不到具体 token，深色下既难断言也容易在个别预设里和抽屉底色混在一起。
+    // 改成显式的 surfaceVariant：和抽屉里「当前助手」等其它选中态一致，正文 7.22:1、置顶图标 4.82:1。
     val backgroundColor = if (selected) {
-        MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp)
+        MaterialTheme.colorScheme.surfaceVariant
     } else {
         Color.Transparent
     }
