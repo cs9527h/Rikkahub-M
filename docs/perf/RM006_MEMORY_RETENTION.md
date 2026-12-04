@@ -68,11 +68,30 @@
 
 ## 4. 改动后数据
 
-`trimmedSessionsReleaseTheirNodesAcrossRounds` 与原有 `repeatedLongConversationCyclesDoNotGrowPss`
-的采样写在 CI 日志（`RM-006 session PSS samples (KB)` / `RM-006 PSS samples (KB)`）。
+CI 复跑（PR #612，已 squash 合并为 `db737d26a`）：
 
-- 真机 / 模拟器复测结果：**待 CI 复跑后填**（本轮只提交，未拿到新序列）。
-- 已确定的部分：所有权层面不再有「裁剪后仍被引用」的节点，两个探测计数在裁剪后同时归零。
+| 用例 | 结尾 | 结论 |
+| --- | --- | --- |
+| `ChatSessionMemoryPssTest.trimmedSessionsReleaseTheirNodesAcrossRounds`（模拟器） | 通过 | 12 轮真实 `ConversationSession`（20,000 条 × 200 字符 + 每节点一张图片），**每轮**断言状态节点数 = 120、附件引用缓存节点数 = 0，且 `totalPss` 第 3 轮 → 末轮增量 < 40MB |
+| `ChatSessionMemoryPssTest.repeatedLongConversationCyclesDoNotGrowPss`（模拟器，原场景） | 通过 | 原 40MB 上限仍然成立 |
+| `ConversationSessionTest` 两个新用例（JVM） | 通过 | 所有权计数 10,000 → 120 / 0（旧实现停在 10,000） |
+
+- 证据位置：`Chat window scroll regression` run [47277430638](https://github.com/cs9527h/Rikkahub-M/actions/runs/47277430638)
+  的 artifact `CI-chat-window-regression`，其中
+  `androidTest-results/me.rerere.rikkahub.ui.pages.chat.ChatSessionMemoryPssTest/TEST-*.xml` 为
+  `tests=2 failures=0`。
+- **逐轮 KB 序列没有写进本文**：仪器测试的 stdout 不进入 CI 归档的 XML，workflow 也没归档 logcat，
+  抄一个没有出处的数字等于造假。要拿序列，在有模拟器/真机的机器上跑同一条命令：
+
+```bash
+./gradlew :app:connectedGithubDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=me.rerere.rikkahub.ui.pages.chat.ChatSessionMemoryPssTest
+```
+
+  日志里 `RM-006 PSS samples (KB)` 与 `RM-006 session PSS samples (KB)` 两行即前后对照用的序列。
+
+- 能够确定成立的部分：所有权层面不再有「裁剪后仍被引用」的节点（两个探测计数裁剪后同时归零），
+  原 40MB 上限在新旧两条用例上都通过。**真机长时驻留仍未测。**
 
 ## 5. 仍未覆盖
 
