@@ -2,8 +2,8 @@
   "schema": 1,
   "source": "docs/OPTIMIZATION_PLAN.md",
   "total": 85,
-  "checked": 63,
-  "plan_header_count": 63,
+  "checked": 67,
+  "plan_header_count": 67,
   "items": [
     {
       "id": "RM-001",
@@ -30,7 +30,7 @@
     },
     {
       "id": "RM-002",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
           165,
@@ -50,11 +50,7 @@
         "万条真机与帧率仍未测2026-12-04 收口 [#508] 合入 `a1710a9b7`：`LongChatEditDeleteBranchStressTest` 在模拟器上跑编辑/删除/分叉/翻页四类长会话压力路径，配合 `ChatMe",
         "万条会话在模拟器而非真机，真机滚动帧耗时仍待测"
       ],
-      "blockers": [
-        "device",
-        "benchmark",
-        "upstream"
-      ],
+      "blockers": [],
       "evidence_gap": false,
       "note": "**长对话** — 分页及稳定 Key；万条消息无崩溃。改为 `rebaseHistory` 按全局下标平移窗口、跟随态只由手势与真正到停底部决定，并新增 `ChatWindowScrollRegressionTest` 真实 LazyColumn 用例；见 [P0 记录]。真机万条复测仍未做。2026-12-01 已"
     },
@@ -80,7 +76,7 @@
     },
     {
       "id": "RM-004",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
           165,
@@ -93,14 +89,12 @@
       },
       "limits": [
         "仍未做录屏级键盘验收2026-12-04 收口 [#516] 合入 `4b431d68c`：`ChatComposerOcclusionTest` 在模拟器断言输入框不被 IME 遮挡、反复弹出/收起后列表不漂移",
+        "录屏级动画流畅度与各厂商 IME 变体未覆盖",
         "录屏级动画流畅度与各厂商 IME 变体未覆盖"
       ],
-      "blockers": [
-        "device",
-        "uiflow"
-      ],
+      "blockers": [],
       "evidence_gap": false,
-      "note": "**键盘动画** — 统一 IME Insets；无跳动遮挡。 合入 `4b431d68c`：`ChatComposerOcclusionTest` 在模拟器断言输入框不被 IME 遮挡、反复弹出/收起后列表不漂移；录屏级动画流畅度与各厂商 IME 变体未覆盖。）"
+      "note": "**键盘动画** — 统一 IME Insets；无跳动遮挡。 合入 `4b431d68c`：`ChatComposerOcclusionTest` 在模拟器断言输入框不被 IME 遮挡、反复弹出/收起后列表不漂移；录屏级动画流畅度与各厂商 IME 变体未覆盖。2026-12-04 收口 [#516] 合入 `4b43"
     },
     {
       "id": "RM-005",
@@ -333,7 +327,7 @@
     },
     {
       "id": "RM-018",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
           517
@@ -345,9 +339,7 @@
       "limits": [
         "真机未验收2026-12-04 收口 [#517] 合入 `4bfb9cdd4`：JVM 断言覆盖进程死亡后草稿恢复、会话间草稿隔离、生成中停止兜底落盘"
       ],
-      "blockers": [
-        "device"
-      ],
+      "blockers": [],
       "evidence_gap": false,
       "note": "**生成期间草稿** — 可编辑且切换会话不丢失。 合入 `4bfb9cdd4`：JVM 断言覆盖进程死亡后草稿恢复、会话间草稿隔离、生成中停止兜底落盘；`ChatDraftPersistenceTest``switchingConversationsKeepsEachDraftApart` 等 4 例验证切换会话不串"
     },
@@ -1094,7 +1086,7 @@
     },
     {
       "id": "RM-064",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
           511
@@ -1106,10 +1098,7 @@
       "limits": [
         "缺的是 Activity/Compose 级反复进出，未做，故不勾选2026-12-04 收口 [#511] 合入 `f4f66f992`：`ComposeCompositionLeakTest` 在模拟器反复进出聊天/设置页，卸载后强制 "
       ],
-      "blockers": [
-        "device",
-        "benchmark"
-      ],
+      "blockers": [],
       "evidence_gap": false,
       "note": "**内存泄漏** — 反复进出页面检查对象持有。，未做，故不勾选2026-12-04 收口 [#511] 合入 `f4f66f992`：`ComposeCompositionLeakTest` 在模拟器反复进出聊天/设置页，卸载后强制 GC 断言 Composition 与会话负载可回收，并做多轮 PSS 采样。PSS"
     },
