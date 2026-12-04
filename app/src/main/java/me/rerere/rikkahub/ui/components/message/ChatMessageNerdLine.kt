@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.components.message
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -25,6 +26,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.toJavaLocalDateTime
 import me.rerere.ai.core.MessageRole
@@ -37,6 +41,7 @@ import me.rerere.hugeicons.stroke.Repeat
 import me.rerere.hugeicons.stroke.Zap
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.findModelById
+import me.rerere.rikkahub.ui.a11y.minimumTouchTarget
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.ui.theme.RmTheme
@@ -102,35 +107,61 @@ fun ChatMessageNerdLine(
         )
     }
     var showUsageSheet by rememberSaveable(message.id) { mutableStateOf(false) }
+    val panelTitle = stringResource(R.string.chat_message_usage_panel_title)
 
     ProvideTextStyle(MaterialTheme.typography.labelSmall.copy(color = color)) {
         CompositionLocalProvider(LocalContentColor provides color) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
-                itemVerticalAlignment = Alignment.CenterVertically,
+            // 文字只有 16sp 高，但这是打开面板的唯一入口：命中区撑到 48dp，
+            // 视觉上仍然是同一行小字（内容居中，不放大字号）。
+            Box(
                 modifier = modifier
-                    .clip(RoundedCornerShape(RmSpace.Xs.value))
-                    .clickable { showUsageSheet = true }
-                    .padding(horizontal = RmSpace.Xs.value, vertical = RmSpace.Hairline.value),
+                    .minimumTouchTarget()
+                    .clip(RoundedCornerShape(RmTheme.shapes.sm.dp))
+                    .clickable(role = Role.Button) { showUsageSheet = true }
+                    .semantics { contentDescription = panelTitle }
+                    .padding(horizontal = RmSpace.Xs.value),
+                contentAlignment = Alignment.CenterStart,
             ) {
-                if (panelData != null) {
-                    if (panelData.steps > 1) {
-                        StatsItem(
-                            icon = { StatsIcon(HugeIcons.Repeat, stringResource(R.string.chat_message_usage_step_count)) },
-                            content = { Text(text = stringResource(R.string.chat_message_usage_steps, panelData.steps)) }
-                        )
-                    }
-                    panelData.speedTps?.let { tps ->
-                        StatsItem(
-                            icon = { StatsIcon(HugeIcons.Zap, stringResource(R.string.chat_message_usage_speed)) },
-                            content = { Text(text = "${tps.toFixed(1)} tok/s") }
-                        )
-                    }
-                    panelData.context?.let { context ->
-                        StatsItem(
-                            icon = { StatsIcon(HugeIcons.Layers01, stringResource(R.string.chat_message_usage_context)) },
-                            content = { Text(text = "${context.usedTokens.formatNumber()} ${stringResource(R.string.chat_message_usage_context)}") }
-                        )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (panelData != null) {
+                        if (panelData.steps > 1) {
+                            StatsItem(
+                                icon = {
+                                    StatsIcon(
+                                        HugeIcons.Repeat,
+                                        stringResource(R.string.chat_message_usage_step_count),
+                                    )
+                                },
+                                content = {
+                                    Text(text = stringResource(R.string.chat_message_usage_steps, panelData.steps))
+                                },
+                            )
+                        }
+                        panelData.speedTps?.let { tps ->
+                            StatsItem(
+                                icon = { StatsIcon(HugeIcons.Zap, stringResource(R.string.chat_message_usage_speed)) },
+                                content = { Text(text = "${tps.toFixed(1)} tok/s") },
+                            )
+                        }
+                        panelData.context?.let { context ->
+                            StatsItem(
+                                icon = {
+                                    StatsIcon(
+                                        HugeIcons.Layers01,
+                                        stringResource(R.string.chat_message_usage_context),
+                                    )
+                                },
+                                content = {
+                                    Text(
+                                        text = context.usedTokens.formatNumber() + " " +
+                                            stringResource(R.string.chat_message_usage_context),
+                                    )
+                                },
+                            )
+                        }
                     }
                 }
             }
