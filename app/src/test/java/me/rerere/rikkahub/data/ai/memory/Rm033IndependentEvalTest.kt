@@ -38,6 +38,7 @@ class Rm033IndependentEvalTest {
         val answer: String?,
         val rank: Int,
         val top5: List<String>,
+        val latencyMs: Double,
     )
 
     @Test
@@ -70,13 +71,16 @@ class Rm033IndependentEvalTest {
             )
         })
         val repository = MemoryRepository(dao)
+        probes.forEach { repository.searchRecallWithDiagnostics(SCOPE, it.query, limit = TOP_K) }
 
         val rows = probes.map { probe ->
+            val start = System.nanoTime()
             val result = repository.searchRecallWithDiagnostics(SCOPE, probe.query, limit = TOP_K)
+            val latency = (System.nanoTime() - start) / 1_000_000.0
             val top5 = result.files.map { it.path }
             val rank = probe.answer?.let { top5.indexOf("/topics/$it.md") + 1 } ?: 0
             assertTrue(top5.size <= TOP_K)
-            ProbeRow(probe.tag, probe.query, probe.answer, rank, top5)
+            ProbeRow(probe.tag, probe.query, probe.answer, rank, top5, latency)
         }
 
         val labeledRows = rows.filter { it.answer != null }
@@ -88,6 +92,9 @@ class Rm033IndependentEvalTest {
             rows.first { it.query == probe.query }.top5.isNotEmpty()
         }
         val noAnswerAccuracy = if (unanswered.isEmpty()) 1.0 else 1.0 - falsePositives.toDouble() / unanswered.size
+        val latencies = rows.map { it.latencyMs }.sorted()
+        val p50 = percentile(latencies, 0.50)
+        val p95 = percentile(latencies, 0.95)
 
         val byTag = labeledRows.groupBy { it.tag }.map { (tag, group) ->
             tag to TagMetric(
@@ -100,7 +107,8 @@ class Rm033IndependentEvalTest {
         println(
             "RM-033 INDEPENDENT Recall@5=${percent(recallAt5)} Recall@1=${percent(recallAt1)} " +
                 "MRR=${"%.3f".format(mrr)} noAnswerAccuracy=${percent(noAnswerAccuracy)} " +
-                "noAnswerFP=$falsePositives/${unanswered.size} labeled=${labeledRows.size} facts=${corpus.size}",
+                "noAnswerFP=$falsePositives/${unanswered.size} labeled=${labeledRows.size} facts=${corpus.size} " +
+                "p50Ms=${num(p50)} p95Ms=${num(p95)}",
         )
         byTag.forEach { (tag, metric) ->
             println("RM-033 INDEPENDENT $tag Recall@5=${percent(metric.recallAt5)} (${metric.hits}/${metric.labeled})")
@@ -116,6 +124,8 @@ class Rm033IndependentEvalTest {
                 noAnswerTotal = unanswered.size,
                 noAnswerFalsePositive = falsePositives,
                 noAnswerAccuracy = noAnswerAccuracy,
+                latencyP50Ms = p50,
+                latencyP95Ms = p95,
             ),
             byTag = byTag,
             rows = rows,
@@ -133,6 +143,8 @@ class Rm033IndependentEvalTest {
         val noAnswerTotal: Int,
         val noAnswerFalsePositive: Int,
         val noAnswerAccuracy: Double,
+        val latencyP50Ms: Double,
+        val latencyP95Ms: Double,
     )
 
     private fun writeReport(overall: OverallMetric, byTag: Map<String, TagMetric>, rows: List<ProbeRow>) {
@@ -150,7 +162,9 @@ class Rm033IndependentEvalTest {
             appendLine("    \"mrr\": ${num(overall.mrr)},")
             appendLine("    \"noAnswerTotal\": ${overall.noAnswerTotal},")
             appendLine("    \"noAnswerFalsePositive\": ${overall.noAnswerFalsePositive},")
-            appendLine("    \"noAnswerAccuracy\": ${num(overall.noAnswerAccuracy)}")
+            appendLine("    \"noAnswerAccuracy\": ${num(overall.noAnswerAccuracy)},")
+            appendLine("    \"latencyP50Ms\": ${num(overall.latencyP50Ms)},")
+            appendLine("    \"latencyP95Ms\": ${num(overall.latencyP95Ms)}")
             appendLine("  },")
             appendLine("  \"byTag\": {")
             append(byTag.entries.joinToString(",\n") { (tag, m) ->
@@ -170,6 +184,9 @@ class Rm033IndependentEvalTest {
         }
         File(dir, "rm033-independent.json").writeText(json)
     }
+
+    private fun percentile(sorted: List<Double>, quantile: Double): Double =
+        sorted[(quantile * sorted.lastIndex).roundToInt()]
 
     private fun num(value: Double): String = String.format(java.util.Locale.ROOT, "%.4f", value)
     private fun percent(value: Double) = "${(value * 1000).roundToInt() / 10.0}%"

@@ -3,6 +3,7 @@ package me.rerere.rikkahub.di
 import android.content.Context
 import kotlinx.serialization.json.Json
 import me.rerere.ai.provider.ProviderManager
+import me.rerere.ai.provider.providers.openai.OpenAIProvider
 import me.rerere.rikkahub.AppScope
 import me.rerere.rikkahub.data.ai.ChatRequestFactory
 import me.rerere.rikkahub.data.ai.defaultInputTransformers
@@ -29,8 +30,10 @@ import me.rerere.tts.provider.TTSManager
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import org.koin.android.ext.koin.androidContext
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 val appModule = module {
     single<Json> { JsonInstant }
@@ -127,25 +130,28 @@ val appModule = module {
         )
     }
 
-    single {
-        val context: Context = get()
-        val privateClient = get<OkHttpClient>().newBuilder().apply {
+    single(named("privateMemoryHttp")) {
+        get<OkHttpClient>().newBuilder().apply {
             interceptors().removeAll { it is HttpLoggingInterceptor }
             networkInterceptors().removeAll { it is me.rerere.rikkahub.data.ai.RequestLoggingInterceptor }
             addInterceptor { chain ->
                 val request = chain.request()
-                if (!request.url.isHttps) throw IOException("History extraction requires HTTPS")
+                if (!request.url.isHttps) throw IOException("Private memory requests require HTTPS")
                 chain.proceed(request)
             }
             followRedirects(false)
             followSslRedirects(false)
             retryOnConnectionFailure(false)
         }.build()
+    }
+
+    single {
+        val context: Context = get()
         HistoryMemoryManager(
             context,
             get(),
             get(),
-            ProviderManager(privateClient, context, get<ProviderAccountManager>()),
+            ProviderManager(get(named("privateMemoryHttp")), context, get<ProviderAccountManager>()),
             get(),
         )
     }
@@ -161,6 +167,11 @@ val appModule = module {
             inputTransformers = defaultInputTransformers(
                 templateTransformer = get(),
                 workspaceRepository = get(),
+            ),
+            memoryEmbeddingApi = OpenAIProvider(
+                get<OkHttpClient>(named("privateMemoryHttp")).newBuilder()
+                    .callTimeout(500, TimeUnit.MILLISECONDS).build(),
+                get(),
             ),
         )
     }

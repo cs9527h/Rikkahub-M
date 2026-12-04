@@ -72,6 +72,8 @@ data class Assistant(
      * 一条真实记忆库，用于「允许本助手读取另一个助手的记忆」而无需复制一份内容。默认空。
      */
     val sharedMemoryScopeIds: List<String> = emptyList(),
+    /** Explicit opt-in to send search text and excerpts of this assistant's private notes to the selected model. */
+    val memoryEmbeddingModelId: Uuid? = null,
 )
 
 @Serializable

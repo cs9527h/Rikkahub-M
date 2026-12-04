@@ -1,7 +1,6 @@
 package me.rerere.rikkahub.data.ai.memory
 
 import me.rerere.rikkahub.data.model.MemoryFile
-import java.text.Normalizer
 import java.util.Locale
 
 /**
@@ -26,8 +25,13 @@ internal data class RecallQuery(
     /** 同义词扩展出来的词：只在原词之外以较低权重参与打分 */
     val expanded: Set<String> = emptySet(),
 ) {
+    val normalized: String = raw.normalizedRecallText()
+    val requestedAnswers: List<RecallAnswerKind> = RecallAnswerKind.requestedBy(normalized)
     /** 参与打分的全部查询词（原词 + 同义扩展），用于统计文档频率 */
-    val allTerms: Set<String> get() = if (expanded.isEmpty()) terms else terms + expanded
+    val allTerms: Set<String> = if (expanded.isEmpty()) terms else terms + expanded
+
+    fun hasAnswerEvidence(heading: String, body: String): Boolean =
+        requestedAnswers.isEmpty() || requestedAnswers.any { it.isSupportedBy(heading) || it.isSupportedBy(body) }
 }
 
 internal data class RecallCandidate(
@@ -105,7 +109,7 @@ internal class RecallWeights private constructor(val weights: Map<String, Double
             val df = HashMap<String, Int>(query.allTerms.size)
             for (file in files) {
                 count++
-                val text = file.headingText + " " + file.recallBody.lowercase(Locale.ROOT)
+                val text = file.headingText + " " + file.recallBody.normalizedRecallText()
                 for (term in query.allTerms) {
                     if (text.containsRecallLexeme(term)) df[term] = (df[term] ?: 0) + 1
                 }
@@ -189,24 +193,27 @@ internal object MemoryRecallEngine {
         }
     }
 
-    private fun expandSynonyms(terms: Set<String>): Set<String> {
+    private fun expandSynonyms(terms: Set<String>, normalized: String): Set<String> {
         if (terms.isEmpty()) return emptySet()
         val out = LinkedHashSet<String>()
         for (term in terms) synonymIndex[term]?.let { out += it }
+        for ((term, expansions) in synonymIndex) {
+            if (term.length > 2 && term !in terms && normalized.containsRecallLexeme(term)) out += expansions
+        }
         out -= terms
         return out.take(16).toSet()
     }
 
     fun analyze(text: String): RecallQuery {
         val raw = text.take(2_000).trim()
-        val normalized = Normalizer.normalize(raw, Normalizer.Form.NFKC).lowercase(Locale.ROOT)
+        val normalized = raw.normalizedRecallText()
         val phrases = phraseSplit.split(normalized)
             .map { it.trim() }
             .filter { it.length in 3..80 }
             .distinct()
             .take(4)
         val terms = recallTerms(raw)
-        val expanded = expandSynonyms(terms)
+        val expanded = expandSynonyms(terms, normalized)
         // 只有明确询问历史记忆、又没有具体主题时，才按重要度或最近更新兜底。
         // 词少不等于宽泛，空输入和未命中的短问也不应该带出无关记忆。
         val memoryIntent = memoryIntentHints.any { it in normalized } || terms.any { it in latinMemoryIntentHints }
@@ -317,7 +324,8 @@ internal object MemoryRecallEngine {
     fun score(file: MemoryFile, query: RecallQuery, weights: RecallWeights = RecallWeights.NONE): RecallCandidate? {
         if (file.isOutdated || file.isDeleted) return null
         val heading = file.headingText
-        val body = file.recallBody.lowercase(Locale.ROOT)
+        val body = file.recallBody.normalizedRecallText()
+        if (!query.hasAnswerEvidence(heading, body)) return null
         val reasons = mutableListOf<String>()
         var score = 0
         var stage = 3
@@ -338,8 +346,8 @@ internal object MemoryRecallEngine {
             }
         }
         for (alias in file.aliases) {
-            val normalizedAlias = alias.trim().lowercase(Locale.ROOT)
-            if (normalizedAlias.length >= 2 && query.raw.lowercase(Locale.ROOT).containsRecallLexeme(normalizedAlias)) {
+            val normalizedAlias = alias.trim().normalizedRecallText()
+            if (normalizedAlias.length >= 2 && query.normalized.containsRecallLexeme(normalizedAlias)) {
                 score += 18
                 stage = 1
                 reasons += "别名「$alias」"
@@ -373,17 +381,23 @@ internal object MemoryRecallEngine {
         }
 
         // 第三阶段：语义近似（中文二元组包含度）与主题扩展
-        var fuzzy = 0.0
-        if (query.bigrams.isNotEmpty()) {
-            val textBigrams = bigramsOf(file)
-            if (textBigrams.isNotEmpty()) {
-                fuzzy = query.bigrams.count { it in textBigrams }.toDouble() / query.bigrams.size
+        val fuzzy = if (query.bigrams.isEmpty()) 0.0 else {
+            // Only test the query's grams. A cache of every document's grams retains large notes
+            // across chats and still misses on a full paginated scan of a large library.
+            val text = listOf(file.title, file.description, file.aliases.joinToString(" "), body)
+                .joinToString(" ").normalizedRecallText()
+            val hits = if (query.bigrams.size <= 64) {
+                query.bigrams.count { text.containsHanGram(it) }
+            } else {
+                val documentBigrams = cjkBigrams(text)
+                query.bigrams.count { it in documentBigrams }
             }
+            hits.toDouble() / query.bigrams.size
         }
         if (fuzzy >= 0.25) {
             score += (fuzzy * 26).toInt()
             if (stage > 2) stage = 2
-            reasons += "语义近似 ${(fuzzy * 100).toInt()}%"
+            reasons += "中文词面重合 ${(fuzzy * 100).toInt()}%"
         }
 
         val specific = score > 0
@@ -432,7 +446,8 @@ internal object MemoryRecallEngine {
     fun scoreWeak(file: MemoryFile, query: RecallQuery, weights: RecallWeights = RecallWeights.NONE): RecallCandidate? {
         if (file.isOutdated || file.isDeleted) return null
         val heading = file.headingText
-        val body = file.recallBody.lowercase(Locale.ROOT)
+        val body = file.recallBody.normalizedRecallText()
+        if (!query.hasAnswerEvidence(heading, body)) return null
         var covered = 0.0
         var hits = 0
         var headingHit = false
@@ -477,7 +492,7 @@ internal object MemoryRecallEngine {
             run.setLength(0)
         }
         for (ch in text) {
-            if (Character.UnicodeScript.of(ch.code) == Character.UnicodeScript.HAN) {
+            if (ch.isRecallHan()) {
                 run.append(ch)
             } else {
                 flush()
@@ -487,34 +502,20 @@ internal object MemoryRecallEngine {
         return result
     }
 
-    private fun bigramsOf(file: MemoryFile): Set<String> {
-        val key = "${file.path}:${file.updatedAt}:${file.version}"
-        BigramCache.get(key)?.let { return it }
-        val value = cjkBigrams(
-            (file.title + " " + file.description + " " + file.aliases.joinToString(" ") + " " + file.recallBody)
-                .lowercase(Locale.ROOT),
-        )
-        BigramCache.put(key, value)
-        return value
-    }
-
-    /** 小容量 LRU：同一批记忆在连续多轮聊天中不必重复切词。 */
-    private object BigramCache {
-        private const val MAX = 2_048
-        private val map = object : LinkedHashMap<String, Set<String>>(256, 0.75f, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Set<String>>?): Boolean =
-                size > MAX
+    private fun String.containsHanGram(gram: String): Boolean {
+        if (gram.length > 1) return gram in this
+        var index = indexOf(gram)
+        while (index >= 0) {
+            if (getOrNull(index - 1)?.isRecallHan() != true && getOrNull(index + 1)?.isRecallHan() != true) {
+                return true
+            }
+            index = indexOf(gram, index + 1)
         }
-
-        @Synchronized
-        fun get(key: String): Set<String>? = map[key]
-
-        @Synchronized
-        fun put(key: String, value: Set<String>) {
-            if (value.isNotEmpty()) map[key] = value
-        }
+        return false
     }
 }
+
+private fun Char.isRecallHan(): Boolean = Character.UnicodeScript.of(code) == Character.UnicodeScript.HAN
 
 /** 过滤原因统计，用于“为什么这轮只有 3 条”。 */
 internal fun MemoryFile.filteringReason(query: RecallQuery): String? = when {
@@ -526,7 +527,7 @@ internal fun MemoryFile.filteringReason(query: RecallQuery): String? = when {
 /** 标题区的统一小写文本：title / description / aliases / path，命中权重最高 */
 internal val MemoryFile.headingText: String
     get() = listOf(title, description, aliases.joinToString(" "), path)
-        .joinToString(" ").lowercase(Locale.ROOT)
+        .joinToString(" ").normalizedRecallText()
 
 /**
  * ASCII 词界匹配（沿用开放 PR #340 的规则）：`art` 不再命中 `cart`，`42` 不会命中 `142`；

@@ -19,8 +19,11 @@ import me.rerere.ai.agent.withRetry
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.ReasoningLevel
 import me.rerere.ai.core.Tool
+import me.rerere.ai.provider.EmbeddingGenerationParams
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelAbility
+import me.rerere.ai.provider.ModelType
+import me.rerere.ai.provider.Provider
 import me.rerere.ai.provider.ProviderManager
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.TextGenerationParams
@@ -31,6 +34,7 @@ import me.rerere.common.util.formatExceptionForLog
 import me.rerere.rikkahub.BuildConfig
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.diagnostics.PromptPrefixAudit
+import me.rerere.rikkahub.data.ai.memory.EmbeddingProvider
 import me.rerere.rikkahub.data.ai.memory.MemoryRecallStore
 import me.rerere.rikkahub.data.ai.memory.RecallInjection
 import me.rerere.rikkahub.data.ai.memory.buildRecallInjection
@@ -118,20 +122,13 @@ class ChatRequestFactory(
      * 请求前缀用例可以用同一实现的一个子集直接驱动装配路径。
      */
     private val inputTransformers: List<InputMessageTransformer> = defaultInputTransformers(),
+    private val memoryEmbeddingApi: Provider<ProviderSetting.OpenAI>? = null,
 ) {
     private val outputTransformers: List<OutputMessageTransformer> = listOf(
         ThinkTagTransformer,
         Base64ImageToLocalFileTransformer,
         RegexOutputTransformer,
     )
-
-    /** 注入逻辑只通过这两个方法读记忆库，作用域由调用方给定的助手决定 */
-    private val memoryRecallStore = object : MemoryRecallStore {
-        override suspend fun search(scope: String, query: String) =
-            memoryRepository.searchRecallWithDiagnostics(scope, query)
-
-        override suspend fun file(scope: String, path: String) = memoryRepository.getFile(scope, path)
-    }
 
     private suspend fun recallForTurn(turn: ChatTurnContext, user: UIMessage, hasTools: Boolean): TurnRecall {
         val assistant = turn.assistant
@@ -144,14 +141,37 @@ class ChatRequestFactory(
 
         val recallAssistant = if (assistant.workspaceId == projectWorkspaceId) assistant
             else assistant.copy(workspaceId = projectWorkspaceId)
+        val embedding = recallEmbeddingProvider(turn)
+        val privateScope = assistant.id.toString()
+        val store = object : MemoryRecallStore {
+            override suspend fun search(scope: String, query: String) = memoryRepository.searchRecallWithDiagnostics(
+                scope, query, embeddingProvider = embedding.takeIf { scope == privateScope },
+            )
+
+            override suspend fun file(scope: String, path: String) = memoryRepository.getFile(scope, path)
+        }
         val injection = buildRecallInjection(
             assistant = recallAssistant,
             query = user.toText(),
             hasTools = hasTools,
-            store = memoryRecallStore,
+            store = store,
             conversationId = turn.conversationId,
         )
         return TurnRecall(user.id, projectWorkspaceId, injection).also { turn.recall = it }
+    }
+
+    private fun recallEmbeddingProvider(turn: ChatTurnContext): EmbeddingProvider? {
+        val api = memoryEmbeddingApi ?: return null
+        val assistant = turn.assistant
+        if (!assistant.enableMemory || assistant.useGlobalMemory) return null
+        val model = turn.settings.findModelById(assistant.memoryEmbeddingModelId)
+            ?.takeIf { it.type == ModelType.EMBEDDING } ?: return null
+        val provider = model.findProvider(turn.settings.providers, checkOverwrite = false) as? ProviderSetting.OpenAI
+        if (provider == null || !provider.enabled) return null
+        return EmbeddingProvider { texts ->
+            api.generateEmbedding(provider, EmbeddingGenerationParams(model = model, input = texts))
+                .embeddings.map { it.toFloatArray() }
+        }
     }
 
     /** 解析本轮的助手、模型、记忆和工具；MCP 服务名不合法时抛出 InvalidMcpServerNamesException */

@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.data.ai.memory
 
 import kotlinx.coroutines.runBlocking
+import me.rerere.rikkahub.data.db.dao.MemoryDAO
 import me.rerere.rikkahub.data.db.entity.MemoryFileEntity
 import me.rerere.rikkahub.data.repository.FakeMemoryDAO
 import me.rerere.rikkahub.data.repository.MemoryRepository
@@ -15,8 +16,8 @@ import kotlin.math.roundToInt
  *
  * 覆盖 100 / 1000 / 10000 条三档规模，每档记录：
  * - 引擎打分排序耗时 p50/p95（毫秒，纯内存检索路径，重复采样）；
- * - 仓库分页检索一次的墙钟耗时与被扫描记忆数；
- * - 构建语料后的堆占用差值（MB，JVM 观测值，非伪造数字）。
+ * - 仓库分页检索的 p50/p95 与被扫描记忆数；
+ * - 建立语料后的堆占用差值，以及检索前后 GC 后的堆差值（MiB）。
  *
  * 结果写入 `build/reports/memory-recall/scale-benchmark.json`，由 CI 产物收集。
  * 本机无 Android SDK，这里全部是纯 JVM 单测度量。
@@ -37,8 +38,10 @@ class MemoryRecallScaleBenchmarkTest {
         val considered: Int,
         val engineLatencyP50Ms: Double,
         val engineLatencyP95Ms: Double,
-        val repositoryLatencyMs: Double,
+        val repositoryLatencyP50Ms: Double,
+        val repositoryLatencyP95Ms: Double,
         val corpusHeapMb: Double,
+        val retainedRecallHeapMb: Double,
     )
 
     @Test
@@ -48,19 +51,18 @@ class MemoryRecallScaleBenchmarkTest {
             println(
                 "RM-SCALE size=${result.size} considered=${result.considered} " +
                     "engine p50=${result.engineLatencyP50Ms}ms p95=${result.engineLatencyP95Ms}ms " +
-                    "repo=${result.repositoryLatencyMs}ms heap=${result.corpusHeapMb}MB",
+                    "repo p50=${result.repositoryLatencyP50Ms}ms p95=${result.repositoryLatencyP95Ms}ms " +
+                    "corpusHeap=${result.corpusHeapMb}MiB retainedRecallHeap=${result.retainedRecallHeapMb}MiB",
             )
             assertEquals("召回必须扫完整库", result.size, result.considered)
             assertTrue("引擎耗时必须为非负值", result.engineLatencyP50Ms >= 0 && result.engineLatencyP95Ms >= 0)
-            assertTrue("仓库耗时必须为非负值", result.repositoryLatencyMs >= 0)
+            assertTrue("仓库耗时必须为非负值", result.repositoryLatencyP50Ms >= 0 && result.repositoryLatencyP95Ms >= 0)
             assertTrue("堆占用必须为非负值", result.corpusHeapMb >= 0)
         }
         writeReport(results)
     }
 
     private suspend fun benchmark(size: Int): SizeResult {
-        val dao = FakeMemoryDAO()
-        val repository = MemoryRepository(dao)
         val runtime = Runtime.getRuntime()
         System.gc()
         val heapBefore = runtime.totalMemory() - runtime.freeMemory()
@@ -73,7 +75,16 @@ class MemoryRecallScaleBenchmarkTest {
                 updatedAt = 1_700_000_000_000L,
             )
         }
-        dao.upsertFiles(entities)
+        val rows = entities.sortedBy { it.path }
+        // Exercise the production keyset-paging contract without re-sorting every row per page in the test DAO.
+        val dao = object : MemoryDAO by FakeMemoryDAO() {
+            override suspend fun recallPage(assistantId: String, after: String): List<MemoryFileEntity> {
+                val index = rows.binarySearchBy(after) { it.path }
+                val start = if (index >= 0) index + 1 else -index - 1
+                return rows.subList(start, minOf(start + MemoryRepository.RECALL_PAGE_SIZE, rows.size))
+            }
+        }
+        val repository = MemoryRepository(dao)
         val heapAfter = runtime.totalMemory() - runtime.freeMemory()
 
         val queries = listOf("露营炉具怎么用", "番茄盆栽怎么搭支架", "线缆怎么收纳")
@@ -89,18 +100,30 @@ class MemoryRecallScaleBenchmarkTest {
         }
         engineSamples.sort()
 
-        // 仓库分页检索路径：跑一次，记录墙钟与扫描数。
-        val repoStart = System.nanoTime()
-        val recall = repository.searchRecallWithDiagnostics("scale-bench", queries.first(), limit = 5)
-        val repoLatency = (System.nanoTime() - repoStart) / 1_000_000.0
+        System.gc()
+        val beforeRecall = runtime.totalMemory() - runtime.freeMemory()
+        val repoSamples = ArrayList<Double>(queries.size * 3)
+        var considered = 0
+        repeat(3) {
+            for (query in queries) {
+                val start = System.nanoTime()
+                considered = repository.searchRecallWithDiagnostics("scale-bench", query, limit = 5).considered
+                repoSamples += (System.nanoTime() - start) / 1_000_000.0
+            }
+        }
+        repoSamples.sort()
+        System.gc()
+        val afterRecall = runtime.totalMemory() - runtime.freeMemory()
 
         return SizeResult(
             size = size,
-            considered = recall.considered,
+            considered = considered,
             engineLatencyP50Ms = percentile(engineSamples, 0.50),
             engineLatencyP95Ms = percentile(engineSamples, 0.95),
-            repositoryLatencyMs = repoLatency,
+            repositoryLatencyP50Ms = percentile(repoSamples, 0.50),
+            repositoryLatencyP95Ms = percentile(repoSamples, 0.95),
             corpusHeapMb = (heapAfter - heapBefore) / 1_048_576.0,
+            retainedRecallHeapMb = (afterRecall - beforeRecall) / 1_048_576.0,
         )
     }
 
@@ -115,7 +138,7 @@ class MemoryRecallScaleBenchmarkTest {
         val json = buildString {
             appendLine("{")
             appendLine("  \"kind\": \"recall-scale-benchmark\",")
-            appendLine("  \"note\": \"纯 JVM 单测度量；引擎耗时为打分排序墙钟毫秒，仓库耗时为分页检索一次墙钟，堆为构建语料前后观测差值\",")
+            appendLine("  \"note\": \"纯 JVM；引擎和仓库均用三个查询各采样三次。堆差值为 JVM 观测量，包含缓存和运行时波动\",")
             appendLine("  \"sizes\": [")
             append(results.joinToString(",\n") { result ->
                 """    {
@@ -123,8 +146,10 @@ class MemoryRecallScaleBenchmarkTest {
       "considered": ${result.considered},
       "engineLatencyP50Ms": ${num(result.engineLatencyP50Ms)},
       "engineLatencyP95Ms": ${num(result.engineLatencyP95Ms)},
-      "repositoryLatencyMs": ${num(result.repositoryLatencyMs)},
-      "corpusHeapMb": ${num(result.corpusHeapMb)}
+      "repositoryLatencyP50Ms": ${num(result.repositoryLatencyP50Ms)},
+      "repositoryLatencyP95Ms": ${num(result.repositoryLatencyP95Ms)},
+      "corpusHeapMb": ${num(result.corpusHeapMb)},
+      "retainedRecallHeapMb": ${num(result.retainedRecallHeapMb)}
     }"""
             })
             appendLine()

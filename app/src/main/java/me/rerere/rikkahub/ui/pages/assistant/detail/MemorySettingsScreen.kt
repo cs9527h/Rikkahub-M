@@ -35,10 +35,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowDown01
+import me.rerere.ai.provider.ModelType
+import me.rerere.ai.provider.ProviderSetting
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.repository.memoryId
+import me.rerere.rikkahub.data.repository.MemoryRepository
+import me.rerere.rikkahub.ui.components.ai.ModelListSheet
+import me.rerere.rikkahub.ui.components.ai.rememberModelListState
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.switchItem
 import org.koin.compose.koinInject
@@ -132,6 +137,12 @@ internal fun MemoryAdvancedSettings(
     var budgetInput by remember { mutableStateOf("") }
     var timeDialog by remember(assistant.id) { mutableStateOf(false) }
     var timeInput by remember(assistant.id) { mutableStateOf("") }
+    val embeddingModels = rememberModelListState(
+        modelId = assistant.memoryEmbeddingModelId,
+        providers = settings.providers.filterIsInstance<ProviderSetting.OpenAI>(),
+        type = ModelType.EMBEDDING,
+    )
+    ModelListSheet(embeddingModels, onSelect = { onUpdateAssistant(assistant.copy(memoryEmbeddingModelId = it.id)) })
 
     if (timeDialog) {
         val interval = timeInput.toIntOrNull()?.takeIf { it > 0 }
@@ -259,6 +270,23 @@ internal fun MemoryAdvancedSettings(
                         supportingContent = { Text("所有助手共用的整理模型；未配置时使用快速模型或聊天模型。") },
                         onClick = onOpenModels,
                     )
+                    item(
+                        headlineContent = { Text("语义召回模型") },
+                        supportingContent = {
+                            Text(
+                                "${embeddingModels.currentModel?.displayName ?: "仅关键词"}。" +
+                                    "选择后会把本轮问题和该助手私有库的笔记摘录发送给此服务。" +
+                                    "私有库超过 ${MemoryRepository.MAX_EMBEDDING_FILES} 条或服务不可用时使用关键词。",
+                            )
+                        },
+                        onClick = embeddingModels::open,
+                    )
+                    if (assistant.memoryEmbeddingModelId != null) {
+                        item(
+                            headlineContent = { Text("关闭语义召回") },
+                            onClick = { onUpdateAssistant(assistant.copy(memoryEmbeddingModelId = null)) },
+                        )
+                    }
                 }
                 val sharable = settings.assistants
                     .filter { it.id != assistant.id && it.enableMemory }

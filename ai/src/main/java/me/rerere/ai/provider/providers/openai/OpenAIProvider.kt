@@ -4,11 +4,13 @@ import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -36,6 +38,8 @@ import me.rerere.ai.util.logRequestBody
 import me.rerere.ai.util.mergeCustomBody
 import me.rerere.ai.util.mergeCustomHeaders
 import me.rerere.common.http.await
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -43,7 +47,11 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import java.io.File
+import java.io.IOException
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -158,18 +166,22 @@ class OpenAIProvider(
             .post(requestBody.toRequestBody("application/json".toMediaType()))
             .build()
 
-        val response = client.newCall(request).await()
-        if (!response.isSuccessful) {
-            error("Failed to generate embedding: ${response.code} ${response.body?.string()}")
-        }
-
-        val bodyStr = response.body?.string() ?: ""
+        val bodyStr = client.newCall(request).readEmbeddingBody()
         val bodyJson = json.parseToJsonElement(bodyStr).jsonObject
         val data = bodyJson["data"]?.jsonArray ?: error("No data in response")
         val model = bodyJson["model"]?.jsonPrimitive?.contentOrNull ?: params.model.modelId
 
-        val embeddings = data.map { embeddingJson ->
-            val embeddingArray = embeddingJson.jsonObject["embedding"]?.jsonArray
+        val rows = data.map { it.jsonObject }
+        require(rows.size == params.input.size) { "Embedding response count does not match input" }
+        val orderedRows = if (rows.any { "index" in it }) {
+            val indexed = rows.map { row ->
+                requireNotNull(row["index"]?.jsonPrimitive?.intOrNull) to row
+            }.sortedBy { it.first }
+            require(indexed.indices.all { indexed[it].first == it }) { "Invalid embedding response indices" }
+            indexed.map { it.second }
+        } else rows
+        val embeddings = orderedRows.map { row ->
+            val embeddingArray = row["embedding"]?.jsonArray
                 ?: error("No embedding in response")
             embeddingArray.map { it.jsonPrimitive.content.toFloat() }
         }
@@ -410,4 +422,29 @@ class OpenAIProvider(
     companion object {
         private val SUPPORTED_EDIT_IMAGE_EXTENSIONS = setOf("png", "jpg", "jpeg", "webp")
     }
+}
+
+private suspend fun Call.readEmbeddingBody(): String = suspendCancellableCoroutine { continuation ->
+    continuation.invokeOnCancellation { cancel() }
+    enqueue(object : Callback {
+        override fun onFailure(call: Call, e: IOException) {
+            continuation.resumeWithException(e)
+        }
+
+        override fun onResponse(call: Call, response: Response) {
+            val body = try {
+                response.use {
+                    if (!it.isSuccessful) throw IOException("Embedding request failed: HTTP ${it.code}")
+                    val maxBytes = 4L * 1024 * 1024
+                    val bounded = it.peekBody(maxBytes + 1)
+                    if (bounded.contentLength() > maxBytes) throw IOException("Embedding response is too large")
+                    bounded.string()
+                }
+            } catch (e: Exception) {
+                continuation.resumeWithException(e)
+                return
+            }
+            continuation.resume(body)
+        }
+    })
 }

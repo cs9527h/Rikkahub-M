@@ -1,24 +1,30 @@
 package me.rerere.rikkahub.data.repository
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import me.rerere.rikkahub.data.ai.memory.EmbeddingProvider
 import me.rerere.rikkahub.data.ai.memory.MemoryRecallEngine
 import me.rerere.rikkahub.data.ai.memory.MemoryScopes
+import me.rerere.rikkahub.data.ai.memory.MemoryVectorIndex
 import me.rerere.rikkahub.data.ai.memory.RecallCandidate
 import me.rerere.rikkahub.data.ai.memory.RecallDecision
 import me.rerere.rikkahub.data.ai.memory.RecallOutcome
 import me.rerere.rikkahub.data.ai.memory.RecallWeights
 import me.rerere.rikkahub.data.ai.memory.RecallResult
 import me.rerere.rikkahub.data.ai.memory.containsRecallLexeme
+import me.rerere.rikkahub.data.ai.memory.cosineSimilarity
 import me.rerere.rikkahub.data.ai.memory.filteringReason
 import me.rerere.rikkahub.data.ai.memory.headingText
-import me.rerere.rikkahub.data.ai.memory.recallTerms
+import me.rerere.rikkahub.data.ai.memory.normalizedRecallText
+import me.rerere.rikkahub.data.ai.tools.findForbiddenMemoryContent
 import me.rerere.rikkahub.data.db.dao.MemoryDAO
 import me.rerere.rikkahub.data.db.entity.MemoryFileEntity
 import me.rerere.rikkahub.data.model.Assistant
@@ -51,6 +57,11 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
         const val RECALL_PAGE_SIZE = 16
         private const val WEAK_KEEP = 2
         private const val FALLBACK_LIMIT = 4
+        internal const val MAX_EMBEDDING_FILES = 64
+        private const val EMBEDDING_FILE_CHARS = 450
+        private const val EMBEDDING_TIMEOUT_MS = 500L
+        private const val VECTOR_ONLY_MIN_SIMILARITY = 0.80f
+        private const val VECTOR_ONLY_MIN_MARGIN = 0.05f
     }
 
     // 读取、校验版本、写入必须一起完成，否则两个写入方会互相覆盖
@@ -93,7 +104,9 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
         assistantId: String,
         query: String,
         limit: Int = DEFAULT_RECALL_LIMIT,
+        embeddingProvider: EmbeddingProvider? = null,
     ): RecallResult = withContext(Dispatchers.Default) {
+        val recallContext = currentCoroutineContext()
         val recallQuery = MemoryRecallEngine.analyze(query)
         val maxResults = limit.coerceIn(0, DEFAULT_RECALL_LIMIT)
         if (recallQuery.terms.isEmpty() && recallQuery.phrases.isEmpty() && !recallQuery.broad) {
@@ -123,11 +136,12 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
         // 第一趟：只统计文档频率，不保留正文；顺带留下最多 4 条「重要且较新」的兜底。
         var after = ""
         while (true) {
-            currentCoroutineContext().ensureActive()
+            recallContext.ensureActive()
             val page = memoryDAO.recallPage(assistantId, after)
             pagesRead++
             if (page.isEmpty()) break
             for (entity in page) {
+                recallContext.ensureActive()
                 val file = entity.toMemoryFile()
                 considered++
                 total++
@@ -145,11 +159,13 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
                     )
                     continue
                 }
-                val text = file.headingText + " " + file.recallBody.lowercase(Locale.ROOT)
+                val text = file.headingText + " " + file.recallBody.normalizedRecallText()
                 for (term in recallQuery.allTerms) {
                     if (text.containsRecallLexeme(term)) documentFrequency[term] = (documentFrequency[term] ?: 0) + 1
                 }
-                if (file.importance >= 2) offerBounded(fallback, file, FALLBACK_LIMIT) { a, b -> compareFallback(a, b) < 0 }
+                if (recallQuery.broad && file.importance >= 2) {
+                    offerBounded(fallback, file, FALLBACK_LIMIT) { a, b -> compareFallback(a, b) < 0 }
+                }
             }
             if (page.size < RECALL_PAGE_SIZE) break
             after = page.last().path
@@ -158,19 +174,28 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
         val weights = RecallWeights.ofCounts(total, documentFrequency)
         val strong = mutableListOf<RecallCandidate>()
         val weak = mutableListOf<RecallCandidate>()
+        var embeddingFiles = embeddingProvider?.takeUnless { recallQuery.broad }?.let { mutableListOf<MemoryFile>() }
         var peakCandidates = 0
 
         // 第二趟：重新分页打分，候选按分数保留有界数量。
         after = ""
         while (true) {
-            currentCoroutineContext().ensureActive()
+            recallContext.ensureActive()
             val page = memoryDAO.recallPage(assistantId, after)
             pagesRead++
             if (page.isEmpty()) break
             for (entity in page) {
+                recallContext.ensureActive()
                 val file = entity.toMemoryFile()
                 scannedChars += file.content.length
                 if (file.isOutdated || file.isDeleted) continue
+                embeddingFiles?.let { files ->
+                    if (files.size == MAX_EMBEDDING_FILES || file.content.length > MemoryFile.MAX_BYTES) {
+                        embeddingFiles = null
+                    } else {
+                        files += file
+                    }
+                }
                 val candidate = MemoryRecallEngine.score(file, recallQuery, weights)
                 if (candidate == null) {
                     countReason("内容不相关")
@@ -184,7 +209,18 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
                     )
                     MemoryRecallEngine.scoreWeak(file, recallQuery, weights)?.let { weak += it }
                 } else {
-                    strong += candidate
+                    val sameTitle = strong.indexOfFirst { it.file.title.equals(file.title, ignoreCase = true) }
+                    if (sameTitle < 0) {
+                        strong += candidate
+                    } else {
+                        val previous = strong[sameTitle]
+                        val duplicate = if (compareCandidates(candidate, previous) < 0) {
+                            strong[sameTitle] = candidate
+                            previous
+                        } else candidate
+                        countReason("标题重复")
+                        record(duplicate.titleDuplicateDecision())
+                    }
                 }
                 if (strong.size > maxResults) retainBest(strong, maxResults, Comparator { a, b -> compareCandidates(a, b) })
                 if (weak.size > WEAK_KEEP) retainBest(weak, WEAK_KEEP, Comparator { a, b -> compareCandidates(a, b) })
@@ -241,22 +277,40 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
         // 标题去重与引擎 rank() 一致：同一标题只保留排在最前的一份。
         val seenTitles = HashSet<String>()
         val picked = mutableListOf<RecallCandidate>()
-        for (candidate in strong.sortedWith(Comparator { a, b -> compareCandidates(a, b) })) {
+        val vectors = if (embeddingProvider != null) embeddingFiles?.takeIf { it.isNotEmpty() }?.let { files ->
+            embeddingSimilarities(embeddingProvider, recallQuery.raw, files)
+        }.orEmpty() else emptyMap()
+        val ranked = strong.map { candidate ->
+            val similarity = vectors[candidate.file]?.takeIf { it >= MemoryVectorIndex.MIN_COSINE }
+            if (similarity == null) candidate else candidate.copy(
+                score = candidate.score + (similarity * 4).toInt(),
+                reasons = candidate.reasons + MemoryVectorIndex.reasonOf(similarity),
+            )
+        }.toMutableList()
+        val topTwoVectors = vectors.entries.sortedByDescending { it.value }.take(2)
+        val semantic = topTwoVectors.firstOrNull()
+        if (semantic != null && semantic.value >= VECTOR_ONLY_MIN_SIMILARITY &&
+            semantic.value - (topTwoVectors.getOrNull(1)?.value ?: 0f) >= VECTOR_ONLY_MIN_MARGIN &&
+            ranked.none { it.file.path == semantic.key.path } &&
+            recallQuery.hasAnswerEvidence(semantic.key.headingText, semantic.key.recallBody.normalizedRecallText())
+        ) {
+            ranked += RecallCandidate(
+                file = semantic.key,
+                score = 5,
+                stage = MemoryVectorIndex.VECTOR_STAGE,
+                reasons = listOf(MemoryVectorIndex.reasonOf(semantic.value)),
+            )
+        }
+        for (candidate in ranked.sortedWith(Comparator { a, b -> compareCandidates(a, b) })) {
+            if (picked.size == maxResults) break
+            // A remote request is a suspension point long enough for notes to change or be deleted.
+            if (embeddingFiles != null && getFile(assistantId, candidate.file.path) != candidate.file) continue
             val title = candidate.file.title.lowercase(Locale.ROOT)
             if (!seenTitles.add(title)) {
                 countReason("标题重复")
-                record(
-                    RecallDecision(
-                        path = candidate.file.path,
-                        outcome = RecallOutcome.DEDUPED_BY_TITLE,
-                        score = candidate.score,
-                        stage = candidate.stage,
-                        reason = "与更靠前的同名记忆重复",
-                    )
-                )
+                record(candidate.titleDuplicateDecision())
                 continue
             }
-            if (picked.size == maxResults) break
             picked += candidate
             record(
                 RecallDecision(
@@ -281,6 +335,43 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
             scannedChars = scannedChars,
             peakCandidates = peakCandidates,
         )
+    }
+
+    private fun RecallCandidate.titleDuplicateDecision() = RecallDecision(
+        path = file.path,
+        outcome = RecallOutcome.DEDUPED_BY_TITLE,
+        score = score,
+        stage = stage,
+        reason = "与更靠前的同名记忆重复",
+    )
+
+    private suspend fun embeddingSimilarities(
+        provider: EmbeddingProvider,
+        query: String,
+        files: List<MemoryFile>,
+    ): Map<MemoryFile, Float> {
+        val texts = listOf(query) + files.map { file ->
+            val title = file.title.take(EMBEDDING_FILE_CHARS - 1)
+            val body = file.displayBody.take(EMBEDDING_FILE_CHARS - title.length - 1)
+            "$title\n$body".trimEnd { it.isHighSurrogate() }
+        }
+        if (texts.any { findForbiddenMemoryContent(it) != null }) return emptyMap()
+        val vectors = try {
+            withTimeoutOrNull(EMBEDDING_TIMEOUT_MS) { provider.embed(texts) } ?: return emptyMap()
+        } catch (_: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            return emptyMap()
+        } catch (_: Exception) {
+            return emptyMap()
+        }
+        val reference = vectors.firstOrNull() ?: return emptyMap()
+        if (vectors.size != texts.size || reference.size !in 1..4_096) return emptyMap()
+        val similarities = LinkedHashMap<MemoryFile, Float>()
+        for ((index, file) in files.withIndex()) {
+            val similarity = cosineSimilarity(reference, vectors[index + 1]) ?: return emptyMap()
+            similarities[file] = similarity
+        }
+        return similarities
     }
 
     private fun compareCandidates(a: RecallCandidate, b: RecallCandidate): Int =
