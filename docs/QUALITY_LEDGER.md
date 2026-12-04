@@ -1,5 +1,12 @@
 # 质量与需求台账
 
+## 2026-12-04 · 2.1.0 开发基线与发布门禁
+
+- [正式版 v2.0.0](https://github.com/cs9527h/Rikkahub-M/releases/tag/v2.0.0) 已于 2026-12-04 01:20:14 UTC 发布，标签对应 `cba75cad8c184fbd8b313643f4039a308fc98e39`。公开 APK 大小为 19,115,746 B，SHA-256 为 `8f10f9b3f98d01303eaedecec03cafc9e02c675371a95512e29a322733260a3f`，与发布资产的 `SHA256SUMS.txt` 一致。下节未发布的记录指的是此前候选阶段，不是现状。
+- 以主线原计划为准，目前计划书勾选 **55 / 85**。勾选不是代码完成率、云端通过率或最终验收率。真实功能缺口与真机/真实服务待验分开记录，正式发布不替代验收。
+- [#497](https://github.com/cs9527h/Rikkahub-M/issues/497) 统一协调本轮集成。[#498](https://github.com/cs9527h/Rikkahub-M/issues/498) 修复裁剪历史后动态记忆可能进入请求首部；[#496](https://github.com/cs9527h/Rikkahub-M/issues/496) 补项目记忆库操作入口。两项以各自 PR 的确切提交和测试证据为准。
+- 2.1.0 暂不发布。常规主线合并不触发公开发布；公开发布步骤还要求从 master 显式手动触发 `publish_release=true` 且构建与升级均成功。未获最终批准前不执行正式发布、不建公共标签、不上传公开安装包或修改更新源。
+
 ## 2026-12-04 · 2.0.0 版本收口：版本号、遗留门禁与发布状态
 
 - **版本**：`versionCode 89 → 90`、`versionName 1.2.22 → 2.0.0`，包名 `com.rikkahub.mate`、签名、`minSdk 26`、`arm64-v8a`/`x86_64` 双 ABI 不变；release workflow 的 `VERSION` 与版本码门禁（`> 89`）同步。
