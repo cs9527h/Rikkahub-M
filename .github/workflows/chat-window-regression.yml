@@ -26,6 +26,7 @@ on:
       - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/LongChatSendAnchorTest.kt
       - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/LongChatSendLifecycleTest.kt
       - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/ChatSessionMemoryPssTest.kt
+      - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/ComposeCompositionLeakTest.kt
       - .github/workflows/chat-window-regression.yml
       - scripts/ci/run_chat_window_regression.sh
   workflow_dispatch:
@@ -73,6 +74,7 @@ jobs:
       always() &&
       github.repository == 'cs9527h/Rikkahub-M' &&
       (github.event_name == 'push' ||
+       github.event_name == 'workflow_dispatch' ||
        (needs.scope.outputs.relevant == 'true' &&
         github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-latest
