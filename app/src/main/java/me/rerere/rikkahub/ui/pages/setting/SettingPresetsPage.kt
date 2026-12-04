@@ -46,6 +46,7 @@ import me.rerere.rikkahub.data.presets.PresetKind
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.ui.theme.RmTheme
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -97,7 +98,7 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
         LazyColumn(
             modifier = Modifier.padding(padding),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(RmTheme.spacing.screenPadding.value),
-            verticalArrangement = Arrangement.spacedBy(RmTheme.spacing.snug.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Snug.value),
         ) {
             item {
                 Text(
@@ -174,8 +175,8 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
             }
             item {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = RmTheme.spacing.sm.value),
-                    horizontalArrangement = Arrangement.spacedBy(RmTheme.spacing.sm.value),
+                    modifier = Modifier.fillMaxWidth().padding(top = RmTheme.spacing.inlineGap.value),
+                    horizontalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value),
                 ) {
                     TextButton(onClick = { navController.navigate(Screen.SettingMcp) }) {
                         Text("导入自己的 MCP")
@@ -230,7 +231,7 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
             onDismissRequest = { configureWeread = false },
             title = { Text("微信读书授权") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(RmTheme.spacing.sm.value)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value)) {
                     Text(
                         "在 weread.qq.com/r/weread-skills 扫码获取 wrk- 开头的 Key。它只保存在本机，不进入聊天、日志或诊断。",
                         style = MaterialTheme.typography.bodySmall,
@@ -261,7 +262,7 @@ private fun SectionTitle(text: String) {
         text,
         style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(top = RmTheme.spacing.sm.value),
+        modifier = Modifier.padding(top = RmTheme.spacing.inlineGap.value),
     )
 }
 
@@ -282,12 +283,12 @@ private fun PresetRow(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(RmTheme.spacing.md.value),
-            verticalArrangement = Arrangement.spacedBy(RmTheme.spacing.tight.value),
+            modifier = Modifier.fillMaxWidth().padding(RmSpace.Md.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(item.icon.ifBlank { "•" }, style = MaterialTheme.typography.titleLarge)
-                Column(modifier = Modifier.weight(1f).padding(start = RmTheme.spacing.sm.value)) {
+                Column(modifier = Modifier.weight(1f).padding(start = RmTheme.spacing.inlineGap.value)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(item.name, style = MaterialTheme.typography.titleMedium)
                         if (removed) {
@@ -339,7 +340,7 @@ private fun PresetRow(
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(RmTheme.spacing.xs.value)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)) {
                 if (removed) {
                     TextButton(onClick = onRestore) { Text("恢复") }
                 } else {
