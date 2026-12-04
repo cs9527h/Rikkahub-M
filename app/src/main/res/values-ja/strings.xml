@@ -1991,4 +1991,6 @@
   <string name="feedback_admin_resolved_note">対応メモ</string>
   <string name="feedback_admin_resolution_version">修正バージョン</string>
     <string name="feedback_reply">返信</string>
+  <string name="feedback_admin_pin">先頭に固定</string>
+  <string name="feedback_admin_unpin">固定を解除</string>
 </resources>

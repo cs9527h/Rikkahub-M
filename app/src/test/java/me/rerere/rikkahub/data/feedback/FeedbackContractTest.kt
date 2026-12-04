@@ -36,8 +36,35 @@ class FeedbackContractTest {
         assertTrue(encoded["contact"] == null || encoded["contact"].toString() == "null")
         assertTrue(encoded["diagnostics"] == null || encoded["diagnostics"].toString() == "null")
         assertEquals("[]", encoded["attachments"].toString())
-        // 服务端没有 title 字段，客户端不得再发
-        assertNull(encoded["title"])
+        // 没填标题就不发（服务端把缺省与 null 都当没有）
+        assertTrue(encoded["title"] == null || encoded["title"].toString() == "null")
+    }
+
+    @Test
+    fun `title is trimmed and omitted when blank`() {
+        val withTitle = FeedbackPayloads.submit(
+            draft = FeedbackDraft(body = "正文足够长", title = "  导出卡在 99%  "),
+            appVersion = "2.1.0",
+            sdkMajor = 33,
+        )
+        val encoded = json.parseToJsonElement(
+            json.encodeToString(SubmitPayload.serializer(), withTitle)
+        ).jsonObject
+        assertEquals("导出卡在 99%", encoded["title"]!!.jsonPrimitive.content)
+
+        val blank = FeedbackPayloads.submit(
+            draft = FeedbackDraft(body = "正文足够长", title = "   "),
+            appVersion = "2.1.0",
+            sdkMajor = 33,
+        )
+        assertNull("服务端只接受非空标题，空串必须变成 null", blank.title)
+    }
+
+    @Test
+    fun `title longer than 80 chars is rejected before upload`() {
+        val draft = FeedbackDraft(body = "正文足够长", title = "标".repeat(81))
+        assertEquals("title_too_long", draft.validate())
+        assertTrue(draft.isValid().not())
     }
 
     @Test

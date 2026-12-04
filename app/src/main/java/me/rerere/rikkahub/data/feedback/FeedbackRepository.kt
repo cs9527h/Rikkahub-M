@@ -133,6 +133,9 @@ class FeedbackRepository(
     suspend fun adminSetStatus(feedbackId: Long, status: FeedbackStatus): Result<Unit> =
         withAdmin { api.adminSetStatus(it, feedbackId, status.wire) }
 
+    suspend fun adminSetPinned(feedbackId: Long, pinned: Boolean): Result<Unit> =
+        withAdmin { api.adminSetPinned(it, feedbackId, pinned) }
+
     suspend fun adminDelete(feedbackId: Long): Result<Unit> = withAdmin { api.adminDelete(it, feedbackId) }
 
     suspend fun adminAttachment(feedbackId: Long, attachmentId: Long): Result<ByteArray> =

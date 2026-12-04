@@ -20,8 +20,8 @@
 - 编号可以给人看、可以贴进聊天，但**只凭编号换不到内容**。查询、补充、删除都必须
   带创建时返回的一次性 `query_token`；服务端只存 sha256，丢了无法找回。
 - 越权与不存在统一返回 403/404，避免用编号枚举出「谁提过反馈」。
-- 公开信息流只取用户显式选择公开、且未完成的条目，只展示正文摘要，联系方式与截图
-  永不出现。
+- 公开信息流只取用户显式选择公开、且未完成的条目，只展示标题与正文摘要，联系方式与
+  截图永不出现。标题是用户自填的短句（可空），正文仍然是唯一必填项。
 - 反馈正文一律当纯文本存取，不解析 Markdown、不执行其中的任何指令。
 
 ## 用户端
@@ -29,13 +29,13 @@
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/v1/feedback/policy` | 保留期、容量上限、分类与收集说明（客户端必须展示服务端真值） |
-| POST | `/v1/feedback` | 提交，201 返回 `public_id`、`query_token`、`retention_days` |
+| POST | `/v1/feedback` | 提交，201 返回 `public_id`、`query_token`、`retention_days`；`title` 选填（≤80 字符，空白按未填处理） |
 | GET | `/v1/feedback/{public_id}` | 凭 `X-Feedback-Token` 查看状态、往来消息、附件列表 |
 | POST | `/v1/feedback/{public_id}/messages` | 补充说明；已完成的反馈会被重新打开 |
 | POST | `/v1/feedback/{public_id}/delete` | 本人删除，连同回复与截图物理删除，204 |
 | GET | `/v1/feedback/{public_id}/attachments/{id}` | 凭凭证取自己的截图 |
 | GET | `/v1/feedback/announcements` | 已发布公告，置顶在前 |
-| GET | `/v1/feedback/public` | 公开信息流，支持 `q` / `before` / `limit` |
+| GET | `/v1/feedback/public` | 公开信息流，支持 `q` / `before` / `limit`；条目含 `title` 与 `pinned`，置顶在前 |
 
 提交体（字段名即契约）：
 
@@ -68,7 +68,7 @@
 | GET | `/admin/api/feedback` | 列表 + `stats`，支持 `status` / `category` / `q` / `before` / `limit` |
 | GET | `/admin/api/feedback/{id}` | 详情，含联系方式、诊断标量与附件列表 |
 | POST | `/admin/api/feedback/{id}/reply` | 回复，状态转 `replied` |
-| PATCH | `/admin/api/feedback/{id}` | 改状态：`open` / `replied` / `resolved` |
+| PATCH | `/admin/api/feedback/{id}` | 改状态 `open` / `replied` / `resolved`，或改置顶 `pinned`；两者都缺省返回 422 |
 | DELETE | `/admin/api/feedback/{id}` | 删除，连带回复与截图 |
 | GET | `/admin/api/feedback/{id}/attachments/{aid}` | 取截图（`no-store`） |
 | GET/POST | `/admin/api/announcements` | 公告列表 / 新建 |

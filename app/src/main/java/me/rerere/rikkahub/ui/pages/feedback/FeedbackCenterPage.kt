@@ -276,10 +276,26 @@ private fun PublicFeedbackCard(item: PublicFeedbackItem) {
                     )
                 }
             }
+            if (item.pinned) {
+                Text(
+                    text = stringResource(R.string.feedback_pinned),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            item.title?.takeIf { it.isNotBlank() }?.let { title ->
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Text(
                 text = item.excerpt,
                 style = MaterialTheme.typography.bodyMedium,
-                maxLines = 5,
+                maxLines = if (item.title.isNullOrBlank()) 5 else 3,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -309,6 +325,15 @@ private fun MyFeedbackCard(item: FeedbackItem, onClick: () -> Unit) {
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
+            }
+            item.title?.takeIf { it.isNotBlank() }?.let { title ->
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             Text(
                 text = item.body ?: item.excerpt.orEmpty(),
