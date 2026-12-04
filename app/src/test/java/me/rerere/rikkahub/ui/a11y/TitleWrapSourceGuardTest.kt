@@ -72,6 +72,20 @@ class TitleWrapSourceGuardTest {
             largeLines = 2,
             reason = "记忆详情页顶栏标题",
         ),
+        // RM-014 之后的消息菜单：宫格用 PanelAdaptivePolicy.gridColumns + 标签 2 行，
+        // 但「更多」列表行和危险行还是单行，320dp/200% 下标签会被省略号吃掉。
+        GuardedTitle(
+            file = "ui/components/message/ChatMessageActions.kt",
+            anchor = "private fun CompactActionRow(",
+            largeLines = 2,
+            reason = "消息菜单「更多」列表行的标签",
+        ),
+        GuardedTitle(
+            file = "ui/components/message/ChatMessageActions.kt",
+            anchor = "private fun DestructiveActionRow(",
+            largeLines = 2,
+            reason = "消息菜单危险行（删除）的标签",
+        ),
     )
 
     private fun source(title: GuardedTitle): String {
@@ -80,13 +94,23 @@ class TitleWrapSourceGuardTest {
         return file.readText()
     }
 
-    /** 标题 Text 的参数块：从锚点到第一个 Ellipsis（标题一定有 overflow 设置）。 */
+    /**
+     * 定位到这条文案的参数块：从锚点到它后面的 Ellipsis。
+     *
+     * 锚点可以是 `text = ...` 那一行，也可以是 `private fun XxxRow(` 这种函数签名——
+     * 菜单行里的两条文案都叫 `text = spec.label,`，只能按函数定位。
+     */
     private fun block(source: String, title: GuardedTitle): String {
-        val start = source.indexOf(title.anchor)
+        // 先去掉 `//` 注释：说明文字里会写「原来是 maxLines = 1」「补上 Ellipsis」，
+        // 不剥离的话守卫会被自己的注释命中的假象骗到（本轮实测踩过）
+        val code = source.lineSequence()
+            .filterNot { it.trimStart().startsWith("//") }
+            .joinToString("\n")
+        val start = code.indexOf(title.anchor)
         assertTrue("${title.file} 里找不到锚点 `${title.anchor}`（${title.reason}）", start >= 0)
-        val end = source.indexOf("Ellipsis", start)
-        assertTrue("${title.file} 的标题没有 overflow = ...Ellipsis（${title.reason}）", end > start)
-        return source.substring(start, end)
+        val end = code.indexOf("Ellipsis", start)
+        assertTrue("${title.file} 的文案没有 overflow = ...Ellipsis（${title.reason}）", end > start)
+        return code.substring(start, end)
     }
 
     @Test

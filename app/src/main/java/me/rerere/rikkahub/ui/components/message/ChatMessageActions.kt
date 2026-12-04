@@ -64,6 +64,7 @@ import me.rerere.hugeicons.stroke.Translate
 import me.rerere.hugeicons.stroke.VolumeHigh
 import me.rerere.hugeicons.stroke.WebDesign01
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.a11y.AccessibilityPolicy
 import me.rerere.rikkahub.data.model.MessageNode
 import me.rerere.rikkahub.service.canResumeFailedStep
 import me.rerere.rikkahub.ui.components.ui.PanelAdaptivePolicy
@@ -516,7 +517,10 @@ private fun CompactActionRow(
         Text(
             text = spec.label,
             style = MaterialTheme.typography.bodyLarge,
-            maxLines = 1,
+            // 和标题同一套规则：150% 字号起放宽到 2 行。菜单行是「图标 + 标签」，
+            // 320dp/200% 下标签可用宽度只剩约 226dp，"Render with WebView" 这类
+            // 十来个字符的标签一行放不下，maxLines = 1 会被省略号吃掉。
+            maxLines = AccessibilityPolicy.titleMaxLines(LocalDensity.current.fontScale),
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -548,7 +552,9 @@ private fun DestructiveActionRow(
             text = spec.label,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.error,
-            maxLines = 1,
+            // 与普通行同样的行数规则；顺带补上显式 Ellipsis，默认 Clip 会把字裁一半
+            maxLines = AccessibilityPolicy.titleMaxLines(LocalDensity.current.fontScale),
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
