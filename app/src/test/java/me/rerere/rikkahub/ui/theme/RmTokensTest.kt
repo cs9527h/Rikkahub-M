@@ -233,4 +233,48 @@ class RmTokensTest {
             mid.topStart != userRest.topStart && mid.topStart != userPressed.topStart,
         )
     }
+
+    @Test
+    fun sizeScaleIsOrderedAndCoversComponents() {
+        val sizes = RmSizeTokens()
+        // 图标一档一档抬上去，组件里才不会出现「差不多就行」的 18 和 20 混用。
+        listOf(sizes.iconSmall, sizes.iconTight, sizes.icon, sizes.iconMedium, sizes.iconLarge, sizes.iconAction)
+            .zipWithNext { smaller, larger ->
+                assertTrue("尺寸标度必须严格递增：$smaller -> $larger", smaller < larger)
+            }
+        assertTrue("状态点必须明显小于最小图标：${sizes.dot}", sizes.dot * 2 < sizes.iconSmall)
+        assertTrue("行尾点击区要能放下大号图标", sizes.actionTarget > sizes.iconLarge)
+        assertTrue("小头像必须大于点击区", sizes.avatarSmall > sizes.actionTarget)
+        assertTrue("中头像必须大于小头像", sizes.avatarMedium > sizes.avatarSmall)
+        assertTrue("抽屉宽度必须宽于底部面板高度上限的一半", sizes.drawerWidth > sizes.sheetMaxHeight / 2)
+        assertTrue("低窗高阈值必须高于面板高度上限", sizes.drawerCompactHeight > sizes.sheetMaxHeight)
+        assertTrue("tonal elevation 只能是轻抬起", sizes.tonalElevation in 1..4)
+    }
+
+    @Test
+    fun spacingSemanticsStayInsideTheScale() {
+        // 语义间距只能指向标度里的档位，不能凭空造一个不在标度上的值。
+        val steps = RmSpace.entries.toSet()
+        val spacing = RmSpacingTokens()
+        listOf(
+            "messageVertical" to spacing.messageVertical,
+            "messageHeaderGap" to spacing.messageHeaderGap,
+            "messageActionGap" to spacing.messageActionGap,
+            "messageActionRowPadding" to spacing.messageActionRowPadding,
+            "messageSameRoleGap" to spacing.messageSameRoleGap,
+            "messageRoleChangeGap" to spacing.messageRoleChangeGap,
+            "messageListPadding" to spacing.messageListPadding,
+            "cardPadding" to spacing.cardPadding,
+            "inlineGap" to spacing.inlineGap,
+            "sectionGap" to spacing.sectionGap,
+            "screenPadding" to spacing.screenPadding,
+        ).forEach { (name, step) ->
+            assertTrue("$name 必须取自 RmSpace 标度：$step", step in steps)
+        }
+        // 角色切换必须比同角色连续消息拉得更开，这是聊天页分组的视觉前提（RM-013）。
+        assertTrue(
+            "角色切换间距必须大于同角色间距",
+            spacing.messageRoleChangeGap.dp > spacing.messageSameRoleGap.dp,
+        )
+    }
 }

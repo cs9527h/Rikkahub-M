@@ -1,0 +1,87 @@
+# RM-011 M3 Expressive：token 收敛（第二轮）
+
+日期：2026-12-04
+分支：`ui/rm011`
+基线：`origin/master` @ `99b21ee9d`
+
+## 一、这一轮补的是什么
+
+第一轮（PR #435 线上的 `docs/audit/2026-12-04-rm011-013-014-acceptance.md`）建了 token 层，
+但真正接进去的只有 5 个文件：`Theme.kt`、`Type.kt`、`ChatMessage.kt`、`ChatMessageActions.kt`、
+`ChatMessageAvatar.kt`、`ChatList.kt`、`CardGroup.kt`。抽屉、会话列表、设置页的大量取值还是各自写死，
+所以「同一层信息在不同页面里尺寸不一样」的问题仍然存在。这一轮做两件事：
+
+1. 补上缺的那一档标度：**尺寸**（图标 / 头像 / 状态点 / 抽屉与面板尺寸）；
+2. 把抽屉、会话列表、分组卡片里剩下的裸 `dp` 全部收敛掉，并加一条**源码级守卫**，
+   让「写回魔法数字」直接变成红色用例。
+
+## 二、新增的尺寸标度（`RmSizeTokens`）
+
+`app/src/main/java/me/rerere/rikkahub/ui/theme/RmTokens.kt`
+
+| token | 值 | 原来的写法 |
+| --- | --- | --- |
+| `iconSmall` | 12dp | 置顶标记 `size(12.dp)`、选中勾 |
+| `iconTight` | 14dp | 文件夹片类目图标 `size(14.dp)` |
+| `icon` | 16dp | 列表项图标 `size(16.dp)` |
+| `iconMedium` | 18dp | 抽屉入口行图标 `size(18.dp)` |
+| `iconLarge` | 20dp | 圆形快捷操作图标 `size(20.dp)` |
+| `iconAction` | 24dp | 输入区主操作图标 |
+| `actionTarget` | 32dp | 行尾圆形点击区 `size(32.dp)` |
+| `avatarSmall` | 40dp | 助手头像 `size(40.dp)`、分组图标 `size(40.dp)` |
+| `avatarMedium` | 50dp | 抽屉头部头像 `size(50.dp)` |
+| `dot` | 4dp | 「正在生成」指示点 `size(4.dp)` |
+| `drawerWidth` | 300dp | `ChatDrawerContent(drawerWidth = 300.dp)` |
+| `drawerCompactHeight` | 640dp | `windowHeight < 640.dp` |
+| `sheetMaxHeight` | 400dp | 移动文件夹/新建文件夹面板 `heightIn(max = 400.dp)` |
+| `tonalElevation` | 2dp | 选中行的 `tonalElevation = 2.dp` |
+
+字号不新增参数：排版走 `RmTypeScale.applyTo(Typography)`（第一轮已接进 `Type.kt`），
+组件用 `MaterialTheme.typography.*`，所以这一轮**没有**要收敛的 `sp`。
+
+## 三、被收敛的文件（守卫范围）
+
+| 文件 | 收敛的点 | 用的 token |
+| --- | --- | --- |
+| `ui/pages/chat/ConversationList.kt` | 列表行距、空列表卡片内外边距与圆角、日期头/置顶头内边距、会话行内边距、胶囊形状、置顶图标与状态点尺寸 | `RmSpace` / `RmTheme.spacing` / `RmTheme.shapes` / `RmTheme.sizes` |
+| `ui/pages/chat/ChatDrawer.kt` | **44 处**：抽屉头部与入口行间距、头像尺寸、文件夹片内边距、移动/新建文件夹面板高度与内边距、选中行 tonal elevation、行尾点击区、快捷操作圆、排序按钮、助手行、抽屉宽度、低窗高阈值 | `RmSpace` / `RmTheme.spacing` / `RmTheme.sizes` / `RmSizeTokens()` |
+| `ui/components/ui/CardGroup.kt` | 分组图标圆的 40/20dp、标题行 start4/top8/bottom8、预览里的 16dp 外边距 | `RmTheme.sizes` / `RmTheme.spacing` |
+
+收敛后三个文件里只剩两处 `0.dp`（「无间距」）和一处 `surfaceColorAtElevation(8.dp)`
+（取色参数，不是布局尺寸，颜色本身归 RM-019 管）。
+
+## 四、源码级守卫（`RmTokenSourceGuardTest`）
+
+`app/src/test/java/me/rerere/rikkahub/ui/theme/RmTokenSourceGuardTest.kt`
+
+- `guardedFilesUseTokensInsteadOfRawDimensions`：读上述三个源文件，去掉行注释后扫
+  `数字.dp` / `数字.sp`；除 `0.dp` 与显式白名单（带理由）外一律失败，失败信息带 `文件:行号`。
+- `guardedFilesActuallyConsumeTheTokenLayer`：反向守卫——列进收敛清单的文件必须真的引用
+  `RmTheme.` / `RmSpace.` / `RmSizeTokens(`，防止「只 import 不用」凑数。
+- `tokenLayerDefinesEveryScaleUsedByComponents`：尺寸标度本身要有序（图标递增、状态点最小、
+  抽屉宽于面板高度上限），否则组件只能回去写数字。
+
+配套 `RmTokensTest` 新增两条：`sizeScaleIsOrderedAndCoversComponents`、
+`spacingSemanticsStayInsideTheScale`（语义间距必须落在 `RmSpace` 标度上，且角色切换间距 > 同角色间距）。
+
+## 五、边界与未覆盖
+
+1. **只收敛了三个文件**：`ChatInput.kt`（约 50 处 dp，含 280/360/800dp 的输入区尺寸，属 RM-020
+   自适应外壳的范围）、设置页各页面、助手页、记忆页、扩展页、图片生成等仍未收敛。要一次全推，
+   需要逐页视觉回归；本轮不做，也不把它们加进守卫列表假装已收敛。
+2. **动效 token 仍未接管 Material 组件**：`MaterialExpressiveTheme(motionScheme = MotionScheme.expressive())`
+   用的还是 Material 提供的方案（`MotionScheme` 在 material3 1.5.0-rc01 没有自定义工厂）。
+   `RmMotionTokens` 只用于自绘组件（按压、折叠、内容尺寸变化）。
+3. **不启用 GoogleSansFlex 可变字体**：`Type.kt` 里被注释掉的写法是既有产品决策，不是缺实现。
+4. **真机观感未验收**：尺寸与间距是纯数值映射，JVM 单测能证明「取值只有一个来源」，
+   不能证明「看上去更好看」。折叠屏/大字号下的实际排版仍需真机回归。
+5. **没有改动的部分**：`versionName`、产品行为、功能开关、`docs/OPTIMIZATION_PLAN.md` 一律未动。
+
+## 六、验证
+
+本机无 JDK / Android SDK，Kotlin 单测由 CI 判定：
+
+- `:app:testGithubDebugUnitTest --tests '*RmTokensTest*' --tests '*RmTokenSourceGuardTest*'`
+- `:app:testGithubDebugUnitTest`（全量，防连带）
+
+CI 结果以 PR 上的 check 为准。

@@ -92,6 +92,9 @@ import me.rerere.rikkahub.ui.hooks.EditStateContent
 import me.rerere.rikkahub.ui.hooks.readBooleanPreference
 import me.rerere.rikkahub.ui.hooks.useEditState
 import me.rerere.rikkahub.ui.modifier.onClick
+import me.rerere.rikkahub.ui.theme.RmSizeTokens
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 import me.rerere.rikkahub.utils.navigateToChatPage
 import me.rerere.rikkahub.utils.toDp
 import me.rerere.ui.components.RikkaConfirmDialog
@@ -106,7 +109,7 @@ fun ChatDrawerContent(
     vm: ChatVM,
     settings: Settings,
     current: Conversation,
-    drawerWidth: Dp = 300.dp,
+    drawerWidth: Dp = RmSizeTokens().drawerWidth.dp,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -185,13 +188,13 @@ fun ChatDrawerContent(
 
     // 矮屏（如手表、横屏手机）上顶部固定会把会话列表挤没，改为跟随列表一起滚动
     val windowHeight = LocalWindowInfo.current.containerDpSize.height
-    val scrollableHeader = windowHeight < 640.dp
+    val scrollableHeader = windowHeight < RmSizeTokens().drawerCompactHeight.dp
 
     // 抽屉顶部：更新/备份提醒、用户信息、常用入口和文件夹栏
     val drawerHeader: @Composable () -> Unit = {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         ) {
             if (updateChecksEnabled && !BuildConfig.IS_PLAY_STORE) {
                 UpdateCard(vm)
@@ -206,9 +209,9 @@ fun ChatDrawerContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                    .padding(horizontal = RmSpace.Sm.value, vertical = RmSpace.Sm.value),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
             ) {
                 UIAvatar(
                     name = settings.displaySetting.userNickname.ifBlank { stringResource(R.string.user_default_name) },
@@ -222,16 +225,16 @@ fun ChatDrawerContent(
                             )
                         }
                     },
-                    modifier = Modifier.size(50.dp),
+                    modifier = Modifier.size(RmTheme.sizes.avatarMedium.dp),
                 )
 
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                     ) {
                         Text(
                             text = settings.displaySetting.userNickname.ifBlank { stringResource(R.string.user_default_name) },
@@ -264,9 +267,9 @@ fun ChatDrawerContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
+                    .padding(horizontal = RmSpace.Xs.value),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             ) {
                 FolderBar(
                     folders = folders,
@@ -300,8 +303,8 @@ fun ChatDrawerContent(
         modifier = Modifier.width(drawerWidth)
     ) {
         Column(
-            modifier = Modifier.padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(RmSpace.Sm.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         ) {
             if (!scrollableHeader) {
                 drawerHeader()
@@ -368,7 +371,7 @@ fun ChatDrawerContent(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
+                    .padding(horizontal = RmSpace.Sm.value)
             ) {
                 DrawerAction(
                     icon = {
@@ -484,14 +487,14 @@ fun ChatDrawerContent(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 400.dp)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .heightIn(max = RmSizeTokens().sheetMaxHeight.dp)
+                    .padding(RmTheme.spacing.screenPadding.value),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
             ) {
                 Text(
                     text = stringResource(R.string.chat_page_move_to_folder),
                     style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(bottom = 8.dp)
+                    modifier = Modifier.padding(bottom = RmSpace.Sm.value)
                 )
 
                 // 移出文件夹（未归类）
@@ -508,9 +511,9 @@ fun ChatDrawerContent(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
+                            .padding(RmTheme.spacing.screenPadding.value),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value)
                     ) {
                         Icon(HugeIcons.Folder01, null)
                         Text(
@@ -521,7 +524,7 @@ fun ChatDrawerContent(
                 }
 
                 LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 ) {
                     items(folders, key = { it.id }) { folder ->
                         val isCurrent = folder.id == conversationToMoveFolder?.folderId
@@ -536,14 +539,14 @@ fun ChatDrawerContent(
                             } else {
                                 MaterialTheme.colorScheme.surface
                             },
-                            tonalElevation = if (isCurrent) 2.dp else 0.dp
+                            tonalElevation = if (isCurrent) RmSizeTokens().tonalElevation.dp else 0.dp
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(16.dp),
+                                    .padding(RmTheme.spacing.screenPadding.value),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value)
                             ) {
                                 Icon(HugeIcons.Folder01, null)
                                 Text(
@@ -683,18 +686,18 @@ fun ChatDrawerContent(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 400.dp)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .heightIn(max = RmSizeTokens().sheetMaxHeight.dp)
+                    .padding(RmTheme.spacing.screenPadding.value),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
             ) {
                 Text(
                     text = stringResource(R.string.chat_page_move_to_assistant),
                     style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(bottom = 8.dp)
+                    modifier = Modifier.padding(bottom = RmSpace.Sm.value)
                 )
 
                 LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 ) {
                     items(settings.assistants, key = { it.id }) { assistant ->
                         AssistantItem(
@@ -755,7 +758,7 @@ private fun DrawerEntry(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp),
+            .padding(horizontal = RmSpace.Xs.value),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
@@ -763,14 +766,14 @@ private fun DrawerEntry(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                    .padding(horizontal = RmSpace.Sm.value, vertical = RmSpace.Snug.value),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(RmTheme.sizes.iconMedium.dp),
                     tint = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
@@ -781,7 +784,7 @@ private fun DrawerEntry(
             }
             if (trailing != null) {
                 Box(
-                    modifier = Modifier.padding(end = 12.dp),
+                    modifier = Modifier.padding(end = RmSpace.Md.value),
                     contentAlignment = Alignment.Center,
                 ) {
                     trailing()
@@ -790,8 +793,8 @@ private fun DrawerEntry(
                 // 不用 IconButton，它的 48dp 最小尺寸会把这一行撑得比其他行高
                 Box(
                     modifier = Modifier
-                        .padding(end = 4.dp)
-                        .size(32.dp)
+                        .padding(end = RmSpace.Xs.value)
+                        .size(RmTheme.sizes.actionTarget.dp)
                         .clip(CircleShape)
                         .clickable(onClick = onTrailingClick),
                     contentAlignment = Alignment.Center,
@@ -799,7 +802,7 @@ private fun DrawerEntry(
                     Icon(
                         imageVector = trailingIcon,
                         contentDescription = trailingDescription,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(RmTheme.sizes.iconMedium.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -829,8 +832,8 @@ private fun DrawerAction(
         ) {
             Box(
                 modifier = Modifier
-                    .padding(10.dp)
-                    .size(20.dp),
+                    .padding(RmSpace.Snug.value)
+                    .size(RmTheme.sizes.iconLarge.dp),
             ) {
                 icon()
             }
@@ -850,7 +853,7 @@ private fun FolderBar(
 ) {
     LazyRow(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         item(key = "folder_all") {
@@ -926,8 +929,8 @@ private fun ConversationSortButton(
                     imageVector = HugeIcons.Sorting01,
                     contentDescription = stringResource(R.string.chat_page_sort_conversations),
                     modifier = Modifier
-                        .padding(8.dp)
-                        .size(16.dp),
+                        .padding(RmSpace.Sm.value)
+                        .size(RmTheme.sizes.icon.dp),
                 )
             }
         }
@@ -949,7 +952,7 @@ private fun ConversationSortButton(
                     },
                     trailingIcon = {
                         if (option == sortOrder) {
-                            Icon(HugeIcons.Tick01, null, modifier = Modifier.size(18.dp))
+                            Icon(HugeIcons.Tick01, null, modifier = Modifier.size(RmTheme.sizes.iconMedium.dp))
                         }
                     },
                     onClick = {
@@ -985,12 +988,12 @@ private fun FolderChip(
             )
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = RmSpace.Md.value, vertical = RmSpace.Tight.value),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)
         ) {
             if (icon != null) {
-                Icon(icon, null, modifier = Modifier.size(14.dp))
+                Icon(icon, null, modifier = Modifier.size(RmTheme.sizes.iconTight.dp))
             }
             Text(
                 text = label,
@@ -1017,20 +1020,20 @@ private fun AssistantItem(
         } else {
             MaterialTheme.colorScheme.surface
         },
-        tonalElevation = if (isCurrentAssistant) 2.dp else 0.dp
+        tonalElevation = if (isCurrentAssistant) RmSizeTokens().tonalElevation.dp else 0.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(RmTheme.spacing.screenPadding.value),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value)
         ) {
             UIAvatar(
                 name = assistant.name,
                 value = assistant.avatar,
                 onUpdate = {},
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(RmTheme.sizes.avatarSmall.dp),
             )
             Column(
                 modifier = Modifier.weight(1f)

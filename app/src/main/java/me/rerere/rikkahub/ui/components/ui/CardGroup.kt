@@ -193,14 +193,14 @@ fun CardGroupIcon(
     )
     Box(
         modifier = modifier
-            .size(40.dp)
+            .size(RmTheme.sizes.avatarSmall.dp)
             .background(animatedContainerColor, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(RmTheme.sizes.iconLarge.dp),
             tint = animatedContentColor,
         )
     }
@@ -343,7 +343,13 @@ fun CardGroup(
         if (title != null) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) {
                 ProvideTextStyle(MaterialTheme.typography.titleSmallEmphasized) {
-                    Box(modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp)) {
+                    Box(
+                        modifier = Modifier.padding(
+                            start = RmSpace.Xs.value,
+                            top = RmSpace.Sm.value,
+                            bottom = RmSpace.Sm.value,
+                        )
+                    ) {
                         title()
                     }
                 }
@@ -384,7 +390,7 @@ private fun CardGroupPreview() {
                 .fillMaxSize()
         ) {
             CardGroup(
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier = Modifier.padding(horizontal = RmTheme.spacing.screenPadding.value),
                 title = { Text("About") },
             ) {
                 item(
