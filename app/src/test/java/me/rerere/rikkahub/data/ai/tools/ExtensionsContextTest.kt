@@ -140,10 +140,10 @@ class ExtensionsContextTest {
                     enabled,
                     prompt.contains("<name>$name</name>"),
                 )
-                // 未启用技能的 SKILL.md 正文一个字节都不能进模型上下文
-                assertEquals(
-                    "${case.label}：未启用技能的正文不得注入（$name）",
-                    enabled,
+                // 正文（SKILL.md）永远不进 system 前缀：只有 name/description 进前缀，
+                // 正文只能由 use_skill 按需读入。禁用项连名字都不出现，更别说正文。
+                assertFalse(
+                    "${case.label}：SKILL.md 正文不得进入系统提示（$name）",
                     prompt.contains("BODY_MARKER_$name"),
                 )
             }
