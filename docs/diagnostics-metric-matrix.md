@@ -31,8 +31,8 @@
 | `backup_ms` / `restore_ms` | `BackupManager` / `BackupVM` | 唯一来源 |
 | `tool_exec_success` / `tool_exec_failure` | `DiagnosticsChatMetrics.recordToolExecuted`（Agent `ToolExecuted` 事件） | **修重复**：`ChatToolFactory` 的包装层不再计数，只补 `tool_error` 错误码 |
 | `update_install_result` | `UpdateInstaller` | 唯一来源 |
-| `markdown_render_ms` | **无** | 仍无可靠采集点：解析在 BetterText 内部完成，包一层拿到的是排版+重组时间，口径会被污染。不接、不伪造 |
-| `feature_use_count` | **无** | 仍无可靠采集点：协议里没有"哪个功能"这个维度，单个计数器没有分析价值。先不接，等口径确定 |
+| `markdown_render_ms` | `MarkdownRenderTiming`（`MaterialMarkdown`：组合开始 → `onGloballyPositioned` 首次放置） | **已接线**：只测 256B–64KiB 文档；关闭诊断时零开销（先判开关再读时钟）；同一次渲染只记一次（起点 token 去重）；流式输出期间不测 |
+| `feature_use_count` | `FeatureUsageRecorder.record()`（`SkillsTools` 技能加载、`McpManager.callTool` 工具调用） | **已接线**：固定 8 类枚举（voice_input/image_generation/web_search/mcp_tool/skill_use/export/tts/translation）；只累加总数——`rm-diag-1` 没有维度字段，分项要等协议升级（服务端白名单同步加 id），不造 8 个假指标 |
 
 错误码侧：20 个固定码不变；`tool_error` 仍由 `ChatToolFactory` 在工具抛错时记录，计数不重复。
 
@@ -58,3 +58,36 @@
 
 本 PR 未新增任何字段、指标 id 或日志：改动全部是删除重复写入点、把异常原文换成固定错误码、
 以及把全量读排除出分页指标。载荷 schema（`rm-diag-1`）、服务端白名单与 30 天保留策略不变。
+
+## 5. 本轮新接线的两个指标（2026-12-04 第三轮）
+
+### `markdown_render_ms`
+
+- **测量点**：`ui/components/richtext/MaterialMarkdown.kt` —— 组合开始（`remember(content)`）到
+  `Modifier.onGloballyPositioned` 第一次回调（节点已放置 = 布局完成）。聊天与悬浮窗共用这一个组件，
+  所以只有一个采集点，不存在「MarkdownBlock 一套、悬浮窗一套」的重复计。
+- **文档大小档位**：协议 `rm-diag-1` 的指标 id 是扁平白名单、没有维度字段，因此无法在不改服务端白名单的
+  前提下上报「<2KB / 2–16KB / >16KB」三个桶。当前实现是**测量区间 256B–64KiB**：落在区间外的不记录
+  （而不是记一个截断后的假值），保证分布可比。分桶上报留作协议 v2 的后续项，不在本轮伪造。
+- **零开销**：`MarkdownRenderTiming.begin` 先读 `DiagnosticsMetrics.isCollecting()`（`@Volatile`），
+  关闭时**连时钟都不读**；`DiagnosticsMetricsMetricsTest` 之外的 `MarkdownRenderTimingTest` 用计数器断言
+  `nowNanos` 未被调用。
+- **只记一次**：`finish` 用起点纳秒做 token，最近 8 个 token 有界去重；滚动/重组导致的重复
+  `onGloballyPositioned` 不会重复计数（有用例）。
+- **不上报内容**：没有正文、标题、块类型；用例断言载荷键集合固定，只有耗时数字。
+
+### `feature_use_count`
+
+- **固定枚举**：`FeatureUsageRecorder.FeatureUse`（8 类），用例断言 wire 值集合与正则（`^[a-z_]{3,24}$`），
+  新增分类必须显式改代码。
+- **采集点**：`SkillsTools`（技能被真正加载时）、`McpManager.callTool`（MCP 工具被调用时）。
+  **不记** MCP 服务器名、工具名、技能名、会话 id、模型名。
+- **关闭即停**：`record()` 先判开关；用例断言关闭后计数不再增加且待上传样本被清空。
+- **协议限制**：同样没有维度字段，目前只累加总数；分项要等协议 v2（服务端白名单加 id），
+  不给每个功能造一个假 id（会被服务端 400 拒掉，还会在报表里留 8 个恒为 0 的指标）。
+
+## 6. 隐私复审（本轮）
+
+- 两个新采集点都不写日志、不进备份、不进崩溃上报；`CrashHandler` 只写固定分类码，与它们无关。
+- `DiagnosticsMetricSourceTest` 把它们的生产写入点各钉成**恰好一个**，任何第二个写入点都会让主门禁失败。
+- 诊断计数只存在于内存聚合器，进程被杀即丢；开关关闭时 `setCollectionEnabled(false)` 立即清空。

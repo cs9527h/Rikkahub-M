@@ -90,9 +90,9 @@ class DiagnosticsMetricSourceTest {
         "TOOL_EXEC_SUCCESS" to setOf("me/rerere/rikkahub/utils/DiagnosticsChatMetrics.kt"),
         "TOOL_EXEC_FAILURE" to setOf("me/rerere/rikkahub/utils/DiagnosticsChatMetrics.kt"),
         "UPDATE_INSTALL_RESULT" to setOf("me/rerere/rikkahub/utils/UpdateInstaller.kt"),
-        // 以下两项当前**没有**生产来源，明确留空而不是伪造数据
-        "MARKDOWN_RENDER_MS" to emptySet(),
-        "FEATURE_USE_COUNT" to emptySet(),
+        // 本轮接线的两个指标：都只有一个生产写入点
+        "MARKDOWN_RENDER_MS" to setOf("me/rerere/rikkahub/utils/MarkdownRenderTiming.kt"),
+        "FEATURE_USE_COUNT" to setOf("me/rerere/rikkahub/utils/FeatureUsageRecorder.kt"),
     )
 
     @Test
@@ -177,12 +177,144 @@ class DiagnosticsMetricSourceTest {
     }
 
     @Test
-    fun `metrics without production data are explicitly empty`() {
-        listOf("MARKDOWN_RENDER_MS", "FEATURE_USE_COUNT").forEach { metric ->
-            assertTrue(
-                "$metric 没有可靠采集点时必须留空，不能随便找个近似点凑数：${productionOwners(metric)}",
-                productionOwners(metric).isEmpty(),
-            )
+    fun `newly wired metrics have exactly one production write site`() {
+        assertEquals(
+            "markdown_render_ms 只能由 MarkdownRenderTiming 写，不能改回「包一层 Composition」",
+            setOf("me/rerere/rikkahub/utils/MarkdownRenderTiming.kt"),
+            productionOwners("MARKDOWN_RENDER_MS"),
+        )
+        assertEquals(
+            "feature_use_count 只能由 FeatureUsageRecorder 写，调用点只调它的 record()",
+            setOf("me/rerere/rikkahub/utils/FeatureUsageRecorder.kt"),
+            productionOwners("FEATURE_USE_COUNT"),
+        )
+    }
+}
+
+/**
+ * `markdown_render_ms` 的口径测试：关闭时零开销、只有完成布局才记、同一份文档只记一次。
+ */
+class MarkdownRenderTimingTest {
+    @org.junit.Before
+    fun setUp() {
+        DiagnosticsMetrics.setCollectionEnabled(true)
+        MarkdownRenderTiming.resetRecentTokens()
+    }
+
+    @org.junit.After
+    fun tearDown() {
+        DiagnosticsMetrics.setCollectionEnabled(false)
+        MarkdownRenderTiming.resetRecentTokens()
+    }
+
+    @Test
+    fun `collection off means the clock is never read`() {
+        var clockReads = 0
+        val token = MarkdownRenderTiming.begin(
+            charCount = 4_000,
+            collecting = false,
+            nowNanos = { clockReads++; 1_000_000_000L },
+        )
+        assertEquals(MarkdownRenderTiming.NO_TOKEN, token)
+        assertEquals("关闭诊断时必须连时钟都不读（零开销）", 0, clockReads)
+    }
+
+    @Test
+    fun `only documents inside the measurement window are timed`() {
+        assertTrue(MarkdownRenderTiming.shouldMeasure(1_000))
+        assertTrue(!MarkdownRenderTiming.shouldMeasure(MarkdownRenderTiming.MIN_CHARS - 1))
+        assertTrue(!MarkdownRenderTiming.shouldMeasure(MarkdownRenderTiming.MAX_CHARS + 1))
+        assertEquals(
+            MarkdownRenderTiming.NO_TOKEN,
+            MarkdownRenderTiming.begin(charCount = 10, collecting = true, nowNanos = { 1L }),
+        )
+    }
+
+    @Test
+    fun `same render is recorded once no matter how many layout callbacks fire`() {
+        val token = MarkdownRenderTiming.begin(charCount = 4_000, collecting = true, nowNanos = { 1_000_000_000L })
+        assertTrue(MarkdownRenderTiming.finish(token) { 1_040_000_000L })
+        assertTrue("重复回调不能再记一次", !MarkdownRenderTiming.finish(token) { 1_200_000_000L })
+
+        val payload = DiagnosticsMetrics.snapshot("2.1.0", 34, "arm64-v8a", 2, "2026-12-04")
+        val entry = payload.getJSONArray("metrics").let { arr ->
+            (0 until arr.length()).map { arr.getJSONObject(it) }.first { it.getString("id") == "markdown_render_ms" }
         }
+        assertEquals(1L, entry.getLong("count"))
+        assertEquals(40L, entry.getLong("sum"))
+    }
+
+    @Test
+    fun `collection turned off mid render drops the sample and clears pending data`() {
+        val token = MarkdownRenderTiming.begin(charCount = 4_000, collecting = true, nowNanos = { 5_000_000_000L })
+        DiagnosticsMetrics.setCollectionEnabled(false)
+        assertTrue(!MarkdownRenderTiming.finish(token) { 5_010_000_000L })
+        assertTrue("关闭后不能留下任何待上传样本", !DiagnosticsMetrics.hasData())
+    }
+
+    @Test
+    fun `markdown sample carries no document content`() {
+        val token = MarkdownRenderTiming.begin(charCount = 4_000, collecting = true, nowNanos = { 1L })
+        MarkdownRenderTiming.finish(token) { 21L }
+        val payload = DiagnosticsMetrics.snapshot("2.1.0", 34, "arm64-v8a", 2, "2026-12-04").toString()
+        assertTrue(payload.contains("markdown_render_ms"))
+        assertEquals(
+            "载荷只能有耗时数字，不能出现正文/标题字段",
+            setOf("schema", "app_version", "sdk_major", "abi", "device_tier", "window_start", "window_end", "metrics", "errors"),
+            DiagnosticsMetrics.snapshot("2.1.0", 34, "arm64-v8a", 2, "2026-12-04").keys().asSequence().toSet(),
+        )
+    }
+}
+
+/**
+ * `feature_use_count` 的口径测试：固定枚举、关闭即停、不夹带任何用户配置。
+ */
+class FeatureUsageRecorderTest {
+    @org.junit.Before
+    fun setUp() {
+        DiagnosticsMetrics.setCollectionEnabled(true)
+        DiagnosticsMetrics.clear()
+    }
+
+    @org.junit.After
+    fun tearDown() {
+        DiagnosticsMetrics.setCollectionEnabled(false)
+    }
+
+    @Test
+    fun `feature ids are a fixed whitelist without implementation details`() {
+        val wires = FeatureUsageRecorder.FeatureUse.wireValues()
+        assertEquals(
+            "功能分类改动必须是有意为之：新增分类要同步服务端白名单与文档",
+            setOf(
+                "voice_input", "image_generation", "web_search", "mcp_tool",
+                "skill_use", "export", "tts", "translation",
+            ),
+            wires,
+        )
+        wires.forEach { wire ->
+            assertTrue("分类必须是固定短标识，不能是自由文本：$wire", Regex("^[a-z_]{3,24}$").matches(wire))
+        }
+    }
+
+    @Test
+    fun `recording counts one use and nothing else`() {
+        FeatureUsageRecorder.record(FeatureUsageRecorder.FeatureUse.SKILL_USE)
+        FeatureUsageRecorder.record(FeatureUsageRecorder.FeatureUse.MCP_TOOL)
+
+        val entry = DiagnosticsMetrics.snapshot("2.1.0", 34, "arm64-v8a", 2, "2026-12-04")
+            .getJSONArray("metrics")
+            .let { arr -> (0 until arr.length()).map { arr.getJSONObject(it) }.first { it.getString("id") == "feature_use_count" } }
+        assertEquals(2L, entry.getLong("count"))
+        assertEquals("计数类指标不该假装有分位数", 0L, entry.getLong("p50"))
+    }
+
+    @Test
+    fun `switching collection off stops counting immediately`() {
+        FeatureUsageRecorder.record(FeatureUsageRecorder.FeatureUse.EXPORT)
+        DiagnosticsMetrics.setCollectionEnabled(false)
+        FeatureUsageRecorder.record(FeatureUsageRecorder.FeatureUse.EXPORT)
+        FeatureUsageRecorder.record(FeatureUsageRecorder.FeatureUse.WEB_SEARCH)
+        assertTrue("关闭后不再累加，也不能留下待上传样本", !DiagnosticsMetrics.hasData())
     }
 }

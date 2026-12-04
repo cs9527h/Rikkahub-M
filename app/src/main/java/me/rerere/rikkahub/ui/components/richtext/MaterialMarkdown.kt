@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -48,9 +49,11 @@ import me.rerere.bettertext.markdown.MarkdownInlineContent
 import me.rerere.bettertext.markdown.MarkdownTheme
 import me.rerere.bettertext.markdown.TableCell
 import me.rerere.hugeicons.HugeIcons
+import me.rerere.rikkahub.utils.MarkdownRenderTiming
 import me.rerere.hugeicons.stroke.ArrowRight01
 import me.rerere.hugeicons.stroke.Image02
 import me.rerere.ui.table.DataTable
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.max
 import me.rerere.bettertext.markdown.Markdown as BetterMarkdown
 
@@ -78,11 +81,33 @@ fun MaterialMarkdown(
 ) {
     val merged = LocalTextStyle.current.merge(style)
     val resolved = merged.copy(color = merged.color.takeOrElse { LocalContentColor.current })
+    // #638 markdown_render_ms：起点在组合开始，终点在节点首次放置（布局完成）。
+    // 流式输出时内容每帧都在变，测到的只是半个文档，所以流式期间不测。
+    val renderStartedAt = remember(content, streaming) {
+        if (streaming) {
+            MarkdownRenderTiming.NO_TOKEN
+        } else {
+            MarkdownRenderTiming.begin(content.length)
+        }
+    }
+    val renderTimingReported = remember(renderStartedAt) { AtomicBoolean(false) }
+    val renderTimingModifier = remember(renderStartedAt) {
+        if (renderStartedAt == MarkdownRenderTiming.NO_TOKEN) {
+            Modifier
+        } else {
+            Modifier.onGloballyPositioned {
+                // onGloballyPositioned 会随滚动/重组反复回调；同一次渲染只记一次
+                if (renderTimingReported.compareAndSet(false, true)) {
+                    MarkdownRenderTiming.finish(renderStartedAt)
+                }
+            }
+        }
+    }
     // 插槽里的组件（代码块、表格工具栏等）用 Material 的 Text，让它们也拿到正文样式
     ProvideTextStyle(resolved) {
         BetterMarkdown(
             content = content,
-            modifier = modifier,
+            modifier = modifier.then(renderTimingModifier),
             style = resolved,
             theme = theme,
             components = components,
