@@ -34,6 +34,7 @@ import me.rerere.rikkahub.data.ai.diagnostics.PromptPrefixAudit
 import me.rerere.rikkahub.data.ai.memory.MemoryRecallStore
 import me.rerere.rikkahub.data.ai.memory.RecallInjection
 import me.rerere.rikkahub.data.ai.memory.buildRecallInjection
+import me.rerere.rikkahub.data.ai.memory.isRecallUser
 import me.rerere.rikkahub.data.ai.memory.recalledFiles
 import me.rerere.rikkahub.data.ai.memory.withRecallInjection
 import me.rerere.rikkahub.data.ai.prompts.buildMemoryToolRules
@@ -320,7 +321,10 @@ class ChatRequestFactory(
             processingStatus = processingStatus,
             workspaceCwd = turn.workspaceCwd,
         ).expandNotices()
-        val latestUser = messages.lastOrNull { it.role == MessageRole.USER && !it.isNoticeOnly }
+        // Keep the original question for retrieval, but only if it survived request preparation.
+        // Transforms may insert synthetic user notices; these aren't substitute recall targets.
+        val latestUser = messages.lastOrNull { it.isRecallUser }
+            ?.takeIf { source -> baseMessages.any { it.id == source.id && it.isRecallUser } }
         // 关掉记忆时连检索都不做；打开时同一轮的多步共用一次召回
         val recall = if (assistant.enableMemory && latestUser != null) {
             turn.recall?.takeIf { it.userId == latestUser.id } ?: run {
