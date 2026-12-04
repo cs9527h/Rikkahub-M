@@ -58,7 +58,7 @@ class TransportCallbackFanoutTest {
         fanout.onMessage { delivered = it }
         delegate.fireMessage(message = JSONRPCNotification(method = "x"))
 
-        assertEquals("x", delivered?.method)
+        assertEquals("x", (delivered as? JSONRPCNotification)?.method)
     }
 
     private class RecordingTransport : Transport {
