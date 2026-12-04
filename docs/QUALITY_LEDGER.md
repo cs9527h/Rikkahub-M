@@ -11,6 +11,14 @@
 - **发布状态**：**未发布 2.0.0**。计划书仍为 **55 / 85** 勾选，剩余 30 项缺少真机、真实服务凭据或真实用户标注集，按用户第九节「全部 85 项完成」的发布条件不成立；不降标准、不提前发版。签名包体积与 SHA-256 在版本号合入后的 release 集成构建里实测回填。
 - **未验证**：本机无 Android SDK，本轮所有编译/单测/仪器测试结论只来自 GitHub Actions；未在真机安装 2.0.0。
 
+### 2.0.0 签名候选包（发布门禁未放行）
+
+- **长按用例红灯定位并修复**：完整仪器批次里 `ChatMessageMenuTest#longPressOpensTheSameMenuAndQuotesThePressedBubble` 连续两次失败（[47224110519](https://github.com/cs9527h/Rikkahub-M/actions/runs/47224110519)、[47225012577](https://github.com/cs9527h/Rikkahub-M/actions/runs/47225012577)，`cases=211 failed=1`，`ComposeNotIdleException: pending recompositions`）。根因是长按压在正文节点上时 `BetterSelectionContainer` 同时进入文本选择，选择浮层持续占住 Compose 空闲检测；同一份菜单点「更多」打开正常。修复 [PR #493](https://github.com/cs9527h/Rikkahub-M/pull/493) 合入 `d757d36d8`：气泡加 `testTag`，用例改为长按气泡本体（正文左侧内边距），断言不变。修复后 message-menu 批次 `cases=21/11/4` 全过（[job](https://github.com/cs9527h/Rikkahub-M/actions/runs/47228428988/job/144688844937)）。
+- **完整发布候选**（`workflow_dispatch`，`publish_release=false`）：run [47230172158](https://github.com/cs9527h/Rikkahub-M/actions/runs/47230172158) 成功——完整 211 例仪器测试、Release 构建、签名校验、`0.2.4 → 2.0.0` 覆盖升级验证、ABI 校验（`arm64-v8a`/`x86_64`）全部通过。
+- **产物实测**：`Rikkahub-M-2.0.0.apk` = **19,115,618 B（18.23 MiB）**，SHA-256 `79e0ba5f3b36214b628c82d26751d948dac717ab9b5d3573e32c821cf90efc71`，签名证书 SHA-256 `e4b90a5f…f2c94a`（与 1.2.x 一致，可覆盖安装）。
+- **体积对比**：1.2.22 同口径 Release 18,878,218 B，2.0.0 增加 237,400 B（+1.26%），不属于瘦身；RM-073 保持不勾选。
+- **发布状态**：仍未发布。计划书 **55 / 85**，剩余 30 项缺真机、真实服务凭据或真实用户标注集；按第九节的发布条件，`Publish GitHub Release` 保持 `publish_release=false`，未生成正式 tag、未创建 Release、未伪造下载地址。
+
 ## 2026-12-04 · 集成轮：10 个已绿 PR 合入主线，状态仍按验收口径计数
 
 本轮由集成角色统一合并「CI 全绿且改动落在 85 项范围内」的 PR，不做任何勾选变更——
