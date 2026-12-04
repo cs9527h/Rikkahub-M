@@ -58,6 +58,20 @@ data class Assistant(
     val recordMemoryUsage: Boolean = true,
     /** 显式授权共享进来的记忆库标识；未列入的私有库默认不可见（RM-039） */
     val sharedMemoryGrants: List<Uuid> = emptyList(),
+    /**
+     * 写入工作区（项目）记忆库而不是助手私有库（RM-039）。
+     *
+     * 开启后本助手的 [memoryId] 就是 `project:<workspaceId>`，同一工作区的其他助手读写同一条项目库；
+     * 未绑定工作区时回退到助手私有库，不会凭空创建项目。默认关闭，保持既有助手隔离行为。
+     */
+    val writeToProjectMemory: Boolean = false,
+    /**
+     * 显式授权共享的记忆库（作用域字符串，如助手 id、`project:<workspaceId>`）。
+     *
+     * 与 [sharedMemoryGrants] 的区别：grants 是历史遗留的 `shared:<uuid>` 库标识，本字段直接指向
+     * 一条真实记忆库，用于「允许本助手读取另一个助手的记忆」而无需复制一份内容。默认空。
+     */
+    val sharedMemoryScopeIds: List<String> = emptyList(),
 )
 
 @Serializable
