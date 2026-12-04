@@ -7,7 +7,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
 import java.time.ZoneOffset
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * #638 的指标白名单与有界聚合器。
@@ -98,38 +97,44 @@ object DiagnosticsMetrics {
         var max = 0L
     }
 
-    // 并发写很少（每帧采样会节流），锁粒度到单条指标；容量上限 = 枚举数量。
-    private val bins = ConcurrentHashMap<MetricId, Bins>()
-    private val errorCounts = ConcurrentHashMap<ErrorCode, Long>()
+    // The same monitor protects writes and the consent transition that discards pending data.
+    private val bins = mutableMapOf<MetricId, Bins>()
+    private val errorCounts = mutableMapOf<ErrorCode, Long>()
 
-    @Volatile
     private var sampledTick = 0
+    private var collectionEnabled = false
+
+    @Synchronized
+    internal fun setCollectionEnabled(enabled: Boolean) {
+        collectionEnabled = enabled
+        if (!enabled) clear()
+    }
 
     /** 记录一次耗时。调用方保证已在后台/非主线程高频路径做了采样。 */
+    @Synchronized
     fun record(id: MetricId, valueMs: Long) {
-        if (valueMs < 0) return
+        if (!collectionEnabled || valueMs < 0) return
         val clamped = valueMs.coerceAtMost(86_400_000L)
         val bin = bins.getOrPut(id) { Bins() }
-        synchronized(bin) {
-            bin.buckets[indexOf(clamped)] += 1
-            bin.count += 1
-            bin.sum += clamped
-            if (clamped > bin.max) bin.max = clamped
-        }
+        bin.buckets[indexOf(clamped)] += 1
+        bin.count += 1
+        bin.sum += clamped
+        if (clamped > bin.max) bin.max = clamped
     }
 
     /** 计数类指标：tokens、命中次数、工具成功/失败等。 */
+    @Synchronized
     fun increment(id: MetricId, by: Long = 1) {
-        if (by <= 0) return
+        if (!collectionEnabled || by <= 0) return
         val bin = bins.getOrPut(id) { Bins() }
-        synchronized(bin) {
-            bin.count += by
-            bin.sum += by
-        }
+        bin.count += by
+        bin.sum += by
     }
 
     /** 高基频指标（帧耗时）降采样：每 [every] 次只记一次，避免统计本身抢 CPU。 */
+    @Synchronized
     fun recordSampled(id: MetricId, valueMs: Long, every: Int = 60) {
+        if (!collectionEnabled) return
         if (every <= 1) {
             record(id, valueMs)
             return
@@ -139,19 +144,24 @@ object DiagnosticsMetrics {
         record(id, valueMs)
     }
 
+    @Synchronized
     fun recordError(code: ErrorCode, by: Long = 1) {
-        if (by <= 0) return
+        if (!collectionEnabled || by <= 0) return
         errorCounts.merge(code, by, Long::plus)
     }
 
+    @Synchronized
     fun hasData(): Boolean = bins.isNotEmpty() || errorCounts.isNotEmpty()
 
+    @Synchronized
     fun clear() {
         bins.clear()
         errorCounts.clear()
+        sampledTick = 0
     }
 
     /** 每日一批的结构化 payload：没有 install_id，没有自由文本。 */
+    @Synchronized
     fun snapshot(
         appVersion: String,
         sdkMajor: Int,
@@ -163,16 +173,15 @@ object DiagnosticsMetrics {
         // 固定枚举顺序，便于服务端/报表做逐版本对齐
         for (id in MetricId.entries) {
             val bin = bins[id] ?: continue
-            val summary = synchronized(bin) {
-                if (bin.count == 0L) null else MetricSummary(
-                    id = id,
-                    count = bin.count,
-                    sum = bin.sum,
-                    p50 = id.percentile(bin, 0.50),
-                    p95 = id.percentile(bin, 0.95),
-                    max = bin.max,
-                )
-            } ?: continue
+            if (bin.count == 0L) continue
+            val summary = MetricSummary(
+                id = id,
+                count = bin.count,
+                sum = bin.sum,
+                p50 = id.percentile(bin, 0.50),
+                p95 = id.percentile(bin, 0.95),
+                max = bin.max,
+            )
             metrics.put(
                 JSONObject()
                     .put("id", summary.id.wire)

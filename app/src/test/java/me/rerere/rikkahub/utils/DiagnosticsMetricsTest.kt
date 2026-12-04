@@ -2,6 +2,7 @@ package me.rerere.rikkahub.utils
 
 import org.json.JSONObject
 import org.junit.After
+import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,9 +14,33 @@ import java.time.ZoneOffset
  * 服务端 `telemetry-server/tests` 有同一份 id/错误码列表：两边任何一侧加字段，另一侧必须同步。
  */
 class DiagnosticsMetricsTest {
+    @Before
+    fun setUp() {
+        DiagnosticsMetrics.setCollectionEnabled(true)
+    }
+
     @After
     fun tearDown() {
-        DiagnosticsMetrics.clear()
+        DiagnosticsMetrics.setCollectionEnabled(false)
+    }
+
+    @Test
+    fun `disabled collection clears pending samples and rejects new ones`() {
+        val latency = DiagnosticsMetrics.MetricId.STARTUP_COLD_MS
+        DiagnosticsMetrics.record(latency, 10)
+        assertTrue(DiagnosticsMetrics.hasData())
+
+        DiagnosticsMetrics.setCollectionEnabled(false)
+        DiagnosticsMetrics.record(latency, 20)
+        DiagnosticsMetrics.recordSampled(latency, 30, every = 1)
+        DiagnosticsMetrics.increment(DiagnosticsMetrics.MetricId.TOKENS_INPUT, 40)
+        DiagnosticsMetrics.recordError(DiagnosticsMetrics.ErrorCode.API_TIMEOUT)
+        assertTrue(!DiagnosticsMetrics.hasData())
+
+        DiagnosticsMetrics.setCollectionEnabled(true)
+        DiagnosticsMetrics.record(latency, 50)
+        assertEquals(1, metricCount())
+        assertEquals(50L, metricEntry(latency.wire).getLong("sum"))
     }
 
     @Test

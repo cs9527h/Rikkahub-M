@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
 import me.rerere.rikkahub.BuildConfig
 import me.rerere.rikkahub.startup.FirstContentDrawTiming
 import me.rerere.telemetry.Telemetry
+import okhttp3.Call
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -51,16 +52,39 @@ object Diagnostics {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val firstContentDrawTiming = FirstContentDrawTiming()
+    private var automaticCall: Call? = null
+
+    @Volatile
+    private var settingsRevision = 0L
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun isEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ENABLED, true)
 
+    @Synchronized
     fun setEnabled(context: Context, enabled: Boolean) {
+        settingsRevision++
         prefs(context).edit { putBoolean(KEY_ENABLED, enabled) }
-        // #638：关闭即停采，并清掉尚未上传的内存聚合，不留“关了还在攒数据”的窗口。
-        if (!enabled) DiagnosticsMetrics.clear()
+        refreshCollection(context)
+    }
+
+    @Synchronized
+    fun setStatisticsEnabled(context: Context, enabled: Boolean) {
+        settingsRevision++
+        Telemetry.setEnabled(context, enabled)
+        refreshCollection(context)
+    }
+
+    @Synchronized
+    private fun refreshCollection(context: Context): Boolean {
+        val enabled = isEnabled(context) && Telemetry.isCollectionAllowed(context)
+        DiagnosticsMetrics.setCollectionEnabled(enabled)
+        if (!enabled) {
+            automaticCall?.cancel()
+            prefs(context).edit { remove(KEY_SAMPLES) }
+        }
+        return enabled
     }
 
     fun markApplicationStart(uptimeMillis: Long) = firstContentDrawTiming.markApplicationStart(uptimeMillis)
@@ -73,22 +97,22 @@ object Diagnostics {
      */
     fun recordFirstFrame(drawnAtUptimeMillis: Long) {
         val context = appContext ?: return
+        val revision = settingsRevision
         val cost = firstContentDrawTiming.takeSample(drawnAtUptimeMillis) ?: return
-        // #638：只落数值，不落内容；进程内聚合，进程结束即丢。
+        scope.launch { recordStartupSample(context, cost, revision) }
+    }
+
+    @Synchronized
+    private fun recordStartupSample(context: Context, cost: Long, revision: Long) {
+        if (revision != settingsRevision || !refreshCollection(context)) return
         DiagnosticsMetrics.record(DiagnosticsMetrics.MetricId.STARTUP_FIRST_FRAME_MS, cost)
         DiagnosticsMetrics.record(DiagnosticsMetrics.MetricId.STARTUP_COLD_MS, cost)
-        scope.launch {
-            // 主开关关闭后连首帧采样也不落盘；读取放 IO，避免首帧后主线程做 SharedPreferences。
-            if (!Telemetry.isCollectionAllowed(context)) return@launch
-            val store = prefs(context)
-            val samples = (store.getString(KEY_SAMPLES, "").orEmpty())
-                .split(',')
-                .mapNotNull { it.trim().toLongOrNull() }
-                .toMutableList()
-            samples.add(cost)
-            while (samples.size > MAX_SAMPLES) samples.removeAt(0)
-            store.edit { putString(KEY_SAMPLES, samples.joinToString(",")) }
-        }
+        val store = prefs(context)
+        val samples = (store.getString(KEY_SAMPLES, "").orEmpty())
+            .split(',')
+            .mapNotNull { it.trim().toLongOrNull() }
+            .takeLast(MAX_SAMPLES - 1) + cost
+        store.edit { putString(KEY_SAMPLES, samples.joinToString(",")) }
     }
 
     @Volatile
@@ -102,6 +126,7 @@ object Diagnostics {
     fun uploadIfDue(context: Context, appVersion: String, versionCode: Int, sdk: Int) {
         val app = context.applicationContext
         attach(app)
+        if (!refreshCollection(app)) return
         val store = prefs(app)
         val day = utcDay()
         // 诊断开关和匿名统计主开关任一关闭都不自动上传；关闭后不再产生后台请求。
@@ -113,7 +138,7 @@ object Diagnostics {
             )
         ) return
         scope.launch {
-            runCatching { send(app, appVersion, versionCode, sdk) }
+            runCatching { send(app, appVersion, versionCode, sdk, automatic = true) }
                 .onSuccess { store.edit { putString(KEY_LAST_DAY, day) } }
         }
     }
@@ -174,11 +199,23 @@ object Diagnostics {
         }.getOrElse { "上传失败：${it.message ?: "网络不可用"}" }
     }
 
-    private fun send(context: Context, appVersion: String, versionCode: Int, sdk: Int): String =
-        sendPayload(context, buildPayload(context, appVersion, versionCode, sdk))
+    private fun send(context: Context, appVersion: String, versionCode: Int, sdk: Int, automatic: Boolean = false): String {
+        if (!automatic) return sendPayload(context, buildPayload(context, appVersion, versionCode, sdk))
+        val call = synchronized(this) {
+            check(refreshCollection(context) && automaticCall == null)
+            newUploadCall(buildPayload(context, appVersion, versionCode, sdk)).also { automaticCall = it }
+        }
+        return try {
+            readUploadResult(context, call)
+        } finally {
+            synchronized(this) { automaticCall = null }
+        }
+    }
 
-    private fun sendPayload(context: Context, payloadJson: JSONObject): String {
-        val payload = payloadJson.toString()
+    private fun sendPayload(context: Context, payloadJson: JSONObject): String =
+        readUploadResult(context, newUploadCall(payloadJson))
+
+    private fun newUploadCall(payloadJson: JSONObject): Call {
         val client = OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
@@ -186,10 +223,14 @@ object Diagnostics {
             .build()
         val request = Request.Builder()
             .url(ENDPOINT)
-            .post(payload.toRequestBody(JSON_TYPE))
+            .post(payloadJson.toString().toRequestBody(JSON_TYPE))
             .header("Accept", "application/json")
             .build()
-        client.newCall(request).execute().use { response ->
+        return client.newCall(request)
+    }
+
+    private fun readUploadResult(context: Context, call: Call): String =
+        call.execute().use { response ->
             val store = prefs(context)
             val ok = response.code in 200..299
             val text = when {
@@ -203,9 +244,8 @@ object Diagnostics {
                 putString(KEY_LAST_RESULT, text)
             }
             if (!ok) throw IllegalStateException(text.removePrefix("失败："))
-            return "诊断日志已上传"
+            "诊断日志已上传"
         }
-    }
 
     /**
      * #638：诊断负载只允许“版本 + SDK + ABI + 性能档位 + 固定指标/错误码”。
