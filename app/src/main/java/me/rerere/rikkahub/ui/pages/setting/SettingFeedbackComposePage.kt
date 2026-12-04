@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import java.util.Locale
 import kotlinx.coroutines.launch
 import me.rerere.rikkahub.BuildConfig
 import me.rerere.rikkahub.Screen
@@ -57,14 +58,13 @@ import me.rerere.rikkahub.data.feedback.FeedbackScreenshots
 import me.rerere.rikkahub.data.feedback.MyFeedback
 import me.rerere.rikkahub.data.feedback.MyFeedbackStore
 import me.rerere.rikkahub.ui.components.nav.BackButton
+import me.rerere.rikkahub.ui.components.ui.RmSurfaceCard
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmShapeTokens
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.utils.plus
 import me.rerere.rikkahub.utils.writeClipboardText
-import java.util.Locale
-import me.rerere.rikkahub.ui.theme.RmSpace
-import me.rerere.rikkahub.ui.theme.RmShapeTokens
-import me.rerere.rikkahub.ui.components.ui.RmSurfaceCard
 
 private val FEEDBACK_CATEGORIES = listOf(
     "bug" to "问题",

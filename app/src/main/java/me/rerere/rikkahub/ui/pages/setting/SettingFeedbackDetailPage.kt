@@ -37,12 +37,12 @@ import me.rerere.rikkahub.data.feedback.FeedbackDetail
 import me.rerere.rikkahub.data.feedback.FeedbackResult
 import me.rerere.rikkahub.data.feedback.MyFeedbackStore
 import me.rerere.rikkahub.ui.components.nav.BackButton
+import me.rerere.rikkahub.ui.components.ui.RmSurfaceCard
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
-import me.rerere.rikkahub.utils.plus
-import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.ui.theme.RmShapeTokens
-import me.rerere.rikkahub.ui.components.ui.RmSurfaceCard
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.utils.plus
 
 /**
  * 单条反馈详情：状态、往来消息、补充说明、删除。

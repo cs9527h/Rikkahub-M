@@ -1,10 +1,10 @@
 package me.rerere.rikkahub.data.feedback
 
-import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 
 /**
  * 反馈客户端的契约测试：URL、请求头、请求体、错误映射全走真实代码，只有网络层是假的。
@@ -63,7 +63,10 @@ class FeedbackClientTest {
     @Test
     fun `owner query sends the private token header`() = runBlocking {
         val transport = RecordingTransport(
-            FeedbackReply(200, """{"public_id":"FB-AAAAA-BBBBB","category":"bug","status":"open","body":"x","created_at":"2026-12-04T00:00:00Z"}"""),
+            FeedbackReply(
+                200,
+                """{"public_id":"FB-AAAAA-BBBBB","category":"bug","status":"open","body":"x","created_at":"2026-12-04T00:00:00Z"}"""
+            ),
         )
         val result = client(transport).fetch("FB-AAAAA-BBBBB", "secret-token")
 

@@ -27,7 +27,10 @@ object MyFeedbackStore {
     private const val KEY = "records"
     private const val MAX_RECORDS = 50
 
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
 
     fun load(context: Context): List<MyFeedback> {
         val raw = prefs(context).getString(KEY, null) ?: return emptyList()
