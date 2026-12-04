@@ -1893,4 +1893,21 @@
   <string name="project_memory_empty">В этом проекте пока нет сохранённых записей.</string>
   <string name="project_memory_recently_deleted">Недавно удалённые записи проекта</string>
   <string name="project_memory_edit_conflict">Эта запись была изменена или удалена во время редактирования. Закройте редактор и откройте текущую запись заново.</string>
+  <string name="chat_message_usage_panel_title">Статистика использования</string>
+  <string name="chat_message_usage_panel_context">Контекст</string>
+  <string name="chat_message_usage_panel_cache_hit">Доля попаданий в кэш</string>
+  <string name="chat_message_usage_panel_unreported">Нет данных</string>
+  <string name="chat_message_usage_panel_window_unknown">Размер окна не указан</string>
+  <string name="chat_message_usage_panel_used_only">Использовано %1$s</string>
+  <string name="chat_message_usage_panel_cached_read">Чтение из кэша</string>
+  <string name="chat_message_usage_panel_uncached_input">Вход без кэша</string>
+  <string name="chat_message_usage_panel_reasoning">Рассуждения</string>
+  <string name="chat_message_usage_panel_steps">Шагов: %1$d</string>
+  <string name="chat_message_usage_panel_total_section">Итого за сессию</string>
+  <string name="chat_message_usage_panel_source_title">Источник и расчёт</string>
+  <string name="chat_message_usage_panel_source_body">Показываются только значения, о которых сообщил провайдер. Отсутствующие поля остаются без данных: они не оцениваются и не заполняются нулём.</string>
+  <string name="chat_message_usage_panel_hit_formula">Доля попаданий = чтение из кэша ÷ (чтение из кэша + вход без кэша). Запись в кэш — разовая стоимость записи, поэтому она не считается промахом.</string>
+  <string name="chat_message_usage_panel_context_note">Использование контекста — последние полученные токены входа + выхода к окну модели; это не доля попаданий в кэш.</string>
+  <string name="chat_message_usage_panel_expand_notes">Показать детали расчёта</string>
+  <string name="chat_message_usage_panel_collapse_notes">Скрыть детали расчёта</string>
 </resources>

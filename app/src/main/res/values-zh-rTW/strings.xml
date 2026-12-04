@@ -1879,4 +1879,21 @@
   <string name="project_memory_empty">這個專案還沒有儲存的記憶。</string>
   <string name="project_memory_recently_deleted">此專案最近刪除的記憶</string>
   <string name="project_memory_edit_conflict">編輯期間這筆記憶已修改或刪除。請離開編輯並重新開啟目前的記憶。</string>
+  <string name="chat_message_usage_panel_title">用量統計</string>
+  <string name="chat_message_usage_panel_context">上下文</string>
+  <string name="chat_message_usage_panel_cache_hit">快取命中率</string>
+  <string name="chat_message_usage_panel_unreported">未回報</string>
+  <string name="chat_message_usage_panel_window_unknown">未回報視窗大小</string>
+  <string name="chat_message_usage_panel_used_only">已使用 %1$s</string>
+  <string name="chat_message_usage_panel_cached_read">快取讀取</string>
+  <string name="chat_message_usage_panel_uncached_input">未命中輸入</string>
+  <string name="chat_message_usage_panel_reasoning">推理</string>
+  <string name="chat_message_usage_panel_steps">%1$d 步</string>
+  <string name="chat_message_usage_panel_total_section">本輪累計</string>
+  <string name="chat_message_usage_panel_source_title">資料來源與計算方式</string>
+  <string name="chat_message_usage_panel_source_body">僅顯示服務端回報的數值。缺少的欄位維持「未回報」，不估算、不補 0。</string>
+  <string name="chat_message_usage_panel_hit_formula">命中率 = 快取讀取 ÷（快取讀取 + 未命中輸入）。快取寫入是一次性寫入成本，不計入未命中。</string>
+  <string name="chat_message_usage_panel_context_note">上下文用量是最後一次回報的輸入 + 輸出 Token 除以模型視窗，與快取命中率無關。</string>
+  <string name="chat_message_usage_panel_expand_notes">顯示計算說明</string>
+  <string name="chat_message_usage_panel_collapse_notes">收合計算說明</string>
 </resources>

@@ -1892,4 +1892,21 @@
   <string name="project_memory_empty">โปรเจกต์นี้ยังไม่มีความจำที่บันทึกไว้</string>
   <string name="project_memory_recently_deleted">ความจำที่ลบล่าสุดจากโปรเจกต์นี้</string>
   <string name="project_memory_edit_conflict">ความจำนี้ถูกแก้ไขหรือลบระหว่างที่คุณกำลังแก้ไข โปรดปิดตัวแก้ไขแล้วเปิดความจำปัจจุบันอีกครั้ง</string>
+  <string name="chat_message_usage_panel_title">สถิติการใช้งาน</string>
+  <string name="chat_message_usage_panel_context">บริบท</string>
+  <string name="chat_message_usage_panel_cache_hit">อัตราการอ่านแคชสำเร็จ</string>
+  <string name="chat_message_usage_panel_unreported">ไม่ได้รายงาน</string>
+  <string name="chat_message_usage_panel_window_unknown">ไม่ได้รายงานขนาดหน้าต่าง</string>
+  <string name="chat_message_usage_panel_used_only">ใช้ไป %1$s</string>
+  <string name="chat_message_usage_panel_cached_read">อ่านจากแคช</string>
+  <string name="chat_message_usage_panel_uncached_input">อินพุตที่ไม่ได้แคช</string>
+  <string name="chat_message_usage_panel_reasoning">การคิดวิเคราะห์</string>
+  <string name="chat_message_usage_panel_steps">%1$d ขั้นตอน</string>
+  <string name="chat_message_usage_panel_total_section">รวมทั้งเซสชัน</string>
+  <string name="chat_message_usage_panel_source_title">แหล่งที่มาและวิธีคำนวณ</string>
+  <string name="chat_message_usage_panel_source_body">แสดงเฉพาะค่าที่ผู้ให้บริการรายงาน ฟิลด์ที่ขาดจะคงสถานะไม่ได้รายงาน และจะไม่ประมาณหรือเติมเป็นศูนย์</string>
+  <string name="chat_message_usage_panel_hit_formula">อัตราการอ่านแคชสำเร็จ = อ่านจากแคช ÷ (อ่านจากแคช + อินพุตที่ไม่ได้แคช) การเขียนแคชเป็นต้นทุนการเขียนครั้งเดียว จึงไม่นับเป็น misses</string>
+  <string name="chat_message_usage_panel_context_note">การใช้บริบทคือโทเค็นอินพุต + เอาต์พุตล่าสุดที่รายงาน หารด้วยหน้าต่างของโมเดล ไม่ใช่อัตราการอ่านแคชสำเร็จ</string>
+  <string name="chat_message_usage_panel_expand_notes">แสดงรายละเอียดการคำนวณ</string>
+  <string name="chat_message_usage_panel_collapse_notes">ซ่อนรายละเอียดการคำนวณ</string>
 </resources>
