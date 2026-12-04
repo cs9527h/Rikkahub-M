@@ -183,7 +183,7 @@ fun MemoryCenterPage(assistantId: String? = null, path: String? = null) {
     val autoSave by vm.autoSave.collectAsStateWithLifecycle()
 
     var section by rememberSaveable { mutableStateOf(CenterSection.HOME) }
-    var reextract by remember { mutableStateOf(false) }
+    var reextractTarget by remember { mutableStateOf<MemoryReextractTarget?>(null) }
     var editing by remember { mutableStateOf<HistoryMemoryCandidate?>(null) }
     var deepLinkHandled by rememberSaveable { mutableStateOf(false) }
     var selectedProjectScope by rememberSaveable { mutableStateOf<String?>(null) }
@@ -327,7 +327,7 @@ fun MemoryCenterPage(assistantId: String? = null, path: String? = null) {
                         },
                         onOpenModels = { navController.navigate(Screen.SettingModels) },
                         onOrganize = { vm.startOrganize() },
-                        onReextract = { reextract = true },
+                        onReextract = { reextractTarget = MemoryReextractTarget(scope, assistant.id) },
                         onOpenReview = { section = CenterSection.REVIEW },
                         onOpenTaskHistory = { section = CenterSection.TASK_HISTORY },
                         onOpenUsage = { section = CenterSection.USAGE },
@@ -404,16 +404,19 @@ fun MemoryCenterPage(assistantId: String? = null, path: String? = null) {
     // Do not leave actionable dialogs behind when an explicit assistant is deleted.
     if (!assistantAvailable || section == CenterSection.PROJECT) return
 
-    if (reextract) {
+    val pickerTarget = reextractTarget
+    LaunchedEffect(pickerTarget, scope, assistant.id) {
+        if (pickerTarget != null && !pickerTarget.matches(scope, assistant.id)) reextractTarget = null
+    }
+    if (pickerTarget != null && pickerTarget.matches(scope, assistant.id)) {
         MemoryReextractPicker(
             history = history,
-            onDismiss = { reextract = false },
+            onDismiss = { reextractTarget = null },
             onChoose = { sources ->
-                reextract = false
-                vm.startReextract(sources)
+                reextractTarget = null
+                vm.startReextract(pickerTarget, sources)
             },
-            // 助手自己的记忆库不该把别的角色卡的聊天列出来
-            ownerAssistantId = if (useGlobal) null else assistant.id.toString(),
+            ownerAssistantId = pickerTarget.sourceOwner,
         )
     }
 
