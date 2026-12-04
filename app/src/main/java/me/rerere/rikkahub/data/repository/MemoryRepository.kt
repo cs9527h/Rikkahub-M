@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import me.rerere.rikkahub.data.ai.memory.MemoryQueryProperties
+import me.rerere.rikkahub.data.ai.memory.MemoryQueryShapes
 import me.rerere.rikkahub.data.ai.memory.EmbeddingProvider
 import me.rerere.rikkahub.data.ai.memory.MemoryRecallEngine
 import me.rerere.rikkahub.data.ai.memory.LocalDeterministicEmbeddingProvider
@@ -56,6 +57,8 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
         const val RECALL_PAGE_SIZE = 16
         private const val WEAK_KEEP = 2
         private const val FALLBACK_LIMIT = 4
+        /** 兜底通道的 stage 下界（5 弱命中、7 实词字面）；强命中 ≤3 不受取值闸门约束 */
+        private const val WEAK_STAGE = 5
     }
 
     // 读取、校验版本、写入必须一起完成，否则两个写入方会互相覆盖
@@ -385,9 +388,39 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
             }
         }
 
+        // 精度闸门：整轮结果全部来自兜底通道时，若没有任何一条记忆出现过所问的取值形态
+        // （时间/数量/人物/地点），宁可返回空。只作用在 stage ≥5 的兜底候选上，
+        // 关键词强命中（≤3）不动，避免「问法朴素但确实是这条」被误杀。
+        val fallbackOnly = !recallQuery.broad && ranked.isNotEmpty() &&
+            ranked.all { it.stage >= WEAK_STAGE || it.stage == MemoryVectorIndex.VECTOR_STAGE }
+        val finiteRanked = if (fallbackOnly) {
+            val missingShapes = MemoryQueryShapes.allMissing(ranked.map { it.file }, recallQuery)
+            if (missingShapes.isNotEmpty()) {
+                val label = missingShapes.joinToString("、") { it.label }
+                countReason("缺少取值：$label")
+                ranked.forEach { candidate ->
+                    record(
+                        RecallDecision(
+                            path = candidate.file.path,
+                            outcome = RecallOutcome.FILTERED_UNANSWERABLE_SHAPE,
+                            score = candidate.score,
+                            stage = candidate.stage,
+                            reason = "兜底候选里没有${label}取值",
+                        )
+                    )
+                }
+                filtered += ranked.size
+                emptyList()
+            } else {
+                ranked
+            }
+        } else {
+            ranked
+        }
+
         val seenTitles = HashSet<String>()
         val picked = mutableListOf<RecallCandidate>()
-        for (candidate in ranked) {
+        for (candidate in finiteRanked) {
             val title = candidate.file.title.lowercase(Locale.ROOT)
             if (!seenTitles.add(title)) {
                 countReason("标题重复")
