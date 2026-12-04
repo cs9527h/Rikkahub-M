@@ -250,23 +250,48 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
                 }
         }
 
-        // RM-038：向量混合召回。provider 为空、查询向量算不出、或没有任何可用记忆向量时，
-        // 完全沿用上面的关键词结果（逐字节回退）；有向量时交给引擎做加法融合。
-        val hybridRanked: List<RecallCandidate>? = run {
-            val provider = embeddingProvider ?: return@run null
-            val queryVector = provider.embed(query) ?: return@run null
-            val entries = activeFiles.mapNotNull { file ->
-                provider.embed(file.recallContent)?.let { file.path to MemoryVector(file.version, it) }
-            }.toMap()
-            if (entries.isEmpty()) return@run null
-            val index = MemoryVectorIndex(entries)
-            MemoryRecallEngine.rank(activeFiles, recallQuery, maxResults, index, queryVector)
-        }
+        // RM-038：向量只做加法融合，**不替换**关键词两趟分页的结果。
+        // 首轮实现直接拿 MemoryRecallEngine.rank(activeFiles, ...) 顶掉 strong，把 maxResults 截断、
+        // 弱命中兜底与取消语义一起改掉了，MemoryRecallBoundedTest 的同名去重用例因此红。
+        // 向量路径必须与纯关键词路径共享同一套选择与去重规则，只允许在分数上叠加。
+        val ranked: List<RecallCandidate> = run {
+            fun keywordOrder() = strong.sortedWith(Comparator { a, b -> compareCandidates(a, b) })
 
-        // 标题去重与引擎 rank() 一致：同一标题只保留排在最前的一份。
-        val seenTitles = HashSet<String>()
-        val picked = mutableListOf<RecallCandidate>()
-        val ranked = hybridRanked ?: strong.sortedWith(Comparator { a, b -> compareCandidates(a, b) })
+            val provider = embeddingProvider ?: return@run keywordOrder()
+            val queryVector = provider.embed(query) ?: FloatArray(0)
+            if (queryVector.isEmpty()) return@run keywordOrder()
+            val entries = activeFiles.mapNotNull { file ->
+                provider.embed(file.recallContent)?.let { vector ->
+                    if (vector.size != queryVector.size) null else file.path to MemoryVector(file.version, vector)
+                }
+            }.toMap()
+            if (entries.isEmpty()) return@run keywordOrder()
+
+            val similarities = MemoryVectorIndex(entries).similarities(activeFiles, queryVector)
+            val boosted = strong.map { candidate ->
+                val similarity = similarities[candidate.file.path]
+                if (similarity == null) {
+                    candidate
+                } else {
+                    candidate.copy(
+                        score = candidate.score + (similarity * MemoryVectorIndex.KEYWORD_VECTOR_BOOST).toInt(),
+                        reasons = candidate.reasons + MemoryVectorIndex.reasonOf(similarity),
+                    )
+                }
+            }
+            // 关键词零命中但词面相似度达标的记忆：补一条纯向量候选，分值刻意低于强命中
+            val covered = boosted.map { it.file.path }.toHashSet()
+            val extra = similarities.filterKeys { it !in covered }.mapNotNull { (path, similarity) ->
+                val file = activeFiles.firstOrNull { it.path == path } ?: return@mapNotNull null
+                RecallCandidate(
+                    file = file,
+                    score = (similarity * MemoryVectorIndex.VECTOR_ONLY_SCALE).toInt(),
+                    stage = MemoryVectorIndex.VECTOR_STAGE,
+                    reasons = listOf(MemoryVectorIndex.reasonOf(similarity)),
+                )
+            }
+            (boosted + extra).sortedWith(Comparator { a, b -> compareCandidates(a, b) })
+        }
         for (candidate in ranked) {
             val title = candidate.file.title.lowercase(Locale.ROOT)
             if (!seenTitles.add(title)) {
