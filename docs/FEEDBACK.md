@@ -113,6 +113,13 @@
 - 提交成功只认服务端 201 返回的编号与凭证；网络失败、429、5xx 都留在表单上显示真实
   原因并提供「重试」，不做后台静默重发。
 
+### 本地验证（2026-12-04）
+
+- `./gradlew :app:compileGithubDebugKotlin` → BUILD SUCCESSFUL
+- `./gradlew :app:testGithubDebugUnitTest --tests "me.rerere.rikkahub.data.feedback.*"` →
+  10 个用例全绿（客户端契约 7、本地索引 3）
+- `python3 -m pytest telemetry-server/tests` → 84 passed
+
 ### 已知缺口
 
 - 界面文案目前只有中文（与开发者选项页一致），其余语言回落到中文；11 个语言的翻译待补。
