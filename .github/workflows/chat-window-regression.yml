@@ -51,7 +51,16 @@ jobs:
       - name: Chat window gate contract
         # 门禁按 @ChatWindowGate 自动发现用例；这组零成本契约测试保证它没被改回静态列表，
         # 也保证被发现的类都能推导出全限定名（否则 connectedAndroidTest 过滤会空跑）。
-        run: python3 scripts/test_chat_window_gate_discovery.py
+        #
+        # 脚本必须从 base 取，不能从 head 取：否则「合并后才加进来的门禁脚本」会让所有
+        # 未 rebase 的在途 PR 整片 exit 2（#582/#589 都踩过），门禁变成 rebase 税。
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin "$BASE_SHA"
+          git show FETCH_HEAD:scripts/test_chat_window_gate_discovery.py > "$RUNNER_TEMP/gate.py"
+          python3 "$RUNNER_TEMP/gate.py"
       - id: diff
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
