@@ -96,6 +96,7 @@ import me.rerere.rikkahub.ui.components.ui.Tag
 import me.rerere.rikkahub.ui.components.ui.TagType
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.hooks.rememberSharedPreferenceString
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.ui.theme.extendColors
 import me.rerere.rikkahub.utils.toDp
 import me.rerere.ui.icons.HeartIcon
@@ -300,7 +301,7 @@ internal fun ModelField(
     ) {
         Row(
             modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (model != null) {
@@ -363,10 +364,10 @@ fun ModelListSheet(
     ) {
         Column(
             modifier = Modifier
-                .padding(8.dp)
+                .padding(RmSpace.Sm.value)
                 .fillMaxHeight(0.8f)
                 .imePadding(),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)
         ) {
             ModelList(
                 currentModel = state.modelId,
@@ -549,7 +550,7 @@ private fun ColumnScope.ModelList(
 
     LazyColumn(
         state = lazyListState,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         contentPadding = PaddingValues(8.dp),
         modifier = Modifier
             .weight(1f)
@@ -561,7 +562,7 @@ private fun ColumnScope.ModelList(
                     text = stringResource(R.string.model_list_no_providers),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.extendColors.gray6,
-                    modifier = Modifier.padding(8.dp)
+                    modifier = Modifier.padding(RmSpace.Sm.value)
                 )
             }
         }
@@ -653,7 +654,7 @@ private fun ColumnScope.ModelList(
                         .padding(horizontal = 8.dp)
                         .padding(bottom = 4.dp, top = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                 ) {
                     Icon(
                         imageVector = if (collapsed) HugeIcons.ArrowRight01 else HugeIcons.ArrowDown01,
@@ -757,7 +758,7 @@ private fun ColumnScope.ModelList(
     }
     if (providers.isNotEmpty()) {
         LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = 8.dp),
             state = providerBadgeListState
@@ -804,7 +805,7 @@ private fun ModelItem(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 12.dp, horizontal = 16.dp)
@@ -827,7 +828,7 @@ private fun ModelItem(
                         indication = LocalIndication.current
                     ),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
             ) {
                 Surface(
                     color = MaterialTheme.colorScheme.secondaryContainer,
@@ -836,13 +837,13 @@ private fun ModelItem(
                     AutoAIIcon(
                         name = model.modelId,
                         modifier = Modifier
-                            .padding(4.dp)
+                            .padding(RmSpace.Xs.value)
                             .size(32.dp)
                     )
                 }
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value),
                 ) {
                     Text(
                         text = model.displayName,
@@ -854,8 +855,8 @@ private fun ModelItem(
                     FlowRow(
                         modifier = Modifier
                             .fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value),
                     ) {
                         ModelTypeTag(model = model)
 

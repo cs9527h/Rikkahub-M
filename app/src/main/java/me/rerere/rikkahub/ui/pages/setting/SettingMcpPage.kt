@@ -150,7 +150,7 @@ fun SettingMcpPage(vm: SettingVM = koinViewModel()) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 contentPadding = PaddingValues(
                     start = innerPadding.calculateStartPadding(layoutDirection) + 16.dp,
                     top = innerPadding.calculateTopPadding() + 16.dp,
@@ -180,7 +180,7 @@ fun SettingMcpPage(vm: SettingVM = koinViewModel()) {
             if (mcpConfigs.isEmpty()) {
                 Column(
                     modifier = Modifier.align(Alignment.Center),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(text = stringResource(R.string.setting_mcp_page_no_mcp_servers_found))
@@ -261,8 +261,8 @@ private fun McpServerItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(RmSpace.Lg.value),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             when (status) {
@@ -292,7 +292,7 @@ private fun McpServerItem(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
                 ) {
                     Text(
                         text = item.commonOptions.name.ifBlank { "MCP" },
@@ -314,7 +314,7 @@ private fun McpServerItem(
                 }
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 ) {
                     Tag(type = TagType.SUCCESS) {
                         when (item) {
@@ -426,9 +426,9 @@ private fun McpImportModal(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.7f)
-                .padding(16.dp)
+                .padding(RmSpace.Lg.value)
                 .imePadding(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)
         ) {
             Text(stringResource(R.string.setting_mcp_page_import_title), style = MaterialTheme.typography.titleLarge)
             Text(
@@ -451,7 +451,7 @@ private fun McpImportModal(
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value, Alignment.End)
             ) {
                 TextButton(onClick = onDismiss) {
                     Text(stringResource(R.string.cancel))

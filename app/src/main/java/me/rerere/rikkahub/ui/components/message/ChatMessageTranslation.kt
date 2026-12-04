@@ -54,6 +54,7 @@ import me.rerere.rikkahub.ui.components.ai.TranslationLanguages
 import me.rerere.rikkahub.ui.components.ai.translationLanguageName
 import me.rerere.rikkahub.ui.components.richtext.MarkdownBlock
 import java.util.Locale
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 @Composable
 fun LanguageSelectionDialog(
@@ -68,8 +69,8 @@ fun LanguageSelectionDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(RmSpace.Lg.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
         ) {
             // 标题
             Text(
@@ -80,7 +81,7 @@ fun LanguageSelectionDialog(
 
             // 语言列表
             LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 items(TranslationLanguages) { language ->
@@ -92,9 +93,9 @@ fun LanguageSelectionDialog(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
                             modifier = Modifier
-                                .padding(16.dp)
+                                .padding(RmSpace.Lg.value)
                                 .fillMaxWidth()
                         ) {
                             Icon(
@@ -119,9 +120,9 @@ fun LanguageSelectionDialog(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
                             modifier = Modifier
-                                .padding(16.dp)
+                                .padding(RmSpace.Lg.value)
                                 .fillMaxWidth()
                         ) {
                             Icon(
@@ -163,7 +164,7 @@ fun CollapsibleTranslationText(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
             ) {
                 Icon(
                     imageVector = HugeIcons.LanguageCircle,
@@ -217,9 +218,9 @@ fun CollapsibleTranslationText(
                     // Show loading animation for translation
                     Row(
                         modifier = Modifier
-                            .padding(12.dp)
+                            .padding(RmSpace.Md.value)
                             .fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         CircularProgressIndicator(
@@ -252,7 +253,7 @@ fun CollapsibleTranslationText(
                         content = content,
                         onClickCitation = onClickCitation,
                         modifier = Modifier
-                            .padding(12.dp)
+                            .padding(RmSpace.Md.value)
                             .animateContentSize()
                     )
                 }

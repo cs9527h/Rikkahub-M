@@ -66,6 +66,7 @@ import me.rerere.rikkahub.ui.components.message.tools.ToolUIRegistry
 import me.rerere.rikkahub.ui.components.richtext.ZoomableAsyncImage
 import me.rerere.rikkahub.ui.components.ui.ChainOfThoughtScope
 import me.rerere.rikkahub.ui.modifier.shimmer
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.utils.JsonInstant
 import me.rerere.ui.components.DotLoading
 import kotlin.time.Clock
@@ -221,7 +222,7 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
         extra = if (isPending && onToolApproval != null) {
             {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 ) {
                     FilledTonalIconButton(
                         onClick = { showDenyDialog = true },
@@ -260,10 +261,10 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
         onClick = { showResult = true },
         content = if (hasExtraContent) {
             {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)) {
                     renderer.Summary(context)
                     if (failure != null) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value)) {
                             Text(
                                 text = failure.reason,
                                 style = MaterialTheme.typography.labelMedium,
@@ -283,7 +284,7 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
                     }
                     if (images.isNotEmpty()) {
                         LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                             modifier = Modifier.wrapContentWidth(),
                         ) {
                             items(images) { image ->
@@ -439,11 +440,11 @@ private fun ChainOfThoughtScope.AskUserToolStep(
         },
         content = {
             Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 questions.forEach { q ->
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)) {
                         Text(
                             text = q.question,
                             style = MaterialTheme.typography.bodySmall,
@@ -453,8 +454,8 @@ private fun ChainOfThoughtScope.AskUserToolStep(
                         if (isPending && onToolAnswer != null) {
                             if (q.options.isNotEmpty()) {
                                 FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
+                                    verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                                 ) {
                                     q.options.forEach { option ->
                                         val selectedOptions = multiAnswers[q.id] ?: emptySet()

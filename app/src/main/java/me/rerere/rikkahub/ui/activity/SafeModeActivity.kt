@@ -56,7 +56,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import me.rerere.rikkahub.R
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -72,6 +71,7 @@ import me.rerere.rikkahub.ui.hooks.writeStringPreference
 import me.rerere.rikkahub.ui.theme.RikkahubTheme
 import me.rerere.rikkahub.RouteActivity
 import me.rerere.rikkahub.BuildConfig
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.utils.CrashHandler
 import me.rerere.rikkahub.utils.Diagnostics
 import org.koin.android.ext.android.inject
@@ -213,8 +213,8 @@ class SafeModeActivity : ComponentActivity() {
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(innerPadding)
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                            .padding(RmSpace.Lg.value),
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)
                     ) {
                         Text(
                             text = stringResource(R.string.safe_mode_description),
@@ -307,7 +307,7 @@ class SafeModeActivity : ComponentActivity() {
                                     text = stringResource(R.string.safe_mode_crash_report),
                                     style = MaterialTheme.typography.titleSmall,
                                 )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                                     OutlinedButton(
                                         onClick = {
                                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -352,7 +352,7 @@ class SafeModeActivity : ComponentActivity() {
                                 Text(
                                     text = stackTrace,
                                     modifier = Modifier
-                                        .padding(12.dp)
+                                        .padding(RmSpace.Md.value)
                                         .verticalScroll(vScroll)
                                         .horizontalScroll(hScroll),
                                     style = MaterialTheme.typography.bodySmall,
@@ -468,19 +468,19 @@ private fun AssistantPickerSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.8f)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(RmSpace.Lg.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
         ) {
             Text(
                 text = stringResource(R.string.safe_mode_assistants),
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(bottom = 8.dp)
+                modifier = Modifier.padding(bottom = RmSpace.Sm.value)
             )
 
             if (settings.assistantTags.isNotEmpty()) {
                 LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
+                    contentPadding = PaddingValues(bottom = RmSpace.Sm.value)
                 ) {
                     items(settings.assistantTags, key = { it.id }) { tag ->
                         FilterChip(
@@ -501,7 +501,7 @@ private fun AssistantPickerSheet(
 
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             ) {
                 items(filteredAssistants, key = { it.id }) { assistant ->
                     val checked = assistant.id == settings.assistantId
@@ -525,7 +525,7 @@ private fun AssistantPickerSheet(
                             text = assistant.name.ifEmpty { stringResource(R.string.safe_mode_default_assistant) },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
+                                .padding(RmSpace.Lg.value),
                             style = MaterialTheme.typography.bodyLarge,
                         )
                     }

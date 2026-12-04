@@ -50,6 +50,7 @@ import me.rerere.rikkahub.ui.components.ui.TagType
 import me.rerere.rikkahub.ui.components.ui.longPressReorder
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.utils.plus
 import me.rerere.search.SearchCommonOptions
 import me.rerere.search.SearchService
@@ -116,7 +117,7 @@ fun SettingSearchPage(vm: SettingVM = koinViewModel()) {
                 .fillMaxSize()
                 .imePadding(),
             contentPadding = it + PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
             state = lazyListState
         ) {
             items(settings.searchServices, key = { it.id }) { service ->
@@ -207,7 +208,7 @@ private fun AddProviderDialog(
         },
         text = {
             LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)
             ) {
                 // key 必须是能塞进 Bundle 的类型：这里原来直接拿 KClass 当 key，新增服务时
                 // SaveableStateHolder 保存不了，直接抛 IllegalArgumentException 崩溃
@@ -229,7 +230,7 @@ private fun AddProviderDialog(
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value)
                         ) {
                             AutoAIIcon(
                                 name = name,
@@ -287,7 +288,7 @@ private fun SearchProviderCard(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value)
         ) {
             AutoAIIcon(
                 name = service.displayName,
@@ -296,7 +297,7 @@ private fun SearchProviderCard(
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)
             ) {
                 Text(
                     text = service.displayName,
@@ -326,7 +327,7 @@ fun SearchAbilityTagLine(
     options: SearchServiceOptions
 ) {
     Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
     ) {
@@ -361,8 +362,8 @@ private fun CommonOptions(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(RmSpace.Lg.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value)
         ) {
             Text(
                 text = stringResource(R.string.setting_page_search_common_options),

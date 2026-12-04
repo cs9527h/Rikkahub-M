@@ -54,6 +54,7 @@ import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
 import me.rerere.rikkahub.ui.theme.LocalDarkMode
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.utils.plus
 import me.rerere.search.DoubaoSearchMode
 import me.rerere.search.SearchCommonOptions
@@ -121,8 +122,8 @@ fun SettingSearchDetailPage(
             modifier = Modifier
                 .fillMaxSize()
                 .imePadding(),
-            contentPadding = padding + PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = padding + PaddingValues(RmSpace.Lg.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value)
         ) {
             item("config") {
                 Card(
@@ -134,8 +135,8 @@ fun SettingSearchDetailPage(
                         modifier = Modifier
                             .animateContentSize()
                             .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                            .padding(RmSpace.Lg.value),
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)
                     ) {
                         Text(
                             text = stringResource(R.string.setting_page_search_config),
@@ -251,8 +252,8 @@ private fun SearchTestSection(
             modifier = Modifier
                 .animateContentSize()
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(RmSpace.Lg.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)
         ) {
             Text(
                 text = stringResource(R.string.setting_page_search_test),
@@ -261,7 +262,7 @@ private fun SearchTestSection(
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
             ) {
                 OutlinedTextField(
                     value = query,
@@ -296,7 +297,7 @@ private fun SearchTestSection(
                 ) {
                     if (testing) {
                         CircularProgressIndicator(
-                            modifier = Modifier.padding(4.dp),
+                            modifier = Modifier.padding(RmSpace.Xs.value),
                             strokeWidth = 2.dp
                         )
                     } else {
@@ -326,8 +327,8 @@ private fun SearchTestSection(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    .padding(RmSpace.Md.value),
+                                verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)
                             ) {
                                 Text(
                                     text = "${index + 1}. ${item.title}",

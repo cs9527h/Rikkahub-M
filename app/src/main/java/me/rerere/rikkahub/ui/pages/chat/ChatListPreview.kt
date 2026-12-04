@@ -71,6 +71,7 @@ import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.MessageNode
 import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.utils.plus
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -199,7 +200,7 @@ internal fun ChatListPreview(
                 top = listTop,
                 bottom = 32.dp + innerPadding.calculateBottomPadding(),
             ),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             modifier = Modifier
                 .fillMaxSize()
                 .topFadingEdge(listTop)
@@ -212,7 +213,7 @@ internal fun ChatListPreview(
                             .fillMaxWidth()
                             .padding(vertical = 96.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                     ) {
                         Icon(
                             imageVector = HugeIcons.SearchRemove,
@@ -284,7 +285,7 @@ private fun PreviewSearchBar(
         Row(
             modifier = Modifier.padding(start = 18.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
         ) {
             Icon(
                 imageVector = HugeIcons.Search01,
@@ -354,14 +355,14 @@ private fun PreviewRoundCard(
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
         ) {
             // 用户消息：一行
             val user = round.user
             if (user != null) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 ) {
                     Box(modifier = Modifier.weight(1f)) {
                         if (round.userText.isNotEmpty()) {
@@ -397,7 +398,7 @@ private fun PreviewRoundCard(
 
             // 助手回复：两行，前面带模型图标区分角色
             if (round.reply != null && (round.replyText.isNotEmpty() || round.replyParts.hasAttachmentSummary())) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                     PreviewReplyAvatar(assistant = assistant, model = model)
                     Box(modifier = Modifier.weight(1f)) {
                         if (round.replyText.isNotEmpty()) {
@@ -440,11 +441,11 @@ private fun PreviewCheckpointCard(
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             ) {
                 Icon(
                     imageVector = HugeIcons.Package01,
@@ -543,7 +544,7 @@ private fun PreviewAttachmentSummary(parts: List<UIMessagePart>) {
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Snug.value),
     ) {
         if (images > 0) AttachmentChip(icon = HugeIcons.Image01, label = images.toString())
         if (files > 0) AttachmentChip(icon = HugeIcons.Attachment01, label = files.toString())
@@ -571,7 +572,7 @@ private fun AttachmentChip(
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
     ) {
         Icon(
             imageVector = icon,
