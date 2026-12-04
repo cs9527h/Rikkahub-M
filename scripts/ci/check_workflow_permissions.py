@@ -89,6 +89,8 @@ WORKFLOW_MANIFEST: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "dependency-audit.yml": (frozenset({"schedule", "workflow_dispatch", "pull_request"}), frozenset()),
     "acceptance-ledger.yml": (frozenset({"pull_request", "push", "schedule", "workflow_dispatch"}), frozenset()),
     "dead-code.yml": (frozenset({"pull_request", "push", "workflow_dispatch"}), frozenset()),
+    # #695：反馈与统计服务端的 pytest 契约测试，只读检出、不接触任何写权限
+    "telemetry-server-tests.yml": (frozenset({"pull_request", "push", "workflow_dispatch"}), frozenset()),
     "labeler.yml": (frozenset({"pull_request"}), frozenset({"label:pull-requests"})),
     "rm018-draft-switch-while-generating.yml": (frozenset({"pull_request"}), frozenset()),
     "rm025-usage-provenance.yml": (frozenset({"pull_request", "workflow_dispatch"}), frozenset()),
