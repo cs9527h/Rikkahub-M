@@ -391,7 +391,9 @@ internal object MemoryRecallEngine {
         if (missingProperties.isNotEmpty()) return false
         if (query.answerTypes.isNotEmpty() && headingProof == 0 && topicBodyHits < 2) {
             val fullText = heading + " " + body
-            if (query.answerTypes.any { !MemoryLexicon.hasAnswerEvidence(fullText, it) }) return false
+            // 只要有一种问到的形状有证据就不弃权：一条记忆答上了价格、只是没写尺寸，
+            // 仍然是这次查询的正确答案，不能因为「另一个形状没证据」被整条丢掉。
+            if (query.answerTypes.all { !MemoryLexicon.hasAnswerEvidence(fullText, it) }) return false
         }
         return true
     }
@@ -665,7 +667,7 @@ internal object MemoryRecallEngine {
         if (!query.broad && missingProperties.isNotEmpty()) return null
         if (!query.broad && query.answerTypes.isNotEmpty()) {
             val fullText = heading + " " + body
-            if (query.answerTypes.any { !MemoryLexicon.hasAnswerEvidence(fullText, it) }) return null
+            if (query.answerTypes.all { !MemoryLexicon.hasAnswerEvidence(fullText, it) }) return null
         }
         val score = 6 + (coverage * 10).toInt() + file.importance * 3
         return RecallCandidate(
