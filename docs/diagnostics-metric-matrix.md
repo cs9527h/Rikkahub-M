@@ -1,0 +1,60 @@
+# #638 技术诊断：指标来源对照表（2026-12-04 第二轮）
+
+上一轮（PR #640/#646/#661/#663/#668/#674）把白名单聚合器、运行期打点、会话链路打点接了进来。
+这一轮不新增指标 id（服务端白名单不动），只处理两类真实缺陷：**同一指标被两个采集点重复统计**，
+以及**没有生产来源的指标被当成"已接"**。
+
+来源判定以源码为准：`DiagnosticsMetricSourceTest` 扫描 `src/main` 里每个 `MetricId.<NAME>` 的
+非注释引用，把"谁在生产端写它"钉成一张显式清单。任何新增的第二个写入点都会让该测试变红。
+
+## 1. 指标对照表
+
+| 指标 | 生产来源（本 PR 后） | 本轮结论 |
+| --- | --- | --- |
+| `startup_cold_ms` / `startup_first_frame_ms` | `Diagnostics.recordFirstFrame` | 唯一来源 |
+| `startup_warm_ms` | `Diagnostics.recordWarmFrame` | 唯一来源 |
+| `frame_time_ms` / `jank_count` | `DiagnosticsRuntimeMetrics`（系统 `FrameMetrics`） | **修重复**：`FrameAndMemoryMonitor` 的 Choreographer 口径已移除 |
+| `anr_count` | `FrameAndMemoryMonitor`（主线程回调迟到 ≥5s） | 唯一来源；系统不给应用侧 ANR 回调，只能算"卡死征兆"，报表需标注口径 |
+| `crash_count` | `Diagnostics`（`CrashHandler` 只写 pending 码，下次启动补报） | 唯一来源（#669 之后） |
+| `heap_java_kb` / `heap_native_kb` / `pss_kb` | `DiagnosticsRuntimeMetrics` 进程快照 | **修重复**：`FrameAndMemoryMonitor` 的 60s 内存采样已移除 |
+| `cpu_time_ms` | `DiagnosticsRuntimeMetrics`（相邻快照差值） | 唯一来源 |
+| `bg_wakeup_count` | `DiagnosticsRuntimeMetrics`（前台服务启动）+ `HistoryMemoryWorker`（Worker 唤醒） | 两处互补、互不重叠，保留并在测试里登记 |
+| `api_first_token_ms` | `DiagnosticsChatMetrics.recordFirstToken`（Agent `FirstToken` 事件） | **修重复**：`UsageRecorder` 里按 provider 分片再记一遍已移除 |
+| `api_gen_speed_tps` | `DiagnosticsChatMetrics.recordGenerationSpeed`（整轮结束） | **修重复**：`UsageRecorder` 的第二次统计已移除 |
+| `api_error_count` / `api_timeout_count` | `DiagnosticsChatMetrics.recordApiFailure` | **修重复**：`UsageRecorder` 的第二次分类已移除 |
+| `tokens_input/output/cache_read/cache_write` | `UsageRecorder` | 唯一来源（唯一写 usage 的地方） |
+| `memory_recall_*` / `memory_cache_*` | `ChatRequestFactory` | 唯一来源 |
+| `chat_page_load_ms` / `chat_messages_bucket` | `ChatService.loadConversation`（仅分页首屏） | **修口径**：全量读（编辑/删除/导出）不再计入分页耗时 |
+| `db_query_ms` | `ChatService.loadConversation` | 唯一来源，分页与全量都记（都是真实查询） |
+| `image_decode_ms` | `FileUtils.decodeBitmapBounded` | 唯一来源（只覆盖应用主动解码，Coil 显示解码不在应用侧） |
+| `db_migration_ms` | `AppDatabaseFactory` | 唯一来源 |
+| `backup_ms` / `restore_ms` | `BackupManager` / `BackupVM` | 唯一来源 |
+| `tool_exec_success` / `tool_exec_failure` | `DiagnosticsChatMetrics.recordToolExecuted`（Agent `ToolExecuted` 事件） | **修重复**：`ChatToolFactory` 的包装层不再计数，只补 `tool_error` 错误码 |
+| `update_install_result` | `UpdateInstaller` | 唯一来源 |
+| `markdown_render_ms` | **无** | 仍无可靠采集点：解析在 BetterText 内部完成，包一层拿到的是排版+重组时间，口径会被污染。不接、不伪造 |
+| `feature_use_count` | **无** | 仍无可靠采集点：协议里没有"哪个功能"这个维度，单个计数器没有分析价值。先不接，等口径确定 |
+
+错误码侧：20 个固定码不变；`tool_error` 仍由 `ChatToolFactory` 在工具抛错时记录，计数不重复。
+
+## 2. 行为前后对比
+
+| 场景 | 之前 | 之后 |
+| --- | --- | --- |
+| 打开设置页滑动 1 分钟 | `frame_time_ms` 被系统 `FrameMetrics` 与 Choreographer 两个采集点各记一遍，`jank_count` 翻倍 | 只由 `FrameMetrics` 记一次；掉帧率不再虚高 |
+| 进程存活 10 分钟 | 堆/PSS 被 60s 与 5min 两个采样器各记一遍，`count` 与 `sum` 都偏大 | 只由进程快照记（5 分钟 + 切后台补采） |
+| 一次聊天请求成功 | 首 Token 与 TPS 各记两遍 | 各记一遍；`api_gen_speed_tps` 的 count 才等于请求数 |
+| 一次聊天请求失败并重试 | `api_error_count` 与错误码翻倍 | 每次失败记一次（turn 级） |
+| 打开长会话（分页） | 分页耗时与全量读共用 `chat_page_load_ms` | 只有分页首屏计入；全量读只影响 `db_query_ms` |
+| 本地工具执行 | 成功/失败被 Agent 事件与工具包装层各记一遍 | 只由 Agent 事件计数，包装层只补错误码 |
+
+## 3. 仍未完成（不得勾选为通过）
+
+- `markdown_render_ms`、`feature_use_count`：无可靠生产来源，保持留空。
+- 真实部署核验、真机性能对照、真实样本聚合报表：仍受"缺生产服务端凭据/真机条件"阻塞，与上一轮一致。
+- 关闭开关后停止采集已有断言（`DiagnosticsMetrics.setCollectionEnabled` 清空并拒绝写入），
+  但"关闭后不再启动新的采样循环"仍由既有生命周期控制，不在本 PR 范围。
+
+## 4. 隐私边界
+
+本 PR 未新增任何字段、指标 id 或日志：改动全部是删除重复写入点、把异常原文换成固定错误码、
+以及把全量读排除出分页指标。载荷 schema（`rm-diag-1`）、服务端白名单与 30 天保留策略不变。

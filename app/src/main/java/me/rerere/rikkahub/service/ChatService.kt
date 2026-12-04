@@ -461,11 +461,14 @@ class ChatService(
         // settingsFlow 在启动初期还是占位值，固定配置必须基于真实设置
         val bound = conversation.bindConfig(settingsStore.awaitLoaded())
         if (bound !== conversation) conversationRepo.updateConversationConfig(bound)
-        // #638：进内存的节点数就是这一页实际加载量（窗口分页时是 HISTORY_PAGE_SIZE 条）
-        DiagnosticsChatMetrics.recordPageLoad(
-            elapsedMs = pageStart.elapsedNow().inWholeMilliseconds,
-            messageCount = bound.messageNodes.size,
-        )
+        // #638：只有「分页首屏」才计 chat_page_load_ms。编辑/删除/导出走的是全量读，
+        // 既不是分页也不是用户等待的首屏，混进来会把 p50/p95 和消息量直方图抬到没有意义的值。
+        if (historyLimit != null) {
+            DiagnosticsChatMetrics.recordPageLoad(
+                elapsedMs = pageStart.elapsedNow().inWholeMilliseconds,
+                messageCount = bound.messageNodes.size,
+            )
+        }
         return bound
     }
 
