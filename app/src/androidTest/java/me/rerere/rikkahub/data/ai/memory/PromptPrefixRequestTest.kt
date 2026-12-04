@@ -38,7 +38,10 @@ import me.rerere.rikkahub.data.ai.transformers.TimeReminderTransformer
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.db.AppDatabase
 import me.rerere.rikkahub.data.db.AppDatabaseFactory
+import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.model.Assistant
+import me.rerere.rikkahub.data.model.Conversation
+import me.rerere.rikkahub.data.model.ConversationConfig
 import me.rerere.rikkahub.data.repository.MemoryRepository
 import me.rerere.rikkahub.data.repository.memoryId
 import okhttp3.OkHttpClient
@@ -174,6 +177,61 @@ class PromptPrefixRequestTest {
         val step = hooks.prepareStep(history)
         provider.streamText(setting, step.messages, step.params)
         return step.messages
+    }
+
+    @Test
+    fun pinnedProjectDeletionInvalidatesSameTurnRecallWithoutTouchingPrivateMemory() = runBlocking {
+        val workspaceId = Uuid.random()
+        val projectPath = "/topics/workspace-boundary.md"
+        fun note(sentinel: String) = "---\naliases: [技术栈]\n---\n\n$sentinel"
+        val projectText = note("Synthetic project-only sentinel")
+        val privatePath = "/topics/project.md" // The unrelated assistant note created by setUp.
+        val workspaces = database.workspaceDao()
+        workspaces.upsert(WorkspaceEntity(
+            id = workspaceId.toString(),
+            name = "Synthetic project",
+            root = "root-$workspaceId",
+            createdAt = 1,
+            updatedAt = 1,
+        ))
+        memory.writeFile(MemoryScopes.projectScope(workspaceId), projectPath, projectText)
+        memory.writeFile(MemoryRepository.GLOBAL_MEMORY_ID, "/topics/global-boundary.md", note("Synthetic global sentinel"))
+        val settings = Settings(assistants = listOf(assistant), providers = listOf(setting), chatModelId = model.id)
+        val savedConversation = Conversation(
+            assistantId = assistant.id,
+            messageNodes = emptyList(),
+            config = ConversationConfig(chatModelId = model.id, workspaceId = workspaceId),
+            workspaceCwd = "/project",
+        )
+        val history = listOf(UIMessage.user("我的项目用什么技术栈？"))
+        val sameTurn = factory.createContext(settings, savedConversation)
+        val live = send(history, sameTurn)
+        val before = live.userTexts().single()
+        assertTrue(before.contains(projectPath))
+        assertTrue(before.contains("Synthetic project-only sentinel"))
+        assertTrue(before.contains(privatePath))
+        assertEquals(before, send(history, sameTurn).userTexts().single())
+
+        workspaces.deleteById(workspaceId.toString())
+        // Preserve the pinned conversation config and exact same turn/user ID.
+        val after = send(history, sameTurn)
+        val currentUser = after.userTexts().single()
+        assertFalse(currentUser.contains(projectPath))
+        assertFalse(currentUser.contains("Synthetic project-only sentinel"))
+        assertTrue(currentUser.contains(privatePath))
+        assertEquals(live.systemText(), after.systemText())
+        assertEquals(workspaceId, sameTurn.assistant.workspaceId)
+        assertEquals("/project", sameTurn.workspaceCwd)
+        assertEquals(projectText, memory.getFile(MemoryScopes.projectScope(workspaceId), projectPath)?.content)
+
+        val reopened = send(history, factory.createContext(settings, savedConversation)).userTexts().single()
+        assertEquals(currentUser, reopened)
+
+        val globalSettings = settings.copy(assistants = listOf(assistant.copy(useGlobalMemory = true)))
+        val globalUser = send(history, factory.createContext(globalSettings, savedConversation)).userTexts().single()
+        assertTrue(globalUser.contains("Synthetic global sentinel"))
+        assertFalse(globalUser.contains(projectPath))
+        assertFalse(globalUser.contains(privatePath))
     }
 
     @Test

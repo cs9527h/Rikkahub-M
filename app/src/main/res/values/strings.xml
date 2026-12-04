@@ -1881,4 +1881,12 @@
   <string name="setting_provider_import_config">Import provider configuration</string>
   <string name="setting_provider_page_show_credential">Show %1$s</string>
   <string name="setting_provider_page_hide_credential">Hide %1$s</string>
+  <string name="project_memory_title">Project memory</string>
+  <string name="project_memory_open">Project memory: %1$s</string>
+  <string name="project_memory_unavailable">This project was removed or is no longer assigned to this assistant.</string>
+  <string name="project_memory_chat_scope">Memories saved here can be recalled by assistants assigned to this project when their memory is enabled and global memory is off.</string>
+  <string name="project_memory_chat_inactive">This assistant currently will not recall project memories. Turn on its memory and turn off global memory to use this library.</string>
+  <string name="project_memory_empty">This project does not have any saved memories yet.</string>
+  <string name="project_memory_recently_deleted">Recently deleted from this project</string>
+  <string name="project_memory_edit_conflict">This memory changed or was deleted while you were editing. Close the editor and reopen the current memory.</string>
 </resources>

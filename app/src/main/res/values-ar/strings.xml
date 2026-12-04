@@ -1882,4 +1882,12 @@
   <string name="setting_provider_import_config">استيراد إعدادات المزوّد</string>
   <string name="setting_provider_page_show_credential">إظهار %1$s</string>
   <string name="setting_provider_page_hide_credential">إخفاء %1$s</string>
+  <string name="project_memory_title">ذاكرة المشروع</string>
+  <string name="project_memory_open">ذاكرة المشروع: %1$s</string>
+  <string name="project_memory_unavailable">حُذف هذا المشروع أو لم يعد معيّنًا لهذا المساعد.</string>
+  <string name="project_memory_chat_scope">يمكن للمساعدين المعيّنين لهذا المشروع استدعاء الذكريات المحفوظة هنا في المحادثة عند تفعيل ذاكرتهم وإيقاف الذاكرة العامة.</string>
+  <string name="project_memory_chat_inactive">لن يستدعي هذا المساعد ذكريات المشروع حاليًا. فعّل ذاكرته وأوقف الذاكرة العامة لاستخدام هذه المكتبة.</string>
+  <string name="project_memory_empty">لا توجد ذكريات محفوظة في هذا المشروع بعد.</string>
+  <string name="project_memory_recently_deleted">المحذوفة مؤخرًا من هذا المشروع</string>
+  <string name="project_memory_edit_conflict">عُدّلت هذه الذكرى أو حُذفت أثناء التحرير. أغلق المحرّر وأعد فتح الذكرى الحالية.</string>
 </resources>

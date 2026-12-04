@@ -1882,4 +1882,12 @@
   <string name="setting_provider_import_config">プロバイダー設定をインポート</string>
   <string name="setting_provider_page_show_credential">%1$sを表示</string>
   <string name="setting_provider_page_hide_credential">%1$sを非表示</string>
+  <string name="project_memory_title">プロジェクトメモリ</string>
+  <string name="project_memory_open">プロジェクトメモリ：%1$s</string>
+  <string name="project_memory_unavailable">このプロジェクトは削除されたか、このアシスタントへの割り当てが解除されました。</string>
+  <string name="project_memory_chat_scope">このプロジェクトに割り当てられたアシスタントは、メモリがオンでグローバルメモリがオフの場合、チャットでここに保存されたメモリを参照できます。</string>
+  <string name="project_memory_chat_inactive">このアシスタントは現在プロジェクトメモリを参照しません。このライブラリを使うには、メモリをオンにしてグローバルメモリをオフにしてください。</string>
+  <string name="project_memory_empty">このプロジェクトには保存済みのメモリがありません。</string>
+  <string name="project_memory_recently_deleted">このプロジェクトから最近削除したメモリ</string>
+  <string name="project_memory_edit_conflict">編集中にこのメモリが変更または削除されました。エディターを閉じ、現在のメモリを開き直してください。</string>
 </resources>

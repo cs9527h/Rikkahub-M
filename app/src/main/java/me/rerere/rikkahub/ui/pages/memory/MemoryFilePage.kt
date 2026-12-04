@@ -77,25 +77,27 @@ import java.time.LocalDate
  * 记忆文件的详情页：查看时按「更新时间 / 摘要 / 别名 / 正文」分段展示，编辑时也是这几项各填各的，
  * 保存时再拼回带 frontmatter 的原文。
  *
- * @param memoryId 记忆库的 id（助手 id 或全局记忆库）
+ * @param memoryId 记忆库的 id（助手、全局或项目库）
  * @param path 文件路径，为 null 时新建
  */
 @Composable
-fun MemoryFilePage(memoryId: String, path: String?) {
+fun MemoryFilePage(memoryId: String, path: String?, projectAssistantId: String? = null) {
     val vm: MemoryFileVM = koinViewModel(
         parameters = {
-            parametersOf(memoryId, path)
+            parametersOf(memoryId, path, projectAssistantId)
         }
     )
     val state by vm.state.collectAsStateWithLifecycle()
+    val access by vm.canOpen.collectAsStateWithLifecycle()
     val navController = LocalNavController.current
     val toaster = LocalToaster.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     val isNew = path == null
-    val file = (state as? MemoryFileState.Loaded)?.file
+    val file = (state as? MemoryFileState.Loaded)?.file?.takeIf { access == true }
     // 新文件没有内容可看，直接进编辑
     var editing by rememberSaveable { mutableStateOf(isNew) }
+    var editedVersion by rememberSaveable { mutableStateOf<String?>(null) }
     var draftPath by rememberSaveable { mutableStateOf("") }
     var draftTitle by rememberSaveable { mutableStateOf("") }
     var draftDescription by rememberSaveable { mutableStateOf("") }
@@ -106,6 +108,8 @@ fun MemoryFilePage(memoryId: String, path: String?) {
     var showDeleteDialog by remember { mutableStateOf(false) }
 
     val pathConflictMessage = stringResource(R.string.memory_file_page_path_conflict)
+    val projectUnavailable = stringResource(R.string.project_memory_unavailable)
+    val projectEditConflict = stringResource(R.string.project_memory_edit_conflict)
 
     val normalizedDraftPath = MemoryFile.normalizePath(draftPath)
     val draftPathValid = normalizedDraftPath != null
@@ -132,16 +136,19 @@ fun MemoryFilePage(memoryId: String, path: String?) {
         when (result) {
             is MemoryWriteResult.Success -> if (isNew) navController.popBackStack() else editing = false
             is MemoryWriteResult.Conflict -> toaster.show(
-                message = pathConflictMessage,
+                message = if (projectAssistantId != null && !isNew) projectEditConflict else pathConflictMessage,
                 type = ToastType.Error,
             )
 
-            is MemoryWriteResult.Rejected -> toaster.show(message = result.reason, type = ToastType.Error)
+            is MemoryWriteResult.Rejected -> toaster.show(
+                message = if (result.reason == PROJECT_MEMORY_UNAVAILABLE) projectUnavailable else result.reason,
+                type = ToastType.Error,
+            )
         }
     }
 
     // 编辑已有文件时，返回是放弃修改回到详情，而不是离开页面
-    BackHandler(enabled = editing && !isNew) { editing = false }
+    BackHandler(enabled = access == true && editing && !isNew) { editing = false }
 
     Scaffold(
         topBar = {
@@ -155,12 +162,14 @@ fun MemoryFilePage(memoryId: String, path: String?) {
                     )
                 },
                 subtitle = {
-                    if (path != null) {
+                    if (access == true && path != null) {
                         Text(text = file?.path ?: path, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    } else if (access == true && projectAssistantId != null) {
+                        Text(stringResource(R.string.project_memory_title))
                     }
                 },
                 navigationIcon = {
-                    if (editing && !isNew) {
+                    if (access == true && editing && !isNew) {
                         FilledTonalIconButton(
                             onClick = { editing = false },
                             shapes = IconButtonDefaults.shapes(),
@@ -178,14 +187,14 @@ fun MemoryFilePage(memoryId: String, path: String?) {
                     }
                 },
                 actions = {
-                    if (editing) {
+                    if (access == true && editing) {
                         TextButton(
                             enabled = canSave,
                             onClick = {
                                 if (isNew) {
                                     vm.create(draftPath, draftContent, ::onSaved)
                                 } else {
-                                    vm.save(draftContent, ::onSaved)
+                                    vm.save(draftContent, editedVersion, ::onSaved)
                                 }
                             },
                         ) {
@@ -194,6 +203,7 @@ fun MemoryFilePage(memoryId: String, path: String?) {
                     } else if (file != null) {
                         IconButton(
                             onClick = {
+                                editedVersion = file.version
                                 draftTitle = file.title
                                 draftDescription = file.description
                                 draftAliases = file.aliases
@@ -223,6 +233,14 @@ fun MemoryFilePage(memoryId: String, path: String?) {
         containerColor = CustomColors.topBarColors.containerColor,
     ) { innerPadding ->
         when {
+            access == false -> Box(
+                modifier = Modifier.fillMaxSize().padding(innerPadding).padding(32.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(projectUnavailable, style = MaterialTheme.typography.bodyLarge)
+            }
+
+            access == null -> Unit
             editing -> MemoryFileEditor(
                 innerPadding = innerPadding,
                 path = draftPath.takeIf { isNew },
@@ -268,13 +286,16 @@ fun MemoryFilePage(memoryId: String, path: String?) {
     }
 
     RikkaConfirmDialog(
-        show = showDeleteDialog,
+        show = showDeleteDialog && access == true,
         title = stringResource(R.string.delete),
         confirmText = stringResource(R.string.confirm),
         dismissText = stringResource(R.string.cancel),
         onConfirm = {
             showDeleteDialog = false
-            vm.delete { navController.popBackStack() }
+            vm.delete { result ->
+                if (result is MemoryWriteResult.Success) navController.popBackStack()
+                else onSaved(result)
+            }
         },
         onDismiss = { showDeleteDialog = false },
         text = {

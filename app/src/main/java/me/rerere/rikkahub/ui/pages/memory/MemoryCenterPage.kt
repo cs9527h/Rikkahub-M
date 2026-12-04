@@ -55,6 +55,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -98,6 +99,7 @@ import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.ai.MemoryConsolidationStatus
 import me.rerere.rikkahub.data.ai.memory.HISTORY_INPUT_CHARS
 import me.rerere.rikkahub.data.ai.memory.HistoryMemoryManager
+import me.rerere.rikkahub.data.ai.memory.MemoryScopes
 import me.rerere.rikkahub.data.db.entity.HistoryMemoryCandidate
 import me.rerere.rikkahub.data.db.entity.HistoryMemoryJob
 import me.rerere.rikkahub.data.model.Assistant
@@ -124,7 +126,7 @@ import org.koin.core.parameter.parametersOf
 import java.time.LocalDate
 import java.util.Locale
 
-private enum class CenterSection { HOME, REVIEW, USAGE, TASK_HISTORY }
+private enum class CenterSection { HOME, REVIEW, USAGE, TASK_HISTORY, PROJECT }
 
 private enum class MemoryGroup(val label: String) {
     ABOUT("关于我"),
@@ -157,6 +159,12 @@ fun MemoryCenterPage(assistantId: String? = null, path: String? = null) {
     val assistant = assistantState
     val resolvedAssistant = settings.memorySettingsAssistant(assistantId)
     val assistantAvailable = resolvedAssistant != null
+    val observedProject by vm.project.collectAsStateWithLifecycle()
+    val project = observedProject?.takeIf {
+        it.assistantId == resolvedAssistant?.id?.toString() &&
+            it.scope == resolvedAssistant?.workspaceId?.let(MemoryScopes::projectScope)
+    }
+    val projectUnavailable = stringResource(R.string.project_memory_unavailable)
     val scope by vm.scope.collectAsStateWithLifecycle()
     val useGlobal by vm.useGlobalMemory.collectAsStateWithLifecycle()
     val memories by vm.memories.collectAsStateWithLifecycle()
@@ -178,6 +186,11 @@ fun MemoryCenterPage(assistantId: String? = null, path: String? = null) {
     var reextract by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<HistoryMemoryCandidate?>(null) }
     var deepLinkHandled by rememberSaveable { mutableStateOf(false) }
+    var selectedProjectScope by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedProjectAssistant by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedProject = project?.takeIf {
+        it.scope == selectedProjectScope && it.assistantId == selectedProjectAssistant
+    }
 
     BackHandler(enabled = section != CenterSection.HOME) { section = CenterSection.HOME }
 
@@ -211,6 +224,7 @@ fun MemoryCenterPage(assistantId: String? = null, path: String? = null) {
         CenterSection.REVIEW -> "确认记忆"
         CenterSection.USAGE -> "记忆使用记录"
         CenterSection.TASK_HISTORY -> "任务历史"
+        CenterSection.PROJECT -> stringResource(R.string.project_memory_title)
     }
     // 顶栏副标题说明“正在看的这份记忆库”，浏览别处时直接说出来，避免和聊天实际配置混淆
     val assistantLabel = assistant.name.ifBlank { "这个助手" }
@@ -224,6 +238,7 @@ fun MemoryCenterPage(assistantId: String? = null, path: String? = null) {
         CenterSection.REVIEW -> "确认之后才写入，随时可以撤销"
         CenterSection.USAGE -> "这一轮到底带上了哪些记忆"
         CenterSection.TASK_HISTORY -> "每一轮整理留下了什么"
+        CenterSection.PROJECT -> selectedProject?.name ?: projectUnavailable
     }
 
     Scaffold(
@@ -304,6 +319,12 @@ fun MemoryCenterPage(assistantId: String? = null, path: String? = null) {
                                 },
                             )
                         },
+                        project = project,
+                        onOpenProject = { target ->
+                            selectedProjectScope = target.scope
+                            selectedProjectAssistant = target.assistantId
+                            section = CenterSection.PROJECT
+                        },
                         onOpenModels = { navController.navigate(Screen.SettingModels) },
                         onOrganize = { vm.startOrganize() },
                         onReextract = { reextract = true },
@@ -335,6 +356,27 @@ fun MemoryCenterPage(assistantId: String? = null, path: String? = null) {
                         listState = usageListState,
                     ) { navController.navigate(Screen.Chat(it)) }
 
+                    CenterSection.PROJECT -> {
+                        val target = selectedProject
+                        if (target == null) {
+                            Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                                Text(projectUnavailable)
+                            }
+                        } else {
+                            key(target.scope, target.assistantId) {
+                                ProjectMemoryLibrary(
+                                    vm = vm,
+                                    target = target,
+                                    availableInChat = assistant.enableMemory && !assistant.useGlobalMemory,
+                                    onOpenFile = { path ->
+                                        navController.navigate(Screen.MemoryFile(target.scope, path, target.assistantId))
+                                    },
+                                    onRestore = { vm.restoreProjectMemory(target, it, projectUnavailable) },
+                                )
+                            }
+                        }
+                    }
+
                     CenterSection.TASK_HISTORY -> MemoryTaskHistoryScreen(
                         scope = scope,
                         history = history,
@@ -360,7 +402,7 @@ fun MemoryCenterPage(assistantId: String? = null, path: String? = null) {
     }
 
     // Do not leave actionable dialogs behind when an explicit assistant is deleted.
-    if (!assistantAvailable) return
+    if (!assistantAvailable || section == CenterSection.PROJECT) return
 
     if (reextract) {
         MemoryReextractPicker(
@@ -454,6 +496,8 @@ private fun MemoryCenterHome(
     onSelectScope: (Boolean) -> Unit,
     onFollowAssistantScope: () -> Unit,
     onUpdateAssistant: (Assistant) -> Unit,
+    project: ProjectMemoryTarget?,
+    onOpenProject: (ProjectMemoryTarget) -> Unit,
     onOpenModels: () -> Unit,
     onOrganize: () -> Unit,
     onReextract: () -> Unit,
@@ -599,6 +643,11 @@ private fun MemoryCenterHome(
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
                     )
+                    if (project != null) {
+                        FilledTonalButton(onClick = { onOpenProject(project) }) {
+                            Text(stringResource(R.string.project_memory_open, project.name))
+                        }
+                    }
                     if (browsingElsewhere) {
                         FilledTonalButton(
                             onClick = onFollowAssistantScope,
@@ -1118,14 +1167,68 @@ private fun GroupHeader(label: String, count: Int, collapsed: Boolean, onClick: 
 }
 
 @Composable
-private fun MemoryRow(memory: MemoryFile, onOpen: () -> Unit, onDelete: () -> Unit) {
+private fun ProjectMemoryLibrary(
+    vm: MemoryCenterVM,
+    target: ProjectMemoryTarget,
+    availableInChat: Boolean,
+    onOpenFile: (String?) -> Unit,
+    onRestore: (MemoryFile) -> Unit,
+) {
+    val files by remember(vm, target.scope) { vm.projectFiles(target) }
+        .collectAsStateWithLifecycle(initialValue = null)
+    val deleted by remember(vm, target.scope) { vm.projectFiles(target, deleted = true) }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item(key = "project-info") {
+            Text(
+                stringResource(
+                    if (availableInChat) R.string.project_memory_chat_scope else R.string.project_memory_chat_inactive,
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        item(key = "project-create") {
+            FilledTonalButton(onClick = { onOpenFile(null) }) {
+                Text(stringResource(R.string.memory_file_page_new))
+            }
+        }
+        val loaded = files
+        when {
+            loaded == null -> item(key = "project-loading") { ContainedLoadingIndicator() }
+            loaded.isEmpty() -> item(key = "project-empty") { Text(stringResource(R.string.project_memory_empty)) }
+            else -> items(loaded, key = { "active:${it.path}" }) { file ->
+                MemoryRow(memory = file, onOpen = { onOpenFile(file.path) })
+            }
+        }
+        if (deleted.isNotEmpty()) {
+            item(key = "project-deleted") { SectionTitle(stringResource(R.string.project_memory_recently_deleted)) }
+            items(deleted, key = { "deleted:${it.path}" }) { file ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(file.title, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    TextButton(onClick = { onRestore(file) }) { Text(stringResource(R.string.memory_restore)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MemoryRow(memory: MemoryFile, onOpen: () -> Unit, onDelete: (() -> Unit)? = null) {
     // 过期只做提示：文件仍在召回里，用户打开详情页确认后就会重新计时
     val needsReconfirmation = remember(memory.version) { memory.needsReconfirmation(LocalDate.now()) }
     CardGroup {
         item(
             onClick = onOpen,
             trailingContent = {
-                ItemActionMenu(
+                if (onDelete != null) ItemActionMenu(
                     actions = listOf(
                         ItemAction(
                             text = stringResource(R.string.delete),

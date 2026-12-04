@@ -1868,4 +1868,12 @@
   <string name="setting_provider_import_config">匯入供應商設定</string>
   <string name="setting_provider_page_show_credential">顯示%1$s</string>
   <string name="setting_provider_page_hide_credential">隱藏%1$s</string>
+  <string name="project_memory_title">專案記憶</string>
+  <string name="project_memory_open">專案記憶：%1$s</string>
+  <string name="project_memory_unavailable">此專案已刪除，或不再分配給這個助理。</string>
+  <string name="project_memory_chat_scope">儲存於此的記憶，可由分配到此專案、已開啟記憶且未啟用全域記憶的助理在聊天中召回。</string>
+  <string name="project_memory_chat_inactive">這個助理目前不會召回專案記憶。請開啟助理記憶並關閉全域記憶後再使用此記憶庫。</string>
+  <string name="project_memory_empty">這個專案還沒有儲存的記憶。</string>
+  <string name="project_memory_recently_deleted">此專案最近刪除的記憶</string>
+  <string name="project_memory_edit_conflict">編輯期間這筆記憶已修改或刪除。請離開編輯並重新開啟目前的記憶。</string>
 </resources>
