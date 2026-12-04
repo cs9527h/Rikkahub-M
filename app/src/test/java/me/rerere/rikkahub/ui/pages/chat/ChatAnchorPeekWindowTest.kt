@@ -110,6 +110,23 @@ class ChatAnchorPeekWindowTest {
     }
 
     @Test
+    fun peekOffsetIsComputedFromTheMeasuredHeightInsteadOfBeingAConstant() {
+        // Peek 是「消息高度 − 露出高度」算出来的，不是写死的常数：
+        // 不同高度的消息给出不同偏移，而**露出高度恒等于 peek**。
+        val heights = listOf(900, 2_040, 3_600, 7_688)
+        val offsets = heights.map { chatAnchorPeekOffset(it, peekPx) }
+        assertEquals(listOf(420, 1_560, 3_120, 7_208), offsets)
+        assertEquals(
+            "偏移必须随消息高度变化，否则就是把 peek 当成固定滚动量",
+            heights.size,
+            offsets.toSet().size,
+        )
+        for ((height, offset) in heights.zip(offsets)) {
+            assertEquals("露出高度必须恒为 peek：height=$height", peekPx, height - offset)
+        }
+    }
+
+    @Test
     fun shortPinnedMessageNeedsNoPeekHeightInThePadding() {
         val layout = FakeLayout(
             viewport = 2_400,

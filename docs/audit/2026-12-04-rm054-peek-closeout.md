@@ -11,8 +11,8 @@
 - 两个上游项**已移植**，不是待办：`de127809a` 同时带入 Peek 实现与 ChatService 注释清理。
 - 本轮逐格核对「窗口切换帧 / 加载更早 / 生成结束裁剪」三种换数组时机，发现 **1 个真实缺陷**：
   Peek 偏移在末尾节点补白里被算了两次，长消息置顶后回复下面会留一段滚不到头的空白（第 3 节）。
-- 缺陷已修；缺口用例已补：JVM 8 例（含 100 / 1 000 / 10 000 条窗口、跨窗口边界、锚点在窗口外、
-  锚点消息被裁剪）+ 模拟器真实 LazyColumn 几何 3 例。
+- 缺陷已修；缺口用例已补：JVM 9 例（含 100 / 1 000 / 10 000 条窗口、跨窗口边界、锚点在窗口外、
+  锚点消息被裁剪、Peek 偏移随高度计算）+ 模拟器真实 LazyColumn 几何 4 例。
 - **未做真机验证**：全部几何证据来自 API 35 x86_64 模拟器（`chat-window-regression.yml`），
   真实设备上的手势帧率、各家输入法与折叠屏视口变化尚未采样。
 
@@ -28,6 +28,18 @@
 | 已钉住时窗口/表头/推理折叠变化不推动锚点 | `ChatScrollAnchor.kt:240-247` | 比较 `anchor.offset != -offset` 后 `requestScrollToItem`，带 Peek 后判据同步改成负偏移 |
 | 补白高度把 Peek 算进去 | `ChatScrollAnchor.kt:265-297` | `lastNodeMinHeight` + `chatAnchorLastNodeMinHeight`（本轮修正为只算一次） |
 | `87ab713d9` 注释清理 | `service/ChatService.kt`（PR #602 diff） | 删掉 `// 错误状态` `// 生成完成流` `// 添加消息到列表` `// 开始补全` `// Set loading state for translation` `// Update translation field in real-time` `// Clear translation field on error` 等复述行；保留的是解释「为什么」的注释（如「等待中的通知存成用户消息之前的节点」） |
+
+## 2.1 实现落点（本轮 PR 的代码位置）
+
+| 位置 | 作用 |
+| --- | --- |
+| `ChatScrollAnchor.kt:36` `AnchorPeekHeight = 120.dp`（`internal`，供用例引用） | 露出高度常量 |
+| `ChatScrollAnchor.kt:53,139-140` `anchorMessageHeight` + `Modifier.chatAnchorMessage` | 只量锚点消息自身（不含加载行/补白） |
+| `ChatScrollAnchor.kt:180-184` `peekPx` + `anchorOffset()` → `chatAnchorPeekOffset` | 偏移 = 消息高度 − 露出高度 |
+| `ChatScrollAnchor.kt:203-226` 首滚 + 一次校正 | 锚点原本不在屏幕上时先滚到、量到高度后再按真实偏移滚一次 |
+| `ChatScrollAnchor.kt:240-247` pinned 校正（`anchor.offset != -offset`） | 窗口/表头/推理折叠/补白变化时保持在 Peek 位置 |
+| `ChatScrollAnchor.kt:265-300` `lastNodeMinHeight` + `chatAnchorLastNodeMinHeight` | 补白高度（本轮修正偏移只算一次，见第 3 节） |
+| `ChatList.kt:304` `scrollAnchor.updateWindow(coordinates)`、`:561` `chatAnchorMinHeight`、`:571` `chatAnchorMessage` | 锚点与窗口坐标快照、补白、量高的接线 |
 
 ## 3. 本轮发现的真实缺陷（已修）
 
@@ -68,10 +80,11 @@ Peek 偏移只与消息自身高度有关，**行号**才需要在换数组时�
 
 ## 5. 新增用例
 
-JVM（`app/src/test/.../ChatAnchorPeekWindowTest.kt`，8 例，假 `LazyListLayoutInfo` + 真实窗口状态）：
+JVM（`app/src/test/.../ChatAnchorPeekWindowTest.kt`，9 例，假 `LazyListLayoutInfo` + 真实窗口状态）：
 
 | 用例 | 断言的真实语义 |
 |---|---|
+| `peekOffsetIsComputedFromTheMeasuredHeightInsteadOfBeingAConstant` | 900 / 2040 / 3600 / 7688 四档高度给出不同偏移，而「高度 − 偏移」恒等于 peek |
 | `peekOffsetIsCountedOnceInTheLastNodePadding` | 补白 1915，且「锚点到末尾节点顶的距离 + 补白」恰好等于视口 + 偏移 |
 | `peekingPaddingLeavesNoScrollableBlankBelowTheReply` | 最大可滚距离恰好等于 Peek 偏移（多算一份就会多出 3120px 空白） |
 | `shortPinnedMessageNeedsNoPeekHeightInThePadding` | 短消息补白只填满视口，不引入偏移 |
@@ -82,13 +95,40 @@ JVM（`app/src/test/.../ChatAnchorPeekWindowTest.kt`，8 例，假 `LazyListLayo
 | `anchorOutsideTheWindowOnlyGetsARowAfterTheWindowFollows` | 锚点在窗口外 → -1；窗口跟随后行号与全局下标一致，偏移仍是 3120 |
 | `trimmedWindowAfterGenerationEndStillResolvesTheSameAnchorMessage` | 生成结束裁剪后仍解析到全局 10000 这条消息 |
 
-模拟器真实几何（`app/src/androidTest/.../LongMessagePeekAnchorTest.kt`，`@ChatWindowGate`，3 例）：
+模拟器真实几何（`app/src/androidTest/.../LongMessagePeekAnchorTest.kt`，`@ChatWindowGate`，4 例）：
 
 | 用例 | 断言的真实几何 |
 |---|---|
 | `longUserTurnExposesOnlyThePeekAndSurvivesTheTrimAfterGenerationEnd` | 10 000 条会话里发送长消息：首行就是该消息、量到的高度大于可读区域、首行滚动偏移等于「量到的高度 − 露出高度」、消息最后一行落在「露出高度 + 角色间距」处（±8px，哨兵文本实测，不用被补白撑开的整行）、内容正好铺到底不留空白；生成结束裁回一页后同一组断言仍对**同一条消息**成立 |
 | `peekKeepsTheSameMessageWhileTheReplyStreams` | 流式回复变高导致补白重算时，锚点不被顶离 Peek 位置 |
-| `shortUserTurnLandsOnTheViewportTopWithoutPeek` | 短消息不产生偏移，首行贴在内容区顶部 |
+| `shortUserTurnLandsOnTheViewportTopWithoutPeek` | 短消息不产生偏移：`firstVisibleItemScrollOffset == 0`，首行不被推到内容区之上 |
+| `peekExposureStaysConstantWhileTheMessageHeightChanges` | 40 段 与 200 段两条长消息：偏移随量到的高度变化、露出量落回同一档，证明 Peek 是算出来的 |
+
+哪几条用例锁「窗口坐标换算」（而不是只锁公式）：
+
+- `ChatAnchorPeekWindowTest.peekAnchorResolvesThroughGlobalIndexAtEveryWindowScale`：
+  100 / 1 000 / 10 000 条三档，断言锚点行号换算回**自己的全局下标**，并反向断言「把本地下标
+  当数组下标」会落到另一条消息——这正是直接照搬上游单坐标补丁的错法。
+- `ChatAnchorPeekWindowTest.anchorOnTheWindowBoundaryKeepsItsOwnRow`：窗口首条 / 末条 / 两侧边界外。
+- `ChatAnchorPeekWindowTest.trimmedWindowAfterGenerationEndStillResolvesTheSameAnchorMessage`：
+  生成结束裁剪后仍解析到同一条全局消息。
+- `LongMessagePeekAnchorTest.longUserTurnExposesOnlyThePeekAndSurvivesTheTrimAfterGenerationEnd`：
+  真实 LazyColumn 里换数组前后「首行仍是这条消息 + 偏移仍是 量到的高度−露出高度」。
+- `LongMessagePeekAnchorTest.peekExposureStaysConstantWhileTheMessageHeightChanges`：
+  两条长度差很大的消息，偏移随量到的高度变化、露出量落在同一档——证明 Peek 是算出来的。
+
+### 断言容差：这是「度量原点差异」，不是「精确等于 Peek」
+
+模拟器用例对「消息底部位置」留了 `|bottom − peek| ≤ 角色间距 + 12px` 的带子，原因可复核：
+
+- `scrollToItem` 的偏移是从**行首**算的，而行内先有一段「换人说话」的间距（用户消息跟在助手后面
+  是 20dp），消息自身还有内边距；锚点是末行时补白撑的又是整行。
+- 所以「消息最后一行的屏幕位置」与 `AnchorPeekHeight` 之间会差一个 20dp 量级的原点偏移，
+  实测两档是 `bottom=140`（锚点为末行）与 `bottom=110`（锚点后已有回复），peek=120。
+- 这条带只用于「露出量对不对」这一项；**Peek 是否生效由严格断言锁住**：
+  `firstVisibleItemScrollOffset == 量到的高度 − peekPx`（精确相等）、首行 key 必须是该用户消息、
+  消息首行必须在视口之上、短消息 `firstVisibleItemScrollOffset == 0`、
+  偏移必须随消息高度变化。
 
 补强前已有、仍然有效：`ChatScrollAnchorTest`（13 例，含 `peekOffsetIsNonZeroAndBoundedByMessageHeightForLongMessages`）、
 `ChatMessageWindowTest`（24 例）、`ChatMessageWindowLifecycleTest`（6 例）、

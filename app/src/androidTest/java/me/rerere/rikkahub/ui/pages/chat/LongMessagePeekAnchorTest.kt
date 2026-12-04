@@ -62,7 +62,7 @@ class LongMessagePeekAnchorTest {
 
     private data class Snapshot(val conversation: Conversation, val loading: Boolean = false)
 
-    private class Fixture(size: Int, userText: String) {
+    private class Fixture(size: Int, userText: String, secondUserText: String? = null) {
         val history = List(size) { index ->
             node(
                 index,
@@ -73,6 +73,7 @@ class LongMessagePeekAnchorTest {
         val recent = history.takeLast(ChatMessageWindowState.DEFAULT_PAGE_SIZE)
         val user = node(size, UIMessage.user(userText))
         val reply = node(size + 1, UIMessage.assistant("Synthetic reply"))
+        val secondUser = secondUserText?.let { node(size + 2, UIMessage.user(it)) }
         val anchor = ChatScrollAnchorState()
         val full = Conversation(
             assistantId = Uuid.fromLongs(3L, 1L),
@@ -97,6 +98,16 @@ class LongMessagePeekAnchorTest {
             historyTotal = history.size + 1,
             historyComplete = true,
         )
+
+        /** 再发一条更长的用户消息：用来证明 Peek 偏移是按量到的高度算的。 */
+        fun withSecondUser(): Conversation {
+            val extra = secondUser ?: error("fixture 没有配置 secondUserText")
+            return full.copy(
+                messageNodes = history + user + reply + extra,
+                historyTotal = history.size + 3,
+                historyComplete = true,
+            )
+        }
 
         /** 生成结束裁回最近一页（含新回合）：换数组但消息内容不变。 */
         fun trimmed(): Conversation {
@@ -385,19 +396,93 @@ class LongMessagePeekAnchorTest {
         assertPeekPinned(fixture, "流式回复增长后")
     }
 
+    @Test
+    fun peekExposureStaysConstantWhileTheMessageHeightChanges() {
+        // Peek 必须是「算出来的」：同一次组合里先发 40 段的长消息、再发 200 段的更长消息，
+        // 滚动偏移随量到的高度变化，但露出的高度都停在 AnchorPeekHeight 附近。
+        val fixture = Fixture(size = 240, userText = longUserText(40, "A"), secondUserText = longUserText(200, "B"))
+        show(fixture)
+        send(fixture)
+        val first = capturePin(fixture, fixture.user.id, "A", "第一条长消息")
+
+        compose.runOnIdle {
+            fixture.anchor.anchorNextUserMessage(fixture.snapshot.value.conversation.messageNodes)
+            fixture.snapshot.value = Snapshot(fixture.withSecondUser(), loading = true)
+        }
+        compose.waitForIdle()
+        val secondUser = requireNotNull(fixture.secondUser) { "fixture 必须带第二条用户消息" }
+        val second = capturePin(fixture, secondUser.id, "B", "第二条更长的消息")
+
+        assertTrue(
+            "用例前提：两条消息高度要明显不同（first=${first.measured} second=${second.measured}）",
+            second.measured > first.measured + 200,
+        )
+        assertTrue(
+            "滚动偏移必须随高度变化，否则就是把 Peek 当固定滚动量（first=${first.offset} second=${second.offset}）",
+            second.offset > first.offset + 200,
+        )
+        val peek = peekPx(fixture)
+        assertEquals("偏移 = 量到的高度 − 露出高度（first）", first.measured - peek, first.offset)
+        assertEquals("偏移 = 量到的高度 − 露出高度（second）", second.measured - peek, second.offset)
+        // 两条消息的露出量落在同一档：Peek 是按高度算的，不是固定偏移量的巧合。
+        val band = with(fixture.density) {
+            ChatLayoutRhythm.gapAbove(ChatMessageActor.Assistant, ChatMessageActor.User, RmSpacingTokens())
+                .value
+                .roundToPx()
+        } + 12
+        assertTrue(
+            "露出量必须落在同一档（first.bottom=${first.bottom} second.bottom=${second.bottom} peek=$peek band=$band）",
+            abs(first.bottom - peek) <= band && abs(second.bottom - peek) <= band,
+        )
+    }
+
+    private data class PinLog(val measured: Int, val offset: Int, val bottom: Int)
+
+    /**
+     * 记录一次置顶的实测结果，并顺带断言「首行就是这条消息」且「消息顶部已滚到视口之上」。
+     *
+     * 语义查询要留在测试线程（放进 `runOnIdle` 会抛 IllegalStateException），状态读取放 `runOnIdle`。
+     */
+    private fun capturePin(fixture: Fixture, expectedId: Uuid, tag: String, stage: String): PinLog {
+        val messageTop = markerTop(fixture, startMarker(tag)) - viewportOrigin(fixture).first
+        val messageBottom = markerBottom(fixture, endMarker(tag)) - viewportOrigin(fixture).first
+        var log: PinLog? = null
+        compose.runOnIdle {
+            val layout = fixture.list.layoutInfo
+            val firstVisible = layout.visibleItemsInfo.firstOrNull { it.index == fixture.list.firstVisibleItemIndex }
+            assertEquals("$stage：首行必须是这条用户消息", expectedId, firstVisible?.key)
+            assertTrue("$stage：消息顶部必须已经滚到视口之上（top=$messageTop）", messageTop < 0)
+            assertTrue("$stage：长消息必须钉住", fixture.anchor.pinned)
+            log = PinLog(
+                measured = fixture.anchor.anchorMessageHeight,
+                offset = fixture.list.firstVisibleItemScrollOffset,
+                bottom = messageBottom,
+            )
+        }
+        return requireNonNull(log, "$stage：没有取到置顶状态")
+    }
+
+    private fun <T> requireNonNull(value: T?, message: String): T {
+        assertNotNull(message, value)
+        return value ?: error(message)
+    }
+
     /** 比一屏高的用户消息：哨兵放在首尾，用来量消息自身的真实位置与高度。 */
-    private fun longUserText(): String = buildString {
-        append(START_MARKER)
-        for (index in 0 until 120) {
+    private fun longUserText(paragraphs: Int = 120, tag: String = "MAIN"): String = buildString {
+        append(startMarker(tag))
+        for (index in 0 until paragraphs) {
             append("\n\nSynthetic long user paragraph line ")
             append(index)
         }
         append("\n\n")
-        append(END_MARKER)
+        append(endMarker(tag))
     }
 
     private companion object {
-        const val START_MARKER = "PEEK-SENTINEL-START"
-        const val END_MARKER = "PEEK-SENTINEL-END"
+        const val MAIN_TAG = "MAIN"
+        fun startMarker(tag: String) = "PEEK-SENTINEL-START-$tag"
+        fun endMarker(tag: String) = "PEEK-SENTINEL-END-$tag"
+        val START_MARKER = startMarker(MAIN_TAG)
+        val END_MARKER = endMarker(MAIN_TAG)
     }
 }
