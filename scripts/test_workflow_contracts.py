@@ -241,6 +241,21 @@ class WorkflowContractsTest(unittest.TestCase):
         self.assertIn("github.event_name != 'pull_request'", instrumented)
         self.assertIn("ci:full", instrumented)
 
+    def test_pr_tests_are_module_targeted_and_master_runs_every_module(self):
+        """PR 只跑改动模块；master 必须覆盖所有带 JVM 用例的模块，不能只跑四个。"""
+        scope = job(CI, "scope")
+        for output in ("test_tasks", "lint", "assemble", "baseline"):
+            self.assertIn(f"{output}: ${{{{ steps.scope.outputs.{output} }}}}", scope)
+        build = job(CI, "build")
+        self.assertIn("needs.scope.outputs.test_tasks", build)
+        self.assertIn("TASKS: ${{ needs.scope.outputs.test_tasks }}", build)
+        # 全量任务必须包含历史从未跑过的模块用例（任务列表在 scope 里生成）
+        for module in ("common", "document", "search", "workspace", "ui", "material3", "web", "oauth", "mediagen"):
+            self.assertIn(f":{module}:testDebugUnitTest", scope)
+        # 裁剪只发生在 PR：master push / dispatch 无条件全量
+        self.assertIn('if [ "$EVENT" != "pull_request" ]', scope)
+        self.assertIn("full=true", scope)
+
     def test_release_lint_gate_provisions_its_own_toolchain(self):
         """Lint 是发布必过门禁，即使前面步骤被跳过也必须能真跑。
 
