@@ -98,3 +98,30 @@ Debug 工件只用于确认内容归属，不用其体积对比 Release。
 真实渲染依赖调用端提供插件，而 RM Web Markdown 仅提供 CJK 插件。Web 工作台的 Mermaid 预览则在
 `workbench-host.tsx` 的 iframe 中从 `https://esm.sh/mermaid@11` 动态导入引擎，未随这个 Web 代码块封装。
 将工作台改为从本机资源加载会改变 Web 加载行为，不等于从 APK 移除一个引擎副本。
+
+## 七、字体不是 Release 体积的杠杆（2026-12-04 实测，否定结论）
+
+`app/src/main/res/font/google_sans_flex.ttf` 是 6 轴可变字体，仓库里 **4,153,300 B**，看起来是最大的单文件，
+但**它不在 Release APK 里**：
+
+| 证据 | 数字 |
+| --- | --- |
+| Release APK（`apk-size` run `47317631289`，commit `03b5a33`） | 19,186,450 B |
+| 同口径基线（`docs/perf/apk-size-baseline.json`） | 19,153,438 B（+33,012 B，+0.17%） |
+| Release 的 `res/` 合计（未压缩 / 压缩） | 1,116,928 B / 722,171 B，**与基线逐字节相同** |
+| Release `res/` 里最大的字体条目 | `res/zy.ttf` 303,144 B（= `jetbrains_mono.ttf`），没有 569 KB 级的 `google_sans_flex` |
+| Debug 的 `res/`（未压缩） | 6,064,044 B，带 `res/font/google_sans_flex.ttf` |
+
+原因在 `ui/theme/Type.kt`：`Typography = RmTypeScale.applyTo(base)`，所有 `GoogleSansFlex.*` 写法都被注释，
+注释写明「字体族保持产品默认……是既有产品决策」。没有活引用，R8 与资源压缩在 Release 里直接裁掉这个字体；
+Debug 不裁剪，所以两边的资源体积差 4.9 MB。
+
+推论（避免重复劳动）：
+
+1. **字体实例化、字体子集化都改不动 Release 尺寸**。把 `wdth=100 / GRAD=0 / slnt=0` 固定掉可以把文件降到
+   569,380 B（PIL 逐像素对比 400/500/700/900 × opsz 18/57、含字距对与扩展拉丁，除一处 6 像素抗锯齿外零差异），
+   但 Release 本来就不到 1 MB，收益是 0。PR #653 因此关闭，结论留在这里。
+2. RM-073 的 19.16 MB → 19.0 MB 缺口只能在别处找。Release 当前构成：dex 8,974,844 B（46.9%）、
+   so 5,559,705 B（29.1%）、other 2,387,001 B、assets 1,442,181 B、res 722,171 B。
+   assets 最大单项仍是 `assets/html/mermaid.min.js`（未压缩 3,565,102 B / 压缩 974,841 B）。
+3. 如果产品以后决定恢复 Google Sans，再考虑实例化；门禁 `scripts/ci/check_font_variation.py` 可直接复用。
