@@ -19,6 +19,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -114,7 +115,13 @@ class MessageUsagePanelLayoutTest {
                     " bounds=${bounds.left}..${bounds.right}",
             )
         }
-        return results.any { it.didOverflowWidth }
+        // 只看「真的画到约束边上」的情况：整行没有占满约束时 Compose 仍可能把
+        // didOverflowWidth 置位（实测 200% 字号下 161px 文案、280px 约束也报 true），
+        // 直接 any { it.didOverflowWidth } 会得到假阳。真正的省略号截断一定把宽度撑到约束上限。
+        return results.any { result ->
+            val maxWidth = result.layoutInput.constraints.maxWidth
+            maxWidth != Constraints.Infinity && result.didOverflowWidth && result.size.width >= maxWidth - 1
+        }
     }
 
     @Test
