@@ -1,0 +1,67 @@
+{
+  "apkMetadataSha256": "27aa647b0835b79105f0c516537afd349f2ea2f663984e4c3571a6b9a871c4a6",
+  "app": {
+    "applicationId": "com.rikkahub.mate",
+    "variant": "githubBenchmarkRelease",
+    "versionCode": 90,
+    "versionName": "2.0.0"
+  },
+  "benchmarkDataSha256": "f962838b8ff659da19ca2b35756385b3c0b347dc88952c0da789249fbe524aa8",
+  "benchmarks": {
+    "startupCompilationBaselineProfiles": {
+      "compilationMode": "Partial(BaselineProfileMode.Require)",
+      "p50Ms": 1830.0995515,
+      "p95Ms": 2708.403228,
+      "runsMs": [
+        2708.403228,
+        1847.882362,
+        1739.854411,
+        1784.436151,
+        1865.69134,
+        2351.218676,
+        1849.368158,
+        1812.316741,
+        1686.912109,
+        1700.362927
+      ],
+      "sampleCount": 10
+    },
+    "startupCompilationNone": {
+      "compilationMode": "None",
+      "p50Ms": 1892.681351,
+      "p95Ms": 2281.96519,
+      "runsMs": [
+        1861.826856,
+        1898.765993,
+        1927.375529,
+        1761.412954,
+        1789.253124,
+        1845.351147,
+        1886.596709,
+        2281.96519,
+        1949.300241,
+        2042.119707
+      ],
+      "sampleCount": 10
+    }
+  },
+  "device": {
+    "androidSdk": 35,
+    "device": "emu64x",
+    "fingerprint": "Android/sdk_phone64_x86_64/emu64x:15/AE3A.240806.019/12368160:userdebug/test-keys",
+    "kind": "emulator",
+    "model": "Android SDK built for x86_64"
+  },
+  "gitSha": "2173c1f4216e1f9cdc1db59f17d7af39d2af2e78",
+  "hasMinimumSamplesPerMode": true,
+  "metric": "timeToInitialDisplayMs",
+  "minimumSamplesPerMode": 10,
+  "percentileMethod": {
+    "p50": "median",
+    "p95": "nearest-rank"
+  },
+  "purpose": "emulator-trend-only",
+  "runtimeCompilationMode": "run-from-apk",
+  "source": "https://github.com/cs9527h/Rikkahub-M/actions/runs/47265306538 (rm010-master-2173c1f4216e1f9cdc1db59f17d7af39d2af2e78)",
+  "startupMode": "COLD"
+}

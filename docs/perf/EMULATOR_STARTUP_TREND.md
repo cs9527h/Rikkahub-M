@@ -27,10 +27,13 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-04 | 047364231 | None | 1884.59 | 1925.17 | 10 | 模拟器 API 35 / emu64x / x86_64（pixel_6 镜像，SwiftShader） | [run 47254363327](https://github.com/cs9527h/Rikkahub-M/actions/runs/47254363327) |
 | 2026-12-04 | 047364231 | Partial(BaselineProfile) | 1921.20 | 2375.46 | 10 | 模拟器 API 35 / emu64x / x86_64（pixel_6 镜像，SwiftShader） | [run 47254363327](https://github.com/cs9527h/Rikkahub-M/actions/runs/47254363327) |
+| 2026-12-04 | 2173c1f4 | None | 1892.68 | 2281.97 | 10 | 模拟器 API 35 / emu64x / x86_64（pixel_6 镜像，SwiftShader） | [run 47265306538](https://github.com/cs9527h/Rikkahub-M/actions/runs/47265306538) |
+| 2026-12-04 | 2173c1f4 | Partial(BaselineProfile) | 1830.10 | 2708.40 | 10 | 模拟器 API 35 / emu64x / x86_64（pixel_6 镜像，SwiftShader） | [run 47265306538](https://github.com/cs9527h/Rikkahub-M/actions/runs/47265306538) |
 
 读数说明：
 - 指标为冷启动 `timeToInitialDisplayMs`（TTID）；模拟器上 `FrameTimingMetric` 已关闭，无掉帧/帧耗时数字。
-- 本次模拟器单次运行里 BaselineProfile 模式 P50/P95 略高于 None，属模拟器噪声范围，不能据此判定 BP 无效；需要同镜像多次对照复核。
+- 2026-12-04 2173c1f4 这轮 BaselineProfile 的 P50 比 None 低 3.3%，但 P95 高 18.7%（单次最大值受 runner 负载影响）；仍属噪声范围，不能据此判定 BP 有效/无效。
+- 两次运行（047364231 / 2173c1f4）的 P50 都在 1.83~1.92s，未出现 >10% 回退；这是模拟器趋势，不构成真机 P50 或 15% 降幅结论。
 - 设备内存（RAM）未在基准元数据中记录；runner 默认规格。耗电未测量。
 
 ## 对照说明
