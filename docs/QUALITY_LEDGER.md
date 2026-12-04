@@ -10,6 +10,9 @@
 - [#516](https://github.com/cs9527h/Rikkahub-M/pull/516) → `4b431d68c`：RM-004 IME 遮挡/漂移 Compose 用例；`Instrumented tests` 8m02s 通过。
 - [#573](https://github.com/cs9527h/Rikkahub-M/pull/573) → `d7b0a6446`：自动提取保留数值与时间事实、改量提示；`Build, test and lint` 11m56s 通过。
 - [#550](https://github.com/cs9527h/Rikkahub-M/pull/550) → `b71e7892e`：RM-059 轮询退避/取消连线用例；全绿。
+- [#556](https://github.com/cs9527h/Rikkahub-M/pull/556) → `e2ca6b7eb`、[#580](https://github.com/cs9527h/Rikkahub-M/pull/580) → `c670e2436`、[#586](https://github.com/cs9527h/Rikkahub-M/pull/586) → `8a6971f33`：记忆召回排除存储路径、共享目标排除全局库/去重、历史整理按打开时项目固定范围。
+- [#584](https://github.com/cs9527h/Rikkahub-M/pull/584) → `1327c7731`、[#575](https://github.com/cs9527h/Rikkahub-M/pull/575) → `fec41334b`、[#581](https://github.com/cs9527h/Rikkahub-M/pull/581) → `846d79669`：PR 按模块跑测试、窗口门禁改 `@ChatWindowGate` 自动发现、ai 模块日志脱敏与静态门禁。
+- [#579](https://github.com/cs9527h/Rikkahub-M/pull/579) → `1b70991a9`、[#559](https://github.com/cs9527h/Rikkahub-M/pull/559) → `4c037c54d`、[#588](https://github.com/cs9527h/Rikkahub-M/pull/588)、[#587](https://github.com/cs9527h/Rikkahub-M/pull/587)：迁移矩阵到 v44、项目删除后撤销聊天记忆工具、RM-010 冷启动分布回填、回归证据门禁覆盖渠道源集。
 
 **本条完成**
 
