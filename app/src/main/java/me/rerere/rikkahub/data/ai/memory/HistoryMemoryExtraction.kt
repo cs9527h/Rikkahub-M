@@ -57,14 +57,21 @@ internal fun factKey(text: String): String = historyDigest(
         .cleanFact().trimEnd { it in "。.!！?？" },
 )
 
+/** 历史提取一轮的解析结果：[candidates] 可落库的候选，[dropped] 被 ValueGate 拦下的判定（含原因码）。 */
+internal data class HistoryParseResult(
+    val candidates: List<HistoryMemoryCandidate>,
+    val dropped: List<MemoryFactVerdict>,
+)
+
 internal fun parseHistoryCandidates(
     response: String,
     excerpts: List<HistoryExcerpt>,
     jobId: String,
     conversationId: String,
-): List<HistoryMemoryCandidate> {
+): HistoryParseResult {
     val body = response.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
-    return Json.decodeFromString<List<ExtractedFact>>(body).mapNotNull { item ->
+    val dropped = mutableListOf<MemoryFactVerdict>()
+    val candidates = Json.decodeFromString<List<ExtractedFact>>(body).mapNotNull { item ->
         val excerpt = excerpts.getOrNull(item.segment) ?: return@mapNotNull null
         val evidence = item.evidence.trim()
         val fact = item.fact.cleanFact()
@@ -78,7 +85,10 @@ internal fun parseHistoryCandidates(
         val verdict = MemoryValueGate.judge(
             MemoryFactInput(fact = fact, evidence = evidence, category = item.category, subject = subject),
         )
-        if (verdict.dropped) return@mapNotNull null
+        if (verdict.dropped) {
+            dropped += verdict
+            return@mapNotNull null
+        }
         HistoryMemoryCandidate(
             jobId = jobId,
             key = factKey(fact),
@@ -92,6 +102,7 @@ internal fun parseHistoryCandidates(
             sourceTime = excerpt.time,
         )
     }.distinctBy { it.key }
+    return HistoryParseResult(candidates, dropped)
 }
 
 internal fun String.cleanFact(): String = replace(Regex("\\s+"), " ").trim()

@@ -511,7 +511,10 @@ internal class HistoryMemoryManager(
                     ?: ((result.message.toText().length + 1L) / 2L)
                 stage = MemoryStage.RESPONSE_PARSE
                 val facts = try {
-                    parseHistoryCandidates(result.message.toText(), excerpts, id, source.id)
+                    // RM-032：被 ValueGate 拦下的候选按原因记账，便于在诊断里解释「为什么这条没写进去」。
+                    val parsed = parseHistoryCandidates(result.message.toText(), excerpts, id, source.id)
+                    MemoryGateRejections.recordAll(parsed.dropped)
+                    parsed.candidates
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
