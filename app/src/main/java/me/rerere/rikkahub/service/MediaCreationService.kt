@@ -51,6 +51,7 @@ import me.rerere.rikkahub.data.model.supportedBy
 import me.rerere.rikkahub.data.remote.RemoteFileStore
 import me.rerere.rikkahub.data.repository.MediaCreationRepository
 import me.rerere.rikkahub.utils.sendNotification
+import okhttp3.Call
 import okhttp3.Headers.Companion.toHeaders
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -546,25 +547,16 @@ class MediaCreationService(
             )
         } catch (e: IllegalStateException) {
             // 空结果与本地写失败都在这里收敛成带分类的失败，界面据此决定要不要给「重试」
-            val kind = if (e.message == context.getString(R.string.media_creation_error_no_output)) {
-                MediaFailureKind.EMPTY_RESULT
-            } else {
-                MediaFailureKind.SAVE_FAILED
-            }
+            val kind = classifySaveFailure(
+                message = e.message ?: e.toString(),
+                emptyMessage = context.getString(R.string.media_creation_error_no_output),
+            )
             throw MediaFailureException(kind, e.message ?: e.toString(), e)
         }
 
     private suspend fun downloadOnce(request: Request, target: File) = writeResultFile(target) { partial ->
         val call = okHttpClient.newCall(request)
-        coroutineScope {
-            // 断流时线程卡在 read() 里，走不到 ensureActive()：取消时关掉连接，让 read() 立刻抛出来
-            val canceller = launch(start = CoroutineStart.UNDISPATCHED) {
-                try {
-                    awaitCancellation()
-                } finally {
-                    call.cancel()
-                }
-            }
+        call.cancelOnCancellation {
             call.await().use { response ->
                 check(response.isSuccessful) {
                     context.getString(R.string.media_creation_error_download_failed, response.code)
@@ -581,7 +573,6 @@ class MediaCreationService(
                     }
                 }
             }
-            canceller.cancel()
         }
     }
 
@@ -622,16 +613,34 @@ class MediaCreationService(
         private val MAX_WAIT = 24.hours
 
         // 查询成功时按固定间隔轮询，连续失败时逐步放慢
-        private fun pollDelay(failures: Int): Duration =
+        internal fun pollDelay(failures: Int): Duration =
             (POLL_INTERVAL * (1 shl failures.coerceIn(0, 4))).coerceAtMost(MAX_POLL_INTERVAL)
     }
 }
 
-private fun MediaGenerationStatus.toCreationStatus(current: MediaCreationStatus): MediaCreationStatus = when (this) {
+internal fun MediaGenerationStatus.toCreationStatus(current: MediaCreationStatus): MediaCreationStatus = when (this) {
     MediaGenerationStatus.QUEUED -> MediaCreationStatus.QUEUED
     MediaGenerationStatus.RUNNING -> MediaCreationStatus.RUNNING
     // 认不出的状态当作还在进行，保持界面上原来的显示
     else -> current.takeIf { it == MediaCreationStatus.QUEUED } ?: MediaCreationStatus.RUNNING
+}
+
+/**
+ * 断流时线程卡在 read() 里，走不到 ensureActive()：协程取消时关掉 OkHttp 连接，让 read() 立刻抛出。
+ * 提取为独立可测接缝：[block] 跑完后正常收尾，不取消连接。
+ */
+internal suspend fun Call.cancelOnCancellation(block: suspend () -> Unit) {
+    coroutineScope {
+        val canceller = launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                awaitCancellation()
+            } finally {
+                cancel()
+            }
+        }
+        block()
+        canceller.cancel()
+    }
 }
 
 private fun MediaGenerationTask.failureMessage(context: Context): String {
@@ -644,15 +653,23 @@ private fun MediaGenerationTask.failureMessage(context: Context): String {
 }
 
 // 4xx 是接口明确拒绝（密钥错误、任务不存在等），重试没有意义；限流和超时除外
-private fun Throwable.isRetryable(): Boolean =
+internal fun Throwable.isRetryable(): Boolean =
     this !is MediaGenerationApiException || statusCode !in 400..499 || statusCode == 408 || statusCode == 429
+
+/**
+ * 把本地落盘失败收敛成可重试分类：空结果与写文件失败都值得重试（区别于 4xx 这类接口拒绝）。
+ * [message] 是抛出来给用户看的文案，[emptyMessage] 是「结果为空」对应的本地化文案，两者相等
+ * 即空结果；其余（rename 失败、目录被删、磁盘满）按写文件失败归类。
+ */
+internal fun classifySaveFailure(message: String, emptyMessage: String): MediaFailureKind =
+    if (message == emptyMessage) MediaFailureKind.EMPTY_RESULT else MediaFailureKind.SAVE_FAILED
 
 private fun Throwable.toDisplayMessage(): String = when (this) {
     is MediaGenerationApiException -> listOfNotNull("HTTP $statusCode", code, message).joinToString(" · ")
     else -> message?.takeIf(String::isNotBlank) ?: javaClass.simpleName
 }
 
-private fun MediaGenerationOutput.fileExtension(): String = when (mimeType.lowercase()) {
+internal fun MediaGenerationOutput.fileExtension(): String = when (mimeType.lowercase()) {
     "image/png" -> "png"
     "image/jpeg" -> "jpg"
     "image/webp" -> "webp"
@@ -665,7 +682,7 @@ private fun MediaGenerationOutput.fileExtension(): String = when (mimeType.lower
 }
 
 // 结果地址通常带签名参数，扩展名在 path 末尾
-private fun String.urlExtension(): String? =
+internal fun String.urlExtension(): String? =
     substringBefore('?').substringAfterLast('/').substringAfterLast('.', "")
         .lowercase()
         .takeIf { it.length in 2..4 && it.all(Char::isLetterOrDigit) }
