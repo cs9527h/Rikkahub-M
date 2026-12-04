@@ -138,6 +138,17 @@ internal val SETTINGS_FIELDS: List<SettingsField<*, *>> = with(SettingsStore) {
         // MCP
         json(MCP_SERVERS, Settings::mcpServers) { copy(mcpServers = it) },
 
+        // 预制扩展
+        json(PRESET_EXTENSIONS, Settings::presetExtensions) { copy(presetExtensions = it) },
+        SettingsField(
+            WEREAD_API_KEY,
+            Settings::wereadApiKey,
+            { copy(wereadApiKey = it) },
+            // 没填/清空时不占 key
+            encode = { it.ifEmpty { null } },
+            decode = { it },
+        ),
+
         // WebDAV
         json(WEBDAV_CONFIG, Settings::webDavConfig) { copy(webDavConfig = it) },
 
