@@ -32,6 +32,8 @@ import me.rerere.rikkahub.BuildConfig
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.diagnostics.PromptPrefixAudit
 import me.rerere.rikkahub.data.ai.memory.MemoryRecallStore
+import me.rerere.rikkahub.data.ai.memory.RecallResult
+import me.rerere.rikkahub.utils.DiagnosticsMetrics
 import me.rerere.rikkahub.data.ai.memory.MemoryScopes
 import me.rerere.rikkahub.data.ai.memory.RecallInjection
 import me.rerere.rikkahub.data.ai.memory.buildRecallInjection
@@ -133,8 +135,20 @@ class ChatRequestFactory(
 
     /** 注入逻辑只通过这两个方法读记忆库，作用域由调用方给定的助手决定 */
     private val memoryRecallStore = object : MemoryRecallStore {
-        override suspend fun search(scope: String, query: String) =
-            memoryRepository.searchRecallWithDiagnostics(scope, query)
+        override suspend fun search(scope: String, query: String): RecallResult {
+            // #638：只记耗时与候选数量两个数值，不记查询词、不记命中正文。
+            val startedAt = System.nanoTime()
+            val result = memoryRepository.searchRecallWithDiagnostics(scope, query)
+            DiagnosticsMetrics.record(
+                DiagnosticsMetrics.MetricId.MEMORY_RECALL_MS,
+                (System.nanoTime() - startedAt) / 1_000_000,
+            )
+            DiagnosticsMetrics.increment(
+                DiagnosticsMetrics.MetricId.MEMORY_RECALL_CANDIDATES,
+                result.files.size.toLong(),
+            )
+            return result
+        }
 
         override suspend fun file(scope: String, path: String) = memoryRepository.getFile(scope, path)
     }

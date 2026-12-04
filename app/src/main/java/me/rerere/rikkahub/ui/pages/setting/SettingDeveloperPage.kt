@@ -1,5 +1,10 @@
 package me.rerere.rikkahub.ui.pages.setting
 
+/** #638：上传范围必须逐项写清，不能只说“诊断信息”。 */
+private const val DIAGNOSTICS_DISCLOSURE =
+    "将上传：应用版本、Android 版本、ABI、设备性能档位，以及启动/接口/记忆/数据库/渲染等耗时与计数的分桶数值、固定错误码分类。" +
+        "不会上传：聊天内容、提示词、记忆正文、模型名称、API 地址、Key、账号、Cookie、文件与路径、截图、剪贴板、位置、设备标识、原始日志或异常文本。"
+
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -158,9 +163,9 @@ fun SettingDeveloperPage() {
             text = {
                 Text(
                     if (Telemetry.isEnabled(context)) {
-                        "将上传机型、系统、内存、首帧耗时等诊断信息，不含聊天内容。"
+                        DIAGNOSTICS_DISCLOSURE
                     } else {
-                        "匿名统计已关闭，本次是你在开发者选项里的单独手动上传；只含机型、系统、内存与首帧耗时，不含聊天内容。"
+                        "匿名统计已关闭，本次是你在开发者选项里的单独手动上传。范围同自动上报：$DIAGNOSTICS_DISCLOSURE"
                     }
                 )
             },
