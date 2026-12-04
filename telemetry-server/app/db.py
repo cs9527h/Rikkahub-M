@@ -35,6 +35,22 @@ CREATE TABLE IF NOT EXISTS meta (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+-- RM-638 技术诊断批次。故意没有任何实例标识列：不存 install_id、IP、UA、请求头。
+-- metrics/errors 是已校验过的白名单结构，整包存 JSON，读出后由聚合层展开。
+CREATE TABLE IF NOT EXISTS diagnostics_batches (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    received_at  TEXT NOT NULL,
+    day          TEXT NOT NULL,
+    app_version  TEXT NOT NULL,
+    sdk_major    INTEGER NOT NULL,
+    abi          TEXT NOT NULL,
+    device_tier  INTEGER NOT NULL,
+    window_start TEXT NOT NULL,
+    window_end   TEXT NOT NULL,
+    metrics      TEXT NOT NULL,
+    errors       TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_diagnostics_day ON diagnostics_batches(day, app_version);
 """
 
 

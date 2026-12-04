@@ -153,3 +153,75 @@ curl -s -X POST https://<host>/v1/ping -H 'Content-Type: application/json' -d '{
 ```
 
 同一天重复发同一条应仍返回 204 且 DAU 不变（幂等）。
+
+## 技术诊断 `/v1/diagnostics`（RM-638）
+
+与 `/v1/ping` 是两条独立通道：ping 有假名 install_id，诊断**完全没有实例标识**——
+库里没有 install_id/device_id/IP/UA 列，请求头除管理员鉴权外一律不读。
+
+### 协议
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://<host>/v1/diagnostics \
+  -H 'Content-Type: application/json' -d '{
+  "schema":"rm-diag-1","app_version":"2.1.0","sdk_major":33,"abi":"arm64-v8a","device_tier":2,
+  "window_start":"2026-12-04","window_end":"2026-12-04",
+  "metrics":[{"id":"startup_cold_ms","count":3,"sum":1234,"p50":420,"p95":610,"max":650}],
+  "errors":[{"code":"api_timeout","count":2}]}'
+# 期望 204
+```
+
+校验规则（任一不满足都整批 400，不入库、计入拒收计数）：
+
+- `schema` 必须是 `rm-diag-1`；`app_version` 匹配 `^[0-9]+(\\.[0-9]+){1,3}(-(alpha|beta|rc)[0-9]+)?$`，≤20 字符；
+- `abi` ∈ `arm64-v8a|armeabi-v7a|x86|x86_64|unknown`；`device_tier` 0..3；`sdk_major` 21..99；
+- `window_start<=window_end`、跨度 ≤1 天、不接受未来窗口；日期必须真实存在；
+- `metrics` ≤40 条、`id` 必须来自白名单枚举（见 `app/diagnostics.py` 的 `METRIC_IDS`），
+  `count` 1..100000、`sum/p50/p95/max` 0..86400000、`p50<=p95<=max` 且 `p95<=sum`；
+- `errors` ≤20 条、`code` 必须来自 `ERROR_CODES` 白名单，`count` 1..100000；
+- 任意层级未知字段、`null`、嵌套对象/数组套数组一律拒绝；`install_id`/`device_id`/`ip`/`ua`
+  这类字段名单独计数（`privacy_field`），明确 400；
+- 请求体 >32KB 返回 413；同一来源每分钟默认 20 次（`TELEMETRY_DIAG_RATE_LIMIT`），
+  超出 429 + `Retry-After`。限流键是 `sha256(盐 + 来源地址)` 前 16 位，盐每 10 分钟轮换、
+  只存内存，不落盘；
+- 单版本单日入库上限 `TELEMETRY_DIAG_DAILY_CAP`（默认 50000 行），超出静默丢弃并计数。
+
+### 聚合报告
+
+```bash
+curl -s -H "Authorization: Bearer $TELEMETRY_ADMIN_TOKEN" \
+  'https://<host>/v1/diagnostics/report?from=2026-11-28&to=2026-12-04&version=2.2.0&baseline=2.1.0'
+```
+
+返回按版本的批数/设备档位/SDK/ABI 分布、每指标的 count 总和与**分桶加权** P50/P95/max、
+错误码排行（次数 + 涉及版本数）、关键指标版本对比百分比。批数 <5 的分组一律抑制
+（`suppressed_groups` 计数）。**只返回聚合值，不含任何逐行/逐设备记录。**
+
+给开发或其它 AI 读的报告：
+
+```bash
+TELEMETRY_DB=/data/telemetry.db python3 scripts/diagnostics_report.py \
+  --from 2026-11-28 --to 2026-12-04 --version 2.2.0 --baseline 2.1.0 \
+  --out-dir docs/diagnostics
+# 输出 diagnostics-report.md / diagnostics-report.json；样本 <5 批时正文直接写「样本不足，待真实数据」
+```
+
+### 保留期
+
+诊断批次保留 30 天，活跃记录沿用 90 天。部署时挂 cron 每天跑：
+
+```bash
+TELEMETRY_DB=/data/telemetry.db python3 -m app.cleanup --dry-run   # 先看要删多少
+TELEMETRY_DB=/data/telemetry.db python3 -m app.cleanup
+```
+
+### 部署状态（未验证，属外部阻塞）
+
+仓库里只有**可本地运行并已通过 pytest 的服务端**，没有任何已上线实例。真实部署仍缺：
+
+1. 域名与 HTTPS 证书（诊断上报要求 TLS，客户端不会明文发送）；
+2. `TELEMETRY_ADMIN_TOKEN` 的随机长串与分发（只放服务器环境变量，不进仓库）；
+3. 持久卷上的 SQLite（`TELEMETRY_DB`），或换 Postgres 的迁移（当前只有 SQLite 路径）；
+4. cron/定时器执行 `python -m app.cleanup`，否则 30 天保留期不会自动生效；
+5. 客户端开关与上报节奏（在客户端分支实现，本仓库不改 Kotlin）；
+6. 真实样本验证：目前只有测试数据，分位口径与抑制阈值都需要真实流量复核。

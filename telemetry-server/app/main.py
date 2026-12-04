@@ -14,17 +14,18 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import threading
 import time
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response, status
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
-from . import db
+from . import db, diagnostics as diag
 
 INSTALL_ID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 APP_VERSION = re.compile(r"^\d{1,3}\.\d{1,3}\.\d{1,3}(-[0-9A-Za-z.]{1,32})?$")
@@ -71,6 +72,29 @@ class DeleteIn(BaseModel):
 
 class PauseIn(BaseModel):
     paused: bool
+
+
+class SourceKeyer:
+    """把来源地址转成短期键：sha256(盐 + 地址) 前 16 位。
+
+    盐每 10 分钟轮换一次，只存在内存里；内存表里只有这个不可逆短键，
+    进程重启即清空。日志与数据库都不写地址本身。
+    """
+
+    def __init__(self, rotate_seconds: float = 600.0) -> None:
+        self.rotate_seconds = rotate_seconds
+        self._salt = secrets.token_hex(16)
+        self._rotated = time.monotonic()
+        self._lock = threading.Lock()
+
+    def key(self, source: str) -> str:
+        with self._lock:
+            now = time.monotonic()
+            if now - self._rotated >= self.rotate_seconds:
+                self._salt = secrets.token_hex(16)
+                self._rotated = now
+            salt = self._salt
+        return hashlib.sha256((salt + source).encode("utf-8")).hexdigest()[:16]
 
 
 class RateLimiter:
@@ -152,12 +176,19 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
     limit = int(os.environ.get("TELEMETRY_RATE_LIMIT", "60"))
+    diag_limit = int(os.environ.get("TELEMETRY_DIAG_RATE_LIMIT", "20"))
     limiter = RateLimiter(limit)
+    diag_limiter = RateLimiter(diag_limit)
+    keyer = SourceKeyer()
 
     @app.middleware("http")
     async def _limit(request: Request, call_next):
         if request.url.path.startswith("/v1/"):
-            allowed, retry_after = limiter.allow(request.client.host if request.client else "unknown")
+            source = request.client.host if request.client else "unknown"
+            # 只把短期哈希键放进内存计数表：不落 IP、不进日志、不可反推到设备
+            key = keyer.key(source)
+            hits = diag_limiter if request.url.path.startswith("/v1/diagnostics") else limiter
+            allowed, retry_after = hits.allow(key)
             if not allowed:
                 return JSONResponse(
                     {"error": "rate_limited"},
@@ -194,6 +225,63 @@ def create_app() -> FastAPI:
             if not db.delete_install(connection, payload.install_id, _token_hash(payload.delete_token)):
                 raise HTTPException(status.HTTP_403_FORBIDDEN, "凭证不符")
         return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    @app.post("/v1/diagnostics", status_code=status.HTTP_204_NO_CONTENT)
+    async def diagnostics(request: Request) -> Response:
+        """接收一批技术诊断。整批校验通过才入库，任何字段不合规都整批拒绝。
+
+        隐私边界：请求体里不允许出现 install_id/device_id/ip/ua 这类字段；
+        服务端也不读客户端地址以外的请求头，库表没有任何实例标识列。
+        """
+        body = await request.body()
+        if len(body) > diag.MAX_BODY_BYTES:
+            with db.connect() as connection:
+                diag.bump_rejection(connection, "too_large")
+            raise HTTPException(
+                status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "请求体超过 32KB"
+            )
+        try:
+            payload = diag.parse_payload(body)
+        except diag.Rejected as exc:
+            with db.connect() as connection:
+                diag.bump_rejection(connection, exc.reason)
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST, f"拒绝：{exc.detail}"
+            ) from exc
+
+        with db.connect() as connection:
+            if db.is_paused(connection):
+                raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "统计已暂停")
+            stored = diag.record_batch(
+                connection,
+                payload,
+                daily_cap=int(os.environ.get("TELEMETRY_DIAG_DAILY_CAP", str(diag.MAX_ROWS_PER_VERSION_DAY))),
+            )
+            if not stored:
+                # 到了单版本单日上限就丢弃并计数，但不对客户端报错：重试也没有意义
+                diag.bump_rejection(connection, "daily_cap")
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    @app.get("/v1/diagnostics/report", dependencies=[Depends(require_admin)])
+    def diagnostics_report(
+        date_from: str | None = Query(default=None, alias="from"),
+        date_to: str | None = Query(default=None, alias="to"),
+        version: str | None = Query(default=None),
+        baseline: str | None = Query(default=None),
+    ) -> dict[str, object]:
+        """聚合报告：只给分组统计，绝不返回逐行/逐设备记录。"""
+        today = _today()
+        start = date_from or (today - timedelta(days=6)).isoformat()
+        end = date_to or today.isoformat()
+        for raw in (start, end):
+            if not DAY.match(raw):
+                raise HTTPException(status.HTTP_400_BAD_REQUEST, "日期必须是 YYYY-MM-DD")
+        if start > end:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "from 不能晚于 to")
+        with db.connect() as connection:
+            return diag.build_report(
+                connection, start=start, end=end, version=version, baseline=baseline
+            )
 
     @app.get("/admin", response_class=HTMLResponse)
     def admin_page() -> str:
