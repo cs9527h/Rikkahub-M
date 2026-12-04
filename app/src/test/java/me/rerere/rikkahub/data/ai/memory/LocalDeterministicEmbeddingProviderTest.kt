@@ -21,7 +21,7 @@ class LocalDeterministicEmbeddingProviderTest {
         val first = provider.embed("我每周三晚上去上陶艺课")
         val second = provider.embed("我每周三晚上去上陶艺课")
         assertNotNull(first)
-        assertArrayEquals(first, second)
+        assertArrayEquals(first!!, second!!)
     }
 
     @Test
@@ -57,7 +57,7 @@ class LocalDeterministicEmbeddingProviderTest {
         val a = provider.embed("Gradle 打包 APK")
         val b = provider.embed("gradle，打包 apk！")
         assertNotNull(a)
-        assertArrayEquals(a, b)
+        assertArrayEquals(a!!, b!!)
     }
 
     private fun assertNotNull(value: Any?) {
