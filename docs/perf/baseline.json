@@ -1,8 +1,8 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.0",
   "measured": "partial",
   "physicalDeviceStatus": "single_sample_inherited",
-  "source": "继承 1.2.6 的单次真机样本；2.0.0 尚未在同一台小米设备上复测，未计算 P50/P95",
+  "source": "沿用 1.2.6 的单次真机样本（经 2.0.0 原样继承）；2.1.0 未在同一台小米设备上复测，未计算 P50/P95",
   "device": "Xiaomi 24129PN74C · Android API 37 · arm64-v8a · 8 核 · 120Hz · RAM 15113MB",
   "buildType": "release",
   "thresholdPercent": 10,
@@ -12,7 +12,19 @@
     "nativeHeapMb": 28,
     "ramAvailMb": 5453
   },
-  "note": "2.0.0 发布前未取得新的真机样本；此处保留历史单次数值仅用于数量级对比，不能作为 2.0.0 的性能结论。",
+  "note": "2.1.0 发布前未取得新的真机样本：metrics 里的数值是 2.0.0 继承下来的历史单次样本，只用于数量级对比，不能当作 2.1.0 的性能结论。真机帧率/启动/耗电验收已按用户 2026-12-05 批准的验收政策延期，按 docs/acceptance/POLICY_2.1.0.md 的跟踪表执行（RM-001/003/005/006/007/010/064 等 16 项）。",
+  "versionHistory": [
+    {
+      "version": "2.0.0",
+      "measured": "partial",
+      "source": "继承 1.2.6 的单次真机样本；2.0.0 尚未在同一台小米设备上复测，未计算 P50/P95"
+    },
+    {
+      "version": "2.1.0",
+      "measured": "partial",
+      "source": "同上，无新样本；真机验证延期，不宣称性能达标"
+    }
+  ],
   "ciEmulator": {
     "device": "Android SDK built for x86_64 (emu64x, API 35, 2 cores)",
     "buildType": "benchmarkRelease",
