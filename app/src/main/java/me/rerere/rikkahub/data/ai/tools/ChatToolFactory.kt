@@ -43,6 +43,8 @@ internal suspend fun createChatMemoryTools(
     projectMemoryAccess: WorkspaceMemoryAccess,
 ): List<Tool> {
     if (!assistant.enableMemory) return emptyList()
+    // 项目模式但项目已被删除/未绑定：不注册任何记忆工具，尤其不能拿私有库顶上。
+    if (assistant.projectMemoryUnavailable) return emptyList()
     val assignedProject = assistant.workspaceId?.takeUnless { assistant.useGlobalMemory }
     val writeProject = assignedProject?.takeIf { assistant.writeToProjectMemory }?.toString()
     val maxReadChars = 2 * assistant.memoryRecallTokenBudget.coerceIn(500, 4_000)
