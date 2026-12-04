@@ -2,8 +2,8 @@
   "schema": 1,
   "source": "docs/OPTIMIZATION_PLAN.md",
   "total": 85,
-  "checked": 56,
-  "plan_header_count": 56,
+  "checked": 57,
+  "plan_header_count": 57,
   "items": [
     {
       "id": "RM-001",
@@ -1085,12 +1085,18 @@
     },
     {
       "id": "RM-072",
-      "checked": false,
-      "evidence": {},
-      "limits": [],
+      "checked": true,
+      "evidence": {
+        "prs": [
+          514
+        ]
+      },
+      "limits": [
+        "**未覆盖**：豁免条目本身只保证「行为有既有用例」，不等于 UI 点击路径的真机回归"
+      ],
       "blockers": [],
       "evidence_gap": false,
-      "note": "**自动化回归** — 新增修复均有测试。"
+      "note": "**自动化回归** — 新增修复均有测试。，在 master push 时审计最新 v2 tag 以来的修复型提交：`v2.0.0..master` 13 个修复型提交 0 违规，2 条人工复核豁免写在 `scripts/ci/rm072_exceptions.tsv`。**未覆盖**：豁免条目本身只保证「行为有既有用"
     },
     {
       "id": "RM-073",

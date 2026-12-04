@@ -1,0 +1,4 @@
+# RM-072 人工复核过的历史豁免：<sha>\t<date>\t<reason>（理由必须 ≥30 字符）
+# 仅允许「行为已由既有用例覆盖」的情形；无法说明覆盖关系的，必须补测试，不许进这张表。
+17bd2ed67	2026-12-04	RM-066 只把 7 处 printStackTrace/异常 message 调用点换成 formatExceptionForLog；脱敏行为由 common 模块 ExceptionDiagnosticsTest 覆盖，另有 check_diagnostic_redaction.py 9 例静态门禁
+4a040d7f0	2026-12-04	#514 只把抽屉删除改成经 ConversationDeleteGate 登记；同一契约由 app 模块 ConversationDeleteGateTest（本 PR 补齐）在 JVM 上断言，未确认为空、确认只取一次、取消不删除

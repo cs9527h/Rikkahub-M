@@ -10,12 +10,16 @@ name: Regression evidence
 on:
   pull_request:
     branches: [master]
+  # 合入之后还要回头核对历史：逐 PR 的门禁只能挡住之后的改动，
+  # 已经在 master 上的修复型提交靠下面的 fix-coverage 作业逐条审计。
+  push:
+    branches: [master]
 
 permissions:
   contents: read
 
 concurrency:
-  group: regression-evidence-${{ github.event.pull_request.number }}
+  group: regression-evidence-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -53,3 +57,32 @@ jobs:
           set -euo pipefail
           git checkout "$BASE_SHA" -- scripts/test_ci_scripts.py
           python3 -m unittest scripts.test_ci_scripts.RegressionEvidenceGateTest -v
+
+  fix-coverage:
+    # RM-072 的另一半：在 master 上逐条核对「修复型提交都带测试」，
+    # 现有豁免只认 scripts/ci/rm072_exceptions.tsv 里人工复核过的条目。
+    name: Fix coverage audit (RM-072 history)
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Self-test the audit script
+        run: python3 -m unittest scripts.test_audit_fix_coverage -v
+
+      - name: Audit fix commits since the last v2 tag
+        run: |
+          set -euo pipefail
+          base=$(git describe --tags --abbrev=0 --match 'v2.*')
+          echo "审计范围：$base..HEAD" >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/ci/audit_fix_coverage.py --base "$base" --head HEAD --strict \
+            | tee audit.md
+          {
+            echo '```'
+            cat audit.md
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
