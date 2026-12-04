@@ -213,7 +213,7 @@ data class FeedbackDraft(
     companion object {
         const val MIN_BODY = 4
         const val MAX_BODY = 4_000
-        const val MAX_CONTACT = 200
+        const val MAX_CONTACT = 120
         const val MAX_ATTACHMENTS = 3
         const val MAX_ATTACHMENT_BYTES = 4L * 1024 * 1024
     }
