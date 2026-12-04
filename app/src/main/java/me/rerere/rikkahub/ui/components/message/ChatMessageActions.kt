@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.components.message
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
@@ -389,20 +391,45 @@ fun ChatMessageActionsContent(
             .padding(spacing.screenPadding.value),
         verticalArrangement = Arrangement.spacedBy(spacing.inlineGap.value),
     ) {
-        // 主操作：紧凑动作行。FlowRow 在窄屏/200% 字号下换行，不靠省略号硬塞
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(spacing.inlineGap.value),
-            verticalArrangement = Arrangement.spacedBy(spacing.inlineGap.value),
-        ) {
-            layout.primary.fastForEach { actionId ->
-                val spec = checkNotNull(specs[actionId])
-                CompactActionButton(
-                    spec = spec,
-                    onClick = {
-                        onDismissRequest()
-                        spec.onClick()
-                    },
-                )
+        // 主操作：紧凑动作行。
+        //
+        // FlowRow 只在「放得下」时用：FlowRow 会给同一行后续子项按剩余宽度约束，
+        // 320dp + 200% 字号下第二个动作只剩百来 dp，标签就被省略号吃掉
+        // （CI 用例 menuOffersFrequentActionsBeforeDangerousOnes 抓到的就是这个）。
+        // 窄屏或大字号时改成整宽纵向排列：动作数量不变，标签永远能排满一行或折两行。
+        val fontScale = LocalDensity.current.fontScale
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val stacked = maxWidth < 360.dp || fontScale > 1.5f
+            if (stacked) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.inlineGap.value)) {
+                    layout.primary.fastForEach { actionId ->
+                        val spec = checkNotNull(specs[actionId])
+                        CompactActionButton(
+                            spec = spec,
+                            fillWidth = true,
+                            onClick = {
+                                onDismissRequest()
+                                spec.onClick()
+                            },
+                        )
+                    }
+                }
+            } else {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(spacing.inlineGap.value),
+                    verticalArrangement = Arrangement.spacedBy(spacing.inlineGap.value),
+                ) {
+                    layout.primary.fastForEach { actionId ->
+                        val spec = checkNotNull(specs[actionId])
+                        CompactActionButton(
+                            spec = spec,
+                            onClick = {
+                                onDismissRequest()
+                                spec.onClick()
+                            },
+                        )
+                    }
+                }
             }
         }
 
@@ -484,6 +511,7 @@ fun ChatMessageActionsContent(
 @Composable
 private fun CompactActionButton(
     spec: MessageActionSpec,
+    fillWidth: Boolean = false,
     onClick: () -> Unit,
 ) {
     val spacing = RmTheme.spacing
@@ -492,7 +520,9 @@ private fun CompactActionButton(
         shape = RoundedCornerShape(RmTheme.shapes.md.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.minimumTouchTarget(),
+        modifier = Modifier
+            .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
+            .minimumTouchTarget(),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
