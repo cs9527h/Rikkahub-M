@@ -111,6 +111,20 @@ internal class HistoryMemoryManager(
         return projectHistorySourceAllowed(assistant, row.config, project)
     }
 
+    private suspend fun projectSourcesAreCurrent(scope: String, sources: List<HistorySource>): Boolean {
+        val project = liveProject(scope) ?: return false
+        val assistants = settingsStore.awaitLoaded().projectHistoryAssistants()
+        return sources.isNotEmpty() && sources.chunked(300).all { page ->
+            val current = conversations.historyProjectSourcesById(page.map { it.id }).associateBy { it.id }
+            page.all { approved ->
+                current[approved.id]?.let { row ->
+                    row.updatedAt == approved.revision &&
+                        projectHistorySourceAllowed(assistants[row.assistantId], row.config, project)
+                } == true
+            }
+        }
+    }
+
     /** 每一轮整理的历史；任务行被新任务替换后，这些记录仍然按 scope 留下来。 */
     fun observeTaskLogs(scope: String, limit: Int = TASK_LOG_KEEP) = dao.taskLogs(scope, limit)
 
@@ -177,8 +191,9 @@ internal class HistoryMemoryManager(
 
     suspend fun prepare(scope: String, assistant: Assistant, sources: List<HistoryConversationSource>): Plan {
         require(sources.isNotEmpty())
+        val approvedSources = sources.map { HistorySource(it.id, it.updatedAt) }
         if (scope.startsWith(MemoryScopes.PROJECT_PREFIX)) {
-            require(sources.all { projectSourceIsCurrent(scope, it.id, it.updatedAt) }) { PROJECT_SOURCE_CHANGED }
+            require(projectSourcesAreCurrent(scope, approvedSources)) { PROJECT_SOURCE_CHANGED }
         }
         val settings = settingsStore.awaitLoaded()
         val model = sequenceOf(settings.memoryModelId, settings.fastModelId, assistant.chatModelId ?: settings.chatModelId)
@@ -189,7 +204,7 @@ internal class HistoryMemoryManager(
         val transport = provider.historyDestination()
         val sizes = sources.map { it.id }.chunked(300).map { nodes.estimateHistory(it) }
         return Plan(
-            scope, sources.map { HistorySource(it.id, it.updatedAt) }, model.id.toString(),
+            scope, approvedSources, model.id.toString(),
             fingerprint(settings, provider, model),
             listOf(provider.name, model.modelId, transport).joinToString(" · "),
             sizes.sumOf { it.nodes }, sizes.sumOf { it.characters },
@@ -279,9 +294,7 @@ internal class HistoryMemoryManager(
         releaseStaleLock(plan.scope)
         return database.withTransaction {
         if (plan.scope.startsWith(MemoryScopes.PROJECT_PREFIX)) {
-            check(plan.sources.isNotEmpty() && plan.sources.all { projectSourceIsCurrent(plan.scope, it.id, it.revision) }) {
-                PROJECT_SOURCE_CHANGED
-            }
+            check(projectSourcesAreCurrent(plan.scope, plan.sources)) { PROJECT_SOURCE_CHANGED }
         }
         val previous = dao.job(plan.scope)
         check(

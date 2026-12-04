@@ -186,6 +186,12 @@ interface ConversationDAO {
     """)
     suspend fun historyProjectSource(id: String): ProjectHistoryConversationSource?
 
+    @Query("""
+        SELECT id, title, create_at AS createdAt, update_at AS updatedAt, assistant_id AS assistantId, config
+        FROM conversationentity WHERE id IN (:ids)
+    """)
+    suspend fun historyProjectSourcesById(ids: List<String>): List<ProjectHistoryConversationSource>
+
     @Query("SELECT update_at FROM conversationentity WHERE id = :id")
     suspend fun historyRevision(id: String): Long?
 
