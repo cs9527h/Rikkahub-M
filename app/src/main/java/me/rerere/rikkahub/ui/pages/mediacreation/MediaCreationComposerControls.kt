@@ -132,6 +132,7 @@ import me.rerere.rikkahub.ui.pages.setting.components.label
 import me.rerere.rikkahub.ui.pages.setting.components.typeName
 import java.io.File
 import kotlin.uuid.Uuid
+import me.rerere.rikkahub.ui.theme.RmShapeTokens
 import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.ui.theme.RmTheme
 
@@ -304,7 +305,7 @@ internal fun AssetRow(
 }
 
 private val AssetTileSize = 60.dp
-private val AssetTileShape = RoundedCornerShape(RmTheme.shapes.bubblePressed.dp)
+private val AssetTileShape = RoundedCornerShape(RmShapeTokens().bubblePressed.dp)
 
 @Composable
 private fun AssetTile(
