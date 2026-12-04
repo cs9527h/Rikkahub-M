@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import me.rerere.rikkahub.data.ai.memory.EmbeddingProvider
+import me.rerere.rikkahub.data.ai.memory.LocalDeterministicEmbeddingProvider
 import me.rerere.rikkahub.data.ai.memory.MemoryRecallEngine
 import me.rerere.rikkahub.data.ai.memory.MemoryVector
 import me.rerere.rikkahub.data.ai.memory.MemoryVectorIndex
@@ -59,11 +60,11 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
     private val writeLock = Mutex()
 
     /**
-     * RM-038 向量来源。默认 null：生产召回逐字节走纯关键词路径（与接入向量前一致）。
-     * 需要混合检索时由 DI / 测试注入 [EmbeddingProvider]（内置离线实现为
-     * [LocalDeterministicEmbeddingProvider]）；实现返回 null 或全部向量为空时同样回退。
+     * RM-038 向量来源。默认走内置离线实现 [LocalDeterministicEmbeddingProvider]；
+     * 置 null、实现返回 null 或全部向量为空时，召回逐字节回退纯关键词路径（与接入向量前一致）。
+     * 可在 DI / 测试里替换为其他 [EmbeddingProvider]。
      */
-    var embeddingProvider: EmbeddingProvider? = null
+    var embeddingProvider: EmbeddingProvider? = LocalDeterministicEmbeddingProvider()
 
     fun getFilesFlow(assistantId: String): Flow<List<MemoryFile>> =
         memoryDAO.getFilesOfAssistantFlow(assistantId).map { entities -> entities.map { it.toMemoryFile() } }
