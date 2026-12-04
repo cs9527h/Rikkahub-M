@@ -83,11 +83,12 @@ fun MaterialMarkdown(
     val resolved = merged.copy(color = merged.color.takeOrElse { LocalContentColor.current })
     // #638 markdown_render_ms：起点在组合开始，终点在节点首次放置（布局完成）。
     // 流式输出时内容每帧都在变，测到的只是半个文档，所以流式期间不测。
+    val renderContentHash = content.hashCode()
     val renderStartedAt = remember(content, streaming) {
         if (streaming) {
             MarkdownRenderTiming.NO_TOKEN
         } else {
-            MarkdownRenderTiming.begin(content.length)
+            MarkdownRenderTiming.begin(charCount = content.length, contentHash = renderContentHash)
         }
     }
     val renderTimingReported = remember(renderStartedAt) { AtomicBoolean(false) }
@@ -98,7 +99,8 @@ fun MaterialMarkdown(
             Modifier.onGloballyPositioned {
                 // onGloballyPositioned 会随滚动/重组反复回调；同一次渲染只记一次
                 if (renderTimingReported.compareAndSet(false, true)) {
-                    MarkdownRenderTiming.finish(renderStartedAt)
+                    // 去重键 = 内容 hash + 起点纳秒：同一组合里的重复回调只落一个样本
+                    MarkdownRenderTiming.finish(token = renderStartedAt, contentHash = renderContentHash)
                 }
             }
         }

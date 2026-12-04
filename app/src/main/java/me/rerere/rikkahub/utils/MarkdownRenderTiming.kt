@@ -11,8 +11,9 @@ import android.os.SystemClock
  * - 只测 256B..64KiB 的文档：几行的小片和几百 KB 的长文分布完全不同，混在一起 p95 没有意义；
  *   超出区间的不记录，而不是记一个「截断后的假值」；
  * - **关闭诊断时零开销**：`begin` 先看采集开关，关闭时连时钟都不读（调用方传进来的 `collecting` 也是先判后读）；
- * - **同一份文档只记一次**：`finish` 用起点时刻做 token 去重，重组/滚动导致 `onGloballyPositioned`
- *   反复触发时，同一次渲染只落一个样本。
+ * - **同一份文档只记一次**：`finish` 按 **(内容 hash, 起点纳秒)** 组合去重——只按起点会漏掉
+ *   「同一时刻开始渲染的两份不同文档」，只按 hash 会把同一文档的两次真实渲染合并成一次。
+ *   重组/滚动导致 `onGloballyPositioned` 反复触发时，同一次渲染只落一个样本。
  *
  * 不上报任何内容：没有正文、没有标题、没有块类型，只有毫秒数。
  */
@@ -33,6 +34,7 @@ object MarkdownRenderTiming {
      */
     fun begin(
         charCount: Int,
+        contentHash: Int = 0,
         collecting: Boolean = DiagnosticsMetrics.isCollecting(),
         nowNanos: () -> Long = { SystemClock.elapsedRealtimeNanos() },
     ): Long {
@@ -49,21 +51,27 @@ object MarkdownRenderTiming {
     @Synchronized
     fun finish(
         token: Long,
+        contentHash: Int = 0,
         nowNanos: () -> Long = { SystemClock.elapsedRealtimeNanos() },
     ): Boolean {
         if (token == NO_TOKEN || !DiagnosticsMetrics.isCollecting()) return false
-        if (token in recentTokens) return false
-        if (recentTokens.size >= MAX_RECENT_TOKENS) recentTokens.removeFirst()
-        recentTokens.addLast(token)
+        // 去重键必须同时包含内容 hash 与起点：同一时刻开始的两份不同文档不能互相吞掉
+        val key = contentHash.toLong() shl 40 or (token and MASK_40)
+        if (key in recentRenders) return false
+        if (recentRenders.size >= MAX_RECENT_TOKENS) recentRenders.removeFirst()
+        recentRenders.addLast(key)
         val elapsedMs = ((nowNanos() - token) / 1_000_000L).coerceAtLeast(0L)
         DiagnosticsMetrics.record(DiagnosticsMetrics.MetricId.MARKDOWN_RENDER_MS, elapsedMs)
         return true
     }
 
-    private val recentTokens = ArrayDeque<Long>()
+    /** 起点纳秒超过 40 位也没关系：只用于去重，不用它算耗时（耗时仍用原始 token）。 */
+    private const val MASK_40 = (1L shl 40) - 1
+
+    private val recentRenders = ArrayDeque<Long>()
 
     @Synchronized
     internal fun resetRecentTokens() {
-        recentTokens.clear()
+        recentRenders.clear()
     }
 }

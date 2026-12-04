@@ -233,8 +233,9 @@ class MarkdownRenderTimingTest {
     @Test
     fun `same render is recorded once no matter how many layout callbacks fire`() {
         val token = MarkdownRenderTiming.begin(charCount = 4_000, collecting = true, nowNanos = { 1_000_000_000L })
-        assertTrue(MarkdownRenderTiming.finish(token) { 1_040_000_000L })
-        assertTrue("重复回调不能再记一次", !MarkdownRenderTiming.finish(token) { 1_200_000_000L })
+        assertTrue(MarkdownRenderTiming.finish(token, contentHash = 42) { 1_040_000_000L })
+        assertTrue("重复回调不能再记一次", !MarkdownRenderTiming.finish(token, contentHash = 42) { 1_200_000_000L })
+
 
         val payload = DiagnosticsMetrics.snapshot("2.1.0", 34, "arm64-v8a", 2, "2026-12-04")
         val entry = payload.getJSONArray("metrics").let { arr ->
@@ -245,17 +246,31 @@ class MarkdownRenderTimingTest {
     }
 
     @Test
+    fun `two documents starting at the same instant are both recorded`() {
+        val token = MarkdownRenderTiming.begin(charCount = 4_000, collecting = true, nowNanos = { 1_000_000_000L })
+        assertTrue(MarkdownRenderTiming.finish(token, contentHash = 42) { 1_010_000_000L })
+        assertTrue(
+            "去重键必须包含内容 hash：起点相同但文档不同，不能被吞掉一个",
+            MarkdownRenderTiming.finish(token, contentHash = 43) { 1_020_000_000L },
+        )
+        val entry = DiagnosticsMetrics.snapshot("2.1.0", 34, "arm64-v8a", 2, "2026-12-04")
+            .getJSONArray("metrics")
+            .let { arr -> (0 until arr.length()).map { arr.getJSONObject(it) }.first { it.getString("id") == "markdown_render_ms" } }
+        assertEquals(2L, entry.getLong("count"))
+    }
+
+    @Test
     fun `collection turned off mid render drops the sample and clears pending data`() {
         val token = MarkdownRenderTiming.begin(charCount = 4_000, collecting = true, nowNanos = { 5_000_000_000L })
         DiagnosticsMetrics.setCollectionEnabled(false)
-        assertTrue(!MarkdownRenderTiming.finish(token) { 5_010_000_000L })
+        assertTrue(!MarkdownRenderTiming.finish(token, contentHash = 7) { 5_010_000_000L })
         assertTrue("关闭后不能留下任何待上传样本", !DiagnosticsMetrics.hasData())
     }
 
     @Test
     fun `markdown sample carries no document content`() {
         val token = MarkdownRenderTiming.begin(charCount = 4_000, collecting = true, nowNanos = { 1L })
-        MarkdownRenderTiming.finish(token) { 21L }
+        MarkdownRenderTiming.finish(token, contentHash = 9) { 21L }
         val payload = DiagnosticsMetrics.snapshot("2.1.0", 34, "arm64-v8a", 2, "2026-12-04").toString()
         assertTrue(payload.contains("markdown_render_ms"))
         assertEquals(
