@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.di
 
 import me.rerere.rikkahub.data.db.AppDatabase
+import me.rerere.rikkahub.ui.pages.admin.AdminConsoleVM
 import me.rerere.rikkahub.ui.pages.assistant.AssistantVM
 import me.rerere.rikkahub.ui.pages.assistant.detail.AssistantDetailVM
 import me.rerere.rikkahub.ui.pages.backup.BackupVM
@@ -15,6 +16,9 @@ import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceDetailVM
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceSshEditorVM
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceVM
 import me.rerere.rikkahub.ui.pages.favorite.FavoriteVM
+import me.rerere.rikkahub.ui.pages.feedback.FeedbackCenterVM
+import me.rerere.rikkahub.ui.pages.feedback.FeedbackComposeVM
+import me.rerere.rikkahub.ui.pages.feedback.FeedbackDetailVM
 import me.rerere.rikkahub.ui.pages.history.HistoryVM
 import me.rerere.rikkahub.ui.pages.imggen.ImgGenVM
 import me.rerere.rikkahub.ui.pages.mediacreation.MediaCreationSessionsVM
@@ -28,6 +32,7 @@ import me.rerere.rikkahub.ui.pages.setting.SettingVM
 import me.rerere.rikkahub.ui.pages.share.handler.ShareHandlerVM
 import me.rerere.rikkahub.ui.pages.stats.StatsVM
 import me.rerere.rikkahub.ui.pages.translator.TranslatorVM
+import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
@@ -46,6 +51,14 @@ val viewModelModule = module {
         )
     }
     viewModelOf(::ChatDrawerVM)
+    viewModelOf(::FeedbackCenterVM)
+    viewModelOf(::FeedbackComposeVM)
+    viewModel<FeedbackDetailVM> { params ->
+        FeedbackDetailVM(repository = get(), no = params.get())
+    }
+    viewModel<AdminConsoleVM> {
+        AdminConsoleVM(context = androidContext(), repository = get(), telemetry = get())
+    }
     viewModelOf(::SettingVM)
     viewModelOf(::DebugVM)
     viewModelOf(::HistoryVM)

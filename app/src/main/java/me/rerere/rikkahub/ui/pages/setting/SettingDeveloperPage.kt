@@ -131,9 +131,9 @@ fun SettingDeveloperPage() {
             item {
                 CardGroup {
                     item(
-                        onClick = { navController.navigate(Screen.SettingTelemetryStats) },
-                        headlineContent = { Text(stringResource(R.string.setting_telemetry_console)) },
-                        supportingContent = { Text("安装规模、活跃、版本与系统分布") },
+                        onClick = { navController.navigate(Screen.AdminConsole) },
+                        headlineContent = { Text(stringResource(R.string.admin_console_title)) },
+                        supportingContent = { Text(stringResource(R.string.admin_console_desc)) },
                     )
                 }
             }

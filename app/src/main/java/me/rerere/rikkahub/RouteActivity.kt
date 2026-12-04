@@ -119,6 +119,10 @@ import me.rerere.rikkahub.ui.pages.log.LogPage
 import me.rerere.rikkahub.ui.pages.mediacreation.MediaCreationPage
 import me.rerere.rikkahub.ui.pages.mediacreation.MediaCreationSessionsPage
 import me.rerere.rikkahub.ui.pages.search.SearchPage
+import me.rerere.rikkahub.ui.pages.admin.AdminConsolePage
+import me.rerere.rikkahub.ui.pages.feedback.FeedbackCenterPage
+import me.rerere.rikkahub.ui.pages.feedback.FeedbackComposePage
+import me.rerere.rikkahub.ui.pages.feedback.FeedbackDetailPage
 import me.rerere.rikkahub.ui.pages.setting.SettingAboutPage
 import me.rerere.rikkahub.ui.pages.setting.SettingDeveloperPage
 import me.rerere.rikkahub.ui.pages.setting.SettingTelemetryStatsPage
@@ -583,6 +587,22 @@ class RouteActivity : ComponentActivity() {
                                 SettingAboutPage()
                             }
 
+                            entry<Screen.FeedbackCenter> {
+                                FeedbackCenterPage()
+                            }
+
+                            entry<Screen.FeedbackCompose> {
+                                FeedbackComposePage()
+                            }
+
+                            entry<Screen.FeedbackDetail> { key ->
+                                FeedbackDetailPage(no = key.no)
+                            }
+
+                            entry<Screen.AdminConsole> {
+                                AdminConsolePage()
+                            }
+
                             entry<Screen.SettingDeveloper> {
                                 SettingDeveloperPage()
                             }
@@ -874,6 +894,20 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object SettingDeveloper : Screen
+
+    /** 帮助与反馈中心：官方公告、常见问题、公开反馈与「我的反馈」。 */
+    @Serializable
+    data object FeedbackCenter : Screen
+
+    @Serializable
+    data object FeedbackCompose : Screen
+
+    @Serializable
+    data class FeedbackDetail(val no: String) : Screen
+
+    /** 开发者模式里的统一管理员后台：统计、诊断、反馈共用一枚令牌。 */
+    @Serializable
+    data object AdminConsole : Screen
 
     @Serializable
     data object SettingTelemetryStats : Screen

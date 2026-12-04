@@ -1,0 +1,26 @@
+services:
+  feedback:
+    build:
+      context: .
+      args:
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - feedback-data:/data
+    # 只监听回环，TLS 与鉴权边界交给宿主 nginx
+    ports:
+      - "127.0.0.1:18081:8080"
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  feedback-data:

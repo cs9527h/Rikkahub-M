@@ -1,7 +1,7 @@
 package me.rerere.rikkahub.utils
 
-import androidx.core.content.edit
 import android.content.Context
+import androidx.core.content.edit
 
 /**
  * 开发者选项的本地状态。
@@ -28,5 +28,10 @@ object DeveloperOptions {
 
     fun setAdminToken(context: Context, token: String) {
         prefs(context).edit { putString(KEY_ADMIN_TOKEN, token.trim()) }
+    }
+
+    /** 主动退出管理：只清令牌，不影响开发者选项入口本身。 */
+    fun clearAdminToken(context: Context) {
+        prefs(context).edit { remove(KEY_ADMIN_TOKEN) }
     }
 }

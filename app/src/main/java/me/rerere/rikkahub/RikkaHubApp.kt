@@ -1,13 +1,11 @@
 package me.rerere.rikkahub
 
-import me.rerere.rikkahub.data.ai.memory.MemoryEmbeddingWiring
 import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.SystemClock
 import android.os.Trace
-import androidx.core.os.TraceCompat
 import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.ComposeFoundationFlags
@@ -16,6 +14,7 @@ import androidx.compose.runtime.tooling.ComposeStackTraceMode
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.os.TraceCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -31,9 +30,9 @@ import kotlinx.coroutines.runBlocking
 import me.rerere.common.android.appTempFolder
 import me.rerere.common.util.formatExceptionForLog
 import me.rerere.common.util.runCatchingCancellable
-import me.rerere.rikkahub.startup.StartupMaintenanceGate
 import me.rerere.rikkahub.data.ai.MemoryConsolidationScheduler
 import me.rerere.rikkahub.data.ai.memory.HistoryMemoryManager
+import me.rerere.rikkahub.data.ai.memory.MemoryEmbeddingWiring
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.files.AvatarStorage
 import me.rerere.rikkahub.data.files.FileFolders
@@ -45,19 +44,21 @@ import me.rerere.rikkahub.data.sync.BackupManager
 import me.rerere.rikkahub.data.sync.RestoreFailedException
 import me.rerere.rikkahub.di.appModule
 import me.rerere.rikkahub.di.dataSourceModule
+import me.rerere.rikkahub.di.feedbackModule
 import me.rerere.rikkahub.di.repositoryModule
 import me.rerere.rikkahub.di.viewModelModule
 import me.rerere.rikkahub.mate.MateAutoBackupWorker
 import me.rerere.rikkahub.service.MediaCreationService
 import me.rerere.rikkahub.service.WebServerService
+import me.rerere.rikkahub.startup.StartupMaintenanceGate
 import me.rerere.rikkahub.ui.hooks.warmUpRikahubPreferences
 import me.rerere.rikkahub.utils.CrashHandler
 import me.rerere.rikkahub.utils.DatabaseUtil
 import me.rerere.rikkahub.utils.Diagnostics
 import me.rerere.rikkahub.utils.DiagnosticsRuntimeMetrics
+import me.rerere.rikkahub.utils.JsonInstant
 import me.rerere.rikkahub.utils.UpdateChecker
 import me.rerere.telemetry.Telemetry
-import me.rerere.rikkahub.utils.JsonInstant
 import me.rerere.workspace.WorkspaceManager
 import me.rerere.workspace.deleteTreeNoFollow
 import org.koin.android.ext.android.get
@@ -118,7 +119,7 @@ class RikkaHubApp : Application() {
                 androidLogger()
                 androidContext(this@RikkaHubApp)
                 workManagerFactory()
-                modules(appModule, viewModelModule, dataSourceModule, repositoryModule)
+                modules(appModule, viewModelModule, dataSourceModule, repositoryModule, feedbackModule)
             }
         } finally {
             Trace.endSection()
@@ -265,7 +266,6 @@ class RikkaHubApp : Application() {
             }
         )
     }
-
 
     /** 首帧之后串行执行的启动维护：清理临时文件、校准文件表、解压内置技能。 */
     private fun startDeferredMaintenance() {

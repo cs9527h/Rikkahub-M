@@ -370,6 +370,7 @@ dependencies {
     implementation(project(":terminal"))
     implementation(project(":oauth"))
     implementation(project(":telemetry"))
+    implementation(project(":feedback"))
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar", "*.aar"))))
 
     // Leak Canary：仅 debug 构建启用，用于 RM-006/RM-064 的页面反复进出泄漏排查，不进入 Release。

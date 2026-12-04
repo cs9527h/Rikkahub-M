@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RM 反馈管理</title>
+<style>
+  :root { --bg:#f7f5f8; --card:#fff; --ink:#1c1b1f; --muted:#6b6771; --line:#e6e1ea; --brand:#6b4a6b; --brand-2:#f0e6ef; --warn:#b3261e; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#141216; --card:#1d1b21; --ink:#e9e5ef; --muted:#a49fab; --line:#2f2b36; --brand:#c9a9c6; --brand-2:#302733; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC",sans-serif; background:var(--bg); color:var(--ink); }
+  header { position:sticky; top:0; z-index:5; display:flex; gap:12px; align-items:center; padding:12px 16px; background:var(--card); border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0; flex:1; min-width:120px; }
+  input, select, textarea, button { font:inherit; color:inherit; }
+  input, select, textarea { padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:var(--bg); width:100%; }
+  button { padding:8px 14px; border:0; border-radius:999px; background:var(--brand); color:#fff; cursor:pointer; }
+  button.ghost { background:var(--brand-2); color:var(--brand); }
+  button.danger { background:var(--warn); }
+  main { padding:16px; max-width:1100px; margin:0 auto; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .row > * { flex:1 1 140px; }
+  .toolbar { margin-bottom:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; }
+  .card h3 { margin:0 0 6px; font-size:15px; }
+  .meta { color:var(--muted); font-size:12px; display:flex; gap:8px; flex-wrap:wrap; }
+  .body { white-space:pre-wrap; word-break:break-word; margin-top:8px; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:999px; background:var(--brand-2); color:var(--brand); font-size:12px; }
+  .tag.warn { background:#fbe2e0; color:var(--warn); }
+  .thumbs { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .thumbs img { width:88px; height:88px; object-fit:cover; border-radius:10px; border:1px solid var(--line); cursor:zoom-in; }
+  details { margin-top:8px; }
+  summary { cursor:pointer; color:var(--muted); font-size:13px; }
+  .timeline { border-left:2px solid var(--line); padding-left:12px; margin-top:10px; }
+  .timeline div { margin-bottom:8px; }
+  .timeline b { font-size:12px; color:var(--brand); }
+  .split { display:grid; gap:16px; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); }
+  @media (max-width: 900px) { .split { grid-template-columns:1fr; } }
+  #detail { position:sticky; top:76px; align-self:start; }
+  .hint { color:var(--muted); font-size:12px; }
+  .empty { text-align:center; color:var(--muted); padding:32px 0; }
+  .pager { display:flex; gap:8px; justify-content:center; margin-top:8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>RM 帮助与反馈 · 管理后台</h1>
+  <input id="token" type="password" placeholder="管理员令牌" style="max-width:220px;flex:0 0 auto">
+  <button id="login">登录</button>
+  <button class="ghost" id="logout">退出</button>
+</header>
+<main>
+  <div id="loginBox" class="card">
+    <p class="hint">令牌由服务端 <code>FEEDBACK_ADMIN_TOKEN</code> 提供，只存在本机 localStorage，不会写进 APK。</p>
+  </div>
+
+  <section id="app" hidden>
+    <div class="row toolbar">
+      <input id="q" placeholder="搜索标题/正文/编号">
+      <select id="fStatus"><option value="">全部状态</option></select>
+      <select id="fType"><option value="">全部类型</option></select>
+      <select id="fPublic"><option value="">全部公开状态</option>
+        <option value="pending">待审核</option><option value="approved">已公开</option>
+        <option value="none">私密</option><option value="rejected">已拒绝</option></select>
+      <button id="search">筛选</button>
+    </div>
+    <div class="row" style="margin-bottom:12px">
+      <button class="ghost" id="exportBtn">导出脱敏 JSON</button>
+      <button class="ghost" id="purgeBtn">立即执行过期清理</button>
+      <span class="hint" id="stats"></span>
+    </div>
+    <div class="split">
+      <div>
+        <div id="list"></div>
+        <div class="pager">
+          <button class="ghost" id="prev">上一页</button>
+          <span class="hint" id="pageInfo"></span>
+          <button class="ghost" id="next">下一页</button>
+        </div>
+      </div>
+      <div id="detail" class="card"><div class="empty">选择左侧一条反馈</div></div>
+    </div>
+  </section>
+</main>
+<script>
+const STATUS_LABEL = { pending:'待处理', accepted:'已受理', in_progress:'处理中', resolved:'已解决', wontfix:'暂不处理' };
+const TYPE_LABEL = { bug:'Bug', feature:'功能建议', ui:'界面体验', perf:'性能问题', other:'其他' };
+const PUBLIC_LABEL = { none:'私密', pending:'待审核', approved:'已公开', rejected:'已拒绝' };
+const PAGE_SIZE = 10;
+let page = 1, current = null;
+
+const $ = (id) => document.getElementById(id);
+const token = () => localStorage.getItem('rm-feedback-admin') || '';
+
+async function api(path, options = {}) {
+  const res = await fetch(path, {
+    ...options,
+    headers: { 'Authorization': 'Bearer ' + token(), ...(options.headers || {}) },
+  });
+  if (res.status === 401 || res.status === 403) { logout(); throw new Error('令牌无效'); }
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || ('HTTP ' + res.status));
+  return res.headers.get('content-type')?.includes('json') ? res.json() : res.text();
+}
+
+function text(tag, value, cls) {
+  const el = document.createElement(tag);
+  el.textContent = value == null ? '' : String(value);
+  if (cls) el.className = cls;
+  return el;
+}
+
+function logout() {
+  localStorage.removeItem('rm-feedback-admin');
+  $('app').hidden = true;
+  $('loginBox').hidden = false;
+}
+
+$('login').onclick = async () => {
+  localStorage.setItem('rm-feedback-admin', $('token').value.trim());
+  try { await loadStats(); await loadList(); $('app').hidden = false; $('loginBox').hidden = true; }
+  catch (e) { alert('登录失败：' + e.message); logout(); }
+};
+$('logout').onclick = logout;
+if (token()) { $('token').value = token(); $('login').click(); }
+
+for (const [id, map] of [['fStatus', STATUS_LABEL], ['fType', TYPE_LABEL]]) {
+  for (const [k, v] of Object.entries(map)) {
+    const o = document.createElement('option'); o.value = k; o.textContent = v; $(id).appendChild(o);
+  }
+}
+
+async function loadStats() {
+  const s = await api('v1/admin/stats');
+  const pending = s.by_status.pending || 0;
+  $('stats').textContent = `待处理 ${pending} · 今日新增 ${s.today} · 待审核公开 ${s.pending_public} · 保留 ${s.retention.resolved_days}/${s.retention.unresolved_days} 天`;
+}
+
+async function loadList() {
+  const params = new URLSearchParams({ page, size: PAGE_SIZE });
+  if ($('q').value.trim()) params.set('q', $('q').value.trim());
+  if ($('fStatus').value) params.set('status', $('fStatus').value);
+  if ($('fType').value) params.set('type', $('fType').value);
+  if ($('fPublic').value) params.set('public_state', $('fPublic').value);
+  const data = await api('v1/admin/feedback?' + params.toString());
+  const list = $('list');
+  list.replaceChildren();
+  if (!data.items.length) list.appendChild(text('div', '没有符合条件的反馈', 'empty'));
+  for (const item of data.items) {
+    const card = document.createElement('div');
+    card.className = 'card';
+    const head = document.createElement('div');
+    head.className = 'row';
+    head.style.alignItems = 'baseline';
+    head.appendChild(text('h3', `${item.no} · ${item.title}`));
+    head.appendChild(text('span', STATUS_LABEL[item.status] || item.status, 'tag'));
+    card.appendChild(head);
+    const meta = text('div', `${TYPE_LABEL[item.type] || item.type} · ${PUBLIC_LABEL[item.public_state]} · ${new Date(item.created_at).toLocaleString()} · ${item.messages.length} 条记录`, 'meta');
+    card.appendChild(meta);
+    card.appendChild(text('div', item.body.slice(0, 160), 'body'));
+    card.onclick = () => openDetail(item.no);
+    list.appendChild(card);
+  }
+  $('pageInfo').textContent = `第 ${data.page} 页 / 共 ${Math.max(1, Math.ceil(data.total / PAGE_SIZE))} 页（${data.total} 条）`;
+}
+
+$('search').onclick = () => { page = 1; loadList(); };
+$('prev').onclick = () => { if (page > 1) { page--; loadList(); } };
+$('next').onclick = () => { page++; loadList(); };
+$('exportBtn').onclick = async () => {
+  const data = await api('v1/admin/export?since_days=30');
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'rm-feedback-export.json';
+  a.click();
+};
+$('purgeBtn').onclick = async () => {
+  if (!confirm('按保留策略立即删除到期反馈及其附件？')) return;
+  const r = await api('v1/admin/purge', { method: 'POST' });
+  alert(`已删除 ${r.deleted} 条`);
+  loadList(); loadStats();
+};
+
+async function openDetail(no) {
+  const item = await api('v1/admin/feedback/' + encodeURIComponent(no));
+  current = item;
+  const box = $('detail');
+  box.replaceChildren();
+
+  const title = text('h3', `${item.no} · ${item.title}`);
+  box.appendChild(title);
+  box.appendChild(text('div', `${TYPE_LABEL[item.type]} · ${STATUS_LABEL[item.status]} · ${PUBLIC_LABEL[item.public_state]} · ${new Date(item.created_at).toLocaleString()}`, 'meta'));
+  if (item.contact) box.appendChild(text('div', '联系方式：' + item.contact, 'meta'));
+  if (item.resolved_version) box.appendChild(text('div', '修复版本：' + item.resolved_version, 'meta'));
+  box.appendChild(text('div', item.body, 'body'));
+
+  if (item.images.length) {
+    const thumbs = document.createElement('div');
+    thumbs.className = 'thumbs';
+    for (const image of item.images) {
+      const img = document.createElement('img');
+      img.src = 'v1/admin/images/' + image.url.split('/').pop() + '?token=' + encodeURIComponent(token());
+      img.onclick = () => window.open(img.src, '_blank');
+      thumbs.appendChild(img);
+    }
+    box.appendChild(thumbs);
+  }
+
+  if (item.diagnostics) {
+    const d = document.createElement('details');
+    d.appendChild(text('summary', '技术诊断（用户主动附带的粗粒度指标）'));
+    d.appendChild(text('pre', JSON.stringify(item.diagnostics, null, 2)));
+    box.appendChild(d);
+  }
+
+  const timeline = document.createElement('div');
+  timeline.className = 'timeline';
+  for (const m of item.messages) {
+    const row = document.createElement('div');
+    row.appendChild(text('b', ({ user:'用户', dev:'开发者', system:'系统' })[m.author] || m.author));
+    row.appendChild(text('div', m.body));
+    row.appendChild(text('div', new Date(m.created_at).toLocaleString(), 'hint'));
+    timeline.appendChild(row);
+  }
+  box.appendChild(timeline);
+
+  const reply = document.createElement('textarea');
+  reply.rows = 3;
+  reply.placeholder = '开发者回复（默认公开给该反馈作者；勾选后同时进入公开信息流）';
+  box.appendChild(reply);
+  const pub = document.createElement('label');
+  pub.className = 'hint';
+  const cb = document.createElement('input');
+  cb.type = 'checkbox'; cb.checked = true; cb.style.width = 'auto';
+  pub.append(cb, document.createTextNode(' 允许其他用户看到这条回复'));
+  box.appendChild(pub);
+
+  const actions = document.createElement('div');
+  actions.className = 'row';
+  const send = text('button', '发送回复');
+  send.onclick = async () => {
+    if (!reply.value.trim()) return;
+    await api(`v1/admin/feedback/${item.no}/reply`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ body: reply.value.trim(), public: cb.checked }),
+    });
+    openDetail(no); loadList(); loadStats();
+  };
+  actions.appendChild(send);
+
+  const statusSel = document.createElement('select');
+  for (const [k, v] of Object.entries(STATUS_LABEL)) {
+    const o = document.createElement('option'); o.value = k; o.textContent = v;
+    if (k === item.status) o.selected = true;
+    statusSel.appendChild(o);
+  }
+  actions.appendChild(statusSel);
+  const applyStatus = text('button', '更新状态');
+  applyStatus.onclick = async () => {
+    let version = null;
+    if (statusSel.value === 'resolved') version = prompt('修复版本号（可留空）') || null;
+    await api(`v1/admin/feedback/${item.no}/status`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: statusSel.value, resolved_version: version }),
+    });
+    openDetail(no); loadList(); loadStats();
+  };
+  actions.appendChild(applyStatus);
+  box.appendChild(actions);
+
+  const pubActions = document.createElement('div');
+  pubActions.className = 'row';
+  for (const [action, label] of [['approve','公开'], ['hide','下架待审'], ['reject','拒绝公开']]) {
+    const b = text('button', label, 'ghost');
+    b.onclick = async () => {
+      await api(`v1/admin/feedback/${item.no}/public`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
+      openDetail(no); loadList(); loadStats();
+    };
+    pubActions.appendChild(b);
+  }
+  const pin = text('button', item.pinned ? '取消置顶' : '置顶', 'ghost');
+  pin.onclick = async () => {
+    await api(`v1/admin/feedback/${item.no}/pin`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pinned: !item.pinned }),
+    });
+    openDetail(no); loadList();
+  };
+  pubActions.appendChild(pin);
+  box.appendChild(pubActions);
+
+  const danger = document.createElement('div');
+  danger.className = 'row';
+  danger.style.marginTop = '8px';
+  const del = text('button', '删除反馈及附件', 'danger');
+  del.onclick = async () => {
+    if (!confirm('删除后不可恢复，附件文件一并删除。继续？')) return;
+    await api('v1/admin/feedback/' + item.no, { method: 'DELETE' });
+    $('detail').replaceChildren(text('div', '已删除', 'empty'));
+    loadList(); loadStats();
+  };
+  danger.appendChild(del);
+  box.appendChild(danger);
+}
+</script>
+</body>
+</html>
