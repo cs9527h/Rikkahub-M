@@ -30,10 +30,11 @@ on:
 # 按 SHA 分组后每次 push 都有自己的排队位，再由 preflight 把"已经有更新提交"的运行
 # 在 30 秒内主动跳过，既不会互相顶掉，也不会让过期提交白占 20 分钟 runner。
 concurrency:
-  # PR 用 PR 号、master 用 ref：同一目标的新提交会取消上一轮，避免集成高峰时
-  # 一串过期 SHA 的 30 分钟全量构建把 runner 占满，真正最新的 master 反而排队。
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # PR 按 PR 号取消旧运行；master 按 SHA 分组且**不**取消——合并高峰期真正的旧运行由
+  # preflight 在 30 秒内跳过，不能靠 cancel 互相顶掉（#591 改成 ref + 无条件 cancel 后，
+  # 实测 master 连续多次被下一次合并取消，主线长期没有一份完整证据）。
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
