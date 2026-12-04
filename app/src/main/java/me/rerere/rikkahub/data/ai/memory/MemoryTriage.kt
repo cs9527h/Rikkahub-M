@@ -55,7 +55,9 @@ object MemoryTriageEngine {
         }
         val key = factKey(fact)
         // 完全相同的句子已经记过：直接忽略，避免同一条事实反复堆积
-        val duplicate = memories.firstOrNull { memory -> memory.statedKeys().contains(key) }
+        val duplicate = memories.firstOrNull { memory ->
+            !memory.isDeleted && !memory.isOutdated && memory.statedKeys().contains(key)
+        }
         if (duplicate != null) {
             return MemoryTriage(
                 MemorySuggestion.IGNORE,
@@ -118,9 +120,15 @@ object MemoryTriageEngine {
         return true
     }
 
-    /** 同一主题但说法相反：至少一方出现否定词，另一方没有。 */
-    internal fun conflicts(fact: String, memory: MemoryFile): Boolean =
-        negationOf(fact) != negationOf(memory.recallBody)
+    internal fun conflicts(fact: String, memory: MemoryFile): Boolean {
+        val body = memory.recallBody
+        if (MemoryConflictDetector.hasContradiction(fact, body)) return true
+        val grams = gramsOf(fact)
+        val negated = negationOf(fact)
+        return MemoryConflictDetector.facts(body).any { line ->
+            negated != negationOf(line) && containment(grams, gramsOf(line)) >= CONFLICT_THRESHOLD
+        }
+    }
 
     /** 明确的多字否定词组。 */
     private val negations = listOf(

@@ -1,5 +1,8 @@
 package me.rerere.rikkahub.data.ai.memory
 
+import java.text.Normalizer
+import java.util.Locale
+
 /**
  * 记忆写入前的轻量冲突检查。
  *
@@ -39,8 +42,20 @@ object MemoryConflictDetector {
     private val bullet = Regex("""^\s*(?:[-*+]|\d+[.)])\s+""")
     private val stated = Regex("""^\[stated]\s*""", RegexOption.IGNORE_CASE)
     private val punctuation = Regex("""[\p{P}\p{S}\s]+""")
-    private val digits = Regex("""\d+(?:\.\d+)?""")
-    private val negations = listOf("不", "没", "无", "未", "别", "never", "not", "no ", "don't", "doesn't", "isn't")
+    private val digits = Regex("""(?<![0-9])[+−-]?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:[.:/-][0-9]+)*%?""")
+    private val hanTime = Regex("""[〇零一二两三四五六七八九十]{1,4}(?=[年月日号点时分秒])""")
+    private val englishNegation = Regex("""\b(?:never|not|no|[a-z]+n['’]t)\b""")
+    private val chineseNegation = Regex("""不(?!过|同|错|少|但|仅|管|论|久|断|然)|没(?!事)|无(?:法|需|害|效)|未(?!来|知)|别(?:再|用|吃|喝)""")
+
+    private data class Fact(val text: String) {
+        private val canonical = Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase(Locale.ROOT)
+        private val timeNormalized = hanTime.replace(canonical) { match -> hanNumber(match.value) }
+        val normalized = punctuation.replace(timeNormalized, "")
+        val numbers = digits.findAll(timeNormalized).map { it.value.replace(",", "").replace('−', '-') }.toList()
+        val numberTemplate = punctuation.replace(digits.replace(timeNormalized, ""), "")
+        val negated = englishNegation.containsMatchIn(canonical) || chineseNegation.containsMatchIn(canonical)
+        val duplicateKey = normalized to numbers
+    }
 
     /**
      * 找出与旧条目完全相同的条目（只忽略标点、大小写、子弹符与 `[stated]` 前缀）。
@@ -49,62 +64,56 @@ object MemoryConflictDetector {
      * 由模型读原文后决定覆盖还是合并，不在代码里做有损合并。
      */
     fun findDuplicates(incoming: String, existingBody: String): List<Duplicate> {
-        val existingFacts = facts(existingBody)
-        if (existingFacts.isEmpty()) return emptyList()
-        val byNormalized = existingFacts
-            .map { it to normalize(it) }
-            .filter { it.second.length >= MIN_DUPLICATE_LENGTH }
-            .groupBy({ it.second }, { it.first })
-        if (byNormalized.isEmpty()) return emptyList()
-        val result = mutableListOf<Duplicate>()
-        for (fact in facts(incoming)) {
-            val normalized = normalize(fact)
-            if (normalized.length < MIN_DUPLICATE_LENGTH) continue
-            val existing = byNormalized[normalized]?.firstOrNull() ?: continue
-            result += Duplicate(existing = existing, incoming = fact)
+        val byKey = facts(existingBody).map(::Fact)
+            .filter { it.normalized.length >= MIN_DUPLICATE_LENGTH }
+            .groupBy { it.duplicateKey }
+        if (byKey.isEmpty()) return emptyList()
+        return facts(incoming).map(::Fact).mapNotNull { fact ->
+            val existing = byKey[fact.duplicateKey]?.firstOrNull() ?: return@mapNotNull null
+            Duplicate(existing = existing.text, incoming = fact.text)
         }
-        return result
     }
 
     fun findConflicts(incoming: String, existingBody: String): List<Conflict> {
-        val incomingFacts = facts(incoming)
+        val incomingFacts = facts(incoming).map(::Fact).filter { it.normalized.length >= 4 }
         if (incomingFacts.isEmpty()) return emptyList()
-        val existingFacts = facts(existingBody)
+        val existingFacts = facts(existingBody).map(::Fact).filter { it.normalized.length >= 4 }
         if (existingFacts.isEmpty()) return emptyList()
 
         val result = mutableListOf<Conflict>()
         for (newFact in incomingFacts) {
-            val normalizedNew = normalize(newFact)
-            if (normalizedNew.length < 4) continue
             for (oldFact in existingFacts) {
-                val normalizedOld = normalize(oldFact)
-                if (normalizedOld.length < 4) continue
-                if (normalizedNew == normalizedOld) continue
-                val similarity = similarity(normalizedNew, normalizedOld)
-                // 两边都带数字时，字符差异会集中在数字本身，允许更低的整体相似度。
-                val bothHaveNumbers = numbers(newFact).isNotEmpty() && numbers(oldFact).isNotEmpty()
-                val threshold = if (bothHaveNumbers) 0.35 else MIN_SIMILARITY
-                if (similarity < threshold) continue
-
-                val reason = conflictReason(newFact, oldFact, similarity) ?: continue
-                result += Conflict(existing = oldFact, incoming = newFact, reason = reason)
+                if (newFact.duplicateKey == oldFact.duplicateKey) continue
+                val similarity = similarity(newFact.normalized, oldFact.normalized)
+                val reason = explicitConflict(newFact, oldFact, similarity)
+                    ?: "表述几乎相同但内容有差异".takeIf { similarity >= NEAR_DUPLICATE_SIMILARITY }
+                    ?: continue
+                result += Conflict(existing = oldFact.text, incoming = newFact.text, reason = reason)
                 if (result.size >= MAX_CONFLICTS) return result
             }
         }
         return result
     }
 
-    private fun conflictReason(incoming: String, existing: String, similarity: Double): String? {
-        if (hasNegation(incoming) != hasNegation(existing)) {
+    /** Compares individual statements so a different bullet cannot supply the note's polarity. */
+    internal fun hasContradiction(incoming: String, existingBody: String): Boolean {
+        val fact = Fact(incoming)
+        return facts(existingBody).map(::Fact).any { old ->
+            explicitConflict(fact, old, similarity(fact.normalized, old.normalized)) != null
+        }
+    }
+
+    private fun explicitConflict(incoming: Fact, existing: Fact, similarity: Double): String? {
+        if (similarity >= MIN_SIMILARITY && incoming.negated != existing.negated) {
             return "一条是肯定表述，另一条是否定表述"
         }
-        val newNumbers = numbers(incoming)
-        val oldNumbers = numbers(existing)
-        if (newNumbers.isNotEmpty() && oldNumbers.isNotEmpty() && newNumbers != oldNumbers) {
+        val newNumbers = incoming.numbers
+        val oldNumbers = existing.numbers
+        val sameTemplate = incoming.numberTemplate.length >= 3 && incoming.numberTemplate == existing.numberTemplate
+        if (newNumbers.isNotEmpty() && oldNumbers.isNotEmpty() && newNumbers != oldNumbers &&
+            (sameTemplate || similarity >= MIN_SIMILARITY)
+        ) {
             return "同一件事的数字不一致"
-        }
-        if (similarity >= NEAR_DUPLICATE_SIMILARITY) {
-            return "表述几乎相同但内容有差异"
         }
         return null
     }
@@ -116,20 +125,9 @@ object MemoryConflictDetector {
             .filter { it.isNotEmpty() }
             .filterNot { it.startsWith("#") || it.startsWith("<!--") || it.startsWith("```") }
             .map { line -> bullet.replace(line, "") }
-            .map { line -> stated.replace(line, "").trim() }
+            .map { line -> stated.replace(line, "").substringBefore("<!--").trim() }
             .filter { it.isNotEmpty() }
             .toList()
-
-    internal fun normalize(text: String): String =
-        punctuation.replace(text.lowercase(), "")
-
-    internal fun hasNegation(text: String): Boolean {
-        val lower = text.lowercase()
-        return negations.any { lower.contains(it) }
-    }
-
-    internal fun numbers(text: String): List<String> =
-        digits.findAll(text).map { it.value.trimEnd('.') }.toList()
 
     internal fun similarity(a: String, b: String): Double {
         if (a == b) return 1.0
@@ -144,4 +142,14 @@ object MemoryConflictDetector {
 
     private fun bigrams(text: String): Set<String> =
         (0 until text.length - 1).mapTo(HashSet()) { text.substring(it, it + 2) }
+
+    private fun hanNumber(text: String): String {
+        val digits = text.replace('〇', '零').replace('两', '二')
+        fun value(char: Char) = "零一二三四五六七八九".indexOf(char)
+        if ('十' !in digits) return digits.map(::value).joinToString("")
+        val before = digits.substringBefore('十')
+        val after = digits.substringAfter('十')
+        if (before.length > 1 || after.length > 1 || '十' in after) return text
+        return ((before.singleOrNull()?.let(::value) ?: 1) * 10 + (after.singleOrNull()?.let(::value) ?: 0)).toString()
+    }
 }

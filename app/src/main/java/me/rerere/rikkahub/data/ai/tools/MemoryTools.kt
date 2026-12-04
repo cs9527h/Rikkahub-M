@@ -16,7 +16,6 @@ import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.memory.MemoryConflictDetector
-import me.rerere.rikkahub.data.ai.memory.MemoryDropReason
 import me.rerere.rikkahub.data.ai.memory.MemoryGateRejections
 import me.rerere.rikkahub.data.ai.memory.MemoryScopes
 import me.rerere.rikkahub.data.ai.memory.MemoryValueGate
@@ -86,7 +85,7 @@ fun buildMemoryTools(
         },
         execute = { args -> run {
             val path = args.string("path")
-            val content = args.string("content")
+            var content = args.string("content")
             val ifVersion = args.string("if_version")
             if (valueGate != null && ifVersion == MemoryRepository.NEW_FILE_VERSION) {
                 // 新建文件是自动整理最常走的路径：整段都是噪声时直接拒绝，别把它变成一份
@@ -94,26 +93,26 @@ fun buildMemoryTools(
                 val stored = repository.getFile(assistantId, path)?.let { statedFactKeys(it.body) }.orEmpty()
                 val judged = valueGate.judgeBody(content, stored)
                 MemoryGateRejections.recordAll(judged.dropped)
-                if (judged.kept.isEmpty() && judged.dropped.isNotEmpty()) {
+                if (judged.kept.isEmpty()) {
                     return@run toolOutput {
                         put("status", "skipped")
                         put("path", path)
                         put(
                             "message",
                             "Nothing here is durable enough to remember, so the file was not created. " +
-                                "Reason: ${judged.dropped.first().reason?.label ?: "noise"}. " +
+                                "Reason: ${judged.dropped.firstOrNull()?.reason?.label ?: "no facts"}. " +
                                 "Do not retry with the same text; skip it instead.",
                         )
                         put("dropped", buildJsonArray {
                             judged.dropped.take(5).forEach { verdict ->
                                 add(buildJsonObject {
-                                    put("text", verdict.text)
                                     put("reason", verdict.reason?.name ?: "")
                                 })
                             }
                         })
                     }
                 }
+                content = checkNotNull(judged.filteredBody)
             }
             guarded(content) {
                 repository.writeFile(assistantId, path, content, ifVersion, requireActive = true)
@@ -162,27 +161,28 @@ fun buildMemoryTools(
         },
         execute = { args -> run {
             val path = args.string("path")
-            val content = args.string("content")
+            var content = args.string("content")
             if (content.isBlank()) error("content must not be blank")
+            val existing = repository.getFile(assistantId, path)?.takeUnless { it.isOutdated }
             if (valueGate != null) {
-                val stored = repository.getFile(assistantId, path)?.let { statedFactKeys(it.body) }.orEmpty()
-                val verdict = valueGate.judgeMemoryLine(content, stored)
-                if (verdict.dropped) {
-                    MemoryGateRejections.record(verdict.reason ?: MemoryDropReason.FILLER_ONLY)
+                val stored = existing?.let { statedFactKeys(it.body) }.orEmpty()
+                val judged = valueGate.judgeBody(content, stored)
+                MemoryGateRejections.recordAll(judged.dropped)
+                if (judged.kept.isEmpty()) {
                     return@run toolOutput {
                         put("status", "skipped")
                         put("path", path)
                         put(
                             "message",
-                            "This line was not appended: ${verdict.reason?.label ?: "noise"}. " +
+                            "This line was not appended: ${judged.dropped.firstOrNull()?.reason?.label ?: "no facts"}. " +
                                 "Only durable, user-stated facts belong in memory; skip it.",
                         )
                     }
                 }
+                content = checkNotNull(judged.filteredBody)
             }
             // 先看旧条目：同一个文件里已经有肯定/否定相反、数字不同或几乎同文的条目时，
             // 不直接追加，而是把旧条目和当前版本交回模型，让它读完后用 str_replace 合并。
-            val existing = repository.getFile(assistantId, path)
             val duplicates = existing
                 ?.let { MemoryConflictDetector.findDuplicates(content, it.body) }
                 .orEmpty()
