@@ -41,7 +41,7 @@ class ConversationDeleteGateTest {
 
         assertSame(target, confirmed)
         assertNull(gate.pending)
-        assertNull(gate.takeConfirmed(), "重复确认不能再次删除同一条会话")
+        assertNull("重复确认不能再次删除同一条会话", gate.takeConfirmed())
     }
 
     @Test
