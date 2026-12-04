@@ -112,6 +112,66 @@ class ChatAdaptivePolicyTest {
             after.drawerWidthDp <= before.drawerWidthDp)
     }
 
+    private data class DeviceProfile(
+        val name: String,
+        val widthDp: Float,
+        val heightDp: Float,
+        val expectTwoPane: Boolean,
+    )
+
+    @Test
+    fun `phone foldable tablet and landscape profiles keep a readable detail pane`() {
+        val profiles = listOf(
+            DeviceProfile("手机竖屏", 360f, 800f, false),
+            DeviceProfile("折叠屏合上", 280f, 650f, false),
+            DeviceProfile("折叠屏展开", 673f, 780f, true),
+            DeviceProfile("手机横屏", 800f, 360f, true),
+            DeviceProfile("平板竖屏", 800f, 1280f, true),
+            DeviceProfile("平板横屏", 1280f, 800f, true),
+        )
+        profiles.forEach { profile ->
+            val layout = ChatAdaptivePolicy.layoutFor(profile.widthDp, 1f)
+            assertEquals(
+                "${profile.name} 双栏判定应为 ${profile.expectTwoPane}",
+                profile.expectTwoPane,
+                layout.twoPane,
+            )
+            assertTrue(
+                "${profile.name} 正文区不能小于 ${ChatAdaptivePolicy.MIN_DETAIL_PANE_WIDTH_DP}dp，实际 ${layout.detailWidthDp}",
+                layout.detailWidthDp >= ChatAdaptivePolicy.MIN_DETAIL_PANE_WIDTH_DP,
+            )
+            if (layout.twoPane) {
+                assertEquals(
+                    "${profile.name} 列表栏 + 正文区 = 窗口宽度",
+                    profile.widthDp,
+                    layout.drawerWidthDp + layout.detailWidthDp,
+                    0.01f,
+                )
+            } else {
+                assertEquals(
+                    "${profile.name} 单栏正文区就是窗口宽度",
+                    profile.widthDp,
+                    layout.detailWidthDp,
+                    0.01f,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `widening from phone to tablet keeps the detail pane above the readable floor`() {
+        // Phone → Foldable → Tablet：逐级变宽，正文区始终不低于可读下限；
+        // 跨断点从单栏切双栏时正文区会让出列表栏宽度，但不允许被挤到下限以下。
+        val widths = listOf(360f, 599f, 600f, 673f, 800f, 1024f, 1280f)
+        widths.forEach { width ->
+            val detail = ChatAdaptivePolicy.detailPaneWidthDp(width, 1f)
+            assertTrue(
+                "width=$width detail=$detail 不应小于正文下限 ${ChatAdaptivePolicy.MIN_DETAIL_PANE_WIDTH_DP}",
+                detail >= ChatAdaptivePolicy.MIN_DETAIL_PANE_WIDTH_DP,
+            )
+        }
+    }
+
     @Test
     fun `单栏时详情宽度就是窗口宽度`() {
         assertEquals(360f, ChatAdaptivePolicy.detailPaneWidthDp(360f, 1f), 0.01f)
