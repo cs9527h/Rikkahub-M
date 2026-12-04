@@ -134,7 +134,8 @@ class ChatMessageMenuTest {
                                 onCopy = {},
                                 onDelete = { deleted += message.id },
                                 onEdit = {},
-                                onQuote = { quoted += it },
+                                // 菜单的「引用」不带参数：按下的那一段由 ChatMessage 自己捕获
+                                onQuote = {},
                                 onShare = {},
                                 onFork = {},
                                 onSelectAndCopy = {},

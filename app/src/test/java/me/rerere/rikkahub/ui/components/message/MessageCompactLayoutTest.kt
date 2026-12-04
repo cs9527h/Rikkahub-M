@@ -54,16 +54,23 @@ class MessageCompactLayoutTest {
     }
 
     @Test
-    fun `sections rebuild exactly the flat menu in canonical order`() {
+    fun `sections rebuild exactly the flat menu without losing or duplicating anything`() {
         val availability = fullAssistant
         val flat = messageMenuActions(availability)
         val layout = messageMenuLayout(availability)
 
-        assertEquals(flat, layout.all)
+        // 三段拼回去必须和原始菜单是同一批动作：主操作行会重排（常用项提前），
+        // 所以比的是集合与「段内相对顺序」，不是逐项位置。
+        assertEquals("三段拼回去少了或多了动作", flat.toSet(), layout.all.toSet())
+        assertEquals("同一项动作不能在菜单里出现两次", layout.all.size.toLong(), layout.all.distinct().size.toLong())
         assertEquals("删除必须单独一段且在最后", listOf(MessageActionId.Delete), layout.danger)
+        assertEquals("删除必须是整份菜单的最后一项", flat.last(), layout.all.last())
         assertFalse("删除不能出现在主操作行", MessageActionId.Delete in layout.primary)
         assertFalse("删除不能混进「更多」", MessageActionId.Delete in layout.overflow)
-        assertEquals("同一项动作不能在菜单里出现两次", layout.all.size, layout.all.distinct().size)
+
+        // 折叠段沿用 CANONICAL_ORDER：展开后仍然是从高频到低频
+        val flatOverflowOrder = flat.filter { it in layout.overflow }
+        assertEquals("折叠段的顺序不能被打乱", flatOverflowOrder, layout.overflow)
     }
 
     @Test
@@ -92,32 +99,22 @@ class MessageCompactLayoutTest {
 
     @Test
     fun `a degraded message still gets a compact menu`() {
-        val bare = messageMenuLayout(
-            MessageMenuAvailability(
-                isAssistantMessage = true,
-                hasTextContent = false,
-                ttsAvailable = false,
-                canTranslate = false,
-                canQuote = false,
-                canToggleFavorite = false,
-                canRetryStep = false,
-                canRegenerate = false,
-            )
+        val bareAvailability = MessageMenuAvailability(
+            isAssistantMessage = true,
+            hasTextContent = false,
+            ttsAvailable = false,
+            canTranslate = false,
+            canQuote = false,
+            canToggleFavorite = false,
+            canRetryStep = false,
+            canRegenerate = false,
         )
+        val bare = messageMenuLayout(bareAvailability)
         assertTrue("什么都不可用时也必须还有能点的项", bare.primary.isNotEmpty())
         assertEquals(listOf(MessageActionId.Delete), bare.danger)
-        assertEquals(messageMenuActions(
-            MessageMenuAvailability(
-                isAssistantMessage = true,
-                hasTextContent = false,
-                ttsAvailable = false,
-                canTranslate = false,
-                canQuote = false,
-                canToggleFavorite = false,
-                canRetryStep = false,
-                canRegenerate = false,
-            )
-        ), bare.all)
+        // 同样的可用性再算一次原始菜单，确认降级场景也没有漏项或重复
+        assertEquals(messageMenuActions(bareAvailability).toSet(), bare.all.toSet())
+        assertEquals(bare.all.size.toLong(), bare.all.distinct().size.toLong())
     }
 
     // ---- 用量弹窗 ----
