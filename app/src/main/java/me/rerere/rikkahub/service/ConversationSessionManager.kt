@@ -47,6 +47,9 @@ class ConversationSessionManager(
         )
         // Publish the actual registry, so collectors never observe a version before insertion.
         sessions.value = sessions.value + (conversationId to session)
+        // 也可能是「只是读一下 Flow」建出来的占位会话：它没有人 release，排一次空闲检查，
+        // 否则注册表只增不减（Web API 按 id 读会话时一个 id 一条）。
+        session.schedulePlaceholderIdleCheck()
         session
     }
 
