@@ -289,6 +289,13 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
                         supportingContent = { Text(stringResource(R.string.setting_page_about_desc)) },
                         headlineContent = { Text(stringResource(R.string.setting_page_about)) },
                     )
+                    // #695：紧接「关于」、在「快速入门」之前，入口顺序是 issue 明写的验收点
+                    item(
+                        onClick = { navController.navigate(Screen.HelpFeedback) },
+                        leadingContent = { CardGroupIcon(HugeIcons.Megaphone01, containerColor = containerColor, contentColor = contentColor) },
+                        supportingContent = { Text(stringResource(R.string.feedback_setting_entry_desc)) },
+                        headlineContent = { Text(stringResource(R.string.feedback_setting_entry)) },
+                    )
                     item(
                         onClick = { navController.navigate(Screen.QuickStart) },
                         leadingContent = { CardGroupIcon(HugeIcons.Rocket01, containerColor = containerColor, contentColor = contentColor) },

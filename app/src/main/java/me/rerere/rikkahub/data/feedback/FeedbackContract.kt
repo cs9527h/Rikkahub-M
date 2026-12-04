@@ -242,7 +242,10 @@ data class AdminFeedbackItem(
     /** 列表里是附件数量；详情里是附件元数据，见 [AdminFeedbackDetail]。 */
     val attachments: Int = 0,
     val cursor: Long = 0,
-)
+) {
+    val categoryValue: FeedbackCategory get() = FeedbackCategory.fromWire(category)
+    val statusValue: FeedbackStatus get() = FeedbackStatus.fromWire(status)
+}
 
 @Serializable
 data class AdminFeedbackStats(
