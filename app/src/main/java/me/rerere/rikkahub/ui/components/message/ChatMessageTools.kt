@@ -50,7 +50,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import me.rerere.ai.ui.ToolApprovalState
 import me.rerere.ai.ui.UIMessagePart
-import me.rerere.ai.util.parseToolFailureSummary
+import me.rerere.ai.util.parseToolFailureSummaryFromOutput
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.BubbleChatQuestion
 import me.rerere.hugeicons.stroke.Cancel01
@@ -179,15 +179,13 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
     val images = tool.output.filterIsInstance<UIMessagePart.Image>()
     val duration = rememberToolDuration(tool, loading)
 
-    // RM-056: 工具失败时给用户看「原因 + 下一步」，而不是整段带 type= 的原文（原文仍在详情里）
-    val failure = remember(tool, outputUnparsable) {
-        if (!outputUnparsable) {
-            null
-        } else {
-            parseToolFailureSummary(
-                tool.output.filterIsInstance<UIMessagePart.Text>().joinToString("\n") { it.text }
-            )
-        }
+    // RM-056: 工具失败时给用户看「原因 + 下一步」，而不是整段带 type= 的原文（原文仍在详情里）。
+    // 失败文案被 errorOutput 包成了合法 JSON `{"error": ...}`，所以不能只在「输出解析不出 JSON」
+    // 时才找摘要；这里两种形态都解，匹配不到固定格式就返回 null，走原有渲染。
+    val failure = remember(tool) {
+        parseToolFailureSummaryFromOutput(
+            tool.output.filterIsInstance<UIMessagePart.Text>().joinToString("\n") { it.text }
+        )
     }
 
     // 摘要由注册的渲染器决定; 图片输出、拒绝原因与工具失败为所有工具通用

@@ -1,5 +1,9 @@
 package me.rerere.ai.util
 
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+
 /**
  * 工具失败结果的结构化视图，供 UI 直接展示「发生了什么 / 下一步做什么」。
  *
@@ -34,4 +38,22 @@ fun parseToolFailureSummary(text: String): ToolFailureSummary? {
         action = tail.substring(separator + 2),
         type = type,
     )
+}
+
+/**
+ * 从工具步骤的整段输出里解析失败摘要，兼容两种形态：
+ *
+ * 1. 纯文本（旧输出、被截断的预览、MCP 不可用文案）；
+ * 2. `AgentLoop.errorOutput` 把分类文案包成的 `{"error": "..."}`——它是合法 JSON，
+ *    不能靠「输出不是 JSON」来判定失败，否则原因 + 下一步卡片永远不会出现。
+ *
+ * 解析不到（普通工具结果、别的 `error` 码、被模型改写过的文本）返回 null，UI 走原有渲染。
+ */
+fun parseToolFailureSummaryFromOutput(text: String): ToolFailureSummary? {
+    val trimmed = text.trim()
+    parseToolFailureSummary(trimmed)?.let { return it }
+    val root = runCatching { json.parseToJsonElement(trimmed) }.getOrNull() as? JsonObject ?: return null
+    val errorText = root["error"]?.let { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }
+        ?: return null
+    return parseToolFailureSummary(errorText)
 }
