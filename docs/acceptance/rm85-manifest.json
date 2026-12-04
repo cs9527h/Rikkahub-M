@@ -1096,7 +1096,7 @@
       ],
       "blockers": [],
       "evidence_gap": false,
-      "note": "**自动化回归** — 新增修复均有测试。，在 master push 时审计最新 v2 tag 以来的修复型提交：`v2.0.0..master` 13 个修复型提交 0 违规，2 条人工复核豁免写在 `scripts/ci/rm072_exceptions.tsv`。**未覆盖**：豁免条目本身只保证「行为有既有用"
+      "note": "**自动化回归** — 新增修复均有测试。，在 master push 时审计最新 v2 tag 以来的修复型提交：`v2.0.0..master` 本轮 20 个修复型提交 0 违规，2 条人工复核豁免写在 `scripts/ci/rm072_exceptions.tsv`。**未覆盖**：豁免条目本身只保证「行为有"
     },
     {
       "id": "RM-073",

@@ -13,7 +13,7 @@
 
 **本条完成**
 
-- RM-072 勾选：`check_regression_evidence.py` 逐 PR 拦「改生产代码不带测试」；新增 `scripts/ci/audit_fix_coverage.py` 在 master push 时审计 `v2.0.0..HEAD` 的修复型提交（本分支 9 例单测；审计结果 13 个修复型提交 0 违规，2 条人工复核豁免见 `scripts/ci/rm072_exceptions.tsv`）。#514 的删除确认契约由 `ConversationDeleteGateTest` 补齐，抽屉改为经 `ConversationDeleteGate` 登记、确认后才删除。
+- RM-072 勾选：`check_regression_evidence.py` 逐 PR 拦「改生产代码不带测试」；新增 `scripts/ci/audit_fix_coverage.py` 在 master push 时审计 `v2.0.0..HEAD` 的修复型提交（本分支 9 例单测；审计结果本轮 20 个修复型提交 0 违规，2 条人工复核豁免见 `scripts/ci/rm072_exceptions.tsv`）。#514 的删除确认契约由 `ConversationDeleteGateTest` 补齐，抽屉改为经 `ConversationDeleteGate` 登记、确认后才删除。
 - 明确未覆盖：豁免只证明「行为有既有用例」，不等于抽屉点击路径的真机回归；RM-014 仍按真机待验处理。
 
 ## 2026-12-04 · 2.1.0 排空轮第二轮：批量合入与门禁修正
