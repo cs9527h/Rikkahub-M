@@ -27,6 +27,7 @@ import kotlin.uuid.Uuid
  * 坐标口径：`window.start` 是当前数组的局部下标；全局起点换算由 `rebaseHistory` 负责，
  * 断言时不能拿局部 start 直接比全局下标（与 `ChatHistoryRetentionTest` 同一约定）。
  */
+@ChatWindowGate
 @RunWith(AndroidJUnit4::class)
 class LongChatEditDeleteBranchStressTest {
 

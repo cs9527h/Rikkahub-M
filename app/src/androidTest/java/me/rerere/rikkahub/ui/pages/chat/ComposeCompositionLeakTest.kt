@@ -34,6 +34,7 @@ import java.lang.ref.WeakReference
  * 注意：这里不接真实 ChatPage/ChatVM（需要 Koin 与数据库）；覆盖的是 Composition 释放契约。
  * 真实 ViewModel 生命周期释放仍需真机/仪器化页面路由验收。
  */
+@ChatWindowGate
 @RunWith(AndroidJUnit4::class)
 class ComposeCompositionLeakTest {
 
