@@ -57,6 +57,7 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 import kotlin.math.max
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 /** 统计看板接口：只读聚合数据，凭管理员令牌访问。 */
 private const val STATS_ENDPOINT = "https://8.133.167.195/telemetry/admin/api/stats?days=30"
@@ -137,8 +138,8 @@ fun SettingTelemetryStatsPage() {
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = innerPadding + PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = innerPadding + PaddingValues(horizontal = RmSpace.Lg.value, vertical = RmSpace.Sm.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
         ) {
             if (token.isBlank() || editingToken) {
                 item {
@@ -149,8 +150,8 @@ fun SettingTelemetryStatsPage() {
                         ),
                     ) {
                         Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.padding(RmSpace.Lg.value),
+                            verticalArrangement = Arrangement.spacedBy(RmSpace.Snug.value),
                         ) {
                             Text(
                                 if (token.isBlank()) "输入管理员密码" else "重新绑定密码",
@@ -190,7 +191,7 @@ fun SettingTelemetryStatsPage() {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 32.dp),
+                            .padding(vertical = RmSpace.Xxxl.value),
                         contentAlignment = Alignment.Center,
                     ) { CircularProgressIndicator() }
                 }
@@ -262,17 +263,17 @@ private fun StatusCard(snapshot: TelemetryStats) {
         ),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = RmSpace.Lg.value, vertical = RmSpace.Md.value),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Snug.value),
         ) {
             Box(
                 modifier = Modifier
-                    .size(8.dp)
-                    .clip(RoundedCornerShape(4.dp))
+                    .size(RmSpace.Sm.value)
+                    .clip(RoundedCornerShape(RmSpace.Xs.value))
                     .background(color),
             )
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value)) {
                 Text(
                     if (snapshot.paused) "采集已暂停" else "采集运行中",
                     style = MaterialTheme.typography.titleSmall,
@@ -300,7 +301,7 @@ private fun OverviewCard(snapshot: TelemetryStats) {
         ),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(RmSpace.Lg.value),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(verticalAlignment = Alignment.Bottom) {
@@ -322,7 +323,7 @@ private fun OverviewCard(snapshot: TelemetryStats) {
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value)) {
                 Metric("MAU", snapshot.mau, Modifier.weight(1f))
                 Metric("WAU", snapshot.wau, Modifier.weight(1f))
                 Metric("DAU", snapshot.dau, Modifier.weight(1f))
@@ -373,10 +374,10 @@ private fun DistributionCard(
         ),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(RmSpace.Lg.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Snug.value),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(
                     subtitle,
@@ -396,7 +397,7 @@ private fun DistributionCard(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
                     ) {
                         Text(
                             itemLabel(key),
@@ -415,8 +416,8 @@ private fun DistributionCard(
                         progress = { fraction },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(2.dp)),
+                            .height(RmSpace.Xs.value)
+                            .clip(RoundedCornerShape(RmSpace.Hairline.value)),
                     )
                 }
                 if (sorted.size > 6) {
@@ -445,15 +446,15 @@ private fun TrendCard(snapshot: TelemetryStats) {
         ),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(RmSpace.Lg.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value)) {
                     Text("近 7 天活跃", style = MaterialTheme.typography.titleMedium)
                     Text(
                         "峰值 $peak · 有上报 $activeDays/${snapshot.allDays.size} 天",
@@ -478,7 +479,7 @@ private fun TrendCard(snapshot: TelemetryStats) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(96.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                     verticalAlignment = Alignment.Bottom,
                 ) {
                     days.forEach { (day, active) ->
@@ -495,18 +496,18 @@ private fun TrendCard(snapshot: TelemetryStats) {
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(RmSpace.Xs.value))
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth(0.62f)
                                     .height(max(3f, ratio * 56f).dp)
-                                    .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                                    .clip(RoundedCornerShape(topStart = RmSpace.Xs.value, topEnd = RmSpace.Xs.value))
                                     .background(
                                         if (ratio > 0f) MaterialTheme.colorScheme.primary
                                         else MaterialTheme.colorScheme.surfaceVariant
                                     ),
                             )
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(RmSpace.Tight.value))
                             Text(
                                 day.takeLast(5),
                                 style = MaterialTheme.typography.labelSmall,

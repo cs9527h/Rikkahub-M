@@ -101,6 +101,8 @@ import me.rerere.ui.components.Tooltip
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 
 /** 正在全屏查看的文件。 */
 private data class MediaPreview(val file: File, val isVideo: Boolean)
@@ -146,13 +148,13 @@ internal fun MediaCreationRecordItem(
         // 内容离边 16dp，里面的小块圆角 12dp，和外圈同心
         shape = MaterialTheme.shapes.extraLarge,
         colors = CustomColors.cardColors,
-        border = if (selected ?: editing) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+        border = if (selected ?: editing) BorderStroke(RmSpace.Hairline.value, MaterialTheme.colorScheme.primary) else null,
     ) {
         Box {
             Column(
                 // 最后一行按钮自带 8dp 的点击留白，底部补 8dp 后看起来和其它三边一样是 16dp
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(start = RmSpace.Lg.value, end = RmSpace.Lg.value, top = RmSpace.Lg.value, bottom = RmSpace.Sm.value),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Snug.value),
             ) {
                 RecordInput(
                     record = record,
@@ -182,7 +184,7 @@ internal fun MediaCreationRecordItem(
                         selected = selected,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(12.dp),
+                            .padding(RmSpace.Md.value),
                     )
                 }
             }
@@ -203,7 +205,7 @@ internal fun MediaCreationRecordItem(
 private fun SelectionMark(selected: Boolean, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .size(24.dp)
+            .size(RmSpace.Xxl.value)
             .clip(CircleShape)
             .then(
                 if (selected) {
@@ -211,7 +213,7 @@ private fun SelectionMark(selected: Boolean, modifier: Modifier = Modifier) {
                 } else {
                     Modifier
                         .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                        .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                        .border(RmSpace.Hairline.value, MaterialTheme.colorScheme.outline, CircleShape)
                 }
             ),
         contentAlignment = Alignment.Center,
@@ -221,7 +223,7 @@ private fun SelectionMark(selected: Boolean, modifier: Modifier = Modifier) {
                 imageVector = HugeIcons.Tick02,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(RmSpace.Lg.value),
             )
         }
     }
@@ -233,11 +235,11 @@ private fun RecordInput(
     resolve: (String) -> File,
     onPreview: (MediaPreview) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value)) {
         if (record.inputs.isNotEmpty()) {
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
             ) {
                 // 只有区分角色的输入才标注，纯参考图不需要说明
                 val showRoles = record.inputs.any { it.type == MediaCreationAssetType.IMAGE && it.role != ImageRole.REFERENCE }
@@ -283,14 +285,14 @@ private fun InputThumbnail(
     Box(
         modifier = Modifier
             .size(48.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(RmSpace.Sm.value))
             .clickable { onPreview(MediaPreview(file, isVideo)) },
     ) {
         MediaThumbnail(
             file = file,
             isVideo = isVideo,
             modifier = Modifier.fillMaxSize(),
-            playIconSize = 8.dp,
+            playIconSize = RmSpace.Sm.value,
         )
         if (showRole && !isVideo) {
             Text(
@@ -323,19 +325,19 @@ private fun RecordProgress(record: MediaCreationRecord, progress: MediaTaskProgr
     )
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(RmTheme.shapes.bubblePressed.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         val stageLabel = progress?.stage?.label ?: record.status.label
         val percent = progress?.percent
         val detail = progress?.detail
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(horizontal = RmSpace.Lg.value, vertical = RmSpace.Xl.value),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ContainedLoadingIndicator(modifier = Modifier.size(32.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            ContainedLoadingIndicator(modifier = Modifier.size(RmSpace.Xxxl.value))
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value)) {
                 Text(
                     text = buildString {
                         append(stageLabel)
@@ -370,7 +372,7 @@ private fun RecordFailure(record: MediaCreationRecord) {
         } else {
             MaterialTheme.colorScheme.onErrorContainer
         },
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(RmTheme.shapes.bubblePressed.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         SelectionContainer {
@@ -381,7 +383,7 @@ private fun RecordFailure(record: MediaCreationRecord) {
                     else -> record.status.label
                 },
                 style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(12.dp),
+                modifier = Modifier.padding(RmSpace.Md.value),
             )
         }
     }
@@ -409,9 +411,9 @@ private fun RecordOutputs(
             modifier = Modifier.sizeIn(maxWidth = SingleOutputMaxWidth, maxHeight = OutputMaxHeight),
         )
     } else {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
             outputs.chunked(OUTPUT_COLUMNS).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                     row.forEach { output ->
                         // 每格宽度固定，太高的竖图在格子里按高度上限缩小
                         Box(modifier = Modifier.weight(1f)) {
@@ -449,7 +451,7 @@ private fun OutputTile(
     Box(
         modifier = modifier
             .aspectRatio(output.aspectRatio())
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(RmTheme.shapes.bubblePressed.dp))
             .clickable { onPreview(MediaPreview(file, output.isVideo)) },
     ) {
         MediaThumbnail(
@@ -465,9 +467,9 @@ private fun OutputTile(
                 color = MediaThumbnailLabelForeground,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(8.dp)
-                    .background(MediaThumbnailLabelScrim, RoundedCornerShape(4.dp))
-                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                    .padding(RmSpace.Sm.value)
+                    .background(MediaThumbnailLabelScrim, RoundedCornerShape(RmSpace.Xs.value))
+                    .padding(horizontal = RmSpace.Xs.value, vertical = 1.dp),
             )
         }
         OutputMenu(
@@ -508,7 +510,7 @@ private fun OutputMenu(
     Box(modifier = modifier) {
         Box(
             modifier = Modifier
-                .padding(6.dp)
+                .padding(RmSpace.Tight.value)
                 .size(28.dp)
                 .clip(CircleShape)
                 .background(Color.Black.copy(alpha = 0.45f))
@@ -519,7 +521,7 @@ private fun OutputMenu(
                 imageVector = HugeIcons.MoreVertical,
                 contentDescription = stringResource(R.string.more_options),
                 tint = Color.White,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(RmSpace.Lg.value),
             )
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -591,7 +593,7 @@ private fun RecordActions(
         // 放不下时换行，保证每个操作都看得见
         FlowRow(
             modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         ) {
             when {
                 record.status.isActive -> ActionChip(stringResource(R.string.cancel), HugeIcons.Cancel01) {
@@ -737,8 +739,8 @@ private fun VersionSwitcher(
                 .clip(CircleShape)
                 .alpha(if (enabled) 1f else 0.5f)
                 .clickable(enabled = enabled) { onSwitch(offset) }
-                .padding(8.dp)
-                .size(16.dp),
+                .padding(RmSpace.Sm.value)
+                .size(RmSpace.Lg.value),
         )
     }
 

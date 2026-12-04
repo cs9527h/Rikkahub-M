@@ -42,6 +42,14 @@ class RmTokenSourceGuardTest {
         "ui/pages/setting/SettingProviderDetailPage.kt",
         "ui/pages/setting/SettingProviderPage.kt",
         "ui/pages/setting/SettingMediaPage.kt",
+        "ui/pages/stats/StatsPage.kt",
+        "ui/pages/setting/SettingTelemetryStatsPage.kt",
+        "ui/pages/backup/BackupPage.kt",
+        "ui/pages/memory/MemoryCenterPage.kt",
+        "ui/pages/imggen/ImgGenPage.kt",
+        "ui/pages/mediacreation/MediaCreationComposerControls.kt",
+        "ui/pages/mediacreation/MediaCreationRecordItem.kt",
+        "ui/components/ai/ChatInput.kt",
     )
 
     /**
@@ -52,6 +60,38 @@ class RmTokenSourceGuardTest {
             // 选中行底色用的是 surface 的 tonal elevation，参数是 elevation 而不是排布尺寸，
             // 颜色本身在 RM-019 里单独断言。
             Regex("""surfaceColorAtElevation\(""") to "取色 API 的 elevation 参数，不是布局尺寸",
+        ),
+        "ui/pages/stats/StatsPage.kt" to listOf(
+            Regex("""\b11\.dp""") to "日历单元格边长，由日期栅格计算，不在 2dp 间距标度内",
+            Regex("""\b14\.dp""") to "月份标签行高，图表排版常量",
+            Regex("""\b180\.dp""") to "图表绘制区高度",
+            Regex("""coerceAtLeast\(1\.dp""") to "柱高下限 1dp，防止零高柱消失",
+        ),
+        "ui/pages/setting/SettingTelemetryStatsPage.kt" to listOf(
+            Regex("""\b14\.dp""") to "既有列表间距 14dp，不在 2dp 栅格上，本轮不改视觉",
+            Regex("""\b96\.dp""") to "图表卡片固定高度",
+        ),
+        "ui/pages/backup/BackupPage.kt" to listOf(
+            Regex("""\b(300|360)\.dp""") to "对话框内列表最大高度",
+        ),
+        "ui/pages/memory/MemoryCenterPage.kt" to listOf(
+            Regex("""\b18\.dp""") to "搜索框图标尺寸",
+            Regex("""\b180\.dp""") to "标签列最大宽度",
+            Regex("""\b14\.dp""") to "行内水平内边距，沿用既有视觉",
+        ),
+        "ui/pages/imggen/ImgGenPage.kt" to listOf(
+            Regex("""\b(120|140)\.dp""") to "预览缩略图边长",
+            Regex("""\b(56|64)\.dp""") to "按钮/头像固定尺寸",
+            Regex("""\b(1|3)\.dp""") to "描边与分割线厚度",
+        ),
+        "ui/pages/mediacreation/MediaCreationComposerControls.kt" to listOf(
+            Regex("""\b(1|1\.5|3|14|18|36|60|96|360|420)\.dp""") to "画布/弹层/图标固定尺寸，不参与间距标度",
+        ),
+        "ui/pages/mediacreation/MediaCreationRecordItem.kt" to listOf(
+            Regex("""\b(1|28|48|160|200)\.dp""") to "缩略图/触控区固定尺寸",
+        ),
+        "ui/components/ai/ChatInput.kt" to listOf(
+            Regex("""\b(1|5|14|18|200|280|360|800)\.dp""") to "弹层宽度上限与输入区固定尺寸",
         ),
     )
 
