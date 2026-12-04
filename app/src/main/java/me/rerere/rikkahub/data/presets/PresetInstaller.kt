@@ -343,5 +343,5 @@ internal fun computeInstallPlan(
 
     val next = catalog.items.map { item -> nextStates.first { it.id == item.id } }
     val changed = next.associateBy { it.id } != states.associateBy { it.id }
-    return InstallPlan(skills, mcps, next, disabled, owner, changed)
+    return PresetInstaller.InstallPlan(skills, mcps, next, disabled, owner, changed)
 }

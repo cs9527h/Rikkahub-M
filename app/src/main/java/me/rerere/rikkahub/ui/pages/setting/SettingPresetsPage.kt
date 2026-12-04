@@ -48,7 +48,6 @@ import me.rerere.rikkahub.data.presets.PresetKind
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
-import me.rerere.ui.components.RikkaConfirmDialog
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 
@@ -191,34 +190,38 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
     }
 
     pendingDelete?.let { item ->
-        RikkaConfirmDialog(
+        AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            onConfirm = {
-                pendingDelete = null
-                scope.launch {
-                    installer.remove(item.id)
-                    snackbar.showSnackbar("${item.name} 已删除，升级与重启都不会再自动添加")
-                }
-            },
             title = { Text("删除 ${item.name}？") },
             text = { Text("会停止加载并移除它的配置与本地文件。之后只能由你手动恢复；其他扩展与聊天记录不受影响。") },
-            confirmText = "删除",
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDelete = null
+                    scope.launch {
+                        installer.remove(item.id)
+                        snackbar.showSnackbar("${item.name} 已删除，升级与重启都不会再自动添加")
+                    }
+                }) { Text("删除") }
+            },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("取消") } },
         )
     }
 
     if (pendingRemoveAll) {
-        RikkaConfirmDialog(
+        AlertDialog(
             onDismissRequest = { pendingRemoveAll = false },
-            onConfirm = {
-                pendingRemoveAll = false
-                scope.launch {
-                    val n = installer.removeAllPresets()
-                    snackbar.showSnackbar("已删除 $n 个预制项")
-                }
-            },
             title = { Text("删除全部预制扩展？") },
             text = { Text("只删除官方预制项，你自己的 MCP 与 Skills 会保留。") },
-            confirmText = "全部删除",
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingRemoveAll = false
+                    scope.launch {
+                        val n = installer.removeAllPresets()
+                        snackbar.showSnackbar("已删除 $n 个预制项")
+                    }
+                }) { Text("全部删除") }
+            },
+            dismissButton = { TextButton(onClick = { pendingRemoveAll = false }) { Text("取消") } },
         )
     }
 
@@ -313,6 +316,7 @@ private fun PresetRow(
                             me.rerere.rikkahub.data.presets.PresetAuth.NONE -> "无需授权"
                             me.rerere.rikkahub.data.presets.PresetAuth.API_KEY -> "需要 ${item.authField ?: "API Key"}"
                             me.rerere.rikkahub.data.presets.PresetAuth.OAUTH -> "需要 OAuth 登录"
+                            me.rerere.rikkahub.data.presets.PresetAuth.PAT -> "需要个人访问令牌"
                         }
                     )
                     if (!item.available) append(" · 当前不可用")

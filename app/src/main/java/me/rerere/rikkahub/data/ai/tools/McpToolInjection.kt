@@ -9,6 +9,9 @@ import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.mcp.McpManager
+import me.rerere.rikkahub.data.ai.mcp.McpTool
+import me.rerere.rikkahub.data.model.Assistant
+import kotlin.uuid.Uuid
 
 /**
  * MCP 工具注入策略。
@@ -40,8 +43,8 @@ internal const val MCP_CALL_TOOL = "mcp_call_tool"
 
 /** 按需模式下的两个元工具。返回的搜索结果是裁剪过的摘要，不返回完整 schema。 */
 internal fun buildMcpOnDemandTools(
-    listTools: () -> List<Triple<String, String, me.rerere.ai.core.Tool>>,
-    callTool: suspend (serverId: String, toolName: String, args: JsonObject) -> List<UIMessagePart>,
+    listTools: () -> List<Triple<Uuid, String, McpTool>>,
+    callTool: suspend (serverId: Uuid, toolName: String, args: JsonObject) -> List<UIMessagePart>,
 ): List<Tool> {
     val search = Tool(
         name = MCP_SEARCH_TOOL,
@@ -113,7 +116,7 @@ internal fun buildMcpOnDemandTools(
 /** 便捷构造：从 McpManager 拉当前助手的工具快照。 */
 internal fun buildMcpOnDemandTools(
     mcpManager: McpManager,
-    assistant: me.rerere.rikkahub.data.datastore.Assistant,
+    assistant: Assistant,
 ): List<Tool> = buildMcpOnDemandTools(
     listTools = { mcpManager.getAllAvailableTools(assistant) },
     callTool = { serverId, toolName, args -> mcpManager.callTool(serverId, toolName, args) },
