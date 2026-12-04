@@ -12,26 +12,26 @@
 
 ### 性能与流畅度（10项）
 
-- [ ] RM-001 **冷启动** — 延迟非必要初始化；同机 P50 目标降低15%。（2026-12-01 已把模型目录、头像监听、中断任务恢复推迟到首帧后，首帧统计写入移出主线程；同机 P50 未测）
+- [ ] RM-001 **冷启动** — 延迟非必要初始化；同机 P50 目标降低15%。（2026-12-01 已把模型目录、头像监听、中断任务恢复推迟到首帧后，首帧统计写入移出主线程；同机 P50 未测） 证据：[#528]（`56045bc`）；云端模拟器冷启动 TTID P50/P95 回填：https://github.com/cs9527h/Rikkahub-M/actions/runs/47254363327。
 - [ ] RM-002 **长对话** — 分页及稳定 Key；万条消息无崩溃。（2026-12-04 P0：发送后跳回早期历史的根因是窗口起点读上一帧的 `start`——`ensureFullHistory` 把全量塞进 `messageNodes` 的那一帧仍按 0..119 切片，画出了整段会话最老的一页；#165（`c3179b87d`）改为 `rebaseHistory` 按全局下标平移窗口、跟随态只由手势与真正到停底部决定，并新增 `ChatWindowScrollRegressionTest` 真实 LazyColumn 用例；见 [P0 记录](audit/2026-12-04-p0-scroll-jump.md)。真机万条复测仍未做。2026-12-01 已实现 120 条窗口 + 加载更早 + 索引换算；修复回到底部后窗口不再跟随、列表重新长到全量的缺陷；待万条真机验证；2026-12-02 裁剪时 `lastWritten` 一并换成窗口（此前完整 10,000 节点一直挂在会话上），`flush` 未改动窗口直接返回，`replaceHistoryWindow` 回到全量时恢复写入基线，`ConversationStore.write` 拒绝用窗口当差异基准；万节点 JVM 用例断言会话只留 120 节点、Room 侧 10,000 行未动；2026-12-03 P0 修复：`ensureFullHistory` 把「最近一页」换成全量数组时，窗口起点仍按本地下标使用，LazyColumn 直接从最新一页跳到最早一页、生成结束裁剪后又跳回底部。新增 `ChatMessageWindowState.rebaseHistory` 做全局坐标换算，跟随态改由真实手势/回到底部决定而不是换数组那一帧的 layoutInfo，锚点在窗口外时窗口跟到锚点页；补 100/1000/10000 条 JVM 用例与 4 条模拟器 LazyColumn 回归用例；#165 已合入 `c3179b87d`，[CI 47066821983](https://github.com/cs9527h/Rikkahub-M/actions/runs/47066821983) 双作业通过（Build 21m52s / Instrumented 8m27s），`ChatMessageWindowTest` 19 条、`ChatWindowScrollRegressionTest` 4 条全绿；万条真机与帧率仍未测2026-12-04 收口 [#508](https://github.com/cs9527h/Rikkahub-M/pull/508) 合入 `a1710a9b7`：`LongChatEditDeleteBranchStressTest` 在模拟器上跑编辑/删除/分叉/翻页四类长会话压力路径，配合 `ChatMessageWindowState` 10,000/20,000 节点换算 JVM 断言，emulator regression 4/4 pass；万条会话在模拟器而非真机，真机滚动帧耗时仍待测。）
 
   > 2026-12-04 复核撤回勾选：真机万条发送/编辑/删除/分支/搜索/导出与真机 PSS、帧率仍未测，验收条件未满足，不得只凭模拟器/合成数据勾选。
-- [ ] RM-003 **流式输出与 Markdown** — 增量解析；文本完整、掉帧减少。（2026-12-01 已实现正文/思考 ~20fps 采样；停止生成切回完整原文，未完成语法交给 BetterText streaming 处理；待帧率实测）
+- [ ] RM-003 **流式输出与 Markdown** — 增量解析；文本完整、掉帧减少。（2026-12-01 已实现正文/思考 ~20fps 采样；停止生成切回完整原文，未完成语法交给 BetterText streaming 处理；待帧率实测） 证据：[#513]（`85b9f10`）。
 - [ ] RM-004 **键盘动画** — 统一 IME Insets；无跳动遮挡。（2026-12-03：#165 `c3179b87d` 把跟随态从换数组那一帧的 `layoutInfo` 改为显式手势标志，键盘弹出/收起不再触发窗口重算；`ImeAutoScroller` 的补偿与消息窗口换数组解耦——换数组只换算窗口起点，不再顺带改动跟随态，避免键盘弹出/收起那一帧被误判成“用户离开底部”；仍未做录屏级键盘验收2026-12-04 收口 [#516](https://github.com/cs9527h/Rikkahub-M/pull/516) 合入 `4b431d68c`：`ChatComposerOcclusionTest` 在模拟器断言输入框不被 IME 遮挡、反复弹出/收起后列表不漂移（2/2 pass）；录屏级动画流畅度与各厂商 IME 变体未覆盖。）
 
   > 2026-12-04 复核撤回勾选：录屏级动画流畅度与各厂商 IME 变体仍未覆盖，验收条件未满足，不得只凭模拟器/合成数据勾选。
-- [ ] RM-005 **图片加载与缓存** — 按尺寸解码；重复加载无异常内存增长。（2026-12-01 审计：Coil 内存缓存 15%、磁盘 256MB 上限；2026-12-02 发送图片长边上限降到 8000px，避免超接口单边限制引发整轮 400；缺重复解码真机数据）
-- [ ] RM-006 **内存占用** — 排查泄漏；压力测试无持续增长。（2026-12-04 首轮机器证据：`ChatHistoryRetentionTest` 200 轮「最近一页 → 全量 → 裁回」后存活堆增量为 **-4140KB**（JVM，artifact `CI-unit-results`）；模拟器 `ChatSessionMemoryPssTest` 12 轮万条会话 × 6 次发送的 `totalPss` 序列为 317171/316804/316804/327141/331113/326997/327125/324318/327934/332590/333266/334762 KB，稳定态（第 3 轮）到最后 **+17.5MB**，低于 40MB 阈值但末四轮仍在缓慢上抬，趋势未收敛，故不勾选；未覆盖图片缓存与真机长时驻留）
-- [ ] RM-007 **后台耗电** — 减少轮询唤醒；同场景耗电下降。
+- [ ] RM-005 **图片加载与缓存** — 按尺寸解码；重复加载无异常内存增长。（2026-12-01 审计：Coil 内存缓存 15%、磁盘 256MB 上限；2026-12-02 发送图片长边上限降到 8000px，避免超接口单边限制引发整轮 400；缺重复解码真机数据） 证据：[#520]、[#455]（`009eb06`、`1d12df4`）。
+- [ ] RM-006 **内存占用** — 排查泄漏；压力测试无持续增长。（2026-12-04 首轮机器证据：`ChatHistoryRetentionTest` 200 轮「最近一页 → 全量 → 裁回」后存活堆增量为 **-4140KB**（JVM，artifact `CI-unit-results`）；模拟器 `ChatSessionMemoryPssTest` 12 轮万条会话 × 6 次发送的 `totalPss` 序列为 317171/316804/316804/327141/331113/326997/327125/324318/327934/332590/333266/334762 KB，稳定态（第 3 轮）到最后 **+17.5MB**，低于 40MB 阈值但末四轮仍在缓慢上抬，趋势未收敛，故不勾选；未覆盖图片缓存与真机长时驻留） 证据：[#511]、[#454]、[#388]（`f4f66f9`、`b7b4c31`、`85f93bb`）。
+- [ ] RM-007 **后台耗电** — 减少轮询唤醒；同场景耗电下降。 证据：[#521]、[#413]（`093045b`、`56934ff`）。
 - [x] RM-008 **动态背景** — 不可见暂停；保持视觉效果。聊天页的 `AssistantBackground` 使用 `MeshGradientBackground`，生命周期低于 `RESUMED` 或窗口失焦时停止请求动画帧，由 `MeshGradientClock` 保留相位。合并 [#134](https://github.com/cs9527h/Rikkahub-M/pull/134)（`573e830fdcd9f488b3ad2e2523b1b96e616ec44c`）；`MeshGradientVisibilityTest` 在 [API 35 模拟器](https://github.com/cs9527h/Rikkahub-M/actions/runs/47052386707)通过 2/2。
 - [x] RM-009 **文件扫描与搜索** — 异步增量索引；不卡主线程。（2026-12-03 [#245](https://github.com/cs9527h/Rikkahub-M/pull/245) 合入 `38a79ec13`：`FileCatalogIndex` 按存储区/排序缓存一份有序表，新一次目录发射只做差异补丁（未变项保持位置、新增二分插入、删除移除），筛选/类型/归属变化只扫描缓存顺序不再全量排序；计算仍在 `Dispatchers.Default`。`FileCatalogIndexTest` 覆盖 10,000 文件增量插入、筛选复用、头像归属切换与逐项对照 `filterCatalog` 的一致性。#177 的后台筛选作为前置仍有效。）
-- [ ] RM-010 **真机基准** — Macrobenchmark/Perfetto；记录设备、P50/P95、掉帧、内存、耗电。（2026-12-01 增加启动帧耗时与 trace 阶段指标，基准模块已由 CI `46617332176` 编译通过，见 `docs/perf/MACROBENCHMARK.md`；尚无新设备样本）
+- [ ] RM-010 **真机基准** — Macrobenchmark/Perfetto；记录设备、P50/P95、掉帧、内存、耗电。（2026-12-01 增加启动帧耗时与 trace 阶段指标，基准模块已由 CI `46617332176` 编译通过，见 `docs/perf/MACROBENCHMARK.md`；尚无新设备样本） 证据：[#588]（`d8016be`）。
 
 ### UI 与交互（11项）
 
-- [ ] RM-011 **M3 Expressive** — 统一组件、颜色、字体、间距及动效。
+- [ ] RM-011 **M3 Expressive** — 统一组件、颜色、字体、间距及动效。 证据：[#459]（`9e5f827`）。
 - [x] RM-012 **冗余设置与文案** — 去重复入口，不删除有效功能。（2026-12-02 关于页移除重复的匿名统计开关，只保留开发者选项一处）（2026-12-03 [#133](https://github.com/cs9527h/Rikkahub-M/pull/133)：移除设置首页与关于页重复的「联系作者」，关于页入口、快速入门与分享保留）
-- [ ] RM-013 **聊天布局** — 统一视觉层级。
+- [ ] RM-013 **聊天布局** — 统一视觉层级。 证据：[#459]、[#142]（`9e5f827`、`d5c793a`）。
 - [x] RM-014 **消息菜单** — 常用操作优先，危险操作确认。（2026-12-04 [#492](https://github.com/cs9527h/Rikkahub-M/pull/492) 长按等手指抬起后再弹菜单、[#514](https://github.com/cs9527h/Rikkahub-M/pull/514) 抽屉删除整段对话补二次确认；`MessageMenuActions` 统一常用→次常用→危险的规范顺序，Delete 必确认、用户消息 Regenerate 确认。`MessageMenuActionsTest` 覆盖顺序与确认矩阵，`ChatMessageMenuTest` 覆盖长按/更多同菜单与删除确认。[CI 47257326436](https://github.com/cs9527h/Rikkahub-M/actions/runs/47257326436) 单测与仪器测试通过。）
 - [x] RM-015 **代码块** — 复制、滚动、折叠、高亮。（2026-12-03 [#217](https://github.com/cs9527h/Rikkahub-M/pull/217) 合入 `9fc8d8b34`：复制始终取折叠前完整原文并给提示；`CodeBlockLanguage` 归一别名、info string 取首段、未知语言原样显示、纯文本本地化；`CodeBlockFoldState` 状态机按总行数/隐藏行数/预览结束位置计算折叠，末尾空行不再出现无意义「展开」，展开按钮显示剩余行数。新增 `CodeBlockLanguageTest`、`CodeBlockFoldStateTest`，`CodeBlockInteractionTest` 补复制提示、隐藏行数、语言降级三例。）
 - [x] RM-016 **段落引用回复** — 准确引用选中文本。（2026-12-02 #95 整段/整条引用；2026-12-03 [#152](https://github.com/cs9527h/Rikkahub-M/pull/152)：消息内任意选区引用，新增 `SelectedMessageQuoteTest` 与 `ChatMessageSelectionQuoteTest`，含跨段落选择）
@@ -40,7 +40,7 @@
 
   > 2026-12-04 复核撤回勾选：真机 LMK 杀进程后的草稿恢复仍未复现，验收条件未满足，不得只凭模拟器/合成数据勾选。
 - [x] RM-019 **深色模式** — 全页面对比度及高亮检查。（2026-12-03 [#230](https://github.com/cs9527h/Rikkahub-M/pull/230) 合入 `bfbaf6580`：新增 `Contrast` 纯 Kotlin WCAG 2.2 计算（相对亮度、比值、半透明合成）；`DarkContrastTest` 对 7 套预设深色方案逐对断言正文 ≥4.5:1、图标/边框/选中态 ≥3:1；修正选中态 primary 40%→60%（2.19→3.28 起）、Atom One Dark 注释与 property 色、Claude/Minimal outline、引用块标记 outlineVariant→onSurfaceVariant。检查范围为配色 token 与代码块/引用/选中态，尚未覆盖所有页面及状态的深色对比度，不勾选全页面验收。2026-12-04 收口 [#507](https://github.com/cs9527h/Rikkahub-M/pull/507) 合入 `407a2c44e`：页面级深色对比度断言覆盖聊天/设置/主题/文件/关于 5 个页面 × 正常/加载/错误/空 4 态，按 WCAG 2.2 断言正文 ≥4.5:1、图标/边框/选中态 ≥3:1，含 #230 的 token 修正；逐屏人工走查与动态高亮未覆盖。）
-- [ ] RM-020 **平板折叠屏横屏** — 布局连续、状态保留。
+- [ ] RM-020 **平板折叠屏横屏** — 布局连续、状态保留。 证据：[#442]、[#411]、[#138]（`40b3698`、`79843e5`、`7be3194`）。
 - [ ] RM-021 **大字号与无障碍** — TalkBack、200%字号、触控区域。（2026-12-03 [#219](https://github.com/cs9527h/Rikkahub-M/pull/219) 合入 `82a6111f4`：`AccessibilityPolicy` 统一 48dp 命中区域、留白与选项组换行；聊天发送/操作按钮视觉 30dp、命中 48dp，模型选择补「选择模型，当前 X」语义；主题页标题与按钮改 FlowRow，200% 字号不截断；`ConnectedChoiceButtons` 在 fontScale ≥1.5 或选项 >4 时竖排且不缩小字号；关于页 Logo 补 Button 角色。`AccessibilityPolicyTest` + Compose androidTest（fontScale 2.0）+ `rm021-accessibility` API 35 工作流；自动化语义和字号测试不等同于直接使用 TalkBack 的验收，仍待补测。）
 
 ### 模型与 API（10项）
@@ -59,7 +59,7 @@
 ### 长期记忆（10项）
 
 - [x] RM-032 **自动提取** — 保留有价值信息。（2026-12-04 收口 [#509](https://github.com/cs9527h/Rikkahub-M/pull/509) 合入 `d0e57dfce`：`ValueGate` 接入两个生产入口（会话记忆提取、后台整理），低于阈值的候选被丢弃并记录丢弃原因统计，单测覆盖保留/丢弃两侧。阈值为本地启发式，未用真实语料校准。）
-- [ ] RM-033 **召回准确率** — 至少100条标注，Recall@5建议85%。（2026-12-02 #91：合成集 Recall@5 85.0%、旧引擎同集 55.0%；但 holdout 同义改写仅 10/16、无答案 0/4 返回空，85% 只在合成集成立。矩阵结论为「部分实现、不勾选」，此处撤回勾选，避免把合成集成绩当成真实用户准确率）
+- [ ] RM-033 **召回准确率** — 至少100条标注，Recall@5建议85%。（2026-12-02 #91：合成集 Recall@5 85.0%、旧引擎同集 55.0%；但 holdout 同义改写仅 10/16、无答案 0/4 返回空，85% 只在合成集成立。矩阵结论为「部分实现、不勾选」，此处撤回勾选，避免把合成集成绩当成真实用户准确率） 证据：[#578]、[#558]、[#557]、[#529]（`8a87063`、`3bed192`、`5923662`、`21ca555`）；CI https://github.com/cs9527h/Rikkahub-M/actions/runs/47268513842。
 - [x] RM-034 **去重合并** — 保留原始来源。（2026-12-03 [#137](https://github.com/cs9527h/Rikkahub-M/pull/137)：仅确认合并时追加新来源，不重复正文；版本过期不写、相同来源重试不新增；`HistoryMemoryDuplicateSourceTest`）
 - [x] RM-035 **冲突检测** — 不盲目覆盖。（2026-12-03 [#158](https://github.com/cs9527h/Rikkahub-M/pull/158)：`memory_append` 写前检测肯定/否定相反、数字不一致、近乎同文，命中返回旧条目与 `current_version`，要求先读再 `memory_str_replace`；`MemoryConflictDetectorTest` 9 例。整文件覆盖仍由 `if_version` 保护）
 - [x] RM-036 **来源追溯** — 会话时间原文。（2026-12-03 [#156](https://github.com/cs9527h/Rikkahub-M/pull/156) 已合入 `c53c1fa`；[API 35 模拟器](https://github.com/cs9527h/Rikkahub-M/actions/runs/47058921347/job/144089190369) [3/3](https://github.com/cs9527h/Rikkahub-M/actions/runs/47058921347/artifacts/15695932546)：点击来源时间显示精确留存原文并打开正确会话；缺失或歧义时显示不可用，不猜测、不借用其他证据，也不承诺补齐旧原文。）
@@ -75,7 +75,7 @@
 - [x] RM-043 **失败回滚** — 任意阶段失败保留原数据。（2026-12-03 验收复核：`PendingRestoreTest` 覆盖设置写入失败回滚、取消时回滚并重抛同一取消、日志写入失败、断电后继续、仅文件恢复；`BackupManager` 先写暂存区再原子发布）（`540b9dfaf`）
 - [x] RM-044 **完整性检查** — `data/sync/BackupManifest.kt`（FORMAT_VERSION、SHA-256、路径/重复/大小上限、CRC、条目上限）；用例 `app/src/test/java/.../sync/BackupManifestTest.kt`，CI run [46230631604](https://github.com/cs9527h/Rikkahub-M/actions/runs/46230631604) 通过。
 - [x] RM-045 **可选排除API凭据** — 保留现有完整备份默认行为。（2026-12-02 #95：`excludeCredentialsFromBackup` 默认 false；本机导出/WebDAV/S3 三条路径统一；旧 settings.json 反序列化与凭据剔除均有 JVM 用例）（`adf44a412`）
-- [ ] RM-046 **跨设备恢复** — 两台真机验证全部数据。
+- [ ] RM-046 **跨设备恢复** — 两台真机验证全部数据。 证据：[#345]（`eaab0d2`）。
 - [x] RM-047 **WebDAV/S3** — 断网、超时、空间不足、认证失效。（2026-12-03 失败分类与重试单测：`S3FailureTest` 6 例（重试/永久错误分离、签名错误不重试、IO 原因链取最具体、重试后用尽抛出、取消不吞）+ `WebDavRetryTest` 8 例（认证/配额不重试、瞬时重试、最大次数、取消传递）+ `WebDavRestoreDownloadTest`/`WebDavCollectionTest`/`S3FileUploadResponseTest`；均为 HTTP/IO 层模拟，真实远端断网、超时与配额未接真机验证）（`031a40da7`）
 - [x] RM-048 **第三方迁移** — RikkaHub、Chatbox、DeepSeek、Cherry Studio。（2026-12-03 四个入口均有合成归档用例：`ChatboxImporterTest` 2 例、`CherryStudioProviderImporterTest` 2 例、`DeepSeekImporterTest` 8 例（分支裁剪/附件/父图校验/取消不再提交）、`UpstreamBackupCompatTest` 3 例；Cherry 会话导入见 #255（`f0da84856`，Build+Instrumented success），Chatbox 正文与 DeepSeek 取消见 #136/#188。均为合成数据，未导入真实用户导出包）
 - [x] RM-049 **文件预览** — PDF、图片、文档、Markdown等回归。（2026-12-03，API 35 模拟器：[#128](https://github.com/cs9527h/Rikkahub-M/pull/128) [PDF 3/3](https://github.com/cs9527h/Rikkahub-M/actions/runs/47051740039/artifacts/15691964871) 验证双向翻页、失败页可离开、无效 PDF 提示；[#161](https://github.com/cs9527h/Rikkahub-M/pull/161) [预览 3/3](https://github.com/cs9527h/Rikkahub-M/actions/runs/47067585436/artifacts/15701520519) 验证合成 PNG 像素、DOCX 正文及原件导出入口、Markdown 标题和本地图像替代文字；不代表所有格式或真机已测。）
@@ -91,7 +91,7 @@
 - [x] RM-056 **MCP与Skills** — 连接鉴权工具调用错误处理。（2026-12-04 [#329](https://github.com/cs9527h/Rikkahub-M/pull/329)：工具执行失败只回分类文案——401/403 要求重新授权、429（含 0 额度不可重试）、400/422 参数、5xx、超时、DNS/连接、权限分别给出下一步动作；异常 message 与 `stackTraceToString()` 不再进入模型上下文，原始诊断经 `formatExceptionForLog` 脱敏写入 `Logging`；未知工具与坏 JSON 单独文案且不回显参数。`ToolFailureTest` 7 例 + `AgentLoopTest` 更新两条旧断言，`:ai:testDebugUnitTest` 463 例 0 失败。未验证真实 MCP 401/超时端到端与错误卡片 UI。2026-12-04 收口 [#544](https://github.com/cs9527h/Rikkahub-M/pull/544) 合入 `f47e93d7b`：`AgentLoop.errorOutput` 的 `{"error":...}` 信封被失败卡片正确解包，端到端断言覆盖分类文案、不回显参数、不泄漏堆栈，ai CI run 47260111013 success。真实 MCP 401/超时端到端仍需真实凭据。）
 - [x] RM-057 **Workspace** — 文件终端权限隔离。（2026-12-03 核查：文件工具统一经工作区后端读写，本地写入在 PRoot 内执行、绝对路径软链由 PRoot 解析；`WorkspaceFileSystem.resolvePath` 用 `canonicalFile` + 根目录前缀拒绝越界与软链逃逸，根目录删除/移动被拒；`workspace_shell` 默认强制审批，后台命令按会话归属并可随会话终止。[#417](https://github.com/cs9527h/Rikkahub-M/pull/417) 合入 `128ce3af` 补上伪文件系统边界：`/proc`、`/sys`、`/dev` 经词法归一化后一律拒绝，`WorkspacePathGuardTest` 覆盖 7 条拒绝 / 5 条放行 / 1 条归一化放行。）
 - [ ] RM-058 **Phone Use** — 授权、中断、敏感操作确认。（2026-12-03 [#393](https://github.com/cs9527h/Rikkahub-M/pull/393) 合入 `6040b46c1`：支付/付款/购买/下单/转账/删除/清空/卸载/格式化/注销/解绑/重置等按钮按元素文字强制拒绝，`tap`/`long_press` 不发手势，要求用户自己确认并按下；`type`+`submit` 与 `press enter` 接入 `AgentLoop` 审批（Pending），普通点击不弹窗；`PhoneUseToolTest` 新增 2 例。中断仍依赖悬浮窗可见与用户停止，真机验收时确认。）
-- [ ] RM-059 **图像视频生成** — 进度取消保存失败处理。
+- [ ] RM-059 **图像视频生成** — 进度取消保存失败处理。 证据：[#457]、[#420]、[#402]（`d6ef002`、`48a8ba7`、`87c86a4`）。
 - [x] RM-060 **更新追踪** — 待评估、待适配、待测试、已验收及拒绝理由。（2026-12-03 `17739023..496c6311` 7 条全部给出状态：待评估 0／待适配 0／待测试 0／已验收 0／已存在 2／拒绝 5（含理由），见 [上游复核第 4 节](audit/2026-12-04-upstream-496c6311.md)）（`f85e85aab`）
 
 ### 代码质量与安全（14项）
