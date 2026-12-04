@@ -18,6 +18,9 @@ on:
       - 'app/build.gradle.kts'
       - 'gradle/libs.versions.toml'
       - 'scripts/ci/apk_size_report.py'
+      - 'scripts/ci/check_font_variation.py'
+      - 'app/src/main/res/font/**'
+      - 'app/src/main/java/me/rerere/rikkahub/ui/theme/GoogleSans.kt'
       - 'docs/perf/apk-size-baseline.json'
       - '.github/workflows/apk-size.yml'
 
@@ -54,6 +57,10 @@ jobs:
           corepack enable
           corepack prepare pnpm@10.15.0 --activate
           bash scripts/ci/pnpm-install.sh
+      - name: Font keeps only the axes the UI uses
+        # RM-073：字体是 APK 里最大的单文件。wdth/GRAD/slnt 在界面里恒定，固定掉能省约 3.5MB；
+        # 这条门禁同时防止「把 4MB 原文件放回来」和「代码里又去设置已固定的轴」。
+        run: python3 scripts/ci/check_font_variation.py --strict
       - name: Install Android SDK packages
         run: bash scripts/ci/install-android-sdk.sh
       - name: Build debug
