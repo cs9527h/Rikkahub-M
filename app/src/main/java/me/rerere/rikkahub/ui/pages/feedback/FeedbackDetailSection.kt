@@ -100,11 +100,16 @@ internal fun FeedbackDetailSection(
         }
     }
 
+    // 资源文本在 composable 作用域取一次：LocalContext.current.getString 不是 configuration-aware，
+    // lint 的 LocalContextGetResourceValueCall 会直接报错（配置变更后拿到旧文案）。
+    val copiedText = stringResource(R.string.feedback_copied)
+    val deletedText = stringResource(R.string.feedback_detail_deleted)
+
     fun copyToken(token: String) {
         // LocalClipboard.setClipEntry 是 suspend：必须在协程里调用，否则编译期 ILLEGAL_SUSPEND_FUNCTION_CALL
         scope.launch {
             clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("feedback", token)))
-            toaster.show(context.getString(R.string.feedback_copied))
+            toaster.show(copiedText)
         }
     }
 
@@ -302,7 +307,7 @@ internal fun FeedbackDetailSection(
                             try {
                                 client.delete(publicId, token)
                                 store.remove(publicId)
-                                toaster.show(context.getString(R.string.feedback_detail_deleted))
+                                toaster.show(deletedText)
                                 onDeleted()
                             } catch (error: FeedbackException) {
                                 failure = error.message

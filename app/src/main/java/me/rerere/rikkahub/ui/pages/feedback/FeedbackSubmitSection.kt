@@ -146,10 +146,12 @@ internal fun FeedbackSubmitSection(
         if (includeDiagnostics) FeedbackDiagnostics.describe(darkTheme) else emptyMap()
     }
 
+    val copiedText = stringResource(R.string.feedback_copied)
+
     fun copy(value: String) {
         scope.launch {
             clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("feedback", value)))
-            toaster.show(context.getString(R.string.feedback_copied))
+            toaster.show(copiedText)
         }
     }
 
