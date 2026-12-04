@@ -1,5 +1,6 @@
 """巡检脚本自身的单测：停滞红灯、阻塞归类、证据缺口都要被识别，且不能误判绿。"""
 
+import json
 import sys
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -68,10 +69,22 @@ class RenderTest(unittest.TestCase):
 
 class PlanTruthTest(unittest.TestCase):
     def test_plan_truth_matches_the_shipped_plan(self):
-        # 真仓库里计划书与 manifest 必须一致；不一致说明有人改了勾选没重生成 manifest
+        # 真仓库里计划书与 manifest 必须一致；不一致说明有人改了勾选没重生成 manifest。
+        # 期望值从 manifest 读，不写死具体数字：写死 67 会让每次正常推进勾选都变成红灯，
+        # 那种红灯只能靠又一次改测试来消掉，等于把「计划书与 manifest 一致」这条不变量删了。
         truth = plan_truth()
+        manifest = json.loads(
+            (Path(__file__).resolve().parent.parent / "docs" / "acceptance" / "rm85-manifest.json")
+            .read_text(encoding="utf-8")
+        )
         self.assertEqual(85, truth["total"])
-        self.assertEqual(67, truth["checked"])
+        self.assertEqual(85, manifest["total"])
+        self.assertEqual(truth["total"], len(manifest["items"]))
+        checked_items = sum(1 for item in manifest["items"] if item["checked"])
+        # 三处计数必须相等：计划书勾选数 == manifest 头部计数 == manifest 里实际勾选的条目数。
+        self.assertEqual(truth["checked"], manifest["checked"])
+        self.assertEqual(truth["checked"], checked_items)
+        self.assertEqual(truth["checked"], manifest["plan_header_count"])
 
 
 if __name__ == "__main__":
