@@ -293,6 +293,7 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
             (boosted + extra).sortedWith(Comparator { a, b -> compareCandidates(a, b) })
         }
         val picked = mutableListOf<RecallCandidate>()
+        val seenTitles = HashSet<String>()
         for (candidate in ranked) {
             val title = candidate.file.title.lowercase(Locale.ROOT)
             if (!seenTitles.add(title)) {
