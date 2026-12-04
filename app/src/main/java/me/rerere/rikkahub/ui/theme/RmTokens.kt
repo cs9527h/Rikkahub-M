@@ -268,6 +268,27 @@ data class RmSizeTokens(
     val iconAction: Int = 24,
     /** 行尾圆形点击区：视觉 32dp，实际命中区域由 AccessibilityPolicy 接管。 */
     val actionTarget: Int = 32,
+    /**
+     * 主要/次要按钮高度（M3 标准 56dp）。
+     *
+     * 服务商导入页的「扫描二维码」「从相册选择」两个按钮此前各写一遍 56dp；按钮高度是
+     * 触控目标的一部分，写错一次就会让两行按钮不等高，所以进标度。
+     */
+    val buttonHeight: Int = 56,
+    /**
+     * 顶栏里的服务商小头像：22dp。
+     *
+     * 顶栏高度由 Material 的 TopAppBar 决定，头像不能按 2dp 栅格往上跳一档（24 会顶满行高），
+     * 所以给它一个独立语义位，而不是为了对齐标度把图标放大。
+     */
+    val avatarMicro: Int = 22,
+    /**
+     * 模型列表行里的头像：36dp。
+     *
+     * 它介于「图标」（≤24）与「小头像」（40）之间，是 `secondaryContainer` 形状容器的视觉取值，
+     * 与 40dp 的会话头像不是同一个意思，所以不合并。
+     */
+    val avatarTiny: Int = 36,
     /** 小头像。 */
     val avatarSmall: Int = 40,
     /** 抽屉头部头像。 */

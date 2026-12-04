@@ -47,6 +47,8 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.ui.toast.ToastType
 import kotlinx.coroutines.launch
@@ -143,8 +145,8 @@ fun SettingMediaPage(vm: SettingVM = koinViewModel()) {
             PagerTabs(
                 pagerState = pagerState,
                 tabs = MediaTab.entries,
-                modifier = Modifier.padding(bottom = 4.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp),
+                modifier = Modifier.padding(bottom = RmSpace.Xs.value),
+                contentPadding = PaddingValues(horizontal = RmSpace.Lg.value),
             )
 
             HorizontalPager(
@@ -196,8 +198,8 @@ private fun MediaProviderList(
     } else {
         LazyColumn(
             modifier = modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(start = RmSpace.Lg.value, top = RmSpace.Sm.value, end = RmSpace.Lg.value, bottom = RmSpace.Lg.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             state = lazyListState
         ) {
             items(settings.mediaGenerationProviders, key = { it.id }) { provider ->
@@ -251,22 +253,22 @@ private fun MediaProviderItem(
     Card(
         onClick = onEdit,
         modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(RmTheme.shapes.lg.dp),
         colors = CardDefaults.cardColors(containerColor = CustomColors.listItemColors.containerColor)
     ) {
         Row(
-            modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.padding(start = RmSpace.Lg.value, top = RmSpace.Md.value, end = RmSpace.Xs.value, bottom = RmSpace.Md.value),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AutoAIIcon(
                 name = name,
-                modifier = Modifier.size(40.dp)
+                modifier = Modifier.size(RmTheme.sizes.avatarSmall.dp)
             )
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
             ) {
                 Text(
                     text = name,
@@ -285,8 +287,8 @@ private fun MediaProviderItem(
                     .filter { it.second > 0 }
                 if (modelCounts.isNotEmpty()) {
                     FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)
                     ) {
                         modelCounts.forEach { (kind, count) ->
                             Tag(type = TagType.INFO) {
@@ -367,14 +369,14 @@ private fun MediaUploadS3Tab(
             .fillMaxSize()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(start = RmSpace.Lg.value, top = RmSpace.Sm.value, end = RmSpace.Lg.value, bottom = RmSpace.Lg.value),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
     ) {
         Text(
             text = stringResource(R.string.setting_media_page_s3_desc),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp)
+            modifier = Modifier.padding(horizontal = RmSpace.Xs.value)
         )
 
         CardGroup {
@@ -416,10 +418,10 @@ private fun MediaUploadS3Tab(
                 leadingContent = {
                     if (testing) {
                         Box(
-                            modifier = Modifier.size(40.dp),
+                            modifier = Modifier.size(RmTheme.sizes.avatarSmall.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            CircularWavyProgressIndicator(modifier = Modifier.size(24.dp))
+                            CircularWavyProgressIndicator(modifier = Modifier.size(RmTheme.sizes.iconAction.dp))
                         }
                     } else {
                         CardGroupIcon(HugeIcons.Connect)

@@ -250,6 +250,20 @@ class RmTokensTest {
         assertTrue("抽屉宽度必须宽于底部面板高度上限的一半", sizes.drawerWidth > sizes.sheetMaxHeight / 2)
         assertTrue("低窗高阈值必须高于面板高度上限", sizes.drawerCompactHeight > sizes.sheetMaxHeight)
         assertTrue("tonal elevation 只能是轻抬起", sizes.tonalElevation in 1..4)
+        // 第四轮新增的三档：顶栏头像、模型行头像、按钮高度。
+        listOf(sizes.avatarMicro, sizes.avatarTiny, sizes.avatarSmall, sizes.avatarMedium)
+            .zipWithNext { smaller, larger ->
+                assertTrue("头像标度必须严格递增：$smaller -> $larger", smaller < larger)
+            }
+        assertTrue("顶栏头像要小于模型行头像：${sizes.avatarMicro}", sizes.avatarMicro < sizes.avatarTiny)
+        assertTrue("头像必须容得下图标：${sizes.avatarMicro}", sizes.avatarMicro > sizes.iconLarge)
+        assertTrue("按钮高度要容得下 48dp 触控目标：${sizes.buttonHeight}", sizes.buttonHeight >= 48)
+        assertTrue("按钮高度要大于圆形点击区：${sizes.buttonHeight}", sizes.buttonHeight > sizes.actionTarget)
+        assertEquals(
+            "顶栏 / 模型行头像必须落在 2dp 栅格上，避免顶栏与列表行高度对不齐",
+            0,
+            (sizes.avatarMicro % RmSpace.GRID_DP) + (sizes.avatarTiny % RmSpace.GRID_DP),
+        )
     }
 
     @Test

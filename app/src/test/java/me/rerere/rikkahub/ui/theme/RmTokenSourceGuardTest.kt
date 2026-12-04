@@ -39,6 +39,9 @@ class RmTokenSourceGuardTest {
         "ui/pages/setting/SettingThemePage.kt",
         "ui/pages/setting/SettingMcpDetailPage.kt",
         "ui/pages/extensions/PromptPage.kt",
+        "ui/pages/setting/SettingProviderDetailPage.kt",
+        "ui/pages/setting/SettingProviderPage.kt",
+        "ui/pages/setting/SettingMediaPage.kt",
     )
 
     /**
