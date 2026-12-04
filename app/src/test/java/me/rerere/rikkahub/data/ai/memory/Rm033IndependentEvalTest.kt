@@ -105,6 +105,14 @@ class Rm033IndependentEvalTest {
         byTag.forEach { (tag, metric) ->
             println("RM-033 INDEPENDENT $tag Recall@5=${percent(metric.recallAt5)} (${metric.hits}/${metric.labeled})")
         }
+        // 逐条列出误召回：无答案问题本应返回空，出现了哪几条笔记必须能追到具体查询，
+        // 否则「误召回 2/16」无法定位也无法验证修复。
+        rows.filter { it.answer == null && it.top5.isNotEmpty() }.forEach { row ->
+            println(
+                "RM-033 INDEPENDENT FALSE_RECALL query=${row.query} top5=" +
+                    row.top5.joinToString(",") { it.substringAfterLast('/').removeSuffix(".md") },
+            )
+        }
 
         writeReport(
             overall = OverallMetric(

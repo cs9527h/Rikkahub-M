@@ -250,9 +250,9 @@ class Rm033BlindHoldoutTest {
         val recallAt1 = rows.count { it.third == 1 }.toDouble() / labeled.size
         val mrr = rows.sumOf { if (it.third in 1..TOP_K) 1.0 / it.third else 0.0 } / labeled.size
         val falsePositives = rows.count { it.first.answer == null && it.second.isNotEmpty() }
-        val byTag = labeled.groupBy { it.tag }.mapValues { (tag, group) ->
-            val tagRows = rows.filter { row -> group.any { it.query == row.first.query } }
-            tag to tagRows.count { it.third in 1..TOP_K }
+        val byTag: Map<String, Int> = labeled.groupBy { it.tag }.mapValues { (tag, group) ->
+            val queries = group.map { it.query }.toSet()
+            rows.count { it.first.query in queries && it.third in 1..TOP_K }
         }
 
         println(
@@ -263,8 +263,7 @@ class Rm033BlindHoldoutTest {
         byTag.forEach { (tag, hitCount) ->
             val total = labeled.count { it.tag == tag }
             println("RM-033 BLIND $tag Recall@5=${pct(hitCount.toDouble() / total)} ($hitCount/$total)")
-        }
-        rows.filter { it.first.answer == null && it.second.isNotEmpty() }.forEach { row ->
+        }        rows.filter { it.first.answer == null && it.second.isNotEmpty() }.forEach { row ->
             println("RM-033 BLIND FALSE_RECALL query=${row.first.query} top5=${
                 row.second.joinToString(",") { it.substringAfterLast('/').removeSuffix(".md") }
             }")
