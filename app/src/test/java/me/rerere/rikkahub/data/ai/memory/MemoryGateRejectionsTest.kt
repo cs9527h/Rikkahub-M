@@ -59,20 +59,21 @@ class MemoryGateRejectionsTest {
         val payload = """
             [
               {"segment":0,"category":"profile","subject":"居住地","fact":"我住在杭州西湖区文一西路。","evidence":"我住在杭州西湖区文一西路"},
-              {"segment":0,"category":"ongoing","subject":"任务","fact":"帮我查一下明天的天气。","evidence":"帮我查一下明天的天气"},
-              {"segment":0,"category":"profile","subject":"客套","fact":"谢谢。","evidence":"谢谢"}
+              {"segment":0,"category":"ongoing","subject":"任务","fact":"帮我查一下明天的天气。","evidence":"帮我查一下明天的天气"}
             ]
         """.trimIndent()
         val parsed = parseHistoryCandidates(payload, excerpts, "job", "conversation")
 
+        // 结构前置校验（证据长度/事实长度等）不过的候选不进入 ValueGate，也不计入 dropped；
+        // 寒暄/问句类短文本在前置阶段就被挡下，FILLER_ONLY / QUESTION_ONLY 的判定覆盖见上面
+        // 直接走 MemoryValueGate.judgeAll 的用例。
         assertEquals(1, parsed.candidates.size)
-        assertEquals(2, parsed.dropped.size)
-        val reasons = parsed.dropped.mapNotNull { it.reason }.toSet()
-        assertTrue("问句/临时任务/寒暄至少出现两类：$reasons", reasons.size >= 2)
+        assertEquals(1, parsed.dropped.size)
+        assertEquals(MemoryDropReason.TRANSIENT_TASK, parsed.dropped.first().reason)
 
         // manager 生产路径就是把 parsed.dropped 汇总进计数。
         MemoryGateRejections.recordAll(parsed.dropped)
-        assertEquals(2, MemoryGateRejections.total)
+        assertEquals(1, MemoryGateRejections.total)
     }
 
     @Test
