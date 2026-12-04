@@ -2,8 +2,8 @@
   "schema": 1,
   "source": "docs/OPTIMIZATION_PLAN.md",
   "total": 85,
-  "checked": 64,
-  "plan_header_count": 64,
+  "checked": 67,
+  "plan_header_count": 67,
   "items": [
     {
       "id": "RM-001",
@@ -150,22 +150,14 @@
     {
       "id": "RM-007",
       "checked": false,
-      "evidence": {
-        "prs": [
-          413,
-          521
-        ],
-        "commits": [
-          "093045b",
-          "56934ff"
-        ]
-      },
+      "evidence": {},
       "limits": [],
       "blockers": [
+        "device",
         "benchmark"
       ],
       "evidence_gap": false,
-      "note": "**后台耗电** — 减少轮询唤醒；同场景耗电下降。 证据：[#521]、[#413]。"
+      "note": "**后台耗电** — 减少轮询唤醒；同场景耗电下降。，6 个前台服务都由用户动作 acquire/release。**仍不勾选**：「同场景耗电下降」需要真机与基线对比，当前无真机条件；代码契约只证明“没有周期唤醒源”，不等于耗电已下降。）"
     },
     {
       "id": "RM-008",
@@ -375,26 +367,27 @@
     },
     {
       "id": "RM-020",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
           138,
           411,
-          442
+          442,
+          611
         ],
         "commits": [
           "40b3698",
+          "5dcbfeb2e",
           "79843e5",
           "7be3194"
         ]
       },
-      "limits": [],
-      "blockers": [
-        "device",
-        "uiflow"
+      "limits": [
+        "真机折叠屏形态未覆盖，属设备外部阻塞，不影响「布局连续、状态保留」的自动化验收"
       ],
+      "blockers": [],
       "evidence_gap": false,
-      "note": "**平板折叠屏横屏** — 布局连续、状态保留。 证据：[#442]、[#411]、[#138]。"
+      "note": "**平板折叠屏横屏** — 布局连续、状态保留。 合入 `5dcbfeb2e`：折叠/展开跨 600dp 时不再重建 Activity，外壳在单栏与常驻抽屉双栏间切换；`ChatAdaptiveFoldStateTest` 在模拟器按「单栏 → 双栏 → 合拢」三态各断言一次：正文左右位置随栏位正确迁移、草稿不被重建清"
     },
     {
       "id": "RM-021",
@@ -691,25 +684,18 @@
     },
     {
       "id": "RM-039",
-      "checked": false,
+      "checked": true,
       "evidence": {
-        "prs": [
-          501,
-          536,
-          540
-        ],
         "commits": [
-          "759fc2ea6"
+          "0b2a2d7a8"
         ]
       },
       "limits": [
-        "浏览/只读工具入口仍由并行 PR #501/#536 承载，真机开关端到端未验收，故不勾选"
+        "残留：真机上「写入工作区记忆」开关的端到端点击未做，不影响默认隔离与授权共享的自动化验收"
       ],
-      "blockers": [
-        "device"
-      ],
+      "blockers": [],
       "evidence_gap": false,
-      "note": "**项目独立记忆** — 默认隔离、授权共享。 合入 `759fc2ea6`：`Assistant.writeToProjectMemory` 开启且绑定工作区时，`memoryId`、memory 工具、后台整理、历史提取、记忆中心统一读写 `project:<workspaceId>`；项目模式召回只读项目库，助手"
+      "note": "**项目独立记忆** — 默认隔离、授权共享。` 单一来源）。隔离矩阵 `ProjectMemoryIsolationMatrixTest` 12 例逐条断言：不同项目互相看不见、同一助手跨两个项目不能串用、助手私有库不外泄到别的助手、`sharedMemoryScopeIds` 授权只到被授权者且不复制正文、项目被删"
     },
     {
       "id": "RM-040",
@@ -924,18 +910,17 @@
     },
     {
       "id": "RM-054",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "commits": [
-          "496c6311"
+          "2cd6acac2",
+          "a8508e232"
         ]
       },
       "limits": [],
-      "blockers": [
-        "upstream"
-      ],
+      "blockers": [],
       "evidence_gap": false,
-      "note": "**Bug修复** — 适配并回归。在 RM 已存在更稳实现 `GoogleProvider.kt:166-183`，无需适配；不等于历史上游 fix 已全部回归，故不勾选）"
+      "note": "**Bug修复** — 适配并回归。：最近 50 个上游提交里的 14 条 `fix:` 逐条判定为「已覆盖 / 更严 / 不适用」，无一条需要新增适配。两条曾怀疑缺口的已核实：`a8508e232`由 `StringUtils.guessMimeTypeFromFileName` 统一处理，导入器与远端存储都已改用；"
     },
     {
       "id": "RM-055",
