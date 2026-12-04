@@ -567,6 +567,11 @@ private fun ChatListNormal(
                         ) {
                             ListSelectableItem(
                                 key = node.id,
+                                modifier = if (node.id == scrollAnchor.nodeId) {
+                                    Modifier.chatAnchorMessage(scrollAnchor)
+                                } else {
+                                    Modifier
+                                },
                                 onSelectChange = {
                                     if (!selectedItems.contains(node.id)) {
                                         selectedItems.add(node.id)
