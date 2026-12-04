@@ -163,6 +163,31 @@ AssertionError: 短消息不产生 Peek 偏移，首行应贴在内容区顶部�
 改法是给消息首尾放哨兵文本，量**消息自身**的屏幕位置，并用 `firstVisibleItemScrollOffset`
 （相对行首）而不是行高来断言 Peek。
 
+
+## 8. 落地与 CI 证据
+
+| 项 | 值 |
+| --- | --- |
+| PR | [#619](https://github.com/cs9527h/Rikkahub-M/pull/619) `test(chat): RM-054 Peek 窗口坐标回归补强` |
+| 合并提交 | `ffd0a6b2c`（squash，已进 `master`） |
+| Build, test and lint | [47296974596](https://github.com/cs9527h/Rikkahub-M/actions/runs/47296974596) ✅ |
+| Instrumented tests | [47296974596](https://github.com/cs9527h/Rikkahub-M/actions/runs/47296974596) ✅ |
+| Chat window scroll regression（真实 LazyColumn，含本轮新增类） | [47296974408](https://github.com/cs9527h/Rikkahub-M/actions/runs/47296974408) ✅ |
+| Chat window regression gate | [144923387367](https://github.com/cs9527h/Rikkahub-M/actions/job/144923387367) ✅ |
+
+生产代码改动只有一处（第 3 节的补白重复计数）；模拟器用例先后红了 9 轮，逐轮原因都是**用例口径**，
+不是实现缺陷——这一点本身就值得记录，因为每一轮都是「拿一个固定数值去卡排版细节」：
+
+| 轮次 | 红的原因 | 结论 |
+| --- | --- | --- |
+| 1 | `row.offset + row.size` 当消息底边；短消息拿 padding 当行偏移 | 行被补白撑高，量错对象 |
+| 2 | 语义查询放进 `runOnIdle`，抛 IllegalStateException | Compose 测试 API 限制 |
+| 3 | 「内容铺到底」比较方向写反（`lastEnd=596 limit=592`） | 末行可以在底部被裁掉几像素 |
+| 4 | 露出高度按 `peek + 角色间距` 精确断言 | 两个 stage 的原点不同（补白撑整行 vs 消息自身） |
+| 5 | 同上，容差改成「peek ± (角色间距+12)」 | 显式容差，见第 5 节说明 |
+| 6 | 高度自检方向锁反（`measured=7804 rendered=7744`） | item 内边距让量到值大于文字外接框，只锁下界 |
+| 7-8 | 流式期间断言「铺到底」「偏移绝对不变」 | 锚定旧消息与贴底互斥；最后一条专属操作行消失会让高度小幅重算（+36px） |
+
 ## 7. 复跑方式
 
 ```bash
