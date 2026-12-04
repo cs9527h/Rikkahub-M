@@ -483,7 +483,8 @@ internal object MemoryRecallEngine {
         if (!query.broad && headingHits < PROPERTY_HEADING_PROOF && !headingPhraseHit &&
             query.properties.isNotEmpty() && MemoryQueryProperties.missing(file, query).isNotEmpty()
         ) {
-            return null
+            val missingLabels = MemoryQueryProperties.missing(file, query).joinToString("、") { it.label }
+            return ScoreEvaluation(null, "记忆没有提到$missingLabels，标题未整句命中")
         }
 
         // 第三阶段：概念通道与语义近似（中文二元组包含度），都不依赖任何 Embedding API
