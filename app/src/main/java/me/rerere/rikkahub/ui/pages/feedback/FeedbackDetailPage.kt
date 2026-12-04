@@ -42,6 +42,8 @@ import me.rerere.rikkahub.data.feedback.FeedbackRepository
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 
 /** 本人反馈详情：状态、正文、截图、往来消息；可补充说明或永久删除。 */
 @Composable
@@ -101,15 +103,15 @@ fun FeedbackDetailPage(publicId: String) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = innerPadding,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
                 ) {
                     item("head") {
                         Column(
                             Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
                         ) {
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 FeedbackStatusBadge(value.statusEnum)
@@ -174,7 +176,7 @@ fun FeedbackDetailPage(publicId: String) {
                     item("reply") {
                         Column(
                             Modifier.padding(horizontal = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                         ) {
                             OutlinedTextField(
                                 value = reply,
@@ -184,7 +186,7 @@ fun FeedbackDetailPage(publicId: String) {
                                 label = { Text(stringResource(R.string.feedback_add_note)) },
                                 shape = MaterialTheme.shapes.large,
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                                 TextButton(
                                     enabled = reply.isNotBlank() && !busy,
                                     onClick = {
@@ -251,7 +253,7 @@ internal fun FeedbackMessageRow(role: String, body: String, createdAt: String) {
     val official = role == "admin"
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
     ) {
         Text(
             text = (if (official) stringResource(R.string.feedback_developer) else stringResource(R.string.feedback_you)) +
@@ -287,7 +289,7 @@ internal fun FeedbackAttachmentImage(
             modifier = Modifier
                 .padding(horizontal = 16.dp)
                 .size(220.dp)
-                .clip(RoundedCornerShape(12.dp)),
+                .clip(RoundedCornerShape(RmTheme.shapes.card.dp)),
         )
     }
 }

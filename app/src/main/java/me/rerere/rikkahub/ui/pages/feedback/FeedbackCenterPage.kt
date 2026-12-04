@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
@@ -48,6 +46,8 @@ import me.rerere.rikkahub.data.feedback.PublicFeedbackItem
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 
 /**
  * #695 反馈中心。
@@ -123,7 +123,7 @@ fun FeedbackCenterPage() {
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             ) {
                 FilterChip(
                     selected = tab == 0,
@@ -164,11 +164,11 @@ fun FeedbackCenterPage() {
                 tab == 0 -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Snug.value),
                 ) {
                     if (query.isBlank() && announcements.isNotEmpty()) {
                         item("announcements") {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                                 Text(
                                     text = stringResource(R.string.feedback_announcements),
                                     style = MaterialTheme.typography.titleSmall,
@@ -203,7 +203,7 @@ fun FeedbackCenterPage() {
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Snug.value),
                 ) {
                     if (mine.isEmpty()) {
                         item("empty") {
@@ -227,15 +227,13 @@ fun FeedbackCenterPage() {
 
 @Composable
 private fun AnnouncementCard(announcement: Announcement) {
-    Card(
+    FeedbackBlock(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ),
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.padding(RmSpace.Lg.value), verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Tight.value), verticalAlignment = Alignment.CenterVertically) {
                 if (announcement.pinned) {
                     Text(
                         text = stringResource(R.string.feedback_pinned),
@@ -256,12 +254,9 @@ private fun AnnouncementCard(announcement: Announcement) {
 
 @Composable
 private fun PublicFeedbackCard(item: PublicFeedbackItem) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FeedbackBlock(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(RmSpace.Lg.value), verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                 Text(
                     text = feedbackCategoryLabel(item.categoryEnum),
                     style = MaterialTheme.typography.labelSmall,
@@ -293,13 +288,9 @@ private fun PublicFeedbackCard(item: PublicFeedbackItem) {
 
 @Composable
 private fun MyFeedbackCard(item: FeedbackItem, onClick: () -> Unit) {
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FeedbackBlock(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(RmSpace.Lg.value), verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                 FeedbackStatusBadge(item.statusEnum)
                 Text(
                     text = feedbackCategoryLabel(item.categoryEnum),
@@ -367,7 +358,7 @@ fun FeedbackStatusBadge(status: me.rerere.rikkahub.data.feedback.FeedbackStatus)
         me.rerere.rikkahub.data.feedback.FeedbackStatus.RESOLVED -> MaterialTheme.colorScheme.onPrimaryContainer
     }
     Surface(
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(RmTheme.shapes.card.dp),
         color = container,
         contentColor = content,
     ) {

@@ -14,8 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +52,8 @@ import me.rerere.rikkahub.data.feedback.FeedbackStatus
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 
 /**
  * 开发者模式里的反馈管理。
@@ -127,8 +127,8 @@ fun FeedbackAdminPage() {
     ) { innerPadding ->
         if (token.isBlank()) {
             Column(
-                Modifier.fillMaxSize().padding(innerPadding).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                Modifier.fillMaxSize().padding(innerPadding).padding(RmSpace.Lg.value),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
             ) {
                 Text(stringResource(R.string.feedback_admin_token_hint), style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(
@@ -193,7 +193,7 @@ fun FeedbackAdminPage() {
                     )
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                     ) {
                         val filters: List<Pair<String?, Int?>> =
                             listOf(null to R.string.feedback_tab_all) +
@@ -233,7 +233,7 @@ fun FeedbackAdminPage() {
                     tab == 0 -> LazyColumn(
                         Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                     ) {
                         item("stats") { StatsCard(stats) }
                         items(feedbackItems, key = { it.id ?: it.publicId.hashCode().toLong() }) { item ->
@@ -248,7 +248,7 @@ fun FeedbackAdminPage() {
                     else -> LazyColumn(
                         Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                     ) {
                         item("new") {
                             Button(
@@ -309,11 +309,8 @@ fun FeedbackAdminPage() {
 
 @Composable
 private fun StatsCard(stats: FeedbackStats) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    FeedbackBlock(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(RmSpace.Md.value), verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)) {
             Text(
                 text = stringResource(R.string.feedback_admin_stats_total, stats.total),
                 style = MaterialTheme.typography.labelMedium,
@@ -340,13 +337,9 @@ private fun StatsCard(stats: FeedbackStats) {
 
 @Composable
 private fun AdminFeedbackCard(item: FeedbackItem, onClick: () -> Unit) {
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FeedbackBlock(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(RmSpace.Md.value), verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                 Text(
                     text = "#${item.id}",
                     style = MaterialTheme.typography.labelSmall,
@@ -446,7 +439,7 @@ private fun AnnouncementDialog(
         },
         text = {
             Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             ) {
                 OutlinedTextField(
@@ -540,11 +533,11 @@ fun FeedbackAdminDetailPage(feedbackId: Long) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = innerPadding,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
                 ) {
                     item("head") {
-                        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                                 Text(
                                     "#${value.id} · ${value.publicId}",
                                     style = MaterialTheme.typography.labelSmall,
@@ -572,9 +565,9 @@ fun FeedbackAdminDetailPage(feedbackId: Long) {
                         }
                     }
                     item("status") {
-                        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value)) {
                             Text(stringResource(R.string.feedback_admin_status), style = MaterialTheme.typography.titleSmall)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                                 FeedbackStatus.entries.forEach { status ->
                                     FilterChip(
                                         selected = value.statusEnum == status,
@@ -611,7 +604,7 @@ fun FeedbackAdminDetailPage(feedbackId: Long) {
                         }
                     }
                     item("reply") {
-                        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                             OutlinedTextField(
                                 value = reply,
                                 onValueChange = { reply = it.take(4_000) },
@@ -620,7 +613,7 @@ fun FeedbackAdminDetailPage(feedbackId: Long) {
                                 label = { Text(stringResource(R.string.feedback_admin_reply_hint)) },
                                 shape = MaterialTheme.shapes.large,
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                                 TextButton(
                                     enabled = reply.isNotBlank() && !busy,
                                     onClick = {
@@ -644,7 +637,7 @@ fun FeedbackAdminDetailPage(feedbackId: Long) {
                     }
                     value.diagnostics?.let {
                         item("diagnostics") {
-                            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)) {
                                 Text(
                                     stringResource(R.string.feedback_admin_diagnostics),
                                     style = MaterialTheme.typography.titleSmall,

@@ -49,6 +49,8 @@ import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 import me.rerere.rikkahub.utils.plus
 
 /**
@@ -123,13 +125,13 @@ fun FeedbackComposePage() {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = innerPadding + PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
         ) {
             item("category") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                     Text(stringResource(R.string.feedback_category), style = MaterialTheme.typography.titleSmall)
                     FeedbackCategory.entries.chunked(3).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                             row.forEach { option ->
                                 FilterChip(
                                     selected = category == option,
@@ -142,7 +144,7 @@ fun FeedbackComposePage() {
                 }
             }
             item("fields") {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)) {
                     OutlinedTextField(
                         value = body,
                         onValueChange = { body = it.take(maxBody) },
@@ -163,16 +165,16 @@ fun FeedbackComposePage() {
                 }
             }
             item("screenshots") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                     Text(stringResource(R.string.feedback_screenshots), style = MaterialTheme.typography.titleSmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                         attachments.forEach { (uri, _) ->
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value)) {
                                 AsyncImage(
                                     model = uri,
                                     contentDescription = null,
                                     contentScale = ContentScale.Crop,
-                                    modifier = Modifier.size(72.dp).clip(RoundedCornerShape(12.dp)),
+                                    modifier = Modifier.size(72.dp).clip(RoundedCornerShape(RmTheme.shapes.card.dp)),
                                 )
                                 TextButton(onClick = { attachments = attachments.filterNot { it.first == uri } }) {
                                     Text(stringResource(R.string.feedback_remove))
@@ -230,7 +232,7 @@ fun FeedbackComposePage() {
                 )
             }
             item("submit") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                     Button(
                         onClick = {
                             if (submitting) return@Button
@@ -283,7 +285,7 @@ fun FeedbackComposePage() {
             onDismissRequest = { submitted = null },
             title = { Text(stringResource(R.string.feedback_submitted)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                     Text(stringResource(R.string.feedback_submitted_id, submitted.orEmpty()))
                     Text(
                         text = stringResource(
@@ -305,7 +307,7 @@ fun FeedbackComposePage() {
             onDismissRequest = { showDiagnosticsPreview = false },
             title = { Text(stringResource(R.string.feedback_diagnostics_preview)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)) {
                     Text(
                         stringResource(R.string.feedback_diagnostics_preview_desc),
                         style = MaterialTheme.typography.bodySmall,
