@@ -17,7 +17,7 @@
 | 热启动 | `2758c23`（PR #677） | `warm_start_ms`：进程已画过首屏后，Activity 重建到首帧可见；60s 上限，倒退/重复取样丢弃，冷启动口径不变 |
 | 指标去重与其余接线 | `22722ae` | 同一指标只留一个生产写入点；`db_migration_ms`（Room 迁移）、`backup_ms`/`restore_ms`、`update_install_result` 接线 |
 | Markdown 与功能使用 | `4e53a63` | `markdown_render_ms`：解析+组合+首次布局，只测 256B–64KiB，关闭诊断时连时钟都不读；`feature_use_count`：固定枚举触发，只上报总数 |
-| 关闭诊断不再累计崩溃 | PR #726（待合入） | `recordPendingCrash` 同时受诊断开关与匿名统计开关约束；关闭时清掉已有 `pending_crash_*`，兑现「关闭即清」 |
+| 关闭诊断不再累计崩溃 | `8729516`（PR #726） | `recordPendingCrash` 同时受诊断开关与匿名统计开关约束；关闭时清掉已有 `pending_crash_*`，兑现「关闭即清」 |
 | 协议/隐私/更新说明 | #640 内 | `docs/TELEMETRY.md` 技术诊断章节重写、`docs/TELEMETRY_PROTOCOL.md` §9、`docs/RELEASE_NOTES_2.1.0_DRAFT.md` |
 
 ## 验证证据
