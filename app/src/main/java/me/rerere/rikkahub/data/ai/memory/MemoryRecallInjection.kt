@@ -183,6 +183,9 @@ private fun fitRecallDataPrompt(
     return if (fitted.isEmpty() && paths.isEmpty()) null else FittedRecallData(prompt, fitted)
 }
 
+internal val UIMessage.isRecallUser: Boolean
+    get() = role == MessageRole.USER && !isSynthetic && !isNoticeOnly && !isContextCheckpoint
+
 /**
  * 把召回文本接到最新一条用户消息后面，而不是系统消息里。
  *
@@ -196,14 +199,9 @@ internal fun List<UIMessage>.withRecallInjection(
     latestUserId: Uuid? = null,
 ): List<UIMessage> {
     if (injection == null) return this
-    val index = when {
-        latestUserId != null -> indexOfLast { it.id == latestUserId }
-        else -> indexOfLast { it.role == MessageRole.USER && !it.isNoticeOnly }
-    }
-    if (index < 0) {
-        // 理论上最新用户消息不会缺席；真的没有时宁可保留召回，也不能悄悄丢掉。
-        return listOf(UIMessage.system(injection.prompt).copy(isSynthetic = true)) + this
-    }
+    val index = indexOfLast { it.isRecallUser && (latestUserId == null || it.id == latestUserId) }
+    // Never turn omitted history into a system message: some providers pick only the first one.
+    if (index < 0) return this
     val target = this[index]
     return toMutableList().also {
         it[index] = target.copy(parts = target.parts + UIMessagePart.Text(RECALL_SEPARATOR + injection.prompt))

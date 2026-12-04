@@ -34,6 +34,7 @@ import me.rerere.rikkahub.data.ai.diagnostics.PromptPrefixAudit
 import me.rerere.rikkahub.data.ai.memory.MemoryRecallStore
 import me.rerere.rikkahub.data.ai.memory.RecallInjection
 import me.rerere.rikkahub.data.ai.memory.buildRecallInjection
+import me.rerere.rikkahub.data.ai.memory.isRecallUser
 import me.rerere.rikkahub.data.ai.memory.recalledFiles
 import me.rerere.rikkahub.data.ai.memory.withRecallInjection
 import me.rerere.rikkahub.data.ai.prompts.buildMemoryToolRules
@@ -92,7 +93,7 @@ class ChatTurnContext(
  * 这一轮给哪条用户消息做过召回。[injection] 为 null 表示这轮没有可注入的内容，
  * 记下来是为了同一轮的多步工具调用不必重复扫描记忆库。
  */
-internal class TurnRecall(val userId: Uuid, val injection: RecallInjection?)
+internal class TurnRecall(val userId: Uuid, val projectWorkspaceId: Uuid?, val injection: RecallInjection?)
 
 /** 把会话变成发给模型的请求：系统提示词、上下文裁剪、输入输出转换都在这里 */
 class ChatRequestFactory(
@@ -130,6 +131,27 @@ class ChatRequestFactory(
             memoryRepository.searchRecallWithDiagnostics(scope, query)
 
         override suspend fun file(scope: String, path: String) = memoryRepository.getFile(scope, path)
+    }
+
+    private suspend fun recallForTurn(turn: ChatTurnContext, user: UIMessage, hasTools: Boolean): TurnRecall {
+        val assistant = turn.assistant
+        // A pinned conversation may keep a deleted workspace ID. Check on each step, even when
+        // this exact user message already has a cached recall from an earlier tool step.
+        val projectWorkspaceId = assistant.workspaceId
+            ?.takeUnless { assistant.useGlobalMemory }
+            ?.takeIf { historyDatabase.workspaceDao().getById(it.toString()) != null }
+        turn.recall?.takeIf { it.userId == user.id && it.projectWorkspaceId == projectWorkspaceId }?.let { return it }
+
+        val recallAssistant = if (assistant.workspaceId == projectWorkspaceId) assistant
+            else assistant.copy(workspaceId = projectWorkspaceId)
+        val injection = buildRecallInjection(
+            assistant = recallAssistant,
+            query = user.toText(),
+            hasTools = hasTools,
+            store = memoryRecallStore,
+            conversationId = turn.conversationId,
+        )
+        return TurnRecall(user.id, projectWorkspaceId, injection).also { turn.recall = it }
     }
 
     /** 解析本轮的助手、模型、记忆和工具；MCP 服务名不合法时抛出 InvalidMcpServerNamesException */
@@ -320,19 +342,13 @@ class ChatRequestFactory(
             processingStatus = processingStatus,
             workspaceCwd = turn.workspaceCwd,
         ).expandNotices()
-        val latestUser = messages.lastOrNull { it.role == MessageRole.USER && !it.isNoticeOnly }
+        // Keep the original question for retrieval, but only if it survived request preparation.
+        // Transforms may insert synthetic user notices; these aren't substitute recall targets.
+        val latestUser = messages.lastOrNull { it.isRecallUser }
+            ?.takeIf { source -> baseMessages.any { it.id == source.id && it.isRecallUser } }
         // 关掉记忆时连检索都不做；打开时同一轮的多步共用一次召回
         val recall = if (assistant.enableMemory && latestUser != null) {
-            turn.recall?.takeIf { it.userId == latestUser.id } ?: run {
-                val injection = buildRecallInjection(
-                    assistant = assistant,
-                    query = latestUser.toText(),
-                    hasTools = hasTools,
-                    store = memoryRecallStore,
-                    conversationId = turn.conversationId,
-                )
-                TurnRecall(latestUser.id, injection).also { turn.recall = it }
-            }
+            recallForTurn(turn, latestUser, hasTools)
         } else {
             null
         }

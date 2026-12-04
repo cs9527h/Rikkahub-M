@@ -207,6 +207,26 @@ class MemoryRecallInjectionTest {
     }
 
     @Test
+    fun `omitted user never moves recall to system or another user`() = runTest {
+        val repository = memoryRepository()
+        repository.writeFile(scopeA, "/topics/food.md", foodMemory, MemoryRepository.NEW_FILE_VERSION)
+        val injection = checkNotNull(
+            buildRecallInjection(assistantA, "花生过敏还能吃什么", false, RecordingStore(repository))
+        )
+        val omitted = UIMessage.user("花生过敏还能吃什么")
+        val clipped = listOf(UIMessage.system("stable persona"), UIMessage.assistant("continued reply"))
+        assertSame(clipped, clipped.withRecallInjection(injection, omitted.id))
+        assertSame(clipped, clipped.withRecallInjection(injection))
+
+        val unrelated = clipped + UIMessage.user("another question")
+        assertSame(unrelated, unrelated.withRecallInjection(injection, omitted.id))
+        val checkpoint = clipped + UIMessage.user("summary").copy(isContextCheckpoint = true)
+        assertSame(checkpoint, checkpoint.withRecallInjection(injection))
+        val notice = clipped + UIMessage.user("runtime notice").copy(isSynthetic = true)
+        assertSame(notice, notice.withRecallInjection(injection))
+    }
+
+    @Test
     fun `the injected text is appended to the latest user message and leaves the system prefix alone`() = runTest {
         val repository = memoryRepository()
         repository.writeFile(scopeA, "/topics/food.md", foodMemory, MemoryRepository.NEW_FILE_VERSION)
