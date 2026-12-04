@@ -21,6 +21,7 @@ import me.rerere.rikkahub.ui.pages.mediacreation.MediaCreationSessionsVM
 import me.rerere.rikkahub.ui.pages.mediacreation.MediaCreationVM
 import me.rerere.rikkahub.ui.pages.memory.MemoryCenterVM
 import me.rerere.rikkahub.ui.pages.memory.MemoryFileVM
+import me.rerere.rikkahub.ui.pages.memory.ProjectMemoryAccess
 import me.rerere.rikkahub.ui.pages.quickstart.QuickStartVM
 import me.rerere.rikkahub.ui.pages.search.SearchVM
 import me.rerere.rikkahub.ui.pages.setting.SettingVM
@@ -60,6 +61,7 @@ val viewModelModule = module {
             workspaceRepository = get(),
         )
     }
+    factory { ProjectMemoryAccess(settings = get(), workspace = get()) }
     viewModel<MemoryCenterVM> {
         MemoryCenterVM(
             // 从设置进来时不带助手，VM 跟随当前选中的助手；从助手详情进来带那一个助手的 id
@@ -68,6 +70,7 @@ val viewModelModule = module {
             memoryRepository = get(),
             consolidationScheduler = get(),
             history = get(),
+            projectAccess = get(),
         )
     }
     viewModel<MemoryFileVM> {
@@ -76,6 +79,8 @@ val viewModelModule = module {
             path = it[1],
             memoryRepository = get(),
             historyMemoryDao = get<AppDatabase>().historyMemoryDao(),
+            projectAssistantId = it[2],
+            projectAccess = get(),
         )
     }
     viewModelOf(::TranslatorVM)

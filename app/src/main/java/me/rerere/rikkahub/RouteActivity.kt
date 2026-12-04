@@ -469,7 +469,7 @@ class RouteActivity : ComponentActivity() {
                             }
 
                             entry<Screen.MemoryFile> { key ->
-                                MemoryFilePage(memoryId = key.memoryId, path = key.path)
+                                MemoryFilePage(memoryId = key.memoryId, path = key.path, projectAssistantId = key.projectAssistantId)
                             }
 
                             entry<Screen.AssistantRequest> { key ->
@@ -776,7 +776,11 @@ sealed interface Screen : NavKey {
 
     /** 记忆库 [memoryId] 里的一个文件，[path] 为 null 时新建 */
     @Serializable
-    data class MemoryFile(val memoryId: String, val path: String? = null) : Screen
+    data class MemoryFile(
+        val memoryId: String,
+        val path: String? = null,
+        val projectAssistantId: String? = null,
+    ) : Screen
 
     @Serializable
     data class AssistantRequest(val id: String) : Screen

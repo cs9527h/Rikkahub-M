@@ -1892,4 +1892,12 @@
   <string name="update_notification_ready_title">อัปเดตพร้อมแล้ว — แตะเพื่อติดตั้ง</string>
   <string name="update_notification_text">แตะเพื่อดูบันทึกการเปลี่ยนแปลงและดาวน์โหลด</string>
   <string name="update_notification_title">เวอร์ชันใหม่ %1$s</string>
+  <string name="project_memory_title">ความจำของโปรเจกต์</string>
+  <string name="project_memory_open">ความจำของโปรเจกต์: %1$s</string>
+  <string name="project_memory_unavailable">โปรเจกต์นี้ถูกลบหรือไม่ได้กำหนดให้ผู้ช่วยนี้แล้ว</string>
+  <string name="project_memory_chat_scope">ผู้ช่วยที่ได้รับมอบหมายในโปรเจกต์นี้จะเรียกใช้ความจำที่บันทึกไว้ที่นี่ในแชทได้เมื่อเปิดความจำของผู้ช่วยและปิดความจำส่วนกลาง</string>
+  <string name="project_memory_chat_inactive">ขณะนี้ผู้ช่วยนี้จะไม่เรียกใช้ความจำของโปรเจกต์ หากต้องการใช้คลังนี้ ให้เปิดความจำของผู้ช่วยและปิดความจำส่วนกลาง</string>
+  <string name="project_memory_empty">โปรเจกต์นี้ยังไม่มีความจำที่บันทึกไว้</string>
+  <string name="project_memory_recently_deleted">ความจำที่ลบล่าสุดจากโปรเจกต์นี้</string>
+  <string name="project_memory_edit_conflict">ความจำนี้ถูกแก้ไขหรือลบระหว่างที่คุณกำลังแก้ไข โปรดปิดตัวแก้ไขแล้วเปิดความจำปัจจุบันอีกครั้ง</string>
 </resources>

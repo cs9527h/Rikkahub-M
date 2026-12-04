@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -48,8 +50,30 @@ internal class MemoryCenterVM(
     private val memoryRepository: MemoryRepository,
     private val consolidationScheduler: MemoryConsolidationScheduler,
     private val history: HistoryMemoryManager,
+    private val projectAccess: ProjectMemoryAccess,
 ) : ViewModel() {
     val settings = settingsStore.settingsFlow
+
+    /** The project view deliberately does not change the personal/global browsing scope. */
+    val project = projectAccess.observeProject(settings.map { it.memorySettingsAssistant(assistantId) })
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun projectFiles(target: ProjectMemoryTarget, deleted: Boolean = false): Flow<List<MemoryFile>> =
+        projectAccess.observeAccess(target.scope, target.assistantId).distinctUntilChanged().flatMapLatest { allowed ->
+            when {
+                !allowed -> flowOf(emptyList())
+                deleted -> memoryRepository.getDeletedFilesFlow(target.scope)
+                else -> memoryRepository.getFilesFlow(target.scope)
+            }
+        }
+
+    fun restoreProjectMemory(target: ProjectMemoryTarget, file: MemoryFile, accessDenied: String) = launchAction {
+        if (!projectAccess.canAccess(target.scope, target.assistantId)) {
+            _error.value = accessDenied
+            return@launchAction
+        }
+        memoryRepository.restoreFile(target.scope, file.path)
+    }
 
     /** 每个助手使用独立导航页；选择设置对象不会改动聊天当前选中的助手。 */
     val assistant: StateFlow<Assistant> = settings.memorySettingsAssistantFlow(assistantId)

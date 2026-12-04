@@ -1882,4 +1882,12 @@
   <string name="setting_provider_import_config">Импорт настроек провайдера</string>
   <string name="setting_provider_page_show_credential">Показать: %1$s</string>
   <string name="setting_provider_page_hide_credential">Скрыть: %1$s</string>
+  <string name="project_memory_title">Память проекта</string>
+  <string name="project_memory_open">Память проекта: %1$s</string>
+  <string name="project_memory_unavailable">Этот проект удалён или больше не назначен этому ассистенту.</string>
+  <string name="project_memory_chat_scope">Ассистенты, назначенные этому проекту, могут использовать сохранённые здесь записи в чате, если их память включена, а глобальная память отключена.</string>
+  <string name="project_memory_chat_inactive">Этот ассистент сейчас не использует память проекта. Чтобы использовать эту библиотеку, включите его память и отключите глобальную память.</string>
+  <string name="project_memory_empty">В этом проекте пока нет сохранённых записей.</string>
+  <string name="project_memory_recently_deleted">Недавно удалённые записи проекта</string>
+  <string name="project_memory_edit_conflict">Эта запись была изменена или удалена во время редактирования. Закройте редактор и откройте текущую запись заново.</string>
 </resources>

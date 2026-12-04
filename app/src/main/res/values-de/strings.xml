@@ -1882,4 +1882,12 @@
   <string name="setting_provider_import_config">Anbieterkonfiguration importieren</string>
   <string name="setting_provider_page_show_credential">Anzeigen: %1$s</string>
   <string name="setting_provider_page_hide_credential">Ausblenden: %1$s</string>
+  <string name="project_memory_title">Projekterinnerungen</string>
+  <string name="project_memory_open">Projekterinnerungen: %1$s</string>
+  <string name="project_memory_unavailable">Dieses Projekt wurde entfernt oder ist diesem Assistenten nicht mehr zugewiesen.</string>
+  <string name="project_memory_chat_scope">Zugewiesene Assistenten können hier gespeicherte Erinnerungen im Chat abrufen, wenn ihr Gedächtnis aktiv und das globale Gedächtnis deaktiviert ist.</string>
+  <string name="project_memory_chat_inactive">Dieser Assistent ruft derzeit keine Projekterinnerungen ab. Aktiviere sein Gedächtnis und deaktiviere das globale Gedächtnis, um diese Bibliothek zu nutzen.</string>
+  <string name="project_memory_empty">In diesem Projekt sind noch keine Erinnerungen gespeichert.</string>
+  <string name="project_memory_recently_deleted">Kürzlich aus diesem Projekt gelöscht</string>
+  <string name="project_memory_edit_conflict">Diese Erinnerung wurde beim Bearbeiten geändert oder gelöscht. Schließe den Editor und öffne die aktuelle Erinnerung erneut.</string>
 </resources>

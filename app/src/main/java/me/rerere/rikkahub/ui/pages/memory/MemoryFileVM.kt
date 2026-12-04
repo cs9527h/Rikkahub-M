@@ -5,10 +5,12 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import me.rerere.rikkahub.data.ai.memory.MemoryScopes
 import me.rerere.rikkahub.data.db.dao.HistoryMemoryDAO
 import me.rerere.rikkahub.data.model.MemoryHistorySource
 import me.rerere.rikkahub.data.model.MemoryFile
@@ -28,28 +30,61 @@ sealed interface MemoryFileState {
 /**
  * 单个记忆文件的查看与编辑。
  *
- * [memoryId] 是记忆库的 id（助手 id 或全局记忆库），[path] 为 null 表示新建。
+ * [memoryId] 是助手、全局或明确授权的项目库，[path] 为 null 表示新建。
  */
-class MemoryFileVM(
+internal class MemoryFileVM(
     private val memoryId: String,
     path: String?,
     private val memoryRepository: MemoryRepository,
     private val historyMemoryDao: HistoryMemoryDAO,
+    private val projectAssistantId: String? = null,
+    private val projectAccess: ProjectMemoryAccess? = null,
 ) : ViewModel() {
     // 工具调用里的路径是模型给的，可能没带开头的斜杠
     private val normalizedPath = path?.let(MemoryFile::normalizePath)
 
-    val state: StateFlow<MemoryFileState> =
-        if (normalizedPath == null) {
+    private val projectRoute = projectAssistantId != null || memoryId.startsWith(MemoryScopes.PROJECT_PREFIX)
+    private val access = when {
+        !projectRoute -> flowOf(true)
+        projectAssistantId != null && projectAccess != null ->
+            projectAccess.observeAccess(memoryId, projectAssistantId)
+        else -> flowOf(false)
+    }
+
+    val canOpen: StateFlow<Boolean?> =
+        access.map<Boolean, Boolean?> { it }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, if (projectRoute) null else true)
+
+    val state: StateFlow<MemoryFileState> = canOpen.flatMapLatest { allowed ->
+        if (allowed != true || normalizedPath == null) {
             flowOf(MemoryFileState.Missing)
         } else {
             memoryRepository.observeFile(memoryId, normalizedPath).map { file ->
                 file?.let(MemoryFileState::Loaded) ?: MemoryFileState.Missing
             }
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, MemoryFileState.Loading)
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, MemoryFileState.Loading)
+
+    private suspend fun canAccessNow(): Boolean =
+        !projectRoute || (
+            projectAssistantId != null && projectAccess?.canAccess(memoryId, projectAssistantId) == true
+        )
+
+    private fun runWrite(
+        onResult: (MemoryWriteResult) -> Unit,
+        operation: suspend () -> MemoryWriteResult,
+    ) {
+        viewModelScope.launch {
+            onResult(
+                if (canAccessNow()) operation()
+                else MemoryWriteResult.Rejected(PROJECT_MEMORY_UNAVAILABLE),
+            )
+        }
+    }
 
     suspend fun sourceExcerpt(source: MemoryHistorySource): String? {
         val jobId = source.jobId ?: return null
+        if (!canAccessNow()) return null
         return try {
             historyMemoryDao.savedEvidence(
                 scope = memoryId,
@@ -67,44 +102,31 @@ class MemoryFileVM(
     }
 
     /** 新建文件，路径已被占用时返回 [MemoryWriteResult.Conflict] */
-    fun create(path: String, content: String, onResult: (MemoryWriteResult) -> Unit) {
-        viewModelScope.launch {
-            onResult(memoryRepository.writeFile(memoryId, path, content, MemoryRepository.NEW_FILE_VERSION))
-        }
+    fun create(path: String, content: String, onResult: (MemoryWriteResult) -> Unit) = runWrite(onResult) {
+        memoryRepository.writeFile(memoryId, path, content, MemoryRepository.NEW_FILE_VERSION)
     }
 
-    fun save(content: String, onResult: (MemoryWriteResult) -> Unit) {
+    fun save(content: String, editedVersion: String? = null, onResult: (MemoryWriteResult) -> Unit) {
         val path = normalizedPath ?: return
-        viewModelScope.launch {
-            onResult(memoryRepository.writeFile(memoryId, path, content))
-        }
-    }
-
-    fun setOutdated(file: MemoryFile, onResult: (MemoryWriteResult) -> Unit) {
-        viewModelScope.launch {
-            onResult(memoryRepository.writeFile(memoryId, file.path, file.contentWithOutdated(!file.isOutdated), file.version))
-        }
-    }
-
-    /** 用户确认这条记忆仍然有效：写入确认日期，其他内容不动。 */
-    fun confirm(file: MemoryFile, onResult: (MemoryWriteResult) -> Unit) {
-        viewModelScope.launch {
-            onResult(
-                memoryRepository.writeFile(
-                    memoryId,
-                    file.path,
-                    file.contentWithConfirmed(LocalDate.now()),
-                    file.version,
-                )
+        runWrite(onResult) {
+            if (projectRoute && editedVersion == null) MemoryWriteResult.Conflict(null)
+            else memoryRepository.writeFile(
+                memoryId, path, content, editedVersion.takeIf { projectRoute },
             )
         }
     }
 
-    fun delete(onDeleted: () -> Unit) {
+    fun setOutdated(file: MemoryFile, onResult: (MemoryWriteResult) -> Unit) = runWrite(onResult) {
+        memoryRepository.writeFile(memoryId, file.path, file.contentWithOutdated(!file.isOutdated), file.version)
+    }
+
+    /** 用户确认这条记忆仍然有效：写入确认日期，其他内容不动。 */
+    fun confirm(file: MemoryFile, onResult: (MemoryWriteResult) -> Unit) = runWrite(onResult) {
+        memoryRepository.writeFile(memoryId, file.path, file.contentWithConfirmed(LocalDate.now()), file.version)
+    }
+
+    fun delete(onResult: (MemoryWriteResult) -> Unit) {
         val path = normalizedPath ?: return
-        viewModelScope.launch {
-            memoryRepository.deleteFile(memoryId, path)
-            onDeleted()
-        }
+        runWrite(onResult) { memoryRepository.deleteFile(memoryId, path) }
     }
 }

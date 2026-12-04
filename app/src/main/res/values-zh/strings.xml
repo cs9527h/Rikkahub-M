@@ -1881,4 +1881,12 @@
   <string name="setting_provider_import_config">导入供应商配置</string>
   <string name="setting_provider_page_show_credential">显示%1$s</string>
   <string name="setting_provider_page_hide_credential">隐藏%1$s</string>
+  <string name="project_memory_title">项目记忆</string>
+  <string name="project_memory_open">项目记忆：%1$s</string>
+  <string name="project_memory_unavailable">此项目已删除，或不再分配给这个助手。</string>
+  <string name="project_memory_chat_scope">保存到这里的记忆，可由分配到此项目且已开启记忆、未启用全局记忆的助手在聊天中召回。</string>
+  <string name="project_memory_chat_inactive">这个助手当前不会召回项目记忆。请开启助手记忆并关闭全局记忆后再使用此记忆库。</string>
+  <string name="project_memory_empty">这个项目还没有保存的记忆。</string>
+  <string name="project_memory_recently_deleted">此项目最近删除的记忆</string>
+  <string name="project_memory_edit_conflict">编辑期间这条记忆已修改或删除。请退出编辑并重新打开当前记忆。</string>
 </resources>
