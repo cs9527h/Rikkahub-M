@@ -68,7 +68,8 @@ class DiagnosticsMetricsTest {
         DiagnosticsMetrics.increment(DiagnosticsMetrics.MetricId.TOKENS_OUTPUT, 36)
 
         val entry = metricEntry("tokens_output")
-        assertEquals(2L, entry.getLong("count"))
+        // 计数类指标的 count 就是累计次数/累计 token（不是“调用了几次”），sum 与 count 同值
+        assertEquals(100L, entry.getLong("count"))
         assertEquals(100L, entry.getLong("sum"))
         assertEquals(0L, entry.getLong("p50"))
         assertEquals(0L, entry.getLong("p95"))
