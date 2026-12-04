@@ -57,7 +57,7 @@ JVM（本机，JDK 17 / Android SDK / Room 45 schema）：
   -x :web:buildWebUi --continue
 ```
 
-首次全量 154 例，152 通过；两条新增用例的测试期望写错（`copyScope` 第二次幂等返回 0、备份编码按作用域排序），修正后两条均通过。完整套件最终结果见 CI 的 `testGithubDebugUnitTest` 报告与本文件附带的测试 XML。
+首次全量 162 例，160 通过；两条新增用例的测试期望写错（`copyScope` 第二次幂等返回 0、备份编码按作用域排序），修正后两条均通过。完整套件最终 162 例全部通过，结果见 CI 的 `testGithubDebugUnitTest` 报告与本文件附带的测试 XML。
 
 本机无法启动 Android 模拟器，`ConversationProjectMigrationTest`、`ProjectMemoryConcurrencyTest`、`PromptPrefixRequestTest` 由 `daily-build.yml` 的 Instrumented 批次执行；CI 已显式将这些类加入 `verify_android_test_results.py` 的必过列表。
 
