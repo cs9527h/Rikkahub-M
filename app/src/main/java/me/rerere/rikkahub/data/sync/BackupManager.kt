@@ -19,6 +19,8 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import me.rerere.rikkahub.data.datastore.Settings
+import me.rerere.rikkahub.utils.DiagnosticsMetrics
+import me.rerere.rikkahub.utils.timedMetric
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.migration.SettingsJsonMigrator
 import me.rerere.rikkahub.data.db.AppDatabase
@@ -70,7 +72,9 @@ class BackupManager(
         includeFiles: Boolean,
         includeCredentials: Boolean = false,
         kind: BackupKind = BackupKind.FULL,
-    ): File = prepareBackup(includeDatabase, includeFiles, includeCredentials, kind).file
+    ): File = timedMetric(DiagnosticsMetrics.MetricId.BACKUP_MS) {
+        prepareBackup(includeDatabase, includeFiles, includeCredentials, kind).file
+    }
 
     internal suspend fun prepareBackup(
         includeDatabase: Boolean,

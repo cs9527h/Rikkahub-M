@@ -12,6 +12,7 @@ import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.mcp.McpManager
 import me.rerere.rikkahub.data.ai.tools.local.LocalTools
 import me.rerere.rikkahub.data.datastore.Settings
+import me.rerere.rikkahub.utils.DiagnosticsMetrics
 import me.rerere.rikkahub.data.files.FileFolders
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.repository.ConversationRepository
@@ -159,7 +160,22 @@ class ChatToolFactory(
     private fun withOutputTruncation(tool: Tool): Tool {
         if (tool.name in TOOLS_WITHOUT_OUTPUT_TRUNCATION) return tool
         val execute = tool.execute
-        return tool.copy(execute = { truncateOutput(execute(it)) })
+        return tool.copy(
+            execute = { args ->
+                // #638 工具执行成功率：只记成功/失败次数，不记工具名、参数与返回内容
+                try {
+                    truncateOutput(execute(args)).also {
+                        DiagnosticsMetrics.increment(DiagnosticsMetrics.MetricId.TOOL_EXEC_SUCCESS)
+                    }
+                } catch (t: Throwable) {
+                    if (t !is kotlinx.coroutines.CancellationException) {
+                        DiagnosticsMetrics.increment(DiagnosticsMetrics.MetricId.TOOL_EXEC_FAILURE)
+                        DiagnosticsMetrics.recordError(DiagnosticsMetrics.ErrorCode.TOOL_ERROR)
+                    }
+                    throw t
+                }
+            },
+        )
     }
 
     private fun truncateOutput(output: List<UIMessagePart>): List<UIMessagePart> {

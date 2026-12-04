@@ -191,12 +191,16 @@ class BackupVM(
         val items = localBackupItems.value
         val stream = requireNotNull(openStream()) { "无法读取备份文件" }
         try {
-            backupManager.stageRestoreFromStream(
-                input = stream,
-                includeDatabase = me.rerere.rikkahub.data.datastore.WebDavConfig.BackupItem.DATABASE in items,
-                includeFiles = me.rerere.rikkahub.data.datastore.WebDavConfig.BackupItem.FILES in items,
-                onProgress = onProgress,
-            )
+            me.rerere.rikkahub.utils.timedMetric(
+                me.rerere.rikkahub.utils.DiagnosticsMetrics.MetricId.RESTORE_MS,
+            ) {
+                backupManager.stageRestoreFromStream(
+                    input = stream,
+                    includeDatabase = me.rerere.rikkahub.data.datastore.WebDavConfig.BackupItem.DATABASE in items,
+                    includeFiles = me.rerere.rikkahub.data.datastore.WebDavConfig.BackupItem.FILES in items,
+                    onProgress = onProgress,
+                )
+            }
         } finally {
             runCatchingCancellable { stream.close() }
         }
