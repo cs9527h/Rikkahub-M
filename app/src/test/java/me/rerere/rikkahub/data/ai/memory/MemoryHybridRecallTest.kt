@@ -68,5 +68,5 @@ class MemoryHybridRecallTest {
         assertTrue("无答案查询不应被本地哈希向量顶出结果", recall.files.isEmpty())
     }
 
-    private fun seedFiles(): List<me.rerere.rikkahub.data.model.MemoryFile> = seedRepository().getFiles(scope)
+    private suspend fun seedFiles(): List<me.rerere.rikkahub.data.model.MemoryFile> = seedRepository().getFiles(scope)
 }
