@@ -119,6 +119,8 @@ import me.rerere.rikkahub.ui.pages.log.LogPage
 import me.rerere.rikkahub.ui.pages.mediacreation.MediaCreationPage
 import me.rerere.rikkahub.ui.pages.mediacreation.MediaCreationSessionsPage
 import me.rerere.rikkahub.ui.pages.search.SearchPage
+import me.rerere.rikkahub.ui.pages.feedback.HelpFeedbackPage
+import me.rerere.rikkahub.ui.pages.setting.SettingFeedbackAdminPage
 import me.rerere.rikkahub.ui.pages.setting.SettingAboutPage
 import me.rerere.rikkahub.ui.pages.setting.SettingDeveloperPage
 import me.rerere.rikkahub.ui.pages.setting.SettingTelemetryStatsPage
@@ -587,6 +589,14 @@ class RouteActivity : ComponentActivity() {
                                 SettingDeveloperPage()
                             }
 
+                            entry<Screen.SettingFeedbackAdmin> {
+                                SettingFeedbackAdminPage()
+                            }
+
+                            entry<Screen.HelpFeedback> {
+                                HelpFeedbackPage()
+                            }
+
                             entry<Screen.SettingTelemetryStats> {
                                 SettingTelemetryStatsPage()
                             }
@@ -874,6 +884,14 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object SettingDeveloper : Screen
+
+    /** #695 开发者模式下的反馈管理后台 */
+    @Serializable
+    data object SettingFeedbackAdmin : Screen
+
+    /** #695 设置 → 关于 → 帮助与反馈 */
+    @Serializable
+    data object HelpFeedback : Screen
 
     @Serializable
     data object SettingTelemetryStats : Screen
