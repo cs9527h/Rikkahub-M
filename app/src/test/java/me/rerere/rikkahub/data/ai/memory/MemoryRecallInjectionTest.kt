@@ -311,8 +311,8 @@ class MemoryRecallInjectionTest {
     }
 
     @Test
-    fun `the semantic stage scores a rephrased question on its own`() {
-        // 召回第二路（二元组语义近似）单独验一次：没有整句命中、也没有别名时，靠这一路给出命中原因
+    fun `Chinese bigram overlap contributes to the score without an exact phrase or alias`() {
+        // Verify the lexical overlap channel on a rephrased query with no exact phrase or alias.
         val file = MemoryFile(
             path = "/topics/history-reading.md",
             content = MemoryFile("/topics/history-reading.md", "", 0).contentWith(
@@ -327,8 +327,8 @@ class MemoryRecallInjectionTest {
             MemoryRecallEngine.score(file, MemoryRecallEngine.analyze("我每天晚上读一小时纸质书")),
         )
         assertTrue(
-            "语义近似这一路要真的参与打分：${candidate.reasons}",
-            candidate.reasons.any { it.startsWith("语义近似") },
+            "二元组重合应参与打分：${candidate.reasons}",
+            candidate.reasons.any { it.startsWith("中文二元组重合") },
         )
     }
 
