@@ -89,7 +89,11 @@ internal class CachingEmbeddingProvider(
                 runCatching {
                     val batch = delegate.embedDocuments(missing.map { texts[it] })
                     batch.forEachIndexed { i, vector ->
-                        if (vector != null && vector.isNotEmpty()) cache.put(keys[missing[i]], vector)
+                        // 契约只保证「顺序与入参对应」，没有保证长度相同：批次比入参长时
+                        // missing[i] 会越界抛异常，被外层 runCatching 吞掉，整批向量静默丢弃
+                        // （表现为「开了向量但永远不生效」）。缺位就跳过，绝不把向量配给别的文本。
+                        val target = missing.getOrNull(i) ?: return@forEachIndexed
+                        if (vector != null && vector.isNotEmpty()) cache.put(keys[target], vector)
                     }
                 }
             }
