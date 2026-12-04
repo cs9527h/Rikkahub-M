@@ -285,11 +285,13 @@ class LongMessagePeekAnchorTest {
             // 首行必须已经滚到视口上方，否则说明没真的置顶。
             val messageTop = startTop - viewportTop
             assertTrue("$stage：消息首行必须滚到视口之上（top=$messageTop）", messageTop < 0)
-            // 量到的高度不能比真实渲染高度还大：量大了会滚不够，Peek 就露多一截。
+            // 量到的高度不能**小于**真实渲染的文字高度：量小了会滚不够，Peek 就露多一截。
+            // 反向（measured 略大于 rendered）是正常的——`ListSelectableItem` 自身有内边距，
+            // 量到的是整块 item 而不是文字外接框，所以这里只锁下界，露出量本身由上面的容差带保证。
             val rendered = endBottom - startTop
             assertTrue(
-                "$stage：量到的高度不能超过真实渲染高度（measured=$measured rendered=$rendered）",
-                measured <= rendered + 48,
+                "$stage：量到的高度不能小于渲染出来的文字高度（measured=$measured rendered=$rendered）",
+                measured >= rendered - 8,
             )
 
             // 不能留可滚动的空白：补白要把内容一直铺到内容区底部。
