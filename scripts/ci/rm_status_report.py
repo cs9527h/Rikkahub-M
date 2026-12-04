@@ -14,13 +14,16 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 MANIFEST = ROOT / "docs" / "acceptance" / "rm85-manifest.json"
+PLAN = ROOT / "docs" / "OPTIMIZATION_PLAN.md"
 REPO = "cs9527h/Rikkahub-M"
+ROW = re.compile(r"^- \[(?P<mark>[ xX])\] RM-(?P<id>\d{3}) ", re.M)
 
 
 def sh(cmd: list[str], cwd: Path | None = None) -> str:
@@ -32,6 +35,17 @@ def git_master() -> tuple[str, str]:
     sha = sh(["git", "log", "-1", "--format=%h", "origin/master"]) or sh(["git", "log", "-1", "--format=%h"])
     when = sh(["git", "log", "-1", "--format=%ci", "origin/master"])
     return sha, when
+
+
+def plan_truth() -> dict:
+    """计划书那一份才是勾选事实，manifest 只是它的派生缓存。
+
+    以前只读 manifest：计划书改了、manifest 没重生成时，巡检会报一个偏小的进度
+    （真实的 67 被报成 56），而且没人看得出来。这里两边都读，不一致就报出来。
+    """
+    text = PLAN.read_text(encoding="utf-8")
+    rows = {m.group("id"): m.group("mark").strip().lower() == "x" for m in ROW.finditer(text)}
+    return {"checked": sum(1 for checked in rows.values() if checked), "total": len(rows)}
 
 
 def plan_status() -> dict:
@@ -144,9 +158,14 @@ def stale_red_prs(prs: list[dict], hours: int = 24) -> list[dict]:
     return stale
 
 
-def render(status: dict, master: tuple[str, str], prs: list[dict], release: dict) -> str:
+def render(status: dict, master: tuple[str, str], prs: list[dict], release: dict, truth: dict) -> str:
     lines = [f"# RM 进度巡检（master {master[0]}，{master[1]}）", ""]
-    lines.append(f"- 计划书：**{status['checked']}/85** 已勾选，未完成 {len(status['unchecked'])} 项")
+    lines.append(f"- 计划书：**{truth['checked']}/85** 已勾选，未完成 {truth['total'] - truth['checked']} 项")
+    if truth["checked"] != status["checked"]:
+        lines.append(
+            f"- ⚠️ manifest 停在 {status['checked']}/85，落后于计划书 {truth['checked']}/85；"
+            "`python3 scripts/ci/acceptance_manifest.py import` 重建后才有可信的阻塞归类"
+        )
     if status["evidence_gaps"]:
         lines.append(f"- ⚠️ 已勾选但缺证据：{', '.join(status['evidence_gaps'])}")
     else:
@@ -180,12 +199,19 @@ def render(status: dict, master: tuple[str, str], prs: list[dict], release: dict
 
 def main() -> int:
     status = plan_status()
+    truth = plan_truth()
     master = git_master()
     prs = open_prs()
     release = release_boundary()
     problems = evidence_problems()
+    if truth["checked"] != status["checked"]:
+        problems = [p for p in problems if "manifest" not in p]
+        problems.append(
+            f"manifest 计数 {status['checked']} 与计划书实际勾选 {truth['checked']} 不一致："
+            "先跑 scripts/ci/acceptance_manifest.py import"
+        )
     stale = stale_red_prs(prs)
-    text = render(status, master, prs, release)
+    text = render(status, master, prs, release, truth)
     if stale:
         text += "\n\n## ⚠️ 停滞的红灯 PR（超过 24h）\n" + "\n".join(
             f"- #{p['number']} 红：{', '.join(str(f) for f in p['failing'])}" for p in stale

@@ -86,7 +86,7 @@ WORKFLOW_MANIFEST: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "ci-fast.yml": (frozenset({"workflow_dispatch", "pull_request"}), frozenset()),
     "daily-build.yml": (frozenset({"push", "pull_request", "workflow_dispatch", "schedule"}), frozenset()),
     "dependency-audit.yml": (frozenset({"schedule", "workflow_dispatch", "pull_request"}), frozenset()),
-    "acceptance-ledger.yml": (frozenset({"pull_request", "schedule", "workflow_dispatch"}), frozenset()),
+    "acceptance-ledger.yml": (frozenset({"pull_request", "push", "schedule", "workflow_dispatch"}), frozenset()),
     "dead-code.yml": (frozenset({"pull_request", "push", "workflow_dispatch"}), frozenset()),
     "labeler.yml": (frozenset({"pull_request"}), frozenset({"label:pull-requests"})),
     "rm018-draft-switch-while-generating.yml": (frozenset({"pull_request"}), frozenset()),
