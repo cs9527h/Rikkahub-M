@@ -30,7 +30,6 @@ import me.rerere.rikkahub.ui.pages.memory.MemoryCenterVM
 import me.rerere.rikkahub.ui.pages.setting.SettingPage
 import me.rerere.rikkahub.ui.pages.setting.SettingVM
 import me.rerere.ui.toast.rememberToasterState
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -83,6 +82,7 @@ class RepeatedPageEntryLeakTest {
         val conversationId = Uuid.random()
 
         val activityRef = AtomicReference<WeakReference<ComponentActivity>>()
+        val references = mutableListOf<Pair<String, WeakReference<out ViewModel>>>()
         val scenario = ActivityScenario.launch(ComponentActivity::class.java)
         try {
             scenario.onActivity { activity ->
@@ -112,8 +112,7 @@ class RepeatedPageEntryLeakTest {
             }
             settle()
 
-            val references = mutableListOf<Pair<String, WeakReference<out ViewModel>>>()
-            val targets = listOf(
+            val targets: List<Pair<Page, Class<out ViewModel>>> = listOf(
                 Page.Settings to SettingVM::class.java,
                 Page.Memory to MemoryCenterVM::class.java,
                 Page.Chat(conversationId) to ChatVM::class.java,
@@ -148,9 +147,8 @@ class RepeatedPageEntryLeakTest {
             scenario.close()
         }
 
-        val activity = activityRef.get()
-        assertNotNull("Activity 引用没有建立", activity)
-        awaitCollected(activity!!, references)
+        val activity = requireNotNull(activityRef.get()) { "Activity 引用没有建立" }
+        awaitCollected(activity, references)
         assertCollected(activity, references)
     }
 
