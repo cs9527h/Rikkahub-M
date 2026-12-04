@@ -3,8 +3,8 @@ package me.rerere.rikkahub.ui.a11y
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -65,9 +65,11 @@ class MessageUsagePanelLayoutTest {
             CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale)) {
                 MaterialExpressiveTheme {
                     Box(
+                        // requiredWidth 不受窗口约束：测试要在 411dp 的手机上验证 600dp 平板的排版，
+                        // 用 width() 会被父约束夹回屏宽，量到的还是窄屏
                         Modifier
-                            .width(widthDp.dp)
-                            .height(2000.dp)
+                            .requiredWidth(widthDp.dp)
+                            .requiredHeight(2000.dp)
                             .background(Color.White)
                     ) {
                         MessageUsageContent(data = data, maxHeight = 2000.dp)
