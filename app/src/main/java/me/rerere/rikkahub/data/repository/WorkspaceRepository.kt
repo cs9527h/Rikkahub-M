@@ -53,6 +53,8 @@ class WorkspaceRepository(
     private val settingsStore: SettingsStore,
     private val sshPool: SshConnectionPool,
 ) {
+    internal val memoryAccess = WorkspaceMemoryAccess(dao)
+
     fun listFlow(): Flow<List<WorkspaceEntity>> = dao.listFlow()
 
     suspend fun checkIntegrity() = withContext(Dispatchers.IO) {
@@ -388,8 +390,7 @@ class WorkspaceRepository(
     ): WorkspaceBackgroundCommand = withBackend(id) { it.startBackgroundCommand(command, cwd, taskId) }
 
     suspend fun delete(id: String): Boolean {
-        val workspace = dao.getById(id) ?: return false
-        dao.deleteById(id)
+        val workspace = memoryAccess.removeWorkspace(id) ?: return false
         withContext(Dispatchers.IO) {
             sshPool.close(id)
             manager.deleteWorkspace(workspace.root)
