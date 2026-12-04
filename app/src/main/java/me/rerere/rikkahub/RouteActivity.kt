@@ -149,6 +149,7 @@ import me.rerere.rikkahub.ui.pages.webview.WebViewPage
 import me.rerere.rikkahub.ui.theme.RikkahubTheme
 import me.rerere.rikkahub.utils.CrashHandler
 import me.rerere.rikkahub.utils.Diagnostics
+import me.rerere.rikkahub.utils.FrameMetrics
 import me.rerere.rikkahub.utils.openUsageAccessSettings
 import okhttp3.OkHttpClient
 import org.koin.android.ext.android.inject
@@ -255,6 +256,25 @@ class RouteActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
+    }
+
+    // #638：只在可见时采帧，暂停即摘除；采集开关关闭时 start() 自己不挂回调
+    override fun onResume() {
+        super.onResume()
+        FrameMetrics.start(refreshRateHz())
+    }
+
+    override fun onPause() {
+        FrameMetrics.stop()
+        super.onPause()
+    }
+
+    private fun refreshRateHz(): Int {
+        val rate = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display?.refreshRate
+            else @Suppress("DEPRECATION") windowManager.defaultDisplay.refreshRate
+        }.getOrNull()
+        return rate?.takeIf { it in 30f..240f }?.toInt() ?: 60
     }
 
     override fun onNewIntent(intent: Intent) {
