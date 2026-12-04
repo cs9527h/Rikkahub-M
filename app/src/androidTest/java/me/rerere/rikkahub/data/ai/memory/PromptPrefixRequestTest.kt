@@ -235,6 +235,41 @@ class PromptPrefixRequestTest {
     }
 
     @Test
+    fun deletedExplicitProjectGrantInvalidatesSameTurnWithoutRevokingOtherGrants() = runBlocking {
+        val removedProject = Uuid.random()
+        val remainingProject = Uuid.random()
+        val removedScope = MemoryScopes.projectScope(removedProject)
+        val remainingScope = MemoryScopes.projectScope(remainingProject)
+        val removedPath = "/topics/removed-grant.md"
+        val remainingPath = "/topics/remaining-grant.md"
+        val removedNote = "---\ntitle: 聚会花艺\n---\n\n郁金香 synthetic-deleted-grant"
+        val remainingNote = "---\ntitle: 聚会花艺花材\n---\n\n郁金香 synthetic-live-grant"
+        for (id in listOf(removedProject, remainingProject)) {
+            database.workspaceDao().upsert(
+                WorkspaceEntity(id.toString(), "Synthetic grant", "root-$id", createdAt = 1, updatedAt = 1),
+            )
+        }
+        memory.writeFile(removedScope, removedPath, removedNote, MemoryRepository.NEW_FILE_VERSION)
+        memory.writeFile(remainingScope, remainingPath, remainingNote, MemoryRepository.NEW_FILE_VERSION)
+        val sameTurn = turn(assistant.copy(sharedMemoryScopeIds = listOf(removedScope, remainingScope)))
+        val history = listOf(UIMessage.user("聚会花艺"))
+        val first = send(history, sameTurn)
+        assertTrue(first.userTexts().single().contains(removedPath))
+        assertTrue(first.userTexts().single().contains(remainingPath))
+        assertEquals(first.userTexts(), send(history, sameTurn).userTexts())
+
+        database.workspaceDao().deleteById(removedProject.toString())
+        val next = send(history, sameTurn)
+        assertFalse(next.userTexts().single().contains(removedPath))
+        assertFalse(next.userTexts().single().contains("synthetic-deleted-grant"))
+        assertTrue(next.userTexts().single().contains(remainingPath))
+        assertTrue(next.userTexts().single().contains("synthetic-live-grant"))
+        assertEquals(first.systemText(), next.systemText())
+        assertEquals(listOf(removedScope, remainingScope), sameTurn.assistant.sharedMemoryScopeIds)
+        assertEquals(removedNote, memory.getFile(removedScope, removedPath)?.content)
+    }
+
+    @Test
     fun threeTurnsKeepSystemMessageAndSentHistoryUnchanged() = runBlocking {
         val first = UIMessage.user("我的项目用什么技术栈？")
         val turn1 = send(listOf(first))
