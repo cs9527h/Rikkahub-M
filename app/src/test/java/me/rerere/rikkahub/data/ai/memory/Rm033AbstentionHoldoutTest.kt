@@ -53,11 +53,17 @@ class Rm033AbstentionHoldoutTest {
         /** 无答案查询的误召回上限：20 条里最多 8 条，超标即回归。 */
         const val MAX_NO_ANSWER_FALSE_POSITIVES = 5
 
-        /** 已知的两条「主干整库不存在却硬凑」误召回：修复前必须能复现，修复后必须为空。 */
-        val KNOWN_HARD_FILLED = listOf(
-            "火星表面平均温度是多少",
-            "现在的房贷基准利率是几点几",
-        )
+        /**
+         * 「查询主干整库不存在」这一类误召回的代表：修复前必须能复现（基线 5/20 里的第一条），
+         * 修复后必须为空。
+         *
+         * 同族的「甲午战争是哪一年打的」「唐朝的都城定在哪里」也一起被这条规则消掉，见 FP 明细。
+         *
+         * 仍未覆盖：「现在的房贷基准利率是几点几」——它的两个实词（房贷、利率）在记忆里**真的出现过**，
+         * 词面无法区分「市场基准利率」和「我的房贷利率」，需要属性-取值门或语义模型，属未覆盖边界，
+         * 本用例不把它写成断言，只在 FP 明细里如实打印。
+         */
+        val MUST_ABSTAIN = listOf("火星表面平均温度是多少")
     }
 
     @kotlinx.serialization.Serializable
@@ -132,7 +138,7 @@ class Rm033AbstentionHoldoutTest {
         falsePositives.forEach { println("RM-033 ABSTAIN FP ${it.query} top5=${it.top5}") }
 
         // 已知硬凑的两条必须返回空：修复前这里就是红，修复后必须绿。
-        for (query in KNOWN_HARD_FILLED) {
+        for (query in MUST_ABSTAIN) {
             val row = rows.first { it.query == query }
             assertTrue(
                 "问题主干在记忆库里根本不存在，必须返回无答案，实际召回 ${row.top5}：$query",

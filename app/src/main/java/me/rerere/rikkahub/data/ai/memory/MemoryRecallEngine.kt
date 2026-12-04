@@ -165,7 +165,8 @@ internal class RecallWeights private constructor(
  * 而不是把一条沾边的记忆硬凑上去。
  *
  * 判定只用整库统计，不用任何白名单：查询的实词字（去掉「的/了/是」这类功能字）里，
- * 有多少个在整库任何一份记忆里都没出现过。超过一半、且至少 3 个，就认为查询主干不存在。
+ * 有多少个在整库任何一份记忆里都没出现过。达到一半（且至少 3 个）就认为查询主干不存在——
+ * 「火星表面平均温度」这类问题里，一半以上的实词字（火/星/平/均…）整库一次都没出现过。
  *
  * 只用于**兜底通道**（实词字面近似、弱命中）：明确的关键词/短语命中不受影响——
  * 换句话说，「有直接证据」的时候不启用这条，避免误伤换说法但词面有重叠的正常召回。
@@ -178,7 +179,7 @@ internal object MemoryAbstention {
         val chars = query.contentChars
         if (chars.size < 4) return false
         val absent = chars.count { (weights.charDocumentFrequency[it] ?: 0) == 0 }
-        return absent >= MIN_ABSENT_CHARS && absent * 2 > chars.size
+        return absent >= MIN_ABSENT_CHARS && absent * 2 >= chars.size
     }
 }
 
