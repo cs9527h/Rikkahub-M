@@ -12,10 +12,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import me.rerere.rikkahub.ui.hooks.rememberChatComposerInsets
@@ -39,11 +41,16 @@ import org.junit.runner.RunWith
 class ChatComposerOcclusionTest {
     @get:Rule val compose = createComposeRule()
 
+    // Compose 之外（getUnclippedBoundsInRoot 的 Dp 结果）没有隐式 Density receiver，
+    // 必须在 setContent 里把当前 Density 取出来，换算像素时显式带上。
+    private var density: Density? = null
+
     private val composerTag = "composer-edge"
 
     private fun showHarness(keyboard: MutableWindowInsets): androidx.compose.foundation.lazy.LazyListState {
         lateinit var list: androidx.compose.foundation.lazy.LazyListState
         compose.setContent {
+            density = LocalDensity.current
             list = rememberLazyListState()
             val insets = rememberChatComposerInsets(keyboard, WindowInsets(bottom = 24))
             val anchor = ChatScrollAnchorState()
@@ -61,8 +68,10 @@ class ChatComposerOcclusionTest {
         return list
     }
 
-    private fun composerBottom(): Float =
-        with(compose) { onNodeWithTag(composerTag).getUnclippedBoundsInRoot().bottom.toPx() }
+    private fun composerBottom(): Float = with(compose) {
+        val bottom = onNodeWithTag(composerTag).getUnclippedBoundsInRoot().bottom
+        with(requireNotNull(density) { "尚未完成首帧组合，无法换算 Dp→px" }) { bottom.toPx() }
+    }
 
     @Test
     fun composerIsNotOccludedWhenKeyboardIsOpen() {
