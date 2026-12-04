@@ -14,6 +14,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOW = ROOT / ".github/workflows/rm018-draft-switch-while-generating.yml"
+RUNNER_SCRIPT = ROOT / "scripts/ci/run-rm018-draft-gate.sh"
 
 DRAFT_TEST_SOURCES = {
     "me.rerere.rikkahub.ui.pages.chat.ChatDraftSwitchWhileGeneratingTest":
@@ -96,7 +97,21 @@ class Rm018DraftGateTest(unittest.TestCase):
         for name in classes:
             self.assertEqual(name, name.strip())
         runner_steps = " ".join(run_steps(workflow))
-        self.assertIn("android.testInstrumentationRunnerArguments.class=$DRAFT_TEST_CLASSES", runner_steps)
+        # AGP 只把逗号列表里的第一个类名交给 AndroidJUnitRunner（6086e2fc 实测只跑了 1 条），
+        # 所以门禁必须逐类调用；把整串塞进 -P 会静默丢掉后面的类。
+        # emulator script 又是逐行 sh -c 执行的，多行 for 不能写在 workflow 里，
+        # 真正的逐类循环放在 RUNNER_SCRIPT 里，由 workflow 单行调用。
+        self.assertNotIn("-Pandroid.testInstrumentationRunnerArguments.class=$DRAFT_TEST_CLASSES", runner_steps)
+        self.assertIn("bash scripts/ci/run-rm018-draft-gate.sh", runner_steps)
+        runner = RUNNER_SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("""for class in $(printf '%s' "$classes" | tr ',' ' ')""", runner)
+        self.assertIn("-Pandroid.testInstrumentationRunnerArguments.class=$class", runner)
+        self.assertIn('"$out/"', runner)
+
+    def test_runner_script_is_wired_into_the_trigger_paths(self):
+        """改逐类执行脚本本身也要触发门禁，否则改坏了不会被发现。"""
+        self.assertIn("scripts/ci/run-rm018-draft-gate.sh", trigger_paths(load_workflow()))
+        self.assertTrue(RUNNER_SCRIPT.is_file())
 
     def test_required_cases_match_the_test_sources(self):
         workflow = load_workflow()
@@ -114,6 +129,14 @@ class Rm018DraftGateTest(unittest.TestCase):
         configured = set(job(workflow)["env"]["DRAFT_TEST_CLASSES"].split(","))
         for spec in specs:
             self.assertIn(spec.split("#", 1)[0], configured)
+
+    def test_every_class_is_required_by_the_verifier(self):
+        """逐类跑之后，9 条 类#方法 还是要一次性判定，不能只验最后一类。"""
+        workflow = load_workflow()
+        script = next(s for s in run_steps(workflow) if "verify_android_test_results.py" in s)
+        self.assertIn("rm018-evidence/results", script)
+        for class_name in DRAFT_TEST_SOURCES:
+            self.assertIn(class_name, script)
 
     def test_gate_does_not_accept_skipped_evidence(self):
         script = next(s for s in run_steps(load_workflow()) if "verify_android_test_results.py" in s)

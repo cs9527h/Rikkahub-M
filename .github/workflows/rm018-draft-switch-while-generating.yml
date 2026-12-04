@@ -18,6 +18,7 @@ on:
       - 'app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatVM.kt'
       - 'app/src/androidTest/java/me/rerere/rikkahub/data/chat/**'
       - 'app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/ChatDraft*Test.kt'
+      - 'scripts/ci/run-rm018-draft-gate.sh'
       - 'scripts/ci/gradle-retry.sh'
       - 'scripts/ci/verify_android_test_results.py'
 
@@ -81,14 +82,15 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          script: >-
-            bash scripts/ci/gradle-retry.sh ./gradlew :app:connectedGithubDebugAndroidTest
-            "-Pandroid.testInstrumentationRunnerArguments.class=$DRAFT_TEST_CLASSES"
-            --stacktrace --no-daemon
+          # AGP 只把 android.testInstrumentationRunnerArguments.class 的第一个类名交给
+          # AndroidJUnitRunner（逗号列表会被静默截断，6086e2fc 实测只跑了 1 条用例），
+          # 而 emulator script 是逐行 sh -c 执行的，写不了多行 for：
+          # 三组用例的逐类执行与结果合并都放进 scripts/ci/run-rm018-draft-gate.sh。
+          script: bash scripts/ci/run-rm018-draft-gate.sh rm018-evidence/results
       - name: Require every draft case to pass
         run: |
           python3 scripts/ci/verify_android_test_results.py \
-            app/build/outputs/androidTest-results \
+            rm018-evidence/results \
             "me.rerere.rikkahub.ui.pages.chat.ChatDraftSwitchWhileGeneratingTest#switchingWhileGeneratingKeepsBothDraftsAndSeparatesSentMessageEdits" \
             "me.rerere.rikkahub.ui.pages.chat.ChatDraftStopLifecycleTest#stopFlushesTheLatestNormalDraftWithoutRevivingSentText" \
             "me.rerere.rikkahub.data.chat.ChatDraftPersistenceTest#typingSurvivesLosingTheStoreInstance" \

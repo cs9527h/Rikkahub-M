@@ -69,3 +69,28 @@ if: >-
 - 门禁依赖路径过滤：完全不碰草稿相关文件的 PR 不会跑这条门禁（这是有意的成本取舍，
   「任何 PR 都跑」会把模拟器队列占满）。
 - 真机折叠屏相关状态保留属于 RM-020，不在本条证据内。
+
+## 补记：三合一跑法实测只执行了 1 条用例
+
+`6086e2fc` 首次真跑（run 47277832268 / job 144855835693）把三个类塞进一次
+`-Pandroid.testInstrumentationRunnerArguments.class=A,B,C`，结果
+`CONNECTED_TEST_EVIDENCE cases=1 failed=0 reports=1`，证据步骤报：
+
+```
+Instrumented test evidence failed: required case or class not executed:
+me.rerere.rikkahub.ui.pages.chat.ChatDraftStopLifecycleTest#stopFlushesTheLatestNormalDraftWithoutRevivingSentText
+```
+
+即 AGP 只把逗号列表里的第一个类名交给 AndroidJUnitRunner，后面的类被静默丢掉——
+门禁没有变松（判定仍是 9 条逐条 passed），但静默漏跑比变松更危险，所以改成逐类执行：
+
+- 新增 `scripts/ci/run-rm018-draft-gate.sh`：按 `DRAFT_TEST_CLASSES` 逐类跑
+  `:app:connectedGithubDebugAndroidTest`，每类结束后把 `androidTest-results` 合并进
+  `rm018-evidence/results`；
+- workflow 的 emulator `script:` 变成单行调用该脚本（emulator-runner 逐行 `sh -c`，
+  多行 `for` 会语法错误，见 `scripts/test_workflow_contracts.py`）；
+- 证据步骤改为对合并目录 `rm018-evidence/results` 校验同一份 9 条清单；
+- `scripts/test_rm018_draft_gate.py` 增加两条：禁止把整串类名塞进 `-P`、逐类脚本必须
+  被单行调用且按 `$class` 逐次传入；并锁住「改逐类脚本本身也要触发门禁」。
+
+代价是同一台模拟器上多跑两次 Gradle（每次约 3~4 分钟），`timeout-minutes: 60` 之内。
