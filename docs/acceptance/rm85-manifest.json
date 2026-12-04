@@ -2,12 +2,12 @@
   "schema": 1,
   "source": "docs/OPTIMIZATION_PLAN.md",
   "total": 85,
-  "checked": 67,
-  "plan_header_count": 67,
+  "checked": 83,
+  "plan_header_count": 83,
   "items": [
     {
       "id": "RM-001",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
           528
@@ -22,15 +22,16 @@
       "limits": [
         "同机 P50 未测） 证据：[#528]"
       ],
-      "blockers": [
+      "blockers": [],
+      "evidence_gap": false,
+      "deferred": [
         "benchmark"
       ],
-      "evidence_gap": false,
-      "note": "**冷启动** — 延迟非必要初始化；同机 P50 目标降低15%。 证据：[#528]；云端模拟器冷启动 TTID P50/P95 回填：https://github.com/cs9527h/Rikkahub-M/actions/runs/47254363327。"
+      "note": "**冷启动** — 延迟非必要初始化；同机 P50 目标降低15%。 证据：[#528]；云端模拟器冷启动 TTID P50/P95 回填：https://github.com/cs9527h/Rikkahub-M/actions/runs/47254363327。 〔2.1.0 政策结项：benchmark；真机/基"
     },
     {
       "id": "RM-002",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
           165,
@@ -50,17 +51,17 @@
         "万条真机与帧率仍未测2026-12-04 收口 [#508] 合入 `a1710a9b7`：`LongChatEditDeleteBranchStressTest` 在模拟器上跑编辑/删除/分叉/翻页四类长会话压力路径，配合 `ChatMe",
         "万条会话在模拟器而非真机，真机滚动帧耗时仍待测"
       ],
-      "blockers": [
-        "device",
-        "benchmark",
-        "upstream"
-      ],
+      "blockers": [],
       "evidence_gap": false,
+      "deferred": [
+        "benchmark",
+        "device"
+      ],
       "note": "**长对话** — 分页及稳定 Key；万条消息无崩溃。改为 `rebaseHistory` 按全局下标平移窗口、跟随态只由手势与真正到停底部决定，并新增 `ChatWindowScrollRegressionTest` 真实 LazyColumn 用例；见 [P0 记录]。真机万条复测仍未做。2026-12-01 已"
     },
     {
       "id": "RM-003",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
           513
@@ -72,15 +73,16 @@
       "limits": [
         "待帧率实测） 证据：[#513]"
       ],
-      "blockers": [
+      "blockers": [],
+      "evidence_gap": false,
+      "deferred": [
         "benchmark"
       ],
-      "evidence_gap": false,
-      "note": "**流式输出与 Markdown** — 增量解析；文本完整、掉帧减少。 证据：[#513]。"
+      "note": "**流式输出与 Markdown** — 增量解析；文本完整、掉帧减少。 证据：[#513]。 〔2.1.0 政策结项：benchmark；真机/基准验收转发布后跟踪，见 docs/acceptance/POLICY_2.1.0.md〕"
     },
     {
       "id": "RM-004",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
           165,
@@ -96,16 +98,17 @@
         "录屏级动画流畅度与各厂商 IME 变体未覆盖",
         "录屏级动画流畅度与各厂商 IME 变体未覆盖"
       ],
-      "blockers": [
+      "blockers": [],
+      "evidence_gap": false,
+      "deferred": [
         "device",
         "uiflow"
       ],
-      "evidence_gap": false,
       "note": "**键盘动画** — 统一 IME Insets；无跳动遮挡。 合入 `4b431d68c`：`ChatComposerOcclusionTest` 在模拟器断言输入框不被 IME 遮挡、反复弹出/收起后列表不漂移；录屏级动画流畅度与各厂商 IME 变体未覆盖。2026-12-04 收口 [#516] 合入 `4b43"
     },
     {
       "id": "RM-005",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
           455,
@@ -117,15 +120,16 @@
         ]
       },
       "limits": [],
-      "blockers": [
+      "blockers": [],
+      "evidence_gap": false,
+      "deferred": [
         "device"
       ],
-      "evidence_gap": false,
-      "note": "**图片加载与缓存** — 按尺寸解码；重复加载无异常内存增长。 证据：[#520]、[#455]。"
+      "note": "**图片加载与缓存** — 按尺寸解码；重复加载无异常内存增长。 证据：[#520]、[#455]。 〔2.1.0 政策结项：device；真机/基准验收转发布后跟踪，见 docs/acceptance/POLICY_2.1.0.md〕"
     },
     {
       "id": "RM-006",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
           388,
@@ -149,16 +153,17 @@
         "仍不勾选：逐轮 KB 序列未进 CI 归档故不抄数，真机长时驻留与图片缓存占用未测",
         "**仍不勾选**：证据全部来自 API 35 模拟器，真机 1 小时驻留与图片缓存占用未测"
       ],
-      "blockers": [
-        "device",
-        "benchmark"
-      ],
+      "blockers": [],
       "evidence_gap": false,
+      "deferred": [
+        "benchmark",
+        "device"
+      ],
       "note": "**内存占用** — 排查泄漏；压力测试无持续增长。；模拟器 `ChatSessionMemoryPssTest` 12 轮万条会话 × 6 次发送的 `totalPss` 序列为 317171/316804/316804/327141/331113/326997/327125/324318/327934/332590"
     },
     {
       "id": "RM-007",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
           615
@@ -168,11 +173,12 @@
         ]
       },
       "limits": [],
-      "blockers": [
-        "device",
-        "benchmark"
-      ],
+      "blockers": [],
       "evidence_gap": false,
+      "deferred": [
+        "benchmark",
+        "device"
+      ],
       "note": "**后台耗电** — 减少轮询唤醒；同场景耗电下降。，6 个前台服务都由用户动作 acquire/release。**仍不勾选**：「同场景耗电下降」需要真机与基线对比，当前无真机条件；代码契约只证明“没有周期唤醒源”，不等于耗电已下降。 合入 `eb45078c`：UI 层周期唤醒清零——抽屉「停用更新检查」倒计时改"
     },
     {
@@ -192,6 +198,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**动态背景** — 不可见暂停；保持视觉效果。聊天页的 `AssistantBackground` 使用 `MeshGradientBackground`，生命周期低于 `RESUMED` 或窗口失焦时停止请求动画帧，由 `MeshGradientClock` 保留相位。合并 [#134]；`MeshGradient"
     },
     {
@@ -209,11 +216,12 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**文件扫描与搜索** — 异步增量索引；不卡主线程。 合入 `38a79ec13`：`FileCatalogIndex` 按存储区/排序缓存一份有序表，新一次目录发射只做差异补丁，筛选/类型/归属变化只扫描缓存顺序不再全量排序；计算仍在 `Dispatchers.Default`。`FileCatalogIndexT"
     },
     {
       "id": "RM-010",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
           588
@@ -223,12 +231,13 @@
         ]
       },
       "limits": [],
-      "blockers": [
-        "device",
-        "benchmark"
-      ],
+      "blockers": [],
       "evidence_gap": false,
-      "note": "**真机基准** — Macrobenchmark/Perfetto；记录设备、P50/P95、掉帧、内存、耗电。 证据：[#588]。"
+      "deferred": [
+        "benchmark",
+        "device"
+      ],
+      "note": "**真机基准** — Macrobenchmark/Perfetto；记录设备、P50/P95、掉帧、内存、耗电。 证据：[#588]。 〔2.1.0 政策结项：device,benchmark；真机/基准验收转发布后跟踪，见 docs/acceptance/POLICY_2.1.0.md〕"
     },
     {
       "id": "RM-011",
@@ -251,6 +260,7 @@
         "device"
       ],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**M3 Expressive** — 统一组件、颜色、字体、间距及动效。 证据：[#459]。 合入 `616662aa`与 [#684]。仍不勾选：`ChatInput.kt`、助手/记忆/图片生成页未全部收敛，material motionScheme 仍用自带，「统一组件、颜色、字体、间距及动效」未全覆盖。证据"
     },
     {
@@ -264,11 +274,12 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**冗余设置与文案** — 去重复入口，不删除有效功能。：移除设置首页与关于页重复的「联系作者」，关于页入口、快速入门与分享保留）"
     },
     {
       "id": "RM-013",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
           142,
@@ -282,11 +293,12 @@
         ]
       },
       "limits": [],
-      "blockers": [
+      "blockers": [],
+      "evidence_gap": false,
+      "deferred": [
         "device",
         "uiflow"
       ],
-      "evidence_gap": false,
       "note": "**聊天布局** — 统一视觉层级。 证据：[#459]、[#142]。 合入 `7a16bb79`：`ChatMessageVisualHierarchy` 统一消息区对齐/缩进/分层，时间戳独立成 Meta 层，操作区跟随内容对齐边；`ChatLayoutRhythmTest` 与 `ChatMessageRhyt"
     },
     {
@@ -304,6 +316,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**消息菜单** — 常用操作优先，危险操作确认。 长按等手指抬起后再弹菜单、[#514] 抽屉删除整段对话补二次确认；`MessageMenuActions` 统一常用→次常用→危险的规范顺序，Delete 必确认、用户消息 Regenerate 确认。`MessageMenuActionsTest` 覆盖顺序与确认"
     },
     {
@@ -320,6 +333,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**代码块** — 复制、滚动、折叠、高亮。 合入 `9fc8d8b34`：复制始终取折叠前完整原文并给提示；`CodeBlockLanguage` 归一别名、info string 取首段、未知语言原样显示、纯文本本地化；`CodeBlockFoldState` 状态机按总行数/隐藏行数/预览结束位置计算折叠，末尾空"
     },
     {
@@ -333,6 +347,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**段落引用回复** — 准确引用选中文本。：消息内任意选区引用，新增 `SelectedMessageQuoteTest` 与 `ChatMessageSelectionQuoteTest`，含跨段落选择）"
     },
     {
@@ -348,11 +363,12 @@
       ],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**失败消息局部重试** — 不重复成功工具操作。"
     },
     {
       "id": "RM-018",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
           517,
@@ -366,10 +382,11 @@
       "limits": [
         "真机未验收2026-12-04 收口 [#517] 合入 `4bfb9cdd4`：JVM 断言覆盖进程死亡后草稿恢复、会话间草稿隔离、生成中停止兜底落盘"
       ],
-      "blockers": [
+      "blockers": [],
+      "evidence_gap": false,
+      "deferred": [
         "device"
       ],
-      "evidence_gap": false,
       "note": "**生成期间草稿** — 可编辑且切换会话不丢失。 合入 `4bfb9cdd4`：JVM 断言覆盖进程死亡后草稿恢复、会话间草稿隔离、生成中停止兜底落盘；`ChatDraftPersistenceTest``switchingConversationsKeepsEachDraftApart` 等 4 例验证切换会话不串"
     },
     {
@@ -391,6 +408,7 @@
       ],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**深色模式** — 全页面对比度及高亮检查。 合入 `bfbaf6580`：新增 `Contrast` 纯 Kotlin WCAG 2.2 计算；`DarkContrastTest` 对 7 套预设深色方案逐对断言正文 ≥4.5:1、图标/边框/选中态 ≥3:1；修正选中态 primary 40%→60%、Atom "
     },
     {
@@ -415,11 +433,12 @@
       ],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**平板折叠屏横屏** — 布局连续、状态保留。 合入 `5dcbfeb2e`：折叠/展开跨 600dp 时不再重建 Activity，外壳在单栏与常驻抽屉双栏间切换；`ChatAdaptiveFoldStateTest` 在模拟器按「单栏 → 双栏 → 合拢」三态各断言一次：正文左右位置随栏位正确迁移、草稿不被重建清"
     },
     {
       "id": "RM-021",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
           219,
@@ -433,10 +452,11 @@
       "limits": [
         "自动化语义和字号测试不等同于直接使用 TalkBack 的验收，仍待补测"
       ],
-      "blockers": [
+      "blockers": [],
+      "evidence_gap": false,
+      "deferred": [
         "uiflow"
       ],
-      "evidence_gap": false,
       "note": "**大字号与无障碍** — TalkBack、200%字号、触控区域。 合入 `82a6111f4`：`AccessibilityPolicy` 统一 48dp 命中区域、留白与选项组换行；聊天发送/操作按钮视觉 30dp、命中 48dp，模型选择补「选择模型，当前 X」语义；主题页标题与按钮改 FlowRow，200"
     },
     {
@@ -456,6 +476,7 @@
       ],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**连通性测试** — 区分网络、鉴权、模型及协议错误。 与 [#192] 已合入；[JVM 验证] `ProviderConnectionProbeTest` 3/3：生产非流式 OpenAI 兼容探测区分离线/HTTP 408、HTTP 401 鉴权、模型不存在、错误端点及畸形响应；请求由合成拦截器拦截，未验证真实"
     },
     {
@@ -474,6 +495,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**批量导入** — 预览、去重、选择导入。 合入 `864321a0f`：导入前只读预览会话/供应商/图片数量，标记已存在会话与供应商为重复，按选择逐条导入；预览不写数据库、不落文件。`ChatboxImportPreviewTest` 覆盖预览计数、重复标记、选择过滤与导入后 ID 稳定。供应商模型目录是独立入口，"
     },
     {
@@ -487,6 +509,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**模型能力识别** — 元数据探测及手动覆盖。 保留账号元数据与手动选择）"
     },
     {
@@ -508,6 +531,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**Token 统计** — 真实 usage 与估算区分。 合入 `571d5c0e7`：Provider 未回报 usage 时给出本地估算，并在行内用 `≈` 与「估算」标注；真实 usage 路径与既有断言不变；`UsageEstimationTest` 覆盖真实/估算/不可用三态及缺失字段不补 0。[#279"
     },
     {
@@ -521,6 +545,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**费用统计** — 自定义价格币种、缓存及推理 Token。"
     },
     {
@@ -534,6 +559,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**限流及错误** — Retry-After、有限退避、取消。"
     },
     {
@@ -550,6 +576,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**故障切换** — 授权备用模型，避免重复扣费及工具执行。"
     },
     {
@@ -563,6 +590,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**余额查询** — 兼容接口，失败不显示假零。"
     },
     {
@@ -578,6 +606,7 @@
       ],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**多模态** — 验证图片音频视频文档。2026-12-04：图片、音频/视频、文档均有最终请求级用例；真实 API Key 调用未做。"
     },
     {
@@ -594,6 +623,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**供应商兼容** — 协议矩阵及模拟服务测试。+ `ProviderFailureMatrixTest` 10 例，均经 `MockProviderGateway`/`ScriptedResponse` 走模拟服务，覆盖流式分片、错误码、取消与 usage 字段；PR HEAD 上 Build 与 Instrumen"
     },
     {
@@ -610,11 +640,12 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**自动提取** — 保留有价值信息。 合入 `d0e57dfce`：`ValueGate` 接入两个生产入口，低于阈值的候选被丢弃并记录丢弃原因统计，单测覆盖保留/丢弃两侧。阈值为本地启发式，未用真实语料校准。）"
     },
     {
       "id": "RM-033",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
           523,
@@ -631,11 +662,12 @@
         "待独立集复测达标再勾",
         "**仍不勾选**：4/20 与 4/12 的误召回是词面检索上限，真机端到端召回注入未测"
       ],
-      "blockers": [
-        "device",
-        "corpus"
-      ],
+      "blockers": [],
       "evidence_gap": false,
+      "deferred": [
+        "credentials",
+        "device"
+      ],
       "note": "**召回准确率** — 至少100条标注，Recall@5建议85%。 / [#597]：新增第四份独立标注集 `MemoryRecallLabeledBenchmarkTest`，走生产路径 `searchRecallWithDiagnostics`，并复刻旧引擎与「关闭同义扩展」两组对照：Recall@5 **88"
     },
     {
@@ -649,6 +681,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**去重合并** — 保留原始来源。：仅确认合并时追加新来源，不重复正文；版本过期不写、相同来源重试不新增；`HistoryMemoryDuplicateSourceTest`）"
     },
     {
@@ -662,6 +695,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**冲突检测** — 不盲目覆盖。：`memory_append` 写前检测肯定/否定相反、数字不一致、近乎同文，命中返回旧条目与 `current_version`，要求先读再 `memory_str_replace`；`MemoryConflictDetectorTest` 9 例。整文件覆盖仍由 `if_vers"
     },
     {
@@ -681,6 +715,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**来源追溯** — 会话时间原文。 已合入 `c53c1fa`；[API 35 模拟器] [3/3]：点击来源时间显示精确留存原文并打开正确会话；缺失或歧义时显示不可用，不猜测、不借用其他证据，也不承诺补齐旧原文。）"
     },
     {
@@ -698,11 +733,12 @@
       ],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**过期管理** — 归档、失效、重新确认。 天在记忆管理与详情页提示「待确认」，详情页点击写入确认日期、其余 frontmatter 与正文保持不变；只提示，不自动停止召回。`MemoryFileTest` 新增 5 例。待 CI 全绿后勾选；真机 UI 未验收）"
     },
     {
       "id": "RM-038",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
           362,
@@ -718,11 +754,11 @@
         ]
       },
       "limits": [],
-      "blockers": [
-        "credentials",
-        "corpus"
-      ],
+      "blockers": [],
       "evidence_gap": false,
+      "deferred": [
+        "credentials"
+      ],
       "note": "**语义检索** — 关键词与向量混合，离线回退。` 向量带内容版本、正文改动即失效；`MemoryVectorIndex.similarityOf/similarities` 对已删除、已过时、版本过期、维度不符、低于 `MIN_COSINE` 一律返回 null；`cosineSimilarity` 对维度不符/全"
     },
     {
@@ -738,6 +774,7 @@
       ],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**项目独立记忆** — 默认隔离、授权共享。` 单一来源）。隔离矩阵 `ProjectMemoryIsolationMatrixTest` 12 例逐条断言：不同项目互相看不见、同一助手跨两个项目不能串用、助手私有库不外泄到别的助手、`sharedMemoryScopeIds` 授权只到被授权者且不复制正文、项目被删"
     },
     {
@@ -759,6 +796,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**Token预算** — 注入不超过配置。 合入 `fb3827b17`：预算只对真正能注入的召回条计费，超长/转义后放不下的高排名条目不占后续条目的机会；渲染器统一持有总预算，重复正文只保留实际入选的一条。`MemoryRecallCandidateBudgetTest` 覆盖超长路径被拒后低排名条目仍能注入、未入"
     },
     {
@@ -772,6 +810,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**助手隔离** — 跨助手泄露测试全部通过。"
     },
     {
@@ -787,6 +826,7 @@
       ],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**大文件备份恢复** — 流式处理，200MB及1GB测试。：本地合成附件 [200 MiB] 与 [1 GiB] 均通过导出、流式暂存及恢复，验证长度与 SHA-256；未测真机峰值内存或 WebDAV/S3 远端恢复。）"
     },
     {
@@ -800,6 +840,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**失败回滚** — 任意阶段失败保留原数据。"
     },
     {
@@ -813,6 +854,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**完整性检查** — `data/sync/BackupManifest.kt`；用例 `app/src/test/java/.../sync/BackupManifestTest.kt`，CI run [46230631604] 通过。"
     },
     {
@@ -826,11 +868,12 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**可选排除API凭据** — 保留现有完整备份默认行为。"
     },
     {
       "id": "RM-046",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
           345
@@ -840,11 +883,12 @@
         ]
       },
       "limits": [],
-      "blockers": [
+      "blockers": [],
+      "evidence_gap": false,
+      "deferred": [
         "device"
       ],
-      "evidence_gap": false,
-      "note": "**跨设备恢复** — 两台真机验证全部数据。 证据：[#345]。"
+      "note": "**跨设备恢复** — 两台真机验证全部数据。 证据：[#345]。 〔2.1.0 政策结项：device；真机/基准验收转发布后跟踪，见 docs/acceptance/POLICY_2.1.0.md〕"
     },
     {
       "id": "RM-047",
@@ -857,6 +901,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**WebDAV/S3** — 断网、超时、空间不足、认证失效。+ `WebDavRetryTest` 8 例+ `WebDavRestoreDownloadTest`/`WebDavCollectionTest`/`S3FileUploadResponseTest`；均为 HTTP/IO 层模拟，真实远端断网、超时与"
     },
     {
@@ -875,6 +920,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**第三方迁移** — RikkaHub、Chatbox、DeepSeek、Cherry Studio。、`UpstreamBackupCompatTest` 3 例；Cherry 会话导入见 #255，Chatbox 正文与 DeepSeek 取消见 #136/#188。均为合成数据，未导入真实用户导出包）"
     },
     {
@@ -893,6 +939,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**文件预览** — PDF、图片、文档、Markdown等回归。 [PDF 3/3] 验证双向翻页、失败页可离开、无效 PDF 提示；[#161] [预览 3/3] 验证合成 PNG 像素、DOCX 正文及原件导出入口、Markdown 标题和本地图像替代文字；不代表所有格式或真机已测。）"
     },
     {
@@ -906,6 +953,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**无用附件清理** — 引用检查及预览，禁止误删。：批量清理基于固定预览快照，执行前复核记录与当前引用，无法确认的保留并计数；单文件删除行为不变）"
     },
     {
@@ -919,6 +967,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**头像附件保护** — 恢复迁移改名清理后引用有效。：typed SETTINGS 归档发布暂存前确认头像/背景在包内；旧无清单备份兼容；JVM 8 例 + Android 合成恢复）"
     },
     {
@@ -933,6 +982,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**全面差异** — 固定双方SHA及完整文件差异。。差异包含 RM 自有文档、品牌、备份与 CI，不等于未同步）"
     },
     {
@@ -949,6 +999,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**缺失功能** — 区分主动删除与意外缺失。、已存在等效 2 条、意外缺失 0；仅覆盖 `17739023..496c6311` 的 7 条提交，历史全量分类仍以 `RM_VS_RB.md` 为准，故不勾选2026-12-04 收口 [#564] 合入 `1379fd09d`：`docs/audit/2026-12-"
     },
     {
@@ -963,6 +1014,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**Bug修复** — 适配并回归。：最近 50 个上游提交里的 14 条 `fix:` 逐条判定为「已覆盖 / 更严 / 不适用」，无一条需要新增适配。两条曾怀疑缺口的已核实：`a8508e232`由 `StringUtils.guessMimeTypeFromFileName` 统一处理，导入器与远端存储都已改用；"
     },
     {
@@ -980,6 +1032,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**UI改进** — 保留RM定制。 合入 `1379fd09d`：27 条上游提交中唯一与 RM 冲突的 `dfcf07dc`按产品决策拒绝并留档，其余 UI 提交判为已等价/不适用；RM 定制未被上游改动覆盖。）"
     },
     {
@@ -999,6 +1052,7 @@
       ],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**MCP与Skills** — 连接鉴权工具调用错误处理。：工具执行失败只回分类文案——401/403 要求重新授权、429、400/422 参数、5xx、超时、DNS/连接、权限分别给出下一步动作；异常 message 与 `stackTraceToString` 不再进入模型上下文，原始诊断经 `formatEx"
     },
     {
@@ -1015,11 +1069,12 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**Workspace** — 文件终端权限隔离。 合入 `128ce3af` 补上伪文件系统边界：`/proc`、`/sys`、`/dev` 经词法归一化后一律拒绝，`WorkspacePathGuardTest` 覆盖 7 条拒绝 / 5 条放行 / 1 条归一化放行。）"
     },
     {
       "id": "RM-058",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
           393
@@ -1029,11 +1084,12 @@
         ]
       },
       "limits": [],
-      "blockers": [
+      "blockers": [],
+      "evidence_gap": false,
+      "deferred": [
         "device",
         "uiflow"
       ],
-      "evidence_gap": false,
       "note": "**Phone Use** — 授权、中断、敏感操作确认。 合入 `6040b46c1`：支付/付款/购买/下单/转账/删除/清空/卸载/格式化/注销/解绑/重置等按钮按元素文字强制拒绝，`tap`/`long_press` 不发手势，要求用户自己确认并按下；`type`+`submit` 与 `press enter"
     },
     {
@@ -1058,6 +1114,7 @@
       ],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**图像视频生成** — 进度取消保存失败处理。、空结果不落盘、失败按 `MediaFailureKind` 分类并过 `MediaRetryGate`。契约用例：`MediaProgressElapsedTest`、`MediaRetryGateTest`、`MediaResultFileTest`、`MediaCr"
     },
     {
@@ -1074,6 +1131,7 @@
       ],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**更新追踪** — 待评估、待适配、待测试、已验收及拒绝理由。，见 [上游复核第 4 节]）"
     },
     {
@@ -1087,6 +1145,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**逐文件审计** — 每个源码文件有证据及结论。，逐文件产出：行数、列 0 顶层声明、按命名匹配的测试、反向引用数`/`gradle/*.toml` 注册）、TODO 数；产物 `docs/audit/2026-12-03-source-inventory.md` 可重复生成，`.github/workflows/s"
     },
     {
@@ -1104,6 +1163,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**崩溃逻辑错误** — 复现、修复、测试。 合入 `fc700d71`：`FilesManager` 三个入口把可能失败的内联图片解码当成功——`Base64.decode` 抛 `IllegalArgumentException`、`BitmapFactory.decodeByteArray` 对 SVG/损坏数据"
     },
     {
@@ -1117,11 +1177,12 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**并发协程** — 取消竞态死锁异常传播。 合入：`ConversationSession.ensureFullHistory` 读库期间被并发 `update` 的标题/配置/文件夹/收藏会在整份替换时被旧快照覆盖，且 `lastWritten` 被误标为一致，改动既回退又落不了库。修复为读库前记录窗口帧、返回后把"
     },
     {
       "id": "RM-064",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
           511,
@@ -1139,11 +1200,12 @@
         "2026-12-04 复核撤回：Compose 卸载与 PSS 采样在模拟器通过，长时泄漏趋势未收敛，真机反复进出未做",
         "**仍不勾选**：模拟器 ≠ 真机低内存回收，未做 LeakCanary/heap dump"
       ],
-      "blockers": [
-        "device",
-        "benchmark"
-      ],
+      "blockers": [],
       "evidence_gap": false,
+      "deferred": [
+        "benchmark",
+        "device"
+      ],
       "note": "**内存泄漏** — 反复进出页面检查对象持有。，未做，故不勾选2026-12-04 收口 [#511] 合入 `f4f66f992`：`ComposeCompositionLeakTest` 在模拟器反复进出聊天/设置页，卸载后强制 GC 断言 Composition 与会话负载可回收，并做多轮 PSS 采样。PSS"
     },
     {
@@ -1157,6 +1219,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**数据库迁移** — 覆盖受支持历史版本。：`FullMigrationMatrixTest` 对 1..43 每个起点用该版本 schema 建库并以生产 `AppDatabaseFactory` 升级，断言 22 张表、会话标题保留、`integrity_check` 通过）"
     },
     {
@@ -1170,6 +1233,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**API密钥泄露** — `common/util/ExceptionDiagnostics.kt` 不输出 message/toString，只留类型、因果链与代码位置；`ExceptionDiagnosticsTest` 断言 secret、路径、URL 不漏。"
     },
     {
@@ -1192,6 +1256,7 @@
       ],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**Web服务文件安全** — 鉴权、路径穿越、XSS、访问控制。 合入 `956ec62c`：`userFileResponse` 把脚本类型降级为 `application/octet-stream` + `attachment`，文件名取 basename、去控制字符与引号，空 MIME 视为二进制；[#333]"
     },
     {
@@ -1205,6 +1270,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**Crashlytics** — 已移除 Firebase/Crashlytics 插件与依赖；仓库从未提交 `google-services.json`，CI 用无效占位项目，生产 APK 无法上报。并移除 `di/AppModule.kt` 中无消费方的 `Firebase.crashlytics` 绑定；`sc"
     },
     {
@@ -1223,6 +1289,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**废弃代码资源** — 确认无引用及动态加载后清理。建立 `scripts/ci/dead_code_scan.py` 与基线，`dead-code.yml` 在 CI 里 `--check-baseline` 防回退；#308删除已确认无引用的遗留声明，Build+Instrumented success。动态加载"
     },
     {
@@ -1236,6 +1303,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**Lint警告** — 重新统计并分类处理，不关闭规则。→ 修排印后约 120 → #106 删 12 个零引用资源与拼写后 **102**；剩余按中文排版误报、复数规则、品牌图标、推荐性改写、需运行期证据分类记录，未改文案、未 suppress。见 `docs/audit/2026-12-03-round10-ev"
     },
     {
@@ -1255,6 +1323,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**依赖漏洞** — 依赖清单及高危漏洞处置。 合入 `c5405c70e`：#147 起按 `githubReleaseRuntimeClasspath` 的实际解析树扫描，同时扫 GitHub Actions 引用并产出 CycloneDX 1.5 SBOM；网络不可达的包单列「未检查」，不折算为 0。CI [47"
     },
     {
@@ -1280,6 +1349,7 @@
       ],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**自动化回归** — 新增修复均有测试。 合入 `5c93e9b10`：新增 `Regression evidence ` 门禁，改动 `src/main` 生产代码必须带可定位回归证据，缺测试须显式 `[no-test]` 豁免并写明理由；#508/#511/#516/#544/#550/#552 等本轮 PR 均"
     },
     {
@@ -1301,6 +1371,7 @@
         "release"
       ],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**APK瘦身** — 保留功能语言及ABI，按实测决定目标。、一次性自签 keystore、`jniLibs.useLegacyPackaging=true`，与发布同口径，基线见 `docs/perf/APK_SIZE_BASELINE.md`；旧记录里的 githubDebug 63,002,286 字节是不裁剪"
     },
     {
@@ -1317,6 +1388,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**CI/CD** — 测试构建签名发布权限隔离。 合入 `9f1d662b5`：全部 workflow 顶层权限收到 `contents: read` 或 `{}`，写权限只留在 job 级并登记理由；`scripts/ci/check_workflow_permissions.py` 断言最小权限、危险触发器、发布"
     },
     {
@@ -1330,6 +1402,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**Issue模板** — Bug与功能建议模板。"
     },
     {
@@ -1345,6 +1418,7 @@
       ],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**PR模板** — `.github/PULL_REQUEST_TEMPLATE.md`。"
     },
     {
@@ -1358,6 +1432,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**贡献指南** — `CONTRIBUTING.md`。"
     },
     {
@@ -1371,6 +1446,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**安全反馈** — `SECURITY.md`。"
     },
     {
@@ -1384,6 +1460,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**开发教程** — `docs/DEVELOPMENT.md`：Debug 用 SDK 默认 debug keystore，命令与排障。"
     },
     {
@@ -1397,6 +1474,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**自动标签** — `.github/labeler.yml` + `workflows/labeler.yml`。"
     },
     {
@@ -1410,6 +1488,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**依赖更新** — `.github/dependabot.yml`。"
     },
     {
@@ -1426,6 +1505,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**使用指南** — 更新现行功能及备份风险。"
     },
     {
@@ -1440,6 +1520,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**RM/RB差异文档** — 更新至实际SHA。，并给出产品差异与同步要求；完整文件差异清单见 `docs/references/rm-upstream-diff-496c6311.txt`）"
     },
     {
@@ -1453,6 +1534,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**历史架构文档** — 新增 `docs/archive/README.md` 归档索引与引用禁令。"
     },
     {
@@ -1469,6 +1551,7 @@
       "limits": [],
       "blockers": [],
       "evidence_gap": false,
+      "deferred": [],
       "note": "**质量台账与路线图** — 未完成事项持续追踪。 合入 `73445d696`：`docs/audit/2026-12-04-rm85-six-state-matrix.md` 重建 85 项六态矩阵，配合 `docs/QUALITY_LEDGER.md`、`Acceptance ledger` 门禁与定时巡检工作流"
     }
   ]

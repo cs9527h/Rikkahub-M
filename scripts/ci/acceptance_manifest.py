@@ -35,6 +35,9 @@ HEADER_COUNT_RE = re.compile(r"\*\*(\d+)\s*/\s*85")
 PR_RE = re.compile(r"\[#(\d+)\]|#(\d{3,5})")
 SHA_RE = re.compile(r"`([0-9a-f]{7,40})`")
 CI_RE = re.compile(r"https://github\.com/cs9527h/Rikkahub-M/actions/runs/(\d+)")
+# 2.1.0 政策结项：生产代码完成 + 自动化通过，真机/基准证据转发布后跟踪。
+# 标记必须机器可读，矩阵据此把「已结项」与「真机已验」区分开。
+DEFER_RE = re.compile(r"〔2\.1\.0 政策结项：([a-z,]+)[；;]")
 
 # 未完成条目的阻塞分类：用于“为什么没勾”可查询，而不是一句“待办”
 BLOCKERS = [
@@ -56,6 +59,7 @@ class Item:
     limits: list = field(default_factory=list)
     blockers: list = field(default_factory=list)
     evidence_gap: bool = False
+    deferred: list = field(default_factory=list)
     note: str = ""
 
 
@@ -89,6 +93,8 @@ def parse_plan(path: Path = PLAN) -> tuple[list[Item], int | None, str]:
                 if cleaned:
                     limits.append(cleaned[:120])
         blockers = [name for name, keys in BLOCKERS if any(k in body for k in keys)]
+        defer = DEFER_RE.search(body)
+        deferred = sorted(set(defer.group(1).split(","))) if defer else []
         gap = checked and not any(evidence.get(k) for k in ("prs", "commits", "ci_runs"))
         items.append(Item(
             id=m.group("id"),
@@ -97,6 +103,7 @@ def parse_plan(path: Path = PLAN) -> tuple[list[Item], int | None, str]:
             limits=limits[:4],
             blockers=[] if checked else blockers,
             evidence_gap=gap,
+            deferred=deferred,
             note=re.sub(r"[（(][^）)]*[）)]", "", body).strip()[:160],
         ))
     return items, header_count, text
@@ -159,6 +166,15 @@ def check(plan_items: list[Item], header_count: int | None, manifest: dict,
     gaps = [i.id for i in checked if i.evidence_gap]
     if gaps and strict:
         problems.append(f"{len(gaps)} 项已勾选但没有任何 PR/commit/CI 证据：{', '.join(gaps)}")
+
+    # 政策结项标记只允许出现在已勾选条目上，且类别必须是已知阻塞类别：
+    # 反过来（未完成却打了结项标记）会让矩阵把没做的事说成已结项。
+    for item in plan_items:
+        if item.deferred and not item.checked:
+            problems.append(f"{item.id} 带 2.1.0 政策结项标记但未勾选")
+        unknown_cats = sorted(set(item.deferred) - {name for name, _ in BLOCKERS})
+        if unknown_cats:
+            problems.append(f"{item.id} 的政策结项类别未知：{unknown_cats}")
 
     if verify_git:
         problems.extend(verify_merges_into(checked, base_ref))
@@ -295,6 +311,8 @@ def plan_sections(plan_path: Path = PLAN) -> dict[str, tuple[str, str]]:
 def acceptance_state(item: dict) -> str:
     """六态的粗粒度归并：矩阵只用三种可机器判定的状态，真机/真实服务明细放「阻塞」列。"""
     if item.get("checked"):
+        if item.get("deferred"):
+            return "已结项（真机/基准验收转发布后跟踪）"
         return "最终验收完成"
     evidence = item.get("evidence") or {}
     if any(evidence.get(key) for key in ("prs", "commits", "ci_runs")):
@@ -329,6 +347,12 @@ def render_matrix(plan_path: Path = PLAN, manifest: dict | None = None) -> str:
             blockers[blocker] = blockers.get(blocker, 0) + 1
 
     lines.append("- 状态分布：" + "，".join(f"{k} {v}" for k, v in states.items()))
+    deferred_count = sum(1 for i in items if i.get("deferred"))
+    if deferred_count:
+        lines.append(
+            f"- 按 2.1.0 政策结项：{deferred_count} 项（生产代码完成 + 自动化通过；"
+            "真机/基准证据转发布后跟踪，见 `docs/acceptance/POLICY_2.1.0.md`）"
+        )
     if blockers:
         lines.append("- 阻塞分布：" + "，".join(
             f"{BLOCKER_LABELS.get(k, k)} {v}" for k, v in sorted(blockers.items(), key=lambda kv: -kv[1])
