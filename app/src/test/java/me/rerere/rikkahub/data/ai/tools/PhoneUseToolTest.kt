@@ -9,6 +9,7 @@ import kotlinx.serialization.json.put
 import me.rerere.ai.core.Tool
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.tools.local.buildPhoneUseTool
+import me.rerere.rikkahub.data.ai.tools.local.PHONE_USE_SENSITIVE_LABEL
 import me.rerere.rikkahub.data.ai.tools.local.phoneUseActionOf
 import me.rerere.rikkahub.phoneuse.PhoneApp
 import me.rerere.rikkahub.phoneuse.PhoneController
@@ -141,6 +142,22 @@ class PhoneUseToolTest {
         assertTrue(tool.needsApproval(buildJsonObject { put("action", "press"); put("key", "enter") }))
         assertFalse(tool.needsApproval(buildJsonObject { put("action", "tap"); put("element", 0) }))
         assertFalse(tool.needsApproval(buildJsonObject { put("action", "observe") }))
+    }
+
+    @Test
+    fun `sensitive label matrix also covers refunds tips and account actions`() {
+        // RM-058：花钱/不可逆按钮一律不由模型代按；这里锁住新增语种/词形的覆盖面。
+        val blocked = listOf(
+            "退款", "打赏主播", "发红包", "借款", "贷款申请", "还款", "免密支付",
+            "Refund order", "Donate now", "Subscribe", "Send money", "Factory reset", "Sign out", "Log out",
+        )
+        blocked.forEach { label ->
+            assertTrue("应判定为敏感：$label", PHONE_USE_SENSITIVE_LABEL.containsMatchIn(label))
+        }
+        val allowed = listOf("查看订单详情", "返回", "搜索", "Next page", "View receipt", "Tip calculator")
+        allowed.forEach { label ->
+            assertFalse("不应误判：$label", PHONE_USE_SENSITIVE_LABEL.containsMatchIn(label))
+        }
     }
 
     @Test
