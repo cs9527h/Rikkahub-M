@@ -550,6 +550,8 @@ class BackupManager(
             val credentialFields = setOf(
                 "apiKey", "accessKeyId", "secretAccessKey", "password", "proxyPassword",
                 "privateKey", "passphrase", "credential", "oauth", "customHeaders", "headers",
+                // 预制扩展的第三方凭据（微信读书 Agent API）：和 apiKey 同级，不能随「不含凭据」的备份外流。
+                "wereadApiKey",
             )
             fun clean(value: JsonElement): JsonElement = when (value) {
                 is JsonArray -> JsonArray(value.map(::clean))
@@ -579,6 +581,9 @@ class BackupManager(
                 when (key) {
                     "webServerEnabled" -> JsonPrimitive(false)
                     "webServerAccessPassword" -> JsonPrimitive("")
+                    // 顶层第三方凭据：不含凭据的备份必须清空（连接组里的字段由 clean() 过滤，
+                    // 顶层标量不会走到 clean()，漏了这里就等于把用户的 Key 写进备份文件）
+                    "wereadApiKey" -> JsonPrimitive("")
                     "assistants" -> JsonArray((value as JsonArray).map { JsonObject(it.jsonObject - "customHeaders") })
                     in connections -> clean(value)
                     else -> value

@@ -72,7 +72,15 @@ internal suspend fun callWeread(
     }
 }
 
+/**
+ * 装配微信读书工具。
+ *
+ * 未授权（没有填 WEREAD_API_KEY）时返回**空列表**，而不是装配一组「一调就报没授权」的工具：
+ * 未授权的工具定义不该进入模型上下文，白占 system 前缀的 token，还会让模型反复试调。
+ * 用户填好 Key 后，下一次组装工具时它们才会出现。
+ */
 internal fun buildWereadTools(keyProvider: () -> String): List<Tool> {
+    if (keyProvider().isBlank()) return emptyList()
     fun key(): String = keyProvider()
 
     val shelf = Tool(
