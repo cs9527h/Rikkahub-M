@@ -1,0 +1,215 @@
+package me.rerere.rikkahub.ui.pages.chat
+
+import android.app.Activity
+import android.content.Context
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import me.rerere.ai.core.MessageRole
+import me.rerere.ai.ui.UIMessage
+import me.rerere.ai.ui.UIMessagePart
+import me.rerere.rikkahub.RouteActivity
+import me.rerere.rikkahub.conversationIntent
+import me.rerere.rikkahub.data.db.AppDatabaseFactory
+import me.rerere.rikkahub.data.db.entity.ConversationEntity
+import me.rerere.rikkahub.data.db.entity.MessageNodeEntity
+import me.rerere.rikkahub.data.model.MessageNode
+import me.rerere.rikkahub.utils.JsonInstant
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.lang.ref.WeakReference
+import kotlin.uuid.Uuid
+
+/**
+ * RM-064：反复进出会话页之后，页面持有的对象必须能被回收。
+ *
+ * 计划书原来的证据只到「数据层无静态持有」（WeakReference + `ConversationSession`），
+ * 缺的正是 Compose/Activity 这一层：一次会话进页面会同时持有
+ *
+ * 1. 整段会话节点（组合里每一项都拿 `MessageNode`，加上 LazyColumn 的 Key 表）；
+ * 2. 组合树与 `ChatMessageWindowState`；
+ * 3. 一个 `RouteActivity` 实例与它的 `ViewModelStore`。
+ *
+ * 这里分两条断言：
+ * - [repeatedChatWindowEntryAndExitReleasesTheConversation]：真实 `LazyColumn` + 真实
+ *   [ChatMessageWindowState]，按「进入 → 离开」重复 12 次，最后整段会话必须可被 GC，
+ *   且进出的堆增量受控（不是简单地把引用留在组合里）；
+ * - [repeatedRouteActivityEntryAndExitReleasesClosedActivities]：用真实 `RouteActivity`
+ *   打开真实会话页，按返回键退出，重复 3 次，每个被销毁的 Activity 都必须可被回收。
+ *
+ * 只在模拟器上跑（Android API 35），不进普通 JVM 单测。GC 断言是弱引用 + 主动 GC 轮询，
+ * 达到时限仍存活才判失败，避免把「回收慢」误报成「泄漏」。
+ */
+@RunWith(AndroidJUnit4::class)
+class ChatSessionRetentionTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private fun nodes(count: Int): List<MessageNode> = List(count) { index ->
+        MessageNode(
+            id = Uuid.random(),
+            messages = listOf(
+                UIMessage(
+                    role = if (index % 2 == 0) MessageRole.USER else MessageRole.ASSISTANT,
+                    parts = listOf(UIMessagePart.Text("消息 $index：" + "y".repeat(1_000))),
+                )
+            ),
+        )
+    }
+
+    /** 与 ChatList 相同的交付方式：按窗口切片后交给 LazyColumn，key 用节点 id。 */
+    @Composable
+    private fun WindowHarness(nodes: List<MessageNode>, window: ChatMessageWindowState) {
+        window.rebaseHistory(historyStart = 0, totalCount = nodes.size)
+        val listState = rememberLazyListState()
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+            items(items = nodes, key = { it.id.toString() }) { node ->
+                val part = node.messages.firstOrNull()?.parts?.firstOrNull() as? UIMessagePart.Text
+                Text(text = part?.text.orEmpty())
+            }
+        }
+    }
+
+    private fun usedHeapKb(): Long {
+        val runtime = Runtime.getRuntime()
+        return (runtime.totalMemory() - runtime.freeMemory()) / 1024
+    }
+
+    /** 反复 GC 直到引用被清掉或超时；返回仍然存活的实例（空表示全部回收）。 */
+    private fun stillAlive(refs: List<WeakReference<*>>, timeoutMs: Long = 15_000L): List<Any> {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        var alive = refs.mapNotNull { it.get() }
+        while (alive.isNotEmpty() && System.currentTimeMillis() < deadline) {
+            System.gc()
+            Thread.sleep(50)
+            alive = refs.mapNotNull { it.get() }
+        }
+        return alive
+    }
+
+    @Test
+    fun repeatedChatWindowEntryAndExitReleasesTheConversation() {
+        val mounted = mutableStateOf(true)
+        val payload = mutableStateOf<List<MessageNode>?>(nodes(2_000))
+        val window = ChatMessageWindowState(initialCount = 2_000)
+
+        composeRule.setContent {
+            val current = payload.value
+            if (mounted.value && current != null) {
+                WindowHarness(nodes = current, window = window)
+            }
+        }
+        composeRule.waitForIdle()
+
+        val baselineKb = usedHeapKb()
+        val historyRef = WeakReference(payload.value)
+
+        // 进页面 → 退页面，重复 12 次：每次卸载都必须把这一轮的组合与列表状态一起丢掉。
+        repeat(12) {
+            mounted.value = false
+            composeRule.waitForIdle()
+            mounted.value = true
+            composeRule.waitForIdle()
+        }
+        mounted.value = false
+        payload.value = null
+        composeRule.waitForIdle()
+
+        val alive = stillAlive(listOf(historyRef))
+        assertTrue("反复进出会话页后仍有整段会话被持有：${alive.size} 个实例", alive.isEmpty())
+
+        val growthKb = usedHeapKb() - baselineKb
+        assertTrue("12 轮进出后堆增长 ${growthKb}KB，超过 24MB 上限", growthKb < 24L * 1024)
+    }
+
+    @Test
+    fun repeatedRouteActivityEntryAndExitReleasesClosedActivities() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val conversationId = seedConversation(context, nodeCount = 300)
+        val refs = mutableListOf<WeakReference<Activity>>()
+        try {
+            repeat(3) {
+                val scenario = ActivityScenario.launch<RouteActivity>(
+                    conversationIntent(context, conversationId)
+                )
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+                scenario.onActivity { activity -> refs += WeakReference(activity) }
+                scenario.onActivity { activity -> activity.onBackPressedDispatcher.onBackPressed() }
+                scenario.close()
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            }
+
+            val alive = stillAlive(refs)
+            assertTrue(
+                "退出会话页后仍有 ${alive.size} 个 RouteActivity 被持有（共启动 ${refs.size} 次）",
+                alive.isEmpty(),
+            )
+        } finally {
+            deleteConversation(context, conversationId)
+        }
+    }
+
+    /** 写一条真实 Room 会话，让会话页走的是完整加载路径，而不是空态占位。 */
+    private fun seedConversation(context: Context, nodeCount: Int): String {
+        val db = AppDatabaseFactory.create(context)
+        val conversationId = Uuid.random().toString()
+        val now = System.currentTimeMillis()
+        db.conversationDao().insert(
+            ConversationEntity(
+                id = conversationId,
+                assistantId = "0950e2dc-9bd5-4801-afa3-aa887aa36b4e",
+                title = "[RM-064] retention ${Uuid.random()}",
+                nodes = "[]",
+                createAt = now,
+                updateAt = now,
+                chatSuggestions = "[]",
+                isPinned = false,
+            )
+        )
+        db.messageNodeDao().insertAll(
+            (0 until nodeCount).map { index ->
+                val role = if (index % 2 == 0) MessageRole.USER else MessageRole.ASSISTANT
+                MessageNodeEntity(
+                    id = Uuid.random().toString(),
+                    conversationId = conversationId,
+                    nodeIndex = index,
+                    messages = JsonInstant.encodeToString(
+                        listOf(
+                            UIMessage(
+                                role = role,
+                                parts = listOf(UIMessagePart.Text("保留检查消息 #$index：" + "z".repeat(200))),
+                            )
+                        )
+                    ),
+                    selectIndex = 0,
+                )
+            }
+        )
+        db.close()
+        return conversationId
+    }
+
+    private fun deleteConversation(context: Context, conversationId: String) {
+        val db = AppDatabaseFactory.create(context)
+        try {
+            val entity = db.conversationDao().getConversationById(conversationId)
+            db.messageNodeDao().deleteByConversation(conversationId)
+            if (entity != null) db.conversationDao().delete(entity)
+        } finally {
+            db.close()
+        }
+    }
+}
