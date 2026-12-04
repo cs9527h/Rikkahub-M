@@ -8,6 +8,11 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlinx.coroutines.delay
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 
 /**
  * RM-038 远端 Embedding 的解析与降级契约：
@@ -166,6 +171,58 @@ class RemoteEmbeddingProviderTest {
         )
         // 一条都对不上时返回 null，由调用方整批回退关键词
         assertNull(parsed)
+    }
+
+    @Test
+    fun `mixed response never assigns missing or malformed indices to positions`() = runTest {
+        val provider = providerReturning(
+            """{"data":[
+                {"index":3,"embedding":[0.4]},
+                {"embedding":[0.9]},
+                {"index":"bad","embedding":[0.8]},
+                {"index":0,"embedding":[0.1]}
+            ]}""",
+        )
+
+        assertEquals(listOf(0.1f, null, null, 0.4f), provider.embedDocuments(listOf("a", "b", "c", "d")).map {
+            it?.single()
+        })
+    }
+
+    @Test
+    fun `duplicate indices invalidate the ambiguous slot and preserve unique slots`() = runTest {
+        val provider = providerReturning(
+            """{"data":[
+                {"index":0,"embedding":[0.1]},
+                {"index":1,"embedding":[0.2]},
+                {"index":1},
+                {"index":1,"embedding":[0.9]},
+                {"index":2,"embedding":[0.3]}
+            ]}""",
+        )
+
+        assertEquals(listOf(0.1f, null, 0.3f), provider.embedDocuments(listOf("a", "b", "c")).map { it?.single() })
+    }
+
+    @Test
+    fun `wholly unindexed responses require a complete positional batch`() = runTest {
+        val provider = providerReturning("""{"data":[{"embedding":[0.1]},{"embedding":[0.2]}]}""")
+
+        assertEquals(listOf(0.1f, 0.2f), provider.embedDocuments(listOf("a", "b")).map { it?.single() })
+        assertEquals(listOf(null, null, null), provider.embedDocuments(listOf("a", "b", "c")))
+    }
+
+    private fun providerReturning(body: String): RemoteEmbeddingProvider {
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            Response.Builder()
+                .request(chain.request())
+                .protocol(Protocol.HTTP_1_1)
+                .code(200)
+                .message("OK")
+                .body(body.toResponseBody("application/json".toMediaType()))
+                .build()
+        }.build()
+        return RemoteEmbeddingProvider(client, "https://example.invalid/embeddings", "test-key", "test-model")
     }
 
     private open class FakeProvider : EmbeddingProvider {

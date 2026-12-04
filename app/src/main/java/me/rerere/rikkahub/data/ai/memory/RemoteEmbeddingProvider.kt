@@ -100,11 +100,23 @@ class RemoteEmbeddingProvider(
             // 长度必须与输入条数一致：调用方按位置把向量配给记忆。服务端少回、漏回一条时，
             // 绝不能压缩列表长度，否则后面的向量会错位贴到别的记忆上（召回串味且无从发现）。
             val ordered = arrayOfNulls<FloatArray>(if (expectedCount >= 0) expectedCount else data.size)
-            var filled = 0
+            // OpenAI responses carry explicit indices. Only a complete, wholly unindexed
+            // compatibility response can be mapped positionally without guessing a missing row.
+            val positional = expectedCount >= 0 && data.size == expectedCount &&
+                data.all { it is JsonObject && "index" !in it }
+            val seen = BooleanArray(ordered.size)
             data.forEachIndexed { fallbackIndex, element ->
                 val item = element as? JsonObject ?: return@forEachIndexed
-                val index = (item["index"] as? JsonPrimitive)?.content?.toIntOrNull() ?: fallbackIndex
+                val index = if (positional) fallbackIndex else {
+                    (item["index"] as? JsonPrimitive)?.content?.toIntOrNull() ?: return@forEachIndexed
+                }
                 if (index !in ordered.indices) return@forEachIndexed
+                if (seen[index]) {
+                    // A duplicate makes the slot ambiguous, including when one vector is malformed.
+                    ordered[index] = null
+                    return@forEachIndexed
+                }
+                seen[index] = true
                 val vector = (item["embedding"] as? JsonArray)?.let { values ->
                     val parsed = ArrayList<Float>(values.size)
                     for (value in values) {
@@ -115,10 +127,9 @@ class RemoteEmbeddingProvider(
                 }
                 if (vector != null && vector.isNotEmpty() && vector.none { it.isNaN() || it.isInfinite() }) {
                     ordered[index] = vector
-                    filled++
                 }
             }
-            return if (filled == 0) null else ordered.toList()
+            return if (ordered.all { it == null }) null else ordered.toList()
         }
     }
 }
