@@ -94,6 +94,7 @@ import me.rerere.rikkahub.ui.hooks.useEditState
 import me.rerere.rikkahub.ui.modifier.onClick
 import me.rerere.rikkahub.utils.navigateToChatPage
 import me.rerere.rikkahub.utils.toDp
+import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.components.Tooltip
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -162,6 +163,8 @@ fun ChatDrawerContent(
     var showCreateFolderDialog by remember { mutableStateOf(false) }
     var folderToRename by remember { mutableStateOf<Folder?>(null) }
     var folderToDelete by remember { mutableStateOf<Folder?>(null) }
+    // 删除整段对话不可撤销：先弹出二次确认，确认后才走 ChatService 删除
+    var conversationToDelete by remember { mutableStateOf<Conversation?>(null) }
 
 
     val updateCheckDisabledUntil = settings.displaySetting.updateCheckDisabledUntilEpochMillis
@@ -320,13 +323,7 @@ fun ChatDrawerContent(
                     vm.generateTitle(it, true)
                 },
                 onDelete = {
-                    scope.launch {
-                        vm.deleteConversation(it).join()
-                        conversations.refresh()
-                        if (it.id == current.id) {
-                            navigateToChatPage(navController)
-                        }
-                    }
+                    conversationToDelete = it
                 },
                 onPin = {
                     vm.updatePinnedStatus(it)
@@ -649,6 +646,28 @@ fun ChatDrawerContent(
                     Text(stringResource(R.string.chat_page_cancel))
                 }
             }
+        )
+    }
+
+    // 删除整段对话二次确认：和 ChatPage 顶栏删除、消息删除走同一套确认弹窗
+    conversationToDelete?.let { conversation ->
+        RikkaConfirmDialog(
+            show = true,
+            title = stringResource(R.string.confirm_delete),
+            confirmText = stringResource(R.string.delete),
+            dismissText = stringResource(R.string.cancel),
+            onConfirm = {
+                conversationToDelete = null
+                scope.launch {
+                    vm.deleteConversation(conversation).join()
+                    conversations.refresh()
+                    if (conversation.id == current.id) {
+                        navigateToChatPage(navController)
+                    }
+                }
+            },
+            onDismiss = { conversationToDelete = null },
+            text = { Text(stringResource(R.string.chat_page_delete_conversation_confirm)) },
         )
     }
 
