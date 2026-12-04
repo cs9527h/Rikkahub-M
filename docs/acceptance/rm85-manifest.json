@@ -2,8 +2,8 @@
   "schema": 1,
   "source": "docs/OPTIMIZATION_PLAN.md",
   "total": 85,
-  "checked": 70,
-  "plan_header_count": 70,
+  "checked": 69,
+  "plan_header_count": 69,
   "items": [
     {
       "id": "RM-001",
@@ -678,7 +678,7 @@
     },
     {
       "id": "RM-039",
-      "checked": true,
+      "checked": false,
       "evidence": {
         "prs": [
           501,
@@ -692,7 +692,9 @@
       "limits": [
         "浏览/只读工具入口仍由并行 PR #501/#536 承载，真机开关端到端未验收，故不勾选"
       ],
-      "blockers": [],
+      "blockers": [
+        "device"
+      ],
       "evidence_gap": false,
       "note": "**项目独立记忆** — 默认隔离、授权共享。 合入 `759fc2ea6`：`Assistant.writeToProjectMemory` 开启且绑定工作区时，`memoryId`、memory 工具、后台整理、历史提取、记忆中心统一读写 `project:<workspaceId>`；项目模式召回只读项目库，助手"
     },

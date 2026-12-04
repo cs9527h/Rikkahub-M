@@ -2,4 +2,3 @@
 # CI 没有 upstream remote，靠网络拉整段上游历史不现实，所以在这里显式登记并可审计。
 # 格式：提交前缀  # 为什么它不该出现在我方 master 上
 496c6311  # 上游 fix(google) 模型列表缺 supportedGenerationMethods 崩溃；RM 已有更稳实现 GoogleProvider.kt:166-183，仅作对照引用
-dfcf07dc  # 上游「发送后自动滚动默认值」提交，RM 按产品决策拒绝、未合入；仅说明冲突判断留档
