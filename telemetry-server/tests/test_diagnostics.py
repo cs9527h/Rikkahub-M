@@ -240,6 +240,90 @@ def test_report_csv_export_has_no_rows(client):
     assert client.get("/v1/diagnostics/report?format=xml", headers={"Authorization": "Bearer test-admin-token"}).status_code == 400
 
 
+LEGACY_BODY = {
+    "install_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+    "app_version": "2.0.0",
+    "version_code": 90,
+    "captured_at": 1733300000000,
+    "device": {
+        "manufacturer": "Xiaomi",
+        "model": "2211133C",
+        "sdk": 33,
+        "abi": "arm64-v8a",
+        "cores": 8,
+        "low_ram": False,
+        "screen_w": 1080,
+        "screen_h": 2400,
+        "density_dpi": 440,
+        "refresh_hz": 120,
+    },
+    "memory": {"ram_total_mb": 8192, "ram_avail_mb": 1024, "low_memory": False,
+               "heap_used_mb": 210, "heap_max_mb": 512, "native_heap_mb": 90},
+    "storage": {"free_mb": 20000, "total_mb": 118000},
+    "startup": {"samples_ms": [412, 505], "last_ms": 505},
+    "runtime": {"uptime_min": 12, "locale": "zh-CN", "tz": "Asia/Shanghai",
+                "debuggable": False, "build_type": "release"},
+}
+
+
+def test_legacy_client_still_accepted_and_stored_separately(client):
+    """2.0.0 的旧诊断体（含 install_id/机型）必须继续 204，且只进隔离表。"""
+    response = client.post("/v1/diagnostics", json=LEGACY_BODY)
+    assert response.status_code == 204
+
+    with db.connect() as connection:
+        legacy_rows = connection.execute("SELECT * FROM diagnostics_legacy_batches").fetchall()
+        new_rows = connection.execute("SELECT * FROM diagnostics_batches").fetchall()
+    assert len(legacy_rows) == 1
+    assert new_rows == []
+    row = legacy_rows[0]
+    assert row["install_id"] == LEGACY_BODY["install_id"]
+    assert row["app_version"] == "2.0.0"
+    assert row["device_model"] == "Xiaomi 2211133C"
+    assert row["sdk_major"] == 33
+
+
+def test_legacy_rows_never_enter_aggregate_report(client):
+    client.post("/v1/diagnostics", json=LEGACY_BODY)
+    report = client.get(
+        "/v1/diagnostics/report",
+        headers={"Authorization": "Bearer test-admin-token"},
+    )
+    assert report.status_code == 200
+    payload = report.json()
+    assert payload["samples"] == 0
+    assert payload["versions"] == []
+    body = json.dumps(payload)
+    assert "install_id" not in body
+    assert LEGACY_BODY["install_id"] not in body
+    assert "Xiaomi" not in body
+
+
+def test_legacy_crash_stack_is_hashed_not_stored(client):
+    body = dict(LEGACY_BODY, crash="java.lang.RuntimeException: boom\n\tat me.rerere.rikkahub.A")
+    assert client.post("/v1/diagnostics", json=body).status_code == 204
+    with db.connect() as connection:
+        row = connection.execute("SELECT * FROM diagnostics_legacy_batches").fetchone()
+    assert row["crash_sha256"] and len(row["crash_sha256"]) == 64
+    assert row["crash_chars"] == len(body["crash"])
+    for column in ("device_json", "memory_json", "startup_json"):
+        assert "boom" not in (row[column] or "")
+
+
+def test_legacy_tolerates_missing_or_odd_fields_without_500(client):
+    minimal = {"app_version": "2.0.0"}
+    assert client.post("/v1/diagnostics", json=minimal).status_code == 204
+    odd_types = dict(LEGACY_BODY, version_code="90", device={"sdk": "33", "model": 123})
+    assert client.post("/v1/diagnostics", json=odd_types).status_code == 204
+
+
+def test_legacy_bad_json_is_400(client):
+    response = client.post(
+        "/v1/diagnostics", content=b"{not json", headers={"Content-Type": "application/json"}
+    )
+    assert response.status_code == 400
+
+
 def test_report_suppresses_rare_groups(client):
     _seed("2.1.0", 5)
     _seed("2.2.0", 2)  # 批数 < 5，整版本抑制
