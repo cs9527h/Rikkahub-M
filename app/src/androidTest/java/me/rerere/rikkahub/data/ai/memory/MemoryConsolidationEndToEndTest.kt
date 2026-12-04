@@ -291,7 +291,13 @@ class MemoryConsolidationEndToEndTest {
             val provider = ProviderSetting.OpenAI(name = "synthetic", models = listOf(model))
             val assistant = Assistant(enableMemory = true, workspaceId = x, writeToProjectMemory = true)
             withTimeout(10_000) { settings.awaitLoaded() }
-            settings.update { it.copy(assistants = listOf(assistant), providers = listOf(provider), memoryModelId = model.id) }
+            settings.update {
+                it.copy(
+                    assistants = listOf(assistant),
+                    providers = listOf(provider),
+                    memoryModelId = model.id
+                )
+            }
             val fixture = MemoryWritingProvider()
             val providers = ProviderManager(OkHttpClient(), context) { _, _ -> error("no credentials expected") }
             providers.registerProvider("openai", fixture)
@@ -334,7 +340,10 @@ class MemoryConsolidationEndToEndTest {
                     val payload = messages.joinToString("\n") { it.toText() }
                     assertTrue("defaultfixture" in payload && "allowedfixture" in payload)
                     for (excluded in listOf("foreignfixture", "privatefixture", "deletedfixture", "malformedfixture")) {
-                        assertFalse("A different project's history was put into the provider input", excluded in payload)
+                        assertFalse(
+                            "A different project's history was put into the provider input",
+                            excluded in payload
+                        )
                     }
                     val found = params.tools.single { it.name == "conversation_search" }.execute(
                         buildJsonObject { put("query", "quartzfixture") },
@@ -374,14 +383,21 @@ class MemoryConsolidationEndToEndTest {
             fixture.inspect = { _, _ ->
                 switchedDuringProvider = true
                 db.conversationDao().updateConfig(
-                    pinnedY.toString(), JsonInstant.encodeToString(ConversationConfig()), "[]", "[]", "",
+                    pinnedY.toString(),
+                    JsonInstant.encodeToString(ConversationConfig()),
+                    "[]",
+                    "[]",
+                    "",
                 )
             }
             val rejected = runCatching { consolidator.consolidate(yScope, setOf(pinnedY), fullReview = false) }
             assertTrue(switchedDuringProvider)
             assertEquals("Memory consolidation scope changed", rejected.exceptionOrNull()?.message)
             assertTrue(memory.getFiles(yScope).isEmpty())
-            assertEquals(setOf(pinnedY, explicitNull), consolidator.findPending(privateScope).map { it.conversationId }.toSet())
+            assertEquals(
+                setOf(pinnedY, explicitNull),
+                consolidator.findPending(privateScope).map { it.conversationId }.toSet()
+            )
         } finally {
             diskScope.coroutineContext[Job]?.cancelAndJoin()
             filesScope.coroutineContext[Job]?.cancelAndJoin()
@@ -415,11 +431,13 @@ class MemoryConsolidationEndToEndTest {
         ): TextGenerationResult {
             attempts++
             inspect?.invoke(messages, params)
-            if (returnBlank) return TextGenerationResult(
-                id = "fixture-blank",
-                model = params.model.modelId,
-                message = UIMessage.assistant("   "),
-            )
+            if (returnBlank) {
+                return TextGenerationResult(
+                    id = "fixture-blank",
+                    model = params.model.modelId,
+                    message = UIMessage.assistant("   "),
+                )
+            }
             val alreadyWritten = messages.flatMap { it.getTools() }
                 .any { it.toolName == MemoryToolNames.WRITE && it.isExecuted }
             val message = if (alreadyWritten) {

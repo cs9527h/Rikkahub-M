@@ -57,7 +57,7 @@ JVM（本机，JDK 17 / Android SDK / Room 45 schema）：
   -x :web:buildWebUi --continue
 ```
 
-首次全量 162 例，160 通过；两条新增用例的测试期望写错（`copyScope` 第二次幂等返回 0、备份编码按作用域排序），修正后两条均通过。完整套件最终 162 例全部通过，结果见 CI 的 `testGithubDebugUnitTest` 报告与本文件附带的测试 XML。
+最新变基后本机完整过滤套件 **187 例全部通过**（34 个测试类，0 失败 / 0 错误 / 0 跳过），其中 `ProjectMemoryIsolationMatrixTest` 6 例、`MemoryProjectScopeE2ETest` 5 例、`ProjectMemoryWriteTest` 8 例、`MemoryBackupCodecTest` 15 例、`MemoryRecallInjectionTest` 17 例；`:app:compileGithubDebugKotlin`、`:app:compileGithubDebugAndroidTestKotlin`、`:app:compileGithubDebugUnitTestKotlin` 与 `spotlessCheck` 同步通过。完整套件结果见 CI 的 `testGithubDebugUnitTest` 报告与本文件附带的测试 XML。
 
 本机无法启动 Android 模拟器，`ConversationProjectMigrationTest`、`ProjectMemoryConcurrencyTest`、`PromptPrefixRequestTest` 由 `daily-build.yml` 的 Instrumented 批次执行；CI 已显式将这些类加入 `verify_android_test_results.py` 的必过列表。
 
@@ -65,6 +65,8 @@ JVM（本机，JDK 17 / Android SDK / Room 45 schema）：
 
 - #540：已合入的写入链路，本分支只在其上补齐，不重写。
 - #501：项目库、`ProjectMemoryAccess`、Room 编辑/删除/恢复已合入，本分支复用。
+- #594：记忆中心已有编辑入口保留项目身份，已合入；本分支的项目缺失空库与 `targetScope` 在其上补齐，不另造入口。
+- #595：后台历史按会话固定的项目隔离、整理进度与来源复核已合入；本分支只补持久化 `workspace_id`、删除/写入闸门与会话库生命周期，不重复其整理逻辑。
 - #536：只读工具方案已关闭，不并入。
 - #537：测试分支，三个提交已 cherry-pick 到本分支并保留作者。
 - #559：项目删除撤销工具实现已 cherry-pick，避免重复实现。

@@ -26,20 +26,20 @@ import me.rerere.common.util.runCatchingCancellable
 import me.rerere.rikkahub.data.ai.memory.MemoryHistoryFilter
 import me.rerere.rikkahub.data.ai.memory.MemoryScopes
 import me.rerere.rikkahub.data.ai.memory.MemoryValueGate
+import me.rerere.rikkahub.data.ai.memory.projectHistorySourceAllowed
 import me.rerere.rikkahub.data.ai.prompts.MemoryConsolidationConversation
 import me.rerere.rikkahub.data.ai.prompts.buildMemoryConsolidationInput
 import me.rerere.rikkahub.data.ai.prompts.buildMemoryConsolidationPrompt
 import me.rerere.rikkahub.data.ai.tools.MemoryToolNames
-import me.rerere.rikkahub.data.ai.memory.projectHistorySourceAllowed
 import me.rerere.rikkahub.data.ai.tools.buildMemoryTools
 import me.rerere.rikkahub.data.ai.tools.createMemoryConversationTools
 import me.rerere.rikkahub.data.ai.tools.dialogueMessages
 import me.rerere.rikkahub.data.ai.tools.memoryWritePath
 import me.rerere.rikkahub.data.datastore.Settings
-import me.rerere.rikkahub.data.datastore.getAssistantById
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.data.datastore.findProvider
+import me.rerere.rikkahub.data.datastore.getAssistantById
 import me.rerere.rikkahub.data.db.dao.MemoryConsolidationDAO
 import me.rerere.rikkahub.data.db.dao.WorkspaceDAO
 import me.rerere.rikkahub.data.db.entity.MemoryConsolidationEntity
@@ -188,7 +188,6 @@ class MemoryConsolidator(
                     ?.takeIf { it.memoryId == memoryId }
             }
         }
-
 
     private suspend fun scopeIsLive(scope: String): Boolean =
         !scope.startsWith(MemoryScopes.PROJECT_PREFIX) ||

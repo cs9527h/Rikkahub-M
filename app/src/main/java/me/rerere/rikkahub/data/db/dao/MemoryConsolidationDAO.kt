@@ -23,7 +23,11 @@ interface MemoryConsolidationDAO {
             "ORDER BY c.update_at DESC, c.id DESC LIMIT :limit"
     )
     suspend fun getUpdatedSources(
-        assistantIds: List<String>, since: Long, beforeTime: Long, beforeId: String, limit: Int,
+        assistantIds: List<String>,
+        since: Long,
+        beforeTime: Long,
+        beforeId: String,
+        limit: Int,
     ): List<ConsolidationSource>
 
     @Query(
@@ -34,7 +38,9 @@ interface MemoryConsolidationDAO {
     )
     suspend fun getUpdatedOwners(assistantIds: List<String>, since: Long): List<ConsolidationSourceOwner>
 
-    @Query("SELECT id, assistant_id AS assistantId, config, update_at AS updatedAt FROM conversationentity WHERE id = :id")
+    @Query(
+        "SELECT id, assistant_id AS assistantId, config, update_at AS updatedAt FROM conversationentity WHERE id = :id"
+    )
     suspend fun getSource(id: String): ConsolidationSource?
 
     @Query("SELECT EXISTS(SELECT 1 FROM workspaces WHERE id = :id)")
