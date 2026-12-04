@@ -44,6 +44,11 @@
   --primary https://8.133.167.195/telemetry --out /var/www/updates/telemetry >/dev/null 2>&1
 ```
 
+## 反馈路由（#695）
+
+反馈与公告的管理端、隐私边界与上线步骤见 [DEPLOY_FEEDBACK.md](DEPLOY_FEEDBACK.md)；
+部署后用 `./scripts/check_feedback_deploy.sh <base_url> --write --admin-token <token>` 自检。
+
 ## 部署
 
 ```bash
