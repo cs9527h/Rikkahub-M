@@ -406,8 +406,12 @@ internal class HistoryMemoryManager(
                     throw ExtractionFailure(stage, MemoryFailureCode.CONSENT, "本机授权已失效，请重新确认提取范围")
                 }
                 val settings = settingsStore.awaitLoaded()
-                if (scope != MemoryRepository.GLOBAL_MEMORY_ID && settings.assistants.none { it.id.toString() == scope }) {
-                    throw ExtractionFailure(stage, MemoryFailureCode.CONFIG, "目标助手已不存在")
+                val scopeStillExists = settings.assistants.any { assistant ->
+                    assistant.id.toString() == scope ||
+                        (assistant.workspaceId != null && MemoryScopes.projectScope(assistant.workspaceId) == scope)
+                }
+                if (scope != MemoryRepository.GLOBAL_MEMORY_ID && !scopeStillExists) {
+                    throw ExtractionFailure(stage, MemoryFailureCode.CONFIG, "目标助手或工作区已不存在")
                 }
                 val model = settings.findModelById(Uuid.parse(job.modelId))
                     ?: throw ExtractionFailure(stage, MemoryFailureCode.CONFIG, "已确认的模型已移除，请重新创建任务")

@@ -1,8 +1,8 @@
 package me.rerere.rikkahub.data.ai.memory
 
-import kotlin.uuid.Uuid
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.repository.MemoryRepository
+import kotlin.uuid.Uuid
 
 /**
  * 一条本轮可见的记忆库：[label] 用于诊断与日志，[scope] 是传给 DAO / 检索层的作用域字符串。
@@ -43,14 +43,29 @@ internal object MemoryScopes {
         if (assistant.useGlobalMemory) {
             return listOf(MemoryScopeEntry("global", MemoryRepository.GLOBAL_MEMORY_ID))
         }
-        val entries = LinkedHashSet<MemoryScopeEntry>()
-        entries += MemoryScopeEntry("assistant", assistant.id.toString())
-        assistant.sharedMemoryGrants.forEach { grant ->
-            entries += MemoryScopeEntry("shared", sharedScope(grant))
+        // scope -> label，同一个库只出现一次：授权共享的库恰好也是项目库时不重复扫描。
+        val entries = LinkedHashMap<String, String>()
+        fun add(label: String, scope: String) {
+            if (scope.isNotBlank()) entries.putIfAbsent(scope, label)
         }
-        assistant.workspaceId?.let { entries += MemoryScopeEntry("project", projectScope(it)) }
-        conversationId?.let { entries += MemoryScopeEntry("session", sessionScope(it)) }
-        return entries.toList()
+        val projectId = assistant.workspaceId?.takeIf { assistant.writeToProjectMemory }
+        if (projectId != null) {
+            // 项目模式：项目库就是本助手的主库。私有库不再参与召回，避免「写项目、读私有」两套内容。
+            add("project", projectScope(projectId))
+        } else {
+            add("assistant", assistant.id.toString())
+        }
+        // 显式授权的真实记忆库（助手 id / project: / session: 等），只读不写。
+        assistant.sharedMemoryScopeIds.forEach { scope -> add("shared", scope) }
+        assistant.sharedMemoryGrants.forEach { grant ->
+            add("shared", sharedScope(grant))
+        }
+        // 助手模式仍可读同工作区的项目库；项目模式下项目库已经在第一位，不重复加入。
+        if (projectId == null) {
+            assistant.workspaceId?.let { add("project", projectScope(it)) }
+        }
+        conversationId?.let { add("session", sessionScope(it)) }
+        return entries.map { (scope, label) -> MemoryScopeEntry(label, scope) }
     }
 
     /** 这个作用域属于哪一级，用于诊断「这条记忆从哪个库进来」。 */

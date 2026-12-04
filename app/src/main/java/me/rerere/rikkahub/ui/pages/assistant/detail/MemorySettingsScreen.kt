@@ -31,12 +31,14 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowDown01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.model.Assistant
+import me.rerere.rikkahub.data.repository.memoryId
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.switchItem
 import org.koin.compose.koinInject
@@ -74,6 +76,23 @@ internal fun MemoryStatusSwitches(
                 )
             },
         )
+        if (assistant.workspaceId != null && !assistant.useGlobalMemory) {
+            switchItem(
+                checked = assistant.writeToProjectMemory,
+                onCheckedChange = { onUpdateAssistant(assistant.copy(writeToProjectMemory = it)) },
+                enabled = assistant.enableMemory,
+                headlineContent = { Text("写入工作区记忆") },
+                supportingContent = {
+                    Text(
+                        if (assistant.writeToProjectMemory) {
+                            "本助手读写当前工作区共用的记忆库；同工作区的其他助手也能看到。"
+                        } else {
+                            "只写当前助手的私有记忆；同工作区的助手各自独立。"
+                        },
+                    )
+                },
+            )
+        }
         switchItem(
             checked = assistant.autoConsolidateMemory,
             onCheckedChange = { onUpdateAssistant(assistant.copy(autoConsolidateMemory = it)) },
@@ -107,6 +126,7 @@ internal fun MemoryAdvancedSettings(
     onOpenModels: () -> Unit,
 ) {
     val settingsStore: SettingsStore = koinInject()
+    val settings by settingsStore.settingsFlow.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var budgetDialog by remember { mutableStateOf<BudgetKind?>(null) }
     var budgetInput by remember { mutableStateOf("") }
@@ -239,6 +259,32 @@ internal fun MemoryAdvancedSettings(
                         supportingContent = { Text("所有助手共用的整理模型；未配置时使用快速模型或聊天模型。") },
                         onClick = onOpenModels,
                     )
+                }
+                val sharable = settings.assistants
+                    .filter { it.id != assistant.id && it.enableMemory }
+                if (sharable.isNotEmpty() && !assistant.useGlobalMemory) {
+                    CardGroup(title = { Text("共享记忆库") }) {
+                        item(
+                            headlineContent = { Text("读取其他助手的记忆") },
+                            supportingContent = { Text("显式授权后才读取；这里只读，不写对方记忆库。关闭记忆时不可用。") },
+                        )
+                        sharable.forEach { other ->
+                            switchItem(
+                                checked = other.memoryId in assistant.sharedMemoryScopeIds,
+                                onCheckedChange = { granted ->
+                                    val next = if (granted) {
+                                        assistant.sharedMemoryScopeIds + other.memoryId
+                                    } else {
+                                        assistant.sharedMemoryScopeIds - other.memoryId
+                                    }
+                                    onUpdateAssistant(assistant.copy(sharedMemoryScopeIds = next.distinct()))
+                                },
+                                enabled = assistant.enableMemory,
+                                headlineContent = { Text(other.name.ifBlank { "未命名助手" }) },
+                                supportingContent = { Text("记忆库 ${other.memoryId}") },
+                            )
+                        }
+                    }
                 }
                 CardGroup {
                     switchItem(

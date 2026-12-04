@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import me.rerere.rikkahub.data.ai.memory.MemoryRecallEngine
+import me.rerere.rikkahub.data.ai.memory.MemoryScopes
 import me.rerere.rikkahub.data.ai.memory.RecallCandidate
 import me.rerere.rikkahub.data.ai.memory.RecallDecision
 import me.rerere.rikkahub.data.ai.memory.RecallOutcome
@@ -501,9 +502,19 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
     )
 }
 
-/** 助手读写的记忆库：开启全局记忆后所有助手共用一份 */
+/**
+ * 助手读写的记忆库。
+ *
+ * - 开启全局记忆：所有助手共用 [MemoryRepository.GLOBAL_MEMORY_ID]；
+ * - 开启项目记忆且绑定了工作区：读写 `project:<workspaceId>`，同工作区的助手共享一条库；
+ * - 其余情况：助手私有库 `assistant.id`（默认，保持既有隔离）。
+ */
 val Assistant.memoryId: String
-    get() = if (useGlobalMemory) MemoryRepository.GLOBAL_MEMORY_ID else id.toString()
+    get() = when {
+        useGlobalMemory -> MemoryRepository.GLOBAL_MEMORY_ID
+        writeToProjectMemory && workspaceId != null -> MemoryScopes.projectScope(workspaceId)
+        else -> id.toString()
+    }
 
 private fun MemoryFileEntity.toMemoryFile() =
     MemoryFile(path = path, content = content, updatedAt = updatedAt, deletedAt = deletedAt)
