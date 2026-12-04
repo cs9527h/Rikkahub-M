@@ -89,16 +89,24 @@ class ChatSessionRetentionTest {
         return (runtime.totalMemory() - runtime.freeMemory()) / 1024
     }
 
-    /** 反复 GC 直到引用被清掉或超时；返回仍然存活的实例（空表示全部回收）。 */
+    /**
+     * 反复 GC 直到引用被清掉或超时；返回仍然存活的实例（空表示全部回收）。
+     *
+     * 注意：轮询期间**不能**把 `.get()` 的结果留在局部变量里。第一版就是这么写的——
+     * `alive` 一直强引用着被测对象，GC 根本回收不掉，于是「1 个会话被持有」「3 个 Activity 被持有」
+     * 全是测试自己造成的假阳性。现在每轮只做 `get() == null` 判空，不持有引用。
+     */
     private fun stillAlive(refs: List<WeakReference<*>>, timeoutMs: Long = 15_000L): List<Any> {
         val deadline = System.currentTimeMillis() + timeoutMs
-        var alive = refs.mapNotNull { it.get() }
-        while (alive.isNotEmpty() && System.currentTimeMillis() < deadline) {
+        while (System.currentTimeMillis() < deadline) {
             System.gc()
+            System.gc()
+            System.runFinalization()
+            if (refs.all { it.get() == null }) return emptyList()
             Thread.sleep(50)
-            alive = refs.mapNotNull { it.get() }
         }
-        return alive
+        // 超时之后才把存活实例取出来报错：这一刻拿到引用只是为了拼断言消息。
+        return refs.mapNotNull { it.get() }
     }
 
     @Test
