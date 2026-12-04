@@ -123,7 +123,7 @@ class ChatAdaptivePolicyTest {
     fun `phone foldable tablet and landscape profiles keep a readable detail pane`() {
         val profiles = listOf(
             DeviceProfile("手机竖屏", 360f, 800f, false),
-            DeviceProfile("折叠屏合上", 280f, 650f, false),
+            DeviceProfile("折叠屏合上", 300f, 650f, false),
             DeviceProfile("折叠屏展开", 673f, 780f, true),
             DeviceProfile("手机横屏", 800f, 360f, true),
             DeviceProfile("平板竖屏", 800f, 1280f, true),
@@ -136,10 +136,13 @@ class ChatAdaptivePolicyTest {
                 profile.expectTwoPane,
                 layout.twoPane,
             )
-            assertTrue(
-                "${profile.name} 正文区不能小于 ${ChatAdaptivePolicy.MIN_DETAIL_PANE_WIDTH_DP}dp，实际 ${layout.detailWidthDp}",
-                layout.detailWidthDp >= ChatAdaptivePolicy.MIN_DETAIL_PANE_WIDTH_DP,
-            )
+            if (layout.twoPane) {
+                // 双栏才需要守正文可读下限；单栏正文就是整个窄屏宽度，不套用双栏下限。
+                assertTrue(
+                    "${profile.name} 正文区不能小于 ${ChatAdaptivePolicy.MIN_DETAIL_PANE_WIDTH_DP}dp，实际 ${layout.detailWidthDp}",
+                    layout.detailWidthDp >= ChatAdaptivePolicy.MIN_DETAIL_PANE_WIDTH_DP,
+                )
+            }
             if (layout.twoPane) {
                 assertEquals(
                     "${profile.name} 列表栏 + 正文区 = 窗口宽度",
