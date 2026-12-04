@@ -1,5 +1,15 @@
 # 质量与需求台账
 
+## 2026-12-04 · 巡检轮：RM-038 远端向量路径落地 + RM-033 口径修正
+
+本节只记录本轮实测与代码，不改计划书勾选数（仍 67 / 85）。
+
+- **#656 已合并**（`9a47c12a4`）：RM-011/013 的 Expressive 盘点棘轮进 CI，只防「数量变多」，不声称迁移完成。三项完成态：门禁代码已实现 / CI 已验证 / 迁移本身仍未做。
+- **RM-038（代码实现完成，外部验收未做）**：[#673](https://github.com/cs9527h/Rikkahub-M/pull/673)。`EmbeddingProvider.embed` 改 `suspend`；新增 `ProviderEmbeddingProvider`（OpenAI 兼容 `/embeddings`，异常/非 2xx/空向量/非有限值一律 null）与 `MemoryEmbeddingResolver`（关闭、模型被删、协议不兼容、无 Key、Provider 缺失五种情况全部回退本地确定性向量）；设置页可选 Embedding 模型（9 种语言）。本机 `:app:testGithubDebugUnitTest` 跑 `data.datastore.*`、`data.ai.memory.*`、`data.repository.MemoryRepository*` 全绿（255+ 用例，含新增 `ProviderEmbeddingProviderTest`、`SettingsFieldsTest` 冻结格式）。**未做**：真实 Key 下的端到端召回收益、真机 UI 验证。
+- **RM-033 口径修正（判定不变，仍不勾选）**：`Rm033IndependentEvalTest` 那套 100 条在当前 master 上已经是 `Recall@5=100.0% / Recall@1=97.0% / noAnswerFP=2/16`；把 #655 的加权覆盖度/内容二元组接进来后，排名与召回数一条没变（只有分数小幅上升）。所以「0.71→0.86」不是 master 上可复现的增量。12 条 holdout 的真实缺口是 3 条纯换说法探针（清洁块/手工皂、拴/系、摊开/展开），词面几乎不重叠，只能靠神经 embedding 解决；为它们加词表属于针对评测语料硬编码，没有做。
+- **#655 未合并**：与 master 冲突（删掉 #651 的双向概念通道，换成扁平词组共现，正是无答案误召回上升的来源），且没有回归测试。已把上面两组实测数字贴在 PR 里，建议按 superseded 关闭。
+- 仓库里另有多条历史 RM-038 分支（`feat/rm038-remote-embedding` 等），基于旧 master 且把接口改成 `embedQuery/embedDocuments`，与当前 `embed` 已漂移；#673 以当前 master 为基线重做，未把旧分支的 49 文件改动一起带进来。
+
 ## 2026-12-04 · 巡检对账：勾选数与未完成清单以计划书为准
 
 计划书勾选 **67 / 85**，未完成 18 项。本节是把台账数字与计划书对齐的核对记录，不改任何条目的六态。
