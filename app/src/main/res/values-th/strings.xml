@@ -1818,16 +1818,6 @@
   <string name="code_block_plain_text">ข้อความธรรมดา</string>
   <string name="error_empty_model_reply">โมเดลจบการตอบกลับทันทีหลังการคิด โดยไม่มีเนื้อหา มักเกิดจากผู้ให้บริการขัดข้อง — แตะลองใหม่เพื่อส่งอีกครั้ง</string>
   <string name="error_message_image_too_large">รูปภาพใหญ่เกินไปที่จะส่ง ใช้รูปน้อยลงหรือเล็กลง หรือเริ่มบทสนทนาใหม่แล้วลองอีกครั้ง</string>
-  <string name="file_manager_area_avatars">อวาตาร์</string>
-  <string name="file_manager_area_chat">ไฟล์แชท</string>
-  <string name="file_manager_avatar_empty">ไม่มีอวาตาร์ในเครื่อง</string>
-  <string name="file_manager_avatar_historical">อวาตาร์ก่อนหน้า</string>
-  <string name="file_manager_avatar_in_use">กำลังใช้: %1$s</string>
-  <string name="file_manager_avatar_retained">อวาตาร์ยังถูกอ้างอิงหรือลบไม่ได้ ไฟล์ต้นฉบับถูกเก็บไว้</string>
-  <string name="file_manager_avatars_all">อวาตาร์ทั้งหมด</string>
-  <string name="file_manager_avatars_hint">อวาตาร์ถูกเก็บแยก รูปที่ถูกแทนที่จะลบเมื่อไม่มีการอ้างอิงแล้วเท่านั้น และอวาตาร์ระยะไกลจะไม่ถูกคัดลอกมาที่โฟลเดอร์นี้</string>
-  <string name="file_manager_avatars_shared">อวาตาร์ที่แชร์</string>
-  <string name="file_manager_avatar_user">อวาตาร์ของฉัน</string>
   <string name="memory_deleted_at">ลบเมื่อ %1$s</string>
   <string name="memory_delete_forever">ลบถาวร</string>
   <string name="memory_move_to_deleted">ย้ายหน่วยความจำนี้ไปยังรายการลบล่าสุดหรือไม่ คุณสามารถกู้คืนได้จากหน้าหน่วยความจำ</string>
@@ -1840,7 +1830,6 @@
   <string name="model_selector_clear">ล้างโมเดล</string>
   <string name="model_selector_open_action">เลือกโมเดล</string>
   <string name="model_selector_open_action_current">เลือกโมเดล ปัจจุบัน: %1$s</string>
-  <string name="mode_rule_system_role">ระบบ</string>
   <string name="provider_quota_unavailable">ไม่สามารถดูยอดคงเหลือ</string>
   <string name="quick_start_card_desc">โมเดลแชทเริ่มต้นไม่พร้อมใช้งาน ตรวจสอบผู้ให้บริการในตัวและการเชื่อมต่อเซิร์ฟเวอร์ หรือเพิ่มโมเดล AI แยก</string>
   <string name="quick_start_card_title">ยังไม่มีโมเดลที่ใช้ได้</string>
