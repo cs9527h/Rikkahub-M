@@ -1,0 +1,44 @@
+name: RM-007 background wakeup contract
+
+# 「减少轮询唤醒」只能靠代码事实证明：仓库里一旦出现周期调度 API 就红。
+# 「同场景耗电下降」需要真机对比，不在本 workflow 里假装测过。
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - '.github/workflows/rm007-background-wakeup.yml'
+      - 'scripts/ci/test_background_wakeup_contract.py'
+      - 'app/src/main/AndroidManifest.xml'
+      - 'app/src/main/java/me/rerere/rikkahub/service/**'
+      - 'app/src/main/java/me/rerere/rikkahub/data/ai/memory/**'
+      - 'app/src/main/java/me/rerere/rikkahub/mate/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rm007-wakeup-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Periodic wakeup contract
+        run: python3 scripts/ci/test_background_wakeup_contract.py
+      - name: Upload contract report
+        if: always()
+        run: python3 scripts/ci/test_background_wakeup_contract.py --format json > rm007-wakeup-contract.json || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rm007-wakeup-contract
+          path: rm007-wakeup-contract.json
