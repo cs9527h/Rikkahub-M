@@ -192,16 +192,24 @@ private fun ContextSection(context: ContextOccupancy) {
             color = colors.onSurfaceVariant,
             maxLines = 1,
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // 数值 + 百分比用 FlowRow：320dp + 200% 字号下这一行放不下时，百分比换到下一行，
+        // 而不是把数值挤出屏幕（原来用 Row，宽字号下数值会被横向截断，
+        // 模拟器用例 narrowScreenAtTwoHundredPercentKeepsEveryHeadlineValue 抓到的就是这个）。
+        // 数值本身允许在 " / " 处折两行，避免单个数字串被硬裁。
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
             if (context.windowTokens != null) {
                 Text(
                     text = "${context.usedTokens.formatNumber()} / ${context.windowTokens.formatNumber()}",
                     style = MaterialTheme.typography.titleMediumEmphasized.copy(fontFeatureSettings = "tnum"),
-                    maxLines = 1,
+                    maxLines = 2,
                 )
                 percent?.let {
                     Text(
-                        text = "  $it%",
+                        text = "$it%",
                         style = MaterialTheme.typography.labelLarge,
                         color = indicatorColor,
                         maxLines = 1,
@@ -214,10 +222,10 @@ private fun ContextSection(context: ContextOccupancy) {
                         context.usedTokens.formatNumber(),
                     ),
                     style = MaterialTheme.typography.titleMediumEmphasized.copy(fontFeatureSettings = "tnum"),
-                    maxLines = 1,
+                    maxLines = 2,
                 )
                 Text(
-                    text = "  " + stringResource(R.string.chat_message_usage_panel_window_unknown),
+                    text = stringResource(R.string.chat_message_usage_panel_window_unknown),
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.onSurfaceVariant,
                     maxLines = 1,
