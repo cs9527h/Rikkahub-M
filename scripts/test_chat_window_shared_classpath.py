@@ -8,14 +8,22 @@ import tempfile
 import unittest
 
 CI = Path(__file__).resolve().parent / "ci"
-CLASSES = [f"me.rerere.rikkahub.ui.pages.chat.{name}" for name in (
-    "ChatWindowScrollRegressionTest",
-    "LongChatSendAnchorTest",
-    "LongChatSendLifecycleTest",
-    "ChatSessionMemoryPssTest",
-    # #511 把 Composition 卸载用例加进批次，这里必须同步，否则脚本跑了 5 类、用例只认 4 类
-    "ComposeCompositionLeakTest",
-)]
+
+
+def classes_from_script() -> list[str]:
+    """直接读批次脚本的 `classes`，别在用例里再抄一份清单。
+
+    这份清单被抄成常量后已经漂移两次（#511 加 Composition 用例、#508 加
+    LongChatEditDeleteBranchStressTest 都只改了脚本），master 上 `pytest scripts`
+    随之红掉。批次脚本才是唯一来源。
+    """
+    text = (CI / "run_chat_window_regression.sh").read_text(encoding="utf-8")
+    block = text.split("classes=(", 1)[1].split("\n)", 1)[0]
+    return [line.strip() for line in block.splitlines()
+            if line.strip().startswith("me.rerere.rikkahub.")]
+
+
+CLASSES = classes_from_script()
 
 FAKE = """#!/usr/bin/env bash
 set -eu
@@ -37,7 +45,7 @@ if [[ "$class" == *.ChatWindowScrollRegressionTest ]]; then
   fi
 fi
 mkdir -p app/build/outputs/androidTest-results
-if [[ "$CASE" != missing || "$class" != *.ComposeCompositionLeakTest ]]; then
+if [[ "$CASE" != missing || "$class" != *.__MISSING_CLASS__ ]]; then
   printf '<testsuite><testcase classname="%s" name="fakeCase"/></testsuite>\n' "$class" \
     > app/build/outputs/androidTest-results/TEST-fake.xml
 else
@@ -59,7 +67,7 @@ class ChatWindowSharedClasspathTest(unittest.TestCase):
             ):
                 shutil.copy(CI / name, scripts / name)
             gradle = root / "gradlew"
-            gradle.write_text(FAKE)
+            gradle.write_text(FAKE.replace("__MISSING_CLASS__", CLASSES[-1].split(".")[-1]))
             gradle.chmod(0o755)
             result = subprocess.run(
                 ["bash", "scripts/ci/run_chat_window_regression.sh"],
