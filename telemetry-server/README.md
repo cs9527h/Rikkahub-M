@@ -238,3 +238,100 @@ TELEMETRY_DB=/data/telemetry.db python3 -m app.cleanup
 4. cron/定时器执行 `python -m app.cleanup`，否则 30 天保留期不会自动生效；
 5. 客户端开关与上报节奏（在客户端分支实现，本仓库不改 Kotlin）；
 6. 真实样本验证：目前只有测试数据，分位口径与抑制阈值都需要真实流量复核。
+
+## 帮助与反馈 `/v1/feedback`（#695）
+
+契约见 [`docs/FEEDBACK.md`](../docs/FEEDBACK.md)：服务端实现是
+[`app/feedback.py`](app/feedback.py)，表结构在 [`app/db.py`](app/db.py) 的 `SCHEMA`，
+测试是 [`tests/test_feedback.py`](tests/test_feedback.py)。**与统计/诊断同一进程、同一个
+SQLite 文件、同一枚 `TELEMETRY_ADMIN_TOKEN`**，但路由、表、限流与保留期完全独立：
+反馈正文、联系方式、截图不会进入技术诊断聚合，也不会出现在任何公开报表里。
+
+### 用户端（无需登录）
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/v1/feedback/policy` | 保留期、容量上限、分类（客户端展示的就是服务端真值） |
+| POST | `/v1/feedback` | 提交，201 返回 `public_id` + 一次性 `query_token` |
+| GET | `/v1/feedback/{public_id}` | 凭 `X-Feedback-Token` 查自己的反馈 |
+| POST | `/v1/feedback/{public_id}/messages` | 补充说明，已处理的会被重新打开 |
+| POST | `/v1/feedback/{public_id}/delete` | 本人删除，连同回复与截图真删 |
+| GET | `/v1/feedback/{public_id}/attachments/{id}` | 凭凭证取自己的截图，`no-store` |
+| GET | `/v1/feedback/announcements` | 公告，置顶在前 |
+| GET | `/v1/feedback/public` | 公开信息流（只含用户显式公开且未处理的条目） |
+
+编号 `public_id` 可以给人看，但**单独拿它换不到任何内容**：查询、补充、删除都要带
+创建时返回的一次性 `query_token`，库里只存它的 sha256，丢了找不回。错凭证与不存在的
+编号统一 403/404，不能用来枚举「谁提过反馈」。
+
+### 管理端
+
+`Authorization: Bearer $TELEMETRY_ADMIN_TOKEN`，与统计看板、诊断报告共用同一枚令牌：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/admin/api/feedback?status=&category=&q=&limit=&before=` | 列表 + 各状态计数 |
+| GET/PATCH/DELETE | `/admin/api/feedback/{id}` | 详情 / 改状态（`open`/`replied`/`resolved`）/ 删除 |
+| POST | `/admin/api/feedback/{id}/reply` | 回复，作者固定开发者 |
+| GET | `/admin/api/feedback/{id}/attachments/{aid}` | 取截图，`no-store` |
+| GET/POST | `/admin/api/announcements` | 公告列表 / 新建 |
+| PATCH/DELETE | `/admin/api/announcements/{id}` | 编辑（含置顶、上下线）/ 删除 |
+
+### 截图校验
+
+客户端只发 base64（自己声明的 mime 不作数），最多 3 张、每张 ≤4 MiB、请求体 ≤16 MiB。
+服务端按真实字节判定类型：PNG 逐块校验长度与 CRC、必须有 IHDR（含尺寸上限）与 IDAT；
+JPEG 逐段校验长度、必须有 SOF 帧头与 SOS/EOI；WebP 校验 RIFF 块结构。
+落库前剥掉 JPEG 的 APP1–APP15（EXIF/XMP）与 COM、PNG 的 `tEXt`/`zTXt`/`iTXt`/`eXIf`/`tIME`/`iCCP`、
+WebP 的 `EXIF`/`XMP `/`ICCP`。纯 Python（`zlib` + `struct`）实现，不需要 Pillow。
+附件以 BLOB 存库，不落文件系统、不产生公开 URL。
+
+### 限流与保留期
+
+```bash
+FEEDBACK_RATE_LIMIT=6         # 每小时的提交上限
+FEEDBACK_QUERY_RATE_LIMIT=60  # 每小时凭凭证查询/补充/删除/取图的上限
+FEEDBACK_RETENTION_DAYS=180   # 工单保留期（最小 7 天），到期真删
+```
+
+超限返回 429 + `Retry-After`。保留期清理有两个触发点，语义一致、重复执行无害：
+服务启动时的 lifespan（`feedback.purge_older_than`）与 cron 里的 `app.cleanup`：
+
+```bash
+TELEMETRY_DB=/data/telemetry.db python3 -m app.cleanup --dry-run
+TELEMETRY_DB=/data/telemetry.db python3 -m app.cleanup   # 会顺带删到期反馈
+```
+
+### 反代注意
+
+客户端的 `FeedbackApi.BASE` 是 `https://<host>/telemetry`，所以反馈复用现有的
+`/telemetry/` 转发即可（同一进程才有同一枚令牌与同一个库）。但**必须放开请求体上限**：
+3 张 4 MiB 截图 base64 之后约 16.8 MiB，而服务端在 16 MiB 处直接 413，nginx 默认的
+`client_max_body_size 1m` 更是直接挡掉：
+
+```nginx
+location /telemetry/ {
+    client_max_body_size 24m;
+    proxy_pass http://127.0.0.1:18080;
+    access_log off;
+}
+```
+
+> 已知边界：`MAX_REQUEST_BYTES` 是 16 MiB，而 3×4 MiB 截图编码后约 16.8 MiB，
+> 「三张都贴满」的极端提交会 413。契约没规定哪条优先，客户端目前会先压图；
+> 若真需要收满三张大图，把 `MAX_REQUEST_BYTES` 与 nginx 一起提到 24 MiB。
+
+### 本地验证
+
+```bash
+cd telemetry-server && python3 -m pytest tests -q
+```
+
+### 反馈服务端的三态（2026-12-04）
+
+1. **生产代码**：`app/feedback.py` 已实现契约里的全部路由、校验、去元数据、存储、限流与保留期，可本机运行；
+2. **自动化**：`tests/test_feedback.py` 覆盖提交、凭证越权、公开信息流、类型校验与去元数据、
+   限流、请求体上限、补充/删除、管理端闭环、公告、保留期、policy 真值，全量 `pytest` 通过；
+3. **外部验收缺口**：生产服务器尚未部署这条路由的转发（`/telemetry` 目前只挂统计与诊断），
+   nginx 的 `/telemetry/` 还没有 24m 的请求体上限，客户端真机联调未做。
+   在部署前，应用内提交会失败；客户端必须显示真实错误并允许手动重试，不得用模拟响应冒充成功。

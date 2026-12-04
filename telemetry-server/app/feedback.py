@@ -22,6 +22,7 @@ import json
 import re
 import secrets
 import struct
+import zlib
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any, Callable
 
@@ -43,6 +44,8 @@ MAX_ATTACHMENT_BYTES = 4 * 1024 * 1024
 MAX_REQUEST_BYTES = 16 * 1024 * 1024
 MAX_DIAGNOSTICS_BYTES = 2 * 1024 * 1024
 MAX_PAGE = 50
+# 单边像素上限：挡住把解压炸弹伪装成图片的输入
+MAX_IMAGE_EDGE = 20000
 
 PUBLIC_ID_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"  # Crockford base32，去掉 I/L/O/U
 
@@ -80,12 +83,21 @@ class ImageRejected(ValueError):
         self.reason = reason
 
 
+# SOF0..SOF15，去掉 DHT(C4)/JPG(C8)/DAC(CC)：真正的帧头必须至少出现一次
+_JPEG_SOF = frozenset({0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF})
+
+
 def _jpeg_strip(data: bytes) -> bytes:
-    """保留 SOI/帧数据，丢掉 APP1（EXIF/XMP）、APP13、COM 等非必要段。"""
+    """保留 SOI/帧数据，丢掉 APP1（EXIF/XMP）、APP13、COM 等非必要段。
+
+    除了剥元数据，还要求段结构可解析：必须出现 SOF 帧头、SOS 扫描段与 EOI，
+    否则「SOI + 随便什么字节 + EOI」也能当图片塞进来。
+    """
     if not data.startswith(b"\xff\xd8"):
         raise ImageRejected("jpeg_header")
     out = bytearray(b"\xff\xd8")
     index = 2
+    seen_frame = False
     while index < len(data):
         if data[index] != 0xFF:
             raise ImageRejected("jpeg_segment")
@@ -96,9 +108,13 @@ def _jpeg_strip(data: bytes) -> bytes:
         marker = data[index]
         index += 1
         if marker == 0xD9:  # EOI
+            if not seen_frame:
+                raise ImageRejected("jpeg_no_frame")
             out += b"\xff\xd9"
             return bytes(out)
         if marker == 0xDA:  # SOS：之后是熵编码数据，整段照抄到 EOI
+            if not seen_frame:
+                raise ImageRejected("jpeg_no_frame")
             out += b"\xff\xda" + data[index:]
             if not out.endswith(b"\xff\xd9"):
                 raise ImageRejected("jpeg_no_eoi")
@@ -112,6 +128,14 @@ def _jpeg_strip(data: bytes) -> bytes:
         if length < 2 or index + length > len(data):
             raise ImageRejected("jpeg_truncated")
         segment = data[index : index + length]
+        if marker in _JPEG_SOF:
+            # 段内必须是 precision(1) + height(2) + width(2) + 分量数(1)…
+            if length < 8:
+                raise ImageRejected("jpeg_frame")
+            height, width = struct.unpack(">HH", segment[3:7])
+            if not (0 < width <= MAX_IMAGE_EDGE and 0 < height <= MAX_IMAGE_EDGE):
+                raise ImageRejected("jpeg_frame")
+            seen_frame = True
         # 只保留 APP0(JFIF)；APP1(EXIF/XMP) 到 APP15、以及 COM 注释段全部丢掉
         if (0xE1 <= marker <= 0xEF) or marker == 0xFE:
             index += length
@@ -125,25 +149,46 @@ _PNG_STRIP = {b"tEXt", b"zTXt", b"iTXt", b"eXIf", b"tIME", b"iCCP"}
 
 
 def _png_strip(data: bytes) -> bytes:
+    """按块重建 PNG：丢掉文本/EXIF 块，同时逐块校验长度与 CRC。
+
+    只认「签名 + 合法块序列」：签名后面跟一堆随机字节、或 CRC 对不上的块，
+    都不算可解析的 PNG。
+    """
     if not data.startswith(b"\x89PNG\r\n\x1a\n"):
         raise ImageRejected("png_header")
     out = bytearray(data[:8])
     index = 8
     seen_ihdr = False
-    while index + 8 <= len(data):
+    seen_data = False
+    first = True
+    while index + 12 <= len(data):
         length = struct.unpack(">I", data[index : index + 4])[0]
         kind = data[index + 4 : index + 8]
         end = index + 12 + length
-        if end > len(data):
+        if length > 0x7FFFFFFF or end > len(data):
             raise ImageRejected("png_truncated")
+        payload = data[index + 8 : index + 8 + length]
+        stored_crc = struct.unpack(">I", data[index + 8 + length : end])[0]
+        if zlib.crc32(kind + payload) & 0xFFFFFFFF != stored_crc:
+            raise ImageRejected("png_crc")
+        if first:
+            if kind != b"IHDR" or length != 13:
+                raise ImageRejected("png_ihdr")
+            width, height = struct.unpack(">II", payload[:8])
+            if not (0 < width <= MAX_IMAGE_EDGE and 0 < height <= MAX_IMAGE_EDGE):
+                raise ImageRejected("png_ihdr")
+            seen_ihdr = True
+            first = False
+        if kind == b"IDAT":
+            seen_data = True
         chunk = data[index:end]
         index = end
-        if kind == b"IHDR":
-            seen_ihdr = True
         if kind in _PNG_STRIP:
             continue
         out += chunk
         if kind == b"IEND":
+            if not seen_data:
+                raise ImageRejected("png_no_data")
             return bytes(out)
     raise ImageRejected("png_no_iend" if seen_ihdr else "png_no_ihdr")
 

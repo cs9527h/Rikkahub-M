@@ -175,6 +175,10 @@ def create_app() -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         db.init_db()
+        # 反馈有独立保留期（FEEDBACK_RETENTION_DAYS）：启动时先真删一次到期工单，
+        # 与 cron 里的 `python -m app.cleanup` 是同一套语义，重复执行无害。
+        with db.connect() as connection:
+            feedback.purge_older_than(connection, feedback.retention_days())
         yield
 
     app = FastAPI(

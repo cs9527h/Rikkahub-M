@@ -213,12 +213,15 @@ def png_bytes() -> bytes:
     )
 
 
-def jpeg_bytes() -> bytes:
+def jpeg_bytes(*, frame: bool = True) -> bytes:
     app0 = b"\xff\xe0" + struct.pack(">H", 16) + b"JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"
     exif = b"\xff\xe1" + struct.pack(">H", 2 + 6 + 4) + b"Exif\x00\x00GPS!"
+    # SOF0：precision(1) + height(2) + width(2) + 分量数(1) + 一个分量(3)
+    sof = b"\xff\xc0" + struct.pack(">H", 11) + b"\x08" + struct.pack(">HH", 1, 1) + b"\x01" + b"\x01\x11\x00"
     sos = b"\xff\xda" + struct.pack(">H", 2) + b"\x00\x11\x22\x33"[:4]
     filler = b"\x00" * 128
-    return b"\xff\xd8" + app0 + exif + sos + filler + b"\xff\xd9"
+    frame_part = sof if frame else b""
+    return b"\xff\xd8" + app0 + exif + frame_part + sos + filler + b"\xff\xd9"
 
 
 def webp_bytes() -> bytes:
@@ -235,6 +238,14 @@ def upload(client: TestClient, data: bytes, mime: str):
     return submit(
         client,
         attachments=[{"mime": mime, "data_base64": base64.b64encode(data).decode()}],
+    )
+
+
+def upload_raw(client: TestClient, data: bytes, mime: str):
+    """和 upload 一样构造请求，但不断言成功——给「应该被拒」的用例用。"""
+    return client.post(
+        "/v1/feedback",
+        json=body(attachments=[{"mime": mime, "data_base64": base64.b64encode(data).decode()}]),
     )
 
 
@@ -508,3 +519,56 @@ def test_policy_reports_real_limits(tmp_path, monkeypatch):
     assert policy["max_attachments"] == 3
     assert policy["max_body_chars"] == 4000
     assert set(policy["categories"]) == {"bug", "feature", "ui", "performance", "other"}
+
+def test_png_with_bad_crc_rejected(tmp_path, monkeypatch):
+    """签名对、块长度对，但 CRC 对不上：不是可解析的 PNG，不接受。"""
+    client = make_client(tmp_path, monkeypatch)
+    raw = b"\x00\xff\x00\x00\x00"
+    broken = (
+        b"\x89PNG\r\n\x1a\n"
+        + png_chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 6, 0, 0, 0))
+        + struct.pack(">I", len(zlib.compress(raw)))
+        + b"IDAT"
+        + zlib.compress(raw)
+        + struct.pack(">I", 0xDEADBEEF)
+        + png_chunk(b"IEND", b"")
+    )
+    response = upload_raw(client, broken, "image/png")
+    assert response.status_code == 400
+    assert "png_crc" in response.text
+
+
+def test_png_without_idat_rejected(tmp_path, monkeypatch):
+    """只有 IHDR+IEND 的「空壳 PNG」也拒收：没有任何图像数据。"""
+    client = make_client(tmp_path, monkeypatch)
+    shell = (
+        b"\x89PNG\r\n\x1a\n"
+        + png_chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 6, 0, 0, 0))
+        + png_chunk(b"IEND", b"")
+    )
+    response = upload_raw(client, shell, "image/png")
+    assert response.status_code == 400
+    assert "png_no_data" in response.text or "too_small" in response.text
+
+
+def test_jpeg_without_frame_header_rejected(tmp_path, monkeypatch):
+    """SOI+SOS+EOI 但缺 SOF 帧头：不是能解析的 JPEG。"""
+    client = make_client(tmp_path, monkeypatch)
+    response = upload_raw(client, jpeg_bytes(frame=False), "image/jpeg")
+    assert response.status_code == 400
+    assert "jpeg_no_frame" in response.text
+
+
+def test_lifespan_purges_expired_feedback(tmp_path, monkeypatch):
+    """启动时就按 FEEDBACK_RETENTION_DAYS 清一次，不必等 cron。"""
+    monkeypatch.setenv("FEEDBACK_RETENTION_DAYS", "7")
+    client = make_client(tmp_path, monkeypatch)
+    submit(client)
+    old = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat(timespec="seconds")
+    with db.connect() as connection:
+        connection.execute("UPDATE feedback SET created_at = ?", (old,))
+    # 新的一轮进程生命周期 = 新的 lifespan，启动钩子应把到期工单真删掉
+    with TestClient(create_app()):
+        pass
+    with db.connect() as connection:
+        assert connection.execute("SELECT COUNT(*) AS n FROM feedback").fetchone()["n"] == 0
