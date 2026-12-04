@@ -675,16 +675,19 @@
       "checked": false,
       "evidence": {
         "prs": [
-          362
+          362,
+          666
         ],
         "commits": [
+          "b2623b9e9",
           "cc142aaee"
         ]
       },
-      "limits": [
-        "**未勾选**：仓库目前没有 embedding Provider，生产路径尚未真正产出向量，「混合检索的召回收益」也未在独立测试集上测过——这两条是后续工作，不能拿机制就绪当效果达标"
+      "limits": [],
+      "blockers": [
+        "credentials",
+        "corpus"
       ],
-      "blockers": [],
       "evidence_gap": false,
       "note": "**语义检索** — 关键词与向量混合，离线回退。` 向量带内容版本、正文改动即失效；`MemoryVectorIndex.similarityOf/similarities` 对已删除、已过时、版本过期、维度不符、低于 `MIN_COSINE` 一律返回 null；`cosineSimilarity` 对维度不符/全"
     },
