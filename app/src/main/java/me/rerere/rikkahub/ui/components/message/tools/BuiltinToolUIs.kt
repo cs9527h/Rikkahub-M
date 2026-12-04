@@ -83,6 +83,7 @@ import me.rerere.rikkahub.utils.JsonInstantPretty
 import me.rerere.rikkahub.utils.jsonPrimitiveOrNull
 import me.rerere.rikkahub.utils.openUrl
 import me.rerere.rikkahub.utils.toLocalString
+import me.rerere.rikkahub.ui.theme.RmTextEmphasis
 import org.koin.compose.koinInject
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -655,7 +656,7 @@ private fun ScreenTimePreview(content: JsonElement, apps: List<JsonElement>) {
                     Text(
                         text = "${formatRangeTime(begin)} → ${formatRangeTime(finish)}",
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        color = RmTextEmphasis.secondary(MaterialTheme.colorScheme),
                     )
                 }
             }
@@ -678,7 +679,7 @@ private fun ScreenTimePreview(content: JsonElement, apps: List<JsonElement>) {
                     Text(
                         text = formatMinutes(app.appMinutes()),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                        color = RmTextEmphasis.secondary(MaterialTheme.colorScheme),
                     )
                 }
                 LinearProgressIndicator(
@@ -874,7 +875,7 @@ private fun SearchWebPreview(
                                 text = url,
                                 maxLines = 1,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                                color = RmTextEmphasis.secondary(MaterialTheme.colorScheme)
                             )
                         }
                     }

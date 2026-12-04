@@ -125,6 +125,7 @@ import me.rerere.rikkahub.utils.SoundEffectPlayer
 import org.koin.compose.koinInject
 import me.rerere.rikkahub.ui.pages.chat.VoicePhase
 import me.rerere.rikkahub.ui.pages.chat.VoiceSessionState
+import me.rerere.rikkahub.ui.theme.RmTextEmphasis
 import kotlin.uuid.Uuid
 
 @Composable
@@ -419,7 +420,7 @@ private fun SendButton(
     }
     val contentColor = when {
         showStop -> MaterialTheme.colorScheme.onErrorContainer
-        empty -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+        empty -> RmTextEmphasis.disabled(MaterialTheme.colorScheme)
         else -> MaterialTheme.colorScheme.onPrimary
     }
     Box(

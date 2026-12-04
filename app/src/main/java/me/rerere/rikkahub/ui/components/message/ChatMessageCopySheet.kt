@@ -34,6 +34,7 @@ import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.Copy01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.utils.copyMessageToClipboard
+import me.rerere.rikkahub.ui.theme.RmTextEmphasis
 
 @Composable
 fun ChatMessageCopySheet(
@@ -116,7 +117,7 @@ fun ChatMessageCopySheet(
                     Text(
                         text = stringResource(R.string.no_text_content_to_copy),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        color = RmTextEmphasis.secondary(MaterialTheme.colorScheme),
                         textAlign = TextAlign.Center
                     )
                 }

@@ -117,6 +117,7 @@ import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.utils.ImageUtils
 import me.rerere.ui.components.FormItem
 import me.rerere.ui.components.OutlinedNumberInput
+import me.rerere.rikkahub.ui.theme.RmTextEmphasis
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import java.io.File
@@ -481,7 +482,7 @@ private fun InputBar(
                         contentDescription = stringResource(R.string.imggen_page_generate_image),
                         tint = when {
                             isGenerating -> MaterialTheme.colorScheme.onErrorContainer
-                            !canSend -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                            !canSend -> RmTextEmphasis.disabled(MaterialTheme.colorScheme)
                             else -> MaterialTheme.colorScheme.onPrimary
                         },
                         modifier = Modifier.size(20.dp)

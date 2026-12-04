@@ -80,7 +80,7 @@ fun DiffView(
         if (truncated > 0) {
             Text(
                 text = "… +$truncated lines",
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontFamily = FontFamily.Monospace,
                 fontSize = 11.sp,
                 lineHeight = 16.sp,
