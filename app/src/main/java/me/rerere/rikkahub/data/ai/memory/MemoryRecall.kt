@@ -163,7 +163,7 @@ internal class RecallEntryFocus private constructor(
         // 一条块至少要命中一个原词/扩展词（3 分）才算证据；纯实词字重合单独不足以选中。
         if (best < 3) return source
         val threshold = maxOf(3, best / 3)
-        val keep = scored.filter { it.second >= threshold }.map { it.first }.toMutableSortedSet()
+        val keep = scored.filter { it.second >= threshold }.map { it.first }.toSortedSet()
         if (keep.isEmpty()) return source
         // markdown 标题不含答案，但它是紧随内容的语境：紧邻保留块之前的标题一起留下（最多两层）。
         for (index in keep.toList()) {
