@@ -37,7 +37,7 @@
 | 编号 | 结论 | 证据 |
 | --- | --- | --- |
 | RM-011 | 第五轮把统计/备份/记忆/图片生成/媒体创建/输入区 8 个文件的裸 `dp` 收敛到 token 并纳入 `RmTokenSourceGuardTest`；棘轮 679→545 / 70→50，剩余为存量 backlog，只降不升 | #729 `a50dfed35`；`Expressive convergence ratchet` SUCCESS |
-| RM-073 | Release 通用双 ABI 最终候选实测 19,437,917 B（相对 2.0.0 +1.69%）；口径改为「通用双 ABI ≤19.5 MB 且涨幅 ≤3%」，满足；≤19.0 MB 只能按 ABI 拆包，违反「单一通用 APK」红线 | `docs/perf/APK_SIZE_2.1.0.md` 第 7 节 |
+| RM-073 | Release 通用双 ABI 最终候选实测 19,438,521 B（相对 2.0.0 +1.69%）；口径改为「通用双 ABI ≤19.5 MB 且涨幅 ≤3%」，满足；≤19.0 MB 只能按 ABI 拆包，违反「单一通用 APK」红线 | `docs/perf/APK_SIZE_2.1.0.md` 第 7 节 |
 
 ## 四、复核方式
 
