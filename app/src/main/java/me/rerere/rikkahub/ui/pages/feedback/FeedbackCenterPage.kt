@@ -54,6 +54,12 @@ import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.ui.theme.RmTheme
 
 /**
+ * 回到前台时是否重拉列表：进页面本身那次 ON_RESUME 不算「返回」，
+ * 只有从提交/详情页回来才刷新，避免每次进页面都多打一次列表接口。
+ */
+internal fun shouldRefreshOnResume(firstResume: Boolean): Boolean = !firstResume
+
+/**
  * #695 反馈中心。
  *
  * 「全部」= 公告 + 服务端公开信息流（只读摘要，没有正文/联系方式/截图）；
@@ -103,12 +109,12 @@ fun FeedbackCenterPage() {
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                if (firstResume) {
-                    firstResume = false
-                } else {
+                if (shouldRefreshOnResume(firstResume)) {
                     scope.launch {
                         if (tab == 0) loadPublic(reset = true) else loadMine()
                     }
+                } else {
+                    firstResume = false
                 }
             }
         }
