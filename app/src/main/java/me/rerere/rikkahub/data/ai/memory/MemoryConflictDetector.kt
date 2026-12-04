@@ -60,7 +60,9 @@ object MemoryConflictDetector {
         val normalized = punctuation.replace(timeNormalized, "")
         // 数字比较要同时认 ASCII 与中文数字：「预算三千五」和「预算 3500」是同一条，
         // 「三千五」和「四千二」是冲突。数字形态本身不参与模板，模板才用来判断「是不是同一件事」。
-        val numbers = MemoryConflictDetector.numbers(timeNormalized)
+        // 冲突只看「会被当作结论」的数字：金额、数量、日期这类。紧跟时长/次数单位的中文数字
+        // （一小时、两次）是描述习惯而不是结论，拿它当冲突会把「周末多看一小时」误判成矛盾。
+        val numbers = conflictNumbers(timeNormalized)
         val numberTemplate = punctuation.replace(digits.replace(timeNormalized, ""), "")
         val negated = englishNegation.containsMatchIn(canonical) || chineseNegation.containsMatchIn(canonical)
         val duplicateKey = normalized to numbers
@@ -176,6 +178,20 @@ object MemoryConflictDetector {
     }
 
     private val chineseNumbers = Regex("[零〇一二两三四五六七八九十百千万亿]+")
+
+    /** 时长/计数单位：紧跟在这些字后面的中文数字不参与冲突比对。 */
+    private const val DURATION_UNITS = "年月日号点时分秒岁天次个本层周"
+
+    private fun conflictNumbers(text: String): List<String> {
+        val out = mutableListOf<String>()
+        digits.findAll(text).forEach { out += it.value.replace(",", "").replace('−', '-').trimEnd('.') }
+        chineseNumbers.findAll(text).forEach { match ->
+            val next = text.getOrNull(match.range.last + 1)
+            if (next != null && next in DURATION_UNITS) return@forEach
+            chineseNumberToInt(match.value)?.let { out += it.toString() }
+        }
+        return out
+    }
 
     /** 中文数字转整数；解析不了（比如纯量词组合）返回 null。 */
     internal fun chineseNumberToInt(raw: String): Int? {

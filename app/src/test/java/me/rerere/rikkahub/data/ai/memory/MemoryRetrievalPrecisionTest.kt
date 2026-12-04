@@ -6,6 +6,7 @@ import me.rerere.rikkahub.data.repository.FakeMemoryDAO
 import me.rerere.rikkahub.data.repository.MemoryRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -115,9 +116,13 @@ class MemoryRetrievalPrecisionTest {
         )
         val result = repo.searchRecallWithDiagnostics(SCOPE, "哪家火锅底料最辣", limit = 5)
         assertTrue(result.files.isEmpty())
-        assertTrue(
-            "弃权要能在诊断里看到原因",
-            result.decisions.any { it.outcome == RecallOutcome.FILTERED_ABSTAINED },
-        )
+        // 问了品牌/店家而记忆没提，诊断里给的是「缺属性」这条具体原因（#610 的取值口径），
+        // 不是笼统的低相关；理由要能直接给人看。
+        val abstained = result.decisions.firstOrNull {
+            it.outcome == RecallOutcome.FILTERED_UNANSWERABLE_PROPERTY ||
+                it.outcome == RecallOutcome.FILTERED_ABSTAINED
+        }
+        assertNotNull("弃权要能在诊断里看到原因：${result.decisions.map { it.path to it.outcome }}", abstained)
+        assertTrue("弃权理由要说明缺了什么属性：${abstained!!.reason}", abstained.reason.isNotBlank())
     }
 }

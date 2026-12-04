@@ -406,6 +406,9 @@ internal object MemoryRecallEngine {
         weights: RecallWeights = RecallWeights.NONE,
     ): ScoreEvaluation {
         if (file.isOutdated || file.isDeleted) return ScoreEvaluation(null, "已删除或已过时")
+        // 查询点名了格式/渠道（PDF、微信…）而这条记忆完全没提到它：标题再像也不算答上，
+        // 向量补召回也必须同样被挡住（见 [vectorCandidateAllowed]）。
+        targetGapReason(file, query)?.let { return ScoreEvaluation(null, it) }
         val heading = file.headingText
         val body = file.recallBody.lowercase(Locale.ROOT)
         val features = featuresOf(file)

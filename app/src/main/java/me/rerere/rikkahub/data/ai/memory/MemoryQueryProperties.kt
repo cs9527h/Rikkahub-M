@@ -103,6 +103,13 @@ internal object MemoryQueryProperties {
      * 有些属性不一定以「规格」「重量」这类词出现，而是直接写成数值：
      * 灯泡的 E27、电池的 5000mAh、箱子的 20 寸。这里按形状补一层证据，避免误杀。
      */
+    /** 只靠「形状」而不是「数值+单位」判定的非数值属性。 */
+    private val shapeEvidenceOnly = setOf(
+        MemoryProperty.MODEL,
+        MemoryProperty.COLOR,
+        MemoryProperty.ADDRESS,
+    )
+
     private val evidencePatterns: Map<MemoryProperty, Regex> = mapOf(
         MemoryProperty.MODEL to Regex("[a-z]{1,6}[-_]?[0-9]{1,4}|型号|规格|e27|a19"),
         MemoryProperty.DIMENSION to Regex("[0-9]+\\s*(寸|厘米|毫米|cm|mm|米)"),
@@ -131,7 +138,11 @@ internal object MemoryQueryProperties {
         val text = (file.headingText + " " + file.recallBody).lowercase(Locale.ROOT)
         if (terms[property].orEmpty().any { text.containsRecallLexeme(it) }) return true
         if (valuePatterns[property]?.containsMatchIn(text) == true) return true
-        return evidencePatterns[property]?.containsMatchIn(text) == true
+        // 形状证据只用来补「单位明确的取值形态」覆盖不到的非数值属性（型号 E27、20 寸、地址/镜像）。
+        // 数值类属性仍走 [valuePatterns]：把它放宽会让「问了价格/容量但记忆只提到这个词」
+        // 也算答上，无答案探针会被重新召回。
+        if (property in shapeEvidenceOnly) return evidencePatterns[property]?.containsMatchIn(text) == true
+        return false
     }
 
     /** 查询问了、但这条记忆完全没提的属性。 */
