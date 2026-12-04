@@ -114,6 +114,30 @@ class DiagnosticsChatMetricsTest {
         assertEquals(1L, metric(MetricId.TOOL_EXEC_FAILURE.wire)?.getLong("count"))
     }
 
+    @Test
+    fun `page load records elapsed time and loaded message count`() {
+        DiagnosticsChatMetrics.recordPageLoad(elapsedMs = 120, messageCount = 120)
+        DiagnosticsChatMetrics.recordPageLoad(elapsedMs = -1, messageCount = 5)
+        DiagnosticsChatMetrics.recordPageLoad(elapsedMs = 10, messageCount = 0)
+
+        val page = metric(MetricId.CHAT_PAGE_LOAD_MS.wire)!!
+        assertEquals(2L, page.getLong("count"))
+        assertEquals(130L, page.getLong("sum"))
+
+        // 条数只记成功加载出的节点数：负数时间与 0 条都不进这条指标
+        val messages = metric(MetricId.CHAT_MESSAGES_BUCKET.wire)!!
+        assertEquals(1L, messages.getLong("count"))
+        assertEquals(120L, messages.getLong("sum"))
+    }
+
+    @Test
+    fun `db query ignores negative elapsed`() {
+        DiagnosticsChatMetrics.recordDbQuery(-5)
+        assertEquals(null, metric(MetricId.DB_QUERY_MS.wire))
+        DiagnosticsChatMetrics.recordDbQuery(37)
+        assertEquals(37L, metric(MetricId.DB_QUERY_MS.wire)?.getLong("sum"))
+    }
+
     private fun snapshot() = DiagnosticsMetrics.snapshot(
         appVersion = "2.1.0",
         sdkMajor = 35,
