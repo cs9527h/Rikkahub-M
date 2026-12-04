@@ -224,6 +224,16 @@
       "id": "neighbor-noise",
       "title": "楼上噪音",
       "body": "楼上挪家具的噪音找过物业两次，晚上十点后可以报警"
+    },
+    {
+      "id": "water-heater-temp",
+      "title": "洗澡水温度",
+      "body": "热水器温度定在四十三度，夏天改四十度，水压小的时候别同时开厨房龙头"
+    },
+    {
+      "id": "mortgage-rate",
+      "title": "房贷利率",
+      "body": "房贷利率是浮动加点，每年一月重定价，月供跟着LPR调整，提前还款要先预约"
     }
   ],
   "probes": [
@@ -551,6 +561,16 @@
       "tag": "NO_ANSWER",
       "query": "唐朝的都城定在哪里",
       "answer": null
+    },
+    {
+      "tag": "DISTRACTOR",
+      "query": "洗澡水一般设多少度合适",
+      "answer": "water-heater-temp"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "我的房贷利率是怎么定价的，什么时候调整",
+      "answer": "mortgage-rate"
     }
   ]
 }
