@@ -34,6 +34,9 @@ internal enum class MemoryProperty(val label: String) {
     COLOR("颜色"),
     QUANTITY("数量"),
 
+    /** 油耗 / 电耗这类消耗量：答案一定是个数值，没有数值就是没记。 */
+    CONSUMPTION("消耗量"),
+
     /**
      * 「哪家/哪款/哪个牌子」问的是一个**具体实体**（店、型号、平台）。
      * 个人记忆里答得上的前提是它真的写过某个实体名，只写偏好不算答案。
@@ -56,7 +59,10 @@ internal object MemoryQueryProperties {
      * 「升级/迁移」「多大/多久」这类在别的话题里也常用的说法不收。
      */
     private val terms: Map<MemoryProperty, List<String>> = mapOf(
-        MemoryProperty.PRICE to listOf("价格", "价钱", "票价", "费用", "收费", "成本", "多少钱", "贵不贵", "price", "cost", "fare", "fee"),
+        MemoryProperty.PRICE to listOf(
+            "价格", "价钱", "票价", "费用", "收费", "成本", "多少钱", "贵不贵", "金额", "余额", "保额", "报价",
+            "花了多少", "price", "cost", "fare", "fee",
+        ),
         MemoryProperty.BRAND to listOf("品牌", "牌子", "厂商", "厂家", "brand", "manufacturer"),
         MemoryProperty.COPYRIGHT to listOf("版权", "著作权", "授权方", "copyright"),
         MemoryProperty.POWER to listOf("功率", "瓦数", "多少瓦", "watt", "power"),
@@ -67,7 +73,7 @@ internal object MemoryQueryProperties {
         MemoryProperty.WEIGHT to listOf("重量", "多重", "克重", "weight"),
         MemoryProperty.MODEL to listOf("型号", "规格", "model"),
         MemoryProperty.CONTACT to listOf("电话", "手机号", "联系方式", "邮箱", "phone", "email"),
-        MemoryProperty.ADDRESS to listOf("地址", "门牌", "address"),
+        MemoryProperty.ADDRESS to listOf("地址", "门牌", "哪个区", "在哪个区", "在哪儿", "什么地方", "address"),
         // 「保修期/有效期/等待期多长」问的是某个期限的长度：要求记忆里真的写了那个期限，
         // 给出具体天数不算（「每两周翻一次」这类周期不是期限证据）。
         MemoryProperty.DEADLINE to listOf(
@@ -83,6 +89,7 @@ internal object MemoryQueryProperties {
         MemoryProperty.ENTITY to listOf("哪家", "哪一家", "哪一间", "哪款", "哪个牌子", "什么牌子", "哪个平台", "哪一家店"),
         MemoryProperty.COLOR to listOf("颜色", "色号", "强调色", "配色", "色板", "color", "theme color"),
         MemoryProperty.QUANTITY to listOf("数量", "多少个", "几瓶", "几盒", "quantity"),
+        MemoryProperty.CONSUMPTION to listOf("油耗", "耗油", "百公里几个油", "耗电", "电耗", "能耗", "续航"),
         MemoryProperty.PASSWORD to listOf("密码", "口令", "passcode"),
         MemoryProperty.BIOMETRIC to listOf(
             "指纹解锁", "面容解锁", "人脸解锁", "虹膜解锁", "指纹识别", "面容识别", "生物识别",
@@ -96,7 +103,12 @@ internal object MemoryQueryProperties {
      * 这里只收单位明确的形态，避免把编号、版本号当成数量或尺寸。
      */
     private val valuePatterns: Map<MemoryProperty, Regex> = mapOf(
-        MemoryProperty.PRICE to Regex("""(?:¥|￥|\d+(?:\.\d+)?\s*(?:元|块|角|美元|欧元|日元|港币))|免费|打折|折扣"""),
+        // 中文数字同样算价格证据：「月卡三百二」「洗牙加抛光两百八」「年卡两千四」都是答了价格，
+        // 只认阿拉伯数字会把绝大多数中文个人笔记判成「没记价格」，进而把正确答案整条丢掉。
+        MemoryProperty.PRICE to Regex(
+            """(?:¥|￥|\d+(?:\.\d+)?\s*(?:元|块|角|美元|欧元|日元|港币))|免费|打折|折扣|""" +
+                """[零一二三四五六七八九十百千万]{2,}\s*(?:元|块|角)|[零一二三四五六七八九十百千万两]{3,}""",
+        ),
         MemoryProperty.POWER to Regex("""\d+(?:\.\d+)?\s*(?:w|瓦)""", RegexOption.IGNORE_CASE),
         MemoryProperty.CAPACITY to Regex("""\d+(?:\.\d+)?\s*(?:l|ml|升|毫升)""", RegexOption.IGNORE_CASE),
         MemoryProperty.SPEED to Regex("""\d+(?:\.\d+)?\s*(?:m/s|km/h|节|转/分)""", RegexOption.IGNORE_CASE),
@@ -107,12 +119,35 @@ internal object MemoryQueryProperties {
         MemoryProperty.MODEL to Regex("""(?:[a-z]{1,4}[-_]?\d{2,4}\b|\b\d{2,4}[a-z]{1,3}\b)""", RegexOption.IGNORE_CASE),
         // 具体对象：实体名本身就是证据（社区医院、招商银行、官方渠道…）
         MemoryProperty.ENTITY to Regex("""医院|银行|超市|药店|诊所|学校|大学|车站|机场|商场|门店|平台|渠道|品牌|官网|公司|影院|餐厅|酒店"""),
-        MemoryProperty.QUANTITY to Regex("""\d+\s*(?:个|只|瓶|盒|件|张|份)"""),
+        MemoryProperty.QUANTITY to Regex("""\d+\s*(?:个|只|瓶|盒|件|张|份)|[零一二三四五六七八九十百千万两]{2,}\s*(?:个|只|瓶|盒|件|张|份|节|次)"""),
+        MemoryProperty.CONSUMPTION to Regex("""\d+(?:\.\d+)?\s*(?:l/100km|l|升|度|千瓦时)""", RegexOption.IGNORE_CASE),
         MemoryProperty.CONTACT to Regex("""[\w.+-]+@[\w-]+\.[\w.-]+"""),
+        // 地址证据：行政区划与门牌写法本身就是答案（「成都龙泉驿区」「二号楼一层」「E27 螺口」不算地址）。
+        MemoryProperty.ADDRESS to Regex("""[\u4e00-\u9fa5]{2,}(?:省|市|区|县|镇|乡|街|路|巷|弄|号|村|大道)"""),
     )
 
     private val index: List<Pair<MemoryProperty, String>> =
         terms.flatMap { (property, words) -> words.map { property to it.lowercase(Locale.ROOT) } }
+
+    /**
+     * 「答案必然是一个数值」的属性。
+     *
+     * 价格、数量、型号、功率、容量、速度、尺寸、重量、消耗量：记忆里连一个数都没写，就不可能是答案。
+     * 这类属性不吃「标题命中即保留」的豁免，否则「洗衣机的型号是多少」会被一篇只讲排水的笔记顶上来；
+     * 地址、来源、具体对象这类文字属性仍然保留豁免——标题讲的就是那个主题时，
+     * 模型可以据此回答「记得这件事，但没记过地址」。
+     */
+    val NUMERIC_VALUE_PROPERTIES: Set<MemoryProperty> = setOf(
+        MemoryProperty.PRICE,
+        MemoryProperty.QUANTITY,
+        MemoryProperty.MODEL,
+        MemoryProperty.POWER,
+        MemoryProperty.CAPACITY,
+        MemoryProperty.SPEED,
+        MemoryProperty.DIMENSION,
+        MemoryProperty.WEIGHT,
+        MemoryProperty.CONSUMPTION,
+    )
 
     /** 查询里出现的属性；同一类属性只记一次。 */
     fun of(normalizedQuery: String): Set<MemoryProperty> {
