@@ -50,6 +50,17 @@ interface MemoryConsolidationDAO {
     )
     suspend fun getAssistantIdsWithUpdatedConversations(assistantIds: List<String>, since: Long): List<String>
 
+    /** 助手库：这些助手名下、上次整理之后又有更新的会话，按更新时间倒序。 */
+    @Query(
+        "SELECT c.id FROM conversationentity AS c " +
+            "LEFT JOIN memory_consolidation AS m ON m.conversation_id = c.id " +
+            "WHERE c.assistant_id IN (:assistantIds) " +
+            "AND c.update_at >= :since " +
+            "AND c.update_at > COALESCE(m.consolidated_at, 0) " +
+            "ORDER BY c.update_at DESC LIMIT :limit"
+    )
+    suspend fun getUpdatedConversationIds(assistantIds: List<String>, since: Long, limit: Int): List<String>
+
     /** 项目库里上次整理之后有更新的会话，按持久化的项目 id 过滤。 */
     @Query(
         "SELECT c.id FROM conversationentity AS c " +
