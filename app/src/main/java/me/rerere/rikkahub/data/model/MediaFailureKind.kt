@@ -23,8 +23,17 @@ enum class MediaFailureKind(val retryable: Boolean) {
     /** 服务端说成功，但结果里没有可用的文件（空 b64、0 字节下载） */
     EMPTY_RESULT(true),
 
-    /** 结果下载到本地时写文件失败（空间不足、目录被删） */
+    /** 结果下载到本地时写文件失败（没有更细的原因，例如重命名失败） */
     SAVE_FAILED(true),
+
+    /** 本地存储空间不足，清出空间后可以重试 */
+    STORAGE_FULL(true),
+
+    /** 应用没有写结果文件的权限，重试不会自己好，要用户自己处理 */
+    PERMISSION_DENIED(false),
+
+    /** 本地写入过程中的 I/O 错误（目录被删、设备断开等），可以重试 */
+    IO_ERROR(true),
 
     /** 服务端的任务被撤销 */
     REMOTE_CANCELLED(true),

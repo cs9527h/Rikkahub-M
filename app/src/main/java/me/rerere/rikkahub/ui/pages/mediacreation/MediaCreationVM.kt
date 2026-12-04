@@ -62,6 +62,7 @@ import me.rerere.rikkahub.data.remote.RemoteFileStore
 import me.rerere.rikkahub.data.repository.MediaCreationRepository
 import me.rerere.rikkahub.service.MediaCreationService
 import me.rerere.rikkahub.service.MediaCreationSubmission
+import me.rerere.rikkahub.service.MediaTaskProgress
 import me.rerere.ui.sketch.SketchResult
 import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
@@ -132,6 +133,9 @@ class MediaCreationVM(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val nodes: Flow<PagingData<MediaCreationNode>> = repository.observeNodes(sessionId).cachedIn(viewModelScope)
+
+    /** 进行中任务的真实进度（阶段 + 百分比），按记录 id 索引；完成/取消/失败后自动消失。 */
+    val progress: StateFlow<Map<Uuid, MediaTaskProgress>> = service.progress
 
     val selection: StateFlow<MediaCreationModelSelection?> =
         combine(settingsStore.settingsFlow, draft) { settings, draft ->

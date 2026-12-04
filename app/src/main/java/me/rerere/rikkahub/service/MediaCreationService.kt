@@ -18,6 +18,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -102,6 +103,13 @@ class MediaCreationService(
     private val transitions = MediaCreationTransitions()
 
     /**
+     * 进行中任务的真实进度（阶段 + 百分比），界面观察它；记录本身仍以数据库为准，
+     * 进程重启后进度快照清空，状态还在。
+     */
+    private val progressTracker = MediaTaskProgressTracker()
+    val progress: StateFlow<Map<Uuid, MediaTaskProgress>> = progressTracker.progress
+
+    /**
      * 新建一条记录并开始生成。提交过程放在应用级作用域里，调用方中途被取消也不会留下半条记录。
      */
     suspend fun submit(submission: MediaCreationSubmission): MediaCreationRecord = inAppScope {
@@ -141,6 +149,7 @@ class MediaCreationService(
                 job.cancel()
                 throw e
             }
+            progressTracker.report(record.id, MediaTaskProgress(MediaCreationStatus.PREPARING))
             job.start()
             record
         }
@@ -198,9 +207,21 @@ class MediaCreationService(
             // Retain ownership of the transition while joining a stopped runner. Startup
             // recovery or retry must not register a replacement before CANCELLED is stored.
             jobs.remove(recordId)?.cancelAndJoin()
-            repository.updateRecord(recordId) { record ->
-                if (record.status.isActive) record.copy(status = MediaCreationStatus.CANCELLED) else record
+            val record = repository.updateRecord(recordId) { record ->
+                if (record.status.isActive) {
+                    // 用户主动取消不是失败：不写错误文案，也不留失败分类（仍可重试接着查询）
+                    record.copy(
+                        status = MediaCreationStatus.CANCELLED,
+                        error = null,
+                        failureKind = null,
+                    )
+                } else {
+                    record
+                }
             }
+            progressTracker.clear(recordId)
+            // 取消后不留半成品：下载到一半的文件、上一次重试留下的结果都清掉
+            if (record?.status == MediaCreationStatus.CANCELLED) discardOutputs(record)
         }
     }
 
@@ -291,6 +312,8 @@ class MediaCreationService(
             Log.e(TAG, formatExceptionForLog("media.generate", e))
             val message = e.toDisplayMessage()
             val failure = MediaFailurePolicy.fromThrowable(e, message)
+            // 已经有文件落盘的分批结果不能留在磁盘上冒充产物：失败即回滚
+            repository.getRecord(recordId)?.let { discardOutputs(it) }
             repository.updateRecord(recordId) {
                 it.copy(
                     status = MediaCreationStatus.FAILED,
@@ -298,6 +321,8 @@ class MediaCreationService(
                     failureKind = failure.kind,
                 )
             }
+        } finally {
+            progressTracker.clear(recordId)
         }
         repository.getRecord(recordId)?.let(::notifyFinished)
     }
@@ -376,6 +401,7 @@ class MediaCreationService(
                 MediaFailureKind.INVALID_REQUEST,
                 context.getString(R.string.media_creation_error_kind_unsupported, setting.name),
             )
+        progressTracker.report(record.id, MediaTaskProgress(MediaCreationStatus.PREPARING))
         val inputUrls = if (capabilities.requiresRemoteInputs && record.inputs.isNotEmpty()) {
             if (!remoteFileStore.isConfigured) {
                 throw MediaFailureException(
@@ -389,6 +415,7 @@ class MediaCreationService(
             record.inputs.map { repository.resolve(it.path).absolutePath }
         }
         repository.updateRecord(record.id) { it.copy(status = MediaCreationStatus.RUNNING) }
+        progressTracker.report(record.id, MediaTaskProgress(MediaCreationStatus.RUNNING))
         val request = buildMediaGenerationRequest(record.prompt, record.params, record.inputs, inputUrls, capabilities)
         return manager.create(setting, model, request).getOrElse {
             currentCoroutineContext().ensureActive()
@@ -419,6 +446,13 @@ class MediaCreationService(
                 failures = 0
                 if (task.isTerminal) return task
                 repository.updateRecord(recordId) { it.copy(status = task.status.toCreationStatus(it.status)) }
+                progressTracker.report(
+                    recordId,
+                    MediaTaskProgress(
+                        stage = task.status.toCreationStatus(MediaCreationStatus.RUNNING),
+                        percent = task.progressPercent(),
+                    ),
+                )
             }.onFailure { error ->
                 if (error is CancellationException) throw error
                 failures++
@@ -455,60 +489,93 @@ class MediaCreationService(
         outputs: List<MediaGenerationOutput>,
     ): List<MediaCreationOutput> = withContext(Dispatchers.IO) {
         val dir = repository.recordDir(record.sessionId, record.id).apply { mkdirs() }
-        // 清掉上一次没下完的残留
-        dir.listFiles { file -> file.name.startsWith(OUTPUT_PREFIX) }?.forEach { it.delete() }
-
-        outputs.mapIndexedNotNull { index, output ->
-            val isVideo = output.mimeType.startsWith("video/")
-            val file = File(dir, "$OUTPUT_PREFIX$index.${output.fileExtension()}")
-            val data = output.data
-            val url = output.url
-            when {
-                data != null && data.isNotEmpty() -> writeResultFile(file) { it.writeBytes(data) }
-                url != null -> {
-                    Log.i(TAG, "Downloading output $index (${output.mimeType})")
-                    download(setting, url, file)
-                    Log.i(TAG, "Downloaded output $index: ${file.length()} bytes -> ${file.name}")
-                }
-                else -> return@mapIndexedNotNull null
-            }
-
-            if (isVideo) {
-                val poster = File(dir, "$OUTPUT_PREFIX${index}_poster.jpg")
-                    .takeIf { MediaCreationFiles.extractFrame(file, it, last = false) }
-                // 尾帧只是「续写」时的捷径，下载不到就等用的时候再从视频里抽
-                val lastFrame = output.lastFrameUrl?.let { lastFrameUrl ->
-                    File(dir, "$OUTPUT_PREFIX${index}_last.${lastFrameUrl.urlExtension() ?: "jpg"}")
-                        .takeIf {
-                            runCatchingCancellable {
-                                download(
-                                    setting,
-                                    lastFrameUrl,
-                                    it,
-                                    attempts = 1
-                                )
-                            }.isSuccess
+        val artifacts = MediaOutputArtifacts(dir)
+        // 一次下载写入的这批文件在同一个事务里：中途失败或取消时由 discardOutputs 整批删掉
+        artifacts.transaction {
+            // 清掉上一次没下完的残留
+            deleteMediaOutputs(dir)
+            val downloaded = outputs.mapIndexedNotNull { index, output ->
+                reportDownloadProgress(record.id, index, outputs.size, 0.0)
+                val isVideo = output.mimeType.startsWith("video/")
+                val file = File(dir, "$OUTPUT_PREFIX$index.${output.fileExtension()}")
+                val data = output.data
+                val url = output.url
+                when {
+                    data != null && data.isNotEmpty() -> writeResultFile(file) { it.writeBytes(data) }
+                    url != null -> {
+                        Log.i(TAG, "Downloading output $index (${output.mimeType})")
+                        download(setting, url, file) { fraction ->
+                            reportDownloadProgress(record.id, index, outputs.size, fraction)
                         }
+                        Log.i(TAG, "Downloaded output $index: ${file.length()} bytes -> ${file.name}")
+                    }
+
+                    else -> return@mapIndexedNotNull null
                 }
-                val info = MediaCreationFiles.videoInfo(file)
-                MediaCreationOutput(
-                    path = repository.relativePath(file),
-                    mimeType = output.mimeType,
-                    width = info?.width,
-                    height = info?.height,
-                    durationSeconds = output.durationSeconds ?: info?.durationSeconds,
-                    posterPath = poster?.let(repository::relativePath),
-                    lastFramePath = lastFrame?.let(repository::relativePath),
-                )
-            } else {
-                val info = MediaCreationFiles.imageInfo(file)
-                MediaCreationOutput(
-                    path = repository.relativePath(file),
-                    mimeType = output.mimeType,
-                    width = info?.width,
-                    height = info?.height,
-                )
+                reportDownloadProgress(record.id, index, outputs.size, 1.0)
+
+                if (isVideo) {
+                    val poster = File(dir, "$OUTPUT_PREFIX${index}_poster.jpg")
+                        .takeIf { MediaCreationFiles.extractFrame(file, it, last = false) }
+                    // 尾帧只是「续写」时的捷径，下载不到就等用的时候再从视频里抽
+                    val lastFrame = output.lastFrameUrl?.let { lastFrameUrl ->
+                        File(dir, "$OUTPUT_PREFIX${index}_last.${lastFrameUrl.urlExtension() ?: "jpg"}")
+                            .takeIf {
+                                runCatchingCancellable {
+                                    download(
+                                        setting,
+                                        lastFrameUrl,
+                                        it,
+                                        attempts = 1
+                                    )
+                                }.isSuccess
+                            }
+                    }
+                    val info = MediaCreationFiles.videoInfo(file)
+                    MediaCreationOutput(
+                        path = repository.relativePath(file),
+                        mimeType = output.mimeType,
+                        width = info?.width,
+                        height = info?.height,
+                        durationSeconds = output.durationSeconds ?: info?.durationSeconds,
+                        posterPath = poster?.let(repository::relativePath),
+                        lastFramePath = lastFrame?.let(repository::relativePath),
+                    )
+                } else {
+                    val info = MediaCreationFiles.imageInfo(file)
+                    MediaCreationOutput(
+                        path = repository.relativePath(file),
+                        mimeType = output.mimeType,
+                        width = info?.width,
+                        height = info?.height,
+                    )
+                }
             }
+            downloaded
+        }
+    }
+
+    /** 下载阶段对外的进度：第 [index] 个产出下载了 [fraction]，总共 [count] 个。 */
+    private fun reportDownloadProgress(recordId: Uuid, index: Int, count: Int, fraction: Double) {
+        progressTracker.report(
+            recordId,
+            MediaTaskProgress(
+                stage = MediaCreationStatus.DOWNLOADING,
+                percent = downloadPercent(index, count, fraction),
+                detail = if (count > 1) "${index + 1}/$count" else null,
+            ),
+        )
+    }
+
+    /**
+     * 回滚一条记录所有未提交的输出文件。取消、失败都走同一条清理路径，
+     * 清理失败只记日志：记录状态才是用户看到的那部分。
+     */
+    private suspend fun discardOutputs(record: MediaCreationRecord) {
+        runCatchingCancellable {
+            MediaOutputArtifacts(repository.recordDir(record.sessionId, record.id)).discard()
+        }.onFailure {
+            Log.w(TAG, formatExceptionForLog("media.discard-outputs", it))
         }
     }
 
@@ -517,6 +584,7 @@ class MediaCreationService(
         url: String,
         target: File,
         attempts: Int = DOWNLOAD_ATTEMPTS,
+        onProgress: (Double) -> Unit = {},
     ) {
         // 个别厂商的结果地址没有签名，要带着密钥去取
         val request = Request.Builder().url(url).headers(setting.downloadHeaders(url).toHeaders()).build()
@@ -524,7 +592,7 @@ class MediaCreationService(
         while (true) {
             attempt++
             try {
-                downloadOnce(request, target)
+                downloadOnce(request, target, onProgress)
                 return
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
@@ -536,39 +604,69 @@ class MediaCreationService(
         }
     }
 
-    private suspend fun writeResultFile(target: File, write: suspend (File) -> Unit) =
+    private suspend fun writeResultFile(target: File, write: suspend (File) -> Unit) {
+        val emptyMessage = context.getString(R.string.media_creation_error_no_output)
         try {
             writeMediaResultFile(
                 target = target,
                 partial = File(target.parentFile, target.name + MediaCreationFiles.PARTIAL_SUFFIX),
-                emptyMessage = { context.getString(R.string.media_creation_error_no_output) },
+                emptyMessage = { emptyMessage },
                 saveFailedMessage = { context.getString(R.string.media_creation_error_save_failed) },
                 write = write,
             )
-        } catch (e: IllegalStateException) {
-            // 空结果与本地写失败都在这里收敛成带分类的失败，界面据此决定要不要给「重试」
-            val kind = classifySaveFailure(
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // 空结果、磁盘满、没有权限、其他 I/O 错误都在这里收敛成带分类的失败，
+            // 界面据此给出对应的提示，并决定要不要给「重试」
+            val kind = MediaFailurePolicy.classifySaveFailure(
+                error = e,
                 message = e.message ?: e.toString(),
-                emptyMessage = context.getString(R.string.media_creation_error_no_output),
+                emptyMessage = emptyMessage,
             )
-            throw MediaFailureException(kind, e.message ?: e.toString(), e)
+            throw MediaFailureException(kind, saveFailureMessage(kind), e)
         }
+    }
 
-    private suspend fun downloadOnce(request: Request, target: File) = writeResultFile(target) { partial ->
+    /** 按保存失败的分类给用户看具体原因，而不是统一一句「保存失败」。 */
+    private fun saveFailureMessage(kind: MediaFailureKind): String = when (kind) {
+        MediaFailureKind.EMPTY_RESULT -> context.getString(R.string.media_creation_error_no_output)
+        MediaFailureKind.STORAGE_FULL -> context.getString(R.string.media_creation_error_save_no_space)
+        MediaFailureKind.PERMISSION_DENIED -> context.getString(R.string.media_creation_error_save_permission)
+        MediaFailureKind.IO_ERROR -> context.getString(R.string.media_creation_error_save_io)
+        else -> context.getString(R.string.media_creation_error_save_failed)
+    }
+
+    private suspend fun downloadOnce(
+        request: Request,
+        target: File,
+        onProgress: (Double) -> Unit = {},
+    ) = writeResultFile(target) { partial ->
         val call = okHttpClient.newCall(request)
         call.cancelOnCancellation {
             call.await().use { response ->
                 check(response.isSuccessful) {
                     context.getString(R.string.media_creation_error_download_failed, response.code)
                 }
+                val total = response.body.contentLength()
+                var read = 0L
+                var lastPercent = -1
                 response.body.byteStream().use { input ->
                     partial.outputStream().use { output ->
                         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                         while (true) {
                             currentCoroutineContext().ensureActive()
-                            val read = input.read(buffer)
-                            if (read < 0) break
-                            output.write(buffer, 0, read)
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            output.write(buffer, 0, count)
+                            read += count
+                            if (total > 0) {
+                                val percent = ((read * 100) / total).toInt()
+                                if (percent != lastPercent) {
+                                    lastPercent = percent
+                                    onProgress(read.toDouble() / total)
+                                }
+                            }
                         }
                     }
                 }
@@ -655,14 +753,6 @@ private fun MediaGenerationTask.failureMessage(context: Context): String {
 // 4xx 是接口明确拒绝（密钥错误、任务不存在等），重试没有意义；限流和超时除外
 internal fun Throwable.isRetryable(): Boolean =
     this !is MediaGenerationApiException || statusCode !in 400..499 || statusCode == 408 || statusCode == 429
-
-/**
- * 把本地落盘失败收敛成可重试分类：空结果与写文件失败都值得重试（区别于 4xx 这类接口拒绝）。
- * [message] 是抛出来给用户看的文案，[emptyMessage] 是「结果为空」对应的本地化文案，两者相等
- * 即空结果；其余（rename 失败、目录被删、磁盘满）按写文件失败归类。
- */
-internal fun classifySaveFailure(message: String, emptyMessage: String): MediaFailureKind =
-    if (message == emptyMessage) MediaFailureKind.EMPTY_RESULT else MediaFailureKind.SAVE_FAILED
 
 private fun Throwable.toDisplayMessage(): String = when (this) {
     is MediaGenerationApiException -> listOfNotNull("HTTP $statusCode", code, message).joinToString(" · ")

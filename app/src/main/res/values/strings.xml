@@ -1289,6 +1289,9 @@
   <string name="media_creation_error_asset_missing">An asset file no longer exists. Remove it and add it again.</string>
   <string name="media_creation_error_download_failed">Failed to download the result (HTTP %1$d)</string>
   <string name="media_creation_error_save_failed">Failed to save the result</string>
+  <string name="media_creation_error_save_no_space">Not enough storage space to save the result. Free some space and retry.</string>
+  <string name="media_creation_error_save_permission">No permission to write the result file. Check the app storage permission.</string>
+  <string name="media_creation_error_save_io">Could not write the result file (I/O error)</string>
   <string name="media_creation_error_cancelled_remotely">The task was cancelled on the server</string>
   <string name="media_creation_error_expired">The task has expired</string>
   <string name="media_creation_status_preparing">Uploading assets</string>

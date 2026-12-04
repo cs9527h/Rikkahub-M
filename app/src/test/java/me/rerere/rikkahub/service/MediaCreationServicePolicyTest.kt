@@ -88,11 +88,52 @@ class MediaCreationServicePolicyTest {
     fun `save failure splits empty result from local write failure`() {
         assertEquals(
             MediaFailureKind.EMPTY_RESULT,
-            classifySaveFailure(emptyMessage = "no output", message = "no output"),
+            MediaFailurePolicy.classifySaveFailure(
+                error = IllegalStateException("The API returned no results"),
+                emptyMessage = "The API returned no results",
+                message = "The API returned no results",
+            ),
         )
         assertEquals(
             MediaFailureKind.SAVE_FAILED,
-            classifySaveFailure(emptyMessage = "no output", message = "save failed"),
+            MediaFailurePolicy.classifySaveFailure(
+                error = IllegalStateException("Cannot publish result"),
+                emptyMessage = "The API returned no results",
+                message = "Cannot publish result",
+            ),
+        )
+    }
+
+    @Test
+    fun `save failure tells disk full permission and io apart including wrapped causes`() {
+        val empty = "The API returned no results"
+        // Android 会把 errno 包进 IOException，再把 IOException 包进业务异常，只看最外层分不出来
+        val diskFull = IOException("write failed", IOException("write failed: ENOSPC (No space left on device)"))
+        assertEquals(
+            MediaFailureKind.STORAGE_FULL,
+            MediaFailurePolicy.classifySaveFailure(diskFull, "Cannot publish result", empty),
+        )
+        assertEquals(
+            MediaFailureKind.STORAGE_FULL,
+            MediaFailurePolicy.classifySaveFailure(IOException("No space left on device"), "save failed", empty),
+        )
+        val denied = IllegalStateException("rename failed", SecurityException("Permission denied"))
+        assertEquals(
+            MediaFailureKind.PERMISSION_DENIED,
+            MediaFailurePolicy.classifySaveFailure(denied, "save failed", empty),
+        )
+        assertEquals(
+            MediaFailureKind.IO_ERROR,
+            MediaFailurePolicy.classifySaveFailure(IOException("broken pipe"), "save failed", empty),
+        )
+        assertEquals(
+            MediaFailureKind.SAVE_FAILED,
+            MediaFailurePolicy.classifySaveFailure(IllegalStateException("rename failed"), "save failed", empty),
+        )
+        // 空结果优先于任何本地原因，不能被当成写失败
+        assertEquals(
+            MediaFailureKind.EMPTY_RESULT,
+            MediaFailurePolicy.classifySaveFailure(IOException("No space left on device"), empty, empty),
         )
     }
 
