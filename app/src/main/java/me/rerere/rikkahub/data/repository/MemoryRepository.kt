@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import me.rerere.rikkahub.data.ai.memory.MemoryQueryProperties
+import me.rerere.rikkahub.data.ai.memory.MemoryQueryShapes
 import me.rerere.rikkahub.data.ai.memory.EmbeddingProvider
 import me.rerere.rikkahub.data.ai.memory.MemoryRecallEngine
 import me.rerere.rikkahub.data.ai.memory.LocalDeterministicEmbeddingProvider
@@ -404,7 +405,7 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
                             outcome = RecallOutcome.FILTERED_UNANSWERABLE_SHAPE,
                             score = candidate.score,
                             stage = candidate.stage,
-                            reason = "兜底候选里没有$label取值",
+                            reason = "兜底候选里没有${label}取值",
                         )
                     )
                 }
