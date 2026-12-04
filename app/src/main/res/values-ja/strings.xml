@@ -1893,6 +1893,23 @@
   <string name="project_memory_empty">このプロジェクトには保存済みのメモリがありません。</string>
   <string name="project_memory_recently_deleted">このプロジェクトから最近削除したメモリ</string>
   <string name="project_memory_edit_conflict">編集中にこのメモリが変更または削除されました。エディターを閉じ、現在のメモリを開き直してください。</string>
+  <string name="chat_message_usage_panel_title">使用状況</string>
+  <string name="chat_message_usage_panel_context">コンテキスト</string>
+  <string name="chat_message_usage_panel_cache_hit">キャッシュヒット率</string>
+  <string name="chat_message_usage_panel_unreported">未報告</string>
+  <string name="chat_message_usage_panel_window_unknown">ウィンドウサイズは未報告</string>
+  <string name="chat_message_usage_panel_used_only">%1$s 使用</string>
+  <string name="chat_message_usage_panel_cached_read">キャッシュ読み取り</string>
+  <string name="chat_message_usage_panel_uncached_input">未キャッシュ入力</string>
+  <string name="chat_message_usage_panel_reasoning">推論</string>
+  <string name="chat_message_usage_panel_steps">%1$d ステップ</string>
+  <string name="chat_message_usage_panel_total_section">セッション合計</string>
+  <string name="chat_message_usage_panel_source_title">出典と算出方法</string>
+  <string name="chat_message_usage_panel_source_body">プロバイダーが報告した値のみを表示します。欠けている項目は「未報告」のままで、推定や 0 埋めは行いません。</string>
+  <string name="chat_message_usage_panel_hit_formula">ヒット率 = キャッシュ読み取り ÷（キャッシュ読み取り + 未キャッシュ入力）。キャッシュ書き込みは一度きりの書き込みコストなので、ミスとして数えません。</string>
+  <string name="chat_message_usage_panel_context_note">コンテキスト使用量は、最後に報告された入力 + 出力トークンをモデルのウィンドウで割った値です。キャッシュヒット率とは別物です。</string>
+  <string name="chat_message_usage_panel_expand_notes">算出の詳細を表示</string>
+  <string name="chat_message_usage_panel_collapse_notes">算出の詳細を隠す</string>
   <string name="feedback_status_replied">返信済み</string>
   <string name="feedback_privacy_notice_days">目的：報告の処理とアプリ改善。受取人：Rikkahub-M 開発者。保存期間：%1$d 日。照会トークンは本端末に暗号化保存されます。</string>
   <string name="feedback_token_saved">この端末で状態を確認できます。トークンは暗号化保存され、紛失時は復元できません。保存期間 %1$d 日。</string>

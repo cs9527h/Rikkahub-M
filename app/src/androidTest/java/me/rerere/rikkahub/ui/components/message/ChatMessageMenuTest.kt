@@ -100,12 +100,16 @@ class ChatMessageMenuTest {
     fun menuOffersFrequentActionsBeforeDangerousOnes() {
         show(UIMessage.assistant("Synthetic answer"))
         openMoreMenu()
+        // 菜单内容超出面板高度时是内部滚动的：先把删除滚进视野再量位置，
+        // 否则节点还在屏幕外（boundsInRoot 可能拿到滚动前的坐标），比出来的上下关系不可信
+        val delete = compose.onNodeWithText(label(R.string.delete))
+        delete.performScrollTo().assertIsDisplayed()
         val copyTop = compose.onNodeWithText(label(R.string.copy_all)).fetchSemanticsNode().boundsInRoot.top
         val editTop = compose.onNodeWithText(label(R.string.edit)).fetchSemanticsNode().boundsInRoot.top
-        val deleteTop = compose.onNodeWithText(label(R.string.delete)).fetchSemanticsNode().boundsInRoot.top
+        val deleteTop = delete.fetchSemanticsNode().boundsInRoot.top
+        println("[message-menu] copy.top=$copyTop edit.top=$editTop delete.top=$deleteTop")
         assertTrue("copy must sit above edit", copyTop <= editTop)
         assertTrue("delete must sit below the frequent actions", editTop < deleteTop)
-        compose.onNodeWithText(label(R.string.delete)).performScrollTo().assertIsDisplayed()
     }
 
     @Test

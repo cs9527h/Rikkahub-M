@@ -1893,6 +1893,23 @@
   <string name="project_memory_empty">In diesem Projekt sind noch keine Erinnerungen gespeichert.</string>
   <string name="project_memory_recently_deleted">Kürzlich aus diesem Projekt gelöscht</string>
   <string name="project_memory_edit_conflict">Diese Erinnerung wurde beim Bearbeiten geändert oder gelöscht. Schließe den Editor und öffne die aktuelle Erinnerung erneut.</string>
+  <string name="chat_message_usage_panel_title">Nutzungsstatistik</string>
+  <string name="chat_message_usage_panel_context">Kontext</string>
+  <string name="chat_message_usage_panel_cache_hit">Cache-Trefferquote</string>
+  <string name="chat_message_usage_panel_unreported">Nicht gemeldet</string>
+  <string name="chat_message_usage_panel_window_unknown">Fenstergröße nicht gemeldet</string>
+  <string name="chat_message_usage_panel_used_only">%1$s verwendet</string>
+  <string name="chat_message_usage_panel_cached_read">Cache-Lesevorgänge</string>
+  <string name="chat_message_usage_panel_uncached_input">Nicht gecachte Eingabe</string>
+  <string name="chat_message_usage_panel_reasoning">Reasoning</string>
+  <string name="chat_message_usage_panel_steps">%1$d Schritte</string>
+  <string name="chat_message_usage_panel_total_section">Sitzungssumme</string>
+  <string name="chat_message_usage_panel_source_title">Quelle und Berechnung</string>
+  <string name="chat_message_usage_panel_source_body">Es werden nur vom Anbieter gemeldete Werte angezeigt. Fehlende Felder bleiben ungemeldet und werden weder geschätzt noch mit Null aufgefüllt.</string>
+  <string name="chat_message_usage_panel_hit_formula">Trefferquote = Cache-Lesevorgänge ÷ (Cache-Lesevorgänge + nicht gecachte Eingabe). Cache-Schreibvorgänge sind einmalige Schreibkosten und zählen nicht als Fehltreffer.</string>
+  <string name="chat_message_usage_panel_context_note">Die Kontextnutzung ist die zuletzt gemeldete Summe aus Eingabe- und Ausgabe-Tokens im Verhältnis zum Modellfenster – nicht die Cache-Trefferquote.</string>
+  <string name="chat_message_usage_panel_expand_notes">Berechnungsdetails anzeigen</string>
+  <string name="chat_message_usage_panel_collapse_notes">Berechnungsdetails ausblenden</string>
   <string name="feedback_status_replied">Beantwortet</string>
   <string name="feedback_privacy_notice_days">Zweck: Bearbeitung deiner Meldung und App-Verbesserung. Empfänger: Rikkahub-M-Entwickler. Speicherdauer: %1$d Tage. Der Token wird verschlüsselt auf diesem Gerät gespeichert.</string>
   <string name="feedback_token_saved">Behalte dieses Gerät zur Statusprüfung. Der Token ist verschlüsselt und bei Verlust nicht wiederherstellbar. Aufbewahrung: %1$d Tage.</string>

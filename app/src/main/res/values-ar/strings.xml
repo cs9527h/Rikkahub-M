@@ -1893,6 +1893,23 @@
   <string name="project_memory_empty">لا توجد ذكريات محفوظة في هذا المشروع بعد.</string>
   <string name="project_memory_recently_deleted">المحذوفة مؤخرًا من هذا المشروع</string>
   <string name="project_memory_edit_conflict">عُدّلت هذه الذكرى أو حُذفت أثناء التحرير. أغلق المحرّر وأعد فتح الذكرى الحالية.</string>
+  <string name="chat_message_usage_panel_title">إحصاءات الاستخدام</string>
+  <string name="chat_message_usage_panel_context">السياق</string>
+  <string name="chat_message_usage_panel_cache_hit">معدل إصابة الذاكرة المؤقتة</string>
+  <string name="chat_message_usage_panel_unreported">لم يُبلَّغ عنه</string>
+  <string name="chat_message_usage_panel_window_unknown">حجم النافذة غير مُبلَّغ عنه</string>
+  <string name="chat_message_usage_panel_used_only">استُخدم %1$s</string>
+  <string name="chat_message_usage_panel_cached_read">قراءة من الذاكرة المؤقتة</string>
+  <string name="chat_message_usage_panel_uncached_input">إدخال غير مخزَّن</string>
+  <string name="chat_message_usage_panel_reasoning">الاستدلال</string>
+  <string name="chat_message_usage_panel_steps">%1$d خطوات</string>
+  <string name="chat_message_usage_panel_total_section">إجمالي الجلسة</string>
+  <string name="chat_message_usage_panel_source_title">المصدر وطريقة الحساب</string>
+  <string name="chat_message_usage_panel_source_body">تُعرض القيم التي أبلغ عنها المزوّد فقط. الحقول المفقودة تبقى «غير مُبلَّغ عنها» ولا تُقدَّر ولا تُملأ بالصفر.</string>
+  <string name="chat_message_usage_panel_hit_formula">معدل الإصابة = القراءة من الذاكرة المؤقتة ÷ (القراءة من الذاكرة المؤقتة + الإدخال غير المخزَّن). الكتابة إلى الذاكرة المؤقتة تكلفة كتابة لمرة واحدة، لذلك لا تُحسب كإخفاق.</string>
+  <string name="chat_message_usage_panel_context_note">استخدام السياق هو آخر ما أُبلغ عنه من رموز الإدخال + الإخراج مقسومًا على نافذة النموذج، وليس معدل إصابة الذاكرة المؤقتة.</string>
+  <string name="chat_message_usage_panel_expand_notes">إظهار تفاصيل الحساب</string>
+  <string name="chat_message_usage_panel_collapse_notes">إخفاء تفاصيل الحساب</string>
   <string name="feedback_status_replied">تم الرد</string>
   <string name="feedback_privacy_notice_days">الغرض: معالجة البلاغ وتحسين التطبيق. المستلم: مطوّرو Rikkahub-M. الحفظ: %1$d يومًا. يُخزَّن رمز الاستعلام مشفّرًا على هذا الجهاز.</string>
   <string name="feedback_token_saved">احتفظ بهذا الجهاز لمتابعة الحالة. الرمز مشفّر ولا يمكن استعادته عند فقدانه. الحفظ %1$d يومًا.</string>

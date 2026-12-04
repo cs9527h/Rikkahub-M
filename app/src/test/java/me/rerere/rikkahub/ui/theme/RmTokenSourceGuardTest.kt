@@ -32,6 +32,10 @@ class RmTokenSourceGuardTest {
         "ui/pages/chat/ConversationList.kt",
         "ui/pages/chat/ChatDrawer.kt",
         "ui/components/ui/CardGroup.kt",
+        // RM-014：用量面板与消息菜单改成固定密度后，纳进同一套守卫
+        "ui/components/message/ChatMessageActions.kt",
+        "ui/components/message/ChatMessageNerdLine.kt",
+        "ui/components/message/MessageUsagePanel.kt",
         "ui/pages/setting/SettingThemePage.kt",
         "ui/pages/setting/SettingMcpDetailPage.kt",
         "ui/pages/extensions/PromptPage.kt",

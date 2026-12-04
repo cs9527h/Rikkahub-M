@@ -1518,6 +1518,23 @@
   <string name="chat_message_usage_total_output">Total output</string>
   <string name="chat_message_usage_speed">Speed</string>
   <string name="chat_message_usage_duration">Duration</string>
+  <string name="chat_message_usage_panel_title">Usage statistics</string>
+  <string name="chat_message_usage_panel_context">Context</string>
+  <string name="chat_message_usage_panel_cache_hit">Cache hit rate</string>
+  <string name="chat_message_usage_panel_unreported">Not reported</string>
+  <string name="chat_message_usage_panel_window_unknown">Window size not reported</string>
+  <string name="chat_message_usage_panel_used_only">%1$s used</string>
+  <string name="chat_message_usage_panel_cached_read">Cache read</string>
+  <string name="chat_message_usage_panel_uncached_input">Uncached input</string>
+  <string name="chat_message_usage_panel_reasoning">Reasoning</string>
+  <string name="chat_message_usage_panel_steps">%1$d steps</string>
+  <string name="chat_message_usage_panel_total_section">Session total</string>
+  <string name="chat_message_usage_panel_source_title">Source and calculation</string>
+  <string name="chat_message_usage_panel_source_body">Only values reported by the provider are shown. Missing fields stay unreported and are never estimated or filled with zero.</string>
+  <string name="chat_message_usage_panel_hit_formula">Hit rate = cache reads ÷ (cache reads + uncached input). Cache writes are a one-off write cost, so they are not counted as misses.</string>
+  <string name="chat_message_usage_panel_context_note">Context usage is the last reported prompt + output tokens over the model window. It is not the cache hit rate.</string>
+  <string name="chat_message_usage_panel_expand_notes">Show calculation details</string>
+  <string name="chat_message_usage_panel_collapse_notes">Hide calculation details</string>
   <string name="stats_page_usage_title">Token usage</string>
   <string name="stats_page_range_7d">7 days</string>
   <string name="stats_page_range_30d">30 days</string>

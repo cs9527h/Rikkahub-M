@@ -351,12 +351,41 @@ data class RmChatTokens(
     val metaTextAlphaMin: Float = 1f,
 )
 
+/**
+ * 列表与面板的密度/尺寸（RM-014）。
+ *
+ * 之前「菜单行多高」「宫格按钮多大」「面板最多占屏幕多少」散落在各个 Composable 里，
+ * 同一个消息菜单在手机、平板、200% 字号下各长一套。这里给出一份可测的取值：
+ * 行高按 [ListRowCompact] / [ListRowRegular] 两档，面板高度按可用高度的比例封顶。
+ */
+data class RmListTokens(
+    /** 紧凑菜单行：单行文字 + 前置图标。低于 48dp 会牺牲触控目标，不再往下调。 */
+    val rowCompact: Int = 48,
+    /** 常规列表行：带一行说明文字时使用，和 M3 双行列表密度接近。 */
+    val rowRegular: Int = 52,
+    /** 菜单里一屏最多显示的高度占可用高度的比例，超出的内容内部滚动。 */
+    val menuMaxHeightFraction: Float = 0.62f,
+    /** 快捷操作宫格单元的最小边长，含图标与文字。 */
+    val quickActionMinSize: Int = 64,
+    /** 宫格单元之间的横向间隙。 */
+    val quickActionGap: Int = 8,
+    /** 面板在平板/横屏下的最大宽度：再宽也保持单列可读行宽。 */
+    val panelMaxWidth: Int = 640,
+    /** 面板左右内边距（底部面板不跟屏幕内边距走，避免平板上一侧过宽）。 */
+    val panelHorizontalPadding: Int = 20,
+    /** 面板顶部（拖拽条下方）留白。 */
+    val panelTopPadding: Int = 8,
+    /** 细进度条高度：只表达比例，不参与点击，4dp 足够看清又不会抢视觉重量。 */
+    val progressTrackHeight: Int = 4,
+)
+
 data class RmTokens(
     val spacing: RmSpacingTokens = RmSpacingTokens(),
     val shapes: RmShapeTokens = RmShapeTokens(),
     val motion: RmMotionTokens = RmMotionTokens(),
     val sizes: RmSizeTokens = RmSizeTokens(),
     val chat: RmChatTokens = RmChatTokens(),
+    val list: RmListTokens = RmListTokens(),
 )
 
 val LocalRmTokens = staticCompositionLocalOf { RmTokens() }
@@ -392,4 +421,9 @@ object RmTheme {
         @Composable
         @ReadOnlyComposable
         get() = tokens.chat
+
+    val list: RmListTokens
+        @Composable
+        @ReadOnlyComposable
+        get() = tokens.list
 }

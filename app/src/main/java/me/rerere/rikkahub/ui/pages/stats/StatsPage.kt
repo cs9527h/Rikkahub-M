@@ -51,6 +51,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import me.rerere.ai.provider.Currency
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Brain02
 import me.rerere.hugeicons.stroke.ChartColumn
@@ -61,7 +62,7 @@ import me.rerere.hugeicons.stroke.Rocket01
 import me.rerere.hugeicons.stroke.Upload02
 import me.rerere.hugeicons.stroke.Zap
 import me.rerere.rikkahub.R
-import me.rerere.ai.provider.Currency
+import me.rerere.rikkahub.data.ai.CacheUsage
 import me.rerere.rikkahub.data.ai.UsageSource
 import me.rerere.rikkahub.data.db.dao.SourceUsage
 import me.rerere.rikkahub.ui.components.nav.BackButton
@@ -522,11 +523,12 @@ private fun UsageTotalsGrid(usage: UsageStats, modifier: Modifier = Modifier) {
                 modifier = Modifier.weight(1f),
                 icon = HugeIcons.PercentCircle,
                 label = stringResource(R.string.stats_page_cache_hit_rate),
-                value = if (totals.promptTokens > 0) {
-                    "%.1f%%".format(totals.cachedTokens * 100.0 / totals.promptTokens)
-                } else {
-                    "-"
-                },
+                // RM-014：和消息用量面板共用同一套口径——缓存写入不算未命中
+                value = CacheUsage.of(
+                    promptTokens = totals.promptTokens,
+                    cachedTokens = totals.cachedTokens,
+                    cacheWriteTokens = totals.cacheWriteTokens,
+                ).hitRate?.let { "%.1f%%".format(it * 100) } ?: "-",
             )
         }
         Row(
@@ -544,7 +546,11 @@ private fun UsageTotalsGrid(usage: UsageStats, modifier: Modifier = Modifier) {
                 icon = HugeIcons.Zap,
                 label = stringResource(R.string.stats_page_uncached_tokens),
                 value = formatTokens(
-                    (totals.promptTokens - totals.cachedTokens - totals.cacheWriteTokens).coerceAtLeast(0)
+                    CacheUsage.of(
+                        promptTokens = totals.promptTokens,
+                        cachedTokens = totals.cachedTokens,
+                        cacheWriteTokens = totals.cacheWriteTokens,
+                    ).uncachedInputTokens
                 ),
             )
         }

@@ -106,6 +106,25 @@ fun Int.formatNumber(): String {
     }
 }
 
+fun Long.formatNumber(): String {
+    // Int 能表达的范围直接复用同一套格式，保证两种类型输出一致
+    if (this in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) return toInt().formatNumber()
+    val absValue = kotlin.math.abs(this)
+    return when {
+        absValue < 1_000_000_000_000L -> {
+            val value = absValue / 1_000_000_000.0
+            val sign = if (this < 0) "-" else ""
+            if (value == value.toLong().toDouble()) "$sign${value.toLong()}B" else "$sign${value.toFixed(1)}B"
+        }
+
+        else -> {
+            val value = absValue / 1_000_000_000_000.0
+            val sign = if (this < 0) "-" else ""
+            if (value == value.toLong().toDouble()) "$sign${value.toLong()}T" else "$sign${value.toFixed(1)}T"
+        }
+    }
+}
+
 fun Float.toFixed(digits: Int = 0) = "%.${digits}f".format(this)
 fun Double.toFixed(digits: Int = 0) = "%.${digits}f".format(this)
 

@@ -1893,6 +1893,23 @@
   <string name="project_memory_empty">이 프로젝트에 저장된 메모리가 아직 없습니다.</string>
   <string name="project_memory_recently_deleted">이 프로젝트에서 최근 삭제된 메모리</string>
   <string name="project_memory_edit_conflict">편집 도중 이 메모리가 변경되었거나 삭제되었습니다. 편집기를 닫고 현재 메모리를 다시 여세요.</string>
+  <string name="chat_message_usage_panel_title">사용량 통계</string>
+  <string name="chat_message_usage_panel_context">컨텍스트</string>
+  <string name="chat_message_usage_panel_cache_hit">캐시 적중률</string>
+  <string name="chat_message_usage_panel_unreported">보고되지 않음</string>
+  <string name="chat_message_usage_panel_window_unknown">윈도 크기가 보고되지 않음</string>
+  <string name="chat_message_usage_panel_used_only">%1$s 사용</string>
+  <string name="chat_message_usage_panel_cached_read">캐시 읽기</string>
+  <string name="chat_message_usage_panel_uncached_input">캐시되지 않은 입력</string>
+  <string name="chat_message_usage_panel_reasoning">추론</string>
+  <string name="chat_message_usage_panel_steps">%1$d단계</string>
+  <string name="chat_message_usage_panel_total_section">세션 합계</string>
+  <string name="chat_message_usage_panel_source_title">출처 및 계산 방식</string>
+  <string name="chat_message_usage_panel_source_body">제공자가 보고한 값만 표시합니다. 누락된 항목은 보고되지 않음으로 두고 추정하거나 0으로 채우지 않습니다.</string>
+  <string name="chat_message_usage_panel_hit_formula">적중률 = 캐시 읽기 ÷ (캐시 읽기 + 캐시되지 않은 입력). 캐시 쓰기는 일회성 비용이므로 미스로 계산하지 않습니다.</string>
+  <string name="chat_message_usage_panel_context_note">컨텍스트 사용량은 마지막으로 보고된 입력 + 출력 토큰을 모델 윈도로 나눈 값이며 캐시 적중률과는 다릅니다.</string>
+  <string name="chat_message_usage_panel_expand_notes">계산 세부 정보 표시</string>
+  <string name="chat_message_usage_panel_collapse_notes">계산 세부 정보 숨기기</string>
   <string name="feedback_status_replied">답변됨</string>
   <string name="feedback_privacy_notice_days">목적: 신고 처리와 앱 개선. 수신자: Rikkahub-M 개발자. 보관: %1$d일. 조회 토큰은 이 기기에 암호화 저장됩니다.</string>
   <string name="feedback_token_saved">이 기기에서 상태를 확인하세요. 토큰은 암호화 저장되며 분실 시 복구할 수 없습니다. 보관 %1$d일.</string>
