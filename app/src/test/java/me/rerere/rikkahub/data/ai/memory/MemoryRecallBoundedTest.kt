@@ -85,6 +85,47 @@ class MemoryRecallBoundedTest {
     }
 
     @Test
+    fun broadFallbackRequiresMemoryIntentButShortMatchesStillWork() = runTest {
+        val oldImportantPath = "/topics/kiln.md"
+        val recentPath = "/topics/cello.md"
+        val dao = FakeMemoryDAO()
+        dao.upsertFiles(
+            listOf(
+                MemoryFileEntity(
+                    SCOPE, oldImportantPath,
+                    "---\ntitle: 制釉\nimportance: 4\n---\n\n陶窑需要分两次烧制。",
+                    1_700_000_000_000L,
+                ),
+                MemoryFileEntity(
+                    SCOPE, recentPath,
+                    "---\ntitle: Cello\n---\n\n换弦后需要重新调音。",
+                    System.currentTimeMillis(),
+                ),
+            ),
+        )
+        val repository = MemoryRepository(dao)
+
+        for (query in listOf("", "？", "火星", "galvanometer?", "什么？", "有没有？", "remember galvanometer?")) {
+            val result = repository.searchRecallWithDiagnostics(SCOPE, query)
+            assertFalse("不应把 $query 当作泛问记忆", result.broad)
+            assertTrue("$query 不应召回无关的制釉或大提琴记录", result.files.isEmpty())
+        }
+
+        for (query in listOf("你还记得我以前问过什么吗", "以前问过什么？", "What do you remember?")) {
+            val recap = repository.searchRecallWithDiagnostics(SCOPE, query)
+            assertTrue("$query 应保留泛问记忆", recap.broad)
+            assertEquals(setOf(oldImportantPath, recentPath), recap.files.map { it.path }.toSet())
+        }
+
+        val pottery = repository.searchRecallWithDiagnostics(SCOPE, "制釉")
+        assertFalse(pottery.broad)
+        assertEquals(listOf(oldImportantPath), pottery.files.map { it.path })
+        val cello = repository.searchRecallWithDiagnostics(SCOPE, "cello?")
+        assertFalse(cello.broad)
+        assertEquals(listOf(recentPath), cello.files.map { it.path })
+    }
+
+    @Test
     fun zeroLimitReturnsNothingEvenWhenWeakFallbackExists() = runTest {
         val (_, repository) = repository(20)
         val result = repository.searchRecallWithDiagnostics(SCOPE, "alpha 关键词", limit = 0)
