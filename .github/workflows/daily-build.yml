@@ -76,6 +76,10 @@ jobs:
     outputs:
       docs_only: ${{ steps.scope.outputs.docs_only }}
       instrumented: ${{ steps.scope.outputs.instrumented }}
+      test_tasks: ${{ steps.scope.outputs.test_tasks }}
+      lint: ${{ steps.scope.outputs.lint }}
+      assemble: ${{ steps.scope.outputs.assemble }}
+      baseline: ${{ steps.scope.outputs.baseline }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -87,35 +91,101 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          # push（master）与 workflow_dispatch 一律跑完整门禁
-          if [ "$EVENT" != "pull_request" ]; then
-            echo "docs_only=false" >> "$GITHUB_OUTPUT"
-            echo "instrumented=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          files="$(git diff --name-only HEAD^1 HEAD)"
-          if [ -z "$files" ]; then
-            echo "docs_only=false" >> "$GITHUB_OUTPUT"
-            echo "instrumented=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          docs_only=true
-          while IFS= read -r path; do
-            case "$path" in
-              docs/*|*.md|LICENSE|.github/ISSUE_TEMPLATE/*) ;;
-              *) docs_only=false; break ;;
-            esac
-          done <<< "$files"
+          # 分层门禁：PR 按改动路径只跑相关模块，master / dispatch / 空 diff 跑全量。
+          # 全量列表覆盖所有带 JVM 用例的模块，避免「只有 ai/speech/telemetry/app 真跑过」。
+          FULL_TASKS=":ai:testDebugUnitTest :speech:testDebugUnitTest :telemetry:testDebugUnitTest :common:testDebugUnitTest :document:testDebugUnitTest :search:testDebugUnitTest :workspace:testDebugUnitTest :ui:testDebugUnitTest :material3:testDebugUnitTest :web:testDebugUnitTest :oauth:testDebugUnitTest :mediagen:testDebugUnitTest :app:testGithubDebugUnitTest"
+          full=false
+          docs_only=false
           instrumented=false
-          while IFS= read -r path; do
-            case "$path" in
-              app/src/androidTest/*|app/src/main/java/me/rerere/rikkahub/data/db/*|app/src/main/java/me/rerere/rikkahub/data/ai/memory/*|app/src/main/java/me/rerere/rikkahub/data/files/*|app/src/main/java/me/rerere/rikkahub/ui/pages/chat/*|app/src/main/java/me/rerere/rikkahub/ui/components/chat/*|app/src/main/java/me/rerere/rikkahub/ui/components/richtext/*|scripts/ci/run_instrumented_test_batch.sh|scripts/ci/run_code_block_interaction_test.sh|.github/workflows/daily-build.yml)
-                instrumented=true; break ;;
-            esac
-          done <<< "$files"
-          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
-          echo "instrumented=$instrumented" >> "$GITHUB_OUTPUT"
-          echo "::notice title=CI scope::docs_only=$docs_only instrumented=$instrumented"
+          test_tasks=""
+          lint=false
+          assemble=false
+          baseline=false
+
+          emit() {
+            echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+            echo "instrumented=$instrumented" >> "$GITHUB_OUTPUT"
+            echo "test_tasks=$test_tasks" >> "$GITHUB_OUTPUT"
+            echo "lint=$lint" >> "$GITHUB_OUTPUT"
+            echo "assemble=$assemble" >> "$GITHUB_OUTPUT"
+            echo "baseline=$baseline" >> "$GITHUB_OUTPUT"
+            echo "::notice title=CI scope::docs_only=$docs_only instrumented=$instrumented tasks=${test_tasks:-<none>} lint=$lint assemble=$assemble baseline=$baseline"
+          }
+
+          if [ "$EVENT" != "pull_request" ]; then
+            full=true
+            files=""
+          else
+            files="$(git diff --name-only HEAD^1 HEAD)"
+            if [ -z "$files" ]; then
+              # 拿不到 diff 时宁可跑全量，也不能把门禁裁空。
+              full=true
+            fi
+          fi
+
+          if [ -n "${files:-}" ]; then
+            docs_only=true
+            while IFS= read -r path; do
+              case "$path" in
+                docs/*|*.md|LICENSE|.github/ISSUE_TEMPLATE/*) ;;
+                *) docs_only=false; break ;;
+              esac
+            done <<< "$files"
+            if [ "$docs_only" = true ]; then
+              emit
+              exit 0
+            fi
+
+            app=false; ai=false; speech=false; telemetry=false; lib=false
+            while IFS= read -r path; do
+              case "$path" in
+                app/baselineprofile/*) baseline=true ;;
+                app/*) app=true ;;
+                ai/*) ai=true ;;
+                speech/*) speech=true ;;
+                telemetry/*) telemetry=true ;;
+                common/*|document/*|search/*|workspace/*|ui/*|material3/*|web/*|oauth/*|mediagen/*) lib=true ;;
+                *.gradle.kts|gradle/*|build-logic/*|gradle.properties|settings.gradle.kts|scripts/ci/*|scripts/test_*.py|.github/workflows/*) full=true ;;
+                docs/*|*.md) ;;
+              esac
+            done <<< "$files"
+
+            instrumented=false
+            while IFS= read -r path; do
+              case "$path" in
+                app/src/androidTest/*|app/src/main/java/me/rerere/rikkahub/data/db/*|app/src/main/java/me/rerere/rikkahub/data/ai/memory/*|app/src/main/java/me/rerere/rikkahub/data/files/*|app/src/main/java/me/rerere/rikkahub/ui/pages/chat/*|app/src/main/java/me/rerere/rikkahub/ui/components/chat/*|app/src/main/java/me/rerere/rikkahub/ui/components/richtext/*|scripts/ci/run_instrumented_test_batch.sh|scripts/ci/run_code_block_interaction_test.sh|.github/workflows/daily-build.yml)
+                  instrumented=true; break ;;
+              esac
+            done <<< "$files"
+          fi
+
+          if [ "$full" = true ]; then
+            test_tasks="$FULL_TASKS"
+            lint=true
+            assemble=true
+            baseline=true
+          else
+            tasks=""
+            # 纯库改动：跑本模块用例，并至少编译一次 app，防止 API 变更把调用方编译坏而 PR 仍绿。
+            if [ "$ai" = true ]; then tasks="$tasks :ai:testDebugUnitTest :app:compileGithubDebugKotlin"; fi
+            if [ "$speech" = true ]; then tasks="$tasks :speech:testDebugUnitTest :app:compileGithubDebugKotlin"; fi
+            if [ "$telemetry" = true ]; then tasks="$tasks :telemetry:testDebugUnitTest"; fi
+            if [ "$app" = true ]; then tasks="$tasks :app:testGithubDebugUnitTest"; lint=true; assemble=true; fi
+            if [ "$lib" = true ]; then
+              # 被改模块自己的用例 + app 侧集成用例；只跑 app 编译不能替代模块用例。
+              tasks="$tasks :app:testGithubDebugUnitTest"
+              for module in common document search workspace ui material3 web oauth mediagen; do
+                if printf '%s\n' "$files" | grep -q "^$module/"; then
+                  tasks="$tasks :$module:testDebugUnitTest"
+                fi
+              done
+              lint=true
+            fi
+            if [ "$baseline" = true ]; then tasks="$tasks :app:baselineprofile:assemble"; fi
+            test_tasks="$(echo "$tasks" | xargs)"
+          fi
+
+          emit
 
   build:
     name: Build, test and lint
@@ -173,30 +243,32 @@ jobs:
           python3 scripts/test_check_optimization_plan.py
           python3 scripts/test_workflow_contracts.py
       - name: Unit tests
-        if: needs.scope.outputs.docs_only != 'true'
-        run: bash scripts/ci/gradle-retry.sh ./gradlew :ai:testDebugUnitTest :speech:testDebugUnitTest :telemetry:testDebugUnitTest :app:testGithubDebugUnitTest --stacktrace --no-daemon
+        # PR 只跑改动模块；master / dispatch 跑全量（含 common/document/search/workspace 等）。
+        if: needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.test_tasks != ''
+        env:
+          TASKS: ${{ needs.scope.outputs.test_tasks }}
+        run: bash scripts/ci/gradle-retry.sh ./gradlew $TASKS --stacktrace --no-daemon
       - name: Upload unit test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: CI-unit-results
           path: |
-            app/build/test-results/**
+            */build/test-results/**
             app/build/reports/memory-recall/**
-            ai/build/test-results/**
-            telemetry/build/test-results/**
           if-no-files-found: warn
       - name: Assemble benchmark module
-        if: needs.scope.outputs.docs_only != 'true'
+        # 只在基线配置变动或全量门禁时构建，普通 PR 不必为它再跑一遍 Gradle。
+        if: needs.scope.outputs.baseline == 'true'
         run: bash scripts/ci/gradle-retry.sh ./gradlew :app:baselineprofile:assemble --stacktrace --no-daemon
       - name: Assemble debug APK
-        if: needs.scope.outputs.docs_only != 'true'
+        if: needs.scope.outputs.assemble == 'true'
         run: bash scripts/ci/gradle-retry.sh ./gradlew :app:assembleGithubDebug --stacktrace --no-daemon
       - name: Android lint
-        if: needs.scope.outputs.docs_only != 'true'
+        if: needs.scope.outputs.lint == 'true'
         run: bash scripts/ci/gradle-retry.sh ./gradlew :app:lintGithubDebug --stacktrace --no-daemon
       - name: Summarize lint findings
-        if: always() && needs.scope.outputs.docs_only != 'true'
+        if: always() && needs.scope.outputs.lint == 'true'
         run: |
           REPORT=app/build/reports/lint-results-githubDebug.xml
           if [ -f "$REPORT" ]; then
@@ -213,7 +285,7 @@ jobs:
             app/schemas/**
           if-no-files-found: warn
       - name: Record APK size
-        if: needs.scope.outputs.docs_only != 'true'
+        if: needs.scope.outputs.assemble == 'true'
         run: |
           APK=$(ls app/build/outputs/apk/github/debug/*.apk | head -1)
           echo "### APK: $(basename "$APK") $(du -h "$APK" | cut -f1) ($(stat -c%s "$APK") bytes)" >> "$GITHUB_STEP_SUMMARY"
