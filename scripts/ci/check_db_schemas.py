@@ -20,6 +20,10 @@ DB_SRC = ROOT / "app" / "src" / "main" / "java" / "me" / "rerere" / "rikkahub" /
 APP_DATABASE = DB_SRC / "AppDatabase.kt"
 DB_FACTORY = DB_SRC / "AppDatabaseFactory.kt"
 MIGRATION_DIR = DB_SRC / "migrations"
+MATRIX_TEST = (
+    ROOT / "app" / "src" / "androidTest" / "java" / "me" / "rerere" / "rikkahub"
+    / "data" / "db" / "migrations" / "FullMigrationMatrixTest.kt"
+)
 
 
 def declared_version() -> int:
@@ -71,6 +75,50 @@ def step_gaps(version: int) -> list[str]:
     return problems
 
 
+def migration_matrix_problems(version: int) -> list[str]:
+    """矩阵用例必须覆盖到最新版本，表清单必须和最新 schema 一致。
+
+    #102 的教训是「版本提了、schema 没提」；这里防的是另一半：版本提了、矩阵没提。
+    矩阵本身是仪器化用例，只有设备上才会跑；版本漂移时 CI 编译能过、矩阵却只测到旧版本。
+    """
+    if not MATRIX_TEST.exists():
+        return [f"找不到全量迁移矩阵用例：{MATRIX_TEST.relative_to(ROOT)}"]
+
+    text = MATRIX_TEST.read_text(encoding="utf-8")
+    problems: list[str] = []
+    match = re.search(r"LATEST_VERSION\s*=\s*(\d+)", text)
+    if not match:
+        problems.append("FullMigrationMatrixTest 缺少 LATEST_VERSION 常量")
+    elif int(match.group(1)) != version:
+        problems.append(
+            f"迁移矩阵只覆盖到 v{match.group(1)}，但 AppDatabase version={version}；"
+            "抬高数据库版本时必须同步矩阵并补齐 schema"
+        )
+
+    if "for (start in 1..LATEST_VERSION)" not in text:
+        problems.append("迁移矩阵没有从 1 遍历到 LATEST_VERSION")
+
+    latest_schema = DB_DIR / f"{version}.json"
+    if latest_schema.exists():
+        entities = {
+            entity["tableName"]
+            for entity in json.loads(latest_schema.read_text(encoding="utf-8"))["database"]["entities"]
+        }
+        if "expectedTables = listOf(" in text:
+            block = text.split("expectedTables = listOf(", 1)[1].split(")", 1)[0]
+            listed = set(re.findall(r'"([^"]+)"', block))
+            missing = sorted(entities - listed)
+            extra = sorted(listed - entities)
+            if missing or extra:
+                problems.append(
+                    "迁移矩阵的表清单与 v"
+                    f"{version} schema 不一致：缺少 {missing or '无'}，多余 {extra or '无'}"
+                )
+        else:
+            problems.append("迁移矩阵没有 expectedTables 表清单")
+    return problems
+
+
 def destructive_config_problems() -> list[str]:
     """破坏性迁移会静默清库，本产品不允许。"""
     problems = []
@@ -114,6 +162,7 @@ def main() -> int:
 
     if versions:
         problems.extend(step_gaps(version))
+    problems.extend(migration_matrix_problems(version))
     problems.extend(destructive_config_problems())
 
     if problems:
