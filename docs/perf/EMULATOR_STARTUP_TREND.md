@@ -21,10 +21,17 @@
 > 每一行对应一次 `rm010-startup-benchmark` 工作流运行；数字以产物 `startup-distribution.json`
 > 为准，source 列填 run URL。尚无产物时保持「待采集」，不得填造。
 
+> 以下为 **模拟器实测，真机未测**；数字以产物 `startup-distribution.json` 为准。
+
 | 采集日期 | Git SHA | 编译模式 | TTID P50 (ms) | TTID P95 (ms) | 样本数 | 设备 | 来源 run |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 待采集 | — | None | 待采集 | 待采集 | — | 模拟器 API35 x86_64 | 待采集 |
-| 待采集 | — | Partial(BaselineProfile) | 待采集 | 待采集 | — | 模拟器 API35 x86_64 | 待采集 |
+| 2026-12-04 | 047364231 | None | 1884.59 | 1925.17 | 10 | 模拟器 API 35 / emu64x / x86_64（pixel_6 镜像，SwiftShader） | [run 47254363327](https://github.com/cs9527h/Rikkahub-M/actions/runs/47254363327) |
+| 2026-12-04 | 047364231 | Partial(BaselineProfile) | 1921.20 | 2375.46 | 10 | 模拟器 API 35 / emu64x / x86_64（pixel_6 镜像，SwiftShader） | [run 47254363327](https://github.com/cs9527h/Rikkahub-M/actions/runs/47254363327) |
+
+读数说明：
+- 指标为冷启动 `timeToInitialDisplayMs`（TTID）；模拟器上 `FrameTimingMetric` 已关闭，无掉帧/帧耗时数字。
+- 本次模拟器单次运行里 BaselineProfile 模式 P50/P95 略高于 None，属模拟器噪声范围，不能据此判定 BP 无效；需要同镜像多次对照复核。
+- 设备内存（RAM）未在基准元数据中记录；runner 默认规格。耗电未测量。
 
 ## 对照说明
 
