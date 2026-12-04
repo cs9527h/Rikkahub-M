@@ -8,6 +8,7 @@ import me.rerere.ai.provider.ProviderSetting
 import me.rerere.asr.ASRProviderSetting
 import me.rerere.mediagen.provider.MediaGenerationProviderSetting
 import me.rerere.rikkahub.data.ai.mcp.McpServerConfig
+import me.rerere.rikkahub.data.presets.PresetExtensionState
 import me.rerere.rikkahub.data.ai.prompts.DEFAULT_OCR_PROMPT
 import me.rerere.rikkahub.data.ai.prompts.DEFAULT_SUGGESTION_PROMPT
 import me.rerere.rikkahub.data.ai.prompts.DEFAULT_TITLE_PROMPT
@@ -94,6 +95,13 @@ data class Settings(
     val webServerAccessPassword: String = "",
     val webServerLocalhostOnly: Boolean = false,
     val backupReminderConfig: BackupReminderConfig = BackupReminderConfig(),
+    /**
+     * 官方预制扩展的用户选择（删除/禁用/改过/已装版本）。
+     * 放在 Settings 里而不是独立 prefs：随备份/恢复一起走，换机后删过的不会复活。
+     */
+    val presetExtensions: List<PresetExtensionState> = emptyList(),
+    /** 微信读书 Agent API Key（用户自填，wrk- 开头）。只存在本机 Settings，不进日志与诊断。 */
+    val wereadApiKey: String = "",
 ) {
     companion object {
         // 构造一个用于初始化的settings, 但它不能用于保存，防止使用初始值存储
