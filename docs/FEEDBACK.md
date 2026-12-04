@@ -55,7 +55,7 @@
 
 - `category`：`bug` / `feature` / `ui` / `performance` / `other`
 - `visibility`：默认 `private`，只有用户显式选择才 `public`
-- 正文 4–4000 字；最多 3 张截图，每张 ≤ 4 MiB，请求体 ≤ 16 MiB
+- 正文 4–4000 字；最多 3 张截图，每张 ≤ 4 MiB，请求体 ≤ 24 MiB
 - 截图只认真实内容的 JPEG/PNG/WebP（魔数 + 结构校验），落库前剥掉 EXIF/XMP/tEXt 等
 
 ## 管理端
