@@ -61,6 +61,19 @@ class ChatWindowSharedClasspathTest(unittest.TestCase):
             gradle = root / "gradlew"
             gradle.write_text(FAKE)
             gradle.chmod(0o755)
+            # #575 起门禁用例由 @ChatWindowGate 注解自动发现（按路径 sort 排序）；
+            # 这里造一份同样带注解的假源码，顺序与 CLASSES 一致，避免退化成"发现为空"。
+            sources = root / "app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat"
+            for index, class_name in enumerate(CLASSES, start=1):
+                directory = sources / f"{index:02d}"
+                directory.mkdir(parents=True, exist_ok=True)
+                simple = class_name.rsplit(".", 1)[1]
+                (directory / f"{simple}.kt").write_text(
+                    "package me.rerere.rikkahub.ui.pages.chat\n\n"
+                    "@ChatWindowGate\n"
+                    f"class {simple}\n",
+                    encoding="utf-8",
+                )
             result = subprocess.run(
                 ["bash", "scripts/ci/run_chat_window_regression.sh"],
                 cwd=root,
