@@ -190,6 +190,9 @@ class SettingsStore internal constructor(
         // 备份提醒
         val BACKUP_REMINDER_CONFIG = stringPreferencesKey("backup_reminder_config")
 
+        // RM-038 语义向量召回（全局）
+        val MEMORY_EMBEDDING = stringPreferencesKey("memory_embedding")
+
         // 统计
         val LAUNCH_COUNT = intPreferencesKey("launch_count")
 

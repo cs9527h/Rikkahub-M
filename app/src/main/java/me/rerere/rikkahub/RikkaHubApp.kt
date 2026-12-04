@@ -1,5 +1,6 @@
 package me.rerere.rikkahub
 
+import me.rerere.rikkahub.data.ai.memory.MemoryEmbeddingWiring
 import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -279,6 +280,8 @@ class RikkaHubApp : Application() {
             runMaintenanceStep("checkWorkspaceIntegrity") { get<WorkspaceRepository>().checkIntegrity() }
             runMaintenanceStep("syncManagedFiles") { get<FilesManager>().syncFolder() }
             runMaintenanceStep("extractBuiltinSkills") { get<SkillManager>().ensureBuiltinSkillsExtracted() }
+            // RM-038：语义向量召回按设置装配；关闭或未配置时 provider 为 null，召回保持纯关键词。
+            runMaintenanceStep("memoryEmbeddingWiring") { get<MemoryEmbeddingWiring>().start() }
         }
     }
 

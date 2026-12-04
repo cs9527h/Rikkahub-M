@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.data.datastore
 
+import me.rerere.rikkahub.data.ai.memory.MemoryEmbeddingConfig
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
@@ -102,6 +103,8 @@ data class Settings(
     val presetExtensions: List<PresetExtensionState> = emptyList(),
     /** 微信读书 Agent API Key（用户自填，wrk- 开头）。只存在本机 Settings，不进日志与诊断。 */
     val wereadApiKey: String = "",
+    /** RM-038：语义向量召回的全局配置。默认关闭，关闭时召回与纯关键词逐字节一致。 */
+    val memoryEmbedding: MemoryEmbeddingConfig = MemoryEmbeddingConfig(),
 ) {
     companion object {
         // 构造一个用于初始化的settings, 但它不能用于保存，防止使用初始值存储

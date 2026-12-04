@@ -80,6 +80,24 @@ object DiagnosticsChatMetrics {
         DiagnosticsMetrics.record(MetricId.API_GEN_SPEED_TPS, tps)
     }
 
+    /**
+     * 打开会话的分页加载：一次记录页面加载耗时与本次加载的消息条数。
+     * 消息条数按「本次进内存的节点数」计，不区分分页来源；异常值一律丢弃。
+     */
+    fun recordPageLoad(elapsedMs: Long, messageCount: Int) {
+        if (elapsedMs < 0) return
+        DiagnosticsMetrics.record(MetricId.CHAT_PAGE_LOAD_MS, elapsedMs)
+        if (messageCount > 0) {
+            DiagnosticsMetrics.record(MetricId.CHAT_MESSAGES_BUCKET, messageCount.toLong())
+        }
+    }
+
+    /** 单条 Room 查询的耗时；调用方保证只在读库路径上用。 */
+    fun recordDbQuery(elapsedMs: Long) {
+        if (elapsedMs < 0) return
+        DiagnosticsMetrics.record(MetricId.DB_QUERY_MS, elapsedMs)
+    }
+
     fun recordToolExecuted(success: Boolean) {
         DiagnosticsMetrics.increment(if (success) MetricId.TOOL_EXEC_SUCCESS else MetricId.TOOL_EXEC_FAILURE)
     }

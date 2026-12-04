@@ -453,10 +453,19 @@ class ChatService(
 
     // 引入会话配置之前创建的会话没有固定配置，加载时按助手当前的值补上，之后不再随助手变化。
     private suspend fun loadConversation(conversationId: Uuid, historyLimit: Int?): Conversation? {
-        val conversation = conversationRepo.getConversationById(conversationId, historyLimit) ?: return null
+        val pageStart = TimeSource.Monotonic.markNow()
+        val queryStart = TimeSource.Monotonic.markNow()
+        val conversation = conversationRepo.getConversationById(conversationId, historyLimit)
+        DiagnosticsChatMetrics.recordDbQuery(queryStart.elapsedNow().inWholeMilliseconds)
+        if (conversation == null) return null
         // settingsFlow 在启动初期还是占位值，固定配置必须基于真实设置
         val bound = conversation.bindConfig(settingsStore.awaitLoaded())
         if (bound !== conversation) conversationRepo.updateConversationConfig(bound)
+        // #638：进内存的节点数就是这一页实际加载量（窗口分页时是 HISTORY_PAGE_SIZE 条）
+        DiagnosticsChatMetrics.recordPageLoad(
+            elapsedMs = pageStart.elapsedNow().inWholeMilliseconds,
+            messageCount = bound.messageNodes.size,
+        )
         return bound
     }
 

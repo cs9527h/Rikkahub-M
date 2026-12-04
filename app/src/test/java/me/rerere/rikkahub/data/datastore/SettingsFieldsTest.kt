@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.data.datastore
 
+import me.rerere.rikkahub.data.ai.memory.MemoryEmbeddingConfig
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -115,6 +116,7 @@ private fun id(n: Int) = Uuid.parse("00000000-0000-0000-0000-%012d".format(n))
 // 每个字段都取了和默认值不同的值
 private val SAMPLE = Settings(
     dynamicColor = false,
+    memoryEmbedding = MemoryEmbeddingConfig(enabled = true, model = "bge-m3"),
     defaultAssistantMigrated = true,
     themeId = "custom",
     customThemes = listOf(CustomTheme(id = "theme", name = "Theme")),
@@ -176,6 +178,7 @@ private val SAMPLE = Settings(
 )
 
 private val STORED_KEYS = setOf(
+    "memory_embedding",
     "dynamic_color",
     "theme_id",
     "custom_themes",
