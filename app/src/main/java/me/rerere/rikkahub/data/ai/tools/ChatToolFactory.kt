@@ -43,28 +43,36 @@ internal suspend fun createChatMemoryTools(
     projectMemoryAccess: WorkspaceMemoryAccess,
 ): List<Tool> {
     if (!assistant.enableMemory) return emptyList()
-    val projectId = assistant.workspaceId
-        ?.takeIf { assistant.writeToProjectMemory && !assistant.useGlobalMemory }
-        ?.toString()
-    if (projectId != null && !projectMemoryAccess.isLive(projectId)) return emptyList()
-
-    val tools = buildMemoryTools(
-        memoryRepository, assistant.memoryId,
-        maxReadChars = 2 * assistant.memoryRecallTokenBudget.coerceIn(500, 4_000),
-        maxListedFiles = 40,
-    )
-    if (projectId == null) return tools
-    return tools.map { tool ->
-        tool.copy(execute = { args ->
-            // Tool sets are frozen across generation steps and approval resumption. Keep the
-            // live check and the complete memory operation ordered with workspace deletion.
-            projectMemoryAccess.whileLive(projectId) { tool.execute(args) }
-                ?: listOf(UIMessagePart.Text(buildJsonObject {
-                    put("error", "This workspace no longer exists. Its memory is unavailable.")
-                }.toString()))
-        })
+    val assignedProject = assistant.workspaceId?.takeUnless { assistant.useGlobalMemory }
+    val writeProject = assignedProject?.takeIf { assistant.writeToProjectMemory }?.toString()
+    val maxReadChars = 2 * assistant.memoryRecallTokenBudget.coerceIn(500, 4_000)
+    return buildList {
+        if (writeProject == null || projectMemoryAccess.isLive(writeProject)) {
+            val tools = buildMemoryTools(
+                memoryRepository, assistant.memoryId, maxReadChars = maxReadChars, maxListedFiles = 40,
+            )
+            addAll(if (writeProject == null) tools else tools.map { it.whileProjectLive(writeProject, projectMemoryAccess) })
+        }
+        if (assignedProject != null) {
+            buildProjectMemoryReadToolIfAvailable(
+                repository = memoryRepository,
+                assistant = assistant,
+                maxReadChars = maxReadChars,
+                workspaceExists = { projectMemoryAccess.isLive(it.toString()) },
+            )?.let { add(it.whileProjectLive(assignedProject.toString(), projectMemoryAccess)) }
+        }
     }
 }
+
+private fun Tool.whileProjectLive(projectId: String, access: WorkspaceMemoryAccess): Tool =
+    copy(execute = { args ->
+        // Tool sets are frozen across steps and approval resumption. Order the bounded tool
+        // operation with local project deletion, without redirecting to a different scope.
+        access.whileLive(projectId) { execute(args) }
+            ?: listOf(UIMessagePart.Text(buildJsonObject {
+                put("error", "This workspace no longer exists. Its memory is unavailable.")
+            }.toString()))
+    })
 
 class InvalidMcpServerNamesException(val names: List<String>) :
     IllegalStateException("Invalid MCP server names: ${names.joinToString(", ")}")

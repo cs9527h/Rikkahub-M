@@ -37,10 +37,19 @@ jobs:
         run: |
           set -euo pipefail
           git fetch --depth=1 origin "$BASE_SHA"
+          # 检查脚本必须取自 base：head 可能是「门禁合入之前」的分支，树里根本没有这个脚本，
+          # 否则每个历史分支都会被判成 exit 2（红在「脚本不存在」而不是「缺证据」）。
+          git checkout "$BASE_SHA" -- scripts/ci/check_regression_evidence.py
           printf '%s' "$PR_BODY" > /tmp/pr-body.md
           python3 scripts/ci/check_regression_evidence.py \
             --base "$BASE_SHA" --head "$HEAD_SHA" --pr-body-file /tmp/pr-body.md
 
       - name: Self-test the checker
         # 运行器不保证装了 pytest；这组用例只用标准库，unittest 直接跑。
-        run: python3 -m unittest scripts.test_ci_scripts.RegressionEvidenceGateTest -v
+        # 用例同样取自 base，理由同上：head 树里可能没有这个测试文件。
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          git checkout "$BASE_SHA" -- scripts/test_ci_scripts.py
+          python3 -m unittest scripts.test_ci_scripts.RegressionEvidenceGateTest -v

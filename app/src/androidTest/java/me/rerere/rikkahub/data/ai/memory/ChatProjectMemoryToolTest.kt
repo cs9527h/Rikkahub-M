@@ -1,4 +1,4 @@
-package me.rerere.rikkahub.data.ai.tools
+package me.rerere.rikkahub.data.ai.memory
 
 import android.content.Context
 import androidx.room.Room
@@ -17,7 +17,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.Tool
 import me.rerere.ai.ui.UIMessagePart
-import me.rerere.rikkahub.data.ai.memory.MemoryScopes
+import me.rerere.rikkahub.data.ai.tools.MemoryToolNames
+import me.rerere.rikkahub.data.ai.tools.createChatMemoryTools
 import me.rerere.rikkahub.data.db.AppDatabase
 import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.model.Assistant
@@ -59,6 +60,7 @@ class ChatProjectMemoryToolTest {
             val tools = createChatMemoryTools(assistant, memories, access)
             val read = tools.single { it.name == MemoryToolNames.READ }
             val write = tools.single { it.name == MemoryToolNames.WRITE }
+            val explicitRead = tools.single { it.name == MemoryToolNames.PROJECT_READ }
             val readArgs = buildJsonObject { put("path", projectPath) }
             val newArgs = buildJsonObject {
                 put("path", newPath)
@@ -75,6 +77,12 @@ class ChatProjectMemoryToolTest {
             assertTrue(liveRead.contains("# Project notes."))
             assertFalse(liveRead.contains("# Private notes."))
             assertFalse(liveRead.contains("# Global notes."))
+            assertTrue(explicitRead.result(readArgs).toString().contains("# Project notes."))
+            val livePrivateTools = createChatMemoryTools(assistant.copy(writeToProjectMemory = false), memories, access)
+            assertTrue(livePrivateTools.single { it.name == MemoryToolNames.READ }.result(readArgs)
+                .toString().contains("# Private notes."))
+            val privateProjectRead = livePrivateTools.single { it.name == MemoryToolNames.PROJECT_READ }
+            assertTrue(privateProjectRead.result(readArgs).toString().contains("# Project notes."))
 
             // The old tool instances still exist after workspace deletion.
             assertEquals(workspace.toString(), access.removeWorkspace(workspace.toString())?.id)
@@ -82,6 +90,11 @@ class ChatProjectMemoryToolTest {
             val revoked = read.result(readArgs)
             assertTrue("error" in revoked)
             assertFalse("files" in revoked)
+            for (projectRead in listOf(explicitRead, privateProjectRead)) {
+                val revokedProjectRead = projectRead.result(readArgs)
+                assertTrue("error" in revokedProjectRead)
+                assertFalse("files" in revokedProjectRead)
+            }
             assertTrue("error" in write.result(newArgs))
             for (scope in listOf(projectScope, privateScope, globalScope)) {
                 assertNull(memories.getFile(scope, newPath))
@@ -92,6 +105,8 @@ class ChatProjectMemoryToolTest {
             val globalTools = createChatMemoryTools(assistant.copy(useGlobalMemory = true), memories, access)
             assertTrue(privateTools.single { it.name == MemoryToolNames.READ }.result(readArgs)
                 .toString().contains("# Private notes."))
+            assertFalse(privateTools.any { it.name == MemoryToolNames.PROJECT_READ })
+            assertFalse(globalTools.any { it.name == MemoryToolNames.PROJECT_READ })
             assertTrue(globalTools.single { it.name == MemoryToolNames.READ }.result(readArgs)
                 .toString().contains("# Global notes."))
         } finally {
