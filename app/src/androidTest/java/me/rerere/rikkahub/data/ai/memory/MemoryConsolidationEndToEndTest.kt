@@ -298,8 +298,14 @@ class MemoryConsolidationEndToEndTest {
             val conversations = conversationRepository(context, db, filesScope)
             val memory = MemoryRepository(db.memoryDao())
             val consolidator = MemoryConsolidator(
-                providers, UsageRecorder(db.usageRecordDao(), diskScope), memory, conversations,
-                db.memoryConsolidationDao(), settings,
+                providerManager = providers,
+                usageRecorder = UsageRecorder(db.usageRecordDao(), diskScope),
+                memoryRepository = memory,
+                conversationRepo = conversations,
+                consolidationDao = db.memoryConsolidationDao(),
+                settingsStore = settings,
+                workspaceDao = db.workspaceDao(),
+                workspaceMemoryAccess = WorkspaceMemoryAccess(db.workspaceDao()),
             )
             suspend fun source(config: ConversationConfig?, marker: String): Uuid {
                 val id = Uuid.random()
