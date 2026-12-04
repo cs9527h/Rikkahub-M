@@ -12,7 +12,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -327,10 +326,9 @@ internal fun MemorySharingSection(
     val candidates = others.filter { it.id != assistant.id && it.enableMemory && !it.useGlobalMemory }
     CardGroup(title = { Text("共享记忆库") }) {
         if (candidates.isEmpty()) {
-            Text(
-                text = "还没有可共享的记忆库。其它助手开启记忆后会出现在这里。",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(vertical = 8.dp),
+            item(
+                headlineContent = { Text("还没有可共享的记忆库") },
+                supportingContent = { Text("其它助手开启记忆后会出现在这里。") },
             )
         }
         candidates.forEach { other ->
