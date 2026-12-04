@@ -10,6 +10,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.model.Conversation
@@ -175,6 +178,58 @@ class ConversationSessionManagerTest {
             observer.cancel()
         } finally {
             rig.close()
+        }
+    }
+
+    @Test
+    fun `flow accessors do not pin placeholder sessions in the registry`() = runTest {
+        val manager = ConversationSessionManager(
+            scope = this,
+            store = FakeConversationStore(),
+            createInitialConversation = { Conversation.ofId(it) },
+            onGenerationFinished = { _, _ -> },
+        )
+        try {
+            val ids = List(4) { Uuid.random() }
+            ids.forEach { id ->
+                // 只为读一个 Flow（Web API 按 id 读会话、浮动窗读状态）就会建出一条会话
+                manager.getConversationFlow(id)
+                manager.getInboxFlow(id)
+            }
+            assertEquals("读 Flow 建出的占位会话同样会进注册表", 4, manager.snapshot().size)
+
+            advanceTimeBy(5_001) // ConversationSession 的空闲回收阈值是 5s
+            runCurrent()
+            assertTrue(
+                "占位会话既没有引用方也没有任务，必须被空闲检查回收，实际还剩 " +
+                    manager.snapshot().map { it.id }.toString(),
+                manager.snapshot().isEmpty(),
+            )
+        } finally {
+            manager.cleanup()
+        }
+    }
+
+    @Test
+    fun `placeholder reclamation never drops a session that has data or a holder`() = runTest {
+        val manager = ConversationSessionManager(
+            scope = this,
+            store = FakeConversationStore(),
+            createInitialConversation = { Conversation.ofId(it) },
+            onGenerationFinished = { _, _ -> },
+        )
+        try {
+            val loading = manager.getOrCreate(Uuid.random())
+            loading.initialize(load = { Conversation.ofId(loading.id) })
+            val held = manager.acquire(Uuid.random())
+
+            advanceTimeBy(5_001)
+            runCurrent()
+
+            assertSame("已经有数据的会话不能因为占位回收被丢掉", loading, manager.get(loading.id))
+            assertSame("页面还持有引用时不能回收", held, manager.get(held.id))
+        } finally {
+            manager.cleanup()
         }
     }
 }
