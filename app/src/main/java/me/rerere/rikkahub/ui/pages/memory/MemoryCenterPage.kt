@@ -129,6 +129,8 @@ import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
 import java.time.LocalDate
 import java.util.Locale
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 
 private enum class CenterSection { HOME, REVIEW, USAGE, TASK_HISTORY, PROJECT }
 
@@ -377,7 +379,7 @@ fun MemoryCenterPage(assistantId: String? = null, path: String? = null) {
                     CenterSection.PROJECT -> {
                         val target = selectedProject
                         if (target == null) {
-                            Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                            Box(Modifier.fillMaxSize().padding(RmSpace.Xxl.value), contentAlignment = Alignment.Center) {
                                 Text(projectUnavailable)
                             }
                         } else {
@@ -407,10 +409,10 @@ fun MemoryCenterPage(assistantId: String? = null, path: String? = null) {
 
             error?.let { message ->
                 Card(
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(RmSpace.Lg.value),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
                 ) {
-                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.padding(RmSpace.Md.value), verticalAlignment = Alignment.CenterVertically) {
                         Text(message, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.weight(1f))
                         TextButton(onClick = { vm.dismissError() }) { Text("知道了") }
                     }
@@ -609,7 +611,7 @@ private fun MemoryCenterHome(
                 onValueChange = { query = it },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                    .padding(start = RmSpace.Lg.value, end = RmSpace.Lg.value, top = RmSpace.Sm.value)
                     .focusRequester(searchFocus),
                 placeholder = { Text("问一句，比如“我之前说过的阅读习惯”") },
                 leadingIcon = {
@@ -626,7 +628,7 @@ private fun MemoryCenterHome(
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(RmTheme.shapes.lg.dp),
             )
         }
 
@@ -634,8 +636,8 @@ private fun MemoryCenterHome(
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(horizontal = RmSpace.Lg.value, vertical = RmSpace.Sm.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Snug.value),
         ) {
             item(key = "assistant-selector") { assistantSelector() }
 
@@ -646,7 +648,7 @@ private fun MemoryCenterHome(
 
             // 2) 记忆库浏览：只换视角，不动聊天配置
             item(key = "scope") {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value)) {
                     SectionTitle("浏览记忆库")
                     ScopeRow(
                         assistantName = assistantLabel,
@@ -674,7 +676,7 @@ private fun MemoryCenterHome(
                     if (browsingElsewhere) {
                         FilledTonalButton(
                             onClick = onFollowAssistantScope,
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            contentPadding = PaddingValues(horizontal = RmSpace.Lg.value, vertical = RmSpace.Sm.value),
                         ) {
                             Text("回到实际使用的记忆库")
                         }
@@ -857,7 +859,7 @@ private fun MemoryCenterHome(
         },
         onDismiss = { deleteTarget = null },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                 Text(deleteTarget?.title.orEmpty())
                 Text("会移到最近删除，可以恢复，也不会再被召回。")
             }
@@ -884,7 +886,7 @@ private fun SectionTitle(text: String) {
         text = text,
         style = MaterialTheme.typography.titleSmallEmphasized,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 4.dp),
+        modifier = Modifier.padding(start = RmSpace.Xs.value),
     )
 }
 
@@ -898,8 +900,8 @@ private fun ScopeRow(
     // 窄屏 / 大字体下两个 chip 会换行，不用固定宽度，避免文字被裁掉
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
     ) {
         FilterChip(
             selected = !useGlobal,
@@ -931,11 +933,11 @@ private fun ScopeRow(
 private fun StatsStrip(files: Int, pending: Int, skipped: Int, lastOrganizedAt: Long) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(RmTheme.shapes.lg.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = RmSpace.Snug.value, vertical = RmSpace.Snug.value),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             StatCell(label = "记忆文件", value = files.toString(), modifier = Modifier.weight(1f))
@@ -1039,15 +1041,15 @@ private fun OrganizeStatusRow(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(RmTheme.shapes.lg.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = RmSpace.Snug.value), verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                 if (status == "running") {
-                    ContainedLoadingIndicator(modifier = Modifier.size(16.dp))
+                    ContainedLoadingIndicator(modifier = Modifier.size(RmSpace.Lg.value))
                 } else {
-                    Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = tint)
+                    Icon(icon, contentDescription = null, modifier = Modifier.size(RmSpace.Lg.value), tint = tint)
                 }
                 Text(
                     text = text,
@@ -1093,7 +1095,7 @@ private fun ActionChips(
     onToggleSearch: () -> Unit,
     onCreateMemory: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Snug.value)) {
         SectionTitle("功能")
         ActionGroup(label = "整理") {
             AssistChip(
@@ -1151,7 +1153,7 @@ private fun ActionChips(
 /** 一组带标题的 chip；FlowRow 保证 360dp 窄屏与 1.3 倍字体下自动换行。 */
 @Composable
 private fun ActionGroup(label: String, content: @Composable FlowRowScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value)) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
@@ -1159,8 +1161,8 @@ private fun ActionGroup(label: String, content: @Composable FlowRowScope.() -> U
         )
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             content = content,
         )
     }
@@ -1172,18 +1174,18 @@ private fun GroupHeader(label: String, count: Int, collapsed: Boolean, onClick: 
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(RmTheme.shapes.bubblePressed.dp),
         color = MaterialTheme.colorScheme.surface,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = RmSpace.Sm.value, vertical = RmSpace.Tight.value),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
         ) {
             Icon(
                 imageVector = if (collapsed) HugeIcons.ArrowDown01 else HugeIcons.ArrowUp01,
                 contentDescription = if (collapsed) "展开" else "折叠",
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(RmSpace.Lg.value),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
@@ -1214,8 +1216,8 @@ private fun ProjectMemoryLibrary(
         .collectAsStateWithLifecycle(initialValue = emptyList())
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(horizontal = RmSpace.Lg.value, vertical = RmSpace.Sm.value),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Snug.value),
     ) {
         item(key = "project-info") {
             Text(
@@ -1322,7 +1324,7 @@ private fun OrganizeDialog(
         onDismissRequest = onDismiss,
         title = { Text("开始整理记忆？") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Snug.value)) {
                 Text("会用 ${plan.destination} 阅读 ${plan.sources.size} 个最近有变化的聊天，整理后保存到$targetLabel。")
                 Text("只发送你在这几个聊天里说过的话，不发送附件、助手回复、人格提示词或已有记忆。")
                 Text(
@@ -1332,7 +1334,7 @@ private fun OrganizeDialog(
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(checked = autoSave, onCheckedChange = onAutoSaveChange)
-                    Spacer(Modifier.size(8.dp))
+                    Spacer(Modifier.size(RmSpace.Sm.value))
                     Column {
                         Text("整理完自动保存有把握的", style = MaterialTheme.typography.bodyMedium)
                         Text("需要确认的会留给你，保存后可以撤销", style = MaterialTheme.typography.labelSmall)
@@ -1372,7 +1374,7 @@ private fun BulkResultDialog(
         onDismissRequest = onDismiss,
         title = { Text("操作完成") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value)) {
                 Text("新增 ${result.saved} 条 · 合并 ${result.merged} 条 · 更新 ${result.updated} 条")
                 Text("跳过 ${result.ignored} 条 · 重复 ${result.duplicate} 条 · 待确认 ${result.pending} 条")
                 if (result.failed > 0) {

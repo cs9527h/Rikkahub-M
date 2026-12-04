@@ -99,6 +99,7 @@ import java.io.FileOutputStream
 import java.time.Instant
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 
 private val IntervalOptions = listOf(6, 12, 24, 72)
@@ -218,8 +219,8 @@ fun BackupPage(vm: BackupVM = koinViewModel()) {
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(horizontal = RmSpace.Lg.value, vertical = RmSpace.Sm.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
         ) {
             CardGroup {
                 item(
@@ -245,7 +246,7 @@ fun BackupPage(vm: BackupVM = koinViewModel()) {
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
             ) {
                 Button(
                     onClick = {
@@ -346,7 +347,7 @@ fun BackupPage(vm: BackupVM = koinViewModel()) {
             onDismissRequest = { /* 进行中不可点掉，避免半成品 */ },
             title = { Text(busyLabel) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                     val fraction = restoreFraction
                     if (fraction != null) {
                         LinearProgressIndicator(
@@ -481,8 +482,8 @@ private fun StorageSheet(
                 .fillMaxHeight(0.9f)
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(horizontal = RmSpace.Lg.value, vertical = RmSpace.Sm.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
         ) {
             Text("存储位置", style = MaterialTheme.typography.titleLarge)
             CardGroup {
@@ -497,7 +498,7 @@ private fun StorageSheet(
             }
 
             when (target) {
-                BackupTarget.LOCAL -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                BackupTarget.LOCAL -> Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                     Text("本机备份保存为你选择的文件，是普通 zip，不加密、不需要口令。")
                     Text(
                         "导出即完整备份：设置 + 聊天记录 + 附件 + API Key，换机拷文件回来直接恢复。",
@@ -618,11 +619,11 @@ private fun RecordsSheet(
                 .fillMaxWidth()
                 .fillMaxHeight(0.85f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = RmSpace.Lg.value, vertical = RmSpace.Sm.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
         ) {
             Text("恢复备份", style = MaterialTheme.typography.titleLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                 RestoreSections.forEach { option ->
                     FilledTonalButton(onClick = { section = option }) {
                         Text(option.label() + if (section == option) " ●" else "")
@@ -630,7 +631,7 @@ private fun RecordsSheet(
                 }
             }
             when (section) {
-                BackupTarget.LOCAL -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                BackupTarget.LOCAL -> Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                     Text("选择备份文件：本应用的完整备份、原版 RikkaHub 的备份（settings.json + rikka_hub.db + 附件）都能直接恢复，聊天记录会一起导入。")
                     Button(onClick = onLocalRestore, enabled = restoringName == null) { Text("选择文件") }
                 }
@@ -668,7 +669,7 @@ private fun <T> BackupList(
             state.data.forEach { item ->
                 val (name, detail) = describe(item)
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = RmSpace.Xs.value),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -710,8 +711,8 @@ private fun AdvancedSheet(
                 .fillMaxWidth()
                 .fillMaxHeight(0.9f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(horizontal = RmSpace.Lg.value, vertical = RmSpace.Sm.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
         ) {
             Text("高级设置", style = MaterialTheme.typography.titleLarge)
             CardGroup(title = { Text("备份范围") }) {
@@ -854,8 +855,8 @@ private fun ImportSheet(
         sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = RmSpace.Lg.value).padding(bottom = RmSpace.Xxxl.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
         ) {
             Text("从其他应用导入", style = MaterialTheme.typography.titleLarge)
             CardGroup {
@@ -978,7 +979,7 @@ private fun CherryProviderPreview(
         onDismissRequest = onDismiss,
         title = { Text("Cherry Studio 导入预览") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                 if (hasProviders) {
                     LazyColumn(Modifier.heightIn(max = 300.dp)) {
                         items(providers.size) { index ->
@@ -990,9 +991,9 @@ private fun CherryProviderPreview(
                                     enabled = !busy,
                                     role = Role.Checkbox,
                                     onValueChange = { selected = if (it) selected + index else selected - index },
-                                ).padding(vertical = 8.dp),
+                                ).padding(vertical = RmSpace.Sm.value),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
                             ) {
                                 Checkbox(checked = checked, onCheckedChange = null, enabled = !busy)
                                 Column {
@@ -1047,7 +1048,7 @@ private fun ChatboxImportPreviewDialog(
         onDismissRequest = onDismiss,
         title = { Text("确认导入 Chatbox 备份") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                 Text(
                     "共 ${preview.sessions.size} 个会话、${preview.providers.size} 个提供商、" +
                         "${preview.imageResourceCount} 张图片资源，已勾选的新条目会被写入。",
@@ -1090,7 +1091,7 @@ private fun ChatboxImportPreviewDialog(
                         }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                     TextButton(
                         enabled = !busy,
                         onClick = {
@@ -1132,9 +1133,9 @@ private fun PreviewCheckRow(
             enabled = enabled,
             role = Role.Checkbox,
             onValueChange = onCheckedChange,
-        ).padding(vertical = 8.dp),
+        ).padding(vertical = RmSpace.Sm.value),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
     ) {
         Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
         Column {

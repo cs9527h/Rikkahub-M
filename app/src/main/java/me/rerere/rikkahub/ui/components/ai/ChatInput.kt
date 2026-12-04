@@ -127,6 +127,8 @@ import me.rerere.rikkahub.ui.pages.chat.VoicePhase
 import me.rerere.rikkahub.ui.pages.chat.VoiceSessionState
 import me.rerere.rikkahub.ui.theme.RmTextEmphasis
 import kotlin.uuid.Uuid
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 
 @Composable
 fun ChatInput(
@@ -239,9 +241,9 @@ fun ChatInput(
                     .widthIn(max = CHAT_CONTENT_MAX_WIDTH)
                     .fillMaxWidth()
                     .windowInsetsPadding(composerInsets)
-                    .padding(horizontal = 8.dp)
-                    .padding(bottom = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(horizontal = RmSpace.Sm.value)
+                    .padding(bottom = RmSpace.Sm.value),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
             ) {
                 MessageQueuePanel(
                     state = messageQueue,
@@ -266,8 +268,8 @@ fun ChatInput(
                     color = if (settings.displaySetting.enableBlurEffect) Color.Transparent else containerColor,
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        modifier = Modifier.padding(horizontal = RmSpace.Sm.value, vertical = RmSpace.Xs.value),
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value)
                     ) {
                         if (voiceState.phase != VoicePhase.Off) {
                             VoiceModeRow(
@@ -297,20 +299,20 @@ fun ChatInput(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 4.dp),
+                                .padding(horizontal = RmSpace.Xs.value),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                         ) {
                             Row(
                                 modifier = Modifier.weight(1f),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value),
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .weight(1f, fill = false)
                                         .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value)
                                 ) {
                                     // Model Picker
                                     ModelSelectorButton(
@@ -515,17 +517,17 @@ private fun TextInputRow(
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)
     ) {
         if (state.isEditing()) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(RmTheme.shapes.card.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 4.dp),
+                        .padding(horizontal = 14.dp, vertical = RmSpace.Xs.value),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(text = stringResource(R.string.editing))
@@ -685,7 +687,7 @@ private fun TextInputRow(
             // 输入框会从 56dp 一下长到 80dp，这就是"打字时输入框突然变胖"的来源。
             // 收到 12/6 之后聚焦高度 48+12=60dp，文字也不再被 16dp 空白架空。
             // 高度下限仍是 M3 的 TextFieldDefaults.MinHeight = 56dp（改它需要重写 decorationBox），多行扩展不变。
-            contentPadding = PaddingValues(start = 12.dp, top = 6.dp, end = 12.dp, bottom = 6.dp),
+            contentPadding = PaddingValues(start = RmSpace.Md.value, top = RmSpace.Tight.value, end = RmSpace.Md.value, bottom = RmSpace.Tight.value),
             lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Sentences,
@@ -705,7 +707,7 @@ private fun TextInputRow(
             trailingIcon = {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                 ) {
                     if (isFocused) {
                         IconButton(
@@ -750,14 +752,14 @@ private fun CompletionPopup(
             .fillMaxWidth()
             .heightIn(max = 280.dp),
         shape = RoundedCornerShape(18.dp),
-        tonalElevation = 2.dp,
+        tonalElevation = RmSpace.Hairline.value,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 4.dp),
+                .padding(vertical = RmSpace.Xs.value),
         ) {
             items(
                 items = completionList.items,
@@ -769,9 +771,9 @@ private fun CompletionPopup(
                     color = Color.Transparent,
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = RmSpace.Md.value, vertical = RmSpace.Sm.value),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Snug.value),
                     ) {
                         item.icon?.let { icon ->
                             Icon(
@@ -783,7 +785,7 @@ private fun CompletionPopup(
                         }
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value),
                         ) {
                             Text(
                                 text = item.label,
@@ -861,7 +863,7 @@ private fun QuickMessageButton(
                         ),
                 ) {
                     Column(
-                        modifier = Modifier.padding(8.dp)
+                        modifier = Modifier.padding(RmSpace.Sm.value)
                     ) {
                         Text(
                             text = quickMessage.title,
@@ -907,14 +909,14 @@ private fun FullScreenEditor(
                 modifier = Modifier
                     .widthIn(max = 800.dp)
                     .fillMaxHeight(0.9f),
-                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+                shape = RoundedCornerShape(topStart = RmSpace.Lg.value, topEnd = RmSpace.Lg.value)
             ) {
                 Column(
                     modifier = Modifier
-                        .padding(8.dp)
+                        .padding(RmSpace.Sm.value)
                         .fillMaxSize(),
                     horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 ) {
                     Row {
                         TextButton(
@@ -927,9 +929,9 @@ private fun FullScreenEditor(
                     TextField(
                         state = textState,
                         modifier = Modifier
-                            .padding(bottom = 2.dp)
+                            .padding(bottom = RmSpace.Hairline.value)
                             .fillMaxSize(),
-                        shape = RoundedCornerShape(32.dp),
+                        shape = RoundedCornerShape(RmSpace.Xxxl.value),
                         placeholder = {
                             Text(placeholder)
                         },
@@ -956,10 +958,10 @@ private fun QuotedInputRow(state: ChatInputState) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(RmTheme.shapes.bubblePressed.dp),
     ) {
         Row(
-            modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+            modifier = Modifier.padding(start = RmSpace.Md.value, top = RmSpace.Sm.value, bottom = RmSpace.Sm.value, end = RmSpace.Xs.value),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {

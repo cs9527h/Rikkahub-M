@@ -122,6 +122,8 @@ import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import java.io.File
 import kotlin.uuid.Uuid
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 
 @Composable
 fun ImageGenPage(
@@ -188,7 +190,7 @@ fun ImageGenPage(
                     .clickable {
                         navController.navigate(Screen.MediaCreationSessions) { launchSingleTop = true }
                     }
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .padding(horizontal = RmSpace.Lg.value, vertical = RmSpace.Xs.value)
             )
             HorizontalPager(
                 state = pagerState,
@@ -291,10 +293,10 @@ private fun ImageGenScreen(
     }
 
     Column(
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp)
+            .padding(RmSpace.Lg.value)
             .imePadding()
     ) {
         Box(
@@ -304,7 +306,7 @@ private fun ImageGenScreen(
                 .verticalScroll(rememberScrollState()),
         ) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
             ) {
                 (0 until minOf(2, currentGeneratedImages.size)).forEach { index ->
                     val image = currentGeneratedImages[index]
@@ -315,7 +317,7 @@ private fun ImageGenScreen(
                         modifier = Modifier
                             .weight(1f)
                             .aspectRatio(1f)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(RmSpace.Sm.value))
                             .clickable { showPreview = true },
                         contentScale = ContentScale.Crop
                     )
@@ -393,7 +395,7 @@ private fun InputBar(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
     ) {
         if (referenceImages.isNotEmpty()) {
             ReferenceImagesRow(
@@ -417,7 +419,7 @@ private fun InputBar(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ModelSelector(
@@ -465,7 +467,7 @@ private fun InputBar(
                     }
                 },
                 enabled = isGenerating || canSend,
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(RmSpace.Huge.value),
                 shape = CircleShape,
                 color = when {
                     isGenerating -> MaterialTheme.colorScheme.errorContainer
@@ -485,7 +487,7 @@ private fun InputBar(
                             !canSend -> RmTextEmphasis.disabled(MaterialTheme.colorScheme)
                             else -> MaterialTheme.colorScheme.onPrimary
                         },
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(RmSpace.Xl.value)
                     )
                 }
             }
@@ -502,12 +504,12 @@ private fun ReferenceImagesRow(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
     ) {
         images.forEach { image ->
             Surface(
                 modifier = Modifier.size(56.dp),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(RmTheme.shapes.bubblePressed.dp),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
@@ -524,7 +526,7 @@ private fun ReferenceImagesRow(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(3.dp)
-                            .size(20.dp),
+                            .size(RmSpace.Xl.value),
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f),
                     ) {
@@ -533,7 +535,7 @@ private fun ReferenceImagesRow(
                                 imageVector = HugeIcons.Delete01,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.inverseOnSurface,
-                                modifier = Modifier.size(12.dp)
+                                modifier = Modifier.size(RmSpace.Md.value)
                             )
                         }
                     }
@@ -623,7 +625,7 @@ private fun ImageGalleryScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         if (selectionMode) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = RmSpace.Sm.value),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -660,7 +662,7 @@ private fun ImageGalleryScreen(
                             modifier = Modifier.size(64.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(RmSpace.Lg.value))
                         Text(
                             text = stringResource(R.string.imggen_page_no_generated_images),
                             style = MaterialTheme.typography.bodyLarge,
@@ -672,9 +674,9 @@ private fun ImageGalleryScreen(
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
-                    contentPadding = PaddingValues(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(RmSpace.Lg.value),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     items(
@@ -700,7 +702,7 @@ private fun ImageGalleryScreen(
                                     onLongClickLabel = stringResource(R.string.imggen_page_select_image)
                                 ),
                                 border = if (it.id in selectedImages) {
-                                    BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                                    BorderStroke(RmSpace.Hairline.value, MaterialTheme.colorScheme.primary)
                                 } else null
                             ) {
                                 Column {
@@ -726,8 +728,8 @@ private fun ImageGalleryScreen(
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                            .padding(RmSpace.Sm.value),
+                                        verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)
                                     ) {
                                         Column {
                                             Text(
@@ -752,12 +754,12 @@ private fun ImageGalleryScreen(
                                                         type = ToastType.Success
                                                     )
                                                 },
-                                                modifier = Modifier.size(32.dp)
+                                                modifier = Modifier.size(RmSpace.Xxxl.value)
                                             ) {
                                                 Icon(
                                                     imageVector = HugeIcons.Copy01,
                                                     contentDescription = "Copy prompt",
-                                                    modifier = Modifier.size(16.dp)
+                                                    modifier = Modifier.size(RmSpace.Lg.value)
                                                 )
                                             }
 
@@ -784,23 +786,23 @@ private fun ImageGalleryScreen(
                                                         }
                                                     }
                                                 },
-                                                modifier = Modifier.size(32.dp)
+                                                modifier = Modifier.size(RmSpace.Xxxl.value)
                                             ) {
                                                 Icon(
                                                     imageVector = HugeIcons.FloppyDisk,
                                                     contentDescription = stringResource(R.string.imggen_page_save),
-                                                    modifier = Modifier.size(16.dp)
+                                                    modifier = Modifier.size(RmSpace.Lg.value)
                                                 )
                                             }
 
                                             IconButton(
                                                 onClick = { vm.deleteImage(it) },
-                                                modifier = Modifier.size(32.dp)
+                                                modifier = Modifier.size(RmSpace.Xxxl.value)
                                             ) {
                                                 Icon(
                                                     imageVector = HugeIcons.Delete01,
                                                     contentDescription = stringResource(R.string.imggen_page_delete),
-                                                    modifier = Modifier.size(16.dp),
+                                                    modifier = Modifier.size(RmSpace.Lg.value),
                                                     tint = MaterialTheme.colorScheme.error
                                                 )
                                             }
@@ -841,9 +843,9 @@ private fun SettingsBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .padding(horizontal = RmSpace.Lg.value, vertical = RmSpace.Sm.value)
                 .imePadding(),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value)
         ) {
             Text(
                 text = stringResource(R.string.imggen_page_settings_title),
@@ -866,8 +868,8 @@ private fun SettingsBottomSheet(
                 label = { Text("Image Size") }
             ) {
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)
                 ) {
                     ImageGenSize.entries.forEach { sizeOption ->
                         FilterChip(
@@ -878,7 +880,7 @@ private fun SettingsBottomSheet(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(RmSpace.Sm.value))
 
                 OutlinedTextField(
                     value = size,
@@ -891,7 +893,7 @@ private fun SettingsBottomSheet(
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(RmSpace.Lg.value))
         }
     }
 }

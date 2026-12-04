@@ -132,6 +132,9 @@ import me.rerere.rikkahub.ui.pages.setting.components.label
 import me.rerere.rikkahub.ui.pages.setting.components.typeName
 import java.io.File
 import kotlin.uuid.Uuid
+import me.rerere.rikkahub.ui.theme.RmShapeTokens
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 
 /**
  * 输入区的内容是从时间线上的一条记录填回来的：生成的结果会成为它的新版本。退出后内容保留，生成时另起一条。
@@ -140,7 +143,7 @@ import kotlin.uuid.Uuid
 internal fun EditingBar(onStop: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -162,8 +165,8 @@ internal fun EditingBar(onStop: () -> Unit, modifier: Modifier = Modifier) {
             modifier = Modifier
                 .clip(CircleShape)
                 .clickable(onClick = onStop)
-                .padding(4.dp)
-                .size(16.dp),
+                .padding(RmSpace.Xs.value)
+                .size(RmSpace.Lg.value),
         )
     }
 }
@@ -196,7 +199,7 @@ internal fun ModelButton(model: MediaGenerationModel?, onClick: () -> Unit) {
                 Icon(
                     imageVector = HugeIcons.Image02,
                     contentDescription = selectModel,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(RmSpace.Xl.value),
                 )
             }
         }
@@ -286,7 +289,7 @@ internal fun AssetRow(
 
     Row(
         modifier = modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
     ) {
         frameRoles.forEach { role ->
             val asset = assets.lastOrNull { it.type == MediaCreationAssetType.IMAGE && it.role == role }
@@ -302,7 +305,7 @@ internal fun AssetRow(
 }
 
 private val AssetTileSize = 60.dp
-private val AssetTileShape = RoundedCornerShape(12.dp)
+private val AssetTileShape = RoundedCornerShape(RmShapeTokens().bubblePressed.dp)
 
 @Composable
 private fun AssetTile(
@@ -319,7 +322,7 @@ private fun AssetTile(
         MediaThumbnail(
             file = file,
             isVideo = isVideo,
-            playIconSize = 10.dp,
+            playIconSize = RmSpace.Snug.value,
             modifier = Modifier
                 .fillMaxSize()
                 .clip(AssetTileShape)
@@ -334,7 +337,7 @@ private fun AssetTile(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp))
+                    .clip(RoundedCornerShape(bottomStart = RmSpace.Md.value, bottomEnd = RmSpace.Md.value))
                     .background(MediaThumbnailLabelScrim)
                     .padding(vertical = 1.dp),
             )
@@ -343,7 +346,7 @@ private fun AssetTile(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(3.dp)
-                .size(20.dp)
+                .size(RmSpace.Xl.value)
                 .clip(CircleShape)
                 .background(Color.Black.copy(alpha = 0.55f))
                 .clickable(onClick = onRemove),
@@ -353,7 +356,7 @@ private fun AssetTile(
                 imageVector = HugeIcons.Cancel01,
                 contentDescription = stringResource(R.string.media_creation_page_remove),
                 tint = Color.White,
-                modifier = Modifier.size(12.dp),
+                modifier = Modifier.size(RmSpace.Md.value),
             )
         }
         DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
@@ -438,25 +441,25 @@ internal fun AssetPickerSheet(
 
         // 一行两个，放不下的换到下一行
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
             maxItemsInEachRow = 2,
         ) {
             OutlinedButton(onClick = onPickImages, modifier = Modifier.weight(1f)) {
                 Icon(HugeIcons.Image02, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(8.dp))
+                Spacer(Modifier.size(RmSpace.Sm.value))
                 Text(stringResource(R.string.media_creation_page_gallery_image))
             }
             if (acceptsVideo) {
                 OutlinedButton(onClick = onPickVideo, modifier = Modifier.weight(1f)) {
                     Icon(HugeIcons.Video01, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.size(8.dp))
+                    Spacer(Modifier.size(RmSpace.Sm.value))
                     Text(stringResource(R.string.media_creation_page_gallery_video))
                 }
             }
             OutlinedButton(onClick = onSketch, modifier = Modifier.weight(1f)) {
                 Icon(HugeIcons.PaintBoard, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(8.dp))
+                Spacer(Modifier.size(RmSpace.Sm.value))
                 Text(stringResource(R.string.sketch))
             }
         }
@@ -471,14 +474,14 @@ internal fun AssetPickerSheet(
                 text = stringResource(R.string.media_creation_page_recent_outputs_empty),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 16.dp),
+                modifier = Modifier.padding(vertical = RmSpace.Lg.value),
             )
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 96.dp),
                 modifier = Modifier.heightIn(max = 360.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
             ) {
                 items(recentOutputs, key = { it.output.path }) { item ->
                     MediaThumbnail(
@@ -487,7 +490,7 @@ internal fun AssetPickerSheet(
                         poster = item.output.posterPath?.let(resolve),
                         modifier = Modifier
                             .aspectRatio(1f)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(RmSpace.Sm.value))
                             .clickable { onSelect(item.output) },
                     )
                 }
@@ -522,22 +525,22 @@ internal fun ModelSheet(
                 text = stringResource(R.string.media_creation_page_no_models),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 16.dp),
+                modifier = Modifier.padding(vertical = RmSpace.Lg.value),
             )
         } else {
             LazyColumn(
                 modifier = Modifier.heightIn(max = 420.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
             ) {
                 groups.forEach { (provider, models) ->
                     item(key = "provider-${provider.id}") {
                         Row(
-                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(top = RmSpace.Sm.value, bottom = RmSpace.Xs.value),
+                            horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             val name = provider.name.ifEmpty { provider.typeName }
-                            AutoAIIcon(name = name, modifier = Modifier.size(20.dp))
+                            AutoAIIcon(name = name, modifier = Modifier.size(RmSpace.Xl.value))
                             Text(
                                 text = name,
                                 style = MaterialTheme.typography.labelLarge,
@@ -570,20 +573,20 @@ private fun ModelRow(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(RmTheme.shapes.bubblePressed.dp),
         color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(horizontal = RmSpace.Md.value, vertical = RmSpace.Md.value),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Snug.value),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = if (model.kind == MediaKind.VIDEO) HugeIcons.Video01 else HugeIcons.Image02,
                 contentDescription = null,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(RmSpace.Xl.value),
             )
             Text(
                 text = model.name,
@@ -633,7 +636,7 @@ internal fun ParamsSheet(
             title = stringResource(R.string.media_creation_page_params_title),
             hint = changed.joinToString(" · ")
                 .ifEmpty { stringResource(R.string.media_creation_page_param_default) },
-            modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
+            modifier = Modifier.padding(start = RmSpace.Sm.value, bottom = RmSpace.Sm.value),
         ) {
             // 这里不放形状，参数多的时候要把高度留给下面的列表
             TextButton(
@@ -648,7 +651,7 @@ internal fun ParamsSheet(
             modifier = Modifier
                 .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
         ) {
             if (MediaGenerationParameter.ASPECT_RATIO in supported) {
                 TextParam(
@@ -746,7 +749,7 @@ private fun <T> PresetChips(
 ) {
     FlowRow(
         modifier = Modifier.selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
     ) {
         if (default == null) {
             PresetButton(
@@ -807,11 +810,11 @@ private fun AspectRatioIcon(value: String) {
             color = color,
             topLeft = Offset((size.width - frame.width) / 2, (size.height - frame.height) / 2),
             size = frame,
-            cornerRadius = CornerRadius(2.dp.toPx()),
+            cornerRadius = CornerRadius(RmSpace.Hairline.value.toPx()),
             style = Stroke(
                 width = strokeWidth,
                 pathEffect = if (ratio == null) {
-                    PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 2.dp.toPx()))
+                    PathEffect.dashPathEffect(floatArrayOf(RmSpace.Hairline.value.toPx(), RmSpace.Hairline.value.toPx()))
                 } else {
                     null
                 },
@@ -962,10 +965,10 @@ private fun ComposerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 16.dp)
+                .padding(horizontal = RmSpace.Lg.value)
+                .padding(bottom = RmSpace.Lg.value)
                 .imePadding(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
             content = content,
         )
     }

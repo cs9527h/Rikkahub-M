@@ -79,6 +79,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 // 排行里单独列出的条目数，其余并成「其他」
 private const val RANKING_LIMIT = 8
@@ -115,48 +116,48 @@ fun StatsPage(vm: StatsVM = koinViewModel()) {
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = padding + PaddingValues(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = padding + PaddingValues(RmSpace.Sm.value),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             ) {
                 item {
                     HeatmapCard(
                         requestsPerDay = stats.requestsPerDay,
-                        modifier = Modifier.padding(horizontal = 8.dp),
+                        modifier = Modifier.padding(horizontal = RmSpace.Sm.value),
                     )
                 }
                 item {
                     StatsGrid(
                         stats = stats,
-                        modifier = Modifier.padding(horizontal = 8.dp),
+                        modifier = Modifier.padding(horizontal = RmSpace.Sm.value),
                     )
                 }
                 item {
                     UsageHeader(
                         range = range,
                         onRangeChange = vm::setRange,
-                        modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 16.dp),
+                        modifier = Modifier.padding(start = RmSpace.Sm.value, end = RmSpace.Sm.value, top = RmSpace.Lg.value),
                     )
                 }
                 usage?.let { usage ->
                     if (usage.totals.promptTokens + usage.totals.completionTokens == 0L) {
                         item {
-                            EmptyUsageCard(modifier = Modifier.padding(horizontal = 8.dp))
+                            EmptyUsageCard(modifier = Modifier.padding(horizontal = RmSpace.Sm.value))
                         }
                     } else {
                         item {
-                            UsageTotalsGrid(usage = usage, modifier = Modifier.padding(horizontal = 8.dp))
+                            UsageTotalsGrid(usage = usage, modifier = Modifier.padding(horizontal = RmSpace.Sm.value))
                         }
                         if (usage.costs.isNotEmpty()) {
                             item {
                                 UsageCostCard(
                                     costs = usage.costs,
                                     unpricedModels = usage.models.count { it.currency == null },
-                                    modifier = Modifier.padding(horizontal = 8.dp),
+                                    modifier = Modifier.padding(horizontal = RmSpace.Sm.value),
                                 )
                             }
                         }
                         item {
-                            UsageTrendCard(usage = usage, modifier = Modifier.padding(horizontal = 8.dp))
+                            UsageTrendCard(usage = usage, modifier = Modifier.padding(horizontal = RmSpace.Sm.value))
                         }
                         item {
                             RankingCard(
@@ -165,14 +166,14 @@ fun StatsPage(vm: StatsVM = koinViewModel()) {
                                     (model.name ?: stringResource(R.string.stats_page_unknown_model)) to
                                         model.totalTokens
                                 },
-                                modifier = Modifier.padding(horizontal = 8.dp),
+                                modifier = Modifier.padding(horizontal = RmSpace.Sm.value),
                             )
                         }
                         item {
                             RankingCard(
                                 title = stringResource(R.string.stats_page_by_source),
                                 items = usage.sources.map { source -> sourceLabel(source) to source.totalTokens },
-                                modifier = Modifier.padding(horizontal = 8.dp),
+                                modifier = Modifier.padding(horizontal = RmSpace.Sm.value),
                             )
                         }
                     }
@@ -189,8 +190,8 @@ private fun HeatmapCard(requestsPerDay: Map<LocalDate, Int>, modifier: Modifier 
         colors = CustomColors.cardColorsOnSurfaceContainer,
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(RmSpace.Lg.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
         ) {
             Text(stringResource(R.string.stats_page_heatmap_title), style = MaterialTheme.typography.titleMedium)
 
@@ -198,7 +199,7 @@ private fun HeatmapCard(requestsPerDay: Map<LocalDate, Int>, modifier: Modifier 
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -206,11 +207,11 @@ private fun HeatmapCard(requestsPerDay: Map<LocalDate, Int>, modifier: Modifier 
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.width(2.dp))
+                Spacer(Modifier.width(RmSpace.Hairline.value))
                 listOf(0f, 0.25f, 0.5f, 0.75f, 1f).forEach { alpha ->
                     HeatmapCell(alpha = alpha, sizeDp = 10)
                 }
-                Spacer(Modifier.width(2.dp))
+                Spacer(Modifier.width(RmSpace.Hairline.value))
                 Text(
                     text = stringResource(R.string.stats_page_heatmap_more),
                     style = MaterialTheme.typography.labelSmall,
@@ -234,7 +235,7 @@ private fun ChatHeatmap(requestsPerDay: Map<LocalDate, Int>) {
     val q2 = activeCounts.getOrElse((activeCounts.size * 0.50).toInt()) { 2 }
     val q3 = activeCounts.getOrElse((activeCounts.size * 0.75).toInt()) { 3 }
     val cellSize = 11.dp
-    val cellSpacing = 2.dp
+    val cellSpacing = RmSpace.Hairline.value
     // Month label row height
     val monthLabelHeight = 14.dp
 
@@ -252,13 +253,13 @@ private fun ChatHeatmap(requestsPerDay: Map<LocalDate, Int>) {
     // Shared scroll state so month labels + grid scroll together
     val scrollState = rememberScrollState(initial = Int.MAX_VALUE)
 
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)) {
         // Fixed left column: spacer for month label row + DOW labels
         Column(
-            modifier = Modifier.width(12.dp),
+            modifier = Modifier.width(RmSpace.Md.value),
             verticalArrangement = Arrangement.spacedBy(cellSpacing),
         ) {
-            Spacer(Modifier.height(monthLabelHeight + 2.dp))
+            Spacer(Modifier.height(monthLabelHeight + RmSpace.Hairline.value))
             dowLabels.forEach { label ->
                 Box(
                     modifier = Modifier.size(cellSize),
@@ -279,7 +280,7 @@ private fun ChatHeatmap(requestsPerDay: Map<LocalDate, Int>) {
         // Scrollable area: month labels + heatmap grid share one scroll state
         Column(
             modifier = Modifier.horizontalScroll(scrollState),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value),
         ) {
             // Month labels row
             Row(horizontalArrangement = Arrangement.spacedBy(cellSpacing)) {
@@ -357,10 +358,10 @@ private fun HeatmapCell(alpha: Float, sizeDp: Int) {
 private fun StatsGrid(stats: AppStats, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             modifier = Modifier.fillMaxWidth(),
         ) {
             StatCard(
@@ -390,7 +391,7 @@ private fun StatsGrid(stats: AppStats, modifier: Modifier = Modifier) {
 private fun UsageHeader(range: UsageRange, onRangeChange: (UsageRange) -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
     ) {
         Text(
             text = stringResource(R.string.stats_page_usage_title),
@@ -423,7 +424,7 @@ private fun EmptyUsageCard(modifier: Modifier = Modifier) {
             text = stringResource(R.string.stats_page_no_usage),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(24.dp),
+            modifier = Modifier.padding(RmSpace.Xxl.value),
         )
     }
 }
@@ -439,8 +440,8 @@ private fun UsageCostCard(
         colors = CustomColors.cardColorsOnSurfaceContainer,
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(RmSpace.Lg.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         ) {
             Text(
                 text = "费用估算",
@@ -490,10 +491,10 @@ private fun UsageTotalsGrid(usage: UsageStats, modifier: Modifier = Modifier) {
     val totals = usage.totals
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             modifier = Modifier.fillMaxWidth(),
         ) {
             StatCard(
@@ -510,7 +511,7 @@ private fun UsageTotalsGrid(usage: UsageStats, modifier: Modifier = Modifier) {
             )
         }
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             modifier = Modifier.fillMaxWidth(),
         ) {
             StatCard(
@@ -532,7 +533,7 @@ private fun UsageTotalsGrid(usage: UsageStats, modifier: Modifier = Modifier) {
             )
         }
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             modifier = Modifier.fillMaxWidth(),
         ) {
             StatCard(
@@ -557,7 +558,7 @@ private fun UsageTotalsGrid(usage: UsageStats, modifier: Modifier = Modifier) {
         // 推理 Token 已含在输出里，单列一张卡只做拆分展示，不参与上面的加总
         if (totals.reasoningTokens > 0) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 StatCard(
@@ -600,8 +601,8 @@ private fun UsageTrendCard(usage: UsageStats, modifier: Modifier = Modifier) {
 
     Card(modifier = modifier.fillMaxWidth(), colors = CustomColors.cardColorsOnSurfaceContainer) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(RmSpace.Lg.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
         ) {
             Text(
                 text = stringResource(
@@ -635,7 +636,7 @@ private fun UsageReadout(
     cacheWriteTokens: Long,
     completionTokens: Long,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value)) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
@@ -645,7 +646,7 @@ private fun UsageReadout(
             text = formatTokens(promptTokens + completionTokens),
             style = MaterialTheme.typography.headlineSmall,
         )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value)) {
             listOf(
                 R.string.chat_message_usage_input to promptTokens,
                 R.string.chat_message_usage_cached to cachedTokens,
@@ -696,15 +697,15 @@ private fun UsageColumnChart(
             .height(180.dp)
             .pointerInput(points.size, axisWidth) {
                 detectTapGestures { offset ->
-                    val plotLeft = axisWidth + 8.dp.toPx()
+                    val plotLeft = axisWidth + RmSpace.Sm.value.toPx()
                     if (points.isEmpty() || offset.x < plotLeft) return@detectTapGestures
                     val slot = (size.width - plotLeft) / points.size
                     onSelect(((offset.x - plotLeft) / slot).toInt().coerceIn(points.indices))
                 }
             },
     ) {
-        val plotLeft = axisWidth + 8.dp.toPx()
-        val xLabelHeight = (xLabels.maxOfOrNull { it.second.size.height } ?: 0) + 6.dp.toPx()
+        val plotLeft = axisWidth + RmSpace.Sm.value.toPx()
+        val xLabelHeight = (xLabels.maxOfOrNull { it.second.size.height } ?: 0) + RmSpace.Tight.value.toPx()
         val plotTop = yLabels.first().size.height / 2f
         val plotBottom = size.height - xLabelHeight
         val plotHeight = plotBottom - plotTop
@@ -725,9 +726,9 @@ private fun UsageColumnChart(
         if (points.isEmpty() || axisMax <= 0) return@Canvas
         val slot = plotWidth / points.size
         // 柱宽最多 24dp，相邻柱子之间留 2dp 空隙；90 天这种密集的范围空隙按比例缩小，柱子才不会细成线
-        val gap = minOf(2.dp.toPx(), slot * 0.3f)
-        val barWidth = minOf(24.dp.toPx(), slot - gap).coerceAtLeast(1f)
-        val radius = minOf(4.dp.toPx(), barWidth / 2)
+        val gap = minOf(RmSpace.Hairline.value.toPx(), slot * 0.3f)
+        val barWidth = minOf(RmSpace.Xxl.value.toPx(), slot - gap).coerceAtLeast(1f)
+        val radius = minOf(RmSpace.Xs.value.toPx(), barWidth / 2)
         points.forEachIndexed { index, point ->
             if (point.totalTokens <= 0) return@forEachIndexed
             val height = (point.totalTokens.toFloat() / axisMax * plotHeight).coerceAtLeast(1.dp.toPx())
@@ -781,8 +782,8 @@ private fun RankingCard(title: String, items: List<Pair<String, Long>>, modifier
 
     Card(modifier = modifier.fillMaxWidth(), colors = CustomColors.cardColorsOnSurfaceContainer) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(RmSpace.Lg.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
         ) {
             Text(text = title, style = MaterialTheme.typography.titleMedium)
             rows.forEach { (label, tokens) ->
@@ -800,10 +801,10 @@ private fun RankingCard(title: String, items: List<Pair<String, Long>>, modifier
 @Composable
 private fun RankingRow(label: String, tokens: Long, fraction: Float, share: Float) {
     val barColor = MaterialTheme.colorScheme.primary
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         ) {
             Text(
                 text = label,
@@ -821,10 +822,10 @@ private fun RankingRow(label: String, tokens: Long, fraction: Float, share: Floa
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(8.dp)
+                .height(RmSpace.Sm.value)
         ) {
             val width = (size.width * fraction).coerceAtLeast(size.height)
-            val radius = CornerRadius(minOf(4.dp.toPx(), size.height / 2))
+            val radius = CornerRadius(minOf(RmSpace.Xs.value.toPx(), size.height / 2))
             // 起点贴着左侧基线保持方角，末端圆角
             val path = Path().apply {
                 addRoundRect(
@@ -872,14 +873,14 @@ private fun StatCard(
 ) {
     Card(modifier = modifier, colors = CustomColors.cardColorsOnSurfaceContainer) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(RmSpace.Lg.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(RmSpace.Xl.value),
             )
             Text(
                 text = value,
