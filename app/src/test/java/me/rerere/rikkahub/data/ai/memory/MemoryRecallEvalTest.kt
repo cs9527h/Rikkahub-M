@@ -900,6 +900,14 @@ class MemoryRecallEvalTest {
         val similarHits = similar.count { it.third in 1..TOP_K }
         println("RM-033 holdout paraphrase $paraphraseHits/${paraphrase.size}，similar $similarHits/${similar.size}")
 
+        val noAnswerAnswered = results.count { it.first.expected == null && it.second.isNotEmpty() }
+        // #558 之后应用语料仍是 4/4（改密码、PDF、指纹解锁、同步微信），
+        // 由密码/生物识别属性与点名对象补齐后应为 0；闸门只允许留 1 条，避免数字回潮。
+        assertTrue(
+            "应用语料无答案误召回 $noAnswerAnswered/4，不得回到 4/4",
+            noAnswerAnswered <= 1,
+        )
+
         // 闸门只压住「明显退化」，不把 holdout 当第二套训练集：
         assertTrue("同义改写 holdout 不应低于 9/16（实测 10/16）", paraphraseHits >= 9)
         assertTrue("相似主题 holdout 不应低于 5/6（实测 6/6）", similarHits >= 5)
