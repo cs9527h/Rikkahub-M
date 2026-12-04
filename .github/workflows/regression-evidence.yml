@@ -25,6 +25,10 @@ concurrency:
 jobs:
   evidence:
     name: Regression evidence (RM-072)
+    # 逐 PR 门禁只对 PR 有意义：push 到 master 时 pull_request.* 上下文全是空的，
+    # 之前这个 job 在 push 上拿空 BASE_SHA 跑 `git fetch`，直接 exit 128 把主线刷红。
+    # 主线那一侧的「历史修复是否带测试」由下面的 fix-coverage job 负责。
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
