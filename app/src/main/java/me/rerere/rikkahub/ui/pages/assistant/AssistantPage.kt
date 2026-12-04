@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.Settings
@@ -145,7 +146,7 @@ fun AssistantPage(vm: AssistantVM = koinViewModel()) {
                 .padding(it)
                 .padding(top = 16.dp)
                 .consumeWindowInsets(it),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         ) {
             val lazyListState = rememberLazyListState()
             val isFiltering = selectedTagIds.isNotEmpty() || searchQuery.isNotBlank()
@@ -201,7 +202,7 @@ fun AssistantPage(vm: AssistantVM = koinViewModel()) {
                     .fillMaxSize()
                     .imePadding(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 state = lazyListState,
             ) {
                 items(filteredAssistants, key = { assistant -> assistant.id }) { assistant ->
@@ -277,7 +278,7 @@ fun AssistantPage(vm: AssistantVM = koinViewModel()) {
                     role = Role.Checkbox,
                     onValueChange = { cloneWithMemories = it },
                 ),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Checkbox(checked = cloneWithMemories, onCheckedChange = null)
@@ -303,7 +304,7 @@ private fun AssistantTagsFilterRow(
         }
 
         LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             modifier = Modifier.padding(horizontal = 16.dp),
             state = tagsListState
         ) {
@@ -313,7 +314,7 @@ private fun AssistantTagsFilterRow(
                 ) { isDragging ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)
                     ) {
                         FilterChip(
                             onClick = {
@@ -365,7 +366,7 @@ private fun AssistantCreationSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value)
             ) {
                 OutlinedTextField(
                     value = assistant.name,
@@ -391,7 +392,7 @@ private fun AssistantCreationSheet(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value, Alignment.End)
                 ) {
                     TextButton(
                         onClick = {
@@ -433,7 +434,7 @@ private fun AssistantItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
             verticalAlignment = Alignment.CenterVertically
         ) {
             UIAvatar(
@@ -446,7 +447,7 @@ private fun AssistantItem(
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
             ) {
 
                 Text(
@@ -457,7 +458,7 @@ private fun AssistantItem(
                 )
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (assistant.enableMemory) {

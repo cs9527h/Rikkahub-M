@@ -61,6 +61,7 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.Download01
 import me.rerere.hugeicons.stroke.LinkSquare02
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.data.db.entity.ManagedFileEntity
 import me.rerere.rikkahub.data.files.MANAGED_FILE_MARKDOWN_PREVIEW_BYTES
 import me.rerere.rikkahub.data.files.MANAGED_FILE_TEXT_PREVIEW_BYTES
@@ -162,7 +163,7 @@ private fun ManagedFilePreviewDialogContent(
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = onDismiss) { Icon(HugeIcons.Cancel01, contentDescription = "关闭预览") }
@@ -193,7 +194,7 @@ private fun ManagedFilePreviewDialogContent(
                             ManagedPreviewState.Loading -> CircularProgressIndicator()
                             is ManagedPreviewState.Failure -> Text(
                                 current.message,
-                                modifier = Modifier.padding(24.dp),
+                                modifier = Modifier.padding(RmSpace.Xxl.value),
                                 color = MaterialTheme.colorScheme.error,
                             )
                             is ManagedPreviewState.Ready -> ManagedFilePreviewBody(
@@ -204,8 +205,8 @@ private fun ManagedFilePreviewDialogContent(
                 }
                 val ready = (state as? ManagedPreviewState.Ready)?.content
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(RmSpace.Lg.value),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     if (ready?.text?.truncated == true) {
@@ -276,7 +277,7 @@ private val textPreviewKinds = setOf(
 @Composable
 private fun ManagedFilePreviewBody(content: ManagedPreviewContent, source: File, displayName: String) {
     if (content.previewError != null) {
-        Text(content.previewError, Modifier.padding(24.dp), color = MaterialTheme.colorScheme.error)
+        Text(content.previewError, Modifier.padding(RmSpace.Xxl.value), color = MaterialTheme.colorScheme.error)
         return
     }
     when (content.kind) {
@@ -287,14 +288,14 @@ private fun ManagedFilePreviewBody(content: ManagedPreviewContent, source: File,
             if (content.text?.text.isNullOrEmpty()) {
                 Text(
                     if (content.kind == ManagedFilePreviewKind.DOCUMENT) "文档未提取到文字，可打开原文件查看。" else "这是一个空文件",
-                    modifier = Modifier.padding(24.dp),
+                    modifier = Modifier.padding(RmSpace.Xxl.value),
                 )
             } else if (content.markdown != null) {
                 // Parsed on IO. Native text components do not run scripts or load remote images.
                 SelectionContainer {
                     Markdown(
                         document = content.markdown,
-                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(RmSpace.Lg.value),
                         style = MaterialTheme.typography.bodyLarge,
                         theme = MaterialMarkdownDefaults.theme(MaterialTheme.typography.bodyLarge),
                         components = managedPreviewMarkdownComponents,
@@ -304,7 +305,7 @@ private fun ManagedFilePreviewBody(content: ManagedPreviewContent, source: File,
             } else {
                 SelectionContainer {
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize().padding(16.dp),
+                        modifier = Modifier.fillMaxSize().padding(RmSpace.Lg.value),
                     ) {
                         itemsIndexed(content.chunks, key = { index, _ -> index }, contentType = { _, _ -> "text" }) { _, chunk ->
                             Text(
@@ -319,9 +320,9 @@ private fun ManagedFilePreviewBody(content: ManagedPreviewContent, source: File,
                 }
             }
         }
-        ManagedFilePreviewKind.AUDIO -> Text("音频文件\n可使用其他应用播放或导出。", Modifier.padding(24.dp))
-        ManagedFilePreviewKind.VIDEO -> Text("视频文件\n可使用其他应用播放或导出。", Modifier.padding(24.dp))
-        ManagedFilePreviewKind.OTHER -> Text("此格式暂无内置预览\n可使用其他应用打开或导出。", Modifier.padding(24.dp))
+        ManagedFilePreviewKind.AUDIO -> Text("音频文件\n可使用其他应用播放或导出。", Modifier.padding(RmSpace.Xxl.value))
+        ManagedFilePreviewKind.VIDEO -> Text("视频文件\n可使用其他应用播放或导出。", Modifier.padding(RmSpace.Xxl.value))
+        ManagedFilePreviewKind.OTHER -> Text("此格式暂无内置预览\n可使用其他应用打开或导出。", Modifier.padding(RmSpace.Xxl.value))
     }
 }
 
@@ -349,6 +350,6 @@ private fun ManagedFilePreviewImage(source: File, displayName: String) {
             },
         )
         if (loading) CircularProgressIndicator()
-        if (failed) Text("图片解码失败，可使用其他应用打开或导出。", Modifier.padding(24.dp))
+        if (failed) Text("图片解码失败，可使用其他应用打开或导出。", Modifier.padding(RmSpace.Xxl.value))
     }
 }

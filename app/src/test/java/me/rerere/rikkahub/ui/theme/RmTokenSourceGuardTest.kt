@@ -102,6 +102,29 @@ class RmTokenSourceGuardTest {
         ),
     )
 
+    /**
+     * RM-011 第七轮：只收敛了「间距」这一类的文件。
+     *
+     * 这些文件里还留着圆角、字号等其它裸数值，不能整文件纳入 [guardedFiles]，
+     * 但本轮迁移过的 padding/spacedBy 必须锁住——否则下一轮随手写回 `16.dp`，
+     * 库存就又涨回去，而棘轮只在 CI 汇总层面报警、定位不到具体文件。
+     */
+    private val spacingConvergedFiles = listOf(
+        "ui/components/message/tools/BuiltinToolUIs.kt",
+        "ui/components/file/ManagedFilePreviewDialog.kt",
+        "ui/floating/ChatFloatingContent.kt",
+        "ui/pages/extensions/workspace/WorkspaceDetailPage.kt",
+        "ui/components/message/tools/WorkspaceToolUIs.kt",
+        "ui/pages/assistant/AssistantPage.kt",
+        "ui/pages/assistant/detail/AssistantPromptPage.kt",
+        "ui/pages/debug/DebugPage.kt",
+    )
+
+    /** 本轮锁的是「间距」写法：padding/spacedBy 里直接写 dp。 */
+    private val literalSpacing = Regex(
+        """(?:padding\(\s*[0-9.]+\s*\.\s*dp|Arrangement\.spacedBy\(\s*[0-9.]+\s*\.\s*dp)"""
+    )
+
     /** 裸写的 dp/sp 字面量（前面不能紧跟标识符，避免命中 `1.5.dp` 之外的误报）。 */
     private val rawDimension = Regex("""(?<![\w.])\d+(?:\.\d+)?\s*\.\s*(dp|sp)\b""")
 
@@ -135,6 +158,27 @@ class RmTokenSourceGuardTest {
         assertTrue(
             "RM-011：这些地方还在裸写 dp/sp，应改用 RmTheme.spacing / RmTheme.shapes / " +
                 "RmTheme.sizes / RmTheme.motion 或 RmSizeTokens()：\n" +
+                offenders.joinToString("\n"),
+            offenders.isEmpty(),
+        )
+    }
+
+    @Test
+    fun spacingConvergedFilesDoNotRegressToLiteralPadding() {
+        // 第七轮把 96 处裸间距换成 RmSpace；这 8 个文件的 padding/spacedBy 必须继续走标度。
+        val offenders = mutableListOf<String>()
+        spacingConvergedFiles.forEach { relative ->
+            val file = File(moduleRoot, relative)
+            assertTrue("RM-011 间距收敛文件不存在：${file.absolutePath}", file.isFile)
+            file.readLines().forEachIndexed { index, rawLine ->
+                val line = rawLine.substringBefore("//")
+                if (literalSpacing.containsMatchIn(line)) {
+                    offenders += "$relative:${index + 1}  ${rawLine.trim()}"
+                }
+            }
+        }
+        assertTrue(
+            "RM-011：这些 padding/spacedBy 又写回裸 dp 了，应改用 RmSpace.<档位>.value：\n" +
                 offenders.joinToString("\n"),
             offenders.isEmpty(),
         )

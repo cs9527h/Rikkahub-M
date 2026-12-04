@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.pages.debug
 
 import android.util.Log
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.ui.components.runUiOperation
 
 import androidx.compose.foundation.background
@@ -130,10 +131,10 @@ private fun MainPage(vm: DebugVM) {
     val conversationCount by vm.conversationCount.collectAsStateWithLifecycle()
     Column(
         modifier = Modifier
-            .padding(8.dp)
+            .padding(RmSpace.Sm.value)
             .verticalScroll(rememberScrollState())
             .imePadding(),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)
     ) {
         var avatar: Avatar by remember { mutableStateOf(Avatar.Emoji("😎")) }
         UIAvatar(
@@ -201,7 +202,7 @@ private fun MainPage(vm: DebugVM) {
         }
 
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -249,7 +250,7 @@ private fun MainPage(vm: DebugVM) {
             mutableStateOf(launchCount.toString())
         }
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             OutlinedTextField(
@@ -291,9 +292,9 @@ private fun RecoveryPage(vm: DebugVM) {
     var recovering by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
-            .padding(8.dp)
+            .padding(RmSpace.Sm.value)
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
     ) {
         Text(
             "扫描聊天记录中引用的助手，为设置中缺失的助手创建占位助手，使对应聊天记录重新可见。助手的其他配置无法恢复。",
@@ -310,7 +311,7 @@ private fun RecoveryPage(vm: DebugVM) {
                 fontFamily = JetbrainsMono,
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
             Button(onClick = { vm.scanConversationAssistants() }) {
                 Text("重新扫描")
             }
@@ -397,7 +398,7 @@ private fun ColorsPage() {
     }
     LazyColumn(
         contentPadding = PaddingValues(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
     ) {
         items(colorTokens, key = { it.first }) { (name, color) ->
             ColorTokenItem(name, color)
@@ -413,8 +414,8 @@ private fun ColorTokenItem(name: String, color: Color) {
             .fillMaxWidth()
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
             .clip(shape)
-            .padding(8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(RmSpace.Sm.value),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(

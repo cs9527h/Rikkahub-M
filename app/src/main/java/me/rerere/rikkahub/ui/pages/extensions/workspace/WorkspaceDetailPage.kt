@@ -106,6 +106,7 @@ import me.rerere.hugeicons.stroke.Share08
 import me.rerere.hugeicons.stroke.Tag01
 import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.hugeicons.stroke.Wrench01
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.ai.tools.WorkspaceFileWriteToolNames
 import me.rerere.rikkahub.data.ai.tools.resolveWorkspaceToolApproval
@@ -434,7 +435,7 @@ private fun WorkspaceBasicPage(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
     ) {
         item {
             CardGroup(
@@ -598,7 +599,7 @@ private fun WorkspaceToolApprovalCard(
 
     CardGroup(
         title = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)) {
                 Text(stringResource(R.string.workspace_detail_tool_approval))
                 Text(
                     text = stringResource(R.string.workspace_detail_tool_approval_desc),
@@ -639,7 +640,7 @@ private fun workspaceToolApprovalItems() = listOf(
 private fun RootfsProgress(progress: RootfsInstallProgress) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
     ) {
         val fraction = progress.totalBytes?.takeIf { it > 0 }?.let {
             (progress.bytesRead.toFloat() / it).coerceIn(0f, 1f)
@@ -686,7 +687,7 @@ private fun InstallRootfsDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.workspace_detail_install_rootfs)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)) {
                 Text(
                     text = stringResource(R.string.workspace_detail_install_rootfs_desc, workspace.name),
                     style = MaterialTheme.typography.bodyMedium,
@@ -760,7 +761,7 @@ private fun WorkspaceFilesPage(
             item {
                 Column(
                     modifier = Modifier.padding(bottom = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
                 ) {
                     WorkspaceAreaSelector(
                         selected = state.area,
@@ -920,7 +921,7 @@ private fun WorkspacePathBar(
         Row(
             modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp, end = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         ) {
             FilledTonalIconButton(
                 enabled = canGoUp,
@@ -953,8 +954,8 @@ private fun ExportProgressCard(
         color = CustomColors.listItemColors.containerColor,
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(RmSpace.Lg.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
         ) {
             Text(
                 text = "正在导出 $completed/$total",
@@ -1084,7 +1085,7 @@ private fun WorkspaceFileItem(
                 modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value),
             ) {
                 Text(
                     text = entry.name,
@@ -1169,9 +1170,9 @@ private fun ErrorCard(message: String) {
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(RmSpace.Lg.value),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
         ) {
             Icon(
                 imageVector = HugeIcons.Alert02,
