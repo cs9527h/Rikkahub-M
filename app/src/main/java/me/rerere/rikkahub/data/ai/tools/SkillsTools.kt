@@ -10,6 +10,7 @@ import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.skills.SkillFrontmatterParser
 import me.rerere.rikkahub.data.skills.SkillMetadata
 import me.rerere.rikkahub.data.skills.SkillPaths
+import me.rerere.rikkahub.utils.FeatureUsageRecorder
 import java.io.File
 
 // 与 Agent Skills 规范的 description 上限一致
@@ -82,6 +83,8 @@ fun createSkillTools(
                     require(target.exists()) { "File '$path' not found in skill '$name'" }
                     readSkillText(target, path)
                 }
+                // #638 feature_use_count：只记「用了技能」这个固定分类，不记技能名
+                FeatureUsageRecorder.record(FeatureUsageRecorder.FeatureUse.SKILL_USE)
                 listOf(UIMessagePart.Text(content))
             }
         )

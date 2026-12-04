@@ -31,8 +31,8 @@
 | `backup_ms` / `restore_ms` | `BackupManager` / `BackupVM` | 唯一来源 |
 | `tool_exec_success` / `tool_exec_failure` | `DiagnosticsChatMetrics.recordToolExecuted`（Agent `ToolExecuted` 事件） | **修重复**：`ChatToolFactory` 的包装层不再计数，只补 `tool_error` 错误码 |
 | `update_install_result` | `UpdateInstaller` | 唯一来源 |
-| `markdown_render_ms` | **无** | 仍无可靠采集点：解析在 BetterText 内部完成，包一层拿到的是排版+重组时间，口径会被污染。不接、不伪造 |
-| `feature_use_count` | **无** | 仍无可靠采集点：协议里没有"哪个功能"这个维度，单个计数器没有分析价值。先不接，等口径确定 |
+| `markdown_render_ms` | `MarkdownRenderTiming`（`MaterialMarkdown`：组合开始 → `onGloballyPositioned` 首次放置） | **已接线**：只测 256B–64KiB 文档；关闭诊断时零开销（先判开关再读时钟）；同一次渲染只记一次（起点 token 去重）；流式输出期间不测 |
+| `feature_use_count` | `FeatureUsageRecorder.record()`（`SkillsTools` 技能加载、`McpManager.callTool` 工具调用） | **已接线**：固定 8 类枚举（voice_input/image_generation/web_search/mcp_tool/skill_use/export/tts/translation）；只累加总数——`rm-diag-1` 没有维度字段，分项要等协议升级（服务端白名单同步加 id），不造 8 个假指标 |
 
 错误码侧：20 个固定码不变；`tool_error` 仍由 `ChatToolFactory` 在工具抛错时记录，计数不重复。
 
@@ -58,3 +58,39 @@
 
 本 PR 未新增任何字段、指标 id 或日志：改动全部是删除重复写入点、把异常原文换成固定错误码、
 以及把全量读排除出分页指标。载荷 schema（`rm-diag-1`）、服务端白名单与 30 天保留策略不变。
+
+## 5. 本轮新接线的两个指标（2026-12-04 第三轮）
+
+### `markdown_render_ms`
+
+| 项目 | 状态 | 说明 |
+| --- | --- | --- |
+| 客户端测量（解析+组合+首次布局耗时） | **已接线（客户端）** | `MarkdownRenderTiming`：起点=组合开始，终点=`onGloballyPositioned` 首次放置；聊天与悬浮窗共用 `MaterialMarkdown`，只有一个采集点 |
+| 按文档大小分桶（<2KB / 2–16KB / >16KB） | **待服务端 v2** | `rm-diag-1` 的指标 id 是扁平白名单、没有维度字段；线上服务端未部署 v2 前，**客户端上报里不存在任何分桶字段**（当前只有单指标的 count/sum/max/p50/p95） |
+| 造 3 个分桶假 id | **不做** | 服务端会 400 拒收，并让报表多出 3 个恒为 0 的假指标——属于明令禁止的伪造数据 |
+
+测量口径：
+- **测量区间 256B–64KiB**：区间外的文档不记录（不记截断后的假值），保证分布可比；
+- **关闭诊断零开销**：`begin` 先读 `DiagnosticsMetrics.isCollecting()`（`@Volatile`，读不加锁），关闭时**连时钟都不读**（用例用计数器断言）；
+- **同一份文档只记一次**：`finish` 按 **(内容 hash, 起点纳秒)** 组合去重——只按起点会漏掉「同一时刻开始的两份不同文档」，
+  只按 hash 会把同一文档的两次真实渲染合并；重组/滚动导致的重复回调只落一个样本；
+- **流式输出不测**：内容每帧都在变，测到的是半个文档；
+- 不上报内容：没有正文、标题、块类型。
+
+### `feature_use_count`
+
+| 项目 | 状态 | 说明 |
+| --- | --- | --- |
+| 固定 8 类枚举累加总数 | **已接线（客户端）** | `FeatureUsageRecorder.record()`：触发点只有 `SkillsTools`（技能真正加载）与 `McpManager.callTool`（MCP 工具调用） |
+| 按功能分项（voice_input / … 各一项） | **待服务端 v2** | 同上是扁平白名单、无维度；线上服务端未部署 v2 前，**客户端不会上报任何分项字段**，只有 `feature_use_count` 总数 |
+| 给每个功能造一个假 id | **不做** | 会被服务端拒收，并在报表里留 8 个恒为 0 的指标 |
+
+隐私与开销：
+- 只累加总数，**不记** MCP 服务器名、工具名、技能名、会话 id、模型名、提示词；
+- 每类功能只在一个真实触发点计数，不为了凑数到处埋点（每多一个点就多一次隐私与开销审查）；
+- 关闭开关即停：`record()` 先判开关，关闭后不再累加且待上传样本被清空（有用例）。
+
+### 协议 v2 的前置条件（本轮不做）
+
+分桶与分项都需要 **telemetry-server 同步新增指标 id + 白名单 + 上报 schema**，并且必须先看到服务端真实部署核验；
+在那之前客户端只上报单指标聚合，不在载荷里出现任何「分桶/分项」字段，也不用本地 mock 冒充线上已支持。
