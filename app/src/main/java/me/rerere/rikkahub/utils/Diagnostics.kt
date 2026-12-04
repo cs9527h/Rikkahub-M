@@ -5,6 +5,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
 import android.os.Debug
+import me.rerere.rikkahub.startup.WarmStartTiming
 import android.os.StatFs
 import android.os.SystemClock
 import android.view.Display
@@ -89,6 +90,23 @@ object Diagnostics {
 
     fun markApplicationStart(uptimeMillis: Long) = firstContentDrawTiming.markApplicationStart(uptimeMillis)
 
+    /**
+     * #638 `STARTUP_WARM_MS`：进程已画过首屏时，Activity 重建到首帧可见的耗时。
+     *
+     * @return true 表示这次启动会单独产出一次热启动采样，调用方要在首帧回调里调 [recordWarmFrame]
+     */
+    fun beginWarmStart(uptimeMillis: Long): Boolean = warmStartTiming.beginWarmStart(uptimeMillis)
+
+    fun recordWarmFrame(drawnAtUptimeMillis: Long) {
+        val context = appContext ?: return
+        val cost = warmStartTiming.takeSample(drawnAtUptimeMillis) ?: return
+        val revision = settingsRevision
+        scope.launch {
+            if (revision != settingsRevision || !refreshCollection(context)) return@launch
+            DiagnosticsMetrics.record(DiagnosticsMetrics.MetricId.STARTUP_WARM_MS, cost)
+        }
+    }
+
     fun isAwaitingFirstContentDraw(): Boolean = firstContentDrawTiming.isAwaitingDraw()
 
     /**
@@ -107,6 +125,8 @@ object Diagnostics {
         if (revision != settingsRevision || !refreshCollection(context)) return
         DiagnosticsMetrics.record(DiagnosticsMetrics.MetricId.STARTUP_FIRST_FRAME_MS, cost)
         DiagnosticsMetrics.record(DiagnosticsMetrics.MetricId.STARTUP_COLD_MS, cost)
+        // 冷启动采样落地后，后续 Activity 重建才算热启动。
+        warmStartTiming.markProcessDrewContent()
         val store = prefs(context)
         val samples = (store.getString(KEY_SAMPLES, "").orEmpty())
             .split(',')
@@ -114,6 +134,8 @@ object Diagnostics {
             .takeLast(MAX_SAMPLES - 1) + cost
         store.edit { putString(KEY_SAMPLES, samples.joinToString(",")) }
     }
+
+    private val warmStartTiming = WarmStartTiming()
 
     @Volatile
     private var appContext: Context? = null

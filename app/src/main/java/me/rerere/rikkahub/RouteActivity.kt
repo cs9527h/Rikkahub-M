@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import androidx.activity.ComponentActivity
@@ -205,6 +206,8 @@ class RouteActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             handleIntent(intent)
         }
+        // #638 热启动：进程已画过首屏时，这次 Activity 创建到首帧可见单独计时。
+        val warmStart = Diagnostics.beginWarmStart(SystemClock.uptimeMillis())
         setContent {
             RikkahubTheme {
                 setSingletonImageLoaderFactory { context ->
@@ -244,10 +247,11 @@ class RouteActivity : ComponentActivity() {
             }
         }
 
-        if (observeMaintenanceDraw || Diagnostics.isAwaitingFirstContentDraw()) {
+        if (warmStart || observeMaintenanceDraw || Diagnostics.isAwaitingFirstContentDraw()) {
             window.decorView.findViewById<View>(android.R.id.content).afterFirstContentDraw { drawnAt ->
                 if (observeMaintenanceDraw) maintenance.onRouteDrawn()
                 Diagnostics.recordFirstFrame(drawnAt)
+                if (warmStart) Diagnostics.recordWarmFrame(drawnAt)
             }
         }
     }
