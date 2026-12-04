@@ -44,7 +44,7 @@ internal fun MemoryReextractPicker(
     history: HistoryMemoryManager,
     onDismiss: () -> Unit,
     onChoose: (List<HistoryConversationSource>) -> Unit,
-    /** 目标记忆库所属助手；全局记忆库为 null，允许挑选所有助手的聊天。 */
+    /** 助手 ID 或项目作用域；全局记忆库为 null，允许挑选所有助手的聊天。 */
     ownerAssistantId: String? = null,
 ) {
     var from by rememberSaveable { mutableStateOf("") }

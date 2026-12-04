@@ -95,14 +95,7 @@ internal class MemoryCenterVM(
     private val scopePreference = MutableStateFlow<Boolean?>(null)
 
     /** 当前读写的记忆库，页面上一切数据都以它为准。 */
-    val scope: StateFlow<String> = combine(assistant, scopePreference) { current, useGlobal ->
-        when (useGlobal) {
-            true -> MemoryRepository.GLOBAL_MEMORY_ID
-            false -> current.id.toString()
-            // 跟随助手：useGlobalMemory 打开时这里就是全局记忆库，和聊天里用的是同一个
-            null -> current.memoryId
-        }
-    }
+    val scope: StateFlow<String> = combine(assistant, scopePreference, ::memoryCenterScope)
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, assistant.value.memoryId)
 
@@ -226,8 +219,17 @@ internal class MemoryCenterVM(
         }
     }
 
-    fun startReextract(sources: List<HistoryConversationSource>) = launchAction {
-        _plan.value = history.prepare(scope.value, scopedAssistant(), sources)
+    fun startReextract(target: MemoryReextractTarget, sources: List<HistoryConversationSource>) = launchAction {
+        fun selectedAssistant() = settings.value.memorySettingsAssistant(assistantId)?.takeIf { current ->
+            target.matches(memoryCenterScope(current, scopePreference.value), current.id)
+        }
+
+        val current = selectedAssistant() ?: return@launchAction
+        val proposed = history.prepare(
+            target.scope, current.copy(useGlobalMemory = target.sourceOwner == null), sources,
+        )
+        // Preparing a plan can suspend; don't show an old scope under the current picker label.
+        if (selectedAssistant() != null) _plan.value = proposed
     }
 
     fun dismissPlan() {
