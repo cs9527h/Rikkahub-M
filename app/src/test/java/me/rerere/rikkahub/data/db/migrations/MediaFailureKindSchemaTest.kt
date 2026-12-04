@@ -23,7 +23,7 @@ import java.io.File
  * - 43 版没有这一列；
  * - 两张版本的其它列、表清单完全一致——迁移只加列，没有顺手丢列或改类型。
  *
- * 真实的升级过程由 `FullMigrationMatrixTest` 在设备上从 1..43 每一版跑一遍；这条 JVM 用例保证
+ * 真实的升级过程由 `FullMigrationMatrixTest` 在设备上从 1..44 每一版跑一遍；这条 JVM 用例保证
  * schema 差异本身没写错，并在有人只改实体、不加迁移时给出明确失败。
  */
 class MediaFailureKindSchemaTest {

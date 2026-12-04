@@ -22,6 +22,22 @@ class CheckDbSchemasTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("门禁通过", result.stdout)
 
+    def test_migration_matrix_lagging_behind_schema_fails(self):
+        matrix = ROOT / "app/src/androidTest/java/me/rerere/rikkahub/data/db/migrations/FullMigrationMatrixTest.kt"
+        original = matrix.read_text(encoding="utf-8")
+        match = __import__("re").search(r"LATEST_VERSION\s*=\s*(\d+)", original)
+        assert match is not None
+        lagged = int(match.group(1)) - 1
+        matrix.write_text(
+            original.replace(match.group(0), f"LATEST_VERSION = {lagged}"), encoding="utf-8"
+        )
+        try:
+            result = self.run_script()
+        finally:
+            matrix.write_text(original, encoding="utf-8")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("迁移矩阵只覆盖到", result.stdout)
+
     def test_missing_schema_for_current_version_fails(self):
         latest = sorted(
             (ROOT / "app/schemas/me.rerere.rikkahub.data.db.AppDatabase").glob("*.json"),

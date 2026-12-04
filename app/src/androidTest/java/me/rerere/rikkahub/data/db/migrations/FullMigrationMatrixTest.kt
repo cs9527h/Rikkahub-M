@@ -15,7 +15,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 全量升级矩阵：从每一个历史版本 1..43 用**生产**的 [AppDatabaseFactory] 打开到最新版。
+ * 全量升级矩阵：从每一个历史版本 1..44 用**生产**的 [AppDatabaseFactory] 打开到最新版。
  *
  * 为什么不用 `helper.runMigrationsAndValidate` 手写迁移列表：生产路径里还有 Room 生成的
  * 十几条 AutoMigration，手写列表只能覆盖一部分，测出来的结论和用户实际升级不是一回事。
@@ -37,7 +37,10 @@ class FullMigrationMatrixTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val databaseName = SQLiteConfiguration.DATABASE_NAME
 
-    /** v43 的全部业务表。升级结束后必须一个不少，否则说明有迁移把表删了。 */
+    /** 数据库当前版本；新增迁移时必须一起抬高，矩阵与 schema 目录共用这个数字。 */
+    private val LATEST_VERSION = 44
+
+    /** 当前最新版本的全部业务表。升级结束后必须一个不少，否则说明有迁移把表删了。 */
     private val expectedTables = listOf(
         "ConversationEntity",
         "memory_file",
@@ -67,7 +70,7 @@ class FullMigrationMatrixTest {
     fun everyHistoricalVersionMigratesToLatestWithoutLosingData() {
         val failures = mutableListOf<String>()
 
-        for (start in 1..43) {
+        for (start in 1..LATEST_VERSION) {
             context.deleteDatabase(databaseName)
             // 用该版本自己的 schema 建库，模拟"老用户装的是这一版"
             helper.createDatabase(databaseName, start).use { db ->
@@ -91,25 +94,25 @@ class FullMigrationMatrixTest {
                         while (c.moveToNext()) tables += c.getString(0)
                     }
                     val missing = expectedTables.filterNot { it in tables }
-                    assertTrue("v$start→43 缺少表: $missing", missing.isEmpty())
+                    assertTrue("v$start→$LATEST_VERSION 缺少表: $missing", missing.isEmpty())
 
                     sqlite.query(
                         "SELECT title FROM ConversationEntity WHERE id = 'conv-$start'",
                     ).use { c ->
-                        assertTrue("v$start→43 会话行丢失", c.moveToFirst())
+                        assertTrue("v$start→$LATEST_VERSION 会话行丢失", c.moveToFirst())
                         assertEquals("title-$start", c.getString(0))
                     }
 
                     sqlite.query("PRAGMA integrity_check").use { c ->
                         assertTrue(c.moveToFirst())
-                        assertEquals("v$start→43 integrity_check", "ok", c.getString(0))
+                        assertEquals("v$start→$LATEST_VERSION integrity_check", "ok", c.getString(0))
                     }
                     sqlite.query("PRAGMA foreign_key_check").use { c ->
-                        assertEquals("v$start→43 外键出现悬空引用", 0, c.count)
+                        assertEquals("v$start→$LATEST_VERSION 外键出现悬空引用", 0, c.count)
                     }
                 }
             } catch (t: Throwable) {
-                failures += "v$start→43: ${t.javaClass.simpleName}: ${t.message}"
+                failures += "v$start→$LATEST_VERSION: ${t.javaClass.simpleName}: ${t.message}"
             } finally {
                 database.close()
                 context.deleteDatabase(databaseName)
@@ -117,7 +120,7 @@ class FullMigrationMatrixTest {
         }
 
         assertTrue(
-            "以下升级路径失败（共 ${failures.size}/43）:\n" + failures.joinToString("\n"),
+            "以下升级路径失败（共 ${failures.size}/$LATEST_VERSION）:\n" + failures.joinToString("\n"),
             failures.isEmpty(),
         )
     }
@@ -131,7 +134,7 @@ class FullMigrationMatrixTest {
         val failures = mutableListOf<String>()
         var checked = 0
 
-        for (start in 1..43) {
+        for (start in 1..LATEST_VERSION) {
             context.deleteDatabase(databaseName)
             var hasUsageTable = false
             helper.createDatabase(databaseName, start).use { db ->
@@ -162,12 +165,12 @@ class FullMigrationMatrixTest {
                             assertTrue("v$start 用量行丢失", c.moveToFirst())
                             assertEquals(10, c.getInt(0))
                             assertEquals(20, c.getInt(1))
-                            assertEquals("v$start→43 推理 Token 默认值应为 0", 0, c.getInt(2))
+                            assertEquals("v$start→$LATEST_VERSION 推理 Token 默认值应为 0", 0, c.getInt(2))
                             assertEquals(1, c.count)
                         }
                     }
                 } catch (t: Throwable) {
-                    failures += "v$start→43: ${t.message}"
+                    failures += "v$start→$LATEST_VERSION: ${t.message}"
                 } finally {
                     database.close()
                     context.deleteDatabase(databaseName)
