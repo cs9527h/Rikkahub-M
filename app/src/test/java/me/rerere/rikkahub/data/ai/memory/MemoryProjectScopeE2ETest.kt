@@ -84,7 +84,7 @@ class MemoryProjectScopeE2ETest {
 
         assertTrue("同项目助手 A 要看到项目库", fromA!!.matches.any { it == "/topics/project-w.md" })
         assertTrue("同项目助手 C 要看到项目库", fromC!!.matches.any { it == "/topics/project-w.md" })
-        assertFalse("项目外助手 D 看不到项目库", fromD!!.matches.any { it == "/topics/project-w.md" })
+        assertFalse("项目外助手 D 看不到项目库", fromD?.matches?.any { it == "/topics/project-w.md" } == true)
     }
 
     @Test
@@ -114,7 +114,7 @@ class MemoryProjectScopeE2ETest {
         val outsider = buildRecallInjection(assistantD, "值班轮换", false, store())
 
         assertTrue("被授权助手要看到共享库", granted!!.matches.any { it == "/topics/shared-g.md" })
-        assertFalse("未授权助手看不到共享库", outsider!!.matches.any { it == "/topics/shared-g.md" })
+        assertFalse("未授权助手看不到共享库", outsider?.matches?.any { it == "/topics/shared-g.md" } == true)
     }
 
     @Test
