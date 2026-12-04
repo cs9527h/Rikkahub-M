@@ -208,9 +208,20 @@ TELEMETRY_DB=/data/telemetry.db python3 scripts/diagnostics_report.py \
 # 输出 diagnostics-report.md / diagnostics-report.json；样本 <5 批时正文直接写「样本不足，待真实数据」
 ```
 
+### 旧客户端兼容（2.0.0）
+
+2.0.0 发的是另一份诊断体（`install_id` + 厂商/机型 + 屏幕参数，安全模式手动上传时多一个
+15k 字符的 `crash` 栈），路径相同、没有 `schema` 字段。服务端按“无 `schema` 即旧体”分流：
+
+- 旧体**继续接受**（204），字段缺失或类型偏差按置空处理，不让旧客户端 5xx；只有 JSON 坏掉
+  或 >32KB 才 400/413；
+- 旧体只进 `diagnostics_legacy_batches`（带 `install_id`/机型），**不进新表、不进聚合报表**，
+  所以报表的版本/指标/错误排行不会混入旧口径；
+- `crash` 原文不落库，只存 `crash_sha256` 与字符数（与新协议“绝不接受异常原文”一致）。
+
 ### 保留期
 
-诊断批次保留 30 天，活跃记录沿用 90 天。部署时挂 cron 每天跑：
+诊断批次（新旧两张表都算）保留 30 天，活跃记录沿用 90 天。部署时挂 cron 每天跑：
 
 ```bash
 TELEMETRY_DB=/data/telemetry.db python3 -m app.cleanup --dry-run   # 先看要删多少

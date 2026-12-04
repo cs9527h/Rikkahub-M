@@ -51,6 +51,28 @@ CREATE TABLE IF NOT EXISTS diagnostics_batches (
     errors       TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_diagnostics_day ON diagnostics_batches(day, app_version);
+-- 旧客户端（2.0.0，rm-diag-1 之前的诊断体）单独一张表：带 install_id 与机型，
+-- 只做兼容接收与容量观测，绝不参与聚合报表。崩溃栈只留 hash 与字符数。
+CREATE TABLE IF NOT EXISTS diagnostics_legacy_batches (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    received_at  TEXT NOT NULL,
+    day          TEXT NOT NULL,
+    install_id   TEXT,
+    app_version  TEXT,
+    version_code INTEGER,
+    captured_at  INTEGER,
+    device_model TEXT,
+    sdk_major    INTEGER,
+    abi          TEXT,
+    device_json  TEXT NOT NULL,
+    memory_json  TEXT NOT NULL,
+    storage_json TEXT NOT NULL,
+    startup_json TEXT NOT NULL,
+    runtime_json TEXT NOT NULL,
+    crash_sha256 TEXT,
+    crash_chars  INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_diagnostics_legacy_day ON diagnostics_legacy_batches(day);
 """
 
 

@@ -25,7 +25,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Res
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
-from . import db, diagnostics as diag
+from . import db, diagnostics as diag, diagnostics_legacy as legacy
 
 INSTALL_ID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 APP_VERSION = re.compile(r"^\d{1,3}\.\d{1,3}\.\d{1,3}(-[0-9A-Za-z.]{1,32})?$")
@@ -162,6 +162,15 @@ def _same(left: str, right: str) -> bool:
     return hashlib.sha256(left.encode()).digest() == hashlib.sha256(right.encode()).digest()
 
 
+def _is_legacy(body: bytes) -> bool:
+    """没有 schema 字段就是旧诊断体。解析失败时按新路径处理，由新校验给出 400。"""
+    try:
+        raw = json.loads(body)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return False
+    return isinstance(raw, dict) and "schema" not in raw
+
+
 def create_app() -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -240,6 +249,24 @@ def create_app() -> FastAPI:
             raise HTTPException(
                 status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "请求体超过 32KB"
             )
+        # 旧客户端（2.0.0）仍在发不带 schema 的诊断体：走兼容分支单独入库，绝不 500。
+        if _is_legacy(body):
+            try:
+                parsed = legacy.parse_legacy(json.loads(body))
+            except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+                with db.connect() as connection:
+                    diag.bump_rejection(connection, "legacy_bad_json")
+                raise HTTPException(status.HTTP_400_BAD_REQUEST, "请求体不是合法 JSON") from exc
+            except legacy.LegacyBodyRejected as exc:
+                with db.connect() as connection:
+                    diag.bump_rejection(connection, exc.reason)
+                raise HTTPException(status.HTTP_400_BAD_REQUEST, f"拒绝：{exc.detail}") from exc
+            with db.connect() as connection:
+                if db.is_paused(connection):
+                    raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "统计已暂停")
+                legacy.record_legacy(connection, parsed)
+            return Response(status_code=status.HTTP_204_NO_CONTENT)
+
         try:
             payload = diag.parse_payload(body)
         except diag.Rejected as exc:
