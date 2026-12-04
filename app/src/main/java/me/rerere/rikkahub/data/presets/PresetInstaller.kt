@@ -299,45 +299,47 @@ internal fun computeInstallPlan(
         val state = states.stateOf(item.id)
         owner[state.serverId ?: PresetCatalogLoader.stableServerId(item.id)] = item.id
         if (state.removed) {
-        nextStates += state
-        return@forEach
+            nextStates += state
+            return@forEach
         }
         if (state.disabled) disabled += item.id
 
         val installed = state.serverId != null &&
-        servers.any { it.id.toString() == state.serverId }
+            servers.any { it.id.toString() == state.serverId }
         val skillPresent = item.skillName != null && item.skillName in existingSkills
         val needsInstall = when (item.kind) {
-        PresetKind.SKILL -> !skillPresent
-        PresetKind.MCP -> !installed
+            PresetKind.SKILL -> !skillPresent
+            PresetKind.MCP -> !installed
         }
+        // 升级只针对“清单记录过已经装过”的项：没有记录说明东西是用户自己装/删好后残留的，
+        // 交给下面的“只补记录、不覆盖”分支，不能被当成旧版本覆盖掉。
         val needsUpgrade = !needsInstall &&
-        !state.userModified &&
-        state.installedVersion < item.version
+            !state.userModified &&
+            state.installedVersion in 1 until item.version
 
         if (needsInstall) {
-        when (item.kind) {
-            PresetKind.SKILL -> skills += item
-            PresetKind.MCP -> mcps += item
-        }
+            when (item.kind) {
+                PresetKind.SKILL -> skills += item
+                PresetKind.MCP -> mcps += item
+            }
         }
         if (needsInstall || needsUpgrade) {
-        nextStates += state.copy(
-            installedVersion = item.version,
-            serverId = if (item.kind == PresetKind.MCP) {
-            state.serverId ?: PresetCatalogLoader.stableServerId(item.id)
-            } else null,
-            updatedAt = System.currentTimeMillis(),
-        )
+            nextStates += state.copy(
+                installedVersion = item.version,
+                serverId = if (item.kind == PresetKind.MCP) {
+                    state.serverId ?: PresetCatalogLoader.stableServerId(item.id)
+                } else null,
+                updatedAt = System.currentTimeMillis(),
+            )
         } else if (state.installedVersion == 0) {
-        // 已存在文件但清单里没记录（例如用户自己装过同名技能）：只补记录，不覆盖
-        nextStates += state.copy(
-            installedVersion = item.version,
-            userModified = true,
-            updatedAt = System.currentTimeMillis(),
-        )
+            // 已存在文件但清单里没记录（例如用户自己装过同名技能）：只补记录，不覆盖
+            nextStates += state.copy(
+                installedVersion = item.version,
+                userModified = true,
+                updatedAt = System.currentTimeMillis(),
+            )
         } else {
-        nextStates += state
+            nextStates += state
         }
     }
 
