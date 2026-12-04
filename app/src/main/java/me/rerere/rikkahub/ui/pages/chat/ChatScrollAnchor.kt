@@ -20,7 +20,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -29,6 +31,9 @@ import me.rerere.rikkahub.data.model.MessageNode
 import me.rerere.rikkahub.ui.hooks.ChatComposerInsetDelta
 import me.rerere.rikkahub.ui.hooks.rememberChatComposerInsets
 import kotlin.uuid.Uuid
+
+/** 置顶时用户消息最多露出这么高（从消息底部往上算）；更长的部分滚到视口上方，屏幕留给回复。 */
+internal val AnchorPeekHeight = 120.dp
 
 /** UI-only scroll state; conversation messages still come exclusively from ConversationSession. */
 @Stable
@@ -45,6 +50,9 @@ class ChatScrollAnchorState {
         private set
     private var waitingForNewUserMessage by mutableStateOf(false)
     private var lastUserNodeIdBeforeSend: Uuid? = null
+
+    /** 锚点消息自身量到的高度（不含分组间距、加载行与补的空白）；还没量到时为 0。 */
+    internal var anchorMessageHeight by mutableIntStateOf(0)
 
     // 消息窗口化后，列表下标和会话全量下标不再相同；坐标换算复用窗口产出的同一份快照，
     // 锚点不再自己保存 start/offset 拷贝，避免换数组时两份坐标漂移。
@@ -87,6 +95,8 @@ class ChatScrollAnchorState {
     }
 
     private fun anchorTo(id: Uuid) {
+        // 同一条消息再次置顶时尺寸回调不会再来，保留之前量到的高度；换锚点则清零，避免拿旧高度算偏移。
+        if (id != nodeId) anchorMessageHeight = 0
         nodeId = id
         pinned = false
         scrollRequest++
@@ -180,6 +190,8 @@ internal fun ChatScrollAnchorState.rememberLastNodeMinHeight(
         }
     }
 
+    val peekPx = with(LocalDensity.current) { AnchorPeekHeight.roundToPx() }
+
     val request = scrollRequest
     LaunchedEffect(request, anchorIndex, listState) {
         // onUserScroll/release invalidate the running request without initiating a new animation.
@@ -191,31 +203,67 @@ internal fun ChatScrollAnchorState.rememberLastNodeMinHeight(
         if (index < 0 || !beginScroll(request)) return@LaunchedEffect
         var completed = false
         try {
-            listState.animateScrollToItem(index)
+            // 锚点可能原本不在屏幕上，这时还没量到它自身的高度；先按当前已知偏移滚过去，量到再补一段。
+            val before = chatAnchorOffset(anchorMessageHeight, peekPx)
+            listState.animateScrollToItem(index, before)
+            withFrameNanos {}
+            val offset = chatAnchorOffset(anchorMessageHeight, peekPx)
+            if (offset != before || listState.firstVisibleItemIndex != index) {
+                listState.animateScrollToItem(index, offset)
+            }
             completed = true
         } finally {
             finishScroll(request, completed)
         }
     }
 
-    LaunchedEffect(listState, this) {
-        snapshotFlow { Triple(listState.layoutInfo, anchorIndex, lastNodeIndex) }.collect { (info, index, lastIndex) ->
+    LaunchedEffect(listState, this, peekPx) {
+        snapshotFlow {
+            AnchorLayout(
+                info = listState.layoutInfo,
+                anchorIndex = anchorIndex,
+                lastNodeIndex = lastNodeIndex,
+                anchorOffset = chatAnchorOffset(anchorMessageHeight, peekPx),
+            )
+        }.collect { layout ->
+            val (info, index, lastIndex, offset) = layout
             if (index < 0 || lastIndex < index) {
                 minHeight.intValue = 0
                 return@collect
             }
-            val height = info.lastNodeMinHeight(index, lastIndex, bottomKey) ?: return@collect
+            val height = info.lastNodeMinHeight(index, lastIndex, bottomKey, offset) ?: return@collect
             minHeight.intValue = height
             // Removing the loading line, collapsing reasoning and window/header resizes must not push the anchor down.
+            // 长消息按偏移滚到「只露 peek 高度」，所以落点判断也用 -offset 而不是 0。
             if (pinned && !listState.isScrollInProgress) {
                 val anchor = info.visibleItemsInfo.firstOrNull { it.index == index && it.key == nodeId }
                 val bottomVisible = info.visibleItemsInfo.any { it.key == bottomKey }
-                if (anchor != null && bottomVisible && anchor.offset != 0) listState.requestScrollToItem(index)
+                if (anchor != null && bottomVisible && anchor.offset != -offset) {
+                    listState.requestScrollToItem(index, offset)
+                }
             }
         }
     }
     return minHeight
 }
+
+/**
+ * 加了偏移之后的落点：锚点消息的顶部被滚出 [offset] 像素，屏幕上留下它底部 [AnchorPeekHeight] 的高度。
+ * 消息比 peek 矮时偏移 0，行为与置顶完全相同。
+ */
+internal fun chatAnchorOffset(anchorMessageHeight: Int, peekPx: Int): Int =
+    (anchorMessageHeight - peekPx).coerceAtLeast(0)
+
+/** 挂在置顶节点的消息本身上（不含分组间距与加载行），量出它有多高。 */
+internal fun Modifier.chatAnchorMessage(state: ChatScrollAnchorState): Modifier =
+    onSizeChanged { state.anchorMessageHeight = it.height }
+
+private data class AnchorLayout(
+    val info: LazyListLayoutInfo,
+    val anchorIndex: Int,
+    val lastNodeIndex: Int,
+    val anchorOffset: Int,
+)
 
 internal fun Modifier.chatAnchorMinHeight(minHeight: IntState): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints)
@@ -223,11 +271,17 @@ internal fun Modifier.chatAnchorMinHeight(minHeight: IntState): Modifier = layou
     layout(placeable.width, height) { placeable.place(0, 0) }
 }
 
-private fun LazyListLayoutInfo.lastNodeMinHeight(anchorIndex: Int, lastNodeIndex: Int, bottomKey: Any): Int? {
+private fun LazyListLayoutInfo.lastNodeMinHeight(
+    anchorIndex: Int,
+    lastNodeIndex: Int,
+    bottomKey: Any,
+    anchorOffset: Int,
+): Int? {
     val items = visibleItemsInfo
     if (items.isEmpty()) return null
-    val visibleHeight = (viewportSize.height - beforeContentPadding - afterContentPadding).coerceAtLeast(0)
-    if (anchorIndex > items.last().index) return visibleHeight
+    // 锚点上方被滚出去的 anchorOffset 也要补回来，否则长消息贴着顶部、回复被挤出屏幕。
+    val neededHeight = (viewportSize.height - beforeContentPadding - afterContentPadding + anchorOffset).coerceAtLeast(0)
+    if (anchorIndex > items.last().index) return neededHeight
     // If an endpoint is offscreen the content is already longer than a viewport; keep the previous minimum.
     val anchor = items.firstOrNull { it.index == anchorIndex } ?: return null
     val last = items.firstOrNull { it.index == lastNodeIndex } ?: return null
@@ -237,7 +291,7 @@ private fun LazyListLayoutInfo.lastNodeMinHeight(anchorIndex: Int, lastNodeIndex
     } else {
         last.offset - anchor.offset
     }
-    return chatAnchorLastNodeMinHeight(visibleHeight, otherHeight)
+    return chatAnchorLastNodeMinHeight(neededHeight, otherHeight)
 }
 
 internal fun chatAnchorLastNodeMinHeight(visibleHeight: Int, otherHeight: Int): Int =

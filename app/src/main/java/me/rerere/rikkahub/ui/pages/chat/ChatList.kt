@@ -567,6 +567,12 @@ private fun ChatListNormal(
                         ) {
                             ListSelectableItem(
                                 key = node.id,
+                                // 量置顶消息自身的高度：长消息只露出底部 peek，回复才留在屏幕上。
+                                modifier = if (node.id == scrollAnchor.nodeId) {
+                                    Modifier.chatAnchorMessage(scrollAnchor)
+                                } else {
+                                    Modifier
+                                },
                                 onSelectChange = {
                                     if (!selectedItems.contains(node.id)) {
                                         selectedItems.add(node.id)

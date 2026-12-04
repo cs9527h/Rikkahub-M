@@ -108,6 +108,32 @@ class ChatScrollAnchorTest {
         assertEquals(0, chatAnchorLastNodeMinHeight(-1, 0))
     }
 
+    @Test fun aTallAnchorLeavesOnlyItsPeekAboveTheFold() {
+        // 比 peek 矮：完全置顶，偏移 0，行为和以前一致。
+        assertEquals(0, chatAnchorOffset(anchorMessageHeight = 200, peekPx = 300))
+        assertEquals(0, chatAnchorOffset(0, 300))
+        // 比一屏还长：把多出来的部分滚上去，只留下 peek 的高度给回复让位。
+        assertEquals(480, chatAnchorOffset(anchorMessageHeight = 780, peekPx = 300))
+        assertEquals(0, chatAnchorOffset(300, 300))
+    }
+
+    @Test fun switchingAnchorClearsMeasuredHeightButRepinningTheSameTurnKeepsIt() {
+        val user = node(MessageRole.USER)
+        val assistant = node(MessageRole.ASSISTANT)
+        val laterUser = node(MessageRole.USER)
+        val laterAssistant = node(MessageRole.ASSISTANT)
+        val state = ChatScrollAnchorState()
+        state.anchorTurnOf(listOf(user, assistant), assistant.currentMessage.id)
+        state.anchorMessageHeight = 900
+        // 同一轮再次置顶（点引用/重试）不该清零，否则会先按 0 偏移闪一下。
+        state.anchorTurnOf(listOf(user, assistant), assistant.currentMessage.id)
+        assertEquals(900, state.anchorMessageHeight)
+        // 换成另一条消息必须清零，不能拿旧消息的高度算偏移。
+        state.anchorTurnOf(listOf(user, assistant, laterUser, laterAssistant), laterAssistant.currentMessage.id)
+        assertEquals(laterUser.id, state.nodeId)
+        assertEquals(0, state.anchorMessageHeight)
+    }
+
     @Test fun anchorIndexRejectsBothSidesOfTheMeasuredWindow() {
         val anchor = ChatScrollAnchorState()
         // 窗口态：加载数组全局起点 9880，窗口在数组里占 [0,120)，顶部表头占一行。
