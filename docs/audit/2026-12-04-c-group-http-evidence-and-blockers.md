@@ -140,11 +140,11 @@
 
 | 分支 | PR / 状态 | HEAD SHA | 用例类 | CI run（结论） | 覆盖项 |
 |---|---|---|---|---|---|
-| `c/rm031-http-field-regression` | #512 OPEN | `26c27f2f210733f9d15e0721a81b813af23067ea` | `ai/src/test/java/me/rerere/ai/provider/FinalHttpRequestFieldRegressionTest.kt`（10 例） | [47255731060](https://github.com/cs9527h/Rikkahub-M/actions/runs/47255731060)（success，target=ai） | RM-031 字段回归；RM-030 编码交叉核对；RM-022 鉴权头；RM-026/025 口径旁证 |
-| `c/rm026-usage-cost-bridge` | #515 MERGED（merge `63683e60f909dcf0561c17f9316e0fb25b404e9c`） | `9d3f35a1c`（源提交） | `app/src/test/java/me/rerere/rikkahub/data/ai/UsageCostProvenanceBridgeTest.kt`（6 例） | [47253927266](https://github.com/cs9527h/Rikkahub-M/actions/runs/47253927266)（success，target=app） | RM-026 费用桶桥接；RM-025 来源不混口径 |
-| `c/audit-c-group-blockers` | 本文件所在分支（纯文档，按集成轮次策略未合入 master，分支保留） | `aac9b6262dfdfe31da05d15c6b723be266702e65` | — | 无生产代码，无需测试 CI | 阻塞清单与逐项证据索引 |
+| `c/rm031-http-field-regression` | #512 OPEN | `26c27f2f210733f9d15e0721a81b813af23067ea` | `ai/src/test/java/me/rerere/ai/provider/FinalHttpRequestFieldRegressionTest.kt`（10 例） | fast [47255731060](https://github.com/cs9527h/Rikkahub-M/actions/runs/47255731060)（success，target=ai）；全量 build/test/lint [47255729328](https://github.com/cs9527h/Rikkahub-M/actions/runs/47255729328)（success） | RM-031 字段回归；RM-030 编码交叉核对；RM-022 鉴权头；RM-026/025 口径旁证 |
+| `c/rm026-usage-cost-bridge` | #515 MERGED（merge `63683e60f909dcf0561c17f9316e0fb25b404e9c`） | `9d3f35a1c`（源提交） | `app/src/test/java/me/rerere/rikkahub/data/ai/UsageCostProvenanceBridgeTest.kt`（6 例） | fast [47253927266](https://github.com/cs9527h/Rikkahub-M/actions/runs/47253927266)（success，target=app）；全量 build/test/lint [47253926142](https://github.com/cs9527h/Rikkahub-M/actions/runs/47253926142)（success） | RM-026 费用桶桥接；RM-025 来源不混口径 |
+| `c/audit-c-group-blockers` | 本文件所在分支（纯文档，按集成轮次策略未合入 master，分支保留） | `c21aca5e022e3882a188da1b66dcb489d0f044b2` | — | 无生产代码，无需测试 CI | 阻塞清单与逐项证据索引 |
 
-证据均来自 GitHub Actions 真实 `ci-fast` run；本地不产出「编译通过」类结论。
+证据均来自 GitHub Actions 真实 `ci-fast` / `CI build` run；本地不产出「编译通过」类结论。
 
 ## 四、外部阻塞汇总（按协议 / 服务）
 
