@@ -1,5 +1,29 @@
 # 质量与需求台账
 
+## 2026-12-04 · 巡检轮（第 6 轮）：台账对账、UI 收敛棘轮、字体否定结论
+
+计划书勾选 **67 / 85**，未完成 18 项（数字未变：本轮没有把任何「代码完成但缺真机/缺独立语料」的项按完成处理）。
+
+本轮合入：
+
+- **#652 巡检对账** `ed11dcbc8`：`rm_status_report.py` 过去只读 manifest，manifest 落后于计划书时会把 67 项报成 56；
+  现在两边都读、不一致直接判红；`acceptance-ledger.yml` 增加 master push 触发；台账补对账节并更正上一节把
+  RM-020/039/054/056/059 写成未勾选的过期叙述。
+- **#656 Expressive 收敛棘轮** `9a47c12a4`：`rm011_expressive_inventory.py` 支持 `--baseline`，基线
+  `docs/perf/rm011-expressive-baseline.json`（hardcoded_color 0 / legacy_card 54 / hardcoded_fontsize 19 /
+  literal_spacing 774 / literal_shape 78）。计数变大即红，变小必须同 PR 同步基线；新增工作流与 7 条单测。
+  这条只保证「收敛度不许倒退」，**不勾选 RM-011/RM-013**——迁移本身还没做。
+
+本轮关闭：
+
+- **#653 字体瘦身**：apk-size 实测 Release 19,186,450 B（基线 19,153,438 B，+0.17%），解包后 Release 的 `res/`
+  与基线逐字节相同、没有 `google_sans_flex`。原因是 `Type.kt` 里 `GoogleSansFlex.*` 全部注释、字体在 Release 被裁掉，
+  Debug 才带。字体不是 Release 体积的杠杆，PR 关闭，数字与推论写进 `docs/perf/APK_SIZE_BASELINE.md` 第七节。
+
+仍未完成的 18 项与阻塞（同上一节）：RM-001/003/010 与 RM-002/005/006/007/064 缺真机或平台实测；
+RM-011/013 缺迁移；RM-021/046/058 缺真机与 TalkBack；RM-033 缺独立集达标；RM-038 缺神经 embedding Provider
+（本地哈希向量无可测增益）；RM-073 同口径 19.19 MB 未达 19.0 MB，且字体杠杆已被本轮排除。
+
 ## 2026-12-04 · 巡检对账：勾选数与未完成清单以计划书为准
 
 计划书勾选 **67 / 85**，未完成 18 项。本节是把台账数字与计划书对齐的核对记录，不改任何条目的六态。
