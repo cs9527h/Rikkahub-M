@@ -481,11 +481,18 @@ class ChatService(
             val current = session.state.value
             if (current.historyComplete || current.messageNodes.isEmpty()) return@withLoadedSession false
             val first = current.messageNodes.first()
+            // #638：「加载更早」是真实分页路径，和首屏用同一组指标；空页只记耗时、不记条数。
+            val pageStart = TimeSource.Monotonic.markNow()
             val page = conversationRepo.getOlderMessageNodes(
                 uuid = conversationId,
                 beforeIndex = current.historyStart,
                 beforeNodeId = first.id,
-            )
+            ).also { page ->
+                DiagnosticsChatMetrics.recordPageLoad(
+                    elapsedMs = pageStart.elapsedNow().inWholeMilliseconds,
+                    messageCount = page.nodes.size,
+                )
+            }
             if (page.nodes.isEmpty()) {
                 // 数据库里确实没有更早节点：把窗口标完整，避免按钮无限重试。
                 session.replaceHistoryWindow { it.copy(historyComplete = true, historyTotal = it.historyStart) }

@@ -45,7 +45,9 @@ object Diagnostics {
     private const val KEY_LAST_RESULT = "last_result"
     private const val KEY_LAST_AT = "last_upload_at"
     private const val KEY_SAMPLES = "startup_samples"
+    private const val KEY_PENDING_CRASH_PREFIX = "pending_crash_"
     private const val MAX_SAMPLES = 10
+    private const val MAX_PENDING_CRASHES = 50L
 
     private const val ENDPOINT = "https://8.133.167.195/telemetry/v1/diagnostics"
     private val JSON_TYPE = "application/json; charset=utf-8".toMediaType()
@@ -57,6 +59,48 @@ object Diagnostics {
 
     @Volatile
     private var settingsRevision = 0L
+
+    /**
+     * #638：崩溃不能在上传里被算到，因为进程马上就结束了。这里只把**固定分类码**写进
+     * commit 的 prefs，下次启动随第一批诊断补报 `crash_count` 与错误码，然后清空。
+     *
+     * 只写枚举码与次数：不写堆栈、线程名、异常 message、文件路径或任何正文。
+     */
+    fun recordPendingCrash(context: Context, code: DiagnosticsMetrics.ErrorCode) {
+        val store = prefs(context)
+        val key = KEY_PENDING_CRASH_PREFIX + code.wire
+        val next = (store.getLong(key, 0L) + 1L).coerceAtMost(MAX_PENDING_CRASHES)
+        store.edit(commit = true) { putLong(key, next) }
+    }
+
+    private fun drainPendingCrashes(context: Context) {
+        val store = prefs(context)
+        var dirty = false
+        for (code in DiagnosticsMetrics.ErrorCode.entries) {
+            val key = KEY_PENDING_CRASH_PREFIX + code.wire
+            val count = store.getLong(key, 0L)
+            if (count <= 0L) continue
+            dirty = true
+            DiagnosticsMetrics.recordError(code, count)
+            if (code in CRASH_COUNTED_CODES) {
+                DiagnosticsMetrics.increment(DiagnosticsMetrics.MetricId.CRASH_COUNT, count)
+            }
+        }
+        if (dirty) {
+            store.edit {
+                for (code in DiagnosticsMetrics.ErrorCode.entries) {
+                    remove(KEY_PENDING_CRASH_PREFIX + code.wire)
+                }
+            }
+        }
+    }
+
+    private val CRASH_COUNTED_CODES = setOf(
+        DiagnosticsMetrics.ErrorCode.CRASH_JAVA,
+        DiagnosticsMetrics.ErrorCode.CRASH_NATIVE,
+        DiagnosticsMetrics.ErrorCode.OOM,
+        DiagnosticsMetrics.ErrorCode.ANR,
+    )
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -273,13 +317,16 @@ object Diagnostics {
      * #638：诊断负载只允许“版本 + SDK + ABI + 性能档位 + 固定指标/错误码”。
      * 机型、语言、时区、屏幕、存储、install_id 全部移除——这些组合起来足以形成设备指纹。
      */
-    private fun buildPayload(context: Context, appVersion: String, versionCode: Int, sdk: Int): JSONObject =
-        DiagnosticsMetrics.snapshot(
+    private fun buildPayload(context: Context, appVersion: String, versionCode: Int, sdk: Int): JSONObject {
+        // 崩溃补报必须在 snapshot() 之前进入聚合器，否则这一批永远带不上。
+        drainPendingCrashes(context)
+        return DiagnosticsMetrics.snapshot(
             appVersion = appVersion,
             sdkMajor = sdk,
             abi = DiagnosticsMetrics.primaryAbi(),
             deviceTier = DiagnosticsMetrics.deviceTier(context),
         )
+    }
 
     private const val MB = 1024L * 1024L
 
@@ -293,6 +340,16 @@ object Diagnostics {
  * 崩溃指纹：只保留 `类名.方法名` 的顶层帧，去掉行号、文件路径与异常文本后取 sha256 前 16 位。
  * 同一缺陷在不同设备/目录下得到同一指纹，可以直接做排行；无法反推用户内容。
  */
+/**
+ * #638：崩溃码只区分「内存耗尽」与其它 Java 崩溃。
+ *
+ * 不做 native/ANR 细分：应用层拿不到可靠的 native 崩溃回调，靠堆栈文本猜
+ * `CRASH_NATIVE` 会把普通异常误分类；宁可比服务端少一个维度，也不要假精度。
+ */
+internal fun pendingCrashCode(error: Throwable): DiagnosticsMetrics.ErrorCode =
+    if (error is OutOfMemoryError) DiagnosticsMetrics.ErrorCode.OOM
+    else DiagnosticsMetrics.ErrorCode.CRASH_JAVA
+
 internal fun crashFingerprint(stackTrace: String): String {
     val frames = stackTrace.lineSequence()
         .map { it.trim() }
