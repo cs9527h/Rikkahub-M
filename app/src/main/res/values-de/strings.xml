@@ -1285,6 +1285,9 @@
   <string name="media_creation_error_asset_missing">Eine Asset-Datei existiert nicht mehr. Entferne sie und füge sie erneut hinzu.</string>
   <string name="media_creation_error_download_failed">Das Ergebnis konnte nicht heruntergeladen werden (HTTP %1$d)</string>
   <string name="media_creation_error_save_failed">Das Ergebnis konnte nicht gespeichert werden</string>
+  <string name="media_creation_error_save_no_space">Nicht genügend Speicherplatz, um das Ergebnis zu speichern. Speicherplatz freigeben und erneut versuchen.</string>
+  <string name="media_creation_error_save_permission">Keine Berechtigung, die Ergebnisdatei zu schreiben. App-Speicherberechtigung prüfen.</string>
+  <string name="media_creation_error_save_io">Die Ergebnisdatei konnte nicht geschrieben werden (E/A-Fehler)</string>
   <string name="media_creation_error_cancelled_remotely">Die Aufgabe wurde auf dem Server abgebrochen</string>
   <string name="media_creation_error_expired">Die Aufgabe ist abgelaufen</string>
   <string name="media_creation_page_params_reset">Alle auf Standard zurücksetzen</string>

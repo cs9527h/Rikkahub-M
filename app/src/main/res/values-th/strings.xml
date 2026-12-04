@@ -1261,6 +1261,9 @@
   <string name="media_creation_error_asset_missing">ไม่พบไฟล์แอสเซ็ตแล้ว กรุณาลบออกและเพิ่มใหม่อีกครั้ง</string>
   <string name="media_creation_error_download_failed">ดาวน์โหลดผลลัพธ์ไม่สำเร็จ (HTTP %1$d)</string>
   <string name="media_creation_error_save_failed">บันทึกผลลัพธ์ไม่สำเร็จ</string>
+  <string name="media_creation_error_save_no_space">พื้นที่จัดเก็บไม่เพียงพอสำหรับบันทึกผลลัพธ์ โปรดเพิ่มพื้นที่ว่างแล้วลองใหม่</string>
+  <string name="media_creation_error_save_permission">ไม่มีสิทธิ์เขียนไฟล์ผลลัพธ์ โปรดตรวจสอบสิทธิ์การจัดเก็บของแอป</string>
+  <string name="media_creation_error_save_io">เขียนไฟล์ผลลัพธ์ไม่สำเร็จ (ข้อผิดพลาด I/O)</string>
   <string name="media_creation_error_cancelled_remotely">งานถูกยกเลิกบนเซิร์ฟเวอร์</string>
   <string name="media_creation_error_expired">งานหมดอายุแล้ว</string>
   <string name="media_creation_status_preparing">กำลังอัปโหลดแอสเซ็ต</string>

@@ -1339,6 +1339,9 @@
   <string name="media_creation_error_asset_missing">Файл ресурса больше не существует. Удалите его и добавьте снова.</string>
   <string name="media_creation_error_download_failed">Не удалось скачать результат (HTTP %1$d)</string>
   <string name="media_creation_error_save_failed">Не удалось сохранить результат</string>
+  <string name="media_creation_error_save_no_space">Недостаточно места для сохранения результата. Освободите место и повторите попытку.</string>
+  <string name="media_creation_error_save_permission">Нет разрешения на запись файла результата. Проверьте разрешение приложения на доступ к памяти.</string>
+  <string name="media_creation_error_save_io">Не удалось записать файл результата (ошибка ввода-вывода)</string>
   <string name="media_creation_error_cancelled_remotely">Задача была отменена на сервере</string>
   <string name="media_creation_error_expired">Срок выполнения задачи истёк</string>
   <string name="video_player_error">Не удалось воспроизвести это видео</string>

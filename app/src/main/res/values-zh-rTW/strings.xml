@@ -1349,6 +1349,9 @@
   <string name="media_creation_error_asset_missing">素材檔案已不存在。請移除並重新新增。</string>
   <string name="media_creation_error_download_failed">下載結果失敗（HTTP %1$d）</string>
   <string name="media_creation_error_save_failed">儲存結果失敗</string>
+  <string name="media_creation_error_save_no_space">儲存空間不足，無法儲存結果，清理空間後可以重試</string>
+  <string name="media_creation_error_save_permission">沒有寫入結果檔案的權限，請檢查應用程式儲存權限</string>
+  <string name="media_creation_error_save_io">寫入結果檔案時發生 I/O 錯誤，可以重試</string>
   <string name="media_creation_error_cancelled_remotely">任務已在伺服器端取消</string>
   <string name="media_creation_error_expired">任務已過期</string>
   <string name="video_player_error">無法播放此影片</string>
