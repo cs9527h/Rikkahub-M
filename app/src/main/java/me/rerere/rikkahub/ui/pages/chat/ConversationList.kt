@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -56,6 +55,10 @@ import androidx.paging.compose.itemKey
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.ConversationSortOrder
 import me.rerere.rikkahub.data.model.Conversation
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
+import me.rerere.rikkahub.ui.theme.capsule
+import me.rerere.rikkahub.ui.theme.rounded
 import me.rerere.rikkahub.ui.theme.extendColors
 import me.rerere.rikkahub.utils.mirrorForRtl
 import java.time.LocalDate
@@ -113,7 +116,7 @@ fun ColumnScope.ConversationList(
     LazyColumn(
         state = listState,
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
     ) {
         if (header != null) {
             item(key = "header", contentType = "header") {
@@ -126,15 +129,15 @@ fun ColumnScope.ConversationList(
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    shape = RoundedCornerShape(8.dp),
+                        .padding(RmTheme.spacing.screenPadding.value),
+                    shape = RmTheme.shapes.rounded(RmTheme.shapes.sm),
                     color = MaterialTheme.colorScheme.surfaceContainerLow
                 ) {
                     Text(
                         text = stringResource(id = R.string.chat_page_no_conversations),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(16.dp)
+                        modifier = Modifier.padding(RmTheme.spacing.screenPadding.value)
                     )
                 }
             }
@@ -205,7 +208,7 @@ private fun DateHeaderItem(
         modifier = modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = RmSpace.Md.value, vertical = RmSpace.Sm.value),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -225,16 +228,16 @@ private fun PinnedHeader(
         modifier = modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = RmSpace.Md.value, vertical = RmSpace.Sm.value),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             imageVector = HugeIcons.Pin,
             contentDescription = null,
-            modifier = Modifier.size(16.dp),
+            modifier = Modifier.size(RmTheme.sizes.icon.dp),
             tint = MaterialTheme.colorScheme.primary
         )
-        Spacer(Modifier.size(8.dp))
+        Spacer(Modifier.size(RmSpace.Sm.value))
         Text(
             text = stringResource(R.string.pinned_chats),
             style = MaterialTheme.typography.labelLarge,
@@ -274,7 +277,7 @@ private fun ConversationItem(
     }
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(50f))
+            .clip(RmTheme.shapes.capsule())
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
@@ -294,7 +297,10 @@ private fun ConversationItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .padding(
+                    horizontal = RmSpace.Md.value,
+                    vertical = RmSpace.Tight.value,
+                ),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -309,7 +315,7 @@ private fun ConversationItem(
                 Icon(
                     imageVector = HugeIcons.Pin,
                     contentDescription = stringResource(R.string.chat_conversation_pinned),
-                    modifier = Modifier.size(12.dp),
+                    modifier = Modifier.size(RmTheme.sizes.iconSmall.dp),
                     tint = MaterialTheme.colorScheme.primary
                 )
             }
@@ -318,7 +324,7 @@ private fun ConversationItem(
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(MaterialTheme.extendColors.green6)
-                        .size(4.dp)
+                        .size(RmTheme.sizes.dot.dp)
                         .semantics {
                             contentDescription = generatingLabel
                         }

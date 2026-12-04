@@ -238,6 +238,44 @@ data class RmSpacingTokens(
     val screenPadding: RmSpace = RmSpace.Lg,
 )
 
+/**
+ * 尺寸标度：图标、头像、状态点、面板/抽屉的固定尺寸。
+ *
+ * 这些值不是「间距」（间距表达元素之间的距离，是 2dp 栅格上的节奏），也不是圆角，
+ * 所以单独一档。之前它们散落在抽屉、会话列表里各写一遍（`size(18.dp)`、`size(16.dp)`…），
+ * 同一个「小图标」在不同文件里大小不一致。
+ */
+data class RmSizeTokens(
+    /** 行内最小图标（置顶标记、选中勾）。 */
+    val iconSmall: Int = 12,
+    /** 列表项里的紧一档图标（文件夹片的类目图标）。 */
+    val iconTight: Int = 14,
+    /** 常规图标：列表项前置/后置图标。 */
+    val icon: Int = 16,
+    /** 抽屉入口行图标。 */
+    val iconMedium: Int = 18,
+    /** 圆形快捷操作里的图标。 */
+    val iconLarge: Int = 20,
+    /** 输入区这类主操作按钮里的图标。 */
+    val iconAction: Int = 24,
+    /** 行尾圆形点击区：视觉 32dp，实际命中区域由 AccessibilityPolicy 接管。 */
+    val actionTarget: Int = 32,
+    /** 小头像。 */
+    val avatarSmall: Int = 40,
+    /** 抽屉头部头像。 */
+    val avatarMedium: Int = 50,
+    /** 状态点（「正在生成」指示）。 */
+    val dot: Int = 4,
+    /** 抽屉展开宽度。 */
+    val drawerWidth: Int = 300,
+    /** 低于这个窗口高度时抽屉头部改成可滚动（既有行为）。 */
+    val drawerCompactHeight: Int = 640,
+    /** 底部面板/弹窗的最大高度。 */
+    val sheetMaxHeight: Int = 400,
+    /** 选中行、当前助手行这类「轻抬起」的 tonal elevation。 */
+    val tonalElevation: Int = 2,
+)
+
 /** 聊天界面专用的视觉常量（RM-013）。 */
 data class RmChatTokens(
     val bubblePaddingHorizontal: RmSpace = RmSpace.Md,
@@ -277,6 +315,7 @@ data class RmTokens(
     val spacing: RmSpacingTokens = RmSpacingTokens(),
     val shapes: RmShapeTokens = RmShapeTokens(),
     val motion: RmMotionTokens = RmMotionTokens(),
+    val sizes: RmSizeTokens = RmSizeTokens(),
     val chat: RmChatTokens = RmChatTokens(),
 )
 
@@ -303,6 +342,11 @@ object RmTheme {
         @Composable
         @ReadOnlyComposable
         get() = tokens.motion
+
+    val sizes: RmSizeTokens
+        @Composable
+        @ReadOnlyComposable
+        get() = tokens.sizes
 
     val chat: RmChatTokens
         @Composable
