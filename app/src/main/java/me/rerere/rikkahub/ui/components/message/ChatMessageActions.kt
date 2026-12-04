@@ -375,12 +375,14 @@ fun ChatMessageActionsSheet(
                 }
             }
 
-            plan.destructive?.let { actionId ->
+            if (plan.destructive.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(RmSpace.Xs.value))
-                DestructiveActionRow(
-                    spec = checkNotNull(specs[actionId]),
-                    onClick = { runAction(actionId) },
-                )
+                plan.destructive.forEach { actionId ->
+                    DestructiveActionRow(
+                        spec = checkNotNull(specs[actionId]),
+                        onClick = { runAction(actionId) },
+                    )
+                }
             }
         }
     }

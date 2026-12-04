@@ -2,7 +2,6 @@ package me.rerere.rikkahub.ui.components.message
 
 import me.rerere.ai.core.MessageRole
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -37,20 +36,63 @@ class MessageMenuPlanTest {
         canRegenerate = regenerate,
     )
 
+    /**
+     * 全量可用性组合：菜单分组最怕「某一组不可用时漏项/重复」，只测默认那一种很容易漏。
+     */
+    private val allAvailabilities: List<MessageMenuAvailability> = buildList {
+        for (assistant in listOf(true, false)) {
+            for (hasText in listOf(true, false)) {
+                for (tts in listOf(true, false)) {
+                    for (regenerate in listOf(true, false)) {
+                        add(
+                            availability(
+                                assistant = assistant,
+                                hasText = hasText,
+                                tts = tts,
+                                translate = assistant,
+                                regenerate = regenerate,
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     @Test
     fun `plan keeps every action exactly once`() {
-        val actions = messageMenuActions(availability())
-        val plan = planMessageMenu(actions)
-        assertEquals(actions, plan.allActions)
-        assertEquals(actions.size, plan.allActions.toSet().size)
+        allAvailabilities.forEach { availability ->
+            val actions = messageMenuActions(availability)
+            val plan = planMessageMenu(actions)
+            assertEquals("分组后动作顺序/数量必须和原菜单一致：$availability", actions, plan.allActions)
+            assertEquals("同一动作不能出现两次：$availability", actions.size, plan.allActions.toSet().size)
+        }
     }
 
     @Test
     fun `delete is the only destructive action and sits at the bottom`() {
-        val plan = planMessageMenu(messageMenuActions(availability()))
-        assertEquals(MessageActionId.Delete, plan.destructive)
-        assertEquals(MessageActionId.Delete, plan.allActions.last())
-        assertEquals(1, plan.allActions.count { it.isDestructive })
+        allAvailabilities.forEach { availability ->
+            val plan = planMessageMenu(messageMenuActions(availability))
+            assertEquals("危险段只放删除：$availability", listOf(MessageActionId.Delete), plan.destructive)
+            assertEquals("删除必须是最后一项：$availability", MessageActionId.Delete, plan.allActions.last())
+            assertEquals("危险动作只能有一个：$availability", 1, plan.allActions.count { it.isDestructive })
+        }
+    }
+
+    @Test
+    fun `plan keeps canonical order across the three sections`() {
+        // 分组不能只留第一个危险动作：以后再加一个危险动作时菜单不允许静默少一项
+        val plan = planMessageMenu(
+            listOf(
+                MessageActionId.Edit,
+                MessageActionId.Delete,
+                MessageActionId.Regenerate,
+            )
+        )
+        assertEquals(listOf(MessageActionId.Edit), plan.quickActions)
+        assertEquals(listOf(MessageActionId.Regenerate), plan.moreActions)
+        assertEquals(listOf(MessageActionId.Delete), plan.destructive)
+        assertEquals(listOf(MessageActionId.Edit, MessageActionId.Regenerate, MessageActionId.Delete), plan.allActions)
     }
 
     @Test
@@ -101,7 +143,7 @@ class MessageMenuPlanTest {
         assertTrue(MessageActionId.Translate !in plan.allActions)
         // 用户消息的引用/编辑仍然可用，删除仍在最后
         assertTrue(MessageActionId.Quote in plan.quickActions)
-        assertEquals(MessageActionId.Delete, plan.destructive)
+        assertEquals(listOf(MessageActionId.Delete), plan.destructive)
     }
 
     @Test
@@ -114,13 +156,13 @@ class MessageMenuPlanTest {
         assertEquals(listOf(MessageActionId.Edit), plan.quickActions)
         assertTrue(MessageActionId.CopyText !in plan.allActions)
         assertTrue(MessageActionId.WebPreview !in plan.allActions)
-        assertEquals(MessageActionId.Delete, plan.destructive)
+        assertEquals(listOf(MessageActionId.Delete), plan.destructive)
     }
 
     @Test
     fun `destructive slot is empty when delete is filtered out`() {
         val plan = planMessageMenu(listOf(MessageActionId.Edit, MessageActionId.Share))
-        assertNull(plan.destructive)
+        assertEquals(emptyList<MessageActionId>(), plan.destructive)
         assertEquals(listOf(MessageActionId.Edit), plan.quickActions)
         assertEquals(listOf(MessageActionId.Share), plan.moreActions)
     }

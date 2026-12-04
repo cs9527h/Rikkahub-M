@@ -18,7 +18,7 @@ import me.rerere.rikkahub.data.ai.ContextOccupancy
 internal data class MessageUsagePanelData(
     /** 最近一次回报的上下文占用；没有可用回报时为 null。 */
     val context: ContextOccupancy?,
-    /** 最近一次回报的输入缓存口径；完全没回报输入时为 null。 */
+    /** 最近一次回报的输入缓存口径；服务端没有回报缓存字段时为 null（面板显示「未上报」）。 */
     val cache: CacheUsage?,
     /** 最近一次回报的输出 Token。 */
     val outputTokens: Int?,
@@ -60,7 +60,12 @@ internal fun buildMessageUsagePanelData(
             windowTokens = contextWindow?.takeIf { window -> window > 0 },
         )
     }
-    val cache = lastUsage?.takeIf { it.promptTokens > 0 }?.let { CacheUsage.of(it) }
+    // 只有服务端真的回报过缓存字段时才建立缓存口径：
+    // promptTokens > 0 只说明「有输入」，不代表「有缓存」。之前那样构造会让
+    // 完全不支持缓存的供应商在面板上显示「命中率 0.00%」——把未知当成零。
+    val cache = lastUsage
+        ?.takeIf { it.cachedTokens > 0 || it.cacheWriteTokens > 0 }
+        ?.let { CacheUsage.of(it) }
     val output = lastUsage?.completionTokens
     val speed = if (durationMillis != null && durationMillis > 0) {
         total?.completionTokens?.toFloat()?.div(durationMillis)?.times(1000)

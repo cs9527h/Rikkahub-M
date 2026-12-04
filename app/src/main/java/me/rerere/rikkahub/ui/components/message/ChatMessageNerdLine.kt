@@ -155,9 +155,14 @@ fun ChatMessageNerdLine(
                                     )
                                 },
                                 content = {
+                                    // 行内沿用 `%1$s ctx` 这种窄标签：320dp + 200% 字号下比
+                                    // 「144.1K 上下文」省一大截宽度，也是 ChatMessageUsageProvenanceTest
+                                    // 断言的文案（改成整词会让那条用例静默失效）
                                     Text(
-                                        text = context.usedTokens.formatNumber() + " " +
-                                            stringResource(R.string.chat_message_usage_context),
+                                        text = stringResource(
+                                            R.string.chat_message_usage_context_short,
+                                            context.usedTokens.formatNumber(),
+                                        ),
                                     )
                                 },
                             )

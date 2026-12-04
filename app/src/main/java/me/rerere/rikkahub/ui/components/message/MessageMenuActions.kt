@@ -137,16 +137,21 @@ internal data class MessageMenuPlan(
     val quickActions: List<MessageActionId>,
     /** 紧凑列表：重新生成、分享、分支、收藏、语音、翻译、网页视图、失败重试。 */
     val moreActions: List<MessageActionId>,
-    /** 底部独立的危险动作；没有可用项时为 null。 */
-    val destructive: MessageActionId?,
+    /**
+     * 底部独立的危险动作。
+     *
+     * 用列表而不是单个 `MessageActionId?`：只保留第一个会让「以后再加一个危险动作」时
+     * 菜单静默少一项（`allActions` 也不再等于输入）。今天只有删除一项，列表同样只有一项。
+     */
+    val destructive: List<MessageActionId>,
 ) {
     /** 菜单里出现的全部动作，顺序与输入一致，用于断言「没有漏项、没有重复」。 */
     val allActions: List<MessageActionId>
-        get() = quickActions + moreActions + listOfNotNull(destructive)
+        get() = quickActions + moreActions + destructive
 }
 
 internal fun planMessageMenu(actions: List<MessageActionId>): MessageMenuPlan = MessageMenuPlan(
     quickActions = actions.filter { it.group == MessageActionGroup.Common },
     moreActions = actions.filter { it.group == MessageActionGroup.More },
-    destructive = actions.firstOrNull { it.group == MessageActionGroup.Dangerous },
+    destructive = actions.filter { it.group == MessageActionGroup.Dangerous },
 )

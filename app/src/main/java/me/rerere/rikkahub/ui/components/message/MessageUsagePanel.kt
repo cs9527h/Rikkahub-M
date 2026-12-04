@@ -113,13 +113,12 @@ internal fun MessageUsageContent(
 
         data.context?.let { ContextSection(it) }
 
-        data.cache?.let { cache ->
-            CacheSection(
-                cache = cache,
-                outputTokens = data.outputTokens,
-                reasoningTokens = data.reasoningTokens,
-            )
-        }
+        // 没有缓存回报时也要出现：显示「未上报」，而不是把整段藏起来让人以为没有缓存功能
+        CacheSection(
+            cache = data.cache,
+            outputTokens = data.outputTokens,
+            reasoningTokens = data.reasoningTokens,
+        )
 
         SpeedAndDuration(data)
 
@@ -249,12 +248,13 @@ private fun ContextSection(context: ContextOccupancy) {
 
 @Composable
 private fun CacheSection(
-    cache: CacheUsage,
+    /** 服务端回报过缓存字段时才非空；null 表示「未上报」，不是「命中率 0%」 */
+    cache: CacheUsage?,
     outputTokens: Int?,
     reasoningTokens: Int?,
 ) {
     val colors = MaterialTheme.colorScheme
-    val hitPercent = cache.hitRatePercent(digits = 2)
+    val hitPercent = cache?.hitRatePercent(digits = 2)
 
     Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)) {
         Text(
@@ -273,25 +273,29 @@ private fun CacheSection(
             color = if (hitPercent != null) colors.primary else colors.onSurfaceVariant,
             maxLines = 1,
         )
-        // 缓存读取 / 未命中 / 输出紧凑排在同一行，随宽度自动折行，不再各占一行
-        FlowRow(
+        // 缓存读取 / 未命中 / 输出紧凑排在同一行，随宽度自动折行，不再各占一行。
+        // 缓存未上报时这一行只剩输出/推理，没有就整行不画。
+        val hasInlineMetrics = cache != null || outputTokens != null || reasoningTokens != null
+        if (hasInlineMetrics) FlowRow(
             horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
             verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
             modifier = Modifier.padding(top = RmSpace.Xs.value),
         ) {
-            InlineMetric(
-                label = stringResource(R.string.chat_message_usage_panel_cached_read),
-                value = cache.cachedTokens.formatNumber(),
-            )
-            InlineMetric(
-                label = stringResource(R.string.chat_message_usage_panel_uncached_input),
-                value = cache.uncachedInputTokens.formatNumber(),
-            )
-            if (cache.cacheWriteTokens > 0) {
+            cache?.let { reported ->
                 InlineMetric(
-                    label = stringResource(R.string.chat_message_usage_cache_write),
-                    value = cache.cacheWriteTokens.formatNumber(),
+                    label = stringResource(R.string.chat_message_usage_panel_cached_read),
+                    value = reported.cachedTokens.formatNumber(),
                 )
+                InlineMetric(
+                    label = stringResource(R.string.chat_message_usage_panel_uncached_input),
+                    value = reported.uncachedInputTokens.formatNumber(),
+                )
+                if (reported.cacheWriteTokens > 0) {
+                    InlineMetric(
+                        label = stringResource(R.string.chat_message_usage_cache_write),
+                        value = reported.cacheWriteTokens.formatNumber(),
+                    )
+                }
             }
             outputTokens?.let {
                 InlineMetric(

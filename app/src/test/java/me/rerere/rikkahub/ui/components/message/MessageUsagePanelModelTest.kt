@@ -78,6 +78,22 @@ class MessageUsagePanelModelTest {
     }
 
     @Test
+    fun `providers that never report cache fields get no hit rate`() {
+        // 只回报 prompt/completion 的 OpenAI 兼容端点：没有缓存字段 ≠ 命中率 0%
+        val data = buildMessageUsagePanelData(
+            lastUsage = usage(prompt = 900, completion = 40, cached = 0),
+            total = null,
+            steps = 1,
+            durationMillis = null,
+            contextWindow = null,
+        )!!
+        assertNull("没有缓存字段时必须走「未上报」，不能算出 0% 命中率", data.cache)
+        assertEquals(40, data.outputTokens)
+        // 上下文占用照常，和缓存口径互不影响
+        assertEquals(940, data.context!!.usedTokens)
+    }
+
+    @Test
     fun `cache write is surfaced but not counted as a miss`() {
         val data = buildMessageUsagePanelData(
             lastUsage = usage(prompt = 1000, completion = 100, cached = 600, cacheWrite = 300),

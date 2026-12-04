@@ -10,10 +10,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -22,6 +26,7 @@ import me.rerere.ai.core.TokenUsage
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.message.MessageUsageContent
 import me.rerere.rikkahub.ui.components.message.buildMessageUsagePanelData
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -79,6 +84,29 @@ class MessageUsagePanelLayoutTest {
         }
     }
 
+    /**
+     * 文案有没有被横向挤掉。
+     *
+     * 只看 `didOverflowWidth`：`hasVisualOverflow` 在 200% 字号下会因为行高约束置位，
+     * 即使标签完整也会报「溢出」，拿它当截断判据会得到假阳（实测确认过一次）。
+     */
+    private fun SemanticsNodeInteraction.textOverflowWidth(): Boolean {
+        val results = mutableListOf<TextLayoutResult>()
+        fetchSemanticsNode().config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
+        val bounds = getUnclippedBoundsInRoot()
+        results.forEach {
+            println(
+                "[usage-panel] text='" + it.layoutInput.text.text.replace('\n', ' ') +
+                    "' size=${it.size.width}x${it.size.height}" +
+                    " maxWidth=${it.layoutInput.constraints.maxWidth}" +
+                    " lines=${it.lineCount}" +
+                    " overflowW=${it.didOverflowWidth} overflowH=${it.didOverflowHeight}" +
+                    " bounds=${bounds.left}..${bounds.right}",
+            )
+        }
+        return results.any { it.didOverflowWidth }
+    }
+
     @Test
     fun narrowScreenAtTwoHundredPercentKeepsEveryHeadlineValue() {
         showPanel(fontScale = 2f, widthDp = 320)
@@ -93,6 +121,17 @@ class MessageUsagePanelLayoutTest {
         }
         // 命中率是算出来的百分比，不是「未上报」
         compose.onNodeWithText("99.53%").assertIsDisplayed()
+
+        // 数值行本身也要在：144.1K / 1M + 百分比是这条面板最关键的一行，
+        // 只断言标题会让「数值被挤掉」这种回归从用例底下溜过去
+        val contextValue = compose.onNodeWithText("144.1K / 1M")
+        contextValue.assertIsDisplayed()
+        assertFalse("上下文数值被横向截断", contextValue.textOverflowWidth())
+        assertTrue(
+            "上下文数值越出 320dp 屏幕：${contextValue.getUnclippedBoundsInRoot()}",
+            contextValue.getUnclippedBoundsInRoot().right.value <= 320f,
+        )
+        assertFalse("命中率被横向截断", compose.onNodeWithText("99.53%").textOverflowWidth())
     }
 
     @Test
