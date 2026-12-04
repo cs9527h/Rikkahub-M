@@ -23,6 +23,7 @@ enum class MemoryDropReason(val label: String) {
     EMPTY("空内容"),
     TOO_SHORT("太短，没有可复用的信息"),
     NO_EVIDENCE("缺少来源证据"),
+    CONTRADICTS_EVIDENCE("和原文的数值、时间或否定关系冲突"),
     QUESTION_ONLY("是问题，不是事实"),
     FILLER_ONLY("只有寒暄或填充词"),
     TRANSIENT_TASK("临时任务，不是长期信息"),
@@ -53,6 +54,7 @@ data class MemoryFactVerdict(
 data class MemoryGateResult(
     val kept: List<MemoryFactVerdict>,
     val dropped: List<MemoryFactVerdict>,
+    val filteredBody: String? = null,
 ) {
     val droppedByReason: Map<MemoryDropReason, Int>
         get() = dropped.mapNotNull { it.reason }.groupingBy { it }.eachCount()
@@ -139,6 +141,9 @@ object MemoryValueGate {
         if (isFictional(text)) {
             return MemoryFactVerdict(key, keep = false, reason = MemoryDropReason.FICTIONAL, text = fact)
         }
+        if (input.evidence.isNotBlank() && MemoryConflictDetector.hasContradiction(fact, input.evidence)) {
+            return MemoryFactVerdict(key, keep = false, reason = MemoryDropReason.CONTRADICTS_EVIDENCE, text = fact)
+        }
         if (key in storedKeys) {
             return MemoryFactVerdict(key, keep = false, reason = MemoryDropReason.DUPLICATE, text = fact)
         }
@@ -181,20 +186,33 @@ object MemoryValueGate {
      * 判定一段准备新建的正文：去掉 frontmatter、来源注释、空行和标题标记后，
      * 剩下的每一行事实都按 [judgeMemoryLine] 判一次。
      *
-     * 返回保留与丢弃两部分；调用方只在「有内容但全被丢弃」时拒绝写入，
-     * 免得把模型写进来的半成品结构也一并拦下。
+     * 保留原有 Markdown 结构，移除丢弃的行。后续行也与本次已保留的事实去重。
      */
     fun judgeBody(body: String, storedKeys: Set<String> = emptySet()): MemoryGateResult {
-        val lines = body.lineSequence()
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .filterNot { it == "---" }
-            .filterNot { it.startsWith("<!--") }
-            .filterNot { it.startsWith("#") }
-            .filterNot { it.matches(Regex("""^[a-zA-Z_-]+:\s*.*$""")) }
-            .map { judgeMemoryLine(it, storedKeys) }
-            .toList()
-        return MemoryGateResult(lines.filter { it.keep }, lines.filter { it.dropped })
+        val lines = body.lines()
+        val first = lines.indexOfFirst { it.isNotBlank() }
+        val frontmatterEnd = if (lines.getOrNull(first)?.trim() == "---") {
+            lines.indices.firstOrNull { it > first && lines[it].trim() == "---" } ?: -1
+        } else -1
+        val seen = storedKeys.toMutableSet()
+        val kept = mutableListOf<MemoryFactVerdict>()
+        val dropped = mutableListOf<MemoryFactVerdict>()
+        val filtered = lines.filterIndexed { index, line ->
+            val text = line.trim()
+            if (index <= frontmatterEnd || text.isEmpty() || text.startsWith('#') || text.startsWith("<!--")) {
+                true
+            } else {
+                val verdict = judgeMemoryLine(text, seen)
+                if (verdict.keep) {
+                    seen += verdict.key
+                    kept += verdict
+                } else {
+                    dropped += verdict
+                }
+                verdict.keep
+            }
+        }
+        return MemoryGateResult(kept, dropped, if (dropped.isEmpty()) body else filtered.joinToString("\n"))
     }
 
     private fun isFillerOnly(text: String): Boolean {

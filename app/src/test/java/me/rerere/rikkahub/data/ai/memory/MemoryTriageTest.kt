@@ -90,6 +90,14 @@ class MemoryTriageTest {
     }
 
     @Test
+    fun changedTimeNeedsConfirmationBeforeUpdatingExistingMemory() {
+        val existing = memory("/topics/workshop.md", "排练安排", "- [stated] 乐团排练每周五下午六点开始\n")
+        val result = MemoryTriageEngine.evaluate(candidate("乐团排练每周五下午七点开始"), listOf(existing))
+        assertEquals(MemorySuggestion.CONFIRM, result.suggestion)
+        assertEquals(existing.path, result.targetPath)
+    }
+
+    @Test
     fun singleSharedWordIsNotRelevant() {
         val file = memory("/topics/speed.md", "阅读速度记录", "我每天读书半小时，速度大概每分钟五百字\n")
         val match = memoryMatch(file, recallTerms("阅读软件要求"))

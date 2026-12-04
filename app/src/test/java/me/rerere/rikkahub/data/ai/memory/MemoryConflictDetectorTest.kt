@@ -133,4 +133,18 @@ class MemoryConflictDetectorTest {
         assertEquals("事实 2", duplicates.single().existing)
     }
 
+    @Test
+    fun `decimal sign percentage and time changes are conflicts rather than duplicates`() {
+        for ((previous, current) in listOf(
+            "校准偏移为1.5毫米" to "校准偏移为15毫米",
+            "仓库温度保持在-５度" to "仓库温度保持在5度",
+            "批次废品率为2%" to "批次废品率为2",
+            "夜班巡查在九点开始" to "夜班巡查在十点开始",
+        )) {
+            assertTrue(MemoryConflictDetector.findDuplicates(current, previous).isEmpty())
+            assertEquals(current, MemoryConflictDetector.findConflicts(current, previous).single().incoming)
+        }
+        assertEquals(1, MemoryConflictDetector.findDuplicates("夜班巡查在９点开始", "夜班巡查在九点开始").size)
+    }
+
 }

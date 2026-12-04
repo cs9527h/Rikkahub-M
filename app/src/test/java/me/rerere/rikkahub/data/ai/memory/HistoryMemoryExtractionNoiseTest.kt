@@ -66,4 +66,19 @@ class HistoryMemoryExtractionNoiseTest {
         """.trimIndent()
         assertNull(parseHistoryCandidates(payload, excerpts, "job", "conversation").candidates.firstOrNull())
     }
+
+    @Test
+    fun alteredTimeOrPolarityIsRejectedEvenWhenTheQuoteIsGenuine() {
+        val quote = "夜班巡查在九点开始，不开屋顶检修门"
+        val payload = """
+            [
+              {"segment":0,"category":"requirements","subject":"巡查","fact":"夜班巡查在十点开始，不开屋顶检修门","evidence":"$quote"},
+              {"segment":0,"category":"requirements","subject":"巡查","fact":"夜班巡查在九点开始，开屋顶检修门","evidence":"$quote"},
+              {"segment":0,"category":"requirements","subject":"巡查","fact":"$quote","evidence":"$quote"}
+            ]
+        """.trimIndent()
+        val parsed = parseHistoryCandidates(payload, listOf(HistoryExcerpt("source", "2025-01-01", quote)), "job", "chat")
+        assertEquals(listOf(quote), parsed.candidates.map { it.fact })
+        assertEquals(listOf(MemoryDropReason.CONTRADICTS_EVIDENCE, MemoryDropReason.CONTRADICTS_EVIDENCE), parsed.dropped.map { it.reason })
+    }
 }

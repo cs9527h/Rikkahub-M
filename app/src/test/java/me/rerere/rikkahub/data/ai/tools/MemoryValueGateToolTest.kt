@@ -15,6 +15,7 @@ import me.rerere.rikkahub.data.ai.memory.MemoryValueGate
 import me.rerere.rikkahub.data.repository.FakeMemoryDAO
 import me.rerere.rikkahub.data.repository.MemoryRepository
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -105,7 +106,22 @@ class MemoryValueGateToolTest {
             put("if_version", "new")
         }
         assertNull(written["error"])
-        assertNotNull(repository.getFile("auto", "/topics/mixed.md"))
+        val saved = checkNotNull(repository.getFile("auto", "/topics/mixed.md"))
+        assertTrue(saved.body.contains("我对花生严重过敏"))
+        assertFalse(saved.body.contains("附近有没有素食店"))
+    }
+
+    @Test
+    fun `automatic write retains metadata and a single copy of each durable fact`() = runBlocking {
+        val note = "- [stated] 每周四晚上在工作室排练"
+        call(gated, MemoryToolNames.WRITE) {
+            put("path", "/topics/rehearsal.md")
+            put("content", "---\ntitle: 排练安排\n---\n\n$note\n$note。\n")
+            put("if_version", "new")
+        }
+        val file = checkNotNull(repository.getFile("auto", "/topics/rehearsal.md"))
+        assertEquals("排练安排", file.title)
+        assertEquals(note, file.body.trim())
     }
 
     @Test

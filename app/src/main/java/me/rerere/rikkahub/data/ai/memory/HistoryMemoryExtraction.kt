@@ -71,6 +71,7 @@ internal fun parseHistoryCandidates(
 ): HistoryParseResult {
     val body = response.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
     val dropped = mutableListOf<MemoryFactVerdict>()
+    val seen = hashSetOf<String>()
     val candidates = Json.decodeFromString<List<ExtractedFact>>(body).mapNotNull { item ->
         val excerpt = excerpts.getOrNull(item.segment) ?: return@mapNotNull null
         val evidence = item.evidence.trim()
@@ -84,14 +85,16 @@ internal fun parseHistoryCandidates(
         // 虚构/引用、凭据和批内重复在这里被丢掉，不会变成以后每轮都被召回的噪声。
         val verdict = MemoryValueGate.judge(
             MemoryFactInput(fact = fact, evidence = evidence, category = item.category, subject = subject),
+            seen,
         )
         if (verdict.dropped) {
             dropped += verdict
             return@mapNotNull null
         }
+        seen.add(verdict.key)
         HistoryMemoryCandidate(
             jobId = jobId,
-            key = factKey(fact),
+            key = verdict.key,
             // scope 由任务在写库时补上（checkpoint 里 copy(scope = ...)）
             category = item.category,
             subject = subject,
@@ -101,7 +104,7 @@ internal fun parseHistoryCandidates(
             messageId = excerpt.messageId,
             sourceTime = excerpt.time,
         )
-    }.distinctBy { it.key }
+    }
     return HistoryParseResult(candidates, dropped)
 }
 
