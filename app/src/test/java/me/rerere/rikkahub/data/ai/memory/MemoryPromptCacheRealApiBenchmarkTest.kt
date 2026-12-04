@@ -1,197 +1,193 @@
 package me.rerere.rikkahub.data.ai.memory
 
 import java.io.File
-import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
-import java.time.Duration
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.buildJsonObject
+import me.rerere.ai.provider.Model
+import me.rerere.ai.provider.ProviderSetting
+import me.rerere.ai.provider.TextGenerationParams
+import me.rerere.ai.provider.providers.openai.OpenAIProvider
+import me.rerere.ai.ui.UIMessage
+import me.rerere.rikkahub.data.ai.buildBaseMessages
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
-/**
- * 真实 API 的提示词缓存基准（RM-033 配套 / `docs/MEMORY_PROMPT_CACHE.md` §9.4 的缺口）。
- *
- * 目的：把「前缀逐字不变就能命中缓存」从推断变成可复现的实测数据。这里用一条**真实**的
- * OpenAI 兼容 `/chat/completions` 请求验证三件事：
- * 1. 同一前缀连续两次请求，第二次的 `prompt_tokens_details.cached_tokens > 0`；
- * 2. 只在末尾追加差异内容（记忆召回拼在最新一条用户消息末尾）时，前缀仍然命中；
- * 3. 记忆注入关闭时请求更短，但前缀部分命中率不低于开启时（前缀稳定性不受召回影响）。
- *
- * 凭据全部来自环境变量，仓库里不存任何 key；没有配置时整类跳过，不会伪造任何数字：
- * - `RIKKAHUB_CACHE_BENCH_BASE_URL`（例如 `https://api.openai.com/v1`）
- * - `RIKKAHUB_CACHE_BENCH_API_KEY`
- * - `RIKKAHUB_CACHE_BENCH_MODEL`（例如 `gpt-4o-mini`）
- * - 可选 `RIKKAHUB_CACHE_BENCH_SIZES`（逗号分隔的字符数，默认 20000,40000,50000）
- *
- * 跑法：`./gradlew :app:testGithubDebugUnitTest --tests "*MemoryPromptCacheRealApiBenchmarkTest*"`。
- * 报告写到 `build/reports/memory-recall/prompt-cache-real-api.json`，只有真实跑通才写命中率。
- */
+/** Opt-in OpenAI-compatible Chat Completions benchmark. Ordinary CI never needs a credential. */
 class MemoryPromptCacheRealApiBenchmarkTest {
+    @Test
+    fun `the live probe uses production request assembly and never rewrites the question`() = runBlocking {
+        val bodies = mutableListOf<JsonArray>()
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            assertEquals("/v1/chat/completions", request.url.encodedPath)
+            val buffer = Buffer()
+            requireNotNull(request.body).writeTo(buffer)
+            bodies += Json.parseToJsonElement(buffer.readUtf8()).jsonObject.getValue("messages").jsonArray
+            Response.Builder()
+                .request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body(
+                    """{"choices":[{"message":{"role":"assistant","content":"OK"}}]}"""
+                        .toResponseBody("application/json".toMediaType()),
+                ).build()
+        }.build()
+        val setting = ProviderSetting.OpenAI(baseUrl = "https://example.invalid/v1", apiKey = "test-key")
+        val params = parameters("test-model", "cache-shape")
+        val scenario = scenario(2_000)
+        val transport = OpenAIProvider(client)
+        transport.generateText(setting, scenario.cold, params)
+        transport.generateText(setting, scenario.warm, params)
 
-    private val baseUrl = System.getenv("RIKKAHUB_CACHE_BENCH_BASE_URL").orEmpty().trimEnd('/')
-    private val apiKey = System.getenv("RIKKAHUB_CACHE_BENCH_API_KEY").orEmpty()
-    private val model = System.getenv("RIKKAHUB_CACHE_BENCH_MODEL").orEmpty()
-    private val sizes = System.getenv("RIKKAHUB_CACHE_BENCH_SIZES")
-        ?.split(',')
-        ?.mapNotNull { it.trim().toIntOrNull() }
-        ?.filter { it > 0 }
-        ?.takeIf { it.isNotEmpty() }
-        ?: listOf(20_000, 40_000, 50_000)
-
-    private val client: HttpClient = HttpClient.newBuilder()
-        .connectTimeout(Duration.ofSeconds(20))
-        .build()
+        assertEquals(2, bodies.size)
+        val (cold, warm) = bodies
+        assertEquals(cold, JsonArray(warm.take(cold.size)))
+        assertEquals(listOf("assistant", "user", "user"), warm.drop(cold.size).map { it.field("role") })
+        assertEquals(WARM_QUESTION, warm[warm.lastIndex - 1].field("content"))
+        assertEquals(RECALL_PROMPT, warm.last().field("content"))
+        assertTrue(cold.none { it.field("content")?.contains(RECALL_PROMPT) == true })
+    }
 
     @Test
-    fun `real api reports cached tokens for a stable prefix`() {
-        assumeTrue(
-            "未配置 RIKKAHUB_CACHE_BENCH_BASE_URL / _API_KEY / _MODEL，跳过真实 API 缓存基准",
-            baseUrl.isNotEmpty() && apiKey.isNotEmpty() && model.isNotEmpty(),
-        )
-
-        val results = ArrayList<SizeResult>()
-        for (size in sizes) {
-            val stablePrefix = buildStablePrefix(size)
-            // 第一轮：冷前缀。
-            val cold = request(stablePrefix, "第一次请求：只回答 OK")
-            // 第二轮：前缀逐字不变，只在最新一条用户消息末尾追加召回内容（模拟记忆注入）。
-            val warm = request(stablePrefix, "第二次请求：只回答 OK\n\n<memory>\n- [stated] 用户偏好深色主题\n</memory>")
-            results += SizeResult(
-                targetChars = size,
-                coldPromptTokens = cold.promptTokens,
-                coldCachedTokens = cold.cachedTokens,
-                warmPromptTokens = warm.promptTokens,
-                warmCachedTokens = warm.cachedTokens,
-                warmCacheWriteTokens = warm.cacheWriteTokens,
-                coldMillis = cold.millis,
-                warmMillis = warm.millis,
-                warmOk = warm.ok,
-            )
-            println(
-                "RM-033 CACHE-REAL size=$size coldPrompt=${cold.promptTokens} coldCached=${cold.cachedTokens} " +
-                    "warmPrompt=${warm.promptTokens} warmCached=${warm.cachedTokens} " +
-                    "warmCacheWrite=${warm.cacheWriteTokens} cold=${cold.millis}ms warm=${warm.millis}ms",
-            )
-        }
-
-        writeReport(results)
-
-        for (result in results) {
-            assertTrue(
-                "size=${result.targetChars} 第二轮没有报告缓存命中（cached=${result.warmCachedTokens}），" +
-                    "说明前缀未稳定命中或供应商不暴露 cached_tokens；真实数据不足，不写命中率",
-                result.warmCachedTokens > 0,
-            )
-        }
+    fun `missing cache metrics are not reported as zero hits`() {
+        assertNull(parseUsage("""{"usage":{"prompt_tokens":20}}""").cachedTokens)
+        assertEquals(0, parseUsage("""{"usage":{"prompt_tokens_details":{"cached_tokens":0}}}""").cachedTokens)
+        assertEquals(12, parseUsage("""{"usage":{"prompt_tokens_details":{"cached_tokens":12}}}""").cachedTokens)
     }
 
-    private data class SizeResult(
-        val targetChars: Int,
-        val coldPromptTokens: Int,
-        val coldCachedTokens: Int,
-        val warmPromptTokens: Int,
-        val warmCachedTokens: Int,
-        val warmCacheWriteTokens: Int,
-        val coldMillis: Long,
-        val warmMillis: Long,
-        val warmOk: Boolean,
-    )
-
-    private data class Completion(
-        val promptTokens: Int,
-        val cachedTokens: Int,
-        val cacheWriteTokens: Int,
-        val millis: Long,
-        val ok: Boolean,
-    )
-
-    /** 构造一段长度接近 [targetChars] 的系统消息：内容稳定、逐字可复现，不含时间/随机数。 */
-    private fun buildStablePrefix(targetChars: Int): String {
-        val paragraph = "项目约定：界面使用深色主题；记忆召回只拼在最新一条用户消息末尾；" +
-            "历史消息逐字保留，避免改写已发送内容导致前缀失效。"
-        val builder = StringBuilder("你是 Rikkahub-M 的助手，请按下面的项目约定回答。\n\n")
-        var index = 0
-        while (builder.length < targetChars) {
-            builder.append("[").append(index).append("] ").append(paragraph).append('\n')
-            index++
+    @Test
+    fun `real api reports cached tokens for a stable prefix`() = runBlocking {
+        val baseUrl = System.getenv("RIKKAHUB_CACHE_BENCH_BASE_URL").orEmpty().trimEnd('/')
+        val apiKey = System.getenv("RIKKAHUB_CACHE_BENCH_API_KEY").orEmpty()
+        val model = System.getenv("RIKKAHUB_CACHE_BENCH_MODEL").orEmpty()
+        assumeTrue("OpenAI Chat cache benchmark credentials not configured", listOf(baseUrl, apiKey, model).all { it.isNotBlank() })
+        require(baseUrl.startsWith("https://")) { "Use an authorized HTTPS benchmark endpoint" }
+        val sizes = System.getenv("RIKKAHUB_CACHE_BENCH_SIZES")?.split(',')?.map { it.trim().toInt() }
+            ?: listOf(20_000, 40_000, 50_000)
+        require(sizes.size in 1..3 && sizes.distinct().size == sizes.size && sizes.all { it in 2_000..50_000 })
+        val setting = ProviderSetting.OpenAI(baseUrl = baseUrl, apiKey = apiKey)
+        val rows = sizes.map { size ->
+            val scenario = scenario(size)
+            val params = parameters(model, "rm-cache-benchmark-$size")
+            val cold = request(setting, params, scenario.cold)
+            val warm = request(setting, params, scenario.warm)
+            buildJsonObject {
+                put("targetHistoryChars", size)
+                put("cold", cold)
+                put("warmWithRecall", warm)
+            } to warm["cachedTokens"]?.jsonPrimitive?.intOrNull
         }
-        return builder.toString()
-    }
-
-    private fun request(systemPrompt: String, userPrompt: String): Completion {
-        // 手写 JSON：local unit test 里 android.jar 的 org.json 是「返回默认值」的桩，不能用。
-        val body = buildString {
-            append("{\"model\":").append(jsonString(model))
-            append(",\"max_tokens\":16,\"temperature\":0")
-            append(",\"messages\":[")
-            append("{\"role\":\"system\",\"content\":").append(jsonString(systemPrompt)).append("},")
-            append("{\"role\":\"user\",\"content\":").append(jsonString(userPrompt)).append("}")
-            append("]}")
+        val report = buildJsonObject {
+            put("kind", "rm033-openai-chat-production-cache")
+            put("model", model)
+            put("sizes", JsonArray(rows.map { it.first }))
         }
-        val started = System.currentTimeMillis()
-        val request = HttpRequest.newBuilder(URI.create("$baseUrl/chat/completions"))
-            .timeout(Duration.ofSeconds(180))
-            .header("Content-Type", "application/json")
-            .header("Authorization", "Bearer $apiKey")
-            .POST(HttpRequest.BodyPublishers.ofString(body))
-            .build()
-        val response = client.send(request, HttpResponse.BodyHandlers.ofString())
-        val millis = System.currentTimeMillis() - started
-        val ok = response.statusCode() in 200..299
-        if (!ok) {
-            println("RM-033 CACHE-REAL http ${response.statusCode()}: ${response.body().take(300)}")
-        }
-        val usage = response.body().substringAfter("\"usage\"", "")
-        return Completion(
-            promptTokens = usage.intField("prompt_tokens"),
-            // OpenAI 放在 prompt_tokens_details.cached_tokens，Anthropic 放在 usage.cache_read_input_tokens。
-            cachedTokens = usage.intField("cached_tokens")
-                .takeIf { it > 0 } ?: usage.intField("cache_read_input_tokens"),
-            cacheWriteTokens = usage.intField("cache_creation_input_tokens"),
-            millis = millis,
-            ok = ok,
-        )
-    }
-
-    /** 从一段 JSON 文本里取整数字段；取不到记 0，不猜。 */
-    private fun String.intField(name: String): Int =
-        Regex("\"$name\"\\s*:\\s*(-?\\d+)").find(this)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-
-    private fun jsonString(value: String): String = buildString {
-        append('"')
-        for (ch in value) when (ch) {
-            '"' -> append("\\\"")
-            '\\' -> append("\\\\")
-            '\n' -> append("\\n")
-            '\r' -> append("\\r")
-            '\t' -> append("\\t")
-            else -> if (ch.code < 0x20) append(String.format("\\u%04x", ch.code)) else append(ch)
-        }
-        append('"')
-    }
-
-    private fun writeReport(results: List<SizeResult>) {
         val dir = File("build/reports/memory-recall").apply { mkdirs() }
-        val json = buildString {
-            appendLine("{")
-            appendLine("  \"kind\": \"rm033-prompt-cache-real-api\",")
-            appendLine("  \"model\": \"$model\",")
-            appendLine("  \"note\": \"真实 API 实测；没有配置凭据时本用例跳过，不产生任何数字\",")
-            appendLine("  \"sizes\": [")
-            append(
-                results.joinToString(",\n") { r ->
-                    "    {\"targetChars\": ${r.targetChars}, \"coldPromptTokens\": ${r.coldPromptTokens}, " +
-                        "\"coldCachedTokens\": ${r.coldCachedTokens}, \"warmPromptTokens\": ${r.warmPromptTokens}, " +
-                        "\"warmCachedTokens\": ${r.warmCachedTokens}, \"warmCacheWriteTokens\": ${r.warmCacheWriteTokens}, " +
-                        "\"coldMillis\": ${r.coldMillis}, \"warmMillis\": ${r.warmMillis}, \"warmOk\": ${r.warmOk}}"
-                },
-            )
-            appendLine()
-            appendLine("  ]")
-            appendLine("}")
+        File(dir, "prompt-cache-real-api.json").writeText(Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), report))
+        assertTrue(
+            "No warm hit confirmed for OpenAI Chat: null is missing telemetry, zero is an explicit miss",
+            rows.all { (_, cached) -> cached != null && cached > 0 },
+        )
+    }
+
+    private suspend fun request(
+        setting: ProviderSetting.OpenAI,
+        params: TextGenerationParams,
+        messages: List<UIMessage>,
+    ): JsonObject {
+        var usage = Usage(null, null)
+        var status: Int? = null
+        val client = OkHttpClient.Builder()
+            .followRedirects(false)
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .callTimeout(180, TimeUnit.SECONDS)
+            .addInterceptor { chain ->
+                chain.proceed(chain.request()).also { response ->
+                    status = response.code
+                    if (response.isSuccessful) usage = parseUsage(response.peekBody(256 * 1024L).string())
+                }
+            }.build()
+        val started = System.nanoTime()
+        try {
+            OpenAIProvider(client).generateText(setting, messages, params)
+        } catch (_: Exception) {
+            // Never log the endpoint URL, response body, auth, or the production provider exception.
+            throw AssertionError("OpenAI Chat probe failed (HTTP ${status ?: "unavailable"})")
+        } finally {
+            client.connectionPool.evictAll()
         }
-        File(dir, "prompt-cache-real-api.json").writeText(json)
+        return buildJsonObject {
+            put("promptTokens", usage.promptTokens?.let(::JsonPrimitive) ?: JsonNull)
+            put("cachedTokens", usage.cachedTokens?.let(::JsonPrimitive) ?: JsonNull)
+            put("millis", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started))
+        }
+    }
+
+    private fun scenario(size: Int): Scenario {
+        val seed = "Synthetic documentation records device layout behavior, feature toggles, and local project test notes. "
+        val reference = seed.repeat((size / seed.length) + 1).take(size)
+        val history = listOf(
+            UIMessage.user("Synthetic project reference:\n$reference"),
+            UIMessage.assistant("Reference recorded."),
+            UIMessage.user("First check: respond OK."),
+        )
+        val cold = buildBaseMessages("Use the synthetic reference and respond OK.", history, 100)
+        val question = UIMessage.user(WARM_QUESTION)
+        val warm = buildBaseMessages(
+            "Use the synthetic reference and respond OK.",
+            history + UIMessage.assistant("OK") + question,
+            100,
+        ).withRecallInjection(
+            RecallInjection(
+                scope = "synthetic", prompt = RECALL_PROMPT, matches = emptyList(), excerpts = emptyList(),
+                elapsedMillis = 0, query = WARM_QUESTION, considered = 0, filtered = 0, broad = false,
+                filterReasons = emptyMap(),
+            ),
+            question.id,
+        )
+        return Scenario(cold, warm)
+    }
+
+    private fun parameters(model: String, session: String) = TextGenerationParams(
+        model = Model(modelId = model, displayName = "Cache benchmark"), maxTokens = 16, sessionId = session,
+        privateRequest = true,
+    )
+
+    private fun parseUsage(json: String): Usage {
+        val usage = Json.parseToJsonElement(json).jsonObject["usage"] as? JsonObject
+        val details = usage?.get("prompt_tokens_details") as? JsonObject
+        return Usage(
+            usage?.get("prompt_tokens")?.jsonPrimitive?.intOrNull,
+            details?.get("cached_tokens")?.jsonPrimitive?.intOrNull,
+        )
+    }
+
+    private fun kotlinx.serialization.json.JsonElement.field(key: String) = jsonObject[key]?.jsonPrimitive?.contentOrNull
+
+    private data class Scenario(val cold: List<UIMessage>, val warm: List<UIMessage>)
+    private data class Usage(val promptTokens: Int?, val cachedTokens: Int?)
+
+    private companion object {
+        const val WARM_QUESTION = "Second check: respond OK."
+        const val RECALL_PROMPT = "<memory>\n- [stated] Synthetic UI fixture uses a dark theme.\n</memory>"
     }
 }
