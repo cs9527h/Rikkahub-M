@@ -34,6 +34,22 @@
 - [#497](https://github.com/cs9527h/Rikkahub-M/issues/497) 统一协调本轮集成。[#498](https://github.com/cs9527h/Rikkahub-M/issues/498) 修复裁剪历史后动态记忆可能进入请求首部；[#496](https://github.com/cs9527h/Rikkahub-M/issues/496) 补项目记忆库操作入口。两项以各自 PR 的确切提交和测试证据为准。
 - 2.1.0 暂不发布。常规主线合并不触发公开发布；公开发布步骤还要求从 master 显式手动触发 `publish_release=true` 且构建与升级均成功。未获最终批准前不执行正式发布、不建公共标签、不上传公开安装包或修改更新源。
 
+## 2026-12-04 · RM-033 属性门禁：无答案误召回 4/6 → 1/6，调参集保持 85%
+
+- **改了什么**：`MemoryRecallAttributes.kt` 新增价格/品牌/联系方式/负责人四类属性的问句识别与
+  证据判定；`MemoryRecallEngine.score()/scoreWeak()` 在过相关性门槛后加 `answersNothing`
+  门禁——问题要的属性，记忆里一点都没有时不召回。部分答案（一句问两件、只答上一件）仍然返回。
+  `MemoryRepository` 把这类过滤单独记成 `缺少所问属性`，不再混进「内容不相关」。
+- **实测**（本机 x86_64、JDK 17、Android SDK 35、Gradle 9.6 实跑）：调参集 100 条 Recall@5
+  **85.0%（85/100）**、Recall@1 73.0%、MRR 0.790、空结果 2 条——与改前一致；独立 holdout
+  无答案误召回 **4/6 → 1/6**（渡船票价、灭火毯品牌、航线图版权三条被拦住，剩「放哪」属地点
+  属性未做门禁），同义改写 3/6、近义主题 6/6 不变。新增 `MemoryRecallAttributeGateTest` 11 例；
+  `IndependentMemoryRecallHoldoutTest` 增加「无答案误召回 ≤1」断言。
+- **仍未验收**：两套集子都是合成集，85% 不是真实用户分布准确率；地点/时间/数量属性明确未做。
+  计划书仍不勾选 RM-033，见 [记录](audit/2026-12-04-rm033-attribute-gate.md)。
+- **边界**：裸「谁」不作为「问负责人」的识别词（会把「对象实例是谁负责提供」误判，实测
+  调参集掉到 84%）；价格证据要求「价格/票价/费用…」或 `数字+元/块`，不接受裸「元」。
+
 ## 2026-12-04 · 2.0.0 版本收口：版本号、遗留门禁与发布状态
 
 - **版本**：`versionCode 89 → 90`、`versionName 1.2.22 → 2.0.0`，包名 `com.rikkahub.mate`、签名、`minSdk 26`、`arm64-v8a`/`x86_64` 双 ABI 不变；release workflow 的 `VERSION` 与版本码门禁（`> 89`）同步。

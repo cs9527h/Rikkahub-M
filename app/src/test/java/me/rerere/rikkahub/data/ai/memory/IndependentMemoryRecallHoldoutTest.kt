@@ -80,8 +80,10 @@ class IndependentMemoryRecallHoldoutTest {
             val decisions = recall.decisions.filter {
                 it.path in paths || it.path == probe.answer?.let(::path)
             }.map { "${it.path}:${it.outcome}:${it.score}" }
-            println("RM-033 HOLDOUT ${probe.kind} query=${probe.query} expected=${probe.answer} " +
-                "rank=$rank top5=$paths diagnostic=$decisions filtered=${recall.filterReasons}")
+            println(
+                "RM-033 HOLDOUT ${probe.kind} query=${probe.query} expected=${probe.answer} " +
+                    "rank=$rank top5=$paths diagnostic=$decisions filtered=${recall.filterReasons}"
+            )
             Triple(probe.kind, rank, paths.isNotEmpty())
         }
         val labeled = results.filter { it.first != Kind.NO_ANSWER }
@@ -94,7 +96,16 @@ class IndependentMemoryRecallHoldoutTest {
         }
         // A returned candidate is a false positive on an explicitly unanswerable query.
         // Report actual counts; the synthetic set is not a user-distribution acceptance gate.
-        println("RM-033 HOLDOUT Recall@5=$hits/${labeled.size}; " +
-            "no-answer false positives=$falsePositives/${unanswered.size}")
+        println(
+            "RM-033 HOLDOUT Recall@5=$hits/${labeled.size}; " +
+                "no-answer false positives=$falsePositives/${unanswered.size}"
+        )
+        // 属性门禁（价格/品牌/负责人）之前这里是 4/6：渡船票价、灭火毯品牌、航线图版权三条
+        // 「有实体没属性」的记忆被字面召回。现在只剩「东馆备用钥匙放哪」这类地点问题——
+        // 地点证据在中文里写法太散（「放在签到桌」），本轮不做门禁，所以允许 1 条。
+        assertTrue(
+            "属性门禁后无答案误召回应 ≤1，实际 $falsePositives/${unanswered.size}",
+            falsePositives <= 1,
+        )
     }
 }

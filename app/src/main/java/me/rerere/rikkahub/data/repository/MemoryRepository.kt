@@ -18,6 +18,7 @@ import me.rerere.rikkahub.data.ai.memory.RecallResult
 import me.rerere.rikkahub.data.ai.memory.containsRecallLexeme
 import me.rerere.rikkahub.data.ai.memory.filteringReason
 import me.rerere.rikkahub.data.ai.memory.headingText
+import me.rerere.rikkahub.data.ai.memory.missingAttributes
 import me.rerere.rikkahub.data.ai.memory.recallTerms
 import me.rerere.rikkahub.data.db.dao.MemoryDAO
 import me.rerere.rikkahub.data.db.entity.MemoryFileEntity
@@ -173,13 +174,20 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
                 if (file.isOutdated || file.isDeleted) continue
                 val candidate = MemoryRecallEngine.score(file, recallQuery, weights)
                 if (candidate == null) {
-                    countReason("内容不相关")
+                    val missing = recallQuery.missingAttributes(file)
+                    val reason = if (missing.isNotEmpty() && missing.size == recallQuery.attributes.size) {
+                        countReason("缺少所问属性")
+                        "记忆里没有所问的" + missing.joinToString("、") { it.label }
+                    } else {
+                        countReason("内容不相关")
+                        "未过相关性门槛"
+                    }
                     filtered++
                     record(
                         RecallDecision(
                             path = file.path,
                             outcome = RecallOutcome.FILTERED_LOW_RELEVANCE,
-                            reason = "未过相关性门槛",
+                            reason = reason,
                         )
                     )
                     MemoryRecallEngine.scoreWeak(file, recallQuery, weights)?.let { weak += it }

@@ -53,7 +53,7 @@
 ### 长期记忆（10项）
 
 - [ ] RM-032 **自动提取** — 保留有价值信息。
-- [ ] RM-033 **召回准确率** — 至少100条标注，Recall@5建议85%。（2026-12-02 #91：合成集 Recall@5 85.0%、旧引擎同集 55.0%；但 holdout 同义改写仅 10/16、无答案 0/4 返回空，85% 只在合成集成立。矩阵结论为「部分实现、不勾选」，此处撤回勾选，避免把合成集成绩当成真实用户准确率）
+- [ ] RM-033 **召回准确率** — 至少100条标注，Recall@5建议85%。（2026-12-02 #91：合成集 Recall@5 85.0%、旧引擎同集 55.0%；但 holdout 同义改写仅 10/16、无答案 0/4 返回空，85% 只在合成集成立。矩阵结论为「部分实现、不勾选」。（2026-12-04 属性门禁：新增 `MemoryRecallAttributes` 与 `RecallQuery.answersNothing`，问题问价格/品牌/联系方式/负责人而记忆里没有对应属性时不召回，弱命中兜底同样受限；两套评测本地实跑——调参集 Recall@5 保持 85.0%（85/100，Recall@1 73.0%、MRR 0.790、空结果 2），独立 holdout 无答案误召回 4/6 → **1/6**（剩「放哪」属地点属性，未做门禁），同义改写 3/6、近义主题 6/6 不变；`IndependentMemoryRecallHoldoutTest` 加了「无答案误召回 ≤1」断言。仍不勾选：两套集子都是合成集，不是真实用户分布；地点/时间/数量属性未做。见 [记录](audit/2026-12-04-rm033-attribute-gate.md)）
 - [x] RM-034 **去重合并** — 保留原始来源。（2026-12-03 [#137](https://github.com/cs9527h/Rikkahub-M/pull/137)：仅确认合并时追加新来源，不重复正文；版本过期不写、相同来源重试不新增；`HistoryMemoryDuplicateSourceTest`）
 - [x] RM-035 **冲突检测** — 不盲目覆盖。（2026-12-03 [#158](https://github.com/cs9527h/Rikkahub-M/pull/158)：`memory_append` 写前检测肯定/否定相反、数字不一致、近乎同文，命中返回旧条目与 `current_version`，要求先读再 `memory_str_replace`；`MemoryConflictDetectorTest` 9 例。整文件覆盖仍由 `if_version` 保护）
 - [x] RM-036 **来源追溯** — 会话时间原文。（2026-12-03 [#156](https://github.com/cs9527h/Rikkahub-M/pull/156) 已合入 `c53c1fa`；[API 35 模拟器](https://github.com/cs9527h/Rikkahub-M/actions/runs/47058921347/job/144089190369) [3/3](https://github.com/cs9527h/Rikkahub-M/actions/runs/47058921347/artifacts/15695932546)：点击来源时间显示精确留存原文并打开正确会话；缺失或歧义时显示不可用，不猜测、不借用其他证据，也不承诺补齐旧原文。）

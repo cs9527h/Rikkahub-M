@@ -489,12 +489,15 @@
       "id": "RM-033",
       "checked": false,
       "evidence": {},
-      "limits": [],
+      "limits": [
+        "两套评测本地实跑——调参集 Recall@5 保持 85.0%，独立 holdout 无答案误召回 4/6 → **1/6**，同义改写 3/6、近义主题 6/6 不变",
+        "地点/时间/数量属性未做"
+      ],
       "blockers": [
         "corpus"
       ],
       "evidence_gap": false,
-      "note": "**召回准确率** — 至少100条标注，Recall@5建议85%。"
+      "note": "**召回准确率** — 至少100条标注，Recall@5建议85%。，独立 holdout 无答案误召回 4/6 → **1/6**，同义改写 3/6、近义主题 6/6 不变；`IndependentMemoryRecallHoldoutTest` 加了「无答案误召回 ≤1」断言。仍不勾选：两套集子都是合成集，不是真"
     },
     {
       "id": "RM-034",

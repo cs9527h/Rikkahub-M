@@ -25,6 +25,8 @@ internal data class RecallQuery(
     val bigrams: Set<String>,
     /** 同义词扩展出来的词：只在原词之外以较低权重参与打分 */
     val expanded: Set<String> = emptySet(),
+    /** 问句显式问到的属性（价格/品牌/联系方式/负责人）；没有时为空的，不参与门禁 */
+    val attributes: Set<RecallAttribute> = emptySet(),
 ) {
     /** 参与打分的全部查询词（原词 + 同义扩展），用于统计文档频率 */
     val allTerms: Set<String> get() = if (expanded.isEmpty()) terms else terms + expanded
@@ -218,6 +220,7 @@ internal object MemoryRecallEngine {
             broad = broad,
             bigrams = cjkBigrams(normalized),
             expanded = expanded,
+            attributes = MemoryRecallAttributes.asked(normalized),
         )
     }
 
@@ -416,6 +419,10 @@ internal object MemoryRecallEngine {
             fuzzy >= 0.35
         if (!relevant || score < if (sparse) SPARSE_MIN_SCORE else MIN_SCORE) return null
 
+        // 属性门禁：问题问的是价格/品牌/负责人，而这条记忆只有实体、没有任何对应属性值，
+        // 字面再像也不能算相关——这种「很像但不是答案」正是纯词面召回最贵的误召回。
+        if (query.answersNothing(file)) return null
+
         score += file.importance * 3
         if (file.importance > 0) reasons += "重要程度 ${file.importance}"
         val recency = recencyBonus(file.updatedAt)
@@ -449,6 +456,8 @@ internal object MemoryRecallEngine {
         val coverage = if (weights.total > 0) covered / weights.total else 0.0
         // 弱命中兜底不能凭单个宽泛词就把一条记忆顶出来：要么标题直接佐证，要么至少两个不同词被覆盖。
         if (hits == 0 || coverage < WEAK_MIN_COVERAGE || (!headingHit && hits < 2)) return null
+        // 弱命中同样不能绕过属性门禁，否则「一条都没命中」时兜底又把不含答案的记忆送回来
+        if (query.answersNothing(file)) return null
         val score = 6 + (coverage * 10).toInt() + file.importance * 3
         return RecallCandidate(
             file = file,
