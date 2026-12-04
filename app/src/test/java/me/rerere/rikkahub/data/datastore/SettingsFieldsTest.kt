@@ -14,7 +14,6 @@ import me.rerere.rikkahub.data.model.Lorebook
 import me.rerere.rikkahub.data.model.PromptInjection
 import me.rerere.rikkahub.data.model.QuickMessage
 import me.rerere.rikkahub.data.model.Tag
-import me.rerere.rikkahub.data.presets.PresetExtensionState
 import me.rerere.rikkahub.data.sync.s3.S3Config
 import me.rerere.rikkahub.ui.theme.CustomTheme
 import me.rerere.search.SearchCommonOptions
@@ -171,8 +170,6 @@ private val SAMPLE = Settings(
     backupReminderConfig = BackupReminderConfig(enabled = true),
     memoryRunTokenBudget = 50_000,
     memoryDailyTokenBudget = 200_000,
-    presetExtensions = listOf(PresetExtensionState(id = "skill.weread", installedVersion = 1)),
-    wereadApiKey = "wrk-sample",
 )
 
 private val STORED_KEYS = setOf(
@@ -211,8 +208,6 @@ private val STORED_KEYS = setOf(
     "search_common",
     "search_selected",
     "mcp_servers",
-    "preset_extensions",
-    "weread_api_key",
     "webdav_config",
     "s3_config",
     "upload_s3_config",
