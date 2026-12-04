@@ -158,6 +158,10 @@ class PromptPrefixRequestTest {
     private fun List<UIMessage>.realUserText() =
         last { it.role == MessageRole.USER && !it.isSynthetic }.toText()
 
+    /** 本轮召回那条合成 user 消息的正文；没有召回时为空串 */
+    private fun List<UIMessage>.recallText() =
+        lastOrNull { it.role == MessageRole.USER && it.isSynthetic }?.toText().orEmpty()
+
     private suspend fun turn(current: Assistant = assistant) = ChatTurnContext(
         settings = Settings(),
         assistant = current,
@@ -210,16 +214,18 @@ class PromptPrefixRequestTest {
         val history = listOf(UIMessage.user("我的项目用什么技术栈？"))
         val sameTurn = factory.createContext(settings, savedConversation)
         val live = send(history, sameTurn)
-        val before = live.realUserText()
+        val before = live.recallText()
         assertTrue(before.contains(projectPath))
         assertTrue(before.contains("Synthetic project-only sentinel"))
         assertTrue(before.contains(privatePath))
-        assertEquals(before, send(history, sameTurn).realUserText())
+        // 召回在独立合成消息里，问题本身永远是原文
+        assertEquals(history.single().toText(), live.realUserText())
+        assertEquals(before, send(history, sameTurn).recallText())
 
         workspaces.deleteById(workspaceId.toString())
         // Preserve the pinned conversation config and exact same turn/user ID.
         val after = send(history, sameTurn)
-        val currentUser = after.realUserText()
+        val currentUser = after.recallText()
         assertFalse(currentUser.contains(projectPath))
         assertFalse(currentUser.contains("Synthetic project-only sentinel"))
         assertTrue(currentUser.contains(privatePath))
@@ -228,11 +234,11 @@ class PromptPrefixRequestTest {
         assertEquals("/project", sameTurn.workspaceCwd)
         assertEquals(projectText, memory.getFile(MemoryScopes.projectScope(workspaceId), projectPath)?.content)
 
-        val reopened = send(history, factory.createContext(settings, savedConversation)).realUserText()
+        val reopened = send(history, factory.createContext(settings, savedConversation)).recallText()
         assertEquals(currentUser, reopened)
 
         val globalSettings = settings.copy(assistants = listOf(assistant.copy(useGlobalMemory = true)))
-        val globalUser = send(history, factory.createContext(globalSettings, savedConversation)).realUserText()
+        val globalUser = send(history, factory.createContext(globalSettings, savedConversation)).recallText()
         assertTrue(globalUser.contains("Synthetic global sentinel"))
         assertFalse(globalUser.contains(projectPath))
         assertFalse(globalUser.contains(privatePath))
@@ -258,16 +264,17 @@ class PromptPrefixRequestTest {
         val sameTurn = turn(assistant.copy(sharedMemoryScopeIds = listOf(removedScope, remainingScope)))
         val history = listOf(UIMessage.user("聚会花艺"))
         val first = send(history, sameTurn)
-        assertTrue(first.userTexts().single().contains(removedPath))
-        assertTrue(first.userTexts().single().contains(remainingPath))
+        assertTrue(first.recallText().contains(removedPath))
+        assertTrue(first.recallText().contains(remainingPath))
         assertEquals(first.userTexts(), send(history, sameTurn).userTexts())
 
         database.workspaceDao().deleteById(removedProject.toString())
         val next = send(history, sameTurn)
-        assertFalse(next.userTexts().single().contains(removedPath))
-        assertFalse(next.userTexts().single().contains("synthetic-deleted-grant"))
-        assertTrue(next.userTexts().single().contains(remainingPath))
-        assertTrue(next.userTexts().single().contains("synthetic-live-grant"))
+        assertFalse(next.recallText().contains(removedPath))
+        assertFalse(next.recallText().contains("synthetic-deleted-grant"))
+        assertTrue(next.recallText().contains(remainingPath))
+        assertTrue(next.recallText().contains("synthetic-live-grant"))
+        assertEquals(history.single().toText(), next.realUserText())
         assertEquals(first.systemText(), next.systemText())
         assertEquals(listOf(removedScope, remainingScope), sameTurn.assistant.sharedMemoryScopeIds)
         assertEquals(removedNote, memory.getFile(removedScope, removedPath)?.content)
