@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 真机（模拟器）界面截图：空态 / 输入态 / 发送后，浅色与暗色各一组。
+# 真机（模拟器）界面截图：空态 / 输入态 / 发送后 / 消息菜单 / 抽屉，浅色与暗色各一组。
 #
 # 用途：UI 改动的视觉验收。CI 全绿、编译通过都不能说明界面好看，
 # 只有真实渲染的截图可以。脚本不写入任何用户数据以外的内容，
@@ -94,14 +94,27 @@ capture_theme() {
     echo "note: send button not found in $theme, skipping sent shot"
   fi
 
-  # 4) 新建会话菜单（侧边栏）——检查抽屉与列表密度
+  # 4) 消息操作菜单：点消息下方的「更多」，检查宫格 + 紧凑列表 + 独立删除的实际高度。
+  #    没有模型配置时发送会失败，但用户消息本身仍然会渲染操作区，所以这一张不依赖网络。
+  local more
+  if more=$(center_of "更多选项") || more=$(center_of "More options"); then
+    adb shell input tap $more >/dev/null 2>&1 || true
+    sleep 2
+    shot "$theme-4-message-menu" || true
+    adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+    sleep 1
+  else
+    echo "note: message action button not found in $theme, skipping menu shot"
+  fi
+
+  # 5) 新建会话菜单（侧边栏）——检查抽屉与列表密度
   adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
   sleep 1
   local menu
   if menu=$(center_of "Messages"); then
     adb shell input tap $menu >/dev/null 2>&1 || true
     sleep 2
-    shot "$theme-4-drawer" || true
+    shot "$theme-5-drawer" || true
   fi
   adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 }
