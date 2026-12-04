@@ -26,6 +26,7 @@ import me.rerere.ai.provider.Model
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.isEmptyInputMessage
+import me.rerere.common.util.formatExceptionForLog
 import me.rerere.rikkahub.BuildConfig
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.Settings
@@ -410,7 +411,7 @@ class ChatVM(
                 chatService.selectMessageNode(_conversationId, nodeId, selectIndex)
             } catch (e: ApiException) {
                 // 界面上的分支已经过时（比如刚被清理掉），切换不了就算了
-                Log.w(TAG, "selectMessageNode: ${e.message}")
+                Log.w(TAG, formatExceptionForLog("chat.selectMessageNode", e))
             }
         }
     }

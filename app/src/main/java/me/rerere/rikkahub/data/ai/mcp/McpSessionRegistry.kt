@@ -316,7 +316,8 @@ internal class McpSessionRegistry(
             requestReconnect(config.id, sdkClient)
         }
         transport.onError { error ->
-            Log.e(TAG, "Transport error for ${config.id}: ${error.message}")
+            // MCP 的传输错误正文可能带端点 URL 与请求内容，只记服务器 id 与脱敏后的因果链
+            Log.e(TAG, "Transport error for ${config.id}: ${formatExceptionForLog("mcp.transport", error)}")
             if (!isSseStreamGiveUpError(error)) requestReconnect(config.id, sdkClient)
         }
     }
