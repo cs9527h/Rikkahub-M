@@ -224,6 +224,9 @@ class ConversationSession(
         )
         offWindowHistoryUrls = offWindow.urls
         offWindowHistoryUrlsComplete = offWindow.complete
+        // 附件引用的缓存用节点对象做键，是会话之外唯一还抓着这批节点的地方：不跟状态一起换掉，
+        // 被裁下去的 9,880 个节点（连同消息、附件 URI）会一直挂在缓存里，等于这次裁剪没释放内存。
+        attachmentCache.forgetAll()
         _state.value = trimmed
         // 基线跟着换成同一份窗口：否则被裁掉的 9,880 个节点会一直挂在会话上，等于没释放内存。
         // 它是窗口基线，flush 不会拿它落库；重新载入全量后由 ensureFullHistory / replaceHistoryWindow 恢复。
@@ -256,6 +259,15 @@ class ConversationSession(
      */
     internal val retainedNodeCount: Int
         get() = synchronized(this) { maxOf(_state.value.messageNodes.size, lastWritten.messageNodes.size) }
+
+    /**
+     * 会话自己在状态之外还抓着多少个节点（附件引用缓存的键）。
+     *
+     * 和 [retainedNodeCount] 一起看才完整：状态已经裁到一页、缓存里却还留着整份历史，
+     * 节点就仍然活着。裁剪必须让两个数字同时落到窗口大小。
+     */
+    internal val retainedAttachmentCacheCount: Int
+        get() = synchronized(this) { attachmentCache.retainedNodeCount }
 
     /** 在最新状态上修改会话，只改内存；需要落库时之后调用 [flush] */
     fun update(transform: (Conversation) -> Conversation): Conversation = checkNotNull(tryUpdate(transform))
@@ -556,6 +568,9 @@ class ConversationSession(
         cancelJobs()
         idleCheckJob?.cancel()
         idleCheckJob = null
+        // 会话被注册表回收，但页面/事件流可能还短暂持有这个对象：附件引用的节点键一起放掉，
+        // 否则整份历史会跟着这个已经「死掉」的会话继续常驻。
+        attachmentCache.forgetAll()
     }
 }
 

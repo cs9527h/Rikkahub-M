@@ -173,6 +173,26 @@ internal class SessionAttachmentReferenceCache {
     private var nodes = IdentityHashMap<MessageNode, AttachmentUrlReferences>()
 
     /**
+     * 缓存里还挂着多少个节点。
+     *
+     * 它是 IdentityHashMap 的**键**，也就是会话节点的强引用：只要这里还留着被裁掉的那批节点，
+     * 它们连同 `UIMessage`、`UIMessagePart`、图片 URI 都不会被回收，PSS 会一轮一轮往上叠。
+     * 测试用这个数字证明「裁剪之后节点是真的释放了」，不依赖强制 GC 的时机。
+     */
+    val retainedNodeCount: Int
+        get() = nodes.size
+
+    /**
+     * 丢掉所有节点键。
+     *
+     * 只在内存里的节点集合整体换掉时调用（裁剪成窗口、会话被回收）。前缀计算的成本是 O(窗口大小)，
+     * 但被释放的是整份历史——万条会话下这一次重算换回来的是 9,880 个节点。
+     */
+    fun forgetAll() {
+        if (nodes.isNotEmpty()) nodes = IdentityHashMap()
+    }
+
+    /**
      * @param persistedHistoryUrls 已裁剪成窗口时，数据库里仍然存在、但不在窗口内的那些节点的附件 URL。
      * 只留 URL 字符串，不留节点；窗口态的 protected 集合必须并上它，否则后台清理会把老消息的附件删掉。
      */
