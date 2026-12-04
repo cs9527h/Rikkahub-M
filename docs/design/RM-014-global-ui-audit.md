@@ -47,7 +47,11 @@
 - 编译：`:app:compileGithubDebugKotlin` 通过。
 - JVM 单测：见 PR 的 CI 结果。
 - 模拟器截图：`ui-screenshots` 工作流（`label=baseline-rm014` / `candidate-rm014`），
-  产物在对应 run 的 `ui-screenshots-*` artifact 里。
+  产物在对应 run 的 `ui-screenshots-*` artifact 里，覆盖空态聊天页、输入态、会话抽屉。
+- **没截到消息菜单与用量面板**：CI 模拟器没有任何模型配置，发不出消息，两个入口都到不了；
+  截图脚本在这台镜像上还会被抽屉抢走输入焦点（`no-2-typing.png` 里文字没进输入框）。
+  这两处改由 `ChatMessageMenuTest`（菜单顺序、长按同入口、删除确认）与
+  `MessageUsagePanelLayoutTest`（320dp/200%、600dp 真实排版）在模拟器里断言，视觉截图留到真机补。
 - 真机（含折叠屏、TalkBack、MIDI/输入法动画）未验；本地环境无 KVM，无法起模拟器。
 
 ## 剩余缺口（诚实记录）
