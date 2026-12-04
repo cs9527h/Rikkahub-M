@@ -1,19 +1,31 @@
 package me.rerere.rikkahub.ui.components.message
 
 import android.content.Context
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +42,7 @@ import me.rerere.rikkahub.ui.hooks.CustomTtsState
 import me.rerere.tts.model.PlaybackState
 import me.rerere.ui.toast.rememberToasterState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -91,27 +104,120 @@ class ChatMessageMenuTest {
         }
     }
 
+    /**
+     * 只在 320dp 宽、200% 字号下渲染菜单正文。
+     *
+     * 弹窗宽度由窗口决定，测试里拿不到「320dp 窄屏」；把正文抽成 [ChatMessageActionsContent]
+     * 之后可以直接给定宽度和字号，于是「窄屏 + 无障碍最大字号不截断、不重叠」变成可断言的
+     * 布局事实，而不是靠人看截图。
+     */
+    private fun showContentAt(width: Dp, fontScale: Float, message: UIMessage = UIMessage.user("Synthetic question")) {
+        compose.setContent {
+            val node = remember { MessageNode(messages = listOf(message)) }
+            val settings = remember { Settings() }
+            val ttsState = remember { SilentTtsState() }
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density = density.density, fontScale = fontScale),
+            ) {
+                MaterialExpressiveTheme {
+                    CompositionLocalProvider(
+                        LocalSettings provides settings,
+                        LocalToaster provides rememberToasterState(),
+                        LocalNavController provides remember { Navigator(mutableListOf()) },
+                        LocalTTSState provides ttsState,
+                    ) {
+                        Box(Modifier.size(width = width, height = 640.dp)) {
+                            ChatMessageActionsContent(
+                                message = message,
+                                model = null,
+                                onCopy = {},
+                                onDelete = { deleted += message.id },
+                                onEdit = {},
+                                onQuote = { quoted += it },
+                                onShare = {},
+                                onFork = {},
+                                onSelectAndCopy = {},
+                                onRegenerate = { regenerateCount++ },
+                                onWebViewPreview = {},
+                                onDismissRequest = {},
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private fun openMoreMenu() {
         compose.onNodeWithContentDescription(label(R.string.more_options)).performClick()
         compose.onNodeWithText(label(R.string.copy_all)).assertIsDisplayed()
     }
 
+    /** 文案被省略号吃掉时 Compose 会置 hasVisualOverflow，用语义里的排版结果直接断言 */
+    private fun SemanticsNodeInteraction.hasClippedText(): Boolean {
+        val results = mutableListOf<TextLayoutResult>()
+        fetchSemanticsNode().config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
+        return results.any { it.hasVisualOverflow }
+    }
+
+    private fun assertNoOverlap(vararg nodes: SemanticsNodeInteraction) {
+        val bounds = nodes.map { it.getUnclippedBoundsInRoot() }
+        bounds.indices.forEach { i ->
+            (i + 1 until bounds.size).forEach { j ->
+                val first = bounds[i]
+                val second = bounds[j]
+                val overlaps = first.left < second.right &&
+                    second.left < first.right &&
+                    first.top < second.bottom &&
+                    second.top < first.bottom
+                assertFalse("动作按钮互相重叠：$first / $second", overlaps)
+            }
+        }
+    }
+
     @Test
     fun menuOffersFrequentActionsBeforeDangerousOnes() {
-        show(UIMessage.assistant("Synthetic answer"))
-        openMoreMenu()
-        val copyTop = compose.onNodeWithText(label(R.string.copy_all)).fetchSemanticsNode().boundsInRoot.top
-        val editTop = compose.onNodeWithText(label(R.string.edit)).fetchSemanticsNode().boundsInRoot.top
-        val deleteTop = compose.onNodeWithText(label(R.string.delete)).fetchSemanticsNode().boundsInRoot.top
-        assertTrue("copy must sit above edit", copyTop <= editTop)
+        // 用户反馈的两个硬约束一起验：常用动作直接可见、320dp + 200% 字号下不截断不重叠
+        showContentAt(width = 320.dp, fontScale = 2f)
+
+        val copy = compose.onNodeWithText(label(R.string.copy_all))
+        val edit = compose.onNodeWithText(label(R.string.edit))
+        val delete = compose.onNodeWithText(label(R.string.delete))
+        copy.assertIsDisplayed()
+        edit.assertIsDisplayed()
+        delete.assertIsDisplayed()
+
+        val copyTop = copy.getUnclippedBoundsInRoot().top
+        val editTop = edit.getUnclippedBoundsInRoot().top
+        val deleteTop = delete.getUnclippedBoundsInRoot().top
+        assertTrue("copy must sit above or beside edit: $copyTop / $editTop", copyTop <= editTop)
         assertTrue("delete must sit below the frequent actions", editTop < deleteTop)
-        compose.onNodeWithText(label(R.string.delete)).performScrollTo().assertIsDisplayed()
+
+        // 紧凑动作行的前提：不重叠、不靠省略号把标签吞掉、不越出 320dp
+        assertNoOverlap(copy, edit, delete)
+        listOf(copy to R.string.copy_all, edit to R.string.edit, delete to R.string.delete).forEach { (node, id) ->
+            assertFalse("${label(id)} 在窄屏大字号下被截断", node.hasClippedText())
+            val right = node.getUnclippedBoundsInRoot().right
+            assertTrue("${label(id)} 越出 320dp 屏幕（right=$right）", right <= 320.dp)
+        }
+
+        // 折叠段默认不占屏幕：低频动作要先点「更多」才出现，展开后仍在删除之上
+        compose.onNodeWithText(label(R.string.create_fork)).assertDoesNotExist()
+        compose.onNodeWithText(label(R.string.more_options)).performClick()
+        val fork = compose.onNodeWithText(label(R.string.create_fork))
+        fork.assertIsDisplayed()
+        assertTrue(
+            "展开的低频动作必须落在删除之上，删除永远是最后一项",
+            fork.getUnclippedBoundsInRoot().top < deleteTop,
+        )
     }
 
     @Test
     fun deleteFromMenuRequiresConfirmationAndCancelKeepsTheMessage() {
         show(UIMessage.assistant("Synthetic answer"))
         openMoreMenu()
+        // 删除不在「更多」里：它是常驻的最后一行，不随折叠段一起消失
         compose.onNodeWithText(label(R.string.delete)).performScrollTo().performClick()
         compose.onNodeWithText(label(R.string.chat_page_delete_message_confirm)).assertIsDisplayed()
         compose.runOnIdle { assertTrue(deleted.isEmpty()) }
@@ -130,7 +236,8 @@ class ChatMessageMenuTest {
     fun regenerateOverUserMessageAsksFirstAndCancelRunsNothing() {
         show(UIMessage.user("Synthetic question"))
         openMoreMenu()
-        compose.onNodeWithText(label(R.string.regenerate)).performScrollTo().performClick()
+        // 重新生成是主操作行里的一项：不用展开「更多」就能点到
+        compose.onNodeWithText(label(R.string.regenerate)).assertIsDisplayed().performClick()
         compose.onNodeWithText(label(R.string.regenerate_confirm_message)).assertIsDisplayed()
         compose.runOnIdle { assertEquals(0, regenerateCount) }
 
@@ -152,8 +259,9 @@ class ChatMessageMenuTest {
             longClick(Offset(8f, height / 2f))
         }
 
-        // 长按打开的就是「更多」那份菜单：常用项和危险项都在
+        // 长按打开的就是同一份菜单：主操作行、折叠段入口、删除都在
         compose.onNodeWithText(label(R.string.copy_all)).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.more_options)).assertIsDisplayed()
         compose.onNodeWithText(label(R.string.delete)).performScrollTo().assertIsDisplayed()
 
         compose.onNodeWithText(label(R.string.chat_message_quote)).performScrollTo().performClick()

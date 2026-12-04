@@ -1,14 +1,18 @@
 package me.rerere.rikkahub.ui.components.message
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -18,18 +22,25 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Text
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.datetime.toJavaLocalDateTime
@@ -38,6 +49,8 @@ import me.rerere.ai.provider.Model
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.ArrowDown01
+import me.rerere.hugeicons.stroke.ArrowRight01
 import me.rerere.hugeicons.stroke.Copy01
 import me.rerere.hugeicons.stroke.Delete01
 import me.rerere.hugeicons.stroke.Edit01
@@ -57,6 +70,7 @@ import me.rerere.rikkahub.data.model.MessageNode
 import me.rerere.rikkahub.service.canResumeFailedStep
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalTTSState
+import me.rerere.rikkahub.ui.a11y.minimumTouchTarget
 import me.rerere.rikkahub.ui.theme.RmTheme
 import me.rerere.rikkahub.utils.copyMessageToClipboard
 import me.rerere.rikkahub.utils.extractQuotedContentAsText
@@ -190,197 +204,354 @@ fun ChatMessageActionsSheet(
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
         ),
     ) {
-        // WebView Preview (only show if message has text content)
-        val hasTextContent = message.parts.filterIsInstance<UIMessagePart.Text>()
-            .any { it.text.isNotBlank() }
-        val tts = LocalTTSState.current
-        val isTtsAvailable by tts.isAvailable.collectAsStateWithLifecycle()
-        val isSpeaking by tts.isSpeaking.collectAsStateWithLifecycle()
-        val settings = LocalSettings.current
-        val spacing = RmTheme.spacing
-        val canRetryStep = onRetryStep != null && message.canResumeFailedStep()
-
-        val actions = messageMenuActions(
-            MessageMenuAvailability(
-                isAssistantMessage = message.role == MessageRole.ASSISTANT,
-                hasTextContent = hasTextContent,
-                ttsAvailable = isTtsAvailable,
-                canTranslate = onRequestTranslate != null,
-                canQuote = onQuote != null,
-                canToggleFavorite = onToggleFavorite != null,
-                canRetryStep = canRetryStep,
-                canRegenerate = onRegenerate != null,
-            )
+        ChatMessageActionsContent(
+            message = message,
+            model = model,
+            onCopy = onCopy,
+            onDelete = onDelete,
+            onEdit = onEdit,
+            onQuote = onQuote,
+            onShare = onShare,
+            onFork = onFork,
+            onSelectAndCopy = onSelectAndCopy,
+            onRegenerate = onRegenerate,
+            isFavorite = isFavorite,
+            onToggleFavorite = onToggleFavorite,
+            onWebViewPreview = onWebViewPreview,
+            onRequestTranslate = onRequestTranslate,
+            onRetryStep = onRetryStep,
+            onDismissRequest = onDismissRequest,
         )
+    }
+}
 
-        // 菜单只描述「能做什么」，每一项的图标文案在这里补齐；动作顺序不在这里决定
-        val specs = buildMap {
+/**
+ * 菜单正文。
+ *
+ * 从 [ChatMessageActionsSheet] 里抽出来，是为了能在不用弹窗的情况下按「320dp 窄屏 +
+ * 200% 字号」直接渲染断言（见 `ChatMessageMenuTest`）：`ModalBottomSheet` 的宽度由窗口决定，
+ * 在测试里只能拿到模拟器自己的宽度，窄屏适配就无从验证。
+ */
+@Composable
+fun ChatMessageActionsContent(
+    message: UIMessage,
+    model: Model?,
+    onCopy: () -> Unit,
+    onDelete: () -> Unit,
+    onEdit: () -> Unit,
+    onShare: () -> Unit,
+    onFork: () -> Unit,
+    onSelectAndCopy: () -> Unit,
+    onWebViewPreview: () -> Unit,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    onQuote: (() -> Unit)? = null,
+    onRegenerate: (() -> Unit)? = null,
+    isFavorite: Boolean = false,
+    onToggleFavorite: (() -> Unit)? = null,
+    onRequestTranslate: (() -> Unit)? = null,
+    onRetryStep: (() -> Unit)? = null,
+) {
+    // WebView Preview (only show if message has text content)
+    val hasTextContent = message.parts.filterIsInstance<UIMessagePart.Text>()
+        .any { it.text.isNotBlank() }
+    val tts = LocalTTSState.current
+    val isTtsAvailable by tts.isAvailable.collectAsStateWithLifecycle()
+    val isSpeaking by tts.isSpeaking.collectAsStateWithLifecycle()
+    val settings = LocalSettings.current
+    val spacing = RmTheme.spacing
+    val canRetryStep = onRetryStep != null && message.canResumeFailedStep()
+
+    val availability = MessageMenuAvailability(
+        isAssistantMessage = message.role == MessageRole.ASSISTANT,
+        hasTextContent = hasTextContent,
+        ttsAvailable = isTtsAvailable,
+        canTranslate = onRequestTranslate != null,
+        canQuote = onQuote != null,
+        canToggleFavorite = onToggleFavorite != null,
+        canRetryStep = canRetryStep,
+        canRegenerate = onRegenerate != null,
+    )
+
+    // 菜单只描述「能做什么」，每一项的图标文案在这里补齐；动作顺序不在这里决定
+    val specs = buildMap {
+        put(
+            MessageActionId.CopyText,
+            MessageActionSpec(HugeIcons.Copy01, stringResource(R.string.copy_all), onCopy),
+        )
+        put(
+            MessageActionId.SelectAndCopy,
+            MessageActionSpec(HugeIcons.TextSelection, stringResource(R.string.select_and_copy), onSelectAndCopy),
+        )
+        if (onQuote != null) {
             put(
-                MessageActionId.CopyText,
-                MessageActionSpec(HugeIcons.Copy01, stringResource(R.string.copy_all), onCopy),
-            )
-            put(
-                MessageActionId.SelectAndCopy,
-                MessageActionSpec(HugeIcons.TextSelection, stringResource(R.string.select_and_copy), onSelectAndCopy),
-            )
-            if (onQuote != null) {
-                put(
-                    MessageActionId.Quote,
-                    MessageActionSpec(HugeIcons.MessageAdd01, stringResource(R.string.chat_message_quote), onQuote),
-                )
-            }
-            put(
-                MessageActionId.Edit,
-                MessageActionSpec(HugeIcons.Edit01, stringResource(R.string.edit), onEdit),
-            )
-            if (onRegenerate != null) {
-                put(
-                    MessageActionId.Regenerate,
-                    MessageActionSpec(HugeIcons.Refresh03, stringResource(R.string.regenerate), onRegenerate),
-                )
-            }
-            put(
-                MessageActionId.Share,
-                MessageActionSpec(HugeIcons.Share04, stringResource(R.string.share), onShare),
-            )
-            put(
-                MessageActionId.Fork,
-                MessageActionSpec(HugeIcons.GitFork, stringResource(R.string.create_fork), onFork),
-            )
-            if (onToggleFavorite != null) {
-                put(
-                    MessageActionId.Favorite,
-                    MessageActionSpec(
-                        HugeIcons.FavouriteCircle,
-                        stringResource(
-                            if (isFavorite) R.string.chat_message_remove_favorite
-                            else R.string.chat_message_add_favorite
-                        ),
-                        onToggleFavorite,
-                    ),
-                )
-            }
-            if (isTtsAvailable) {
-                put(
-                    MessageActionId.Speak,
-                    MessageActionSpec(
-                        if (isSpeaking) HugeIcons.StopCircle else HugeIcons.VolumeHigh,
-                        stringResource(if (isSpeaking) R.string.stop else R.string.tts),
-                        onClick = {
-                            if (isSpeaking) {
-                                tts.stop()
-                            } else {
-                                val text = message.toText()
-                                var spokenText = text
-                                if (settings.displaySetting.ttsOnlyReadQuoted) {
-                                    spokenText = spokenText.extractQuotedContentAsText() ?: spokenText
-                                }
-                                if (settings.displaySetting.ttsOnlyReadOutsideBrackets) {
-                                    spokenText = spokenText.removeBracketedContent() ?: spokenText
-                                }
-                                tts.speak(spokenText)
-                            }
-                        },
-                    ),
-                )
-            }
-            if (onRequestTranslate != null) {
-                put(
-                    MessageActionId.Translate,
-                    MessageActionSpec(HugeIcons.Translate, stringResource(R.string.translate), onRequestTranslate),
-                )
-            }
-            if (canRetryStep) {
-                put(
-                    MessageActionId.RetryStep,
-                    MessageActionSpec(
-                        HugeIcons.Refresh03,
-                        stringResource(R.string.chat_message_retry_step),
-                        checkNotNull(onRetryStep),
-                    ),
-                )
-            }
-            if (hasTextContent) {
-                put(
-                    MessageActionId.WebPreview,
-                    MessageActionSpec(
-                        HugeIcons.WebDesign01,
-                        stringResource(R.string.render_with_webview),
-                        onWebViewPreview,
-                    ),
-                )
-            }
-            put(
-                MessageActionId.Delete,
-                MessageActionSpec(HugeIcons.Delete01, stringResource(R.string.delete), onDelete),
+                MessageActionId.Quote,
+                MessageActionSpec(HugeIcons.MessageAdd01, stringResource(R.string.chat_message_quote), onQuote),
             )
         }
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                // 动作多了以后（平板竖屏、超大字号）整列可能超出屏幕，允许上下滚动
-                .verticalScroll(rememberScrollState())
-                .padding(spacing.screenPadding.value),
-            verticalArrangement = Arrangement.spacedBy(spacing.sectionGap.value),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-            ) {
-                actions.fastForEachIndexed { index, actionId ->
-                    val spec = checkNotNull(specs[actionId]) {
-                        "menu action $actionId has no icon or label"
-                    }
-                    SegmentedListItem(
-                        onClick = {
-                            onDismissRequest()
-                            spec.onClick()
-                        },
-                        shapes = ListItemDefaults.segmentedShapes(index = index, count = actions.size),
-                        colors = if (actionId.isDestructive) {
-                            ListItemDefaults.segmentedColors(
-                                containerColor = MaterialTheme.colorScheme.errorContainer,
-                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                                leadingContentColor = MaterialTheme.colorScheme.onErrorContainer,
-                            )
-                        } else if (actionId.requiresConfirmation(message.role)) {
-                            // 需要再确认一次的动作提前用次要色调标出来，区别于普通菜单项
-                            ListItemDefaults.segmentedColors(
-                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                                leadingContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                            )
+        put(
+            MessageActionId.Edit,
+            MessageActionSpec(HugeIcons.Edit01, stringResource(R.string.edit), onEdit),
+        )
+        if (onRegenerate != null) {
+            put(
+                MessageActionId.Regenerate,
+                MessageActionSpec(HugeIcons.Refresh03, stringResource(R.string.regenerate), onRegenerate),
+            )
+        }
+        put(
+            MessageActionId.Share,
+            MessageActionSpec(HugeIcons.Share04, stringResource(R.string.share), onShare),
+        )
+        put(
+            MessageActionId.Fork,
+            MessageActionSpec(HugeIcons.GitFork, stringResource(R.string.create_fork), onFork),
+        )
+        if (onToggleFavorite != null) {
+            put(
+                MessageActionId.Favorite,
+                MessageActionSpec(
+                    HugeIcons.FavouriteCircle,
+                    stringResource(
+                        if (isFavorite) R.string.chat_message_remove_favorite
+                        else R.string.chat_message_add_favorite
+                    ),
+                    onToggleFavorite,
+                ),
+            )
+        }
+        if (isTtsAvailable) {
+            put(
+                MessageActionId.Speak,
+                MessageActionSpec(
+                    if (isSpeaking) HugeIcons.StopCircle else HugeIcons.VolumeHigh,
+                    stringResource(if (isSpeaking) R.string.stop else R.string.tts),
+                    onClick = {
+                        if (isSpeaking) {
+                            tts.stop()
                         } else {
-                            ListItemDefaults.segmentedColors()
-                        },
-                        leadingContent = {
-                            Icon(
-                                imageVector = spec.icon,
-                                contentDescription = null,
-                            )
-                        },
-                    ) {
-                        Text(spec.label)
-                    }
-                }
-            }
+                            val text = message.toText()
+                            var spokenText = text
+                            if (settings.displaySetting.ttsOnlyReadQuoted) {
+                                spokenText = spokenText.extractQuotedContentAsText() ?: spokenText
+                            }
+                            if (settings.displaySetting.ttsOnlyReadOutsideBrackets) {
+                                spokenText = spokenText.removeBracketedContent() ?: spokenText
+                            }
+                            tts.speak(spokenText)
+                        }
+                    },
+                ),
+            )
+        }
+        if (onRequestTranslate != null) {
+            put(
+                MessageActionId.Translate,
+                MessageActionSpec(HugeIcons.Translate, stringResource(R.string.translate), onRequestTranslate),
+            )
+        }
+        if (canRetryStep) {
+            put(
+                MessageActionId.RetryStep,
+                MessageActionSpec(
+                    HugeIcons.Refresh03,
+                    stringResource(R.string.chat_message_retry_step),
+                    checkNotNull(onRetryStep),
+                ),
+            )
+        }
+        if (hasTextContent) {
+            put(
+                MessageActionId.WebPreview,
+                MessageActionSpec(
+                    HugeIcons.WebDesign01,
+                    stringResource(R.string.render_with_webview),
+                    onWebViewPreview,
+                ),
+            )
+        }
+        put(
+            MessageActionId.Delete,
+            MessageActionSpec(HugeIcons.Delete01, stringResource(R.string.delete), onDelete),
+        )
+    }
 
-            // Message Info
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                ProvideTextStyle(MaterialTheme.typography.labelSmall) {
-                    val metaColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                        alpha = RmTheme.chat.metaTextAlpha,
-                    )
-                    Text(
-                        text = message.createdAt.toJavaLocalDateTime().toLocalString(),
-                        color = metaColor,
-                    )
-                    if (model != null) {
-                        Text(text = model.displayName, color = metaColor)
+    // 用户反馈「消息操作菜单占满屏幕」：动作数量没变，但不再一律铺开。
+    // 主操作一行直接可见，其余动作默认折起，删除单独一行——菜单从「满屏一列」收成 3 段。
+    var overflowExpanded by rememberSaveable { mutableStateOf(false) }
+    val layout = messageMenuLayout(availability)
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            // 大字号 + 展开「更多」后整列可能超出屏幕，允许上下滚动
+            .verticalScroll(rememberScrollState())
+            .padding(spacing.screenPadding.value),
+        verticalArrangement = Arrangement.spacedBy(spacing.inlineGap.value),
+    ) {
+        // 主操作：紧凑动作行。FlowRow 在窄屏/200% 字号下换行，不靠省略号硬塞
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(spacing.inlineGap.value),
+            verticalArrangement = Arrangement.spacedBy(spacing.inlineGap.value),
+        ) {
+            layout.primary.fastForEach { actionId ->
+                val spec = checkNotNull(specs[actionId])
+                CompactActionButton(
+                    spec = spec,
+                    onClick = {
+                        onDismissRequest()
+                        spec.onClick()
+                    },
+                )
+            }
+        }
+
+        // 折叠段：默认收起，展开后仍然是同一份动作列表，只是不占常驻高度
+        if (layout.overflow.isNotEmpty()) {
+            TextButton(
+                onClick = { overflowExpanded = !overflowExpanded },
+                modifier = Modifier.minimumTouchTarget(),
+            ) {
+                Icon(
+                    imageVector = if (overflowExpanded) HugeIcons.ArrowDown01 else HugeIcons.ArrowRight01,
+                    contentDescription = null,
+                    modifier = Modifier.size(RmTheme.sizes.icon.dp),
+                )
+                Spacer(Modifier.width(spacing.inlineGap.value))
+                Text(
+                    text = stringResource(R.string.more_options),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+            if (overflowExpanded) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                ) {
+                    layout.overflow.fastForEachIndexed { index, actionId ->
+                        val spec = checkNotNull(specs[actionId])
+                        MenuRow(
+                            spec = spec,
+                            index = index,
+                            count = layout.overflow.size,
+                            role = message.role,
+                            actionId = actionId,
+                            onDismissRequest = onDismissRequest,
+                        )
                     }
                 }
             }
         }
+
+        // 危险动作单独一行：删除不和普通动作共用同一组圆角，也不跟着「更多」一起折起
+        layout.danger.fastForEach { actionId ->
+            val spec = checkNotNull(specs[actionId])
+            MenuRow(
+                spec = spec,
+                index = 0,
+                count = 1,
+                role = message.role,
+                actionId = actionId,
+                onDismissRequest = onDismissRequest,
+            )
+        }
+
+        // 元信息压成一行：之前时间是两行居中文本，短，但把菜单再拉高一截
+        ProvideTextStyle(MaterialTheme.typography.labelSmall) {
+            val metaColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                alpha = RmTheme.chat.metaTextAlpha,
+            )
+            val meta = listOfNotNull(
+                message.createdAt.toJavaLocalDateTime().toLocalString(),
+                model?.displayName?.takeIf { it.isNotBlank() },
+            )
+            Text(
+                text = meta.joinToString(" · "),
+                color = metaColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+/**
+ * 主操作行里的紧凑动作：图标 + 短标签，一整块都是一个点击区。
+ *
+ * 不用 `FilledTonalButton` 这类高强调度组件——菜单里 3~4 个按钮全部强调，就等于没有强调。
+ * 中性 container 色 + 圆角，和 [SegmentedListItem] 的视觉重量拉开一档。
+ */
+@Composable
+private fun CompactActionButton(
+    spec: MessageActionSpec,
+    onClick: () -> Unit,
+) {
+    val spacing = RmTheme.spacing
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(RmTheme.shapes.md.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.minimumTouchTarget(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.messageActionGap.value),
+            modifier = Modifier.padding(
+                horizontal = spacing.inlineGap.value,
+                vertical = spacing.messageActionRowPadding.value,
+            ),
+        ) {
+            Icon(
+                imageVector = spec.icon,
+                contentDescription = null,
+                modifier = Modifier.size(RmTheme.sizes.iconMedium.dp),
+            )
+            Text(
+                text = spec.label,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** 折叠段和危险段的菜单项：仍然是 [SegmentedListItem]，颜色只用来表达「会再确认」「会删掉」 */
+@Composable
+private fun MenuRow(
+    spec: MessageActionSpec,
+    index: Int,
+    count: Int,
+    role: MessageRole,
+    actionId: MessageActionId,
+    onDismissRequest: () -> Unit,
+) {
+    SegmentedListItem(
+        onClick = {
+            onDismissRequest()
+            spec.onClick()
+        },
+        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        colors = when {
+            actionId.isDestructive -> ListItemDefaults.segmentedColors(
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                leadingContentColor = MaterialTheme.colorScheme.onErrorContainer,
+            )
+
+            actionId.requiresConfirmation(role) -> ListItemDefaults.segmentedColors(
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                leadingContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+            )
+
+            else -> ListItemDefaults.segmentedColors()
+        },
+        leadingContent = {
+            Icon(imageVector = spec.icon, contentDescription = null)
+        },
+    ) {
+        Text(spec.label)
     }
 }

@@ -119,3 +119,61 @@ internal fun messageMenuActions(
 ): List<MessageActionId> = CANONICAL_ORDER
     .filter { it.isAvailable(availability) }
     .sortedBy { it.group.ordinal }
+
+/**
+ * 菜单在屏幕上的三段排版：主操作直接可见，其余折叠进「更多」，删除单独一行。
+ *
+ * 用户反馈「消息操作菜单占满屏幕」的根因不是动作多，而是所有动作一律铺开。
+ * 这里只负责把 [messageMenuActions] 的结果切成三段，渲染层不重新排序。
+ */
+internal data class MessageMenuLayout(
+    val primary: List<MessageActionId>,
+    val overflow: List<MessageActionId>,
+    val danger: List<MessageActionId>,
+) {
+    /** 三段拼回去必须还是原来那份菜单，一项不多一项不少。 */
+    val all: List<MessageActionId> get() = primary + overflow + danger
+}
+
+/**
+ * 主操作最多几项。
+ *
+ * 4 项是紧凑动作行在 320dp 窄屏上仍然「一行两个、两行四个」的上限；
+ * 再多就只能靠省略号压标签，属于截断。
+ */
+internal const val PRIMARY_ACTION_LIMIT = 4
+
+/**
+ * 主操作按这个偏好挑选：真正常用的在最前，剩下的按可用性往后补。
+ *
+ * 复制/重新生成是每次看完回复都会用到的；编辑只对用户消息有意义，朗读只对助手消息有意义，
+ * 引用需要先选文本——它们排在后面，可用时补进主操作行。
+ */
+private val PRIMARY_PREFERENCE = listOf(
+    MessageActionId.CopyText,
+    MessageActionId.Regenerate,
+    MessageActionId.Edit,
+    MessageActionId.Speak,
+    MessageActionId.Quote,
+    MessageActionId.Translate,
+    MessageActionId.SelectAndCopy,
+)
+
+/**
+ * 把菜单切成「主操作 / 更多 / 删除」三段。
+ *
+ * 折叠段的顺序沿用 [CANONICAL_ORDER]，展开后仍然是从高频到低频；
+ * 删除永远单独成段，不和普通动作混在同一组圆形缺口里。
+ */
+internal fun messageMenuLayout(
+    availability: MessageMenuAvailability,
+): MessageMenuLayout {
+    val actions = messageMenuActions(availability)
+    val danger = actions.filter { it.group == MessageActionGroup.Dangerous }
+    val candidates = actions.filter { it.group != MessageActionGroup.Dangerous }
+    val primary = PRIMARY_PREFERENCE
+        .filter { it in candidates }
+        .take(PRIMARY_ACTION_LIMIT)
+    val overflow = candidates.filter { it !in primary }
+    return MessageMenuLayout(primary = primary, overflow = overflow, danger = danger)
+}

@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -21,14 +24,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.RichTooltip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +46,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.fastForEach
+import androidx.compose.ui.util.fastForEachIndexed
 import kotlinx.coroutines.launch
 import kotlinx.datetime.toJavaLocalDateTime
 import me.rerere.ai.core.MessageRole
@@ -47,12 +56,15 @@ import me.rerere.ai.ui.TokenUsageSource
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.resolveUsageSource
 import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.ArrowDown01
+import me.rerere.hugeicons.stroke.ArrowRight01
 import me.rerere.hugeicons.stroke.Layers01
 import me.rerere.hugeicons.stroke.Repeat
 import me.rerere.hugeicons.stroke.Zap
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.ui.context.LocalSettings
+import me.rerere.rikkahub.ui.theme.RmTheme
 import me.rerere.rikkahub.utils.formatNumber
 import me.rerere.rikkahub.utils.toFixed
 import java.text.NumberFormat
@@ -163,37 +175,111 @@ fun ChatMessageNerdLine(
     }
 }
 
+/**
+ * 用量弹窗的正文。
+ *
+ * 用户反馈「用量统计弹窗繁琐」：之前把上下文占用、步数、累计输入/输出、缓存读写、
+ * 速度、耗时全部平铺，还常驻一句「只统计服务端回报」的说明。现在默认只留上下文条
+ * 和一行速度/耗时，其余点「详情」再看（分段规则见 [usagePopupLayout]，有 JVM 用例守着）。
+ */
 @Composable
 private fun UsageDetails(stats: NerdStats, contextLength: Int?) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-        modifier = Modifier.padding(vertical = 4.dp),
-    ) {
-        Text(
-            text = stringResource(R.string.chat_message_usage_recorded_only),
-            style = MaterialTheme.typography.labelSmall,
-            color = LocalContentColor.current.copy(alpha = 0.7f),
-        )
-        stats.lastUsage?.let { lastUsage ->
-            ContextUsageBar(
-                lastUsage = lastUsage,
-                contextLength = contextLength,
-                modifier = Modifier.padding(bottom = 8.dp),
+    val spacing = RmTheme.spacing
+    val layout = remember(stats) {
+        usagePopupLayout(
+            UsagePopupInput(
+                stepCount = stats.steps,
+                total = stats.total,
+                hasLastReportedContext = stats.lastUsage != null,
+                hasSpeed = stats.tps != null,
+                hasDuration = stats.durationMillis != null,
             )
-        }
-        val total = stats.total
-        if (stats.steps > 1) {
-            UsageDetailRow(stringResource(R.string.chat_message_usage_step_count), stats.steps.toString())
-        }
-        if (total != null && (stats.steps > 1 || stats.lastUsage == null)) {
-            UsageDetailRow(stringResource(R.string.chat_message_usage_total_input), total.promptTokens.exact())
-            if (total.cachedTokens > 0) UsageDetailRow(stringResource(R.string.chat_message_usage_total_cached), total.cachedTokens.exact())
-            if (total.cacheWriteTokens > 0) UsageDetailRow(stringResource(R.string.chat_message_usage_cache_write), total.cacheWriteTokens.exact())
-            UsageDetailRow(stringResource(R.string.chat_message_usage_total_output), total.completionTokens.exact())
-        }
-        if (stats.tps != null) UsageDetailRow(stringResource(R.string.chat_message_usage_speed), "${stats.tps.toFixed(1)} tok/s")
-        if (stats.durationMillis != null) UsageDetailRow(stringResource(R.string.chat_message_usage_duration), "${(stats.durationMillis / 1000f).toFixed(1)}s")
+        )
     }
+    // 展开状态跟着弹窗走：每次重新打开都是紧凑视图，不记住上一次的「详情」
+    var detailsExpanded by remember { mutableStateOf(false) }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(spacing.inlineGap.value),
+        modifier = Modifier.padding(vertical = spacing.messageActionRowPadding.value),
+    ) {
+        stats.lastUsage?.let { lastUsage ->
+            ContextUsageBar(lastUsage = lastUsage, contextLength = contextLength)
+        }
+        if (layout.headline.isNotEmpty()) {
+            // 紧凑数字行：tok/s 和秒自带单位，不再各占一行「速度：…」「耗时：…」
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing.messageActionGap.value)) {
+                layout.headline.fastForEachIndexed { index, metric ->
+                    if (index > 0) {
+                        Text(
+                            text = "·",
+                            color = LocalContentColor.current.copy(alpha = 0.7f),
+                            maxLines = 1,
+                        )
+                    }
+                    Text(
+                        text = usageMetricValue(metric, stats),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        if (layout.details.isNotEmpty()) {
+            TextButton(
+                onClick = { detailsExpanded = !detailsExpanded },
+                contentPadding = PaddingValues(horizontal = spacing.messageActionRowPadding.value),
+            ) {
+                Icon(
+                    imageVector = if (detailsExpanded) HugeIcons.ArrowDown01 else HugeIcons.ArrowRight01,
+                    contentDescription = null,
+                    modifier = Modifier.size(RmTheme.sizes.icon.dp),
+                )
+                Spacer(Modifier.width(spacing.messageActionGap.value))
+                Text(
+                    text = stringResource(R.string.chat_message_usage_details),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+            if (detailsExpanded) {
+                layout.details.fastForEach { metric ->
+                    UsageDetailRow(usageMetricLabel(metric), usageMetricValue(metric, stats))
+                }
+                if (layout.showsFootnote) {
+                    Text(
+                        text = stringResource(R.string.chat_message_usage_recorded_only),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = LocalContentColor.current.copy(alpha = 0.7f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 指标的显示名：文案只在渲染层取，[usagePopupLayout] 只决定「显示哪些」 */
+@Composable
+private fun usageMetricLabel(metric: UsageMetric): String = stringResource(
+    when (metric) {
+        UsageMetric.Steps -> R.string.chat_message_usage_step_count
+        UsageMetric.TotalInput -> R.string.chat_message_usage_total_input
+        UsageMetric.TotalCached -> R.string.chat_message_usage_total_cached
+        UsageMetric.CacheWrite -> R.string.chat_message_usage_cache_write
+        UsageMetric.TotalOutput -> R.string.chat_message_usage_total_output
+        UsageMetric.Speed -> R.string.chat_message_usage_speed
+        UsageMetric.Duration -> R.string.chat_message_usage_duration
+    }
+)
+
+/** 指标的值。`tok/s`、`s` 自带单位，所以折进第一行时不必再带标签。 */
+private fun usageMetricValue(metric: UsageMetric, stats: NerdStats): String = when (metric) {
+    UsageMetric.Steps -> stats.steps.toString()
+    UsageMetric.TotalInput -> stats.total?.promptTokens?.exact().orEmpty()
+    UsageMetric.TotalCached -> stats.total?.cachedTokens?.exact().orEmpty()
+    UsageMetric.CacheWrite -> stats.total?.cacheWriteTokens?.exact().orEmpty()
+    UsageMetric.TotalOutput -> stats.total?.completionTokens?.exact().orEmpty()
+    UsageMetric.Speed -> "${stats.tps?.toFixed(1)} tok/s"
+    UsageMetric.Duration -> "${((stats.durationMillis ?: 0L) / 1000f).toFixed(1)}s"
 }
 
 private data class UsageSegment(val label: String, val tokens: Int, val color: Color)
