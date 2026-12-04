@@ -22,6 +22,19 @@ class MemoryBackupCodecTest {
         assertEquals(listOf(first, other), MemoryBackupCodec.decode(MemoryBackupCodec.encode(listOf(other, first))))
     }
 
+    @Test fun projectGlobalAndSessionScopesSurviveBackupRestore() {
+        val project = first.copy(assistantId = "project:6a8f4f7e-2d7f-4f6f-8d2a-1c3a5b7d9e0f")
+        val global = first.copy(assistantId = "__global__", path = "/topics/global.md")
+        val session = first.copy(assistantId = "session:9c1d2e3f-4a5b-6c7d-8e9f-0a1b2c3d4e5f")
+        val records = listOf(first, project, global, session)
+        val restored = MemoryBackupCodec.decode(MemoryBackupCodec.encode(records))
+        assertEquals(records.size, restored.size)
+        assertEquals(
+            records.sortedWith(compareBy({ it.assistantId }, { it.path })),
+            restored.sortedWith(compareBy({ it.assistantId }, { it.path })),
+        )
+    }
+
     @Test fun outputOrderingIsStableForDirtyDetection() {
         val second = first.copy(path = "/topics/second.md")
         assertEquals(MemoryBackupCodec.encode(listOf(first, second)), MemoryBackupCodec.encode(listOf(second, first)))

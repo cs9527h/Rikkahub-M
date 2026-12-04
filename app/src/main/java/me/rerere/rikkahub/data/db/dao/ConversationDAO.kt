@@ -125,7 +125,8 @@ interface ConversationDAO {
     suspend fun updateChatSuggestions(id: String, chatSuggestions: String)
 
     @Query(
-        "UPDATE conversationentity SET config = :config, mode_injection_ids = :modeInjectionIds, lorebook_ids = :lorebookIds, workspace_cwd = :workspaceCwd WHERE id = :id"
+        "UPDATE conversationentity SET config = :config, mode_injection_ids = :modeInjectionIds, " +
+            "lorebook_ids = :lorebookIds, workspace_cwd = :workspaceCwd, workspace_id = :workspaceId WHERE id = :id"
     )
     suspend fun updateConfig(
         id: String,
@@ -133,6 +134,7 @@ interface ConversationDAO {
         modeInjectionIds: String,
         lorebookIds: String,
         workspaceCwd: String,
+        workspaceId: String = "",
     )
 
     @Query("UPDATE conversationentity SET folder_id = '' WHERE folder_id = :folderId")
@@ -191,6 +193,46 @@ interface ConversationDAO {
         FROM conversationentity WHERE id IN (:ids)
     """)
     suspend fun historyProjectSourcesById(ids: List<String>): List<ProjectHistoryConversationSource>
+
+    /**
+     * 按记忆作用域取历史来源：助手、项目、会话三种过滤互斥，全为 null 表示全局。
+     *
+     * 项目过滤读 `workspace_id`（会话固定项目时持久化的列），不读助手 id；
+     * 会话过滤只给会话自己的库用，绝不跨会话。
+     */
+    @Query("""
+        SELECT id, title, create_at AS createdAt, update_at AS updatedAt
+        FROM conversationentity
+        WHERE create_at >= :from AND create_at < :until
+          AND (:assistantId IS NULL OR assistant_id = :assistantId)
+          AND (:workspaceId IS NULL OR workspace_id = :workspaceId)
+          AND (:conversationId IS NULL OR id = :conversationId)
+        ORDER BY create_at DESC, id
+    """)
+    suspend fun historySourcesScoped(
+        from: Long,
+        until: Long,
+        assistantId: String? = null,
+        workspaceId: String? = null,
+        conversationId: String? = null,
+    ): List<HistoryConversationSource>
+
+    /** [historySourcesScoped] 的增量版本：只取上次整理之后有改动的会话。 */
+    @Query("""
+        SELECT id, title, create_at AS createdAt, update_at AS updatedAt
+        FROM conversationentity
+        WHERE update_at > :since
+          AND (:assistantId IS NULL OR assistant_id = :assistantId)
+          AND (:workspaceId IS NULL OR workspace_id = :workspaceId)
+          AND (:conversationId IS NULL OR id = :conversationId)
+        ORDER BY update_at DESC, id
+    """)
+    suspend fun historySourcesUpdatedSinceScoped(
+        since: Long,
+        assistantId: String? = null,
+        workspaceId: String? = null,
+        conversationId: String? = null,
+    ): List<HistoryConversationSource>
 
     @Query("SELECT update_at FROM conversationentity WHERE id = :id")
     suspend fun historyRevision(id: String): Long?

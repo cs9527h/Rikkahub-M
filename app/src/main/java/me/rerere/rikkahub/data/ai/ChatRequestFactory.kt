@@ -150,7 +150,9 @@ class ChatRequestFactory(
         val projectWorkspaceId = assistant.workspaceId
             ?.takeUnless { assistant.useGlobalMemory }
             ?.takeIf { workspaceIsLive(it.toString()) }
-        val sharedMemoryScopeIds = if (assistant.useGlobalMemory) emptyList() else {
+        val sharedMemoryScopeIds = if (assistant.useGlobalMemory) {
+            emptyList()
+        } else {
             assistant.sharedMemoryScopeIds.filter { scope ->
                 !scope.startsWith(MemoryScopes.PROJECT_PREFIX) ||
                     workspaceIsLive(scope.removePrefix(MemoryScopes.PROJECT_PREFIX))
@@ -160,6 +162,12 @@ class ChatRequestFactory(
             it.userId == user.id && it.projectWorkspaceId == projectWorkspaceId &&
                 it.sharedMemoryScopeIds == sharedMemoryScopeIds
         }?.let { return it }
+
+        // 项目模式但项目已被删除/未绑定：整轮没有记忆，不把个人库顶上。缓存键仍是 null，
+        // 所以同一消息在项目恢复前不会复用上一次的个人库召回。
+        if (!assistant.useGlobalMemory && assistant.writeToProjectMemory && projectWorkspaceId == null) {
+            return TurnRecall(user.id, projectWorkspaceId, sharedMemoryScopeIds, null).also { turn.recall = it }
+        }
 
         val recallAssistant = assistant.copy(
             workspaceId = projectWorkspaceId,
@@ -171,6 +179,7 @@ class ChatRequestFactory(
             hasTools = hasTools,
             store = memoryRecallStore,
             conversationId = turn.conversationId,
+            projectAvailable = projectWorkspaceId != null,
         )
         return TurnRecall(user.id, projectWorkspaceId, sharedMemoryScopeIds, injection).also { turn.recall = it }
     }

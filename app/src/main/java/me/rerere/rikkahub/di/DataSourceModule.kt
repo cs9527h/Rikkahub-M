@@ -142,6 +142,8 @@ val dataSourceModule = module {
             memoryRepository = get(),
             conversationRepo = get(),
             consolidationDao = get(),
+            workspaceDao = get(),
+            workspaceMemoryAccess = get<me.rerere.rikkahub.data.repository.WorkspaceRepository>().memoryAccess,
             settingsStore = get(),
         )
     }

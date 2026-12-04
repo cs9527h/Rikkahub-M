@@ -281,6 +281,63 @@ class PromptPrefixRequestTest {
     }
 
     @Test
+    fun sameAssistantServingTwoProjectsNeverCrossReadsAtRequestBoundary() = runBlocking {
+        val projectA = Uuid.random()
+        val projectB = Uuid.random()
+        val workspaces = database.workspaceDao()
+        for (id in listOf(projectA, projectB)) {
+            workspaces.upsert(
+                WorkspaceEntity(
+                    id = id.toString(),
+                    name = "Synthetic ${id.toString().take(4)}",
+                    root = "root-$id",
+                    createdAt = 1,
+                    updatedAt = 1,
+                )
+            )
+        }
+        fun note(sentinel: String) = "---\ntitle: 项目约定\n---\n\n- [stated] $sentinel"
+        memory.writeFile(MemoryScopes.projectScope(projectA), "/topics/project-a.md", note("PROJECT_A_ONLY"))
+        memory.writeFile(MemoryScopes.projectScope(projectB), "/topics/project-b.md", note("PROJECT_B_ONLY"))
+        memory.writeFile(assistant.id.toString(), "/topics/private.md", note("PRIVATE_ONLY"))
+
+        // 同一个助手，通过会话配置分别服务两个项目；项目模式只读项目库。
+        val projectAssistant = assistant.copy(workspaceId = projectA, writeToProjectMemory = true)
+        val settings = Settings(
+            assistants = listOf(projectAssistant),
+            providers = listOf(setting),
+            chatModelId = model.id,
+        )
+        fun conversation(project: Uuid) = Conversation(
+            assistantId = projectAssistant.id,
+            messageNodes = emptyList(),
+            config = ConversationConfig(chatModelId = model.id, workspaceId = project),
+        )
+        val history = listOf(UIMessage.user("这个项目的约定是什么？"))
+
+        // 召回是独立合成消息（#605 之后的装配）：这里把所有 user 文本拼起来看，
+        // 断言的是「这一轮请求里能不能出现某条哨兵」，与它落在哪条 user 消息无关。
+        val inA = send(history, factory.createContext(settings, conversation(projectA))).userTexts().joinToString("\n")
+        val inB = send(history, factory.createContext(settings, conversation(projectB))).userTexts().joinToString("\n")
+
+        assertTrue("A 会话必须看到 A 项目记忆", inA.contains("PROJECT_A_ONLY"))
+        assertFalse("A 会话不能看到 B 项目记忆", inA.contains("PROJECT_B_ONLY"))
+        assertFalse("项目模式不能读助手私有库", inA.contains("PRIVATE_ONLY"))
+        assertTrue("B 会话必须看到 B 项目记忆", inB.contains("PROJECT_B_ONLY"))
+        assertFalse("B 会话不能看到 A 项目记忆", inB.contains("PROJECT_A_ONLY"))
+        assertFalse("项目模式不能读助手私有库", inB.contains("PRIVATE_ONLY"))
+
+        // 项目删除后：同一助手、同一会话不再拿到任何库，尤其不能退回私有库。
+        workspaces.deleteById(projectA.toString())
+        val afterDeletion = send(history, factory.createContext(settings, conversation(projectA)))
+            .userTexts().joinToString("\n")
+        assertFalse(afterDeletion.contains("PROJECT_A_ONLY"))
+        assertFalse(afterDeletion.contains("PROJECT_B_ONLY"))
+        assertFalse("项目删除后不能退回私有记忆", afterDeletion.contains("PRIVATE_ONLY"))
+        assertFalse("项目删除后不能出现召回段", afterDeletion.contains(RECALL_MARKER))
+    }
+
+    @Test
     fun threeTurnsKeepSystemMessageAndSentHistoryUnchanged() = runBlocking {
         val first = UIMessage.user("我的项目用什么技术栈？")
         val turn1 = send(listOf(first))

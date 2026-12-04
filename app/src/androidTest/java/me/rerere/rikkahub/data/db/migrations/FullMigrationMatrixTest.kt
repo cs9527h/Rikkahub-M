@@ -15,7 +15,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 全量升级矩阵：从每一个历史版本 1..44 用**生产**的 [AppDatabaseFactory] 打开到最新版。
+ * 全量升级矩阵：从每一个历史版本 1..45 用**生产**的 [AppDatabaseFactory] 打开到最新版。
  *
  * 为什么不用 `helper.runMigrationsAndValidate` 手写迁移列表：生产路径里还有 Room 生成的
  * 十几条 AutoMigration，手写列表只能覆盖一部分，测出来的结论和用户实际升级不是一回事。
@@ -38,7 +38,7 @@ class FullMigrationMatrixTest {
     private val databaseName = SQLiteConfiguration.DATABASE_NAME
 
     /** 数据库当前版本；新增迁移时必须一起抬高，矩阵与 schema 目录共用这个数字。 */
-    private val LATEST_VERSION = 44
+    private val LATEST_VERSION = 45
 
     /** 当前最新版本的全部业务表。升级结束后必须一个不少，否则说明有迁移把表删了。 */
     private val expectedTables = listOf(

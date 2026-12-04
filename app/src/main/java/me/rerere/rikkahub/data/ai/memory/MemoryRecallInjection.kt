@@ -53,9 +53,12 @@ internal suspend fun buildRecallInjection(
     hasTools: Boolean,
     store: MemoryRecallStore,
     conversationId: Uuid? = null,
+    projectAvailable: Boolean = true,
 ): RecallInjection? {
     if (!assistant.enableMemory) return null
-    val entries = MemoryScopes.visibleScopes(assistant, conversationId)
+    val entries = MemoryScopes.visibleScopes(assistant, conversationId, projectAvailable)
+    // 项目模式但项目已被删除/未绑定：不读任何库，也不回退个人库。
+    if (entries.isEmpty()) return null
     val primaryScope = entries.first().scope
     val clock = TimeSource.Monotonic.markNow()
     // 多作用域召回：私有库优先，再并入显式共享 / 项目 / 会话库；同路径只保留最先出现的一条。

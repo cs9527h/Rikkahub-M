@@ -14,8 +14,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -24,6 +24,7 @@ import me.rerere.common.util.runCatchingCancellable
 import me.rerere.rikkahub.data.ai.MemoryConsolidationScheduler
 import me.rerere.rikkahub.data.ai.MemoryConsolidationStatus
 import me.rerere.rikkahub.data.ai.memory.HistoryMemoryManager
+import me.rerere.rikkahub.data.ai.memory.MemoryScopes
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.getCurrentAssistant
 import me.rerere.rikkahub.data.db.dao.HistoryConversationSource
@@ -104,9 +105,29 @@ internal class MemoryCenterVM(
     private val scopePreference = MutableStateFlow<Boolean?>(null)
 
     /** 当前读写的记忆库，页面上一切数据都以它为准。 */
-    val scope: StateFlow<String> = combine(assistant, scopePreference, ::memoryCenterScope)
+    val scope: StateFlow<String> = combine(assistant, scopePreference, project) { current, useGlobal, projectTarget ->
+        when (useGlobal) {
+            true -> MemoryRepository.GLOBAL_MEMORY_ID
+            false -> current.id.toString()
+            // 跟随助手：useGlobalMemory 打开时这里就是全局记忆库，和聊天里用的是同一个。
+            // 项目模式下还要确认项目仍然存在；项目删除后显示空库，绝不退回私有库。
+            null -> if (current.writeToProjectMemory && !current.useGlobalMemory) {
+                projectTarget?.scope ?: MemoryScopes.UNAVAILABLE_PROJECT_SCOPE
+            } else {
+                current.memoryId
+            }
+        }
+    }
         .distinctUntilChanged()
-        .stateIn(viewModelScope, SharingStarted.Eagerly, assistant.value.memoryId)
+        .stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            if (assistant.value.writeToProjectMemory && !assistant.value.useGlobalMemory) {
+                MemoryScopes.UNAVAILABLE_PROJECT_SCOPE
+            } else {
+                assistant.value.memoryId
+            },
+        )
 
     val useGlobalMemory: StateFlow<Boolean> = scope
         .map { it == MemoryRepository.GLOBAL_MEMORY_ID }
@@ -235,7 +256,9 @@ internal class MemoryCenterVM(
 
         val current = selectedAssistant() ?: return@launchAction
         val proposed = history.prepare(
-            target.scope, current.copy(useGlobalMemory = target.sourceOwner == null), sources,
+            target.scope,
+            current.copy(useGlobalMemory = target.sourceOwner == null),
+            sources,
         )
         // Preparing a plan can suspend; don't show an old scope under the current picker label.
         if (selectedAssistant() != null) _plan.value = proposed

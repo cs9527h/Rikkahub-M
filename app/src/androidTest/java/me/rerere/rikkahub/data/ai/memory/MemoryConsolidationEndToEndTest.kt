@@ -11,8 +11,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.TimeZone
@@ -54,6 +54,7 @@ import me.rerere.rikkahub.data.model.MemoryFile
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.repository.FilesRepository
 import me.rerere.rikkahub.data.repository.MemoryRepository
+import me.rerere.rikkahub.data.repository.WorkspaceMemoryAccess
 import me.rerere.rikkahub.utils.JsonInstant
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
@@ -111,7 +112,8 @@ class MemoryConsolidationEndToEndTest {
             val provider = ProviderSetting.OpenAI(name = "fixture", models = listOf(model))
             val fixture = MemoryWritingProvider()
             // 任何真实凭据都拿不到：这个 provider 永远不会走网络
-            val providers = ProviderManager(OkHttpClient(), context) { _, _ -> error("fixture provider has no credentials") }
+            val providers =
+                ProviderManager(OkHttpClient(), context) { _, _ -> error("fixture provider has no credentials") }
             providers.registerProvider("openai", fixture)
 
             val memory = MemoryRepository(db.memoryDao())
@@ -123,6 +125,8 @@ class MemoryConsolidationEndToEndTest {
                 conversationRepo = conversations,
                 consolidationDao = db.memoryConsolidationDao(),
                 settingsStore = settings,
+                workspaceDao = db.workspaceDao(),
+                workspaceMemoryAccess = WorkspaceMemoryAccess(db.workspaceDao()),
             )
             // 一轮就够触发自动整理，不必等两分钟空闲
             val scheduler = MemoryConsolidationScheduler(
@@ -287,15 +291,27 @@ class MemoryConsolidationEndToEndTest {
             val provider = ProviderSetting.OpenAI(name = "synthetic", models = listOf(model))
             val assistant = Assistant(enableMemory = true, workspaceId = x, writeToProjectMemory = true)
             withTimeout(10_000) { settings.awaitLoaded() }
-            settings.update { it.copy(assistants = listOf(assistant), providers = listOf(provider), memoryModelId = model.id) }
+            settings.update {
+                it.copy(
+                    assistants = listOf(assistant),
+                    providers = listOf(provider),
+                    memoryModelId = model.id
+                )
+            }
             val fixture = MemoryWritingProvider()
             val providers = ProviderManager(OkHttpClient(), context) { _, _ -> error("no credentials expected") }
             providers.registerProvider("openai", fixture)
             val conversations = conversationRepository(context, db, filesScope)
             val memory = MemoryRepository(db.memoryDao())
             val consolidator = MemoryConsolidator(
-                providers, UsageRecorder(db.usageRecordDao(), diskScope), memory, conversations,
-                db.memoryConsolidationDao(), settings,
+                providerManager = providers,
+                usageRecorder = UsageRecorder(db.usageRecordDao(), diskScope),
+                memoryRepository = memory,
+                conversationRepo = conversations,
+                consolidationDao = db.memoryConsolidationDao(),
+                settingsStore = settings,
+                workspaceDao = db.workspaceDao(),
+                workspaceMemoryAccess = WorkspaceMemoryAccess(db.workspaceDao()),
             )
             suspend fun source(config: ConversationConfig?, marker: String): Uuid {
                 val id = Uuid.random()
@@ -324,7 +340,10 @@ class MemoryConsolidationEndToEndTest {
                     val payload = messages.joinToString("\n") { it.toText() }
                     assertTrue("defaultfixture" in payload && "allowedfixture" in payload)
                     for (excluded in listOf("foreignfixture", "privatefixture", "deletedfixture", "malformedfixture")) {
-                        assertFalse("A different project's history was put into the provider input", excluded in payload)
+                        assertFalse(
+                            "A different project's history was put into the provider input",
+                            excluded in payload
+                        )
                     }
                     val found = params.tools.single { it.name == "conversation_search" }.execute(
                         buildJsonObject { put("query", "quartzfixture") },
@@ -352,9 +371,12 @@ class MemoryConsolidationEndToEndTest {
             for (id in denied) assertNull(db.memoryConsolidationDao().getConsolidatedAt(id.toString()))
 
             val remainingScopes = consolidator.memoryIdsWithUpdates()
-            assertEquals(setOf(yScope, privateScope), remainingScopes.toSet())
+            // 项目模式只报项目库：这个助手自己的库由会话所在项目决定，不再上报 assistant.id。
+            // 已整理完的 x 项目没有新的轮次，所以只剩还挂着会话的 y 项目。
+            assertEquals(setOf(yScope), remainingScopes.toSet())
             assertEquals(listOf(pinnedY), consolidator.findPending(yScope).map { it.conversationId })
-            assertEquals(listOf(explicitNull), consolidator.findPending(privateScope).map { it.conversationId })
+            // 项目模式没有私有库：会话显式清空项目后不属于任何库，既不会被整理也不会落到 assistant.id。
+            assertTrue(consolidator.findPending(privateScope).isEmpty())
             assertNull(consolidator.pendingOf(checkNotNull(conversations.getConversationById(stale))))
             assertTrue(consolidator.findPending(xScope).isEmpty())
             assertTrue(memory.getFiles(yScope).isEmpty())
@@ -364,14 +386,24 @@ class MemoryConsolidationEndToEndTest {
             fixture.inspect = { _, _ ->
                 switchedDuringProvider = true
                 db.conversationDao().updateConfig(
-                    pinnedY.toString(), JsonInstant.encodeToString(ConversationConfig()), "[]", "[]", "",
+                    pinnedY.toString(),
+                    JsonInstant.encodeToString(ConversationConfig()),
+                    "[]",
+                    "[]",
+                    "",
                 )
             }
             val rejected = runCatching { consolidator.consolidate(yScope, setOf(pinnedY), fullReview = false) }
             assertTrue(switchedDuringProvider)
             assertEquals("Memory consolidation scope changed", rejected.exceptionOrNull()?.message)
             assertTrue(memory.getFiles(yScope).isEmpty())
-            assertEquals(setOf(pinnedY, explicitNull), consolidator.findPending(privateScope).map { it.conversationId }.toSet())
+            // 项目模式没有私有库：把会话改成「没有项目」之后它不属于任何库，
+            // 私有作用域既不会整理它，也不会在 assistant.id 下报出待整理。
+            assertTrue(
+                "项目模式不应把无项目的会话算进 assistant.id 库：" +
+                    consolidator.findPending(privateScope).map { it.conversationId },
+                consolidator.findPending(privateScope).isEmpty(),
+            )
         } finally {
             diskScope.coroutineContext[Job]?.cancelAndJoin()
             filesScope.coroutineContext[Job]?.cancelAndJoin()
@@ -386,6 +418,7 @@ class MemoryConsolidationEndToEndTest {
     /** 第一次请求返回一次 memory_write 工具调用；工具执行完后返回普通文本，让 agent 循环收尾 */
     private class MemoryWritingProvider : Provider<ProviderSetting.OpenAI> {
         var attempts = 0
+
         @Volatile var returnBlank = false
         var inspect: (suspend (List<UIMessage>, TextGenerationParams) -> Unit)? = null
 
@@ -404,11 +437,13 @@ class MemoryConsolidationEndToEndTest {
         ): TextGenerationResult {
             attempts++
             inspect?.invoke(messages, params)
-            if (returnBlank) return TextGenerationResult(
-                id = "fixture-blank",
-                model = params.model.modelId,
-                message = UIMessage.assistant("   "),
-            )
+            if (returnBlank) {
+                return TextGenerationResult(
+                    id = "fixture-blank",
+                    model = params.model.modelId,
+                    message = UIMessage.assistant("   "),
+                )
+            }
             val alreadyWritten = messages.flatMap { it.getTools() }
                 .any { it.toolName == MemoryToolNames.WRITE && it.isExecuted }
             val message = if (alreadyWritten) {
@@ -418,7 +453,7 @@ class MemoryConsolidationEndToEndTest {
                     role = MessageRole.ASSISTANT,
                     parts = listOf(
                         UIMessagePart.Tool(
-                            toolCallId = "fixture-write-${attempts}",
+                            toolCallId = "fixture-write-$attempts",
                             toolName = MemoryToolNames.WRITE,
                             input = buildJsonObject {
                                 put("path", "/topics/e2e.md")
@@ -440,7 +475,11 @@ class MemoryConsolidationEndToEndTest {
     }
 
     /** 真实 ConversationRepository：整理器要从库里把会话和消息读回来 */
-    private fun conversationRepository(context: Context, db: AppDatabase, filesScope: AppScope) = ConversationRepository(
+    private fun conversationRepository(
+        context: Context,
+        db: AppDatabase,
+        filesScope: AppScope
+    ) = ConversationRepository(
         conversationDAO = db.conversationDao(),
         messageNodeDAO = db.messageNodeDao(),
         favoriteDAO = db.favoriteDao(),
@@ -473,6 +512,9 @@ class MemoryConsolidationEndToEndTest {
                 chatSuggestions = "[]",
                 isPinned = false,
                 config = config?.let { JsonInstant.encodeToString(it) }.orEmpty(),
+                // 与生产写入一致（ConversationRepository）：workspace_id 是 config.workspaceId 的
+                // 索引副本；不写这一列，项目库的「有待整理会话」查询就永远查不到。
+                workspaceId = config?.workspaceId?.toString() ?: "",
             )
         )
         // 一个节点只放一条消息：currentMessages 是「每个节点取 selectIndex 那一条」，
@@ -491,7 +533,9 @@ class MemoryConsolidationEndToEndTest {
                     id = Uuid.random().toString(),
                     conversationId = conversationId.toString(),
                     nodeIndex = 1,
-                    messages = JsonInstant.encodeToString(listOf(UIMessage.assistant("好，我记住了").copy(createdAt = replyTime))),
+                    messages = JsonInstant.encodeToString(
+                        listOf(UIMessage.assistant("好，我记住了").copy(createdAt = replyTime))
+                    ),
                     selectIndex = 0,
                 ),
             )
@@ -506,5 +550,4 @@ class MemoryConsolidationEndToEndTest {
         }
         checkNotNull(file)
     }
-
 }

@@ -94,13 +94,30 @@ class MediaFailureKindSchemaTest {
 
     @Test
     fun roomRegisteredTheAutoMigrationStep() {
-        // 实体加了列却没有对应的 AutoMigration 时，代码能编译但升级会在运行时崩
+        // 实体加了列却没有对应迁移时，代码能编译但升级会在运行时崩。
+        // 版本号会随并行 PR 继续增长（43→44 是 failure_kind，44→45 是 workspace_id），
+        // 所以这里按当前版本号断言「上一版到当前版有登记过的迁移」，不再钉死 44。
         val source = File("src/main/java/me/rerere/rikkahub/data/db/AppDatabase.kt").readText()
         assertTrue(
             "AppDatabase must register AutoMigration(from = 43, to = 44)",
             Regex("""AutoMigration\(\s*from\s*=\s*43\s*,\s*to\s*=\s*44\s*\)""").containsMatchIn(source)
         )
-        assertTrue("AppDatabase version must be 44", Regex("""version\s*=\s*44\b""").containsMatchIn(source))
+        val version = Regex("""version\s*=\s*(\d+)""").find(source)?.groupValues?.get(1)?.toInt()
+            ?: error("AppDatabase must declare a version")
+        assertTrue("AppDatabase version must be at least 44", version >= 44)
+        val previous = version - 1
+        val auto = Regex("""AutoMigration\(\s*from\s*=\s*$previous\s*,\s*to\s*=\s*$version\s*\)""")
+            .containsMatchIn(source)
+        val migrationsDir = File("src/main/java/me/rerere/rikkahub/data/db/migrations")
+        val manualSource = migrationsDir.listFiles().orEmpty().joinToString("\n") { it.readText() }
+        val factorySource = File("src/main/java/me/rerere/rikkahub/data/db/AppDatabaseFactory.kt").readText()
+        val manual = Regex("""Migration\($previous,\s*$version\)""").containsMatchIn(manualSource) &&
+            factorySource.contains("Migration_${previous}_$version")
+        assertTrue(
+            "AppDatabase must register a migration $previous -> $version " +
+                "(AutoMigration in AppDatabase.kt, or Migration_${previous}_$version added to AppDatabaseFactory)",
+            auto || manual
+        )
     }
 
     @Test

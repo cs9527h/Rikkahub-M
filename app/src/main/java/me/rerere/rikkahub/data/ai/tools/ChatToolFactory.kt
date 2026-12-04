@@ -19,6 +19,7 @@ import me.rerere.rikkahub.data.repository.MemoryRepository
 import me.rerere.rikkahub.data.repository.WorkspaceMemoryAccess
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.data.repository.memoryId
+import me.rerere.rikkahub.data.repository.projectMemoryUnavailable
 import me.rerere.rikkahub.data.skills.SkillManager
 import me.rerere.rikkahub.service.BackgroundShellManager
 import me.rerere.workspace.WorkspaceShellStatus
@@ -43,15 +44,25 @@ internal suspend fun createChatMemoryTools(
     projectMemoryAccess: WorkspaceMemoryAccess,
 ): List<Tool> {
     if (!assistant.enableMemory) return emptyList()
+    // 项目模式但项目已被删除/未绑定：不注册任何记忆工具，尤其不能拿私有库顶上。
+    if (assistant.projectMemoryUnavailable) return emptyList()
     val assignedProject = assistant.workspaceId?.takeUnless { assistant.useGlobalMemory }
     val writeProject = assignedProject?.takeIf { assistant.writeToProjectMemory }?.toString()
     val maxReadChars = 2 * assistant.memoryRecallTokenBudget.coerceIn(500, 4_000)
     return buildList {
         if (writeProject == null || projectMemoryAccess.isLive(writeProject)) {
             val tools = buildMemoryTools(
-                memoryRepository, assistant.memoryId, maxReadChars = maxReadChars, maxListedFiles = 40,
+                memoryRepository,
+                assistant.memoryId,
+                maxReadChars = maxReadChars,
+                maxListedFiles = 40,
             )
-            addAll(if (writeProject == null) tools else tools.map { it.whileProjectLive(writeProject, projectMemoryAccess) })
+            addAll(if (writeProject ==
+                null) {
+                tools
+            } else {
+                tools.map { it.whileProjectLive(writeProject, projectMemoryAccess) }
+            })
         }
         if (assignedProject != null) {
             buildProjectMemoryReadToolIfAvailable(

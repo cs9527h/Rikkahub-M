@@ -489,6 +489,7 @@ class ConversationRepository(
             workspaceCwd = conversation.workspaceCwd ?: "",
             folderId = conversation.folderId?.toString() ?: "",
             config = conversation.config?.let { JsonInstant.encodeToString(it) } ?: "",
+            workspaceId = conversation.config?.workspaceId?.toString() ?: "",
         )
     }
 
@@ -545,6 +546,7 @@ class ConversationRepository(
             modeInjectionIds = JsonInstant.encodeToString(conversation.modeInjectionIds),
             lorebookIds = JsonInstant.encodeToString(conversation.lorebookIds),
             workspaceCwd = conversation.workspaceCwd ?: "",
+            workspaceId = conversation.config?.workspaceId?.toString() ?: "",
         )
     }
 

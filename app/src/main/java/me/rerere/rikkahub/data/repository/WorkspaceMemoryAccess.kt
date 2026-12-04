@@ -9,7 +9,7 @@ import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
  * Orders the local workspace deletion with bounded chat-memory tool execution. No DB
  * transaction is held while acquiring the separate memory repository's write lock.
  */
-internal class WorkspaceMemoryAccess(private val dao: WorkspaceDAO) {
+class WorkspaceMemoryAccess(private val dao: WorkspaceDAO) {
     private val gate = Mutex()
 
     suspend fun isLive(id: String): Boolean = dao.getById(id) != null
