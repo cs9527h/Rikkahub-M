@@ -164,6 +164,34 @@ interface ConversationDAO {
         owner: String? = null,
     ): List<HistoryConversationSource>
 
+    /** 项目归属由已固定的会话配置决定；这里仅读取来源元数据，不读取消息或旧 nodes JSON。 */
+    @Query("""
+        SELECT id, title, create_at AS createdAt, update_at AS updatedAt, assistant_id AS assistantId, config
+        FROM conversationentity
+        WHERE assistant_id IN (:assistantIds)
+          AND ((:since IS NULL AND create_at >= :from AND create_at < :until)
+              OR (:since IS NOT NULL AND update_at > :since))
+        ORDER BY CASE WHEN :since IS NULL THEN create_at ELSE update_at END DESC, id
+    """)
+    suspend fun historyProjectSources(
+        assistantIds: List<String>,
+        from: Long,
+        until: Long,
+        since: Long?,
+    ): List<ProjectHistoryConversationSource>
+
+    @Query("""
+        SELECT id, title, create_at AS createdAt, update_at AS updatedAt, assistant_id AS assistantId, config
+        FROM conversationentity WHERE id = :id
+    """)
+    suspend fun historyProjectSource(id: String): ProjectHistoryConversationSource?
+
+    @Query("""
+        SELECT id, title, create_at AS createdAt, update_at AS updatedAt, assistant_id AS assistantId, config
+        FROM conversationentity WHERE id IN (:ids)
+    """)
+    suspend fun historyProjectSourcesById(ids: List<String>): List<ProjectHistoryConversationSource>
+
     @Query("SELECT update_at FROM conversationentity WHERE id = :id")
     suspend fun historyRevision(id: String): Long?
 
@@ -188,3 +216,14 @@ data class ConversationDayCount(val day: String, val count: Int)
 data class AssistantConversationCount(val assistantId: String, val count: Int)
 
 data class HistoryConversationSource(val id: String, val title: String, val createdAt: Long, val updatedAt: Long)
+
+data class ProjectHistoryConversationSource(
+    val id: String,
+    val title: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val assistantId: String,
+    val config: String,
+) {
+    fun toHistorySource() = HistoryConversationSource(id, title, createdAt, updatedAt)
+}

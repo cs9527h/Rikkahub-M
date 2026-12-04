@@ -25,6 +25,7 @@ import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.data.datastore.findProvider
 import me.rerere.rikkahub.data.db.AppDatabase
 import me.rerere.rikkahub.data.db.dao.HistoryConversationSource
+import me.rerere.rikkahub.data.db.dao.ProjectHistoryConversationSource
 import me.rerere.rikkahub.data.db.entity.HistoryMemoryBatch
 import me.rerere.rikkahub.data.db.entity.HistoryMemoryCandidate
 import me.rerere.rikkahub.data.db.entity.HistoryMemoryJob
@@ -33,6 +34,7 @@ import me.rerere.rikkahub.data.db.entity.HistoryMemorySeen
 import me.rerere.rikkahub.data.db.entity.HistoryMemoryTaskLog
 import me.rerere.rikkahub.data.db.entity.MemoryScopeState
 import me.rerere.rikkahub.data.model.Assistant
+import me.rerere.rikkahub.data.model.ConversationConfig
 import me.rerere.rikkahub.data.model.MemoryFile
 import me.rerere.rikkahub.data.repository.MemoryRepository
 import me.rerere.rikkahub.data.repository.MemoryWriteResult
@@ -76,9 +78,52 @@ internal class HistoryMemoryManager(
     suspend fun undoAvailable(scope: String): Boolean = withContext(Dispatchers.IO) { dao.lastUndo(scope) != null }
     fun recalls(scope: String) = dao.recalls(scope)
     suspend fun clearRecalls(scope: String) = dao.clearRecalls(scope)
-    /** [ownerAssistantId] 为空表示全局记忆库（可以整理所有助手的聊天）。 */
-    suspend fun sources(from: Long, until: Long, ownerAssistantId: String? = null) =
-        conversations.historySources(from, until, ownerAssistantId)
+    /** [ownerAssistantId] 是助手 ID、项目作用域，或 null 表示全局记忆。 */
+    suspend fun sources(from: Long, until: Long, ownerAssistantId: String? = null): List<HistoryConversationSource> =
+        if (ownerAssistantId?.startsWith(MemoryScopes.PROJECT_PREFIX) == true) {
+            projectSources(ownerAssistantId, from, until, since = null)
+        } else {
+            conversations.historySources(from, until, ownerAssistantId)
+        }
+
+    private suspend fun projectSources(scope: String, from: Long, until: Long, since: Long?): List<HistoryConversationSource> {
+        val project = liveProject(scope) ?: return emptyList()
+        val assistants = settingsStore.awaitLoaded().projectHistoryAssistants()
+        return assistants.keys.chunked(300).flatMap { ids ->
+            conversations.historyProjectSources(ids, from, until, since)
+                .filter { projectHistorySourceAllowed(assistants[it.assistantId], it.config, project) }
+        }.sortedWith(compareByDescending<ProjectHistoryConversationSource> {
+            if (since == null) it.createdAt else it.updatedAt
+        }.thenBy { it.id }).map { it.toHistorySource() }
+    }
+
+    private suspend fun liveProject(scope: String): Uuid? {
+        val project = runCatching { Uuid.parse(scope.removePrefix(MemoryScopes.PROJECT_PREFIX)) }.getOrNull()
+            ?: return null
+        return project.takeIf { database.workspaceDao().getById(it.toString()) != null }
+    }
+
+    private suspend fun projectSourceIsCurrent(scope: String, id: String, revision: Long? = null): Boolean {
+        val project = liveProject(scope) ?: return false
+        val row = conversations.historyProjectSource(id) ?: return false
+        if (revision != null && row.updatedAt != revision) return false
+        val assistant = settingsStore.awaitLoaded().assistants.firstOrNull { it.id.toString() == row.assistantId }
+        return projectHistorySourceAllowed(assistant, row.config, project)
+    }
+
+    private suspend fun projectSourcesAreCurrent(scope: String, sources: List<HistorySource>): Boolean {
+        val project = liveProject(scope) ?: return false
+        val assistants = settingsStore.awaitLoaded().projectHistoryAssistants()
+        return sources.isNotEmpty() && sources.chunked(300).all { page ->
+            val current = conversations.historyProjectSourcesById(page.map { it.id }).associateBy { it.id }
+            page.all { approved ->
+                current[approved.id]?.let { row ->
+                    row.updatedAt == approved.revision &&
+                        projectHistorySourceAllowed(assistants[row.assistantId], row.config, project)
+                } == true
+            }
+        }
+    }
 
     /** 每一轮整理的历史；任务行被新任务替换后，这些记录仍然按 scope 留下来。 */
     fun observeTaskLogs(scope: String, limit: Int = TASK_LOG_KEEP) = dao.taskLogs(scope, limit)
@@ -130,10 +175,11 @@ internal class HistoryMemoryManager(
         // 每个助手的记忆库只吸收自己的聊天：否则给助手 A 整理记忆时，会把其他角色卡的
         // 私人聊天一起发给模型，写进 A 的库，之后在 A 的对话里被召回注入。
         val owner = scope.takeIf { it != MemoryRepository.GLOBAL_MEMORY_ID }
-        val sources = if (since <= 0L) {
-            conversations.historySources(Long.MIN_VALUE, Long.MAX_VALUE, owner)
-        } else {
-            conversations.historySourcesUpdatedSince(since, owner)
+        val sources = when {
+            scope.startsWith(MemoryScopes.PROJECT_PREFIX) ->
+                projectSources(scope, Long.MIN_VALUE, Long.MAX_VALUE, since.takeIf { it > 0 })
+            since <= 0L -> conversations.historySources(Long.MIN_VALUE, Long.MAX_VALUE, owner)
+            else -> conversations.historySourcesUpdatedSince(since, owner)
         }
         if (sources.isEmpty()) return@withContext null
         prepare(scope, assistant, sources)
@@ -145,6 +191,10 @@ internal class HistoryMemoryManager(
 
     suspend fun prepare(scope: String, assistant: Assistant, sources: List<HistoryConversationSource>): Plan {
         require(sources.isNotEmpty())
+        val approvedSources = sources.map { HistorySource(it.id, it.updatedAt) }
+        if (scope.startsWith(MemoryScopes.PROJECT_PREFIX)) {
+            require(projectSourcesAreCurrent(scope, approvedSources)) { PROJECT_SOURCE_CHANGED }
+        }
         val settings = settingsStore.awaitLoaded()
         val model = sequenceOf(settings.memoryModelId, settings.fastModelId, assistant.chatModelId ?: settings.chatModelId)
             .mapNotNull { settings.findModelById(it) }
@@ -154,7 +204,7 @@ internal class HistoryMemoryManager(
         val transport = provider.historyDestination()
         val sizes = sources.map { it.id }.chunked(300).map { nodes.estimateHistory(it) }
         return Plan(
-            scope, sources.map { HistorySource(it.id, it.updatedAt) }, model.id.toString(),
+            scope, approvedSources, model.id.toString(),
             fingerprint(settings, provider, model),
             listOf(provider.name, model.modelId, transport).joinToString(" · "),
             sizes.sumOf { it.nodes }, sizes.sumOf { it.characters },
@@ -243,6 +293,9 @@ internal class HistoryMemoryManager(
         // 否则用户会一直被“已有任务正在运行或等待处理”挡住，永远无法重新整理。
         releaseStaleLock(plan.scope)
         return database.withTransaction {
+        if (plan.scope.startsWith(MemoryScopes.PROJECT_PREFIX)) {
+            check(projectSourcesAreCurrent(plan.scope, plan.sources)) { PROJECT_SOURCE_CHANGED }
+        }
         val previous = dao.job(plan.scope)
         check(
             previous == null ||
@@ -378,6 +431,7 @@ internal class HistoryMemoryManager(
     /** Return true when this work unit used its time slice and should resume at its durable cursor. */
     suspend fun run(scope: String, id: String, generation: Long): Boolean = withContext(Dispatchers.IO) {
         val start = TimeSource.Monotonic.markNow()
+        val isProject = scope.startsWith(MemoryScopes.PROJECT_PREFIX)
         val row = dao.job(scope)?.takeIf { it.id == id && it.generation == generation && it.status == "running" }
             ?: return@withContext false
         val sources = try {
@@ -397,6 +451,9 @@ internal class HistoryMemoryManager(
                 val job = dao.job(scope)?.takeIf { it.id == id && it.generation == generation && it.status == "running" }
                     ?: return@withContext false
                 val source = sources.getOrNull(job.sourceIndex)
+                if (isProject && liveProject(scope) == null) {
+                    throw ExtractionFailure(MemoryStage.MODEL_CONFIG, MemoryFailureCode.CONFIG, "目标工作区已不存在")
+                }
                 if (source == null) {
                     checkpoint(job, job.copy(status = "finished", finishedAt = System.currentTimeMillis()))
                     return@withContext false
@@ -406,11 +463,9 @@ internal class HistoryMemoryManager(
                     throw ExtractionFailure(stage, MemoryFailureCode.CONSENT, "本机授权已失效，请重新确认提取范围")
                 }
                 val settings = settingsStore.awaitLoaded()
-                val scopeStillExists = settings.assistants.any { assistant ->
-                    assistant.id.toString() == scope ||
-                        (assistant.workspaceId != null && MemoryScopes.projectScope(assistant.workspaceId) == scope)
-                }
-                if (scope != MemoryRepository.GLOBAL_MEMORY_ID && !scopeStillExists) {
+                if (!isProject && scope != MemoryRepository.GLOBAL_MEMORY_ID &&
+                    settings.assistants.none { it.id.toString() == scope }
+                ) {
                     throw ExtractionFailure(stage, MemoryFailureCode.CONFIG, "目标助手或工作区已不存在")
                 }
                 val model = settings.findModelById(Uuid.parse(job.modelId))
@@ -421,9 +476,13 @@ internal class HistoryMemoryManager(
                     throw ExtractionFailure(stage, MemoryFailureCode.CONFIG, "模型或网络配置已变更，请重新确认提取范围")
                 }
                 stage = MemoryStage.READING_HISTORY
+                suspend fun sourceIsCurrent(): Boolean = if (isProject) {
+                    projectSourceIsCurrent(scope, source.id, source.revision)
+                } else {
+                    conversations.historyRevision(source.id) == source.revision
+                }
                 val batch = try {
-                    val revision = conversations.historyRevision(source.id)
-                    if (revision == null || revision != source.revision) {
+                    if (!sourceIsCurrent()) {
                         throw ExtractionFailure(stage, MemoryFailureCode.SOURCE, "来源会话已修改或删除", skipSource = true)
                     }
                     val read = try {
@@ -441,7 +500,7 @@ internal class HistoryMemoryManager(
                             skipSource = true,
                         )
                     }
-                    if (conversations.historyRevision(source.id) != source.revision) {
+                    if (!sourceIsCurrent()) {
                         throw ExtractionFailure(stage, MemoryFailureCode.SOURCE, "来源会话已修改", skipSource = true)
                     }
                     read
@@ -450,13 +509,7 @@ internal class HistoryMemoryManager(
                     // 只跳过这一个会话：已保存的记忆、候选和其他会话都不动，游标继续向前。
                     checkpoint(
                         job,
-                        job.copy(
-                            sourceIndex = job.sourceIndex + 1,
-                            nodeIndex = -1,
-                            nodeId = "",
-                            textOffset = 0,
-                            batchAttempts = 0,
-                        ),
+                        job.skippingSource(job.sourceIndex),
                         skippedSources = 1,
                     )
                     continue
@@ -499,6 +552,11 @@ internal class HistoryMemoryManager(
                     )
                     continue
                 }
+                // 配置可以改变而不修改聊天 revision。在真正发给模型前再次核验项目边界。
+                if (isProject && !sourceIsCurrent()) {
+                    checkpoint(job, job.skippingSource(job.sourceIndex), skippedSources = 1)
+                    continue
+                }
                 stage = MemoryStage.MODEL_CALL
                 val result = withTimeout(2.minutes) {
                     providers.getProviderByType(provider).generateText(
@@ -514,7 +572,9 @@ internal class HistoryMemoryManager(
                 val outputTokens = result.usage?.completionTokens?.toLong()?.takeIf { it > 0 }
                     ?: ((result.message.toText().length + 1L) / 2L)
                 stage = MemoryStage.RESPONSE_PARSE
-                val facts = try {
+                // 已产生的模型用量照常记录，但离开项目后的答复不能进入候选。
+                val sourceChangedDuringCall = isProject && !sourceIsCurrent()
+                val facts = if (sourceChangedDuringCall) emptyList() else try {
                     // RM-032：被 ValueGate 拦下的候选按原因记账，便于在诊断里解释「为什么这条没写进去」。
                     val parsed = parseHistoryCandidates(result.message.toText(), excerpts, id, source.id)
                     MemoryGateRejections.recordAll(parsed.dropped)
@@ -538,6 +598,8 @@ internal class HistoryMemoryManager(
                     rememberDigest = true,
                     inputTokens = inputTokens,
                     outputTokens = outputTokens,
+                    projectSource = source.takeIf { isProject },
+                    sourceChangedDuringCall = sourceChangedDuringCall,
                 )
             }
             true
@@ -602,31 +664,40 @@ internal class HistoryMemoryManager(
         outputTokens: Long = 0,
         skippedBatches: Int = 0,
         skippedSources: Int = 0,
+        projectSource: HistorySource? = null,
+        sourceChangedDuringCall: Boolean = false,
     ) = database.withTransaction {
         if (dao.job(previous.scope) != previous) return@withTransaction
+        // 与候选写入同一个短事务，不在模型请求期间持有数据库事务。
+        val dropProjectReply = projectSource != null && (sourceChangedDuringCall ||
+            !projectSourceIsCurrent(previous.scope, projectSource.id, projectSource.revision))
+        val committed = if (dropProjectReply) next.skippingSource(previous.sourceIndex) else next
         if (digest != null) dao.markProcessed(HistoryMemoryBatch(previous.id, digest))
         if (rememberDigest && digest != null) {
             dao.markSeen(HistoryMemorySeen(digest, System.currentTimeMillis()))
         }
-        if (facts.isNotEmpty()) dao.addCandidates(facts.map { it.copy(scope = previous.scope) })
-        dao.put(next)
+        if (!dropProjectReply && facts.isNotEmpty()) dao.addCandidates(facts.map { it.copy(scope = previous.scope) })
+        dao.put(committed)
         // 历史行跟着游标走：处理进度来自 sourceIndex，候选数字现数库，Token 按批次累加。
-        recordTaskStatus(next)
-        dao.syncTaskCounters(next.id, next.sourceIndex)
-        if (inputTokens > 0 || outputTokens > 0) dao.addTaskTokens(next.id, inputTokens, outputTokens)
-        if (skippedBatches > 0 || skippedSources > 0) dao.addTaskSkips(next.id, skippedBatches, skippedSources)
-        val existing = dao.state(next.scope) ?: MemoryScopeState(next.scope)
+        recordTaskStatus(committed)
+        dao.syncTaskCounters(committed.id, committed.sourceIndex)
+        if (inputTokens > 0 || outputTokens > 0) dao.addTaskTokens(committed.id, inputTokens, outputTokens)
+        val totalSkippedSources = skippedSources + if (dropProjectReply) 1 else 0
+        if (skippedBatches > 0 || totalSkippedSources > 0) {
+            dao.addTaskSkips(committed.id, skippedBatches, totalSkippedSources)
+        }
+        val existing = dao.state(committed.scope) ?: MemoryScopeState(committed.scope)
         val today = java.time.LocalDate.now().toString()
         val usedToday = (if (existing.dailyDay == today) existing.dailyTokens else 0L) +
-            (next.estimatedTokens - previous.estimatedTokens).coerceAtLeast(0)
+            (committed.estimatedTokens - previous.estimatedTokens).coerceAtLeast(0)
         var state = existing.copy(dailyDay = today, dailyTokens = usedToday)
         // 任务完成时记下水位，下一轮只处理这之后有改动的聊天；首页也用它显示“最近整理”。
-        if (next.status == "finished" && previous.status != "finished") {
-            val saved = dao.countNow(next.id, "saved")
-            val pending = dao.countNow(next.id, "pending")
-            val ignored = dao.countNow(next.id, "discarded") + dao.countNow(next.id, "duplicate")
+        if (committed.status == "finished" && previous.status != "finished") {
+            val saved = dao.countNow(committed.id, "saved")
+            val pending = dao.countNow(committed.id, "pending")
+            val ignored = dao.countNow(committed.id, "discarded") + dao.countNow(committed.id, "duplicate")
             state = state.copy(
-                lastOrganizedAt = next.finishedAt.takeIf { it > 0 } ?: System.currentTimeMillis(),
+                lastOrganizedAt = committed.finishedAt.takeIf { it > 0 } ?: System.currentTimeMillis(),
                 lastResult = "新增 $saved 条 · 需要确认 $pending 条 · 忽略 $ignored 条",
             )
         }
@@ -701,6 +772,9 @@ internal class HistoryMemoryManager(
         if (corrected == null) {
             dao.setStatus(id, key, "discarded")
             return@withLock
+        }
+        if (scope.startsWith(MemoryScopes.PROJECT_PREFIX)) {
+            check(projectSourceIsCurrent(scope, candidate.conversationId)) { PROJECT_SOURCE_CHANGED }
         }
         val fact = corrected.cleanFact()
         require(fact.length in 4..600 && fact.any { it.isLetterOrDigit() }) { "请输入要保存的事实" }
@@ -1025,6 +1099,9 @@ internal class HistoryMemoryManager(
         targetPath: String?,
         suggestion: MemorySuggestion,
     ): WriteOutcome {
+        if (scope.startsWith(MemoryScopes.PROJECT_PREFIX) &&
+            !projectSourceIsCurrent(scope, candidate.conversationId)
+        ) return WriteOutcome.Failed(PROJECT_SOURCE_CHANGED)
         val fact = candidate.fact.cleanFact()
         if (fact.length !in 4..600 || fact.count { it.isLetterOrDigit() } < 4) {
             return WriteOutcome.Failed("内容为空或包含非法字符")
@@ -1181,3 +1258,24 @@ internal class HistoryMemoryManager(
         return "/$folder/history-${factKey(candidate.fact).take(32)}.md"
     }
 }
+
+private const val PROJECT_SOURCE_CHANGED = "整理来源已修改、移出项目或删除，请重新选择来源"
+
+private fun Settings.projectHistoryAssistants(): Map<String, Assistant> =
+    assistants.filter { it.enableMemory && !it.useGlobalMemory && it.writeToProjectMemory }
+        .associateBy { it.id.toString() }
+
+/** 和会话路径用相同的固定配置语义；空字符串是未固定，固定的无项目不能回落到默认值。 */
+internal fun projectHistorySourceAllowed(assistant: Assistant?, config: String, project: Uuid): Boolean {
+    if (assistant == null || !assistant.enableMemory || assistant.useGlobalMemory || !assistant.writeToProjectMemory) {
+        return false
+    }
+    val effectiveProject = if (config.isEmpty()) assistant.workspaceId else {
+        runCatching { JsonInstant.decodeFromString<ConversationConfig>(config) }.getOrNull()?.workspaceId
+    }
+    return effectiveProject == project
+}
+
+private fun HistoryMemoryJob.skippingSource(previousIndex: Int) = copy(
+    sourceIndex = previousIndex + 1, nodeIndex = -1, nodeId = "", textOffset = 0, batchAttempts = 0,
+)
