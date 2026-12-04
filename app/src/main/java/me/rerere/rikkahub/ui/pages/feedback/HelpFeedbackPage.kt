@@ -118,7 +118,7 @@ fun HelpFeedbackPage() {
         topBar = {
             TopAppBar(
                 title = {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value)) {
                         Text(
                             text = when {
                                 detailPublicId != null -> stringResource(R.string.feedback_detail_title)
@@ -562,7 +562,7 @@ private fun AnnouncementCard(item: FeedbackAnnouncement) {
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                        .padding(horizontal = RmSpace.Sm.value, vertical = RmSpace.Hairline.value),
                 )
             }
             Text(
@@ -645,7 +645,7 @@ private fun MineRow(entry: MyFeedbackEntry, onOpen: () -> Unit) {
         item(
             onClick = onOpen,
             supportingContent = {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value)) {
                     Text(entry.excerpt)
                     Text(
                         text = stringResource(

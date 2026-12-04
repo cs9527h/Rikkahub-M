@@ -73,7 +73,7 @@ internal fun FeedbackStatusChip(
     ) {
         Text(
             text = feedbackStatusLabel(status),
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+            modifier = Modifier.padding(horizontal = RmSpace.Snug.value, vertical = RmSpace.Hairline.value),
             style = MaterialTheme.typography.labelLarge,
         )
     }
@@ -90,7 +90,7 @@ internal fun FeedbackSectionTitle(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = RmTheme.spacing.inlineGap.value),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value),
     ) {
         Text(
             text = title,
@@ -116,7 +116,7 @@ internal fun FeedbackErrorLine(
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value),
     ) {
         Text(
             text = message,
