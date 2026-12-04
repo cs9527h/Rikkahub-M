@@ -1484,6 +1484,7 @@
   <string name="chat_message_usage_total_output">Gesamtausgabe</string>
   <string name="chat_message_usage_speed">Geschwindigkeit</string>
   <string name="chat_message_usage_duration">Dauer</string>
+  <string name="chat_message_usage_details">Details</string>
   <string name="stats_page_usage_title">Token-Nutzung</string>
   <string name="stats_page_range_7d">7 Tage</string>
   <string name="stats_page_unknown_model">Unbekanntes Modell</string>

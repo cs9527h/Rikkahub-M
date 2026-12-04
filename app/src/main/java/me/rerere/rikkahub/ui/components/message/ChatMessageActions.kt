@@ -544,10 +544,13 @@ private fun CompactActionButton(
             Text(
                 text = spec.label,
                 style = MaterialTheme.typography.labelLarge,
-                // 320dp + 200% 字号下标签宁可折成两行，也不要出现省略号：
-                // 菜单项被截成「全部复…」等于让用户猜。
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                // 320dp + 200% 字号下标签宁可折行，也不要出现省略号：菜单项被截成
+                // 「全部复…」等于让用户猜。竖排整宽时行数不设上限（整列本来就可滚动），
+                // 只要没有超长不可断词就永远不会走到省略号分支。
+                maxLines = if (fillWidth) Int.MAX_VALUE else 2,
+                // 竖排整宽时用 Visible：动作名一个字都不能丢（无障碍下用户要靠它认按钮），
+                // 紧凑横排仍用 Ellipsis 保持行高整齐。
+                overflow = if (fillWidth) TextOverflow.Visible else TextOverflow.Ellipsis,
             )
         }
     }
