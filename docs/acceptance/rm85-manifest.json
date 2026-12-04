@@ -2,8 +2,8 @@
   "schema": 1,
   "source": "docs/OPTIMIZATION_PLAN.md",
   "total": 85,
-  "checked": 67,
-  "plan_header_count": 67,
+  "checked": 68,
+  "plan_header_count": 68,
   "items": [
     {
       "id": "RM-001",
@@ -1007,23 +1007,27 @@
     },
     {
       "id": "RM-059",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
           402,
           420,
-          457
+          457,
+          550
         ],
         "commits": [
           "48a8ba7",
           "87c86a4",
+          "b71e7892e",
           "d6ef002"
         ]
       },
-      "limits": [],
+      "limits": [
+        "**未覆盖**：真实供应商 Key 下的整链延迟、限流与失败码，需真机 + 真实服务"
+      ],
       "blockers": [],
       "evidence_gap": false,
-      "note": "**图像视频生成** — 进度取消保存失败处理。 证据：[#457]、[#420]、[#402]。"
+      "note": "**图像视频生成** — 进度取消保存失败处理。、空结果不落盘、失败按 `MediaFailureKind` 分类并过 `MediaRetryGate`。契约用例：`MediaProgressElapsedTest`、`MediaRetryGateTest`、`MediaResultFileTest`、`MediaCr"
     },
     {
       "id": "RM-060",
