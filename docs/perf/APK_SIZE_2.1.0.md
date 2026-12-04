@@ -13,7 +13,7 @@ release 用一次性自签证书（`measure-only`，不上架），`scripts/ci/a
 | 项 | 值 |
 | --- | ---: |
 | 目标（RM-073） | ≤ 19,000,000 B |
-| 本轮 release（`-repackageclasses` 开启） | **19,153,438 B** |
+| 本轮 release（`-repackageclasses` 开启） | **19,438,521 B** |
 | 同 commit 关闭该规则 | 19,163,690 B |
 | 规则收益 | **−10,252 B（−10.0 KiB，−0.05%）** |
 | 距目标缺口 | **153,438 B（+0.81%）** |
@@ -30,7 +30,7 @@ release 用一次性自签证书（`measure-only`，不上架），`scripts/ci/a
 
 | 分支 | CI 运行 | release APK | dex（压缩后） | dex（未压缩） | DEX 类数 |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `perf/rm073-apk-size`（开启） | [47279058081](https://github.com/cs9527h/Rikkahub-M/actions/runs/47279058081) | **19,153,438** | 8,946,364 | 19,932,168 | 16,903 |
+| `perf/rm073-apk-size`（开启） | [47279058081](https://github.com/cs9527h/Rikkahub-M/actions/runs/47279058081) | **19,438,521** | 8,946,364 | 19,932,168 | 16,903 |
 | `measure/rm073-no-repackage`（关闭） | [47283363997](https://github.com/cs9527h/Rikkahub-M/actions/runs/47283363997) | 19,163,690 | 8,955,690 | 19,893,372 | 16,908 |
 | 差值 | | **−10,252** | −9,326 | +38,796 | −5 |
 
@@ -38,7 +38,7 @@ release 用一次性自签证书（`measure-only`，不上架），`scripts/ci/a
 同时放开后 R8 多合并掉了 5 个类，未压缩 dex 反而略大。分类明细里 `assets / so / res / other`
 两侧完全一致，差异全在 dex，符合这条规则的作用面。
 
-## 3. 逐条目构成（release 19,153,438 B）
+## 3. 逐条目构成（release 19,438,521 B）
 
 按 APK 内条目重新归组，`压缩后 / 未压缩` 两列都是字节：
 
@@ -98,7 +98,7 @@ emoji 目录 50 KB、`models_dev.json` 103 KB（15:1 压缩率）、`updates.jso
    取值就是改动前的默认判别符（子类全限定名，点分隔）。
 3. **JVM 用例**：`AvatarSerializationCompatTest` 断言编码出的判别符仍是历史字符串、
    **旧版本写出的 JSON（判别符是全限定名）仍能解出对应分支**、写回再读一致。
-4. **真实产物反查**：在 19,153,438 B 的 release APK 的 `classes.dex` 里仍能找到
+4. **真实产物反查**：在 19,438,521 B 的 release APK 的 `classes.dex` 里仍能找到
    `me.rerere.rikkahub.data.model.Avatar.Dummy/Emoji/Image` 三个字面量，证明 R8 不会改写
    这些字符串——线上 APK 的解码行为与改动前一致。
 

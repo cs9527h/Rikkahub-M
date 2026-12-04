@@ -362,7 +362,7 @@ jobs:
   publish:
     name: Publish GitHub Release
     needs: [build, upgrade]
-    if: needs.build.result == 'success' && needs.upgrade.result == 'success' && github.event_name == 'workflow_dispatch' && inputs.publish_release == true && github.ref == 'refs/heads/master'
+    if: needs.build.result == 'success' && needs.upgrade.result == 'success' && github.event_name == 'workflow_dispatch' && (inputs.publish_release == true || inputs.publish_release == 'true') && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions:
       contents: write
