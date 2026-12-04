@@ -6,6 +6,12 @@ on:
     paths:
       - .github/workflows/rm-android26-compat.yml
       - scripts/ci/run_rm_android26_compat.sh
+      # 只监听工作流与脚本本身会让这条证据彻底失效：2026-12-04 #603 的 \p{IsHan}
+      # 崩溃就是「只改 data/ai/memory 源码」进来的，API 26 作业一次都没重跑，
+      # 到真机（Android 8）上召回必崩才知道。三个 shard 覆盖的源码/测试必须进监听范围。
+      - app/src/main/java/me/rerere/rikkahub/data/**
+      - app/src/androidTest/java/me/rerere/rikkahub/data/**
+      - app/schemas/**
   workflow_dispatch:
 
 permissions:
