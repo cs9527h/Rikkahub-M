@@ -213,71 +213,78 @@ class LongMessagePeekAnchorTest {
 
     /**
      * 断言锚点消息停在 Peek 高度上：首行就是这条消息、量到的高度比可读区域高、
-     * 首行滚动偏移正好是「量到的高度 − 露出高度」，内容铺到底不留空白，
-     * 且量到的高度与真实渲染高度一致（量早了会多露一截）。
+     * 首行滚动偏移正好是「量到的高度 − 露出高度」，消息最后一行落在「露出高度 + 角色间距」处，
+     * 内容铺到底不留空白，且量到的高度不超过真实渲染高度（量早了会多露一截）。
+     *
+     * 注意：语义查询（`getUnclippedBoundsInRoot`）内部会 `waitForIdle`，**不能**放进
+     * `runOnIdle {}` 里，否则会抛 IllegalStateException。所以先在测试线程取几何，再断言状态。
      */
-    private fun assertPeekPinned(fixture: Fixture, stage: String) = compose.runOnIdle {
-        val layout = fixture.list.layoutInfo
-        val before = layout.beforeContentPadding
-        val after = layout.afterContentPadding
-        val viewport = layout.viewportSize.height - before - after
-        val peek = peekPx(fixture)
-        val measured = fixture.anchor.anchorMessageHeight
-
-        assertEquals("$stage：锚点必须是刚发送的用户消息", fixture.user.id, fixture.anchor.nodeId)
-        assertTrue("$stage：长消息置顶后必须真的钉住", fixture.anchor.pinned)
-        val row = layout.visibleItemsInfo.firstOrNull { it.key == fixture.user.id }
-        assertNotNull("$stage：置顶消息必须在首屏可见", row)
-        row!!
-        assertEquals("$stage：锚点消息必须是首行", fixture.list.firstVisibleItemIndex, row.index)
-        assertTrue(
-            "$stage：用例前提是消息比可读区域高（measured=$measured viewport=$viewport）",
-            measured > viewport,
-        )
-        assertEquals(
-            "$stage：首行滚动偏移必须等于「量到的高度 − 露出高度」（measured=$measured peek=$peek）",
-            measured - peek,
-            fixture.list.firstVisibleItemScrollOffset,
-        )
-        assertTrue("$stage：长消息必须被推到视口顶部之上（rowOffset=${row.offset}）", row.offset < 0)
-
-        // 真实几何：消息最后一行必须停在露出高度处（允许 8px 的排版余量）。
+    private fun assertPeekPinned(fixture: Fixture, stage: String) {
+        val startTop = markerTop(fixture, START_MARKER)
+        val endBottom = markerBottom(fixture, END_MARKER)
         val (viewportTop, rootHeight) = viewportOrigin(fixture)
-        assertEquals(
-            "$stage：用例前提是语义树根节点就是列表视口（root=$rootHeight viewport=${layout.viewportSize.height}）",
-            layout.viewportSize.height.toFloat(),
-            rootHeight.toFloat(),
-            2f,
-        )
-        // 行内先有一段「换人说话」的间距（用户消息跟在助手后面，20dp），Peek 是从这一行的行首算的，
-        // 所以消息最后一行的位置应该是「露出高度 + 这段间距」，多一截就说明偏移算小了/算到别处了。
-        val roleGapPx = with(fixture.density) {
-            ChatLayoutRhythm.gapAbove(ChatMessageActor.Assistant, ChatMessageActor.User, RmSpacingTokens())
-                .value
-                .roundToPx()
-        }
-        val messageBottomInViewport = markerBottom(fixture, END_MARKER) - viewportTop
-        assertTrue(
-            "$stage：消息底部必须停在「露出高度 + 角色间距」处（bottom=$messageBottomInViewport " +
-                "peek=$peek gap=$roleGapPx rowOffset=${row.offset} measured=$measured）",
-            abs(messageBottomInViewport - (peek + roleGapPx)) <= 8,
-        )
-        // 首行必须已经滚到视口上方，否则说明没真的置顶。
-        val messageTopInViewport = markerTop(fixture, START_MARKER) - viewportTop
-        assertTrue("$stage：消息首行必须滚到视口之上（top=$messageTopInViewport）", messageTopInViewport < 0)
-        // 量到的高度不能比真实渲染高度还大：量大了会滚不够，Peek 就露多一截。
-        val rendered = markerBottom(fixture, END_MARKER) - markerTop(fixture, START_MARKER)
-        assertTrue(
-            "$stage：量到的高度不能超过真实渲染高度（measured=$measured rendered=$rendered）",
-            measured <= rendered + 48,
-        )
+        compose.runOnIdle {
+            val layout = fixture.list.layoutInfo
+            val before = layout.beforeContentPadding
+            val after = layout.afterContentPadding
+            val viewport = layout.viewportSize.height - before - after
+            val peek = peekPx(fixture)
+            val measured = fixture.anchor.anchorMessageHeight
 
-        val last = layout.visibleItemsInfo.last()
-        assertTrue(
-            "$stage：内容必须正好铺到底，不能留可滚动的空白（lastEnd=${last.offset + last.size} " +
-                "limit=${layout.viewportSize.height - after}）",
-            last.offset + last.size <= layout.viewportSize.height - after + 2,
-        )
+            assertEquals("$stage：锚点必须是刚发送的用户消息", fixture.user.id, fixture.anchor.nodeId)
+            assertTrue("$stage：长消息置顶后必须真的钉住", fixture.anchor.pinned)
+            val row = layout.visibleItemsInfo.firstOrNull { it.key == fixture.user.id }
+            assertNotNull("$stage：置顶消息必须在首屏可见", row)
+            row!!
+            assertEquals("$stage：锚点消息必须是首行", fixture.list.firstVisibleItemIndex, row.index)
+            assertTrue(
+                "$stage：用例前提是消息比可读区域高（measured=$measured viewport=$viewport）",
+                measured > viewport,
+            )
+            assertEquals(
+                "$stage：首行滚动偏移必须等于「量到的高度 − 露出高度」（measured=$measured peek=$peek）",
+                measured - peek,
+                fixture.list.firstVisibleItemScrollOffset,
+            )
+            assertTrue("$stage：长消息必须被推到视口顶部之上（rowOffset=${row.offset}）", row.offset < 0)
+
+            // 用例前提：语义树根节点就是列表视口，否则下面所有屏幕坐标都量错了参照物。
+            assertEquals(
+                "$stage：根节点必须就是列表视口（root=$rootHeight viewport=${layout.viewportSize.height}）",
+                layout.viewportSize.height.toFloat(),
+                rootHeight.toFloat(),
+                2f,
+            )
+            // 行内先有一段「换人说话」的间距（用户消息跟在助手后面），Peek 是从行首算的，
+            // 所以消息最后一行的位置应该是「露出高度 + 这段间距」。
+            val roleGapPx = with(fixture.density) {
+                ChatLayoutRhythm.gapAbove(ChatMessageActor.Assistant, ChatMessageActor.User, RmSpacingTokens())
+                    .value
+                    .roundToPx()
+            }
+            val messageBottom = endBottom - viewportTop
+            assertTrue(
+                "$stage：消息底部必须停在「露出高度 + 角色间距」处（bottom=$messageBottom " +
+                    "peek=$peek gap=$roleGapPx rowOffset=${row.offset} measured=$measured）",
+                abs(messageBottom - (peek + roleGapPx)) <= 8,
+            )
+            // 首行必须已经滚到视口上方，否则说明没真的置顶。
+            val messageTop = startTop - viewportTop
+            assertTrue("$stage：消息首行必须滚到视口之上（top=$messageTop）", messageTop < 0)
+            // 量到的高度不能比真实渲染高度还大：量大了会滚不够，Peek 就露多一截。
+            val rendered = endBottom - startTop
+            assertTrue(
+                "$stage：量到的高度不能超过真实渲染高度（measured=$measured rendered=$rendered）",
+                measured <= rendered + 48,
+            )
+
+            val last = layout.visibleItemsInfo.last()
+            assertTrue(
+                "$stage：内容必须正好铺到底，不能留可滚动的空白（lastEnd=${last.offset + last.size} " +
+                    "limit=${layout.viewportSize.height - after}）",
+                last.offset + last.size <= layout.viewportSize.height - after + 2,
+            )
+        }
     }
 
     /**
