@@ -379,7 +379,7 @@ class ClaudeProvider(private val client: OkHttpClient, context: Context? = null)
         fun sendChunks(chunks: Iterable<StreamChunk>) {
             chunks.forEach { chunk ->
                 trySend(chunk).onFailure { e ->
-                    Log.w(TAG, formatExceptionForLog("provider.streamChunkDrop", e))
+                    if (e != null) Log.w(TAG, formatExceptionForLog("provider.streamChunkDrop", e))
                 }
             }
         }
