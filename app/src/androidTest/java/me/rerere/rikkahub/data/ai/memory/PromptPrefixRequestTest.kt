@@ -154,6 +154,10 @@ class PromptPrefixRequestTest {
     private fun List<UIMessage>.userTexts() =
         filter { it.role == MessageRole.USER }.map { it.toText() }
 
+    /** 真实用户消息（排除时间提示与召回那条合成消息），用于「这轮问题到底发了什么」的断言 */
+    private fun List<UIMessage>.realUserText() =
+        last { it.role == MessageRole.USER && !it.isSynthetic }.toText()
+
     private suspend fun turn(current: Assistant = assistant) = ChatTurnContext(
         settings = Settings(),
         assistant = current,
@@ -206,16 +210,16 @@ class PromptPrefixRequestTest {
         val history = listOf(UIMessage.user("我的项目用什么技术栈？"))
         val sameTurn = factory.createContext(settings, savedConversation)
         val live = send(history, sameTurn)
-        val before = live.userTexts().single()
+        val before = live.realUserText()
         assertTrue(before.contains(projectPath))
         assertTrue(before.contains("Synthetic project-only sentinel"))
         assertTrue(before.contains(privatePath))
-        assertEquals(before, send(history, sameTurn).userTexts().single())
+        assertEquals(before, send(history, sameTurn).realUserText())
 
         workspaces.deleteById(workspaceId.toString())
         // Preserve the pinned conversation config and exact same turn/user ID.
         val after = send(history, sameTurn)
-        val currentUser = after.userTexts().single()
+        val currentUser = after.realUserText()
         assertFalse(currentUser.contains(projectPath))
         assertFalse(currentUser.contains("Synthetic project-only sentinel"))
         assertTrue(currentUser.contains(privatePath))
@@ -224,11 +228,11 @@ class PromptPrefixRequestTest {
         assertEquals("/project", sameTurn.workspaceCwd)
         assertEquals(projectText, memory.getFile(MemoryScopes.projectScope(workspaceId), projectPath)?.content)
 
-        val reopened = send(history, factory.createContext(settings, savedConversation)).userTexts().single()
+        val reopened = send(history, factory.createContext(settings, savedConversation)).realUserText()
         assertEquals(currentUser, reopened)
 
         val globalSettings = settings.copy(assistants = listOf(assistant.copy(useGlobalMemory = true)))
-        val globalUser = send(history, factory.createContext(globalSettings, savedConversation)).userTexts().single()
+        val globalUser = send(history, factory.createContext(globalSettings, savedConversation)).realUserText()
         assertTrue(globalUser.contains("Synthetic global sentinel"))
         assertFalse(globalUser.contains(projectPath))
         assertFalse(globalUser.contains(privatePath))
@@ -371,8 +375,9 @@ class PromptPrefixRequestTest {
 
         assertEquals("记忆库变化不能改动系统前缀", before.systemText(), after.systemText())
         assertEquals("已发送的历史不改写", before.userTexts()[0], after.userTexts()[0])
-        assertTrue(after.userTexts()[1].startsWith(second.toText()))
-        assertTrue(after.userTexts()[1].contains("/topics/deploy.md"))
+        // 本轮问题保持原文；后台整理改写的只是紧随其后的召回消息
+        assertEquals(second.toText(), after.realUserText())
+        assertTrue("召回内容只出现在合成消息里", after.userTexts().last().contains("/topics/deploy.md"))
     }
 
     @Test
@@ -466,10 +471,16 @@ class PromptPrefixRequestTest {
             val freshFork = turn(constrained)
             val (_, normal) = body(listOf(questionA), original)
             val normalSystem = normal.getValue("system")
-            val normalUser = normal.getValue("messages").jsonArray.single().jsonObject
+            val normalMessages = normal.getValue("messages").jsonArray
             assertTrue(normalSystem.toString().contains(systemPrompt))
             assertFalse(normalSystem.toString().contains(RECALL_MARKER))
-            assertTrue(normalUser.toString().contains(RECALL_MARKER))
+            // 线上字节：问题是独立一条 user，召回是紧随其后的另一条合成 user，问题本身不带召回
+            assertEquals(
+                listOf("user", "user"),
+                normalMessages.map { it.jsonObject.getValue("role").jsonPrimitive.content },
+            )
+            assertFalse(normalMessages.first().toString().contains(RECALL_MARKER))
+            assertTrue(normalMessages.last().toString().contains(RECALL_MARKER))
             assertNotNull("positive control cached recall", original.recall)
 
             // Assistant-only continuation after clipping; both an already prepared turn and
