@@ -162,6 +162,45 @@ class PresetInstaller(
         true
     }
 
+    /** 批量启用/禁用：一次写入，跳过用户删过的项。 */
+    suspend fun setAllEnabled(enabled: Boolean) = withContext(Dispatchers.IO) {
+        val settings = settingsStore.settingsFlow.value
+        val skillNames = catalog.items
+            .filter { it.kind == PresetKind.SKILL && it.skillName != null }
+            .associateBy { it.id }
+        val allPresetSkillNames = skillNames.values.mapNotNull { it.skillName }.toSet()
+        settingsStore.update { current ->
+            var servers = current.mcpServers
+            val nextStates = catalog.items.map { item ->
+                val state = current.presetExtensions.stateOf(item.id)
+                if (state.removed) {
+                    state
+                } else {
+                    if (item.kind == PresetKind.MCP) {
+                        val serverId = state.serverId ?: PresetCatalogLoader.stableServerId(item.id)
+                        servers = servers.map { server ->
+                            if (server.id.toString() == serverId) server.withEnabled(enabled) else server
+                        }
+                    }
+                    state.copy(disabled = !enabled, updatedAt = System.currentTimeMillis())
+                }
+            }
+            val visibleSkillNames = nextStates
+                .filter { !it.removed && !it.disabled }
+                .mapNotNull { skillNames[it.id]?.skillName }
+                .toSet()
+            current.copy(
+                mcpServers = servers,
+                presetExtensions = nextStates,
+                assistants = current.assistants.map { assistant ->
+                    val kept = assistant.enabledSkills.filterNot { it in allPresetSkillNames }
+                    val merged = if (enabled) (kept + visibleSkillNames).distinct() else kept
+                    if (merged.toSet() == assistant.enabledSkills) assistant else assistant.copy(enabledSkills = merged)
+                },
+            )
+        }
+    }
+
     suspend fun removeAllPresets(): Int = withContext(Dispatchers.IO) {
         var count = 0
         catalog.items.forEach { item ->
