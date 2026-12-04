@@ -48,6 +48,35 @@ class OAuthLoopbackCallbackServerTest {
         }
     }
 
+    /**
+     * 浏览器可能先解析 `localhost` 到 ::1；只绑 IPv4 时这条路径会被直接拒绝。
+     * 这里在支持 IPv6 回环的环境里验证同一个端口也能收到回调。
+     */
+    @Test
+    fun `ipv6 loopback reaches the same callback`() = runBlocking {
+        val server = OAuthLoopbackCallbackServer()
+        val session = server.openSession("v6-state")
+        try {
+            val port = session.redirectUri.substringAfter("localhost:").substringBefore("/")
+            val v6Ready = runCatching {
+                java.net.Socket().use { it.connect(java.net.InetSocketAddress("::1", port.toInt()), 500) }
+            }.isSuccess
+            if (!v6Ready) return@runBlocking // 设备没有 IPv6 回环时跳过，不当作失败
+
+            val callbackAndClose = async(Dispatchers.IO) {
+                session.awaitCallback(2.seconds).also { session.close() }
+            }
+            withContext(Dispatchers.IO) {
+                execute("http://[::1]:$port/oauth/callback?code=v6-code&state=v6-state").use { response ->
+                    assertEquals(200, response.code)
+                }
+            }
+            assertEquals("v6-code", callbackAndClose.await()?.code)
+        } finally {
+            session.close()
+        }
+    }
+
     private fun callbackUrl(session: OAuthLoopbackCallbackSession, query: String): String =
         session.redirectUri.replaceFirst("localhost", "127.0.0.1") + "?" + query
 
