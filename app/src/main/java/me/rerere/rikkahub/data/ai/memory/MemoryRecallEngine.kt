@@ -157,54 +157,6 @@ internal class RecallWeights private constructor(
     }
 }
 
-/**
- * 「问题的主干在记忆库里根本没有记录」。
- *
- * 纯词面检索的结构性缺陷：一条记忆只要和问题共享几个泛词（「温度」「房贷」），字面就像得能召回，
- * 哪怕问题真正问的对象（火星、基准利率）在整库一次都没出现过。这类问题**应该返回无答案**，
- * 而不是把一条沾边的记忆硬凑上去。
- *
- * 判定只用整库统计，不用任何白名单：查询的实词字（去掉「的/了/是」这类功能字）里，
- * 有多少个在整库任何一份记忆里都没出现过。达到一半（且至少 3 个）就认为查询主干不存在——
- * 「火星表面平均温度」这类问题里，一半以上的实词字（火/星/平/均…）整库一次都没出现过。
- *
- * 只用于**兜底通道**（实词字面近似、弱命中）：明确的关键词/短语命中不受影响——
- * 换句话说，「有直接证据」的时候不启用这条，避免误伤换说法但词面有重叠的正常召回。
- */
-internal object MemoryAbstention {
-    /** 主干不存在的判定：整库没出现过的实词字 ≥3 个，且达到查询实词字的一半。 */
-    private const val MIN_ABSENT_CHARS = 3
-
-    /**
-     * 兜底通道（实词字面近似、弱命中）：主干不存在时一律弃权。
-     * 这两条通道本来就只是「可能相关」，没有证据支撑就是在硬凑。
-     */
-    fun queryOutOfLibrary(query: RecallQuery, weights: RecallWeights): Boolean =
-        absentContentChars(query, weights) >= MIN_ABSENT_CHARS && halfOrMoreAbsent(query, weights)
-
-    /**
-     * 强命中通道：只拦「浅命中」——查询的实词只有一两个（含扩展词）在这条记忆里出现，
-     * 同时问题主干一半以上的实词字整库都不存在。
-     *
-     * 为什么不是一律拦：明确证据（同一实体 + 同一动作）命中时必须保留，否则「租房这边每个月
-     * 开销大概控制在多少」这类**用全新说法问同一件事**的查询会被误杀——那正是召回的下限。
-     */
-    fun shallowMatchOnMissingSubject(
-        query: RecallQuery,
-        weights: RecallWeights,
-        matchedTerms: Int,
-    ): Boolean = matchedTerms <= 2 && queryOutOfLibrary(query, weights)
-
-    private fun absentContentChars(query: RecallQuery, weights: RecallWeights): Int =
-        query.contentChars.count { (weights.charDocumentFrequency[it] ?: 0) == 0 }
-
-    private fun halfOrMoreAbsent(query: RecallQuery, weights: RecallWeights): Boolean {
-        val chars = query.contentChars
-        if (chars.size < 4) return false
-        return absentContentChars(query, weights) * 2 >= chars.size
-    }
-}
-
 private fun ln(value: Double): Double = kotlin.math.ln(value)
 
 internal object MemoryRecallEngine {
@@ -423,8 +375,6 @@ internal object MemoryRecallEngine {
         if (query.contentChars.size < 3 || weights.characterOverlapTotal <= 0.0 || file.isDeleted || file.isOutdated) {
             return null
         }
-        // 兜底通道的前提是「问题上确实有东西可对」：主干在整库都不存在时不算近似，直接弃权。
-        if (MemoryAbstention.queryOutOfLibrary(query, weights)) return null
         val heading = file.headingText
         val body = file.recallBody
         var hits = 0
@@ -650,9 +600,6 @@ internal object MemoryRecallEngine {
             fuzzy >= 0.35 ||
             conceptHits.isNotEmpty()
         if (!relevant || score < if (sparse) SPARSE_MIN_SCORE else MIN_SCORE) return null
-        // 只靠一两个查询词命中、而问题主干一半以上的实词字整库都不存在：这是「拿属性词硬凑主题」，
-        // 例如「火星表面平均温度是多少」只因为记忆标题里有「温度」就召回了洗澡水温度那条。
-        if (MemoryAbstention.shallowMatchOnMissingSubject(query, weights, headingHits + bodyHits)) return null
         // 关键词强命中也要看实词覆盖：二元组会跨词边界误命中（「狗几个月大」→「下个月房租」）。
         // 只拦「分数本来就低」的命中：标题/正文多处命中（score 高）不受影响，避免短问法被整条丢掉。
         if (query.contentChars.size >= 3 && weights.charTotal > 0.0 && stage != 1 && fuzzy < 0.35 &&
@@ -680,8 +627,6 @@ internal object MemoryRecallEngine {
     fun scoreWeak(file: MemoryFile, query: RecallQuery, weights: RecallWeights = RecallWeights.NONE): RecallCandidate? {
         if (file.isOutdated || file.isDeleted) return null
         if (targetGapReason(file, query) != null) return null
-        // 与实词字面近似同一条：查询主干在整库不存在时，「可能相关」其实是别的话题，宁可返回空。
-        if (MemoryAbstention.queryOutOfLibrary(query, weights)) return null
         val heading = file.headingText
         val body = file.recallBody.normalizedRecallText()
         var covered = 0.0
