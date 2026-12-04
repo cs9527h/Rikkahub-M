@@ -36,6 +36,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -88,6 +89,7 @@ import me.rerere.rikkahub.data.model.MediaCreationOutput
 import me.rerere.rikkahub.data.model.MediaCreationRecord
 import me.rerere.rikkahub.data.model.MediaCreationStatus
 import me.rerere.rikkahub.data.model.canRetry
+import me.rerere.rikkahub.service.MediaTaskProgress
 import me.rerere.rikkahub.ui.components.ui.ImagePreviewDialog
 import me.rerere.rikkahub.ui.components.ui.VideoPlayerDialog
 import me.rerere.rikkahub.ui.context.LocalToaster
@@ -121,6 +123,7 @@ internal fun MediaCreationRecordItem(
     val record = node.record
     var preview by remember { mutableStateOf<MediaPreview?>(null) }
     val haptic = LocalHapticFeedback.current
+    val progressByRecord by vm.progress.collectAsStateWithLifecycle()
 
     Card(
         modifier = modifier
@@ -157,7 +160,7 @@ internal fun MediaCreationRecordItem(
                     onPreview = { preview = it },
                 )
                 when {
-                    record.status.isActive -> RecordProgress(record)
+                    record.status.isActive -> RecordProgress(record, progressByRecord[record.id])
                     record.status == MediaCreationStatus.SUCCEEDED -> RecordOutputs(
                         record = record,
                         vm = vm,
@@ -305,8 +308,12 @@ private fun InputThumbnail(
     }
 }
 
+/**
+ * 进行中的记录：状态、真实百分比（厂商任务或下载字节给出）与本地已等待时间。
+ * [progress] 为 null 表示这一轮还没拿到可靠的百分比，只显示阶段，不编一个数字。
+ */
 @Composable
-private fun RecordProgress(record: MediaCreationRecord) {
+private fun RecordProgress(record: MediaCreationRecord, progress: MediaTaskProgress?) {
     // Only the display clock stops. Media generation and status updates stay independent.
     val since = record.updateAt
     val ticker = remember(since) { mediaProgressElapsedTicker(since) }
@@ -319,16 +326,32 @@ private fun RecordProgress(record: MediaCreationRecord) {
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
+        val stageLabel = progress?.stage?.label ?: record.status.label
+        val percent = progress?.percent
+        val detail = progress?.detail
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ContainedLoadingIndicator(modifier = Modifier.size(32.dp))
-            Text(
-                text = "${record.status.label}  %d:%02d".format(elapsed / 60, elapsed % 60),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = buildString {
+                        append(stageLabel)
+                        if (percent != null) append("  $percent%")
+                        if (detail != null) append("  $detail")
+                        append("  %d:%02d".format(elapsed / 60, elapsed % 60))
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                if (percent != null) {
+                    LinearProgressIndicator(
+                        progress = { percent / 100f },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
         }
     }
 }

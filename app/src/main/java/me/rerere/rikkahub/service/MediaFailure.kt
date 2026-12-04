@@ -54,6 +54,29 @@ object MediaFailurePolicy {
         return MediaFailure(kind, message)
     }
 
+    /**
+     * 本地保存失败 → 分类。磁盘满、没有权限和其他 I/O 错误要分别告诉用户，因为处理方式不同；
+     * [message] 与 [emptyMessage] 相等表示「结果是空的」，这是厂商问题不是本地问题。
+     *
+     * [error] 的因果链会逐层看 message：Android 的 `ENOSPC` 等 errno 会被包成 `IOException` 甚至
+     * `IllegalStateException`，只看最外层类型分不出来。
+     */
+    fun classifySaveFailure(error: Throwable?, message: String, emptyMessage: String): MediaFailureKind {
+        if (message == emptyMessage) return MediaFailureKind.EMPTY_RESULT
+        var cause: Throwable? = error
+        var depth = 0
+        while (cause != null && depth < MAX_CAUSE_DEPTH) {
+            when (cause.message?.lowercase().orEmpty().detectStorageFailure()) {
+                StorageFailure.STORAGE_FULL -> return MediaFailureKind.STORAGE_FULL
+                StorageFailure.PERMISSION -> return MediaFailureKind.PERMISSION_DENIED
+                StorageFailure.NONE -> Unit
+            }
+            cause = cause.cause
+            depth++
+        }
+        return if (error is IOException) MediaFailureKind.IO_ERROR else MediaFailureKind.SAVE_FAILED
+    }
+
     /** 服务端任务的终态 → 失败分类 */
     fun fromTaskStatus(
         status: MediaGenerationStatus,
@@ -69,4 +92,31 @@ object MediaFailurePolicy {
         }
         return MediaFailure(kind, message)
     }
+}
+
+private const val MAX_CAUSE_DEPTH = 8
+
+private enum class StorageFailure { NONE, STORAGE_FULL, PERMISSION }
+
+private val STORAGE_FULL_MARKERS = listOf(
+    "no space left",
+    "enospc",
+    "disk full",
+    "not enough space",
+    "storage full",
+)
+
+private val PERMISSION_MARKERS = listOf(
+    "permission denied",
+    "eacces",
+    "eperm",
+    "operation not permitted",
+    "read-only file system",
+    "access denied",
+)
+
+private fun String.detectStorageFailure(): StorageFailure = when {
+    STORAGE_FULL_MARKERS.any(::contains) -> StorageFailure.STORAGE_FULL
+    PERMISSION_MARKERS.any(::contains) -> StorageFailure.PERMISSION
+    else -> StorageFailure.NONE
 }

@@ -1361,6 +1361,9 @@
   <string name="media_creation_error_asset_missing">لم يعد ملف الأصل موجودًا. أزله وأضفه مرة أخرى.</string>
   <string name="media_creation_error_download_failed">فشل تنزيل النتيجة (HTTP %1$d)</string>
   <string name="media_creation_error_save_failed">فشل حفظ النتيجة</string>
+  <string name="media_creation_error_save_no_space">لا توجد مساحة تخزين كافية لحفظ النتيجة. حرِّر بعض المساحة ثم أعد المحاولة.</string>
+  <string name="media_creation_error_save_permission">لا توجد صلاحية لكتابة ملف النتيجة. تحقّق من إذن التخزين للتطبيق.</string>
+  <string name="media_creation_error_save_io">تعذّر كتابة ملف النتيجة (خطأ في الإدخال/الإخراج)</string>
   <string name="media_creation_error_cancelled_remotely">تم إلغاء المهمة على الخادم</string>
   <string name="media_creation_error_expired">انتهت صلاحية المهمة</string>
   <string name="setting_media_page_empty">لا يوجد مزوّدو توليد وسائط بعد. اضغط على + في الأعلى لإضافة مزوّد.</string>
