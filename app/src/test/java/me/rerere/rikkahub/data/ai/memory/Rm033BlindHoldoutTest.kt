@@ -263,7 +263,8 @@ class Rm033BlindHoldoutTest {
         byTag.forEach { (tag, hitCount) ->
             val total = labeled.count { it.tag == tag }
             println("RM-033 BLIND $tag Recall@5=${pct(hitCount.toDouble() / total)} ($hitCount/$total)")
-        }        rows.filter { it.first.answer == null && it.second.isNotEmpty() }.forEach { row ->
+        }
+        rows.filter { it.first.answer == null && it.second.isNotEmpty() }.forEach { row ->
             println("RM-033 BLIND FALSE_RECALL query=${row.first.query} top5=${
                 row.second.joinToString(",") { it.substringAfterLast('/').removeSuffix(".md") }
             }")
