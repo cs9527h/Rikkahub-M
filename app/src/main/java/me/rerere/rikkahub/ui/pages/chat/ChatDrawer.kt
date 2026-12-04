@@ -49,9 +49,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.paging.compose.collectAsLazyPagingItems
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -171,16 +173,13 @@ fun ChatDrawerContent(
     var updateChecksEnabled by remember(updateCheckDisabledUntil) {
         mutableStateOf(updateCheckDisabledUntil <= System.currentTimeMillis())
     }
-    LaunchedEffect(updateCheckDisabledUntil) {
-        while (true) {
-            val remaining = updateCheckDisabledUntil - System.currentTimeMillis()
-            if (remaining <= 0) {
-                updateChecksEnabled = true
-                break
-            }
-            updateChecksEnabled = false
-            delay(minOf(remaining, 60 * 60 * 1_000L))
-        }
+    // 倒计时只服务看得见的抽屉：应用切到后台时 Composition 还在，旧实现会继续每小时醒一次
+    // 重算这个纯 UI 标志。这里跟着生命周期起停，回到前台立刻补算一次（RM-007）。
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val drawerLifecycleActive = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+    LaunchedEffect(updateCheckDisabledUntil, drawerLifecycleActive) {
+        if (!drawerLifecycleActive) return@LaunchedEffect
+        runUpdateCheckCountdown(updateCheckDisabledUntil) { updateChecksEnabled = it }
     }
 
     // 矮屏（如手表、横屏手机）上顶部固定会把会话列表挤没，改为跟随列表一起滚动
