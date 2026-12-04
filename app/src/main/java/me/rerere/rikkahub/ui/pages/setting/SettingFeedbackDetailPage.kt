@@ -249,7 +249,8 @@ fun SettingFeedbackDetailPage(
         }
     }
 
-    if (confirmDelete) {
+    val target = if (confirmDelete) record else null
+    if (target != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("删除这条反馈？") },
@@ -259,9 +260,9 @@ fun SettingFeedbackDetailPage(
                     onClick = {
                         confirmDelete = false
                         scope.launch {
-                            when (val reply = client.deleteOwn(self.publicId, self.token)) {
+                            when (val reply = client.deleteOwn(target.publicId, target.token)) {
                                 is FeedbackResult.Ok -> {
-                                    MyFeedbackStore.remove(context, self.publicId)
+                                    MyFeedbackStore.remove(context, target.publicId)
                                     navController.popBackStack()
                                 }
 

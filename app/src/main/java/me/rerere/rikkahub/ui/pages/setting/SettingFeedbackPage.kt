@@ -122,8 +122,9 @@ fun SettingFeedbackPage(client: FeedbackClient = remember { FeedbackClient() }) 
             if (tab == 1) {
                 ExtendedFloatingActionButton(
                     onClick = { navController.navigate(Screen.FeedbackCompose) },
-                    text = { Text("提交反馈") },
-                )
+                ) {
+                    Text("提交反馈")
+                }
             }
         },
     ) { innerPadding ->
