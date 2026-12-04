@@ -16,9 +16,14 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withContext
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration
@@ -33,7 +38,7 @@ data class OAuthCallback(
 /**
  * 临时 OAuth loopback 回调服务器。
  *
- * 服务器只绑定 IPv4 回环地址；首个授权会话打开时启动，最后一个会话关闭时停止。
+ * 服务器同时监听 IPv4 与 IPv6 回环地址（可用时）；首个授权会话打开时启动，最后一个会话关闭时停止。
  * 同一实例可以承载多个并发授权，并通过 state 将回调路由到对应会话。
  *
  * redirect URI 默认使用 localhost 而非 127.0.0.1：部分授权服务器前置的 WAF 会拦截请求体中
@@ -55,6 +60,9 @@ class OAuthLoopbackCallbackServer(
     private val callbacks = ConcurrentHashMap<String, CallbackRegistration>()
 
     private var server: EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration>? = null
+
+    /** 与 [server] 同端口的 IPv6 回环监听；设备不支持双栈时为空，不影响 IPv4 回调。 */
+    private var ipv6Server: EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration>? = null
     private var redirectUri: String? = null
 
     @Volatile
@@ -129,16 +137,48 @@ class OAuthLoopbackCallbackServer(
                 }
             }
         }
+        var ipv6: EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration>? = null
         try {
             newServer.startSuspend(wait = false)
             val resolvedPort = newServer.engine.resolvedConnectors().single().port
+            // 浏览器对 `localhost` 可能先解析到 ::1：只监听 IPv4 时那次连接会直接被拒，
+            // 浏览器是否回退取决于实现，回调因此可能收不到。这里额外在同一个端口上监听 ::1，
+            // 不支持 IPv6 的设备会绑定失败，忽略即可。
+            ipv6 = embeddedServer(CIO, host = LOOPBACK_HOST_V6, port = resolvedPort) {
+                routing {
+                    get(callbackPath) {
+                        handleCallback(call)
+                    }
+                }
+            }
+            val ipv6Started = runCatching { ipv6!!.startSuspend(wait = false) }.isSuccess
+            awaitLoopbackAccepting(resolvedPort)
             return "http://$redirectHost:$resolvedPort$callbackPath".also {
                 server = newServer
+                ipv6Server = ipv6!!.takeIf { ipv6Started }
                 redirectUri = it
             }
         } catch (e: Exception) {
             runCatching { newServer.stop(gracePeriodMillis = 0, timeoutMillis = 1_000) }
+            runCatching { ipv6?.stop(gracePeriodMillis = 0, timeoutMillis = 1_000) }
             throw e
+        }
+    }
+
+    /**
+     * 等监听真正可以 accept 再返回 redirect URI。
+     *
+     * `startSuspend(wait = false)` 返回时机与 accept 循环启动不同步，紧接着打开浏览器时
+     * 偶发 `ConnectException`（CI 上已复现）。这里只做一次有上界的就绪探测，超时不阻塞授权。
+     */
+    private suspend fun awaitLoopbackAccepting(port: Int) = withContext(Dispatchers.IO) {
+        val deadline = System.nanoTime() + READY_TIMEOUT_MS * 1_000_000
+        while (System.nanoTime() < deadline) {
+            val accepted = runCatching {
+                Socket().use { it.connect(InetSocketAddress(LOOPBACK_HOST, port), READY_PROBE_TIMEOUT_MS) }
+            }.isSuccess
+            if (accepted) return@withContext
+            delay(20)
         }
     }
 
@@ -214,6 +254,8 @@ class OAuthLoopbackCallbackServer(
         if (callbacks.isEmpty()) {
             server?.stopSuspend(gracePeriodMillis = 0, timeoutMillis = 1_000)
             server = null
+            ipv6Server?.stopSuspend(gracePeriodMillis = 0, timeoutMillis = 1_000)
+            ipv6Server = null
             redirectUri = null
             localizedContext = null
         }
@@ -231,6 +273,9 @@ class OAuthLoopbackCallbackServer(
 
     private companion object {
         const val LOOPBACK_HOST = "127.0.0.1"
+        const val LOOPBACK_HOST_V6 = "::1"
+        const val READY_TIMEOUT_MS = 2_000L
+        const val READY_PROBE_TIMEOUT_MS = 200
     }
 
     private fun successHtml() = callbackPage(
