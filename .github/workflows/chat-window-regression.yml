@@ -48,6 +48,21 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - name: Checkout gate contract from base
+        # 契约测试必须取自 base：head 可能是「门禁改造之前」的分支，树里没有
+        # scripts/test_chat_window_gate_discovery.py，直接跑会红在「文件不存在」而不是「契约被破坏」
+        # （实测 #582 在 #575 合入前建的，scope job 因此 exit 2）。用例同样要在 base 侧跑，
+        # 否则历史分支树里的 workflow/脚本仍是旧形态，断言必然失败。
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin "$BASE_SHA"
+          git checkout FETCH_HEAD -- \
+            scripts/test_chat_window_gate_discovery.py \
+            scripts/ci/run_chat_window_regression.sh \
+            .github/workflows/chat-window-regression.yml \
+            app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat
       - name: Chat window gate contract
         # 门禁按 @ChatWindowGate 自动发现用例；这组零成本契约测试保证它没被改回静态列表，
         # 也保证被发现的类都能推导出全限定名（否则 connectedAndroidTest 过滤会空跑）。
