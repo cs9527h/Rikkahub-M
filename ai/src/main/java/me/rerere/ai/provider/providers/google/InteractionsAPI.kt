@@ -133,7 +133,7 @@ internal class InteractionsAPI(
         fun sendChunks(chunks: Iterable<StreamChunk>) {
             chunks.forEach { chunk ->
                 trySend(chunk).onFailure { e ->
-                    if (e != null) Log.w(TAG, formatExceptionForLog("provider.streamChunkDrop", e))
+                    e?.let { error -> Log.w(TAG, formatExceptionForLog("provider.streamChunkDrop", error)) }
                 }
             }
         }
