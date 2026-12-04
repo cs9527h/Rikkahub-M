@@ -150,7 +150,8 @@
 
 ### 9.4 仍然没有的东西
 
-- 没有真实 API 的 20K / 40K / 50K 对照数据，任何命中率百分比都不写。
+- 没有真实 API 的 20K / 40K / 50K 对照数据，任何命中率百分比都不写。2026-12-04 已补可复现基准
+  `MemoryPromptCacheRealApiBenchmarkTest`（见 §10），但仓库内没有 API Key/配额，尚未取得真实数字。
 - 没有真机验收：悬浮球双击与拖动、删除消息、长会话滚动。
 - 记忆删除 / 隐私设置变更后的真实数据库 + UI 端到端失效仍未验证。
 - 会话级记忆快照未实现；引入前必须先做失效与显式刷新。
@@ -220,3 +221,19 @@ Claude/Gemini 的「整份公共前缀」比 OpenAI 小，是因为这两个协�
 - 环境内**没有可用的真实 API Key**，因此：真实缓存命中（`cached_tokens` / `cache_read_input_tokens` 的真实数值）、账单差异、Provider 侧 TTL 与逐出行为**均未验证**，本文件与 PR 都不给出命中率百分比。
 - 由此无法证伪的假设：切后台数分钟后 Provider 缓存过期导致的首次冷启动（与记忆无关）、后台整理请求占用同一账号缓存配额导致聊天缓存被逐出。这两条只能在真实 API 上做对照实验（同上下文、记忆开/关各跑一组连续请求）。
 - 模拟器 `PromptPrefixRequestTest` / `MemoryConsolidationEndToEndTest` 已按新契约更新断言，但本机无 AVD，**未执行**。
+
+## 10. 2026-12-04 第五轮：真实 API 缓存基准（待凭据）
+
+`MemoryPromptCacheRealApiBenchmarkTest`（JVM 单测，`app/src/test/.../memory/`）：
+
+- 凭据只从环境变量读：`RIKKAHUB_CACHE_BENCH_BASE_URL`、`RIKKAHUB_CACHE_BENCH_API_KEY`、
+  `RIKKAHUB_CACHE_BENCH_MODEL`，可选 `RIKKAHUB_CACHE_BENCH_SIZES`（默认 20000,40000,50000 字符）。
+- 每档构造一段稳定系统消息（逐字可复现，不含时间/随机数），先发一次冷请求，再发一次
+  「前缀逐字不变、只在最新用户消息末尾追加 `<memory>` 块」的请求，模拟记忆注入。
+- 读 `usage.prompt_tokens`、`prompt_tokens_details.cached_tokens`（Anthropic 侧兼容
+  `cache_read_input_tokens`），记录耗时，写 `build/reports/memory-recall/prompt-cache-real-api.json`。
+- 没有凭据时整类 `assumeTrue` 跳过，不产生任何数字；有凭据但第二轮 `cached_tokens == 0` 时直接断言失败，
+  不把「看起来该命中」写成命中。
+
+跑法：`./gradlew :app:testGithubDebugUnitTest --tests "*MemoryPromptCacheRealApiBenchmarkTest*"`。
+拿到真实数据之前，§9.4 第 1 条仍然成立：文档里不写命中率。
