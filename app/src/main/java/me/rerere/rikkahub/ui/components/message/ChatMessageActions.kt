@@ -103,20 +103,22 @@ fun ColumnScope.ChatMessageActionButtons(
             node = node,
             onUpdate = onUpdate,
         )
+    }
 
-        if (settings.displaySetting.showDateTimeInMessage) {
-            // RM-013：时间戳单独一层——字号 labelSmall、颜色走 onSurfaceVariant 而不是把正文压暗，
-            // 弱化但不低于 4.5:1（RmMetadataContrastTest 逐主题守着）。
-            Text(
-                text = message.createdAt.toJavaLocalDateTime().toMessageTimeString(),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                    alpha = RmTheme.chat.metaTextAlpha,
-                ),
-                maxLines = 1,
-                modifier = Modifier.padding(horizontal = spacing.messageActionRowPadding.value),
-            )
-        }
+    if (settings.displaySetting.showDateTimeInMessage) {
+        // RM-013：时间戳单独一层（[ChatMessageLayer.Meta]）——不再和图标按钮挤同一条 FlowRow：
+        // 一是层级：操作是「可做」，时间是「参考」，放在按钮行里两者抢同一视觉带；
+        // 二是稳定：有没有时间戳都会让右侧操作区宽度跳变。
+        // 弱化方式仍然是 labelSmall + onSurfaceVariant，不靠把正文压暗（对比度由 RmMetadataContrastTest 守着）。
+        Text(
+            text = message.createdAt.toJavaLocalDateTime().toMessageTimeString(),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                alpha = RmTheme.chat.metaTextAlpha,
+            ),
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = spacing.messageActionRowPadding.value),
+        )
     }
 }
 

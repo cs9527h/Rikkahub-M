@@ -97,6 +97,7 @@ import me.rerere.rikkahub.ui.modifier.shimmer
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalWorkspaceId
 import me.rerere.rikkahub.ui.theme.LocalChatFontFamily
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.ui.theme.RmTheme
 import me.rerere.rikkahub.ui.theme.bubbleShape
 import me.rerere.rikkahub.ui.theme.rememberChatFontFamily
@@ -234,9 +235,11 @@ fun ChatMessage(
     val context = LocalContext.current
     val colorScheme = MaterialTheme.colorScheme
     val spacing = RmTheme.spacing
+    // RM-013：对齐与缩进由 ChatMessageVisualHierarchy 统一给出，内容 / 操作 / 元信息共用一条对齐边
+    val visual = ChatMessageVisualHierarchy.specFor(message.role, RmTheme.chat)
     Column(
         modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = if (message.role == MessageRole.USER) Alignment.End else Alignment.Start,
+        horizontalAlignment = visual.horizontalAlignment,
         verticalArrangement = Arrangement.spacedBy(spacing.messageVertical.value)
     ) {
         if (!message.parts.isEmptyUIMessage()) {
@@ -266,6 +269,7 @@ fun ChatMessage(
             LocalWorkspaceId provides assistant?.workspaceId?.toString(),
         ) {
             MessagePartsBlock(
+                visual = visual,
                 messageId = message.id,
                 assistant = assistant,
                 role = message.role,
@@ -305,7 +309,9 @@ fun ChatMessage(
                 fadeOut(motionScheme.fastEffectsSpec())
         ) {
             Column(
-                modifier = Modifier.animateContentSize()
+                modifier = Modifier.animateContentSize(),
+                // 用户消息的操作区/时间戳跟内容一样靠右对齐，不再各自贴着整行左边
+                horizontalAlignment = if (visual.actionsFollowContentEdge) Alignment.End else Alignment.Start,
             ) {
                 ChatMessageActionButtons(
                     message = message,
@@ -414,6 +420,8 @@ private const val COLLAPSED_VISIBLE_STEPS = 2
 @OptIn(FlowPreview::class)
 @Composable
 private fun MessagePartsBlock(
+    /** RM-013：气泡缩进与段间距来自同一个视觉规格，不在这个子组件里重新判断角色。 */
+    visual: ChatMessageVisualSpec,
     messageId: Uuid,
     assistant: Assistant?,
     role: MessageRole,
@@ -560,7 +568,7 @@ private fun MessagePartsBlock(
                                     onLongPress = { onMessageLongPress(userVisibleText) },
                                     // 用户气泡不占满整行，和助手的回复错开
                                     modifier = Modifier
-                                        .padding(start = 24.dp)
+                                        .padding(start = visual.contentStartInset.value)
                                         .animateContentSize(),
                                 ) {
                                     MarkdownBlock(
@@ -580,7 +588,11 @@ private fun MessagePartsBlock(
                                             listOf(content)
                                         }
                                     }
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Column(
+                                        verticalArrangement = Arrangement.spacedBy(
+                                            RmTheme.chat.bubbleParagraphGap.value,
+                                        )
+                                    ) {
                                         paragraphs.fastForEachIndexed { index, paragraph ->
                                             key(index) {
                                                 ChatMessageBubble(
@@ -766,7 +778,7 @@ private fun ChatMessageCitations(annotations: List<UIMessageAnnotation>) {
     }
     Column(
         modifier = Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(RmTheme.chat.bubbleParagraphGap.value),
     ) {
         ChatMessageFileChip(
             text = stringResource(R.string.citations_count, annotations.size),
@@ -785,16 +797,21 @@ private fun ChatMessageCitations(annotations: List<UIMessageAnnotation>) {
                     )
                 ) {
                     Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.padding(RmSpace.Md.value),
+                        verticalArrangement = Arrangement.spacedBy(RmTheme.chat.annotationBlockGap.value)
                     ) {
                         annotations.fastForEachIndexed { index, annotation ->
                             when (annotation) {
                                 is UIMessageAnnotation.UrlCitation -> {
                                     Row(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(
+                                            RmTheme.chat.annotationRowGap.value,
+                                        )
                                     ) {
-                                        Favicon(annotation.url, modifier = Modifier.size(20.dp))
+                                        Favicon(
+                                            annotation.url,
+                                            modifier = Modifier.size(20.dp),
+                                        )
                                         Text(
                                             text = buildAnnotatedString {
                                                 append("${index + 1}. ")

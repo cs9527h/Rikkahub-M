@@ -248,6 +248,19 @@ data class RmChatTokens(
     /** 头像与名字之间更紧的那一档。 */
     val avatarLabelGap: RmSpace = RmSpace.Tight,
     /**
+     * 用户气泡左侧留白（既有视觉 24dp）：用户消息不占满整行，和助手回复错开。
+     *
+     * 之前这 24dp 直接写死在 ChatMessage 的气泡 modifier 里，和操作区/时间戳没有共同的
+     * 对齐依据；现在由 [ChatMessageVisualHierarchy] 统一给出，内容和操作区共用同一条边。
+     */
+    val userContentStartInset: RmSpace = RmSpace.Xxl,
+    /** 同一角色被拆成多个气泡时的段间距（既有视觉 4dp）。 */
+    val bubbleParagraphGap: RmSpace = RmSpace.Xs,
+    /** 引用/注释块内部的逐行间距。 */
+    val annotationRowGap: RmSpace = RmSpace.Sm,
+    /** 注释面板内部的块间距。 */
+    val annotationBlockGap: RmSpace = RmSpace.Snug,
+    /**
      * 时间戳这层元信息的文字颜色角色：用 `onSurfaceVariant` 而不是把 `onSurface` 压暗。
      *
      * 实测（`RmMetadataContrastTest`）：把 onSurfaceVariant 乘上任何 <1 的透明度，都会让
