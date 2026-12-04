@@ -235,7 +235,10 @@ internal class AgentLoop(
                 var firstChunk: TimeMark? = null
                 provider.streamText(providerSetting, messages, params).collect { chunk ->
                     try {
-                        val mark = firstChunk ?: TimeSource.Monotonic.markNow().also { firstChunk = it }
+                        val mark = firstChunk ?: TimeSource.Monotonic.markNow().also {
+                            firstChunk = it
+                            events.emit(AgentEvent.FirstToken(it.elapsedNow().inWholeMilliseconds))
+                        }
                         partialStepReceived = true
                         attempt = handler.handle(listOf(attempt), chunk).single()
                         preview(attempt.withStepStats(base, mark.elapsedNow()), newPartsFrom = base.parts.size)
@@ -293,6 +296,8 @@ internal class AgentLoop(
                 }
             }
             val output = execute(tool)
+            // #638：只上报成功/失败这一个布尔，不带工具名与输出，避免把用户数据带进诊断。
+            events.emit(AgentEvent.ToolExecuted(success = !isErrorOutput(output)))
             updateTool(tool.toolCallId) {
                 it.copy(output = output, finishedAt = if (runs) Clock.System.now() else it.finishedAt)
             }
@@ -378,6 +383,12 @@ internal class AgentLoop(
 
 private fun UIMessagePart?.isModelsTurn() =
     (this is UIMessagePart.Tool && isExecuted) || this is UIMessagePart.Notice
+
+/** 工具失败走 [errorOutput] 的 `{"error": ...}` 信封；其余（含空输出占位）都算执行成功。 */
+private fun isErrorOutput(output: List<UIMessagePart>): Boolean =
+    output.any { part ->
+        part is UIMessagePart.Text && part.text.trimStart().startsWith("{\"error\"")
+    }
 
 private fun errorOutput(error: String): List<UIMessagePart> =
     listOf(UIMessagePart.Text(buildJsonObject { put("error", error) }.toString()))

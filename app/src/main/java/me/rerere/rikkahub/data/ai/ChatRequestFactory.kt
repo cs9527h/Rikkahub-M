@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.data.ai
 
+import me.rerere.ai.ui.estimateTokenCount
 import android.content.Context
 import android.util.Log
 import androidx.room.withTransaction
@@ -175,7 +176,12 @@ class ChatRequestFactory(
         turn.recall?.takeIf {
             it.userId == user.id && it.projectWorkspaceId == projectWorkspaceId &&
                 it.sharedMemoryScopeIds == sharedMemoryScopeIds
-        }?.let { return it }
+        }?.let {
+            // #638：同一轮多步工具循环复用召回，命中率能直接反映这层缓存是否起作用。
+            DiagnosticsMetrics.increment(DiagnosticsMetrics.MetricId.MEMORY_CACHE_HIT)
+            return it
+        }
+        DiagnosticsMetrics.increment(DiagnosticsMetrics.MetricId.MEMORY_CACHE_MISS)
 
         // 项目模式但项目已被删除/未绑定：整轮没有记忆，不把个人库顶上。缓存键仍是 null，
         // 所以同一消息在项目恢复前不会复用上一次的个人库召回。
@@ -195,6 +201,13 @@ class ChatRequestFactory(
             conversationId = turn.conversationId,
             projectAvailable = projectWorkspaceId != null,
         )
+        // #638：按实际发出的注入正文估算 Token，超预算时注入器已经截断，这里记录的就是真实注入量。
+        injection?.let {
+            DiagnosticsMetrics.increment(
+                DiagnosticsMetrics.MetricId.MEMORY_RECALL_INJECTED_TOKENS,
+                estimateTokenCount(it.prompt).toLong(),
+            )
+        }
         return TurnRecall(user.id, projectWorkspaceId, sharedMemoryScopeIds, injection).also { turn.recall = it }
     }
 

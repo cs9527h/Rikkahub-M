@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.service
 
+import me.rerere.rikkahub.utils.DiagnosticsChatMetrics
 import android.app.Application
 import android.util.Log
 import androidx.annotation.StringRes
@@ -935,6 +936,8 @@ class ChatService(
             var afterCompression = false
             var compressionUseless = false
             var lastCheckpoint = TimeSource.Monotonic.markNow()
+            // 整轮墙钟时间只用于生成速度，不参与任何业务判断
+            val turnStart = TimeSource.Monotonic.markNow()
             try {
                 while (true) {
                     val replyNodeId = target.nodeId
@@ -988,6 +991,14 @@ class ChatService(
                                 }
                             }
 
+                            is AgentEvent.FirstToken -> {
+                                DiagnosticsChatMetrics.recordFirstToken(event.latencyMs)
+                            }
+
+                            is AgentEvent.ToolExecuted -> {
+                                DiagnosticsChatMetrics.recordToolExecuted(event.success)
+                            }
+
                             is AgentEvent.Retrying -> {
                                 logRetry(event.attempt)
                                 session.processingStatus.value = retryStatus(event.attempt)
@@ -1007,6 +1018,11 @@ class ChatService(
                             is AgentEvent.Finished -> {
                                 Log.i(TAG, "runTurn: finished (${event.reason})")
                                 finishReason = event.reason
+                                // #638：输出 Token / 整轮耗时，只在本轮结束时记一次；用量缺失时不上报。
+                                DiagnosticsChatMetrics.recordGenerationSpeed(
+                                    outputTokens = event.message.usage?.completionTokens?.toLong() ?: 0L,
+                                    elapsedMs = turnStart.elapsedNow().inWholeMilliseconds,
+                                )
                             }
                         }
                     }
@@ -1079,6 +1095,8 @@ class ChatService(
             Logging.log(TAG, formatExceptionForLog("chat.generate.empty-reply", e))
             return TurnResult.Failed
         } catch (e: Exception) {
+            // #638：只记错误码与次数，异常原文仍只走本机日志。
+            DiagnosticsChatMetrics.recordApiFailure(e)
             // 兜底取消 Live Update 通知（生成开始前失败时上面的 finally 不会执行）
             markReplyInterrupted(session)
             appEventBus.tryEmit(AppEvent.ChatGenerationEnded(conversationId, senderName, null, senderAvatar))
@@ -1087,6 +1105,7 @@ class ChatService(
             Logging.log(TAG, formatExceptionForLog("chat.generate", e))
             return TurnResult.Failed
         } catch (e: OutOfMemoryError) {
+            DiagnosticsChatMetrics.recordApiFailure(e)
             markReplyInterrupted(session)
             // 组装请求体时一次性分配上百 MB（多张大图的 base64）会 OOM。它不是 Exception，
             // 上面的 catch 接不住，不处理就只会落到 AppScope 打日志，界面看不到任何错误。
