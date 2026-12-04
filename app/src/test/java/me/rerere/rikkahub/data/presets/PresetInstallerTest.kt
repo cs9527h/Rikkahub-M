@@ -350,6 +350,36 @@ class PresetEnableConsistencyTest {
     }
 
     @Test
+    fun `bulk toggle and single toggle agree except for explicit restore`() {
+        val items = listOf(skill("skill.a", "a"), mcp("mcp.b"))
+        val states = listOf(PresetExtensionState(id = "skill.a", removed = true))
+
+        // #683 的批量语义：删过的项保持删除，不能被「全部启用」复活
+        val bulk = bulkToggleStates(PresetCatalog(version = 1, items = items), states, enabled = true)
+            .associateBy { it.id }
+        assertTrue(bulk.getValue("skill.a").removed)
+        assertFalse(bulk.getValue("mcp.b").disabled)
+
+        // 本 PR 的单项语义：显式启用视为用户主动恢复，清 removed 并补文件
+        val single = computeEnablePlan(
+            settings = Settings(presetExtensions = states),
+            item = items[0],
+            enabled = true,
+            skillInstalled = false,
+        )
+        assertFalse(single.settings.presetExtensions.single().removed)
+        assertTrue(single.reinstallSkill)
+
+        // 非删除项：两个入口结论必须一致
+        val singleMcp = computeEnablePlan(Settings(), items[1], enabled = false, skillInstalled = true)
+        assertTrue(singleMcp.settings.presetExtensions.single().disabled)
+        assertTrue(
+            bulkToggleStates(PresetCatalog(version = 1, items = items), emptyList(), enabled = false)
+                .first { it.id == items[1].id }.disabled,
+        )
+    }
+
+    @Test
     fun `a removed preset is never resurrected by an upgrade`() {
         val item = skill().copy(version = 5)
         val settings = Settings(

@@ -15,7 +15,7 @@
 | `startup_warm_ms` | `Diagnostics.recordWarmFrame` | 唯一来源 |
 | `frame_time_ms` / `jank_count` | `DiagnosticsRuntimeMetrics`（系统 `FrameMetrics`） | **修重复**：`FrameAndMemoryMonitor` 的 Choreographer 口径已移除 |
 | `anr_count` | `FrameAndMemoryMonitor`（主线程回调迟到 ≥5s） | 唯一来源；系统不给应用侧 ANR 回调，只能算"卡死征兆"，报表需标注口径 |
-| `crash_count` | `CrashHandler` | 唯一来源 |
+| `crash_count` | `Diagnostics`（`CrashHandler` 只写 pending 码，下次启动补报） | 唯一来源（#669 之后） |
 | `heap_java_kb` / `heap_native_kb` / `pss_kb` | `DiagnosticsRuntimeMetrics` 进程快照 | **修重复**：`FrameAndMemoryMonitor` 的 60s 内存采样已移除 |
 | `cpu_time_ms` | `DiagnosticsRuntimeMetrics`（相邻快照差值） | 唯一来源 |
 | `bg_wakeup_count` | `DiagnosticsRuntimeMetrics`（前台服务启动）+ `HistoryMemoryWorker`（Worker 唤醒） | 两处互补、互不重叠，保留并在测试里登记 |
