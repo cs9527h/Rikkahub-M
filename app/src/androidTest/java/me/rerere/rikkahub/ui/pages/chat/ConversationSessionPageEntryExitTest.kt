@@ -83,6 +83,38 @@ class ConversationSessionPageEntryExitTest {
         return alive
     }
 
+
+    /**
+     * 一轮进出：进入（acquire + 补齐全量）→ 取附件引用快照 → 离开（release + 回收）。
+     *
+     * **必须放在独立方法里**：`repeat` 是 inline，循环体会内联进调用者；ART 的栈图会把
+     * 引用类型的局部变量标成「到方法结束都存活」，于是最后一轮的会话被正在执行的栈帧抓着，
+     * WeakReference 永远清不掉（实测就是这么红的：只有最后一轮剩下，registry/scope 都空）。
+     * 放进独立方法后，方法一返回，那一帧连同局部变量一起没了。
+     */
+    private fun enterAndLeavePage(
+        manager: ConversationSessionManager,
+        id: Uuid,
+        total: Int,
+        keep: Int,
+        round: Int,
+    ): WeakReference<ConversationSession> {
+        val full = conversation(id, total)
+        // 页面进入：ChatVM.init → ChatService.addConversationReference
+        val session = manager.acquire(id)
+        runBlocking { session.initialize(load = { full }) }
+        session.attachmentReferenceSnapshot()
+        assertEquals("第 $round 轮进入页面后应拿到全量历史", total, session.retainedNodeCount)
+
+        // 页面离开：ChatVM.onCleared → removeConversationReference，随后空闲检查回收
+        manager.release(id)
+        assertEquals("第 $round 轮离开页面时必须裁回最近一页", keep, session.retainedNodeCount)
+        assertEquals("第 $round 轮离开页面后附件引用缓存必须放掉", 0, session.retainedAttachmentCacheCount)
+        manager.removeIfIdle(session)
+        assertNull("第 $round 轮离开页面后会话必须从注册表移除", manager.get(id))
+        return WeakReference(session)
+    }
+
     @Test
     fun enteringAndLeavingThePageReleasesTheSession() {
         val total = 20_000
@@ -100,25 +132,7 @@ class ConversationSessionPageEntryExitTest {
         val rounds = ArrayList<HeapRound>(8)
         try {
             repeat(8) { round ->
-                val full = conversation(id, total)
-                // 页面进入：ChatVM.init → addConversationReference
-                val session = manager.acquire(id)
-                // 注意：不要在 `runBlocking { }` 的循环体里直接调用挂起函数。
-                // runBlocking 的状态机会把跨挂起点的局部变量（最后一轮的 session）留在
-                // continuation 的字段里，于是「最后一轮」永远显示为存活——那是测试自己抓着它。
-                // 循环体放在普通方法里、每轮各自 runBlocking，挂起点结束后局部变量就真的出栈了。
-                runBlocking { session.initialize(load = { full }) }
-                session.attachmentReferenceSnapshot()
-                assertEquals("第 $round 轮进入页面后应拿到全量历史", total, session.retainedNodeCount)
-
-                // 页面离开：ChatVM.onCleared → removeConversationReference，随后空闲检查回收
-                manager.release(id)
-                assertEquals("第 $round 轮离开页面时必须裁回最近一页", keep, session.retainedNodeCount)
-                assertEquals("第 $round 轮离开页面后附件引用缓存必须放掉", 0, session.retainedAttachmentCacheCount)
-                manager.removeIfIdle(session)
-                assertNull("第 $round 轮离开页面后会话必须从注册表移除", manager.get(id))
-
-                references += round to WeakReference(session)
+                references += round to enterAndLeavePage(manager, id, total, keep, round)
                 rounds += PerfMemoryEvidence.sample(round)
             }
 
