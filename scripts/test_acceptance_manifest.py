@@ -109,6 +109,49 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(item.blockers, ["device"])
 
 
+class PolicyDeferralTest(unittest.TestCase):
+    """2.1.0 政策结项：标记只能落在已勾选条目上，矩阵必须与真机验收区分。"""
+
+    MARK = " 〔2.1.0 政策结项：device,benchmark；真机/基准验收转发布后跟踪，见 docs/acceptance/POLICY_2.1.0.md〕"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = Path(self.tmp.name) / "plan.md"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def load(self, checked, bodies=None):
+        self.path.write_text(plan_text(set(checked), bodies=bodies), encoding="utf-8")
+        return parse_plan(self.path)
+
+    def test_marker_is_parsed_only_for_checked_item(self):
+        items, _, _ = self.load({"RM-001"}, bodies={"RM-001": "**冷启动** — 说明。" + self.MARK})
+        item = {i.id: i for i in items}["RM-001"]
+        self.assertTrue(item.checked)
+        self.assertEqual(set(item.deferred), {"device", "benchmark"})
+
+    def test_marker_on_unchecked_item_is_reported(self):
+        items, header, _ = self.load(set(), bodies={"RM-001": "**冷启动** — 说明。" + self.MARK})
+        problems = check(items, header, build_manifest(items, header))
+        self.assertTrue(any("带 2.1.0 政策结项标记但未勾选" in p for p in problems))
+
+    def test_unknown_deferral_category_is_reported(self):
+        mark = " 〔2.1.0 政策结项：device,holodeck；真机验收转发布后跟踪，见 docs/acceptance/POLICY_2.1.0.md〕"
+        items, header, _ = self.load({"RM-001"}, bodies={"RM-001": "**冷启动** — 说明。" + mark})
+        problems = check(items, header, build_manifest(items, header))
+        self.assertTrue(any("政策结项类别未知" in p and "holodeck" in p for p in problems))
+
+    def test_matrix_distinguishes_policy_deferral_from_device_verified(self):
+        items, header, _ = self.load({"RM-001", "RM-002"}, bodies={
+            "RM-001": "**冷启动** — 说明。" + self.MARK,
+            "RM-002": "**长对话** — 说明。",
+        })
+        md = render_matrix(self.path, build_manifest(items, header))
+        self.assertIn("| RM-001 | 冷启动 | 已结项（真机/基准验收转发布后跟踪） |", md)
+        self.assertIn("| RM-002 | 长对话 | 最终验收完成 |", md)
+        self.assertIn("按 2.1.0 政策结项：1 项", md)
+
 class RenderTest(unittest.TestCase):
     def test_only_progress_line_is_rewritten(self):
         with tempfile.TemporaryDirectory() as tmp:
