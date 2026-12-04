@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
+import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.model.Conversation
 import org.junit.Assert.assertEquals
@@ -23,6 +24,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.lang.ref.WeakReference
 import kotlin.uuid.Uuid
 
 class ConversationSessionManagerTest {
@@ -231,5 +233,67 @@ class ConversationSessionManagerTest {
         } finally {
             manager.cleanup()
         }
+    }
+
+    /**
+     * 退出之后必须能被回收：这是「页面走了、会话还在」的最直接断言。
+     *
+     * 本用例与模拟器上的 `ConversationSessionPageEntryExitTest` 是同一件事的两层：
+     * 这里跑 JVM，几秒钟就能判定；那边在设备上再跑一遍真进程的 PSS。
+     */
+    @Test
+    fun `evicted sessions are collectable after the page leaves`() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val manager = ConversationSessionManager(
+            scope = scope,
+            store = FakeConversationStore(),
+            createInitialConversation = { Conversation.ofId(it) },
+            onGenerationFinished = { _, _ -> },
+        )
+        val references = ArrayList<WeakReference<ConversationSession>>(4)
+        try {
+            val id = Uuid.random()
+            repeat(4) { round ->
+                val conversation = Conversation.ofId(id).updateCurrentMessages(
+                    List(50) { index -> UIMessage.user("m$index") },
+                )
+                val session = manager.acquire(id)
+                runBlocking { session.initialize(load = { conversation }) }
+                manager.release(id)
+                manager.removeIfIdle(session)
+                assertNull("第 $round 轮离开后会话必须从注册表移除", manager.get(id))
+                references += WeakReference(session)
+            }
+
+            val survivors = awaitCollected(references)
+            val children = scope.coroutineContext[Job]?.children?.count() ?: -1
+            println("RM064_PERF survivors=$survivors scopeChildren=$children")
+            assertEquals(
+                "退出页面后仍有 $survivors 个会话被持有（scopeChildren=$children）",
+                0,
+                survivors,
+            )
+        } finally {
+            manager.cleanup()
+            scope.cancel()
+        }
+    }
+
+    /**
+     * 等被回收的会话真正变成垃圾。`release()` 排的空闲检查是 `scope.launch` 出去的，
+     * `cleanup()` 取消之后还要等调度器跑完才松开最后一个引用，所以给一个有界窗口（默认 2s）。
+     */
+    private fun awaitCollected(
+        references: List<WeakReference<ConversationSession>>,
+        timeoutMs: Long = 2_000,
+    ): Int {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        var alive = references.count { it.get() != null }
+        while (alive > 0 && System.currentTimeMillis() < deadline) {
+            System.gc()
+            Thread.sleep(50)
+            alive = references.count { it.get() != null }
+        }
+        return alive
     }
 }

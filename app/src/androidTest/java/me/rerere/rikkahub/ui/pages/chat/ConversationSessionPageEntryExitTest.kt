@@ -1,8 +1,10 @@
 package me.rerere.rikkahub.ui.pages.chat
 
+import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
@@ -68,15 +70,15 @@ class ConversationSessionPageEntryExitTest {
      * 窗口结束仍有存活才判为真持有。
      */
     private fun awaitCollected(
-        references: List<WeakReference<ConversationSession>>,
+        references: List<Pair<Int, WeakReference<ConversationSession>>>,
         timeoutMs: Long = 3_000,
     ): Int {
         val deadline = System.currentTimeMillis() + timeoutMs
-        var alive = references.count { it.get() != null }
+        var alive = references.count { it.second.get() != null }
         while (alive > 0 && System.currentTimeMillis() < deadline) {
             System.gc()
             Thread.sleep(100)
-            alive = references.count { it.get() != null }
+            alive = references.count { it.second.get() != null }
         }
         return alive
     }
@@ -93,7 +95,8 @@ class ConversationSessionPageEntryExitTest {
             createInitialConversation = { Conversation.ofId(it) },
             onGenerationFinished = { _, _ -> },
         )
-        val references = ArrayList<WeakReference<ConversationSession>>(8)
+        // 记住轮次：断言失败时要能说出「剩的是哪一轮」
+        val references = ArrayList<Pair<Int, WeakReference<ConversationSession>>>(8)
         val rounds = ArrayList<HeapRound>(8)
         try {
             repeat(8) { round ->
@@ -111,15 +114,26 @@ class ConversationSessionPageEntryExitTest {
                 manager.removeIfIdle(session)
                 assertNull("第 $round 轮离开页面后会话必须从注册表移除", manager.get(id))
 
-                references += WeakReference(session)
+                references += round to WeakReference(session)
                 rounds += PerfMemoryEvidence.sample(round)
             }
 
             val alive = awaitCollected(references)
+            val survivors = references.filter { it.second.get() != null }.map { it.first }
+            Log.i(
+                "RM006_PERF",
+                "page-entry-exit survivors=$survivors alive=$alive " +
+                    "registry=${manager.snapshot().size} scopeChildren=${scope.coroutineContext[Job]?.children?.count()}",
+            )
             PerfMemoryEvidence.publish(
                 "page-entry-exit",
                 rounds,
-                mapOf("rounds" to "8", "nodes" to total.toString(), "alive_sessions" to alive.toString()),
+                mapOf(
+                    "rounds" to "8",
+                    "nodes" to total.toString(),
+                    "alive_sessions" to alive.toString(),
+                    "survivor_rounds" to survivors.toString(),
+                ),
             )
             assertEquals("退出页面后仍有 $alive 个会话对象被持有（注册表/缓存/事件流里有持有链）", 0, alive)
             PerfMemoryEvidence.assertConverges("会话页反复进出 8 轮", rounds)
