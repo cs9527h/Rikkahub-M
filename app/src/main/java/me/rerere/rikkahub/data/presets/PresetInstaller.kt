@@ -162,6 +162,40 @@ class PresetInstaller(
         true
     }
 
+    /** 批量启用/禁用：一次写入，跳过用户删过的项；已删项不会因为“全部启用”复活。 */
+    suspend fun setAllEnabled(enabled: Boolean) = withContext(Dispatchers.IO) {
+        val skillNames = catalog.items
+            .filter { it.kind == PresetKind.SKILL && it.skillName != null }
+            .associateBy { it.id }
+        val allPresetSkillNames = skillNames.values.mapNotNull { it.skillName }.toSet()
+        settingsStore.update { current ->
+            var servers = current.mcpServers
+            val nextStates = bulkToggleStates(catalog, current.presetExtensions, enabled).map { state ->
+                val item = catalog.items.first { it.id == state.id }
+                if (!state.removed && item.kind == PresetKind.MCP) {
+                    val serverId = state.serverId ?: PresetCatalogLoader.stableServerId(item.id)
+                    servers = servers.map { server ->
+                        if (server.id.toString() == serverId) server.withEnabled(enabled) else server
+                    }
+                }
+                state
+            }
+            val visibleSkillNames = nextStates
+                .filter { !it.removed && !it.disabled }
+                .mapNotNull { skillNames[it.id]?.skillName }
+                .toSet()
+            current.copy(
+                mcpServers = servers,
+                presetExtensions = nextStates,
+                assistants = current.assistants.map { assistant ->
+                    val kept = assistant.enabledSkills.filterNot { it in allPresetSkillNames }.toSet()
+                    val merged: Set<String> = if (enabled) kept + visibleSkillNames else kept
+                    if (merged == assistant.enabledSkills) assistant else assistant.copy(enabledSkills = merged)
+                },
+            )
+        }
+    }
+
     suspend fun removeAllPresets(): Int = withContext(Dispatchers.IO) {
         var count = 0
         catalog.items.forEach { item ->
@@ -279,6 +313,16 @@ internal fun List<PresetExtensionState>.stateOf(id: String): PresetExtensionStat
 
 internal fun List<PresetExtensionState>.upsert(state: PresetExtensionState): List<PresetExtensionState> =
     map { if (it.id == state.id) state else it } + if (any { it.id == state.id }) emptyList() else listOf(state)
+
+/** 批量启停的状态计算：删过的项原样保留，其余只翻转 disabled。 */
+internal fun bulkToggleStates(
+    catalog: PresetCatalog,
+    states: List<PresetExtensionState>,
+    enabled: Boolean,
+): List<PresetExtensionState> = catalog.items.map { item ->
+    val state = states.stateOf(item.id)
+    if (state.removed) state else state.copy(disabled = !enabled)
+}
 
 /** 纯计划计算：不碰 Android/IO，单测直接喂 catalog 与已存在的技能目录名。 */
 internal fun computeInstallPlan(

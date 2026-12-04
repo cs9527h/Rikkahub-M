@@ -195,3 +195,39 @@ class McpToolInjectionPolicyTest {
         )
     }
 }
+
+class PresetBulkToggleTest {
+    private val catalog = PresetCatalog(
+        items = listOf(
+            PresetDefinition(id = "skill.a", kind = PresetKind.SKILL, name = "A", description = "d", skillName = "a"),
+            PresetDefinition(id = "mcp.b", kind = PresetKind.MCP, name = "B", description = "d", url = "https://e/mcp"),
+        ),
+    )
+
+    @Test
+    fun `disable all flips every non-removed item`() {
+        val next = bulkToggleStates(catalog, emptyList(), enabled = false)
+        assertEquals(listOf(true, true), next.map { it.disabled })
+    }
+
+    @Test
+    fun `enable all clears disabled but keeps removed untouched`() {
+        val states = listOf(
+            PresetExtensionState(id = "skill.a", disabled = true),
+            PresetExtensionState(id = "mcp.b", removed = true, disabled = false),
+        )
+        val next = bulkToggleStates(catalog, states, enabled = true)
+        val byId = next.associateBy { it.id }
+        assertEquals(false, byId.getValue("skill.a").disabled)
+        assertEquals(true, byId.getValue("mcp.b").removed)
+        assertEquals(false, byId.getValue("mcp.b").disabled)
+    }
+
+    @Test
+    fun `removed item is not resurrected by disable all`() {
+        val states = listOf(PresetExtensionState(id = "skill.a", removed = true))
+        val next = bulkToggleStates(catalog, states, enabled = false).first { it.id == "skill.a" }
+        assertTrue(next.removed)
+        assertFalse(next.disabled)
+    }
+}
