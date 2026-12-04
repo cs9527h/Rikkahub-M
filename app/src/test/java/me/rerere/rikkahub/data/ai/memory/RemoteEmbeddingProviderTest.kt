@@ -119,6 +119,55 @@ class RemoteEmbeddingProviderTest {
         assertNotNull(cache.get("c"))
     }
 
+    /**
+     * 服务端少回条目时，列表长度必须还是输入条数：调用方按位置把向量配给记忆，
+     * 一旦压缩长度，后面的向量会错位贴到别的记忆上——召回串味且日志里看不出来。
+     */
+    @Test
+    fun `a sparse response keeps the input count so vectors cannot shift onto other memories`() {
+        val body = """
+            {"data":[
+              {"index":0,"embedding":[0.1,0.2]},
+              {"index":2,"embedding":[0.5,0.6]}
+            ]}
+        """.trimIndent()
+
+        val parsed = RemoteEmbeddingProvider.parseEmbeddingResponse(body, expectedCount = 4)!!
+
+        assertEquals(4, parsed.size)
+        assertNotNull(parsed[0])
+        assertNull("缺失的第 1 条必须是 null，不能把第 2 条顶上来", parsed[1])
+        assertEquals(0.5f, parsed[2]!![0], 1e-6f)
+        assertNull(parsed[3])
+    }
+
+    @Test
+    fun `indices outside the input range and surplus entries are ignored`() {
+        val body = """
+            {"data":[
+              {"index":0,"embedding":[0.1]},
+              {"index":7,"embedding":[0.9]},
+              {"index":1,"embedding":[0.2]}
+            ]}
+        """.trimIndent()
+
+        val parsed = RemoteEmbeddingProvider.parseEmbeddingResponse(body, expectedCount = 2)!!
+
+        assertEquals(2, parsed.size)
+        assertEquals(0.1f, parsed[0]!![0], 1e-6f)
+        assertEquals(0.2f, parsed[1]!![0], 1e-6f)
+    }
+
+    @Test
+    fun `all entries missing still degrades to a full null list of input size`() {
+        val parsed = RemoteEmbeddingProvider.parseEmbeddingResponse(
+            """{"data":[{"index":0},{"index":1}]}""",
+            expectedCount = 2,
+        )
+        // 一条都对不上时返回 null，由调用方整批回退关键词
+        assertNull(parsed)
+    }
+
     private open class FakeProvider : EmbeddingProvider {
         var queryCalls = 0
         var documentCalls = 0
