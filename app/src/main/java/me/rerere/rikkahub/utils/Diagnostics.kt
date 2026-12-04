@@ -59,6 +59,8 @@ object Diagnostics {
 
     fun setEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit { putBoolean(KEY_ENABLED, enabled) }
+        // #638：关闭即停采，并清掉尚未上传的内存聚合，不留“关了还在攒数据”的窗口。
+        if (!enabled) DiagnosticsMetrics.clear()
     }
 
     fun markApplicationStart(uptimeMillis: Long) = firstContentDrawTiming.markApplicationStart(uptimeMillis)
@@ -72,6 +74,9 @@ object Diagnostics {
     fun recordFirstFrame(drawnAtUptimeMillis: Long) {
         val context = appContext ?: return
         val cost = firstContentDrawTiming.takeSample(drawnAtUptimeMillis) ?: return
+        // #638：只落数值，不落内容；进程内聚合，进程结束即丢。
+        DiagnosticsMetrics.record(DiagnosticsMetrics.MetricId.STARTUP_FIRST_FRAME_MS, cost)
+        DiagnosticsMetrics.record(DiagnosticsMetrics.MetricId.STARTUP_COLD_MS, cost)
         scope.launch {
             // 主开关关闭后连首帧采样也不落盘；读取放 IO，避免首帧后主线程做 SharedPreferences。
             if (!Telemetry.isCollectionAllowed(context)) return@launch
@@ -160,8 +165,11 @@ object Diagnostics {
         sdk: Int,
     ): String = withContext(Dispatchers.IO) {
         runCatching {
+            // #638 隐私红线：原始堆栈是自由文本，可能夹带路径/内容，一律不上传。
+            // 只留应用内部符号归一化后的指纹 + 固定分类码，足以做聚合去重与排行。
             val payload = buildPayload(context.applicationContext, appVersion, versionCode, sdk)
-                .put("crash", stackTrace.take(15_000))
+                .put("crash", crashFingerprint(stackTrace))
+                .put("crash_code", classifyCrash(stackTrace).wire)
             sendPayload(context.applicationContext, payload)
         }.getOrElse { "上传失败：${it.message ?: "网络不可用"}" }
     }
@@ -199,64 +207,17 @@ object Diagnostics {
         }
     }
 
-    private fun buildPayload(context: Context, appVersion: String, versionCode: Int, sdk: Int): JSONObject {
-        val runtime = Runtime.getRuntime()
-        val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val memoryInfo = ActivityManager.MemoryInfo().also { activityManager.getMemoryInfo(it) }
-        val stat = StatFs(context.filesDir.absolutePath)
-        val metrics = context.resources.displayMetrics
-        val display = (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay
-        val samples = prefs(context).getString(KEY_SAMPLES, "").orEmpty()
-            .split(',')
-            .mapNotNull { it.trim().toLongOrNull() }
-
-        return JSONObject().apply {
-            put("install_id", Telemetry.installId(context))
-            put("app_version", appVersion)
-            put("version_code", versionCode)
-            put("captured_at", System.currentTimeMillis())
-
-            put("device", JSONObject().apply {
-                put("manufacturer", Build.MANUFACTURER)
-                put("model", Build.MODEL)
-                put("sdk", sdk)
-                put("abi", Build.SUPPORTED_ABIS.firstOrNull().orEmpty())
-                put("cores", Runtime.getRuntime().availableProcessors())
-                put("low_ram", activityManager.isLowRamDevice)
-                put("screen_w", metrics.widthPixels)
-                put("screen_h", metrics.heightPixels)
-                put("density_dpi", metrics.densityDpi)
-                put("refresh_hz", runCatching { display.refreshRate.roundToInt() }.getOrDefault(0))
-            })
-
-            put("memory", JSONObject().apply {
-                put("ram_total_mb", (memoryInfo.totalMem / MB).toInt())
-                put("ram_avail_mb", (memoryInfo.availMem / MB).toInt())
-                put("low_memory", memoryInfo.lowMemory)
-                put("heap_used_mb", ((runtime.totalMemory() - runtime.freeMemory()) / MB).toInt())
-                put("heap_max_mb", (runtime.maxMemory() / MB).toInt())
-                put("native_heap_mb", (Debug.getNativeHeapAllocatedSize() / MB).toInt())
-            })
-
-            put("storage", JSONObject().apply {
-                put("free_mb", (stat.availableBytes / MB).toInt())
-                put("total_mb", (stat.totalBytes / MB).toInt())
-            })
-
-            put("startup", JSONObject().apply {
-                put("samples_ms", JSONArray(samples))
-                put("last_ms", samples.lastOrNull() ?: 0L)
-            })
-
-            put("runtime", JSONObject().apply {
-                put("uptime_min", (SystemClock.elapsedRealtime() / 60_000L).toInt())
-                put("locale", Locale.getDefault().toLanguageTag())
-                put("tz", TimeZone.getDefault().id)
-                put("debuggable", (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0)
-                put("build_type", BuildConfig.BUILD_TYPE)
-            })
-        }
-    }
+    /**
+     * #638：诊断负载只允许“版本 + SDK + ABI + 性能档位 + 固定指标/错误码”。
+     * 机型、语言、时区、屏幕、存储、install_id 全部移除——这些组合起来足以形成设备指纹。
+     */
+    private fun buildPayload(context: Context, appVersion: String, versionCode: Int, sdk: Int): JSONObject =
+        DiagnosticsMetrics.snapshot(
+            appVersion = appVersion,
+            sdkMajor = sdk,
+            abi = DiagnosticsMetrics.primaryAbi(),
+            deviceTier = DiagnosticsMetrics.deviceTier(context),
+        )
 
     private const val MB = 1024L * 1024L
 
@@ -265,6 +226,38 @@ object Diagnostics {
             .format(Date())
 }
 
+
+/**
+ * 崩溃指纹：只保留 `类名.方法名` 的顶层帧，去掉行号、文件路径与异常文本后取 sha256 前 16 位。
+ * 同一缺陷在不同设备/目录下得到同一指纹，可以直接做排行；无法反推用户内容。
+ */
+internal fun crashFingerprint(stackTrace: String): String {
+    val frames = stackTrace.lineSequence()
+        .map { it.trim() }
+        .filter { it.startsWith("at ") }
+        .take(8)
+        .map { line ->
+            line.removePrefix("at ")
+                .substringBefore("(")
+                .replace(Regex("\\$[^.]*"), "") // 去掉匿名类后缀
+                .trim()
+        }
+        .filter { it.isNotBlank() && !it.startsWith("java.") && !it.startsWith("android.") }
+        .take(5)
+        .joinToString("|")
+    if (frames.isBlank()) return "none"
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(frames.toByteArray(Charsets.UTF_8))
+    return digest.take(8).joinToString("") { "%02x".format(it) }
+}
+
+/** 崩溃只做固定分类，不保留任何异常原文。 */
+internal fun classifyCrash(stackTrace: String): DiagnosticsMetrics.ErrorCode = when {
+    stackTrace.contains("OutOfMemoryError") -> DiagnosticsMetrics.ErrorCode.OOM
+    stackTrace.contains("ANR in ") || stackTrace.contains("Application Not Responding") -> DiagnosticsMetrics.ErrorCode.ANR
+    stackTrace.contains("native") || stackTrace.contains("SIGSEGV") -> DiagnosticsMetrics.ErrorCode.CRASH_NATIVE
+    else -> DiagnosticsMetrics.ErrorCode.CRASH_JAVA
+}
 
 /** 手动诊断上传必须同时具备用户明确操作和打开的统计开关。 */
 internal fun canUploadManually(explicitlyConfirmed: Boolean, statisticsAllowed: Boolean): Boolean =
