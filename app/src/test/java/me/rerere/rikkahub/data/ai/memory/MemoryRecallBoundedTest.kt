@@ -26,6 +26,34 @@ import org.junit.Test
  */
 class MemoryRecallBoundedTest {
 
+    @Test
+    fun pagedRecallUsesCharacterEvidenceForDifferentChineseWordBoundaries() = runTest {
+        val dao = FakeMemoryDAO()
+        val path = "/topics/equipment.md"
+        dao.upsertFiles(listOf(
+            MemoryFileEntity(SCOPE, path, "防打滑的球类运动鞋选软底。", 1_700_000_000_000L),
+            MemoryFileEntity(SCOPE, "/topics/floor.md", "木地板打蜡后很滑。", 1_700_000_000_000L),
+        ))
+        val repository = MemoryRepository(dao).apply { embeddingProvider = null }
+        val recall = repository.searchRecallWithDiagnostics(SCOPE, "球鞋防滑", limit = 1)
+        assertEquals(listOf(path), recall.files.map { it.path })
+        assertEquals(7, recall.decisions.single { it.outcome == RecallOutcome.RETURNED }.stage)
+        assertTrue(repository.searchRecallWithDiagnostics(SCOPE, "防滑球鞋多少钱？").files.isEmpty())
+    }
+
+    @Test
+    fun duplicateTitlesDoNotConsumeAResultSlot() = runTest {
+        val dao = FakeMemoryDAO()
+        dao.upsertFiles(listOf(
+            MemoryFileEntity(SCOPE, "/topics/a.md", "---\ntitle: Aurora summit\n---\nFollow the trail.", 1L),
+            MemoryFileEntity(SCOPE, "/topics/b.md", "---\ntitle: Aurora summit\n---\nPack water.", 1L),
+            MemoryFileEntity(SCOPE, "/topics/c.md", "---\ntitle: Trail conditions\n---\nAurora summit may be muddy.", 1L),
+        ))
+        val repository = MemoryRepository(dao).apply { embeddingProvider = null }
+        val result = repository.searchRecallWithDiagnostics(SCOPE, "Aurora summit", limit = 2)
+        assertEquals(listOf("/topics/a.md", "/topics/c.md"), result.files.map { it.path })
+    }
+
     /** 只代理 recallPage，用来数页数并在页间注入并发修改。 */
     private class CountingDao(
         private val inner: MemoryDAO,

@@ -23,7 +23,7 @@ import me.rerere.rikkahub.data.ai.memory.RecallResult
 import me.rerere.rikkahub.data.ai.memory.containsRecallLexeme
 import me.rerere.rikkahub.data.ai.memory.filteringReason
 import me.rerere.rikkahub.data.ai.memory.headingText
-import me.rerere.rikkahub.data.ai.memory.recallTerms
+import me.rerere.rikkahub.data.ai.memory.normalizedRecallText
 import me.rerere.rikkahub.data.db.dao.MemoryDAO
 import me.rerere.rikkahub.data.db.entity.MemoryFileEntity
 import me.rerere.rikkahub.data.model.Assistant
@@ -183,7 +183,7 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
                     )
                     continue
                 }
-                val text = file.headingText + " " + file.recallBody.lowercase(Locale.ROOT)
+                val text = file.headingText + " " + file.recallBody.normalizedRecallText()
                 for (term in recallQuery.allTerms) {
                     if (text.containsRecallLexeme(term)) documentFrequency[term] = (documentFrequency[term] ?: 0) + 1
                 }
@@ -196,9 +196,11 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
             after = page.last().path
         }
 
-        val weights = RecallWeights.ofCounts(total, documentFrequency, charDocumentFrequency)
+        val weights = RecallWeights.ofCounts(total, documentFrequency, charDocumentFrequency, recallQuery.contentChars.size)
         val strong = mutableListOf<RecallCandidate>()
         val weak = mutableListOf<RecallCandidate>()
+        val characterMatches = mutableListOf<RecallCandidate>()
+        val maxCharacterMatches = minOf(maxResults, MemoryRecallEngine.SEMANTIC_LIMIT)
         var peakCandidates = 0
 
         // 第二趟：重新分页打分，候选按分数保留有界数量。
@@ -249,19 +251,47 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
                             )
                         )
                     }
-                    MemoryRecallEngine.scoreWeak(file, recallQuery, weights)?.let { weak += it }
+                    if (strong.isEmpty() && !recallQuery.broad) {
+                        MemoryRecallEngine.scoreCharacterOverlap(file, recallQuery, weights)?.let { match ->
+                            weak.clear()
+                            characterMatches += match
+                            retainBest(characterMatches, maxCharacterMatches, Comparator(::compareCandidates))
+                        }
+                    }
+                    if (characterMatches.isEmpty()) MemoryRecallEngine.scoreWeak(file, recallQuery, weights)?.let { weak += it }
                 } else {
-                    strong += candidate
+                    val sameTitle = strong.indexOfFirst {
+                        it.file.title.lowercase(Locale.ROOT) == file.title.lowercase(Locale.ROOT)
+                    }
+                    if (sameTitle < 0) {
+                        strong += candidate
+                    } else {
+                        val previous = strong[sameTitle]
+                        val duplicate = if (compareCandidates(candidate, previous) < 0) {
+                            strong[sameTitle] = candidate
+                            previous
+                        } else candidate
+                        countReason("标题重复")
+                        record(RecallDecision(
+                            path = duplicate.file.path,
+                            outcome = RecallOutcome.DEDUPED_BY_TITLE,
+                            score = duplicate.score,
+                            stage = duplicate.stage,
+                            reason = "与更靠前的同名记忆重复",
+                        ))
+                    }
+                    characterMatches.clear()
                 }
                 if (strong.size > maxResults) retainBest(strong, maxResults, Comparator { a, b -> compareCandidates(a, b) })
                 if (weak.size > WEAK_KEEP) retainBest(weak, WEAK_KEEP, Comparator { a, b -> compareCandidates(a, b) })
-                peakCandidates = maxOf(peakCandidates, strong.size + weak.size + fallback.size)
+                peakCandidates = maxOf(peakCandidates, strong.size + weak.size + characterMatches.size + fallback.size)
             }
             if (page.size < RECALL_PAGE_SIZE) break
             after = page.last().path
         }
 
         // 一条都没命中时，用弱命中兜底（最多两条），而不是让模型完全看不到相关笔记
+        if (strong.isEmpty()) strong += characterMatches
         if (strong.isEmpty() && weak.isNotEmpty()) {
             weak.sortedWith(Comparator { a, b -> compareCandidates(a, b) }).take(minOf(WEAK_KEEP, maxResults)).forEach { candidate ->
                 strong += candidate.copy(stage = 5)
