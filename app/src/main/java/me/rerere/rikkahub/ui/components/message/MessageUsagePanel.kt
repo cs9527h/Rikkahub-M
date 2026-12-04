@@ -192,45 +192,41 @@ private fun ContextSection(context: ContextOccupancy) {
             color = colors.onSurfaceVariant,
             maxLines = 1,
         )
-        // 数值 + 百分比用 FlowRow：320dp + 200% 字号下这一行放不下时，百分比换到下一行，
-        // 而不是把数值挤出屏幕（原来用 Row，宽字号下数值会被横向截断，
-        // 模拟器用例 narrowScreenAtTwoHundredPercentKeepsEveryHeadlineValue 抓到的就是这个）。
-        // 数值本身允许在 " / " 处折两行，避免单个数字串被硬裁。
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
-            verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (context.windowTokens != null) {
-                Text(
-                    text = "${context.usedTokens.formatNumber()} / ${context.windowTokens.formatNumber()}",
-                    style = MaterialTheme.typography.titleMediumEmphasized.copy(fontFeatureSettings = "tnum"),
-                    maxLines = 2,
-                )
-                percent?.let {
-                    Text(
-                        text = "$it%",
+        // 数值 + 百分比：窄屏 / 大字号下竖排（数值一行、百分比一行），宽屏并排。
+        // 依据与 SpeedAndDuration 同一套 PanelAdaptivePolicy，不另造阈值。
+        // 原来用 Row，320dp + 200% 字号下 titleMediumEmphasized 的 "145.3K / 1M" 已经把整行占满，
+        // maxLines = 1 直接横向溢出，百分比被挤没（模拟器用例 narrowScreenAtTwoHundredPercent… 抓到）。
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val stacked = PanelAdaptivePolicy.axisForMetrics(
+                availableWidthDp = maxWidth.value,
+                fontScale = LocalDensity.current.fontScale,
+            ) == PanelAdaptivePolicy.Axis.Vertical
+            val line: @Composable () -> Unit = {
+                ContextValueText(context = context)
+                when {
+                    percent != null -> Text(
+                        text = "$percent%",
                         style = MaterialTheme.typography.labelLarge,
                         color = indicatorColor,
                         maxLines = 1,
                     )
+
+                    context.windowTokens == null -> Text(
+                        text = stringResource(R.string.chat_message_usage_panel_window_unknown),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
+            }
+            if (stacked) {
+                Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)) { line() }
             } else {
-                Text(
-                    text = stringResource(
-                        R.string.chat_message_usage_panel_used_only,
-                        context.usedTokens.formatNumber(),
-                    ),
-                    style = MaterialTheme.typography.titleMediumEmphasized.copy(fontFeatureSettings = "tnum"),
-                    maxLines = 2,
-                )
-                Text(
-                    text = stringResource(R.string.chat_message_usage_panel_window_unknown),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
+                ) { line() }
             }
         }
         // 4dp 的细进度条：只表达比例，不抢正文的视觉重量
@@ -470,4 +466,25 @@ private fun CalculationNotes() {
             )
         }
     }
+}
+
+/**
+ * 上下文占用的数值：「已用 / 窗口」，窗口未知时只说已用。
+ *
+ * `maxLines = 2` 而不是 1：320dp + 200% 字号下这一串数字本身就可能超过可用宽度，
+ * 允许在 " / " 处折行也好过把「/ 1M」裁掉——分母是判断上下文是否吃紧的关键信息。
+ */
+@Composable
+private fun ContextValueText(context: ContextOccupancy) {
+    val used = context.usedTokens.formatNumber()
+    val window = context.windowTokens?.formatNumber()
+    Text(
+        text = if (window != null) {
+            "$used / $window"
+        } else {
+            stringResource(R.string.chat_message_usage_panel_used_only, used)
+        },
+        style = MaterialTheme.typography.titleMediumEmphasized.copy(fontFeatureSettings = "tnum"),
+        maxLines = 2,
+    )
 }
