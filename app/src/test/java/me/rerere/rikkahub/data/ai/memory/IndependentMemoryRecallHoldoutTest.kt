@@ -96,5 +96,12 @@ class IndependentMemoryRecallHoldoutTest {
         // Report actual counts; the synthetic set is not a user-distribution acceptance gate.
         println("RM-033 HOLDOUT Recall@5=$hits/${labeled.size}; " +
             "no-answer false positives=$falsePositives/${unanswered.size}")
+        // 2026-12-04 之前实测 4/6；属性约束（#558）补上价格/品牌/版权后为 1/6。
+        // 剩下「东馆储物柜的备用钥匙」是同一实体未记录过的变体，词面无法判定；
+        // 闸门固定为 1，不接受「只记录数字」的回归。
+        assertTrue(
+            "无答案误召回 $falsePositives/${unanswered.size}，不得回到 4/6 或继续增加",
+            falsePositives <= 1,
+        )
     }
 }

@@ -31,6 +31,7 @@ import org.junit.runner.RunWith
  * 这里用真实的 [LazyColumn] + 真实的 [ChatMessageWindowState]，只把 ChatList 里那段
  * “rebased 窗口 → subList → items(key=id)” 的管线抽出来，保证测的是布局行为而不是纯算术。
  */
+@ChatWindowGate
 @RunWith(AndroidJUnit4::class)
 class ChatWindowScrollRegressionTest {
     @get:Rule

@@ -336,6 +336,21 @@ class RegressionEvidenceGateTest(unittest.TestCase):
         ])
         self.assertTrue(verdict.ok)
 
+    def test_flavor_source_also_requires_test_evidence(self):
+        """github/play 渠道源码同样进包，不能靠 src/main 之外的路径绕开门禁。"""
+        verdict = self.gate.evaluate([
+            "app/src/github/java/me/rerere/rikkahub/phoneuse/PhoneUseAccessibilityService.kt",
+        ])
+        self.assertFalse(verdict.ok)
+        self.assertIn("PhoneUseAccessibilityService.kt", " ".join(verdict.production))
+
+    def test_flavor_test_source_set_counts_as_evidence(self):
+        verdict = self.gate.evaluate([
+            "app/src/github/java/me/rerere/rikkahub/phoneuse/PhoneUseAccessibilityService.kt",
+            "app/src/testGithub/java/me/rerere/rikkahub/phoneuse/PhoneUseServiceTest.kt",
+        ])
+        self.assertTrue(verdict.ok)
+
     def test_production_change_with_instrumented_test_passes(self):
         verdict = self.gate.evaluate([
             "app/src/main/java/me/rerere/rikkahub/service/ConversationSession.kt",

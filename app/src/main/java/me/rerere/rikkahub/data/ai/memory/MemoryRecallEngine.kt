@@ -27,6 +27,8 @@ internal data class RecallQuery(
     val expanded: Set<String> = emptySet(),
     /** 查询问到的属性类别（价格、品牌、版权…），用于「问了属性但记忆没提」的精度约束 */
     val properties: Set<MemoryProperty> = emptySet(),
+    /** 查询点名的具体格式或渠道（PDF、Markdown、微信…），记忆必须真的提到它 */
+    val targets: Set<String> = emptySet(),
 ) {
     /** 参与打分的全部查询词（原词 + 同义扩展），用于统计文档频率 */
     val allTerms: Set<String> get() = if (expanded.isEmpty()) terms else terms + expanded
@@ -50,6 +52,8 @@ internal enum class RecallOutcome {
     DEDUPED_BY_TITLE,
     /** 查询问了具体属性（价格/品牌…），记忆里没有任何该类词且标题也没命中 */
     FILTERED_UNANSWERABLE_PROPERTY,
+    /** 查询点名了格式或渠道（PDF/微信…），记忆里根本没提到这个对象 */
+    FILTERED_UNANSWERABLE_TARGET,
 }
 
 internal data class RecallDecision(
@@ -229,6 +233,7 @@ internal object MemoryRecallEngine {
             bigrams = cjkBigrams(normalized),
             expanded = expanded,
             properties = MemoryQueryProperties.of(normalized),
+            targets = MemoryQueryTargets.of(normalized),
         )
     }
 
@@ -325,8 +330,21 @@ internal object MemoryRecallEngine {
         return merged.values.toList()
     }
 
+    /**
+     * 查询点名了某个格式/渠道，而这条记忆完全没提到它。
+     *
+     * 与属性缺口不同，这里不给「标题命中」的豁免：标题只能证明主题相近，不能证明它会导出 PDF
+     * 或能同步到微信。返回 null 表示没有缺口。
+     */
+    internal fun targetGapReason(file: MemoryFile, query: RecallQuery): String? {
+        val missing = MemoryQueryTargets.missing(file, query)
+        if (missing.isEmpty()) return null
+        return "记忆没提到所问的具体对象：" + missing.joinToString("、")
+    }
+
     fun score(file: MemoryFile, query: RecallQuery, weights: RecallWeights = RecallWeights.NONE): RecallCandidate? {
         if (file.isOutdated || file.isDeleted) return null
+        if (targetGapReason(file, query) != null) return null
         val heading = file.headingText
         val body = file.recallBody.lowercase(Locale.ROOT)
         val reasons = mutableListOf<String>()
@@ -453,6 +471,7 @@ internal object MemoryRecallEngine {
      */
     fun scoreWeak(file: MemoryFile, query: RecallQuery, weights: RecallWeights = RecallWeights.NONE): RecallCandidate? {
         if (file.isOutdated || file.isDeleted) return null
+        if (targetGapReason(file, query) != null) return null
         val heading = file.headingText
         val body = file.recallBody.lowercase(Locale.ROOT)
         var covered = 0.0

@@ -292,7 +292,7 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
         fun sendChunks(chunks: Iterable<StreamChunk>) {
             chunks.forEach { chunk ->
                 trySend(chunk).onFailure { e ->
-                    Log.w(TAG, "onEvent: chunk dropped (${e?.message})")
+                    e?.let { error -> Log.w(TAG, formatExceptionForLog("provider.streamChunkDrop", error)) }
                 }
             }
         }

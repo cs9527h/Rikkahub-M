@@ -22,13 +22,7 @@ on:
       - app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatPage.kt
       - app/src/main/java/me/rerere/rikkahub/service/ConversationSession.kt
       - app/src/main/java/me/rerere/rikkahub/service/ChatService.kt
-      - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/ChatWindowScrollRegressionTest.kt
-      - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/LongChatSendAnchorTest.kt
-      - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/LongChatSendLifecycleTest.kt
-      - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/ChatSessionMemoryPssTest.kt
-      - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/ComposeCompositionLeakTest.kt
-      - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/LongChatEditDeleteBranchStressTest.kt
-      - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/ChatComposerOcclusionTest.kt
+      - app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/**
       - .github/workflows/chat-window-regression.yml
       - scripts/ci/run_chat_window_regression.sh
   workflow_dispatch:
@@ -54,6 +48,10 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - name: Chat window gate contract
+        # 门禁按 @ChatWindowGate 自动发现用例；这组零成本契约测试保证它没被改回静态列表，
+        # 也保证被发现的类都能推导出全限定名（否则 connectedAndroidTest 过滤会空跑）。
+        run: python3 scripts/test_chat_window_gate_discovery.py
       - id: diff
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -62,7 +60,7 @@ jobs:
           git fetch --depth=1 origin "$BASE_SHA"
           changed=$(git diff --name-only FETCH_HEAD HEAD)
           if printf '%s\n' "$changed" | grep -qE \
-            '(ChatList|ChatMessageWindow|ChatScrollAnchor|ChatPage)\.kt|ConversationSession\.kt|ChatService\.kt|ChatWindowScrollRegressionTest|LongChatSendAnchorTest|LongChatSendLifecycleTest|ChatSessionMemoryPssTest|ComposeCompositionLeakTest|LongChatEditDeleteBranchStressTest|ChatComposerOcclusionTest|chat-window-regression\.yml|run_chat_window_regression\.sh'; then
+            '(ChatList|ChatMessageWindow|ChatScrollAnchor|ChatPage)\.kt|ConversationSession\.kt|ChatService\.kt|app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/|chat-window-regression\.yml|run_chat_window_regression\.sh'; then
             echo relevant=true >> "$GITHUB_OUTPUT"
           else
             echo relevant=false >> "$GITHUB_OUTPUT"

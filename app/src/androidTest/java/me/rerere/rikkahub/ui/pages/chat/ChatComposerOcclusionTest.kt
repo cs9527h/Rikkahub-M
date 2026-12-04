@@ -37,6 +37,7 @@ import org.junit.runner.RunWith
  * 这里用合成的 [MutableWindowInsets] 驱动，不依赖真实输入法；滚动跟随契约与生产一致。
  */
 @RunWith(AndroidJUnit4::class)
+@ChatWindowGate
 @OptIn(ExperimentalLayoutApi::class)
 class ChatComposerOcclusionTest {
     @get:Rule val compose = createComposeRule()
