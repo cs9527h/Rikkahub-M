@@ -30,6 +30,12 @@ internal data class RecallQuery(
     val properties: Set<MemoryProperty> = emptySet(),
     /** 查询点名的具体格式或渠道（PDF、Markdown、微信…），记忆必须真的提到它 */
     val targets: Set<String> = emptySet(),
+    /** 去掉功能字后的中文二元组：跨词边界的噪音比整句二元组少，用于加权近似覆盖 */
+    val contentBigrams: Set<String> = emptySet(),
+    /** 查询里的英文/数字词元：中文覆盖度算不到它们，单独计一档 */
+    val latinTerms: Set<String> = emptySet(),
+    /** 查询要的是哪一类取值（时间/数量/人物/地点），用于「问了却没记」的精度过滤 */
+    val answerShapes: Set<AnswerShape> = emptySet(),
     /** 查询问到的通用主题（乐器、棋类、外语…）；记忆必须给出该主题下的具体说法才命中 */
     val concepts: Set<String> = emptySet(),
 ) {
@@ -104,11 +110,32 @@ internal class RecallWeights private constructor(
     val charDocumentFrequency: Map<Char, Int> = emptyMap(),
     val characterOverlapTotal: Double = 0.0,
     val rareCharacterLimit: Int = 0,
+    /** 查询内容二元组（去功能字）的区分度权重。 */
+    val bigramWeights: Map<String, Double> = emptyMap(),
+    /** 每个内容二元组命中了多少份记忆。 */
+    val bigramDocumentFrequency: Map<String, Int> = emptyMap(),
+    /** 本次扫描的记忆份数：给「整库都没出现过的查询词」一个满分权重。 */
+    val documentCount: Int = 0,
 ) {
     val total: Double = weights.values.sum()
     val charTotal: Double = charWeights.values.sum()
     /** 最高的实词字权重，用来判断某次命中是不是「稀有实词」 */
     val maxCharWeight: Double = charWeights.values.maxOrNull() ?: 0.0
+
+    /** 整库都没出现过的词按满分权重计：它最有区分度，命中不了说明这条记忆没有主体。 */
+    val unseenWeight: Double = if (documentCount > 0) ln(1.0 + documentCount) else 0.0
+
+    fun charWeight(ch: Char): Double = charWeights[ch] ?: unseenWeight
+
+    fun bigramWeight(bigram: String): Double = bigramWeights[bigram] ?: unseenWeight
+
+    fun termWeight(term: String): Double = weights[term] ?: unseenWeight
+
+    /** 只出现在少数记忆里的内容二元组：命中了才算「确实讲到同一个词」。 */
+    fun isRareBigram(bigram: String): Boolean {
+        val hits = bigramDocumentFrequency[bigram] ?: return false
+        return hits <= maxOf(1, documentCount / 4)
+    }
 
     companion object {
         val NONE = RecallWeights(emptyMap())
@@ -119,10 +146,14 @@ internal class RecallWeights private constructor(
             documentFrequency: Map<String, Int>,
             charDocumentFrequency: Map<Char, Int> = emptyMap(),
             queryCharacterCount: Int = charDocumentFrequency.size,
+            bigramDocumentFrequency: Map<String, Int> = emptyMap(),
         ): RecallWeights {
             if (total <= 0) return NONE
             // 整库都没出现过的字不可能是证据，权重记 0：既不能给候选加分，也不能把分母灌大。
             val charWeights = charDocumentFrequency.mapValues { (_, hits) ->
+                if (hits <= 0) 0.0 else ln(1.0 + total.toDouble() / hits)
+            }.filterValues { it > 0.0 }
+            val bigramWeights = bigramDocumentFrequency.mapValues { (_, hits) ->
                 if (hits <= 0) 0.0 else ln(1.0 + total.toDouble() / hits)
             }.filterValues { it > 0.0 }
             return RecallWeights(
@@ -134,14 +165,18 @@ internal class RecallWeights private constructor(
                 charDocumentFrequency,
                 charWeights.values.sum() + (queryCharacterCount - charWeights.size) * ln(1.0 + total),
                 maxOf(1, total / 8),
+                bigramWeights,
+                bigramDocumentFrequency,
+                total,
             )
         }
 
         fun of(files: Iterable<MemoryFile>, query: RecallQuery): RecallWeights {
-            if (query.allTerms.isEmpty() && query.contentChars.isEmpty()) return NONE
+            if (query.allTerms.isEmpty() && query.contentChars.isEmpty() && query.contentBigrams.isEmpty()) return NONE
             var count = 0
             val df = HashMap<String, Int>(query.allTerms.size)
             val charDf = HashMap<Char, Int>(query.contentChars.size)
+            val bigramDf = HashMap<String, Int>(query.contentBigrams.size)
             for (file in files) {
                 count++
                 val text = file.headingText + " " + file.recallBody.normalizedRecallText()
@@ -151,8 +186,11 @@ internal class RecallWeights private constructor(
                 for (ch in query.contentChars) {
                     if (text.indexOf(ch) >= 0) charDf[ch] = (charDf[ch] ?: 0) + 1
                 }
+                for (bigram in query.contentBigrams) {
+                    if (text.indexOf(bigram) >= 0) bigramDf[bigram] = (bigramDf[bigram] ?: 0) + 1
+                }
             }
-            return ofCounts(count, df, charDf, query.contentChars.size)
+            return ofCounts(count, df, charDf, query.contentChars.size, bigramDf)
         }
     }
 }
@@ -190,6 +228,24 @@ internal object MemoryRecallEngine {
     const val SEMANTIC_LIMIT = 3
     /** 实词字面近似的 stage 编号：1 短语/别名、2 标题、3 正文、4 宽泛、5 弱命中、6 向量 */
     private const val SEMANTIC_STAGE = 7
+
+    /** 覆盖度里内容二元组的权重：二元组比单字更能证明「是同一个词」，但换说法时命中率低，不能压过单字。 */
+    private const val CONTENT_BIGRAM_WEIGHT = 1.4
+    /** 命中写在标题/描述里时，证据强度更高（标题就是这条记忆的主题）。 */
+    private const val HEADING_COVERAGE_BOOST = 1.25
+    /** 覆盖度对排序的放大：只调名次，不单独决定准入，避免把无关记忆顶过门槛。 */
+    private const val COVERAGE_SCORE_SCALE = 16.0
+    /**
+     * 额外准入的加权覆盖度下限。
+     *
+     * 只给「词面条件差一点、但覆盖度确实高」的换说法问句开一条缝；门槛刻意高于原有
+     * 45% 词覆盖率，并且必须同时命中库里少见的查询二元组，防止只撞几个通用字的记忆混进来。
+     */
+    private const val COVERAGE_RESCUE_FLOOR = 0.55
+    /** 弱命中兜底的最低加权覆盖度：低于它只是撞了几个通用字，宁可这轮空结果。 */
+    private const val WEAK_SEM_FLOOR = 0.30
+    /** 弱命中不要求稀有二元组证据所需的更高覆盖度 */
+    private const val STRONG_WEAK_SEM = 0.50
 
     /**
      * 功能字：由它们组成的二元组多半是跨词边界的噪音（「布前」「查什」「前问」），
@@ -297,8 +353,43 @@ internal object MemoryRecallEngine {
             expanded = expanded,
             properties = MemoryQueryProperties.of(normalized),
             targets = MemoryQueryTargets.of(normalized),
+            contentBigrams = contentBigramsOf(normalized),
+            latinTerms = terms.filterTo(LinkedHashSet()) { term -> term.all { it.isAsciiLetterOrDigit() } },
+            answerShapes = MemoryQueryShapes.of(normalized),
             concepts = concepts,
         )
+    }
+
+    /**
+     * 只保留两侧都是实词汉字的二元组。
+     *
+     * 整句 [cjkBigrams] 会把「的时」「候大」「多少」这类跨词、跨分句的组合也算成证据，
+     * 它们在任何记忆里都可能命中，反而把真正稀有的内容词稀释掉。覆盖度打分用这一份更干净的集合。
+     */
+    private fun contentBigramsOf(normalized: String): Set<String> {
+        val out = LinkedHashSet<String>()
+        val run = StringBuilder()
+        fun flush() {
+            if (run.length >= 2) {
+                for (i in 0 until run.length - 1) {
+                    val left = run[i]
+                    val right = run[i + 1]
+                    if (left in functionChars || right in functionChars) continue
+                    out += run.substring(i, i + 2)
+                    if (out.size >= 24) break
+                }
+            }
+            run.setLength(0)
+        }
+        for (ch in normalized) {
+            if (Character.UnicodeScript.of(ch.code) == Character.UnicodeScript.HAN && ch !in functionChars) {
+                run.append(ch)
+            } else {
+                flush()
+            }
+        }
+        flush()
+        return out
     }
 
     private fun isConcreteTerm(term: String): Boolean =
@@ -588,23 +679,37 @@ internal object MemoryRecallEngine {
         // 实词汉字覆盖不到 40% 的，即使二元组命中也不当作相关（短语/别名直命中、语义近似高可豁免）。
         val sparse = query.terms.size <= 6
         // stage == 1 就是「整句短语或别名命中」，与显式重算短语命中等价
+        val sem = semanticCoverage(file, query, weights)
+        // 覆盖度救援只开一条很窄的缝：既有词面条件都够不上、但查询的实词确实大部分落在
+        // 这条记忆里，并且命中了库里少见的查询二元组（显著词），才算相关。
+        val rareBigramEvidence = query.contentBigrams.any { bigram ->
+            weights.isRareBigram(bigram) && (heading.contains(bigram) || body.contains(bigram))
+        }
+        val rescued = sem >= COVERAGE_RESCUE_FLOOR && rareBigramEvidence
         val relevant = stage == 1 ||
             coverage >= 0.45 ||
             headingHits >= 1 && headingHits + bodyHits >= 2 ||
             bodyHits >= 2 ||
             fuzzy >= 0.35 ||
-            conceptHits.isNotEmpty()
+            conceptHits.isNotEmpty() ||
+            rescued
         if (!relevant || score < if (sparse) SPARSE_MIN_SCORE else MIN_SCORE) return null
         // 关键词强命中也要看实词覆盖：二元组会跨词边界误命中（「狗几个月大」→「下个月房租」）。
         // 只拦「分数本来就低」的命中：标题/正文多处命中（score 高）不受影响，避免短问法被整条丢掉。
         if (query.contentChars.size >= 3 && weights.charTotal > 0.0 && stage != 1 && fuzzy < 0.35 &&
-            conceptHits.isEmpty()
+            conceptHits.isEmpty() && !rescued
         ) {
             val charCoverage = query.contentChars
                 .filter { heading.contains(it) || body.contains(it) }
                 .sumOf { weights.charWeights[it] ?: 0.0 } / weights.charTotal
             if (charCoverage < CONTENT_CHAR_MIN_COVERAGE && score < STRONG_CHAR_GATE_MIN_SCORE) return null
         }
+        // 加权覆盖只影响排序名次：换说法但确实同一件事的记忆排得更靠前，不改变谁能进结果。
+        if (sem > 0.0) {
+            score += (sem * COVERAGE_SCORE_SCALE).toInt()
+            reasons += "加权覆盖 ${(sem * 100).toInt()}%"
+        }
+        if (rescued) reasons += "显著二元组佐证"
 
         score += file.importance * 3
         if (file.importance > 0) reasons += "重要程度 ${file.importance}"
@@ -665,13 +770,76 @@ internal object MemoryRecallEngine {
             val rareHit = matchedChars.any { (weights.charWeights[it] ?: 0.0) >= weights.maxCharWeight * 0.5 }
             if (charCoverage < WEAK_MIN_CHAR_COVERAGE && !rareHit) return null
         }
-        val score = 6 + (coverage * 10).toInt() + file.importance * 3
+        // 弱命中再加一道加权覆盖：低于兜底下限说明只是撞了几个通用字（「吉他调音」↔ 孩子课表），
+        // 塞进上下文只会把预算花在另一个主题上；宁可这轮空结果。
+        // 覆盖度够高（换说法但确实在讲同一件事）时不必强求稀有二元组；只是「撞了一个词」不行。
+        val sem = semanticCoverage(file, query, weights)
+        if (sem < WEAK_SEM_FLOOR) return null
+        val rareBigramEvidence = query.contentBigrams.any { bigram ->
+            weights.isRareBigram(bigram) && (heading.contains(bigram) || body.contains(bigram))
+        }
+        if (!rareBigramEvidence && sem < STRONG_WEAK_SEM) return null
+        val score = 6 + (coverage * 10).toInt() + (sem * 8).toInt() + file.importance * 3
         return RecallCandidate(
             file = file,
             score = score,
             stage = 5,
-            reasons = listOf("弱命中：查询词覆盖 ${(coverage * 100).toInt()}%"),
+            reasons = listOf(
+                "弱命中：查询词覆盖 ${(coverage * 100).toInt()}%",
+                "加权覆盖 ${(sem * 100).toInt()}%",
+            ),
         )
+    }
+
+    /**
+     * 加权覆盖度：查询里的实词（单字 + 内容二元组 + 英文词元）有多大比例落在这一条记忆里。
+     *
+     * 为什么不用「命中了几个二元组」：中文换说法时二元组几乎必然对不上（「助眠」对「睡前」、
+     * 「辛辣」对「辣」），而实词汉字往往还保留一部分。于是：
+     * - 单字负责「换说法也能沾到边」；内容二元组负责「确实是同一个词」，权重按 [CONTENT_BIGRAM_WEIGHT] 放大；
+     * - 每个词的权重按 IDF 算，整库都没出现过的词按满分计入分母——问的东西不存在时必须扣分，
+     *   否则只剩「的、是、多少」这类套话重叠的记忆也会拿到高覆盖度；
+     * - 命中标题/描述的按 [HEADING_COVERAGE_BOOST] 加权：标题就是这条记忆的主题。
+     *
+     * 返回值是 0~1 的连续分。它只用于排序与弱命中兜底的门槛，不单独决定强命中准入。
+     */
+    internal fun semanticCoverage(file: MemoryFile, query: RecallQuery, weights: RecallWeights): Double {
+        val hasTokens = query.contentChars.isNotEmpty() || query.contentBigrams.isNotEmpty() ||
+            query.latinTerms.isNotEmpty()
+        if (!hasTokens || weights.documentCount <= 0) return 0.0
+        val heading = file.headingText
+        val body = file.recallBody.normalizedRecallText()
+        var numerator = 0.0
+        var denominator = 0.0
+        for (ch in query.contentChars) {
+            val weight = weights.charWeight(ch)
+            if (weight <= 0.0) continue
+            denominator += weight
+            when {
+                heading.indexOf(ch) >= 0 -> numerator += weight * HEADING_COVERAGE_BOOST
+                body.indexOf(ch) >= 0 -> numerator += weight
+            }
+        }
+        for (bigram in query.contentBigrams) {
+            val weight = weights.bigramWeight(bigram) * CONTENT_BIGRAM_WEIGHT
+            if (weight <= 0.0) continue
+            denominator += weight
+            when {
+                heading.contains(bigram) -> numerator += weight * HEADING_COVERAGE_BOOST
+                body.contains(bigram) -> numerator += weight
+            }
+        }
+        for (term in query.latinTerms) {
+            val weight = weights.termWeight(term)
+            if (weight <= 0.0) continue
+            denominator += weight
+            when {
+                heading.containsRecallLexeme(term) -> numerator += weight * HEADING_COVERAGE_BOOST
+                body.containsRecallLexeme(term) -> numerator += weight
+            }
+        }
+        if (denominator <= 0.0) return 0.0
+        return (numerator / denominator).coerceIn(0.0, 1.0)
     }
 
     fun recencyBonus(updatedAt: Long): Int {

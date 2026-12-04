@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import me.rerere.rikkahub.data.ai.memory.MemoryQueryProperties
+import me.rerere.rikkahub.data.ai.memory.MemoryQueryShapes
 import me.rerere.rikkahub.data.ai.memory.EmbeddingProvider
 import me.rerere.rikkahub.data.ai.memory.MemoryRecallEngine
 import me.rerere.rikkahub.data.ai.memory.LocalDeterministicEmbeddingProvider
@@ -156,6 +157,7 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
         var total = 0
         val documentFrequency = HashMap<String, Int>(recallQuery.allTerms.size * 2)
         val charDocumentFrequency = HashMap<Char, Int>(recallQuery.contentChars.size)
+        val bigramDocumentFrequency = HashMap<String, Int>(recallQuery.contentBigrams.size)
         val fallback = mutableListOf<MemoryFile>()
 
         // 第一趟：只统计文档频率，不保留正文；顺带留下最多 4 条「重要且较新」的兜底。
@@ -190,13 +192,24 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
                 for (ch in recallQuery.contentChars) {
                     if (text.indexOf(ch) >= 0) charDocumentFrequency[ch] = (charDocumentFrequency[ch] ?: 0) + 1
                 }
+                for (bigram in recallQuery.contentBigrams) {
+                    if (text.indexOf(bigram) >= 0) {
+                        bigramDocumentFrequency[bigram] = (bigramDocumentFrequency[bigram] ?: 0) + 1
+                    }
+                }
                 if (file.importance >= 2) offerBounded(fallback, file, FALLBACK_LIMIT) { a, b -> compareFallback(a, b) < 0 }
             }
             if (page.size < RECALL_PAGE_SIZE) break
             after = page.last().path
         }
 
-        val weights = RecallWeights.ofCounts(total, documentFrequency, charDocumentFrequency, recallQuery.contentChars.size)
+        val weights = RecallWeights.ofCounts(
+            total,
+            documentFrequency,
+            charDocumentFrequency,
+            recallQuery.contentChars.size,
+            bigramDocumentFrequency,
+        )
         val strong = mutableListOf<RecallCandidate>()
         val weak = mutableListOf<RecallCandidate>()
         val characterMatches = mutableListOf<RecallCandidate>()
@@ -412,6 +425,22 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
                     stage = candidate.stage,
                     reason = candidate.reasons.joinToString("；"),
                 )
+            )
+        }
+
+        // 问了具体取值形态（几点/多少/谁/哪）而结果里没有该类取值时**只记录、不弃答**。
+        // 硬弃答实测会把「问了几号、正文写的是『七月十五日开课』」这类换写法答得上的记忆误杀，
+        // 独立集 Recall@5 反而下降；这里保留诊断理由，让「无答案却召回」可定位，
+        // 真正的取值判断交给模型（记忆里确有没有该类信息，只有读正文才知道）。
+        val missingShapes = MemoryQueryShapes.allMissing(picked.map { it.file }, recallQuery)
+        if (missingShapes.isNotEmpty() && picked.isNotEmpty()) {
+            countReason("缺少取值形态（仅提示）")
+            decisions += RecallDecision(
+                path = picked.first().file.path,
+                outcome = RecallOutcome.RETURNED,
+                score = picked.first().score,
+                stage = picked.first().stage,
+                reason = "缺少取值形态（仅提示）：" + missingShapes.joinToString("、") { shape -> shape.label },
             )
         }
 

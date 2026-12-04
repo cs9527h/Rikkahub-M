@@ -24,8 +24,22 @@ private const val HAN_RANGES =
         "\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uF900-\\uFAFF"
 
 private val words = Regex("[$HAN_RANGES]+|(?:(?![$HAN_RANGES])[\\p{L}\\p{M}\\p{N}_-])+")
-private val stopWords = setOf("the", "and", "for", "what", "how", "can", "you", "that", "with", "about", "this",
-    "我的", "你的", "什么", "怎么", "一下", "这个", "那个", "我想", "帮我", "知道", "是否", "之前", "现在")
+/**
+ * 不参与打分的疑问词与虚词。
+ *
+ * 英文虚词以前只挡了十来个，于是「Where do the spare lanyards go?」里的 where / do / go
+ * 都被当成实词：库里的记忆当然「没提到」它们，加权覆盖被这三个词拉低，正常的短问会掉出门槛。
+ * 中文常见疑问词同理——它们只说明用户在问，不说明问什么。
+ */
+private val stopWords = setOf(
+    "the", "and", "for", "what", "how", "can", "you", "that", "with", "about", "this",
+    "a", "an", "is", "are", "was", "were", "be", "been", "do", "does", "did", "to", "of", "in", "on", "at",
+    "it", "its", "we", "our", "i", "my", "me", "he", "she", "they", "them", "there", "where", "when", "which",
+    "who", "whom", "whose", "why", "should", "would", "could", "will", "shall", "may", "might", "must",
+    "have", "has", "had", "not", "no", "up", "out", "into", "if", "or", "but", "so", "as", "by", "from",
+    "than", "too", "very", "just", "also", "go", "goes", "get", "gets",
+    "我的", "你的", "什么", "怎么", "一下", "这个", "那个", "我想", "帮我", "知道", "是否", "之前", "现在",
+)
 
 internal fun recallTerms(query: String): Set<String> =
     words.findAll(query.take(2_000).normalizedRecallText()).flatMap { match ->
