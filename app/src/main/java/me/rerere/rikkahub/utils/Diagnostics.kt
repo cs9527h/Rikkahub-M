@@ -3,6 +3,7 @@ package me.rerere.rikkahub.utils
 import androidx.core.content.edit
 import android.app.ActivityManager
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Build
 import android.os.Debug
 import me.rerere.rikkahub.startup.WarmStartTiming
@@ -67,8 +68,11 @@ object Diagnostics {
      * 只写枚举码与次数：不写堆栈、线程名、异常 message、文件路径或任何正文。
      */
     fun recordPendingCrash(context: Context, code: DiagnosticsMetrics.ErrorCode) {
+        // 用户关掉诊断或关掉匿名统计后都不再落任何新数据：连本机的崩溃计数也不写，
+        // 否则关闭期间攒下的计数会在重新打开时被当成「刚发生」上传。
+        if (!shouldRecordCrash(isEnabled(context), Telemetry.isCollectionAllowed(context))) return
         val store = prefs(context)
-        val key = KEY_PENDING_CRASH_PREFIX + code.wire
+        val key = pendingCrashKey(code)
         val next = (store.getLong(key, 0L) + 1L).coerceAtMost(MAX_PENDING_CRASHES)
         store.edit(commit = true) { putLong(key, next) }
     }
@@ -77,7 +81,7 @@ object Diagnostics {
         val store = prefs(context)
         var dirty = false
         for (code in DiagnosticsMetrics.ErrorCode.entries) {
-            val key = KEY_PENDING_CRASH_PREFIX + code.wire
+            val key = pendingCrashKey(code)
             val count = store.getLong(key, 0L)
             if (count <= 0L) continue
             dirty = true
@@ -86,11 +90,14 @@ object Diagnostics {
                 DiagnosticsMetrics.increment(DiagnosticsMetrics.MetricId.CRASH_COUNT, count)
             }
         }
-        if (dirty) {
-            store.edit {
-                for (code in DiagnosticsMetrics.ErrorCode.entries) {
-                    remove(KEY_PENDING_CRASH_PREFIX + code.wire)
-                }
+        if (dirty) clearPendingCrashes(store)
+    }
+
+    /** 关闭诊断时连本地待补报的崩溃计数一起删，兑现「关闭即清」。 */
+    private fun clearPendingCrashes(store: SharedPreferences) {
+        store.edit {
+            for (code in DiagnosticsMetrics.ErrorCode.entries) {
+                remove(pendingCrashKey(code))
             }
         }
     }
@@ -101,6 +108,9 @@ object Diagnostics {
         DiagnosticsMetrics.ErrorCode.OOM,
         DiagnosticsMetrics.ErrorCode.ANR,
     )
+
+    private fun pendingCrashKey(code: DiagnosticsMetrics.ErrorCode) =
+        KEY_PENDING_CRASH_PREFIX + code.wire
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -128,6 +138,7 @@ object Diagnostics {
         if (!enabled) {
             automaticCall?.cancel()
             prefs(context).edit { remove(KEY_SAMPLES) }
+            clearPendingCrashes(prefs(context))
         }
         return enabled
     }
@@ -381,6 +392,15 @@ internal fun classifyCrash(stackTrace: String): DiagnosticsMetrics.ErrorCode = w
 /** 手动诊断上传必须同时具备用户明确操作和打开的统计开关。 */
 internal fun canUploadManually(explicitlyConfirmed: Boolean, statisticsAllowed: Boolean): Boolean =
     explicitlyConfirmed && statisticsAllowed
+
+/**
+ * 崩溃计数是否该落本地：诊断开关与匿名统计主开关必须同时打开。
+ *
+ * 与 [shouldAutoUpload] 同一个口径，区别只在于一个决定「写不写本地」，
+ * 一个决定「发不发网络」——两者都不能只看其中一个开关。
+ */
+internal fun shouldRecordCrash(diagnosticsEnabled: Boolean, statisticsEnabled: Boolean): Boolean =
+    diagnosticsEnabled && statisticsEnabled
 
 /** 自动诊断上传的纯策略，供 JVM 测试；手动“立即上传”不走这里。 */
 internal fun shouldAutoUpload(
