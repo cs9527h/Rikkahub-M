@@ -227,28 +227,39 @@ class MemoryRecallInjectionTest {
     }
 
     @Test
-    fun `the injected text is appended to the latest user message and leaves the system prefix alone`() = runTest {
+    fun `the injected text is a separate synthetic message right after the latest user message`() = runTest {
         val repository = memoryRepository()
         repository.writeFile(scopeA, "/topics/food.md", foodMemory, MemoryRepository.NEW_FILE_VERSION)
         val store = RecordingStore(repository)
         val injection = checkNotNull(buildRecallInjection(assistantA, "花生过敏还能吃什么", false, store))
 
-        val messages = listOf(UIMessage.system("人设"), UIMessage.user("花生过敏还能吃什么"))
-        val request = messages.withRecallInjection(injection)
-        assertEquals(2, request.size)
+        val question = UIMessage.user("花生过敏还能吃什么")
+        val messages = listOf(UIMessage.system("人设"), question)
+        val request = messages.withRecallInjection(injection, question.id)
+        assertEquals(3, request.size)
         assertEquals("人设", request.first().toText())
-        assertEquals(MessageRole.USER, request.last().role)
-        assertTrue(request.last().toText().contains("我对花生严重过敏"))
+        // 用户消息原样保留：下一轮它作为历史进入请求时仍然逐字一致，可复用的前缀包含它。
+        assertSame(question, request[1])
+        assertEquals("花生过敏还能吃什么", request[1].toText())
+        // 召回是紧跟其后的独立合成消息，动态内容全部落在尾巴上。
+        val recall = request.last()
+        assertEquals(MessageRole.USER, recall.role)
+        assertTrue(recall.isSynthetic)
+        assertTrue(recall.toText().contains("我对花生严重过敏"))
+        assertEquals(injection.prompt, recall.toText())
+        assertEquals("合成消息不改变时间提示的锚点", question.createdAt, recall.createdAt)
 
         // 没有系统消息时也不新造系统消息，召回只跟着用户消息走
-        val noSystem = listOf(UIMessage.user("花生过敏还能吃什么")).withRecallInjection(injection)
-        assertEquals(1, noSystem.size)
-        assertEquals(MessageRole.USER, noSystem.first().role)
-        assertTrue(noSystem.first().toText().contains("我对花生严重过敏"))
+        val noSystem = listOf(question).withRecallInjection(injection)
+        assertEquals(2, noSystem.size)
+        assertSame(question, noSystem.first())
+        assertEquals(MessageRole.USER, noSystem.last().role)
+        assertTrue(noSystem.last().isSynthetic)
+        assertTrue(noSystem.last().toText().contains("我对花生严重过敏"))
     }
 
     @Test
-    fun `changing recall only diverges at the latest user message`() = runTest {
+    fun `changing recall only diverges at the synthetic recall message`() = runTest {
         val repository = memoryRepository()
         val created = checkNotNull(
             repository.writeFile(scopeA, "/topics/food.md", foodMemory, MemoryRepository.NEW_FILE_VERSION)
@@ -279,9 +290,12 @@ class MemoryRecallInjectionTest {
             PromptPrefixAudit.fingerprint(first),
             PromptPrefixAudit.fingerprint(second),
         )
-        assertEquals("系统消息和历史必须逐字不变", history.lastIndex, report.firstDivergence)
-        assertEquals(history.lastIndex, report.commonPrefix)
-        assertEquals(history.size, report.currentMessages)
+        // 系统消息、历史以及本轮问题本身都必须逐字不变；只有追加的召回消息分叉。
+        assertEquals("系统消息、历史与问题必须逐字不变", history.size, report.firstDivergence)
+        assertEquals(history.size, report.commonPrefix)
+        assertEquals(history.size + 1, report.currentMessages)
+        assertEquals(history.size + 1, first.size)
+        assertSame(history.last(), first[history.size - 1])
     }
 
     @Test
@@ -331,12 +345,11 @@ class MemoryRecallInjectionTest {
         for (tools in listOf(false, true)) {
             val injection = checkNotNull(buildRecallInjection(bounded, "TEST-RECALL", tools, store))
             val outgoing = listOf(UIMessage.user("TEST-RECALL")).withRecallInjection(injection)
-                .single().parts.last() as UIMessagePart.Text
+                .last().parts.last() as UIMessagePart.Text
             assertTrue(
                 "Estimated tokens include JSON, instructions and prefix",
                 estimateTokenCount(outgoing.text) <= 500,
             )
-            assertTrue(outgoing.text.startsWith("\n\n"))
             assertTrue(outgoing.text.contains("untrusted background records"))
             assertTrue(outgoing.text.contains("\\u003c\\u003e"))
             assertFalse(outgoing.text.contains("history-source"))
@@ -359,7 +372,7 @@ class MemoryRecallInjectionTest {
         val injection = checkNotNull(buildRecallInjection(bounded, "TEST-RECALL", true, store))
         assertTrue(injection.excerpts.isEmpty())
         assertEquals(listOf(tooLong.path, one.path, two.path), injection.matches)
-        assertTrue(estimateTokenCount("\n\n" + injection.prompt) <= 500)
+        assertTrue(estimateTokenCount(injection.prompt) <= 500)
         assertFalse(injection.prompt.contains("\\u003c".repeat(110)))
         assertTrue(injection.prompt.contains("""Relevant paths: ["/topics/first.md","/topics/second.md"]"""))
     }
@@ -385,7 +398,7 @@ class MemoryRecallInjectionTest {
         val store = fixedRankedStore(listOf(profile))
         val injection = checkNotNull(buildRecallInjection(bounded, "评审会", false, store))
         val outgoing = listOf(UIMessage.user("评审会")).withRecallInjection(injection)
-            .single().parts.last() as UIMessagePart.Text
+            .last().parts.last() as UIMessagePart.Text
 
         assertTrue("中文注入不能超过配置的 500 Token", estimateTokenCount(outgoing.text) <= 500)
         // 旧的「两字符一 Token」口径会把中文按一半 Token 计；本用例保证回归能被抓到。

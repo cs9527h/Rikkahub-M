@@ -61,6 +61,34 @@ class UsageCostTest {
     }
 
     @Test
+    fun `cache buckets fall back to the input price when their own price is unset`() {
+        // 只填了输入/输出价的常见配置：缓存 Token 不能被算成免费
+        val inputOnly = ModelPricing(inputPerMillion = 1.0, outputPerMillion = 2.0)
+        val cost = UsageCost.of(
+            promptTokens = 1_000,
+            completionTokens = 0,
+            cachedTokens = 900,
+            cacheWriteTokens = 100,
+            pricing = inputOnly,
+        )
+        assertEquals(1_000 * 1.0 / 1_000_000.0, cost, 1e-12)
+    }
+
+    @Test
+    fun `configured cache prices still win over the input fallback`() {
+        val cacheOnly = ModelPricing(inputPerMillion = 1.0, cacheReadPerMillion = 0.1)
+        // 缓存写单价没填 → 退回输入价
+        val cost = UsageCost.of(
+            promptTokens = 1_000,
+            completionTokens = 0,
+            cachedTokens = 500,
+            cacheWriteTokens = 500,
+            pricing = cacheOnly,
+        )
+        assertEquals((500 * 0.1 + 500 * 1.0) / 1_000_000.0, cost, 1e-12)
+    }
+
+    @Test
     fun `unconfigured pricing costs nothing and is not treated as a real zero`() {
         val empty = ModelPricing()
         assertEquals(0.0, UsageCost.of(1_000, 1_000, 0, 0, empty), 0.0)

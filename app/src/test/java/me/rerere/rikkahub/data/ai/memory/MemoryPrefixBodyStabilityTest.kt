@@ -6,7 +6,8 @@ import me.rerere.rikkahub.data.ai.diagnostics.CanonicalRequestBody
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.MemoryFile
 import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -57,17 +58,27 @@ class MemoryPrefixBodyStabilityTest {
             val body1 = turn1.withRecallInjection(injection1)
             val body2 = turn2.withRecallInjection(injection2)
 
-            // 前缀 = 除最新用户消息外的全部消息；两轮必须字节级一致。
-            val prefix1 = CanonicalRequestBody.bodyBytes(body1.dropLast(1))
-            val prefix2 = CanonicalRequestBody.bodyBytes(body2.dropLast(1))
+            // 每条请求都以「用户消息 + 召回合成的尾巴」结束；两轮之间可复用的前缀是除这两条之外的
+            // 全部消息，必须字节级一致。
+            assertEquals(target.toString(), 2, body1.size - history.size)
+            val prefix1 = CanonicalRequestBody.bodyBytes(body1.dropLast(2))
+            val prefix2 = CanonicalRequestBody.bodyBytes(body2.dropLast(2))
             assertArrayEquals("${target} 字符上下文：system/历史前缀必须字节级一致", prefix1, prefix2)
 
-            // 最新用户消息因问题与召回追加而不同（这是预期内的唯一分叉点）。
-            assertNotEquals(
-                "最新用户消息应当随本轮问题变化",
-                CanonicalRequestBody.bodyBytes(listOf(body1.last())).toList(),
-                CanonicalRequestBody.bodyBytes(listOf(body2.last())).toList(),
+            // 用户消息本身两轮不同（问题不同），但它必须与原始问题逐字一致 ——
+            // 召回文本一旦并进这条消息，下一轮就会从这条开始重算前缀。
+            assertArrayEquals(
+                "用户消息必须保持原样，不被召回改写",
+                CanonicalRequestBody.bodyBytes(listOf(turn1.last())),
+                CanonicalRequestBody.bodyBytes(listOf(body1[body1.lastIndex - 1])),
             )
+            assertFalse(body1[body1.lastIndex - 1].toText().contains("固定注入的记忆内容"))
+
+            // 随问题变化的召回只出现在最后那条合成消息里（本轮新增内容落在尾巴上）。
+            assertTrue(body1.last().isSynthetic)
+            assertTrue(body1.last().toText().contains("固定注入的记忆内容"))
+            assertEquals(injection1?.prompt, body1.last().toText())
+            assertEquals(injection2?.prompt, body2.last().toText())
 
             val actualChars = history.sumOf { it.toText().length }
             report.add("    {\"targetChars\": $target, \"actualHistoryChars\": $actualChars, " +

@@ -154,6 +154,14 @@ class PromptPrefixRequestTest {
     private fun List<UIMessage>.userTexts() =
         filter { it.role == MessageRole.USER }.map { it.toText() }
 
+    /** 真实用户消息（排除时间提示与召回那条合成消息），用于「这轮问题到底发了什么」的断言 */
+    private fun List<UIMessage>.realUserText() =
+        last { it.role == MessageRole.USER && !it.isSynthetic }.toText()
+
+    /** 本轮召回那条合成 user 消息的正文；没有召回时为空串 */
+    private fun List<UIMessage>.recallText() =
+        lastOrNull { it.role == MessageRole.USER && it.isSynthetic }?.toText().orEmpty()
+
     private suspend fun turn(current: Assistant = assistant) = ChatTurnContext(
         settings = Settings(),
         assistant = current,
@@ -206,16 +214,18 @@ class PromptPrefixRequestTest {
         val history = listOf(UIMessage.user("我的项目用什么技术栈？"))
         val sameTurn = factory.createContext(settings, savedConversation)
         val live = send(history, sameTurn)
-        val before = live.userTexts().single()
+        val before = live.recallText()
         assertTrue(before.contains(projectPath))
         assertTrue(before.contains("Synthetic project-only sentinel"))
         assertTrue(before.contains(privatePath))
-        assertEquals(before, send(history, sameTurn).userTexts().single())
+        // 召回在独立合成消息里，问题本身永远是原文
+        assertEquals(history.single().toText(), live.realUserText())
+        assertEquals(before, send(history, sameTurn).recallText())
 
         workspaces.deleteById(workspaceId.toString())
         // Preserve the pinned conversation config and exact same turn/user ID.
         val after = send(history, sameTurn)
-        val currentUser = after.userTexts().single()
+        val currentUser = after.recallText()
         assertFalse(currentUser.contains(projectPath))
         assertFalse(currentUser.contains("Synthetic project-only sentinel"))
         assertTrue(currentUser.contains(privatePath))
@@ -224,11 +234,11 @@ class PromptPrefixRequestTest {
         assertEquals("/project", sameTurn.workspaceCwd)
         assertEquals(projectText, memory.getFile(MemoryScopes.projectScope(workspaceId), projectPath)?.content)
 
-        val reopened = send(history, factory.createContext(settings, savedConversation)).userTexts().single()
+        val reopened = send(history, factory.createContext(settings, savedConversation)).recallText()
         assertEquals(currentUser, reopened)
 
         val globalSettings = settings.copy(assistants = listOf(assistant.copy(useGlobalMemory = true)))
-        val globalUser = send(history, factory.createContext(globalSettings, savedConversation)).userTexts().single()
+        val globalUser = send(history, factory.createContext(globalSettings, savedConversation)).recallText()
         assertTrue(globalUser.contains("Synthetic global sentinel"))
         assertFalse(globalUser.contains(projectPath))
         assertFalse(globalUser.contains(privatePath))
@@ -254,16 +264,17 @@ class PromptPrefixRequestTest {
         val sameTurn = turn(assistant.copy(sharedMemoryScopeIds = listOf(removedScope, remainingScope)))
         val history = listOf(UIMessage.user("聚会花艺"))
         val first = send(history, sameTurn)
-        assertTrue(first.userTexts().single().contains(removedPath))
-        assertTrue(first.userTexts().single().contains(remainingPath))
+        assertTrue(first.recallText().contains(removedPath))
+        assertTrue(first.recallText().contains(remainingPath))
         assertEquals(first.userTexts(), send(history, sameTurn).userTexts())
 
         database.workspaceDao().deleteById(removedProject.toString())
         val next = send(history, sameTurn)
-        assertFalse(next.userTexts().single().contains(removedPath))
-        assertFalse(next.userTexts().single().contains("synthetic-deleted-grant"))
-        assertTrue(next.userTexts().single().contains(remainingPath))
-        assertTrue(next.userTexts().single().contains("synthetic-live-grant"))
+        assertFalse(next.recallText().contains(removedPath))
+        assertFalse(next.recallText().contains("synthetic-deleted-grant"))
+        assertTrue(next.recallText().contains(remainingPath))
+        assertTrue(next.recallText().contains("synthetic-live-grant"))
+        assertEquals(history.single().toText(), next.realUserText())
         assertEquals(first.systemText(), next.systemText())
         assertEquals(listOf(removedScope, remainingScope), sameTurn.assistant.sharedMemoryScopeIds)
         assertEquals(removedNote, memory.getFile(removedScope, removedPath)?.content)
@@ -288,22 +299,25 @@ class PromptPrefixRequestTest {
         assertTrue(turn1.systemText().contains(systemPrompt))
         assertFalse("召回数据不能进系统消息", turn1.systemText().contains(RECALL_MARKER))
 
-        // 已经发过的那条用户消息，在后续请求里不再被改写：本轮召回只追加在本轮最新消息末尾
+        // 已经发过的那条用户消息，在后续请求里不再被改写：召回是紧跟本轮问题之后的独立合成消息
         val users1 = turn1.userTexts()
         val users2 = turn2.userTexts()
         val users3 = turn3.userTexts()
-        assertEquals(6, users1.size + users2.size + users3.size)
+        // 每条请求在末尾多一条召回合成的 user 消息，历史里的用户消息逐条保持原样
+        assertEquals(2, users1.size)
+        assertEquals(3, users2.size)
+        assertEquals(4, users3.size)
         assertEquals("历史保持原始文本", first.toText(), users2[0])
         assertFalse("上一轮注入的召回不能写回历史", users2[0].contains(RECALL_MARKER))
         assertEquals("历史保持原始文本", second.toText(), users3[1])
         assertFalse(users3[1].contains(RECALL_MARKER))
 
-        // 召回只在本轮最新一条用户消息的末尾，原问题完整保留在前面
-        assertTrue(users1[0].startsWith(first.toText()))
-        assertTrue(users1[0].contains(RECALL_MARKER))
-        assertTrue(users3[2].startsWith(third.toText()))
-        assertTrue(users3[2].contains(RECALL_MARKER))
-        assertEquals("只有最新一条用户消息带召回", 1, turn3.count { it.toText().contains(RECALL_MARKER) })
+        // 召回是本轮问题之后的一条独立消息：原问题逐字保留，不带召回文本
+        assertEquals(first.toText(), users1[0])
+        assertTrue(users1[1].contains(RECALL_MARKER))
+        assertEquals(third.toText(), users3[2])
+        assertTrue(users3[3].contains(RECALL_MARKER))
+        assertEquals("只有末尾那条合成消息带召回", 1, turn3.count { it.toText().contains(RECALL_MARKER) })
     }
 
     @Test
@@ -368,8 +382,9 @@ class PromptPrefixRequestTest {
 
         assertEquals("记忆库变化不能改动系统前缀", before.systemText(), after.systemText())
         assertEquals("已发送的历史不改写", before.userTexts()[0], after.userTexts()[0])
-        assertTrue(after.userTexts()[1].startsWith(second.toText()))
-        assertTrue(after.userTexts()[1].contains("/topics/deploy.md"))
+        // 本轮问题保持原文；后台整理改写的只是紧随其后的召回消息
+        assertEquals(second.toText(), after.realUserText())
+        assertTrue("召回内容只出现在合成消息里", after.userTexts().last().contains("/topics/deploy.md"))
     }
 
     @Test
@@ -463,10 +478,16 @@ class PromptPrefixRequestTest {
             val freshFork = turn(constrained)
             val (_, normal) = body(listOf(questionA), original)
             val normalSystem = normal.getValue("system")
-            val normalUser = normal.getValue("messages").jsonArray.single().jsonObject
+            val normalMessages = normal.getValue("messages").jsonArray
             assertTrue(normalSystem.toString().contains(systemPrompt))
             assertFalse(normalSystem.toString().contains(RECALL_MARKER))
-            assertTrue(normalUser.toString().contains(RECALL_MARKER))
+            // 线上字节：问题是独立一条 user，召回是紧随其后的另一条合成 user，问题本身不带召回
+            assertEquals(
+                listOf("user", "user"),
+                normalMessages.map { it.jsonObject.getValue("role").jsonPrimitive.content },
+            )
+            assertFalse(normalMessages.first().toString().contains(RECALL_MARKER))
+            assertTrue(normalMessages.last().toString().contains(RECALL_MARKER))
             assertNotNull("positive control cached recall", original.recall)
 
             // Assistant-only continuation after clipping; both an already prepared turn and
