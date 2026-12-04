@@ -157,6 +157,31 @@ internal class RecallWeights private constructor(
     }
 }
 
+/**
+ * 「问题的主干在记忆库里根本没有记录」。
+ *
+ * 纯词面检索的结构性缺陷：一条记忆只要和问题共享几个泛词（「温度」「房贷」），字面就像得能召回，
+ * 哪怕问题真正问的对象（火星、基准利率）在整库一次都没出现过。这类问题**应该返回无答案**，
+ * 而不是把一条沾边的记忆硬凑上去。
+ *
+ * 判定只用整库统计，不用任何白名单：查询的实词字（去掉「的/了/是」这类功能字）里，
+ * 有多少个在整库任何一份记忆里都没出现过。超过一半、且至少 3 个，就认为查询主干不存在。
+ *
+ * 只用于**兜底通道**（实词字面近似、弱命中）：明确的关键词/短语命中不受影响——
+ * 换句话说，「有直接证据」的时候不启用这条，避免误伤换说法但词面有重叠的正常召回。
+ */
+internal object MemoryAbstention {
+    /** 主干不存在的判定：整库没出现过的实词字 ≥3 个，且超过查询实词字的一半。 */
+    private const val MIN_ABSENT_CHARS = 3
+
+    fun queryOutOfLibrary(query: RecallQuery, weights: RecallWeights): Boolean {
+        val chars = query.contentChars
+        if (chars.size < 4) return false
+        val absent = chars.count { (weights.charDocumentFrequency[it] ?: 0) == 0 }
+        return absent >= MIN_ABSENT_CHARS && absent * 2 > chars.size
+    }
+}
+
 private fun ln(value: Double): Double = kotlin.math.ln(value)
 
 internal object MemoryRecallEngine {
@@ -375,6 +400,8 @@ internal object MemoryRecallEngine {
         if (query.contentChars.size < 3 || weights.characterOverlapTotal <= 0.0 || file.isDeleted || file.isOutdated) {
             return null
         }
+        // 兜底通道的前提是「问题上确实有东西可对」：主干在整库都不存在时不算近似，直接弃权。
+        if (MemoryAbstention.queryOutOfLibrary(query, weights)) return null
         val heading = file.headingText
         val body = file.recallBody
         var hits = 0
@@ -627,6 +654,8 @@ internal object MemoryRecallEngine {
     fun scoreWeak(file: MemoryFile, query: RecallQuery, weights: RecallWeights = RecallWeights.NONE): RecallCandidate? {
         if (file.isOutdated || file.isDeleted) return null
         if (targetGapReason(file, query) != null) return null
+        // 与实词字面近似同一条：查询主干在整库不存在时，「可能相关」其实是别的话题，宁可返回空。
+        if (MemoryAbstention.queryOutOfLibrary(query, weights)) return null
         val heading = file.headingText
         val body = file.recallBody.normalizedRecallText()
         var covered = 0.0
