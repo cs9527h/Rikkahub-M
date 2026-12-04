@@ -397,9 +397,12 @@ class MemoryConsolidationEndToEndTest {
             assertTrue(switchedDuringProvider)
             assertEquals("Memory consolidation scope changed", rejected.exceptionOrNull()?.message)
             assertTrue(memory.getFiles(yScope).isEmpty())
-            assertEquals(
-                setOf(pinnedY, explicitNull),
-                consolidator.findPending(privateScope).map { it.conversationId }.toSet()
+            // 项目模式没有私有库：把会话改成「没有项目」之后它不属于任何库，
+            // 私有作用域既不会整理它，也不会在 assistant.id 下报出待整理。
+            assertTrue(
+                "项目模式不应把无项目的会话算进 assistant.id 库：" +
+                    consolidator.findPending(privateScope).map { it.conversationId },
+                consolidator.findPending(privateScope).isEmpty(),
             )
         } finally {
             diskScope.coroutineContext[Job]?.cancelAndJoin()
