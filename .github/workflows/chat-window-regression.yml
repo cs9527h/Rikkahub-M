@@ -62,8 +62,7 @@ jobs:
           git fetch --depth=1 origin "$BASE_SHA"
           changed=$(git diff --name-only FETCH_HEAD HEAD)
           if printf '%s\n' "$changed" | grep -qE \
-            '(ChatList|ChatMessageWindow|ChatScrollAnchor|ChatPage)\.kt|ConversationSession\.kt|ChatService\.kt|ChatWindowScrollRegressionTest|LongChatSendAnchorTest|LongChatSendLifecycleTest|ChatSessionMemoryPssTest|ComposeCompositionLeakTest|LongChatEditDeleteBranchStressTest|chat-window-regression\.yml|run_chat_window_regression\.sh'; then
-            '(ChatList|ChatMessageWindow|ChatScrollAnchor|ChatPage)\.kt|ConversationSession\.kt|ChatService\.kt|ChatWindowScrollRegressionTest|LongChatSendAnchorTest|LongChatSendLifecycleTest|ChatSessionMemoryPssTest|ComposeCompositionLeakTest|ChatComposerOcclusionTest|chat-window-regression\.yml|run_chat_window_regression\.sh'; then
+            '(ChatList|ChatMessageWindow|ChatScrollAnchor|ChatPage)\.kt|ConversationSession\.kt|ChatService\.kt|ChatWindowScrollRegressionTest|LongChatSendAnchorTest|LongChatSendLifecycleTest|ChatSessionMemoryPssTest|ComposeCompositionLeakTest|LongChatEditDeleteBranchStressTest|ChatComposerOcclusionTest|chat-window-regression\.yml|run_chat_window_regression\.sh'; then
             echo relevant=true >> "$GITHUB_OUTPUT"
           else
             echo relevant=false >> "$GITHUB_OUTPUT"
