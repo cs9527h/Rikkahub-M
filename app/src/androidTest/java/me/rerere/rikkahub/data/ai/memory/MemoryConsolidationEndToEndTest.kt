@@ -509,6 +509,9 @@ class MemoryConsolidationEndToEndTest {
                 chatSuggestions = "[]",
                 isPinned = false,
                 config = config?.let { JsonInstant.encodeToString(it) }.orEmpty(),
+                // 与生产写入一致（ConversationRepository）：workspace_id 是 config.workspaceId 的
+                // 索引副本；不写这一列，项目库的「有待整理会话」查询就永远查不到。
+                workspaceId = config?.workspaceId?.toString() ?: "",
             )
         )
         // 一个节点只放一条消息：currentMessages 是「每个节点取 selectIndex 那一条」，
