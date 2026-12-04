@@ -8,8 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -33,7 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import me.rerere.hugeicons.HugeIcons
@@ -48,6 +46,7 @@ import me.rerere.rikkahub.data.presets.PresetKind
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmTheme
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 
@@ -97,8 +96,8 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
     ) { padding ->
         LazyColumn(
             modifier = Modifier.padding(padding),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(RmTheme.spacing.screenPadding.value),
+            verticalArrangement = Arrangement.spacedBy(RmTheme.spacing.snug.value),
         ) {
             item {
                 Text(
@@ -175,8 +174,8 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
             }
             item {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = RmTheme.spacing.sm.value),
+                    horizontalArrangement = Arrangement.spacedBy(RmTheme.spacing.sm.value),
                 ) {
                     TextButton(onClick = { navController.navigate(Screen.SettingMcp) }) {
                         Text("导入自己的 MCP")
@@ -231,7 +230,7 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
             onDismissRequest = { configureWeread = false },
             title = { Text("微信读书授权") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RmTheme.spacing.sm.value)) {
                     Text(
                         "在 weread.qq.com/r/weread-skills 扫码获取 wrk- 开头的 Key。它只保存在本机，不进入聊天、日志或诊断。",
                         style = MaterialTheme.typography.bodySmall,
@@ -262,7 +261,7 @@ private fun SectionTitle(text: String) {
         text,
         style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(top = 8.dp),
+        modifier = Modifier.padding(top = RmTheme.spacing.sm.value),
     )
 }
 
@@ -278,11 +277,17 @@ private fun PresetRow(
     onDelete: () -> Unit,
     onRestore: () -> Unit,
 ) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(RmTheme.spacing.md.value),
+            verticalArrangement = Arrangement.spacedBy(RmTheme.spacing.tight.value),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(item.icon.ifBlank { "•" }, style = MaterialTheme.typography.titleLarge)
-                Column(modifier = Modifier.weight(1f).padding(start = 8.dp)) {
+                Column(modifier = Modifier.weight(1f).padding(start = RmTheme.spacing.sm.value)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(item.name, style = MaterialTheme.typography.titleMedium)
                         if (removed) {
@@ -334,7 +339,7 @@ private fun PresetRow(
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(RmTheme.spacing.xs.value)) {
                 if (removed) {
                     TextButton(onClick = onRestore) { Text("恢复") }
                 } else {
