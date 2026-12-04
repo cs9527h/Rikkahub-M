@@ -59,6 +59,28 @@ class ConversationSessionPageEntryExitTest {
             }
         )
 
+    /**
+     * 等退出后的会话对象被真正回收。
+     *
+     * 注册表已经移除它们，但 `release()` 排的空闲检查是 `scope.launch` 出去的：`cleanup()` 取消之后，
+     * 那个（已取消的）任务还要等调度器把它跑完才会松开最后一个引用。给一个有界窗口（默认 3s，
+     * 远大于排空所需，又小于 5s 的空闲阈值，所以真有一条活着的空闲任务时照样红），期间反复 GC；
+     * 窗口结束仍有存活才判为真持有。
+     */
+    private fun awaitCollected(
+        references: List<WeakReference<ConversationSession>>,
+        timeoutMs: Long = 3_000,
+    ): Int {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        var alive = references.count { it.get() != null }
+        while (alive > 0 && System.currentTimeMillis() < deadline) {
+            System.gc()
+            Thread.sleep(100)
+            alive = references.count { it.get() != null }
+        }
+        return alive
+    }
+
     @Test
     fun enteringAndLeavingThePageReleasesTheSession() = runBlocking {
         val total = 20_000
@@ -93,11 +115,7 @@ class ConversationSessionPageEntryExitTest {
                 rounds += PerfMemoryEvidence.sample(round)
             }
 
-            repeat(3) {
-                System.gc()
-                Thread.sleep(120)
-            }
-            val alive = references.count { it.get() != null }
+            val alive = awaitCollected(references)
             PerfMemoryEvidence.publish(
                 "page-entry-exit",
                 rounds,

@@ -50,8 +50,30 @@ JVM `ConversationSessionManagerTest`：
 
 每次采样（`PerfMemoryEvidence`）记 `totalPss / dalvikPss / nativePss / Java 堆容量与存活量 + 逐轮增量`，
 打成 `RM006_PERF` logcat，由 `scripts/ci/collect_perf_evidence.py` 还原成 `perf/page-entry-exit.csv`
-随 `CI-chat-window-regression` artifact 归档。序列与判定结论见 CI 运行记录与
-`docs/perf/RM006_PSS_CONVERGENCE.md` 第 3 节（同一套采样与判定：末 4 轮每轮增量 < 2MB、末轮 ≤ 第 3 轮 + 20MB）。
+随 `CI-chat-window-regression` artifact 归档。8 轮（20,000 节点 × 200 字符 + 每节点一张图），KB：
+
+```
+round, total_pss, dalvik, native, java_capacity, java_live, delta
+0, 329701, 10196, 13478, 23089, 11608,
+1, 334789, 15895,  4746, 29150, 18231, +5088
+2, 337213, 17751,  4866, 38110, 19635, +2424
+3, 344315, 24363,  4906, 49955, 26083, +7102   <- 稳定态起点
+4, 338035, 18091,  4906, 39238, 19683, -6280   <- 回落（堆容量 49955 → 39238）
+5, 338035, 18091,  4906, 39238, 19683,     0
+6, 338105, 18099,  4918, 39254, 19691,   +70
+7, 337693, 18099,  4918, 39254, 19691,  -412
+# alive_sessions=0
+```
+
+末 4 轮增量 `-6280 / 0 / +70 / -412` KB（上限 2,048KB），末轮低于第 3 轮 6,622KB（上限 +20,480KB）——
+和会话内裁剪那条用例同一个形状：前几轮是 ART 铺堆容量，第 4 → 5 轮收回后彻底平台化。
+
+## 3.1 「退出后仍被持有」的判定窗口
+
+`WeakReference` 断言给 3s 的有界窗口（`awaitCollected`），不是放宽：`release()` 排的空闲检查是
+`scope.launch` 出去的，`cleanup()` 取消之后，那个已取消的任务还要等调度器跑完才松开最后一个引用
+（第一次 CI 就卡在这里：8 个会话里剩 1 个，正是最后一轮那个还在队列里的已取消任务）。
+3s 远大于调度器排空所需，又小于 5s 的空闲阈值 —— 真有一条活着的空闲任务/持有链时照样红。
 
 ## 4. 覆盖矩阵（RM-064 / RM-006 的持有面）
 
