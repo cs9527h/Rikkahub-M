@@ -2,6 +2,10 @@ package me.rerere.rikkahub.ui.pages.chat
 
 import android.os.Debug
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -17,10 +21,12 @@ import java.lang.ref.WeakReference
  *
  * 既有 `ChatHistoryRetentionTest` 只看数据层（窗口坐标 + 堆内会话列表可回收），
  * `ChatSessionMemoryPssTest` 只采样进程 PSS；这里补上缺失的一层：
- * 一个被 Composition `remember` 持有的会话负载，在离开页面（setContent 卸载）之后
+ * 一个被 Composition `remember` 持有的会话负载，在子树离开（条件卸载）之后
  * 必须能被 GC 回收——没有 Compose 快照、Modifier 或全局缓存把它抓住。
  *
  * 口径：
+ * - 整个测试只 `setContent` 一次（重复 setContent 会让 Activity 报
+ *   "already set content"）；进出通过内部 `mounted` 状态条件挂载/卸载子树完成。
  * - 每轮装载一份 20k 节点的合成负载，随后卸载；记录对负载的 WeakReference。
  * - 全部轮次结束后强制 GC，任一引用仍存活即判定泄漏。
  * - 另跑一组反复进出的 PSS 采样，稳定态到末轮涨幅低于 40MB（与既有 PSS 用例同阈值）。
@@ -44,22 +50,30 @@ class ComposeCompositionLeakTest {
 
     @Test
     fun unmountedCompositionReleasesConversationPayload() {
+        var mounted by mutableStateOf(true)
         val references = ArrayList<WeakReference<ConversationPayload>>(6)
 
-        repeat(6) { round ->
-            var held: ConversationPayload? = null
-            compose.setContent {
-                val payload = rememberPayload()
-                held = payload
-                Box(Modifier.testTag("host-$round"))
+        compose.setContent {
+            if (mounted) {
+                val payload = remember {
+                    ConversationPayload(List(20_000) { index -> "node $index:" + "y".repeat(120) })
+                }
+                references += WeakReference(payload)
+                Box(Modifier.testTag("host"))
+            } else {
+                Box(Modifier.testTag("empty"))
             }
-            compose.waitForIdle()
-            references += WeakReference(held!!)
+        }
 
-            // 离开页面：卸载上一段 Composition。
-            compose.setContent { Box(Modifier.testTag("empty")) }
+        repeat(6) {
+            compose.runOnIdle { mounted = false }
+            compose.waitForIdle()
+            compose.runOnIdle { mounted = true }
             compose.waitForIdle()
         }
+        // 最后一轮结束后卸载。
+        compose.runOnIdle { mounted = false }
+        compose.waitForIdle()
 
         repeat(4) {
             System.gc()
@@ -68,7 +82,7 @@ class ComposeCompositionLeakTest {
 
         references.forEachIndexed { round, reference ->
             assertTrue(
-                "第 $round 轮会话负载在 Composition 卸载后仍被持有，存在 Compose/快照/缓存泄漏",
+                "第 $round 轮会话负载在子树卸载后仍被持有，存在 Compose/快照/缓存泄漏",
                 reference.get() == null,
             )
         }
@@ -76,11 +90,16 @@ class ComposeCompositionLeakTest {
 
     @Test
     fun repeatedEnterLeaveDoesNotGrowPss() {
+        var mounted by mutableStateOf(true)
+        compose.setContent {
+            if (mounted) Box(Modifier.testTag("host")) else Box(Modifier.testTag("empty"))
+        }
+
         val samples = ArrayList<Long>(6)
-        repeat(6) { round ->
-            compose.setContent { Box(Modifier.testTag("host-$round")) }
+        repeat(6) {
+            compose.runOnIdle { mounted = true }
             compose.waitForIdle()
-            compose.setContent { Box(Modifier.testTag("empty")) }
+            compose.runOnIdle { mounted = false }
             compose.waitForIdle()
             System.gc()
             Thread.sleep(120)
@@ -94,10 +113,5 @@ class ComposeCompositionLeakTest {
             growth < 40L * 1024,
         )
         assertTrue("PSS 采样异常：${samples.last()}KB", samples.last() > 20_000)
-    }
-
-    @androidx.compose.runtime.Composable
-    private fun rememberPayload(): ConversationPayload = androidx.compose.runtime.remember {
-        ConversationPayload(List(20_000) { index -> "node $index:" + "y".repeat(120) })
     }
 }
