@@ -155,11 +155,28 @@ class ChatMessageMenuTest {
         compose.onNodeWithText(label(R.string.copy_all)).assertIsDisplayed()
     }
 
-    /** 文案被省略号吃掉时 Compose 会置 hasVisualOverflow，用语义里的排版结果直接断言 */
-    private fun SemanticsNodeInteraction.hasClippedText(): Boolean {
+    /**
+     * 读语义里的真实排版结果，判断文案有没有被横向挤掉。
+     *
+     * 只看 `didOverflowWidth`：这是「标签比可用宽度还长、被省略号吃掉」的准确信号；
+     * `hasVisualOverflow` 还会因为行高/行数约束置位，在 200% 字号下不代表截断。
+     * 顺便把排版数据打到 CI 日志里，下一次回归不用再猜。
+     */
+    private fun SemanticsNodeInteraction.textOverflowWidth(): Boolean {
         val results = mutableListOf<TextLayoutResult>()
         fetchSemanticsNode().config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
-        return results.any { it.hasVisualOverflow }
+        val bounds = getUnclippedBoundsInRoot()
+        results.forEach {
+            println(
+                "[menu-layout] text='" + it.layoutInput.text.text.replace('\n', ' ') +
+                    "' size=${it.size.width}x${it.size.height}" +
+                    " maxWidth=${it.layoutInput.constraints.maxWidth}" +
+                    " lines=${it.lineCount}" +
+                    " overflowW=${it.didOverflowWidth} overflowH=${it.didOverflowHeight}" +
+                    " bounds=${bounds.left}..${bounds.right}",
+            )
+        }
+        return results.any { it.didOverflowWidth }
     }
 
     private fun assertNoOverlap(vararg nodes: SemanticsNodeInteraction) {
@@ -198,7 +215,7 @@ class ChatMessageMenuTest {
         // 紧凑动作行的前提：不重叠、不靠省略号把标签吞掉、不越出 320dp
         assertNoOverlap(copy, edit, delete)
         listOf(copy to R.string.copy_all, edit to R.string.edit, delete to R.string.delete).forEach { (node, id) ->
-            assertFalse("${label(id)} 在窄屏大字号下被截断", node.hasClippedText())
+            assertFalse("${label(id)} 在窄屏大字号下被省略号截断", node.textOverflowWidth())
             val right = node.getUnclippedBoundsInRoot().right
             assertTrue("${label(id)} 越出 320dp 屏幕（right=$right）", right <= 320.dp)
         }

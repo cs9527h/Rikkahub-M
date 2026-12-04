@@ -510,7 +510,9 @@ private fun CompactActionButton(
             Text(
                 text = spec.label,
                 style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
+                // 320dp + 200% 字号下标签宁可折成两行，也不要出现省略号：
+                // 菜单项被截成「全部复…」等于让用户猜。
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
