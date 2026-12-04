@@ -16,15 +16,19 @@ import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.memory.MemoryConflictDetector
+import me.rerere.rikkahub.data.ai.memory.MemoryScopes
 import me.rerere.rikkahub.data.ai.memory.MemoryValueGate
 import me.rerere.rikkahub.data.ai.memory.statedFactKeys
+import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.MemoryFile
 import me.rerere.rikkahub.data.repository.MemoryRepository
 import me.rerere.rikkahub.data.repository.MemoryWriteResult
 import java.time.Instant
+import kotlin.uuid.Uuid
 
 object MemoryToolNames {
     const val READ = "memory_read"
+    const val PROJECT_READ = "project_memory_read"
     const val WRITE = "memory_write"
     const val STR_REPLACE = "memory_str_replace"
     const val APPEND = "memory_append"
@@ -56,62 +60,12 @@ fun buildMemoryTools(
     maxListedFiles: Int = Int.MAX_VALUE,
     valueGate: MemoryValueGate? = null,
 ): List<Tool> = listOf(
-    Tool(
+    buildMemoryReadTool(
         name = MemoryToolNames.READ,
         description = "Read one or more memory files. Returns content and version. " +
             "If a result has next_offset, request that offset for the same path to read more.",
-        parameters = {
-            InputSchema.Obj(
-                properties = buildJsonObject {
-                    put("offset", buildJsonObject {
-                        put("type", "integer")
-                        put("description", "Optional character offset for a single path.")
-                    })
-                    put("path", buildJsonObject {
-                        put("type", "array")
-                        put("items", buildJsonObject { put("type", "string") })
-                        put("maxItems", MAX_READ_PATHS)
-                        put("description", "Paths of the files to read, e.g. [\"/topics/food.md\"]")
-                    })
-                },
-                required = listOf("path")
-            )
-        },
-        execute = { args ->
-            // 有些模型只读一个文件时会直接传字符串
-            val paths = when (val path = args.jsonObject["path"]) {
-                is JsonArray -> path.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
-                is JsonPrimitive -> listOfNotNull(path.contentOrNull)
-                else -> emptyList()
-            }.take(MAX_READ_PATHS)
-            if (paths.isEmpty()) error("path is required")
-
-            val files = paths.associateWith { repository.getFile(assistantId, it)?.takeUnless { file -> file.isOutdated } }
-            val requestedOffset = (args.jsonObject["offset"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull()
-                ?.takeIf { paths.size == 1 }?.coerceAtLeast(0) ?: 0
-            var remaining = maxReadChars
-            toolOutput {
-                put("files", buildJsonArray {
-                    files.values.filterNotNull().forEach { file ->
-                        val content = file.recallContent
-                        val offset = requestedOffset.coerceAtMost(content.length)
-                        val text = content.drop(offset).take(remaining).trimEnd { it.isHighSurrogate() }
-                        remaining -= text.length
-                        add(buildJsonObject {
-                            put("path", file.path)
-                            put("version", file.version)
-                            put("content", text)
-                            if (offset + text.length < content.length) put("next_offset", offset + text.length)
-                        })
-                    }
-                })
-                val notFound = files.filterValues { it == null }.keys
-                if (notFound.isNotEmpty()) {
-                    put("not_found", buildJsonArray { notFound.forEach { add(it) } })
-                }
-            }
-        }
-    ),
+        maxReadChars = maxReadChars,
+    ) { paths -> readMemoryFiles(repository, assistantId, paths) },
     Tool(
         name = MemoryToolNames.WRITE,
         description = """
@@ -327,6 +281,101 @@ fun buildMemoryTools(
             }
         }
     ),
+)
+
+/** The workspace ID comes from the effective assistant for this conversation, never tool arguments. */
+internal suspend fun buildProjectMemoryReadToolIfAvailable(
+    repository: MemoryRepository,
+    assistant: Assistant,
+    maxReadChars: Int,
+    workspaceExists: suspend (Uuid) -> Boolean,
+): Tool? {
+    if (!assistant.enableMemory || assistant.useGlobalMemory) return null
+    val workspaceId = assistant.workspaceId ?: return null
+    if (!workspaceExists(workspaceId)) return null
+    val scope = MemoryScopes.projectScope(workspaceId)
+    return buildMemoryReadTool(
+        name = MemoryToolNames.PROJECT_READ,
+        description = "Read additional details for a memory path relevant to this conversation's assigned project. " +
+            "Use a path from project recall or supplied by the user. This is read-only and separate from " +
+            "memory_read, which reads private or global memory. Use next_offset to continue the same path.",
+        maxReadChars = maxReadChars,
+    ) { paths ->
+        if (!workspaceExists(workspaceId)) return@buildMemoryReadTool null
+        val files = readMemoryFiles(repository, scope, paths)
+        // If deletion overlapped a suspended read, don't return the old project content.
+        if (workspaceExists(workspaceId)) files else null
+    }
+}
+
+private suspend fun readMemoryFiles(
+    repository: MemoryRepository,
+    scope: String,
+    paths: List<String>,
+): Map<String, MemoryFile?> =
+    paths.associateWith { repository.getFile(scope, it)?.takeUnless { file -> file.isOutdated } }
+
+private fun buildMemoryReadTool(
+    name: String,
+    description: String,
+    maxReadChars: Int,
+    readFiles: suspend (List<String>) -> Map<String, MemoryFile?>?,
+): Tool = Tool(
+    name = name,
+    description = description,
+    parameters = {
+        InputSchema.Obj(
+            properties = buildJsonObject {
+                put("offset", buildJsonObject {
+                    put("type", "integer")
+                    put("description", "Optional character offset for a single path.")
+                })
+                put("path", buildJsonObject {
+                    put("type", "array")
+                    put("items", buildJsonObject { put("type", "string") })
+                    put("maxItems", MAX_READ_PATHS)
+                    put("description", "Paths of the files to read, e.g. [\"/topics/food.md\"]")
+                })
+            },
+            required = listOf("path")
+        )
+    },
+    execute = execute@{ args ->
+        // 有些模型只读一个文件时会直接传字符串
+        val paths = when (val path = args.jsonObject["path"]) {
+            is JsonArray -> path.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+            is JsonPrimitive -> listOfNotNull(path.contentOrNull)
+            else -> emptyList()
+        }.take(MAX_READ_PATHS)
+        if (paths.isEmpty()) error("path is required")
+
+        val files = readFiles(paths) ?: return@execute toolOutput {
+            put("error", "Project memory for this conversation is no longer available.")
+        }
+        val requestedOffset = (args.jsonObject["offset"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull()
+            ?.takeIf { paths.size == 1 }?.coerceAtLeast(0) ?: 0
+        var remaining = maxReadChars
+        toolOutput {
+            put("files", buildJsonArray {
+                files.values.filterNotNull().forEach { file ->
+                    val content = file.recallContent
+                    val offset = requestedOffset.coerceAtMost(content.length)
+                    val text = content.drop(offset).take(remaining).trimEnd { it.isHighSurrogate() }
+                    remaining -= text.length
+                    add(buildJsonObject {
+                        put("path", file.path)
+                        put("version", file.version)
+                        put("content", text)
+                        if (offset + text.length < content.length) put("next_offset", offset + text.length)
+                    })
+                }
+            })
+            val notFound = files.filterValues { it == null }.keys
+            if (notFound.isNotEmpty()) {
+                put("not_found", buildJsonArray { notFound.forEach { add(it) } })
+            }
+        }
+    }
 )
 
 /** 这次工具调用成功改动的记忆文件路径；不是写工具、还没执行或写入被拒绝时返回 null */
