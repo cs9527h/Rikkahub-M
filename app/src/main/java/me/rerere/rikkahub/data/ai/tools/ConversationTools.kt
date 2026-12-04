@@ -123,13 +123,20 @@ private const val READ_MESSAGE_LENGTH = 12_000
 
 /**
  * 给后台记忆整理用的对话查询工具，只能看到 [assistantIds] 这些助手的对话：
- * 独立记忆库的助手不该读到别的助手的对话内容。
+ * [canRead] 还要检查会话当前是否属于目标记忆库（同一助手的会话可属于不同工作区）。
  */
 fun createMemoryConversationTools(
     conversationRepo: ConversationRepository,
     assistantIds: Set<Uuid>,
+    canRead: suspend (Uuid) -> Boolean = { true },
 ): List<Tool> = listOf(
-    conversationSearchTool { query -> conversationRepo.searchMessagesOfAssistants(query, assistantIds) },
+    conversationSearchTool { query ->
+        val visible = mutableMapOf<Uuid, Boolean>()
+        conversationRepo.searchMessagesOfAssistants(query, assistantIds).filter { result ->
+            val id = runCatching { Uuid.parse(result.conversationId) }.getOrNull() ?: return@filter false
+            visible.getOrPut(id) { canRead(id) }
+        }
+    },
     Tool(
         name = "conversation_read",
         description = """
@@ -163,8 +170,9 @@ fun createMemoryConversationTools(
             val args = it.jsonObject
             val conversation = args["conversation_id"]?.jsonPrimitive?.contentOrNull
                 ?.let { id -> runCatching { Uuid.parse(id) }.getOrNull() }
+                ?.takeIf { id -> canRead(id) }
                 ?.let { id -> conversationRepo.getConversationById(id) }
-                ?.takeIf { conversation -> conversation.assistantId in assistantIds }
+                ?.takeIf { conversation -> conversation.assistantId in assistantIds && canRead(conversation.id) }
                 ?: error("conversation not found")
             val offset = (args["offset"]?.jsonPrimitive?.intOrNull ?: 0).coerceAtLeast(0)
             val limit = (args["limit"]?.jsonPrimitive?.intOrNull ?: READ_DEFAULT_LIMIT).coerceIn(1, READ_MAX_LIMIT)

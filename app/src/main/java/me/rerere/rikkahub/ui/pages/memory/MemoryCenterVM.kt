@@ -58,6 +58,15 @@ internal class MemoryCenterVM(
     val project = projectAccess.observeProject(settings.map { it.memorySettingsAssistant(assistantId) })
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    suspend fun canOpenProjectEditor(scope: String, requestedAssistantId: String): Boolean {
+        fun isCurrentTarget() = settings.value.memorySettingsAssistant(assistantId)?.let { current ->
+            current.id.toString() == requestedAssistantId &&
+                memoryCenterScope(current, scopePreference.value) == scope
+        } == true
+
+        return isCurrentTarget() && projectAccess.canAccess(scope, requestedAssistantId) && isCurrentTarget()
+    }
+
     fun projectFiles(target: ProjectMemoryTarget, deleted: Boolean = false): Flow<List<MemoryFile>> =
         projectAccess.observeAccess(target.scope, target.assistantId).distinctUntilChanged().flatMapLatest { allowed ->
             when {

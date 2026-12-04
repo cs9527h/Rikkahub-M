@@ -33,6 +33,15 @@ internal enum class MemoryProperty(val label: String) {
     SOURCE("来源"),
     COLOR("颜色"),
     QUANTITY("数量"),
+
+    /** 密码与口令：账号出现不代表记过改密码的方法。 */
+    PASSWORD("密码"),
+
+    /**
+     * 生物识别解锁。只收「指纹解锁 / 面容识别」这类完整说法：
+     * 证书「指纹」、凭据「指纹」是另一回事，不能因为两个字相同就把发布笔记当成解锁说明。
+     */
+    BIOMETRIC("指纹或面容解锁"),
 }
 
 internal object MemoryQueryProperties {
@@ -57,6 +66,27 @@ internal object MemoryQueryProperties {
         MemoryProperty.SOURCE to listOf("来源", "出处", "source"),
         MemoryProperty.COLOR to listOf("颜色", "色号", "强调色", "配色", "色板", "color", "theme color"),
         MemoryProperty.QUANTITY to listOf("数量", "多少个", "几瓶", "几盒", "quantity"),
+        MemoryProperty.PASSWORD to listOf("密码", "口令", "passcode"),
+        MemoryProperty.BIOMETRIC to listOf(
+            "指纹解锁", "面容解锁", "人脸解锁", "虹膜解锁", "指纹识别", "面容识别", "生物识别",
+        ),
+    )
+
+    /**
+     * 属性的「取值」形态：记了「5 元」而没有写「票价」两个字，仍然是答了价格。
+     *
+     * 只按属性词判断会把答得上的记忆也丢掉（旧实现「有没有出现『价格』这个词」）。
+     * 这里只收单位明确的形态，避免把编号、版本号当成数量或尺寸。
+     */
+    private val valuePatterns: Map<MemoryProperty, Regex> = mapOf(
+        MemoryProperty.PRICE to Regex("""(?:¥|￥|\d+(?:\.\d+)?\s*(?:元|块|角|美元|欧元|日元|港币))|免费|打折|折扣"""),
+        MemoryProperty.POWER to Regex("""\d+(?:\.\d+)?\s*(?:w|瓦)""", RegexOption.IGNORE_CASE),
+        MemoryProperty.CAPACITY to Regex("""\d+(?:\.\d+)?\s*(?:l|ml|升|毫升)""", RegexOption.IGNORE_CASE),
+        MemoryProperty.SPEED to Regex("""\d+(?:\.\d+)?\s*(?:m/s|km/h|节|转/分)""", RegexOption.IGNORE_CASE),
+        MemoryProperty.DIMENSION to Regex("""\d+(?:\.\d+)?\s*(?:mm|cm|寸|英寸)""", RegexOption.IGNORE_CASE),
+        MemoryProperty.WEIGHT to Regex("""\d+(?:\.\d+)?\s*(?:kg|g|克|千克|斤)""", RegexOption.IGNORE_CASE),
+        MemoryProperty.QUANTITY to Regex("""\d+\s*(?:个|只|瓶|盒|件|张|份)"""),
+        MemoryProperty.CONTACT to Regex("""[\w.+-]+@[\w-]+\.[\w.-]+"""),
     )
 
     private val index: List<Pair<MemoryProperty, String>> =
@@ -75,7 +105,8 @@ internal object MemoryQueryProperties {
     /** 这条记忆里有没有该类属性的任何说法。 */
     fun evidenced(file: MemoryFile, property: MemoryProperty): Boolean {
         val text = (file.headingText + " " + file.recallBody).lowercase(Locale.ROOT)
-        return terms[property].orEmpty().any { text.containsRecallLexeme(it) }
+        if (terms[property].orEmpty().any { text.containsRecallLexeme(it) }) return true
+        return valuePatterns[property]?.containsMatchIn(text) == true
     }
 
     /** 查询问了、但这条记忆完全没提的属性。 */
@@ -85,5 +116,43 @@ internal object MemoryQueryProperties {
     ): List<MemoryProperty> {
         if (query.properties.isEmpty()) return emptyList()
         return query.properties.filterNot { evidenced(file, it) }
+    }
+}
+
+/**
+ * 用户点名的**具体对象**：导出格式（PDF / Markdown / JSON）与同步渠道（微信 / WebDAV / S3）。
+ *
+ * 这类词不是「属性类别」而是「专名」：问「支持导出 PDF 吗」时，只讲 Markdown 的笔记并没有
+ * 答上问题，标题再像也不行。判定方式因此比属性更硬——记忆的标题、别名、正文里必须真的出现
+ * 这个对象，出现同义词才算提过。
+ */
+internal object MemoryQueryTargets {
+    private val targets: List<String> = listOf(
+        "pdf", "word", "docx", "excel", "xlsx", "csv", "markdown", "json", "html", "纯文本",
+        "微信", "钉钉", "telegram", "webdav", "s3", "坚果云", "阿里云盘", "百度网盘", "onedrive", "dropbox",
+    )
+
+    /** 同一个对象的常见别名：记忆写 `docx` 也算回答了「Word」。 */
+    private val aliases: Map<String, Set<String>> = mapOf(
+        "word" to setOf("word", "docx"),
+        "docx" to setOf("word", "docx"),
+        "excel" to setOf("excel", "xlsx"),
+        "xlsx" to setOf("excel", "xlsx"),
+        "markdown" to setOf("markdown", "md"),
+    )
+
+    fun of(normalizedQuery: String): Set<String> =
+        targets.filterTo(LinkedHashSet()) { normalizedQuery.containsRecallLexeme(it) }
+
+    fun evidenced(file: MemoryFile, target: String): Boolean {
+        val text = listOf(file.title, file.description, file.aliases.joinToString(" "), file.recallBody)
+            .joinToString(" ")
+            .lowercase(Locale.ROOT)
+        return aliases[target].orEmpty().plus(target).any { text.containsRecallLexeme(it) }
+    }
+
+    fun missing(file: MemoryFile, query: RecallQuery): List<String> {
+        if (query.targets.isEmpty()) return emptyList()
+        return query.targets.filterNot { evidenced(file, it) }
     }
 }

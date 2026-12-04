@@ -17,7 +17,11 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.provider.Model
@@ -41,9 +45,11 @@ import me.rerere.rikkahub.data.db.AppDatabase
 import me.rerere.rikkahub.data.db.AppDatabaseFactory
 import me.rerere.rikkahub.data.db.entity.ConversationEntity
 import me.rerere.rikkahub.data.db.entity.MessageNodeEntity
+import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.db.fts.MessageFtsManager
 import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.model.Assistant
+import me.rerere.rikkahub.data.model.ConversationConfig
 import me.rerere.rikkahub.data.model.MemoryFile
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.repository.FilesRepository
@@ -52,6 +58,7 @@ import me.rerere.rikkahub.utils.JsonInstant
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -247,12 +254,140 @@ class MemoryConsolidationEndToEndTest {
         Unit
     }
 
+    @Test
+    fun projectBatchAndHistoryToolsCannotReadPinnedOtherOrUnassignedConversations() = runBlocking {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val folder = Files.createTempDirectory(app.cacheDir.toPath(), "consolidation-project-").toFile()
+        val context = object : ContextWrapper(app) {
+            override fun getApplicationContext(): Context = this
+            override fun getNoBackupFilesDir() = File(folder, "consent").apply { mkdirs() }
+            override fun getCacheDir() = folder
+        }
+        val diskScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val filesScope = AppScope()
+        val settings = SettingsStore(PreferenceDataStoreFactory.create(scope = diskScope) {
+            File(folder, "project.preferences_pb")
+        }, diskScope)
+        val db = AppDatabaseFactory.create(context, File(folder, "consolidation.db").absolutePath)
+        try {
+            val x = Uuid.random()
+            val y = Uuid.random()
+            val removed = Uuid.random()
+            val now = System.currentTimeMillis()
+            for (id in listOf(x, y, removed)) {
+                db.workspaceDao().upsert(WorkspaceEntity(
+                    id = id.toString(),
+                    name = "synthetic workspace",
+                    root = File(folder, id.toString()).absolutePath,
+                    createdAt = now,
+                    updatedAt = now,
+                ))
+            }
+            val model = Model(modelId = "synthetic-background-project", abilities = listOf(ModelAbility.TOOL))
+            val provider = ProviderSetting.OpenAI(name = "synthetic", models = listOf(model))
+            val assistant = Assistant(enableMemory = true, workspaceId = x, writeToProjectMemory = true)
+            withTimeout(10_000) { settings.awaitLoaded() }
+            settings.update { it.copy(assistants = listOf(assistant), providers = listOf(provider), memoryModelId = model.id) }
+            val fixture = MemoryWritingProvider()
+            val providers = ProviderManager(OkHttpClient(), context) { _, _ -> error("no credentials expected") }
+            providers.registerProvider("openai", fixture)
+            val conversations = conversationRepository(context, db, filesScope)
+            val memory = MemoryRepository(db.memoryDao())
+            val consolidator = MemoryConsolidator(
+                providers, UsageRecorder(db.usageRecordDao(), diskScope), memory, conversations,
+                db.memoryConsolidationDao(), settings,
+            )
+            suspend fun source(config: ConversationConfig?, marker: String): Uuid {
+                val id = Uuid.random()
+                insertConversation(db, id, assistant.id, config, "quartzfixture $marker")
+                MessageFtsManager(db).indexConversation(checkNotNull(conversations.getConversationById(id)))
+                return id
+            }
+            val defaultX = source(null, "defaultfixture")
+            val pinnedX = source(ConversationConfig(workspaceId = x), "allowedfixture")
+            val pinnedY = source(ConversationConfig(workspaceId = y), "foreignfixture")
+            val explicitNull = source(ConversationConfig(), "privatefixture")
+            val stale = source(ConversationConfig(workspaceId = removed), "deletedfixture")
+            val malformed = source(null, "malformedfixture")
+            db.conversationDao().updateConfig(malformed.toString(), "{", "[]", "[]", "")
+            db.workspaceDao().deleteById(removed.toString())
+
+            val xScope = MemoryScopes.projectScope(x)
+            val yScope = MemoryScopes.projectScope(y)
+            val privateScope = assistant.id.toString()
+            val allowed = setOf(defaultX, pinnedX)
+            val denied = setOf(pinnedY, explicitNull, stale, malformed)
+            var checkedProvider = false
+            fixture.inspect = { messages, params ->
+                if (!checkedProvider) {
+                    checkedProvider = true
+                    val payload = messages.joinToString("\n") { it.toText() }
+                    assertTrue("defaultfixture" in payload && "allowedfixture" in payload)
+                    for (excluded in listOf("foreignfixture", "privatefixture", "deletedfixture", "malformedfixture")) {
+                        assertFalse("A different project's history was put into the provider input", excluded in payload)
+                    }
+                    val found = params.tools.single { it.name == "conversation_search" }.execute(
+                        buildJsonObject { put("query", "quartzfixture") },
+                    ).single() as UIMessagePart.Text
+                    val ids = Json.parseToJsonElement(found.text).jsonArray.map {
+                        it.jsonObject.getValue("conversation_id").jsonPrimitive.content
+                    }.toSet()
+                    assertEquals(allowed.map { it.toString() }.toSet(), ids)
+                    val read = params.tools.single { it.name == "conversation_read" }
+                    val readBack = read.execute(buildJsonObject { put("conversation_id", pinnedX.toString()) })
+                        .single() as UIMessagePart.Text
+                    assertTrue("allowedfixture" in readBack.text)
+                    for (id in denied) {
+                        assertEquals("conversation not found", runCatching {
+                            read.execute(buildJsonObject { put("conversation_id", id.toString()) })
+                        }.exceptionOrNull()?.message)
+                    }
+                }
+            }
+            // Call the actual worker with the mixed input, even if a caller queued the wrong conversation IDs.
+            val run = consolidator.consolidate(xScope, allowed + (denied - malformed), fullReview = false)
+            assertTrue(checkedProvider)
+            assertEquals(allowed, run?.advancedConversations)
+            assertEquals(listOf("/topics/e2e.md"), run?.changedPaths)
+            for (id in denied) assertNull(db.memoryConsolidationDao().getConsolidatedAt(id.toString()))
+
+            val remainingScopes = consolidator.memoryIdsWithUpdates()
+            assertEquals(setOf(yScope, privateScope), remainingScopes.toSet())
+            assertEquals(listOf(pinnedY), consolidator.findPending(yScope).map { it.conversationId })
+            assertEquals(listOf(explicitNull), consolidator.findPending(privateScope).map { it.conversationId })
+            assertNull(consolidator.pendingOf(checkNotNull(conversations.getConversationById(stale))))
+            assertTrue(consolidator.findPending(xScope).isEmpty())
+            assertTrue(memory.getFiles(yScope).isEmpty())
+            assertTrue(memory.getFiles(privateScope).isEmpty())
+
+            var switchedDuringProvider = false
+            fixture.inspect = { _, _ ->
+                switchedDuringProvider = true
+                db.conversationDao().updateConfig(
+                    pinnedY.toString(), JsonInstant.encodeToString(ConversationConfig()), "[]", "[]", "",
+                )
+            }
+            val rejected = runCatching { consolidator.consolidate(yScope, setOf(pinnedY), fullReview = false) }
+            assertTrue(switchedDuringProvider)
+            assertEquals("Memory consolidation scope changed", rejected.exceptionOrNull()?.message)
+            assertTrue(memory.getFiles(yScope).isEmpty())
+            assertEquals(setOf(pinnedY, explicitNull), consolidator.findPending(privateScope).map { it.conversationId }.toSet())
+        } finally {
+            diskScope.coroutineContext[Job]?.cancelAndJoin()
+            filesScope.coroutineContext[Job]?.cancelAndJoin()
+            db.close()
+            folder.deleteRecursively()
+        }
+        Unit
+    }
+
     // ---- 夹具 ----
 
     /** 第一次请求返回一次 memory_write 工具调用；工具执行完后返回普通文本，让 agent 循环收尾 */
     private class MemoryWritingProvider : Provider<ProviderSetting.OpenAI> {
         var attempts = 0
         @Volatile var returnBlank = false
+        var inspect: (suspend (List<UIMessage>, TextGenerationParams) -> Unit)? = null
 
         override suspend fun listModels(providerSetting: ProviderSetting.OpenAI) = emptyList<Model>()
 
@@ -268,6 +403,7 @@ class MemoryConsolidationEndToEndTest {
             params: TextGenerationParams,
         ): TextGenerationResult {
             attempts++
+            inspect?.invoke(messages, params)
             if (returnBlank) return TextGenerationResult(
                 id = "fixture-blank",
                 model = params.model.modelId,
@@ -313,7 +449,13 @@ class MemoryConsolidationEndToEndTest {
         messageFtsManager = MessageFtsManager(db),
     )
 
-    private suspend fun insertConversation(db: AppDatabase, conversationId: Uuid, assistantId: Uuid) {
+    private suspend fun insertConversation(
+        db: AppDatabase,
+        conversationId: Uuid,
+        assistantId: Uuid,
+        config: ConversationConfig? = null,
+        fact: String = FACT,
+    ) {
         // The stored update time must follow both messages, even if SQL/serialization takes
         // several milliseconds. Rediscovery compares updateAt to the first user's checkpoint.
         val now = System.currentTimeMillis()
@@ -330,6 +472,7 @@ class MemoryConsolidationEndToEndTest {
                 updateAt = now,
                 chatSuggestions = "[]",
                 isPinned = false,
+                config = config?.let { JsonInstant.encodeToString(it) }.orEmpty(),
             )
         )
         // 一个节点只放一条消息：currentMessages 是「每个节点取 selectIndex 那一条」，
@@ -341,7 +484,7 @@ class MemoryConsolidationEndToEndTest {
                     id = Uuid.random().toString(),
                     conversationId = conversationId.toString(),
                     nodeIndex = 0,
-                    messages = JsonInstant.encodeToString(listOf(UIMessage.user(FACT).copy(createdAt = userTime))),
+                    messages = JsonInstant.encodeToString(listOf(UIMessage.user(fact).copy(createdAt = userTime))),
                     selectIndex = 0,
                 ),
                 MessageNodeEntity(

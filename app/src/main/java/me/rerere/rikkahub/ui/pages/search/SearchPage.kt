@@ -299,7 +299,10 @@ private fun SearchResultItem(
     result: MessageSearchResult,
     onClick: () -> Unit,
 ) {
+    // RM-019：命中片段只换底色时，正文色在黑色主题浅色方案里是「深灰压深灰」（1.57:1）。
+    // 同步换成 onTertiaryContainer，才是 M3 规定的容器色配对（7 套主题里最低 4.75:1）。
     val highlightColor = MaterialTheme.colorScheme.tertiaryContainer
+    val highlightTextColor = MaterialTheme.colorScheme.onTertiaryContainer
     val untitled = stringResource(R.string.search_page_untitled)
     val snippetText = buildAnnotatedString {
         val snippet = result.snippet
@@ -319,7 +322,7 @@ private fun SearchResultItem(
                 break
             }
             val matched = snippet.substring(start + 1, end)
-            withStyle(SpanStyle(background = highlightColor)) {
+            withStyle(SpanStyle(color = highlightTextColor, background = highlightColor)) {
                 append(matched)
             }
             index = end + 1

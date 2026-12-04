@@ -174,8 +174,20 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
                 if (file.isOutdated || file.isDeleted) continue
                 val candidate = MemoryRecallEngine.score(file, recallQuery, weights)
                 if (candidate == null) {
+                    val targetGap = MemoryRecallEngine.targetGapReason(file, recallQuery)
                     val missingProperties = MemoryQueryProperties.missing(file, recallQuery)
-                    if (missingProperties.isNotEmpty()) {
+                    if (targetGap != null) {
+                        // 点名要的格式/渠道根本没记，标题再像也不算答上
+                        countReason("缺少所问对象")
+                        filtered++
+                        record(
+                            RecallDecision(
+                                path = file.path,
+                                outcome = RecallOutcome.FILTERED_UNANSWERABLE_TARGET,
+                                reason = targetGap,
+                            )
+                        )
+                    } else if (missingProperties.isNotEmpty()) {
                         val label = missingProperties.joinToString("、") { it.label }
                         countReason("缺少属性：$label")
                         filtered++
