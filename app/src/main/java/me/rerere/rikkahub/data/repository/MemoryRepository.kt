@@ -72,7 +72,8 @@ class MemoryRepository(
         /** 单次向量补召回最多扫描的记忆数；超过就直接回退关键词，宁可少召回也不卡聊天。 */
         private const val VECTOR_SCAN_LIMIT = 2_000
         private const val VECTOR_TOP = 4
-        private const val VECTOR_MIN_COSINE = 0.35f
+        /** 兜底阈值：只在拿不到 provider 自己的准入阈值时使用。 */
+        private const val DEFAULT_VECTOR_MIN_COSINE = 0.42f
         /** 向量候选分数上限 7，低于关键词最低门槛 8，永远排在明确命中之后。 */
         private const val VECTOR_SCORE_SCALE = 7f
     }
@@ -342,7 +343,9 @@ class MemoryRepository(
                         if (!MemoryRecallEngine.vectorCandidateAllowed(file, recallQuery)) return@mapNotNull null
                         val vector = vectorCache.get(file) ?: return@mapNotNull null
                         val cosine = cosineSimilarity(vector, queryVector) ?: return@mapNotNull null
-                        if (cosine < VECTOR_MIN_COSINE) return@mapNotNull null
+                        // 准入阈值以 provider 为准：本地词面向量与真 embedding 的分值分布不同，
+                        // 写死一个常量会让其中一条路径永远不触发（或永远放行）。
+                        if (cosine < (embeddingProvider?.minCosine ?: DEFAULT_VECTOR_MIN_COSINE)) return@mapNotNull null
                         file to cosine
                     }.sortedByDescending { it.second }
                         .take(VECTOR_TOP)
