@@ -242,10 +242,6 @@ internal object MemoryRecallEngine {
      * 45% 词覆盖率，并且必须同时命中库里少见的查询二元组，防止只撞几个通用字的记忆混进来。
      */
     private const val COVERAGE_RESCUE_FLOOR = 0.55
-    /** 弱命中兜底的最低加权覆盖度：低于它只是撞了几个通用字，宁可这轮空结果。 */
-    private const val WEAK_SEM_FLOOR = 0.30
-    /** 弱命中不要求稀有二元组证据所需的更高覆盖度 */
-    private const val STRONG_WEAK_SEM = 0.50
 
     /**
      * 功能字：由它们组成的二元组多半是跨词边界的噪音（「布前」「查什」「前问」），
@@ -772,15 +768,10 @@ internal object MemoryRecallEngine {
             val rareHit = matchedChars.any { (weights.charWeights[it] ?: 0.0) >= weights.maxCharWeight * 0.5 }
             if (charCoverage < WEAK_MIN_CHAR_COVERAGE && !rareHit) return null
         }
-        // 弱命中再加一道加权覆盖：低于兜底下限说明只是撞了几个通用字（「吉他调音」↔ 孩子课表），
-        // 塞进上下文只会把预算花在另一个主题上；宁可这轮空结果。
-        // 覆盖度够高（换说法但确实在讲同一件事）时不必强求稀有二元组；只是「撞了一个词」不行。
+        // 兜底只调排序，不再加新门槛：原有覆盖率/汉字覆盖已经拦住「撞几个通用字」的记忆；
+        // 实测再加一层覆盖度下限会把「加字段会不会清库」这类短问整条丢成空结果
+        // （独立集空结果从 2 条涨到 4 条），而排序分已经足够让更贴题的弱命中靠前。
         val sem = semanticCoverage(file, query, weights)
-        if (sem < WEAK_SEM_FLOOR) return null
-        val rareBigramEvidence = query.contentBigrams.any { bigram ->
-            weights.isRareBigram(bigram) && (heading.contains(bigram) || body.contains(bigram))
-        }
-        if (!rareBigramEvidence && sem < STRONG_WEAK_SEM) return null
         val score = 6 + (coverage * 10).toInt() + (sem * 8).toInt() + file.importance * 3
         return RecallCandidate(
             file = file,
