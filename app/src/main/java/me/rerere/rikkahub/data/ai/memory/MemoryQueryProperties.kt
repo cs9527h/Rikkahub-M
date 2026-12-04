@@ -120,7 +120,7 @@ internal object MemoryQueryProperties {
         MemoryProperty.PRICE to Regex("[¥￥]|[0-9]+\\s*(元|块|角|钱)|价格|价钱|费用|票价|收费|成本|预算|房租|租金"),
         MemoryProperty.CONTACT to Regex("电话|手机|联系方式|邮箱|email|phone|@|[0-9]{7,}"),
         MemoryProperty.ADDRESS to Regex("省|市|区|县|镇|街道|路|街|号|层|楼|地址|门牌|github|https?://|镜像|下载源|服务器|域名"),
-        MemoryProperty.COLOR to Regex("颜色|色号|红色|蓝色|绿色|白色|黑色|灰色|黄色|紫色|深色|浅色|color|theme"),
+        MemoryProperty.COLOR to Regex("颜色|色号|红色|蓝色|绿色|白色|黑色|灰色|黄色|紫色|深色|浅色|color|theme|[黄红蓝绿白黑灰紫橙粉](?:袋|箱|桶|标签|线|帽|衣服|色)"),
     )
 
     /** 查询里出现的属性；同一类属性只记一次。 */

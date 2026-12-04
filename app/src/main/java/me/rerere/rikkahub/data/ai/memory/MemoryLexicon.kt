@@ -165,7 +165,7 @@ internal object MemoryLexicon {
         conceptGroups.map { concept ->
             concept to concept.terms
                 .map { it.normalizeForRecall() }
-                .filter { it.isNotEmpty() && !isGeneric(it) }
+                .filter { it.isNotEmpty() }
                 .distinct()
         }
     }

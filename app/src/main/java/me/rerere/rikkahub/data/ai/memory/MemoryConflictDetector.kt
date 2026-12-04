@@ -63,7 +63,7 @@ object MemoryConflictDetector {
         // 冲突只看「会被当作结论」的数字：金额、数量、日期这类。紧跟时长/次数单位的中文数字
         // （一小时、两次）是描述习惯而不是结论，拿它当冲突会把「周末多看一小时」误判成矛盾。
         val numbers = conflictNumbers(timeNormalized)
-        val numberTemplate = punctuation.replace(digits.replace(timeNormalized, ""), "")
+        val numberTemplate = punctuation.replace(chineseNumbers.replace(digits.replace(timeNormalized, " "), " "), "")
         val negated = englishNegation.containsMatchIn(canonical) || chineseNegation.containsMatchIn(canonical)
         val duplicateKey = normalized to numbers
     }
@@ -122,7 +122,7 @@ object MemoryConflictDetector {
         val oldNumbers = existing.numbers
         val sameTemplate = incoming.numberTemplate.length >= 3 && incoming.numberTemplate == existing.numberTemplate
         if (newNumbers.isNotEmpty() && oldNumbers.isNotEmpty() && newNumbers != oldNumbers &&
-            (sameTemplate || similarity >= MIN_SIMILARITY || similarity >= NUMBER_CONFLICT_SIMILARITY)
+            newNumbers.size == oldNumbers.size && (sameTemplate || similarity >= MIN_SIMILARITY)
         ) {
             return "同一件事的数字不一致"
         }
@@ -186,8 +186,9 @@ object MemoryConflictDetector {
         val out = mutableListOf<String>()
         digits.findAll(text).forEach { out += it.value.replace(",", "").replace('−', '-').trimEnd('.') }
         chineseNumbers.findAll(text).forEach { match ->
-            val next = text.getOrNull(match.range.last + 1)
-            if (next != null && next in DURATION_UNITS) return@forEach
+            val nextIndex = match.range.last + 1
+            val next = text.getOrNull(nextIndex)
+            if (next != null && (next in DURATION_UNITS || text.startsWith("小时", nextIndex))) return@forEach
             chineseNumberToInt(match.value)?.let { out += it.toString() }
         }
         return out
