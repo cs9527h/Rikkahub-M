@@ -41,6 +41,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.uuid.Uuid
 
+@ChatWindowGate
 @RunWith(AndroidJUnit4::class)
 class LongChatSendAnchorTest {
     @get:Rule val compose = createComposeRule()

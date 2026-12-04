@@ -1,30 +1,35 @@
 #!/usr/bin/env bash
-# 长会话窗口/分页/锚点的真实 LazyColumn 回归（模拟器）：
-# 1) ChatWindowScrollRegressionTest：窗口换全量、流式追加、读历史不被拽回、锚点跨窗口；
-# 2) LongChatSendAnchorTest：万/两万条会话发送、流式、结束与“加载更早”视口；
-# 3) LongChatSendLifecycleTest：发送→流式→生成结束裁剪→再次发送的连续回合；
-# 4) ChatSessionMemoryPssTest：万条会话反复开合，PSS 不持续增长。
+# 长会话窗口/分页/锚点的真实 LazyColumn 回归（模拟器）：窗口换全量、流式追加、读历史不被拽回、
+# 锚点跨窗口、万条会话发送与“加载更早”视口、发送→流式→裁剪→再发送、反复开合的 PSS 采样等。
+#
+# 参加的用例类**不在本脚本里维护**，由 `@ChatWindowGate` 注解自动发现（见
+# app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat/ChatWindowGate.kt）。新增用例只在自己
+# 的新文件上加注解即可进门禁，不需要改本脚本或 workflow——“每加一个测试就要改两个共享门禁文件”
+# 曾是并行 PR 反复冲突的根源（#508 / #511 / #516）。
 #
 # 只由 chat-window-regression.yml 在相关文件变化时调用。
 #
-# 每个类单独跑一次 connectedAndroidTest：实测把三个类用逗号塞进 class 过滤时，runner 只执行
-# 第一个类（XML 恒为 cases=4），后两个类从未真正进入门禁，校验必然报 “required class not
+# 每个类单独跑一次 connectedAndroidTest：实测把多个类用逗号塞进 class 过滤时，runner 只执行
+# 第一个类（XML 恒为 cases=4），其余类从未真正进入门禁，校验必然报 “required class not
 # executed”。逐类执行、逐类存档 XML，再统一校验每个类都真实跑过。
 set -euo pipefail
 
-classes=(
-  me.rerere.rikkahub.ui.pages.chat.ChatWindowScrollRegressionTest
-  me.rerere.rikkahub.ui.pages.chat.LongChatSendAnchorTest
-  me.rerere.rikkahub.ui.pages.chat.LongChatSendLifecycleTest
-  # RM-006/RM-064：万条会话反复开合的进程 PSS 采样
-  me.rerere.rikkahub.ui.pages.chat.ChatSessionMemoryPssTest
-  # RM-006/RM-064：Composition 卸载后会话负载可回收、反复进出 PSS 不持续上涨
-  me.rerere.rikkahub.ui.pages.chat.ComposeCompositionLeakTest
-  # RM-002：长会话编辑/删除/分叉/翻页的压力回归
-  me.rerere.rikkahub.ui.pages.chat.LongChatEditDeleteBranchStressTest
-  # RM-004：键盘弹出不遮挡输入框、反复 IME 切换列表不漂移
-  me.rerere.rikkahub.ui.pages.chat.ChatComposerOcclusionTest
-)
+# 参加的类由 @ChatWindowGate 注解自动发现（见 ChatWindowGate.kt）：新增用例只在新文件里
+# 加注解，不再改本脚本与 workflow，避免并行 PR 在这两个共享文件上反复冲突。
+test_sources=app/src/androidTest/java/me/rerere/rikkahub/ui/pages/chat
+classes=()
+while IFS= read -r source; do
+  package=$(awk '/^package[[:space:]]/{print $2; exit}' "$source" | tr -d '\r')
+  [[ -n "$package" ]] || { echo "::error title=门禁用例缺 package::$source"; exit 1; }
+  classes+=("$package.$(basename "$source" .kt)")
+done < <(grep -rl --include='*.kt' -- '@ChatWindowGate' "$test_sources" | sort)
+
+if (( ${#classes[@]} == 0 )); then
+  echo "::error title=门禁用例自动发现为空::在 $test_sources 下没有找到带 @ChatWindowGate 的类"
+  exit 1
+fi
+echo "== discovered ${#classes[@]} gate classes:"
+printf '  %s\n' "${classes[@]}"
 
 results=app/build/outputs/androidTest-results
 reports=app/build/reports/androidTests

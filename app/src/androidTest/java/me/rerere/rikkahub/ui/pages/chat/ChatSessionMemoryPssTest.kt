@@ -20,6 +20,7 @@ import org.junit.runner.RunWith
  * - 第 3 轮之后进入稳定态，取 `totalPss` 序列；
  * - 允许 40MB 浮动（模拟器 GC 时机与 dex 缓存都会抖），超过即判定为持续增长。
  */
+@ChatWindowGate
 @RunWith(AndroidJUnit4::class)
 class ChatSessionMemoryPssTest {
 

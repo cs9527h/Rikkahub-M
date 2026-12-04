@@ -49,6 +49,7 @@ import kotlin.uuid.Uuid
  * 用户报告的正是「发送后跳回较早历史，生成结束又跳回底部」。真实 LazyColumn + 真实
  * [ChatMessageWindowState]，管线与 ChatList 一致（rebase → subList → items(key=id) → 顶部行偏移）。
  */
+@ChatWindowGate
 @RunWith(AndroidJUnit4::class)
 class LongChatSendLifecycleTest {
     @get:Rule
