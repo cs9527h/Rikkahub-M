@@ -93,7 +93,7 @@ WORKFLOW_MANIFEST: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "rm001-startup-notification-channels.yml": (frozenset({"pull_request", "workflow_dispatch"}), frozenset()),
     "rm002-integrated-anchor-evidence.yml": (frozenset({"pull_request", "workflow_dispatch"}), frozenset()),
     "chat-window-regression.yml": (frozenset({"pull_request", "push", "workflow_dispatch"}), frozenset()),
-    "regression-evidence.yml": (frozenset({"pull_request"}), frozenset()),
+    "regression-evidence.yml": (frozenset({"pull_request", "push"}), frozenset()),
     "rm002-paged-anchor-handshake.yml": (frozenset({"pull_request", "workflow_dispatch"}), frozenset()),
     "rm051-managed-restore-evidence.yml": (frozenset({"pull_request", "workflow_dispatch"}), frozenset()),
     "source-inventory.yml": (frozenset({"pull_request", "workflow_dispatch"}), frozenset()),
