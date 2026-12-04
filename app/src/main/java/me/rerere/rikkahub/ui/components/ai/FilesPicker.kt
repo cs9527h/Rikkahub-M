@@ -34,7 +34,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +47,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.uuid.Uuid
 import me.rerere.ai.provider.Model
 import me.rerere.ai.registry.ModelProviderKind
@@ -134,7 +134,9 @@ internal fun FilesPicker(
     val allowVideoAttachments = capabilities?.canVideo ?: true
     val navController = LocalNavController.current
     val workspaceRepository: WorkspaceRepository = koinInject()
-    val workspaces by workspaceRepository.listFlow().collectAsState(initial = emptyList())
+    // 工作区列表同样是数据库 Flow：选择器的 sheet 在后台不需要跟着表变化重组（RM-007）
+    val workspaces by workspaceRepository.listFlow()
+        .collectAsStateWithLifecycle(initialValue = emptyList())
 
     val boundWorkspace = remember(workspaces, assistant.workspaceId) {
         workspaces.find { it.id == assistant.workspaceId?.toString() }
