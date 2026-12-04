@@ -94,7 +94,7 @@ class MemoryVectorRecallTest {
     @Test
     fun vectorSurfacesSemanticMatchThatKeywordsCannotReach() {
         val keywordHit = memory("a.md", "部署", "gradle 打包 apk 并签名")
-        val semanticOnly = memory("b.md", "发布", "上传安装包到商店时填写版本说明")
+        val semanticOnly = memory("b.md", "会议安排", "周三下午三点在三楼会议室开评审会")
         val files = listOf(keywordHit, semanticOnly)
         val query = MemoryRecallEngine.analyze("gradle 打包 apk")
 
@@ -142,7 +142,7 @@ class MemoryVectorRecallTest {
     @Test
     fun keywordHitStaysAheadOfSemanticOnlyCandidate() {
         val keywordHit = memory("a.md", "部署", "gradle 打包 apk 并签名")
-        val semanticOnly = memory("b.md", "发布", "上传安装包到商店时填写版本说明")
+        val semanticOnly = memory("b.md", "会议安排", "周三下午三点在三楼会议室开评审会")
         val files = listOf(keywordHit, semanticOnly)
         val vectors = indexOf(
             keywordHit to floatArrayOf(1f, 0f),

@@ -113,6 +113,9 @@ private fun mergeRecalls(recalls: List<RecallResult>): RecallResult {
         broad = broad,
         filterReasons = filterReasons,
         decisions = decisions,
+        vectorFallback = recalls.any { it.vectorFallback },
+        vectorFallbackReason = recalls.firstNotNullOfOrNull { it.vectorFallbackReason },
+        vectorUsed = recalls.any { it.vectorUsed },
     )
 }
 

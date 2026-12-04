@@ -29,6 +29,7 @@ enum class MemoryDropReason(val label: String) {
     TRANSIENT_TASK("临时任务，不是长期信息"),
     FICTIONAL("虚构、设定或引用内容"),
     SECRET("包含凭据或证件类内容"),
+    META_COMMENTARY("只是对话过程描述，不是长期事实"),
     DUPLICATE("和已有的记忆重复"),
 }
 
@@ -89,6 +90,18 @@ object MemoryValueGate {
     private val wrappedInQuotes = Regex("^[\"“'‘「『].*[\"”'’」』]$", RegexOption.DOT_MATCHES_ALL)
 
     /**
+     * 对话过程描述：记「用户问过什么」没有长期价值，真正要记的是问题背后的事实。
+     * 只匹配句首的言语行为，避免把「我问过房东，他说下周修」这类仍然包含事实的句子误杀。
+     */
+    private val metaCommentary = Regex(
+        "^(用户|助手|助理|模型)(当时)?(问|询问|说|表示|提到|感谢|回复|回答|发送|发来|要求|解释|说明|介绍|总结)|" +
+            "^(本轮|这次对话|本次对话|这一轮)[^，。；,;]{0,6}(问|询问|说|表示|提到|感谢|回复|回答)",
+    )
+
+    private fun isMetaCommentary(text: String): Boolean =
+        metaCommentary.containsMatchIn(text)
+
+    /**
      * 问句判定：句末问号、句末「吗/呢」，或句子里带疑问词。
      *
      * 长期记忆里不该出现「数据库版本是多少」这种句子：它没有陈述任何事实，写进去以后每轮召回
@@ -105,7 +118,15 @@ object MemoryValueGate {
         if (text.endsWith("?") || text.endsWith("？")) return true
         val body = text.removeSuffix("。")
         if (body.endsWith("吗") || body.endsWith("呢")) return true
-        return questionMarkers.any { it in body }
+        // 以疑问词开头，无论长短都是问句。
+        val startsQuestion = listOf(
+            "有没有", "是否", "能不能", "可不可以", "要不要", "会不会", "是不是",
+            "多少", "几个", "几号", "几点", "几天", "几年", "怎么", "为什么", "如何", "哪个", "哪些", "哪位", "哪里", "哪儿", "谁", "什么",
+        )
+        if (startsQuestion.any { body.startsWith(it) }) return true
+        // 疑问词出现在句子中间时，只有短句才按问句处理：
+        // 「点菜前必须确认有没有花生成分」是陈述，不是问句。
+        return body.length <= 18 && questionMarkers.any { it in body }
     }
 
     fun judge(input: MemoryFactInput, storedKeys: Set<String> = emptySet()): MemoryFactVerdict {
@@ -116,6 +137,10 @@ object MemoryValueGate {
         // 但把它记成「太短」会让用户以为系统差点记下了什么。
         if (isFillerOnly(text)) {
             return MemoryFactVerdict(key, keep = false, reason = MemoryDropReason.FILLER_ONLY, text = text)
+        }
+        // 「用户问我明天天气怎么样」既像问句又像元叙述；先按对话过程描述丢弃，原因码更准确。
+        if (isMetaCommentary(text)) {
+            return MemoryFactVerdict(key, keep = false, reason = MemoryDropReason.META_COMMENTARY, text = text)
         }
         if (looksLikeQuestion(text)) {
             return MemoryFactVerdict(key, keep = false, reason = MemoryDropReason.QUESTION_ONLY, text = text)
@@ -150,21 +175,50 @@ object MemoryValueGate {
         return MemoryFactVerdict(key, keep = true, text = fact)
     }
 
-    /** 批量判定：批内重复（大小写/标点/全半角不同）只保留第一条。 */
+    /** 批量判定：批内重复（大小写/标点/全半角不同，或只差几个虚词）只保留第一条。 */
     fun judgeAll(inputs: List<MemoryFactInput>, storedKeys: Set<String> = emptySet()): MemoryGateResult {
         val seen = storedKeys.toMutableSet()
+        val seenFacts = mutableListOf<String>()
         val kept = mutableListOf<MemoryFactVerdict>()
         val dropped = mutableListOf<MemoryFactVerdict>()
         for (input in inputs) {
             val verdict = judge(input, seen)
             if (verdict.keep) {
+                if (seenFacts.any { nearDuplicate(it, verdict.text) }) {
+                    dropped += verdict.copy(keep = false, reason = MemoryDropReason.DUPLICATE)
+                    continue
+                }
                 seen += verdict.key
+                seenFacts += verdict.text
                 kept += verdict
             } else {
                 dropped += verdict
             }
         }
         return MemoryGateResult(kept, dropped)
+    }
+
+    /**
+     * 近似重复：归一化后字符二元组重合度 ≥ 0.9，且数字/否定极性一致。
+     *
+     * 只处理「同一句话换了几个虚词」的情况；数字不同或一正一反交给冲突检测，
+     * 不能在这里静默判成重复。
+     */
+    private fun nearDuplicate(a: String, b: String): Boolean {
+        if (a == b) return true
+        if (a.length < 6 || b.length < 6) return false
+        val na = MemoryConflictDetector.normalize(a)
+        val nb = MemoryConflictDetector.normalize(b)
+        if (na == nb) return true
+        val similarity = maxOf(
+            MemoryConflictDetector.similarity(na, nb),
+            MemoryConflictDetector.containment(na, nb),
+        )
+        if (similarity < 0.85) return false
+        val numbersA = MemoryConflictDetector.numbers(a).sorted()
+        val numbersB = MemoryConflictDetector.numbers(b).sorted()
+        if (numbersA != numbersB) return false
+        return MemoryConflictDetector.hasNegation(a) == MemoryConflictDetector.hasNegation(b)
     }
 
     /**
@@ -197,19 +251,30 @@ object MemoryValueGate {
         val seen = storedKeys.toMutableSet()
         val kept = mutableListOf<MemoryFactVerdict>()
         val dropped = mutableListOf<MemoryFactVerdict>()
+        val keptFacts = mutableListOf<String>()
         val filtered = lines.filterIndexed { index, line ->
             val text = line.trim()
             if (index <= frontmatterEnd || text.isEmpty() || text.startsWith('#') || text.startsWith("<!--")) {
                 true
             } else {
                 val verdict = judgeMemoryLine(text, seen)
-                if (verdict.keep) {
-                    seen += verdict.key
-                    kept += verdict
-                } else {
-                    dropped += verdict
+                when {
+                    !verdict.keep -> {
+                        dropped += verdict
+                        false
+                    }
+                    // 批内近似重复（只差虚词/标点）只保留第一条，与 judgeAll 同一口径。
+                    keptFacts.any { nearDuplicate(it, verdict.text) } -> {
+                        dropped += verdict.copy(keep = false, reason = MemoryDropReason.DUPLICATE)
+                        false
+                    }
+                    else -> {
+                        seen += verdict.key
+                        keptFacts += verdict.text
+                        kept += verdict
+                        true
+                    }
                 }
-                verdict.keep
             }
         }
         return MemoryGateResult(kept, dropped, if (dropped.isEmpty()) body else filtered.joinToString("\n"))

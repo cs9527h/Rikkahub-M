@@ -29,6 +29,13 @@ object MemoryConflictDetector {
 
     private const val MIN_SIMILARITY = 0.55
     private const val NEAR_DUPLICATE_SIMILARITY = 0.85
+
+    /**
+     * 两边都带数字时的相似度门槛（低于 [MIN_SIMILARITY]）。
+     * 「每周房租预算三千五」和「每周房租预算四千二」的字符差异全在数字上，整体相似度被稀释，
+     * 沿用 0.55 会漏掉真正的数字冲突。
+     */
+    private const val NUMBER_CONFLICT_SIMILARITY = 0.35
     private const val MAX_CONFLICTS = 5
 
     /**
@@ -51,7 +58,9 @@ object MemoryConflictDetector {
         private val canonical = Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase(Locale.ROOT)
         private val timeNormalized = hanTime.replace(canonical) { match -> hanNumber(match.value) }
         val normalized = punctuation.replace(timeNormalized, "")
-        val numbers = digits.findAll(timeNormalized).map { it.value.replace(",", "").replace('−', '-') }.toList()
+        // 数字比较要同时认 ASCII 与中文数字：「预算三千五」和「预算 3500」是同一条，
+        // 「三千五」和「四千二」是冲突。数字形态本身不参与模板，模板才用来判断「是不是同一件事」。
+        val numbers = MemoryConflictDetector.numbers(timeNormalized)
         val numberTemplate = punctuation.replace(digits.replace(timeNormalized, ""), "")
         val negated = englishNegation.containsMatchIn(canonical) || chineseNegation.containsMatchIn(canonical)
         val duplicateKey = normalized to numbers
@@ -111,7 +120,7 @@ object MemoryConflictDetector {
         val oldNumbers = existing.numbers
         val sameTemplate = incoming.numberTemplate.length >= 3 && incoming.numberTemplate == existing.numberTemplate
         if (newNumbers.isNotEmpty() && oldNumbers.isNotEmpty() && newNumbers != oldNumbers &&
-            (sameTemplate || similarity >= MIN_SIMILARITY)
+            (sameTemplate || similarity >= MIN_SIMILARITY || similarity >= NUMBER_CONFLICT_SIMILARITY)
         ) {
             return "同一件事的数字不一致"
         }
@@ -129,6 +138,104 @@ object MemoryConflictDetector {
             .filter { it.isNotEmpty() }
             .toList()
 
+    internal fun normalize(text: String): String =
+        punctuation.replace(text.lowercase(), "")
+
+    /**
+     * 是否含「否定谓语」。
+     *
+     * 不能用「出现一个不字」判断：不错、不但、不断、差不多都不是否定；
+     * 只认「不/没/未/别」紧挨着具体动作或状态的说法（不吃、不喜欢、没有、不是、未完成）。
+     */
+    internal fun hasNegation(text: String): Boolean {
+        val cleaned = text.lowercase()
+            .replace(Regex("不错|不但|不仅|不断|不少|不久|差不多|不得不|没问题|不客气"), "")
+        val chineseNegation = Regex(
+            "[不没未别][^，。；,.;]{0,3}(喜欢|爱|吃|喝|去|来|要|会|能|是|有|支持|同意|接受|习惯|抽|玩|看|用|养|住|做|买|参加)",
+        )
+        if (chineseNegation.containsMatchIn(cleaned)) return true
+        if (Regex("没有|不是|不在|不会|不能|不要|不想|没去|没吃|没喝|未完成|未通过").containsMatchIn(cleaned)) return true
+        val latin = listOf("never", "not ", " no ", "don't", "doesn't", "isn't", "can't", "won't")
+        return latin.any { cleaned.contains(it) }
+    }
+
+    /**
+     * 抽取可比对的数字：ASCII 数字 + 中文数字（三千五、四十二、三月十二号）。
+     *
+     * 中文数字先转成阿拉伯数字再比较，否则「预算三千五」和「预算 3500」会被当成两组不同数字，
+     * 「三月十二号」和「四月十二号」也只能靠字符相似度，检测不到日期里的差异。
+     */
+    internal fun numbers(text: String): List<String> {
+        val out = mutableListOf<String>()
+        digits.findAll(text).forEach { out += it.value.replace(",", "").replace('−', '-').trimEnd('.') }
+        chineseNumbers.findAll(text).forEach { match ->
+            val value = chineseNumberToInt(match.value)
+            if (value != null) out += value.toString()
+        }
+        return out
+    }
+
+    private val chineseNumbers = Regex("[零〇一二两三四五六七八九十百千万亿]+")
+
+    /** 中文数字转整数；解析不了（比如纯量词组合）返回 null。 */
+    internal fun chineseNumberToInt(raw: String): Int? {
+        if (raw.isEmpty()) return null
+        var total = 0
+        var section = 0
+        var number = 0
+        var lastUnit = 1
+        var seen = false
+        for (ch in raw) {
+            val digit = when (ch) {
+                '零', '〇' -> 0
+                '一' -> 1
+                '二', '两' -> 2
+                '三' -> 3
+                '四' -> 4
+                '五' -> 5
+                '六' -> 6
+                '七' -> 7
+                '八' -> 8
+                '九' -> 9
+                else -> -1
+            }
+            if (digit >= 0) {
+                number = digit
+                seen = true
+                continue
+            }
+            val unit = when (ch) {
+                '十' -> 10
+                '百' -> 100
+                '千' -> 1_000
+                '万' -> 10_000
+                '亿' -> 100_000_000
+                else -> 0
+            }
+            if (unit == 0) continue
+            seen = true
+            if (unit == 10_000 || unit == 100_000_000) {
+                total = (total + section + number) * unit
+                section = 0
+                number = 0
+                lastUnit = unit
+            } else {
+                if (number == 0) number = 1
+                section += number * unit
+                number = 0
+                lastUnit = unit
+            }
+        }
+        if (!seen) return null
+        // 「三千五」「一万二」的口语省略：末尾数字承接上一个单位的下一级（3500 / 12000）
+        val tail = if (number > 0 && lastUnit >= 100 && raw.last() in "零〇一二两三四五六七八九") {
+            number * (lastUnit / 10)
+        } else {
+            number
+        }
+        return total + section + tail
+    }
+
     internal fun similarity(a: String, b: String): Double {
         if (a == b) return 1.0
         if (a.length < 2 || b.length < 2) return 0.0
@@ -138,6 +245,20 @@ object MemoryConflictDetector {
         val intersection = aGrams.count { it in bGrams }
         val union = aGrams.size + bGrams.size - intersection
         return if (union == 0) 0.0 else intersection.toDouble() / union
+    }
+
+    /**
+     * 非对称包含度：短句的二元组有多少被长句覆盖。
+     * 用来识别「同一句话补了几个修饰词」，Jaccard 会因为这些新增二元组被稀释。
+     */
+    internal fun containment(a: String, b: String): Double {
+        if (a.isEmpty() || b.isEmpty()) return 0.0
+        val aGrams = bigrams(a)
+        val bGrams = bigrams(b)
+        val smaller = minOf(aGrams.size, bGrams.size)
+        if (smaller == 0) return 0.0
+        val intersection = aGrams.count { it in bGrams }
+        return intersection.toDouble() / smaller
     }
 
     private fun bigrams(text: String): Set<String> =

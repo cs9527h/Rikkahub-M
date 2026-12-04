@@ -4,7 +4,7 @@ import me.rerere.rikkahub.data.model.MemoryFile
 import java.util.Locale
 
 /**
- * 查询在问「哪一类属性」。
+ * RM-033：查询在问「哪一类属性」。
  *
  * 纯词面召回的结构性缺陷：记忆里只有实体、没有问题所问的属性时，字面仍然很像。
  * 例如问「渡船上的自行车票多少钱」，记忆写的是「带自行车坐渡船要走货运坡道」——
@@ -18,7 +18,7 @@ import java.util.Locale
  */
 internal enum class MemoryProperty(val label: String) {
     PRICE("价格"),
-    BRAND("品牌"),
+    BRAND("品牌/机构"),
     COPYRIGHT("版权"),
     POWER("功率"),
     CAPACITY("容量"),
@@ -47,16 +47,23 @@ internal enum class MemoryProperty(val label: String) {
 internal object MemoryQueryProperties {
     /**
      * 通用属性词表。只收不会跨领域误伤的词：
-     * 「升级/迁移」「多大/多久」这类在别的话题里也常用的说法不收。
+     * 「升级/迁移」这类在别的话题里也常用的说法不收；「多长」同样不收——
+     * 「等待期有多长」问的是时长，拿去当尺寸会把正确记忆误杀。
      */
     private val terms: Map<MemoryProperty, List<String>> = mapOf(
-        MemoryProperty.PRICE to listOf("价格", "价钱", "票价", "费用", "收费", "成本", "多少钱", "贵不贵", "price", "cost", "fare", "fee"),
-        MemoryProperty.BRAND to listOf("品牌", "牌子", "厂商", "厂家", "brand", "manufacturer"),
+        MemoryProperty.PRICE to listOf(
+            "价格", "价钱", "票价", "费用", "收费", "成本", "预算", "房租", "租金",
+            "多少钱", "贵不贵", "price", "cost", "fare", "fee", "budget", "rent",
+        ),
+        MemoryProperty.BRAND to listOf(
+            "品牌", "牌子", "厂商", "厂家", "哪家", "哪个牌子", "brand", "manufacturer",
+            "银行", "公司", "店铺", "门店", "平台",
+        ),
         MemoryProperty.COPYRIGHT to listOf("版权", "著作权", "授权方", "copyright"),
         MemoryProperty.POWER to listOf("功率", "瓦数", "多少瓦", "watt", "power"),
         MemoryProperty.CAPACITY to listOf("容量", "多少升", "装多少", "capacity"),
         MemoryProperty.SPEED to listOf("风速", "时速", "转速", "速度", "speed"),
-        MemoryProperty.DIMENSION to listOf("尺寸", "直径", "长宽", "多长", "多宽", "多高", "size", "diameter"),
+        MemoryProperty.DIMENSION to listOf("尺寸", "直径", "长宽", "多宽", "多高", "size", "diameter"),
         MemoryProperty.WEIGHT to listOf("重量", "多重", "克重", "weight"),
         MemoryProperty.MODEL to listOf("型号", "规格", "model"),
         MemoryProperty.CONTACT to listOf("电话", "手机号", "联系方式", "邮箱", "phone", "email"),
@@ -92,6 +99,23 @@ internal object MemoryQueryProperties {
     private val index: List<Pair<MemoryProperty, String>> =
         terms.flatMap { (property, words) -> words.map { property to it.lowercase(Locale.ROOT) } }
 
+    /**
+     * 有些属性不一定以「规格」「重量」这类词出现，而是直接写成数值：
+     * 灯泡的 E27、电池的 5000mAh、箱子的 20 寸。这里按形状补一层证据，避免误杀。
+     */
+    private val evidencePatterns: Map<MemoryProperty, Regex> = mapOf(
+        MemoryProperty.MODEL to Regex("[a-z]{1,6}[-_]?[0-9]{1,4}|型号|规格|e27|a19"),
+        MemoryProperty.DIMENSION to Regex("[0-9]+\\s*(寸|厘米|毫米|cm|mm|米)"),
+        MemoryProperty.WEIGHT to Regex("[0-9]+\\s*(克|千克|公斤|斤|kg|g)"),
+        MemoryProperty.POWER to Regex("[0-9]+\\s*(瓦|w|kw|千瓦)"),
+        MemoryProperty.CAPACITY to Regex("[0-9]+\\s*(升|l|ml|毫升|毫安|mah)"),
+        MemoryProperty.SPEED to Regex("[0-9]+\\s*(公里|千米|km|码|小时)"),
+        MemoryProperty.PRICE to Regex("[¥￥]|[0-9]+\\s*(元|块|角|钱)|价格|价钱|费用|票价|收费|成本|预算|房租|租金"),
+        MemoryProperty.CONTACT to Regex("电话|手机|联系方式|邮箱|email|phone|@|[0-9]{7,}"),
+        MemoryProperty.ADDRESS to Regex("省|市|区|县|镇|街道|路|街|号|层|楼|地址|门牌|github|https?://|镜像|下载源|服务器|域名"),
+        MemoryProperty.COLOR to Regex("颜色|色号|红色|蓝色|绿色|白色|黑色|灰色|黄色|紫色|深色|浅色|color|theme"),
+    )
+
     /** 查询里出现的属性；同一类属性只记一次。 */
     fun of(normalizedQuery: String): Set<MemoryProperty> {
         if (normalizedQuery.isEmpty()) return emptySet()
@@ -106,7 +130,8 @@ internal object MemoryQueryProperties {
     fun evidenced(file: MemoryFile, property: MemoryProperty): Boolean {
         val text = (file.headingText + " " + file.recallBody).lowercase(Locale.ROOT)
         if (terms[property].orEmpty().any { text.containsRecallLexeme(it) }) return true
-        return valuePatterns[property]?.containsMatchIn(text) == true
+        if (valuePatterns[property]?.containsMatchIn(text) == true) return true
+        return evidencePatterns[property]?.containsMatchIn(text) == true
     }
 
     /** 查询问了、但这条记忆完全没提的属性。 */

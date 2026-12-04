@@ -8,19 +8,22 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import me.rerere.rikkahub.data.ai.memory.MemoryQueryProperties
 import me.rerere.rikkahub.data.ai.memory.EmbeddingProvider
-import me.rerere.rikkahub.data.ai.memory.MemoryRecallEngine
 import me.rerere.rikkahub.data.ai.memory.LocalDeterministicEmbeddingProvider
+import me.rerere.rikkahub.data.ai.memory.MemoryEmbeddingRuntime
+import me.rerere.rikkahub.data.ai.memory.MemoryQueryProperties
+import me.rerere.rikkahub.data.ai.memory.MemoryRecallEngine
 import me.rerere.rikkahub.data.ai.memory.MemoryVector
 import me.rerere.rikkahub.data.ai.memory.MemoryVectorIndex
 import me.rerere.rikkahub.data.ai.memory.MemoryScopes
+import me.rerere.rikkahub.data.ai.memory.MemoryVectorCache
 import me.rerere.rikkahub.data.ai.memory.RecallCandidate
 import me.rerere.rikkahub.data.ai.memory.RecallDecision
 import me.rerere.rikkahub.data.ai.memory.RecallOutcome
 import me.rerere.rikkahub.data.ai.memory.RecallWeights
 import me.rerere.rikkahub.data.ai.memory.RecallResult
 import me.rerere.rikkahub.data.ai.memory.containsRecallLexeme
+import me.rerere.rikkahub.data.ai.memory.cosineSimilarity
 import me.rerere.rikkahub.data.ai.memory.filteringReason
 import me.rerere.rikkahub.data.ai.memory.headingText
 import me.rerere.rikkahub.data.ai.memory.recallTerms
@@ -46,7 +49,15 @@ sealed interface MemoryWriteResult {
  * 写操作都带 ifVersion 做乐观锁：传 [NEW_FILE_VERSION] 表示新建，传版本号表示基于该版本修改，
  * 传 null 则不校验（用户在界面里直接编辑）。
  */
-class MemoryRepository(private val memoryDAO: MemoryDAO) {
+class MemoryRepository(
+    private val memoryDAO: MemoryDAO,
+    /**
+     * RM-038：向量来源。默认启用本地确定性词面向量；它只补「关键词一条都没命中」的缺口，
+     * 关键词已经命中时完全不参与，避免改变既有排序、也避免每轮都对整库做向量。
+     * 传入 null 可以彻底关闭向量通道（离线极简模式）。
+     */
+    embeddingProvider: EmbeddingProvider? = LocalDeterministicEmbeddingProvider(),
+) {
     companion object {
         const val GLOBAL_MEMORY_ID = "__global__"
         const val NEW_FILE_VERSION = "new"
@@ -56,7 +67,19 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
         const val RECALL_PAGE_SIZE = 16
         private const val WEAK_KEEP = 2
         private const val FALLBACK_LIMIT = 4
+        /** 关键词强命中达到这个数就不再走向量通道：常见问题保持在毫秒级。 */
+        private const val VECTOR_TRIGGER_BELOW = 3
+        /** 单次向量补召回最多扫描的记忆数；超过就直接回退关键词，宁可少召回也不卡聊天。 */
+        private const val VECTOR_SCAN_LIMIT = 2_000
+        private const val VECTOR_TOP = 4
+        private const val VECTOR_MIN_COSINE = 0.35f
+        /** 向量候选分数上限 7，低于关键词最低门槛 8，永远排在明确命中之后。 */
+        private const val VECTOR_SCORE_SCALE = 7f
     }
+
+    private val embeddingRuntime: MemoryEmbeddingRuntime? =
+        embeddingProvider?.let { MemoryEmbeddingRuntime(primary = it) }
+    private val vectorCache = MemoryVectorCache(2_048)
 
     // 读取、校验版本、写入必须一起完成，否则两个写入方会互相覆盖
     private val writeLock = Mutex()
@@ -182,42 +205,59 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
                 val file = entity.toMemoryFile()
                 scannedChars += file.content.length
                 if (file.isOutdated || file.isDeleted) continue
-                val candidate = MemoryRecallEngine.score(file, recallQuery, weights)
+                val evaluation = MemoryRecallEngine.evaluate(file, recallQuery, weights)
+                val candidate = evaluation.candidate
                 if (candidate == null) {
                     val targetGap = MemoryRecallEngine.targetGapReason(file, recallQuery)
                     val missingProperties = MemoryQueryProperties.missing(file, recallQuery)
-                    if (targetGap != null) {
+                    val reason = evaluation.rejection ?: "未过相关性门槛"
+                    when {
                         // 点名要的格式/渠道根本没记，标题再像也不算答上
-                        countReason("缺少所问对象")
-                        filtered++
-                        record(
-                            RecallDecision(
-                                path = file.path,
-                                outcome = RecallOutcome.FILTERED_UNANSWERABLE_TARGET,
-                                reason = targetGap,
+                        targetGap != null -> {
+                            countReason("缺少所问对象")
+                            filtered++
+                            record(
+                                RecallDecision(
+                                    path = file.path,
+                                    outcome = RecallOutcome.FILTERED_UNANSWERABLE_TARGET,
+                                    reason = targetGap,
+                                )
                             )
-                        )
-                    } else if (missingProperties.isNotEmpty()) {
-                        val label = missingProperties.joinToString("、") { it.label }
-                        countReason("缺少属性：$label")
-                        filtered++
-                        record(
-                            RecallDecision(
-                                path = file.path,
-                                outcome = RecallOutcome.FILTERED_UNANSWERABLE_PROPERTY,
-                                reason = "记忆没有提到$label，标题也未命中",
+                        }
+                        missingProperties.isNotEmpty() -> {
+                            val label = missingProperties.joinToString("、") { it.label }
+                            countReason("缺少属性：$label")
+                            filtered++
+                            record(
+                                RecallDecision(
+                                    path = file.path,
+                                    outcome = RecallOutcome.FILTERED_UNANSWERABLE_PROPERTY,
+                                    reason = "记忆没有提到$label，标题也未命中",
+                                )
                             )
-                        )
-                    } else {
-                        countReason("内容不相关")
-                        filtered++
-                        record(
-                            RecallDecision(
-                                path = file.path,
-                                outcome = RecallOutcome.FILTERED_LOW_RELEVANCE,
-                                reason = "未过相关性门槛",
+                        }
+                        reason == "未过相关性门槛" -> {
+                            countReason(reason)
+                            filtered++
+                            record(
+                                RecallDecision(
+                                    path = file.path,
+                                    outcome = RecallOutcome.FILTERED_LOW_RELEVANCE,
+                                    reason = reason,
+                                )
                             )
-                        )
+                        }
+                        else -> {
+                            countReason(reason)
+                            filtered++
+                            record(
+                                RecallDecision(
+                                    path = file.path,
+                                    outcome = RecallOutcome.FILTERED_ABSTAINED,
+                                    reason = reason,
+                                )
+                            )
+                        }
                     }
                     MemoryRecallEngine.scoreWeak(file, recallQuery, weights)?.let { weak += it }
                 } else {
@@ -247,6 +287,94 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
                 )
             }
         }
+        // RM-038：只有关键词明显不够（少于 3 条）时才走向量补召回。
+        // 常见问题不付向量成本；向量服务超时/异常/熔断时直接跳过，聊天不受影响。
+        var vectorUsed = false
+        var vectorFallback = false
+        var vectorFallbackReason: String? = null
+        if (!recallQuery.broad && strong.size < VECTOR_TRIGGER_BELOW && embeddingRuntime != null && maxResults > 0) {
+            val queryVector = embeddingRuntime.embed(recallQuery.raw)
+            if (queryVector == null) {
+                vectorFallback = true
+                vectorFallbackReason = embeddingRuntime.fallbackReason() ?: "向量不可用"
+            } else {
+                val scanFiles = mutableListOf<MemoryFile>()
+                var capped = false
+                after = ""
+                while (true) {
+                    currentCoroutineContext().ensureActive()
+                    val page = memoryDAO.recallPage(assistantId, after)
+                    pagesRead++
+                    if (page.isEmpty()) break
+                    for (entity in page) {
+                        val file = entity.toMemoryFile()
+                        if (file.isOutdated || file.isDeleted) continue
+                        if (scanFiles.size >= VECTOR_SCAN_LIMIT) {
+                            capped = true
+                            break
+                        }
+                        scanFiles += file
+                    }
+                    if (capped || page.size < RECALL_PAGE_SIZE) break
+                    after = page.last().path
+                }
+                if (capped) {
+                    vectorFallback = true
+                    vectorFallbackReason = "记忆库超过 $VECTOR_SCAN_LIMIT 条，向量补召回跳过"
+                } else if (scanFiles.isNotEmpty()) {
+                    val missingTexts = mutableListOf<String>()
+                    val missingFiles = mutableListOf<MemoryFile>()
+                    for (file in scanFiles) {
+                        if (vectorCache.get(file) == null) {
+                            missingFiles += file
+                            missingTexts += file.recallContent
+                        }
+                    }
+                    if (missingTexts.isNotEmpty()) {
+                        val computed = embeddingRuntime.embedAll(missingTexts)
+                        computed.forEachIndexed { index, vector ->
+                            if (vector != null && vector.size == queryVector.size) {
+                                vectorCache.put(missingFiles[index], vector)
+                            }
+                        }
+                    }
+                    val rankedVectors = scanFiles.mapNotNull { file ->
+                        if (!MemoryRecallEngine.vectorCandidateAllowed(file, recallQuery)) return@mapNotNull null
+                        val vector = vectorCache.get(file) ?: return@mapNotNull null
+                        val cosine = cosineSimilarity(vector, queryVector) ?: return@mapNotNull null
+                        if (cosine < VECTOR_MIN_COSINE) return@mapNotNull null
+                        file to cosine
+                    }.sortedByDescending { it.second }
+                        .take(VECTOR_TOP)
+                        .filter { pair -> strong.none { it.file.path == pair.first.path } }
+                    for ((file, cosine) in rankedVectors) {
+                        val candidate = RecallCandidate(
+                            file = file,
+                            score = (cosine * VECTOR_SCORE_SCALE).toInt(),
+                            stage = 6,
+                            reasons = listOf("向量补召回 ${(cosine * 100).toInt()}%"),
+                        )
+                        strong += candidate
+                        vectorUsed = true
+                        countReason("向量补召回")
+                        record(
+                            RecallDecision(
+                                path = file.path,
+                                outcome = RecallOutcome.WEAK_FALLBACK,
+                                score = candidate.score,
+                                stage = 6,
+                                reason = "关键词不足，向量相似度 ${(cosine * 100).toInt()}%",
+                            )
+                        )
+                    }
+                }
+                embeddingRuntime.fallbackReason()?.let { reason ->
+                    vectorFallback = true
+                    vectorFallbackReason = reason
+                }
+            }
+        }
+
         // 宽泛问题（“你记得我以前问过什么吗”）命中太少时，用重要且较新的记忆兜底
         if (recallQuery.broad && strong.size < 4) {
             fallback.asSequence()
@@ -359,6 +487,9 @@ class MemoryRepository(private val memoryDAO: MemoryDAO) {
             pagesRead = pagesRead,
             scannedChars = scannedChars,
             peakCandidates = peakCandidates,
+            vectorFallback = vectorFallback,
+            vectorFallbackReason = vectorFallbackReason,
+            vectorUsed = vectorUsed,
         )
     }
 

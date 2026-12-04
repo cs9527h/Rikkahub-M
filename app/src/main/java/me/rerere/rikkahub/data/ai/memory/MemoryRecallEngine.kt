@@ -23,8 +23,14 @@ internal data class RecallQuery(
     val broad: Boolean,
     /** 中文二元组，用于语义近似 */
     val bigrams: Set<String>,
-    /** 同义词扩展出来的词：只在原词之外以较低权重参与打分 */
+    /** 同义词/概念扩展出来的词：只在原词之外以较低权重参与打分 */
     val expanded: Set<String> = emptySet(),
+    /** 查询命中的通用概念（同义、上下位、中英对照）；一条记忆命中同一概念即可跨说法召回 */
+    val concepts: Set<String> = emptySet(),
+    /** 有主题意义的查询词（去掉「多少/一般/温度」等套话），用来判断记忆是否真的回答了问题 */
+    val topicTerms: Set<String> = emptySet(),
+    /** 查询在问哪几类可验证的答案（数字/时间/价格/利率/时长/联系方式/地点） */
+    val answerTypes: Set<MemoryAnswerType> = emptySet(),
     /** 查询问到的属性类别（价格、品牌、版权…），用于「问了属性但记忆没提」的精度约束 */
     val properties: Set<MemoryProperty> = emptySet(),
     /** 查询点名的具体格式或渠道（PDF、Markdown、微信…），记忆必须真的提到它 */
@@ -41,6 +47,12 @@ internal data class RecallCandidate(
     val reasons: List<String>,
 )
 
+/** 一次打分的完整结果：候选为空时 [rejection] 说明为什么被弃权，供召回诊断展示。 */
+internal data class ScoreEvaluation(
+    val candidate: RecallCandidate?,
+    val rejection: String? = null,
+)
+
 /** 一条记忆在本次召回里的去向，用来回答「它为什么没出现」。 */
 internal enum class RecallOutcome {
     RETURNED,
@@ -54,6 +66,8 @@ internal enum class RecallOutcome {
     FILTERED_UNANSWERABLE_PROPERTY,
     /** 查询点名了格式或渠道（PDF/微信…），记忆里根本没提到这个对象 */
     FILTERED_UNANSWERABLE_TARGET,
+    /** 查询问了属性/答案形状，记忆没有对应证据，按精度规则主动弃权 */
+    FILTERED_ABSTAINED,
 }
 
 internal data class RecallDecision(
@@ -77,6 +91,11 @@ internal data class RecallResult(
     val pagesRead: Int = 0,
     val scannedChars: Int = 0,
     val peakCandidates: Int = 0,
+    /** 向量通道是否发生回退（超时/异常/未配置/库太大），关键词结果仍然可用 */
+    val vectorFallback: Boolean = false,
+    val vectorFallbackReason: String? = null,
+    /** 向量通道是否真的参与并产生了候选 */
+    val vectorUsed: Boolean = false,
 ) {
     companion object {
         const val DECISION_LIMIT = 64
@@ -220,7 +239,13 @@ internal object MemoryRecallEngine {
             .distinct()
             .take(4)
         val terms = recallTerms(raw)
-        val expanded = expandSynonyms(terms)
+        val bigrams = cjkBigrams(normalized)
+        val concepts = MemoryLexicon.conceptsOf(normalized, bigrams)
+        // 同义扩展 = 手工高置信组 + 通用概念组里的具体说法；扩展词只做加法，不参与「主题命中」判定。
+        val expanded = (expandSynonyms(terms) + MemoryLexicon.expansionTermsFor(concepts))
+            .minus(terms)
+            .take(24)
+            .toSet()
         // 只有明确询问历史记忆、又没有具体主题时，才按重要度或最近更新兜底。
         // 词少不等于宽泛，空输入和未命中的短问也不应该带出无关记忆。
         val memoryIntent = memoryIntentHints.any { it in normalized } || terms.any { it in latinMemoryIntentHints }
@@ -230,8 +255,11 @@ internal object MemoryRecallEngine {
             terms = terms,
             phrases = phrases,
             broad = broad,
-            bigrams = cjkBigrams(normalized),
+            bigrams = bigrams,
             expanded = expanded,
+            concepts = concepts,
+            topicTerms = terms.filterNot { MemoryLexicon.isGeneric(it) }.toSet(),
+            answerTypes = MemoryLexicon.answerTypes(normalized),
             properties = MemoryQueryProperties.of(normalized),
             targets = MemoryQueryTargets.of(normalized),
         )
@@ -342,11 +370,45 @@ internal object MemoryRecallEngine {
         return "记忆没提到所问的具体对象：" + missing.joinToString("、")
     }
 
-    fun score(file: MemoryFile, query: RecallQuery, weights: RecallWeights = RecallWeights.NONE): RecallCandidate? {
-        if (file.isOutdated || file.isDeleted) return null
-        if (targetGapReason(file, query) != null) return null
+    /**
+     * 向量补召回也需要过精度闸门：至少命中一个主题词或同义概念，且查询问了属性/答案形状时
+     * 记忆里要有对应证据。否则「Art?」会被 cart 的词面向量拉进来，等于把关键词闸门绕开。
+     */
+    internal fun vectorCandidateAllowed(file: MemoryFile, query: RecallQuery): Boolean {
+        if (file.isOutdated || file.isDeleted) return false
+        if (targetGapReason(file, query) != null) return false
         val heading = file.headingText
         val body = file.recallBody.lowercase(Locale.ROOT)
+        val features = featuresOf(file)
+        val topicHeadingHits = query.topicTerms.count { heading.containsRecallLexeme(it) }
+        val topicBodyHits = query.topicTerms.count { body.containsRecallLexeme(it) }
+        val conceptHit = conceptsMatched(file, query).isNotEmpty()
+        if (query.topicTerms.isNotEmpty() &&
+            topicHeadingHits + topicBodyHits == 0 && !conceptHit
+        ) return false
+        val headingProof = topicHeadingHits + conceptsMatched(file, query, headingOnly = true).size
+        val missingProperties = MemoryQueryProperties.missing(file, query)
+        if (missingProperties.isNotEmpty()) return false
+        if (query.answerTypes.isNotEmpty() && headingProof == 0 && topicBodyHits < 2) {
+            val fullText = heading + " " + body
+            if (query.answerTypes.any { !MemoryLexicon.hasAnswerEvidence(fullText, it) }) return false
+        }
+        return true
+    }
+
+    fun score(file: MemoryFile, query: RecallQuery, weights: RecallWeights = RecallWeights.NONE): RecallCandidate? =
+        evaluate(file, query, weights).candidate
+
+    /** 打分 + 弃权原因：仓库诊断用，测试仍可只调用 [score]。 */
+    internal fun evaluate(
+        file: MemoryFile,
+        query: RecallQuery,
+        weights: RecallWeights = RecallWeights.NONE,
+    ): ScoreEvaluation {
+        if (file.isOutdated || file.isDeleted) return ScoreEvaluation(null, "已删除或已过时")
+        val heading = file.headingText
+        val body = file.recallBody.lowercase(Locale.ROOT)
+        val features = featuresOf(file)
         val reasons = mutableListOf<String>()
         var score = 0
         var stage = 3
@@ -380,21 +442,33 @@ internal object MemoryRecallEngine {
         // 第二阶段：关键词。命中越稀有的词加分越多，覆盖率也按权重算。
         var headingHits = 0
         var bodyHits = 0
+        var topicHeadingHits = 0
+        var topicBodyHits = 0
         var covered = 0.0
         for (term in query.allTerms) {
-            val weight = (weights.weights[term] ?: 0.0) * if (term in query.expanded) EXPANDED_WEIGHT else 1.0
-            if (heading.containsRecallLexeme(term)) {
-                headingHits++
-                score += 8 + (weight * 8).toInt()
-                covered += weight
-            } else if (body.containsRecallLexeme(term)) {
-                bodyHits++
-                score += 3 + (weight * 3).toInt()
-                covered += weight
+            val expanded = term in query.expanded
+            val weight = (weights.weights[term] ?: 0.0) * if (expanded) EXPANDED_WEIGHT else 1.0
+            val inHeading = heading.containsRecallLexeme(term)
+            val inBody = !inHeading && body.containsRecallLexeme(term)
+            if (inHeading || inBody) {
+                if (inHeading) {
+                    headingHits++
+                    score += 8 + (weight * 8).toInt()
+                } else {
+                    bodyHits++
+                    score += 3 + (weight * 3).toInt()
+                }
+                // 覆盖率只按原查询词计算：同义扩展是额外线索，不能因为它没出现在目标记忆里就稀释覆盖率。
+                if (!expanded) covered += weight
+                // 只有原查询词里「非套话」的词才算主题命中。扩展词可以加分，但不能证明回答了问题。
             }
         }
+        // 主题词分别按标题/正文独立统计：同一个词在标题和正文都出现时，正文证据不能被漏掉。
+        topicHeadingHits = query.topicTerms.count { heading.containsRecallLexeme(it) }
+        topicBodyHits = query.topicTerms.count { body.containsRecallLexeme(it) }
+        val baseTotal = query.terms.sumOf { weights.weights[it] ?: 0.0 }
         val coverage = when {
-            weights.total > 0 -> covered / weights.total
+            baseTotal > 0 -> covered / baseTotal
             query.terms.isNotEmpty() -> (headingHits + bodyHits).toDouble() / query.terms.size
             else -> 0.0
         }
@@ -412,13 +486,22 @@ internal object MemoryRecallEngine {
             return null
         }
 
-        // 第三阶段：语义近似（中文二元组包含度）与主题扩展
+        // 第三阶段：概念通道与语义近似（中文二元组包含度），都不依赖任何 Embedding API
+        // 概念通道：同义词、上下位（乐器→吉他）、中英对照（price→价格）。
+        // 它只给已经有一条主题线索的记忆加分，不能单独把一条记忆拉进结果。
+        val conceptOverlap = conceptsMatched(file, query)
+        val headingConceptOverlap = conceptsMatched(file, query, headingOnly = true)
+        if (conceptOverlap.isNotEmpty()) {
+            score += minOf(conceptOverlap.size, 3) * 8
+            if (headingConceptOverlap.isNotEmpty()) score += 6
+            if (stage > 2) stage = 2
+            reasons += "同义/跨语言概念 ${conceptOverlap.take(3).joinToString("/")}"
+        }
+
+        // 语义近似（中文二元组包含度）
         var fuzzy = 0.0
-        if (query.bigrams.isNotEmpty()) {
-            val textBigrams = bigramsOf(file)
-            if (textBigrams.isNotEmpty()) {
-                fuzzy = query.bigrams.count { it in textBigrams }.toDouble() / query.bigrams.size
-            }
+        if (query.bigrams.isNotEmpty() && features.bigrams.isNotEmpty()) {
+            fuzzy = query.bigrams.count { it in features.bigrams }.toDouble() / query.bigrams.size
         }
         if (fuzzy >= 0.25) {
             score += (fuzzy * 26).toInt()
@@ -426,35 +509,85 @@ internal object MemoryRecallEngine {
             reasons += "语义近似 ${(fuzzy * 100).toInt()}%"
         }
 
+        val headingCore = (file.title + " " + file.description + " " + file.aliases.joinToString(" "))
+            .lowercase(Locale.ROOT)
+        val headingCoreHits = query.topicTerms.count { headingCore.containsRecallLexeme(it) }
+        val titleHits = query.topicTerms.count {
+            file.title.lowercase(Locale.ROOT).containsRecallLexeme(it)
+        }
+        val summaryHits = query.topicTerms.count {
+            (file.description + " " + file.aliases.joinToString(" ")).lowercase(Locale.ROOT)
+                .containsRecallLexeme(it)
+        }
+        val topicCoverage = if (query.topicTerms.isEmpty()) 1.0
+        else (topicHeadingHits + topicBodyHits).toDouble() / query.topicTerms.size
         val specific = score > 0
         // 宽泛问题：没有具体命中时，用重要程度与近期更新兜底，而不是机械要求两个关键词
         if (!specific && query.broad) {
             val bonus = recencyBonus(file.updatedAt)
             if (file.importance >= 3 || bonus >= 2) {
-                return RecallCandidate(
-                    file = file,
-                    score = 10 + file.importance * 2 + bonus,
-                    stage = 4,
-                    reasons = listOfNotNull(
-                        "广泛问题：按重要程度与最近更新召回",
-                        "重要程度 ${file.importance}".takeIf { file.importance > 0 },
+                return ScoreEvaluation(
+                    RecallCandidate(
+                        file = file,
+                        score = 10 + file.importance * 2 + bonus,
+                        stage = 4,
+                        reasons = listOfNotNull(
+                            "广泛问题：按重要程度与最近更新召回",
+                            "重要程度 ${file.importance}".takeIf { file.importance > 0 },
+                        ),
                     ),
                 )
             }
-            return null
+            return ScoreEvaluation(null, "泛问兜底未达到重要度/新鲜度门槛")
         }
 
-        // 相关性门槛：短语/别名命中，或查询里「有区分度的词」被覆盖到 45% 以上，
-        // 或标题命中加一个正文佐证，或正文两处命中，或语义近似够高。
-        // 用加权覆盖率替代「数命中个数」，短问法不再因为切出来的词少而被整条丢掉。
+        // 相关性门槛：短语/别名命中，或加权覆盖率 45% 以上，或标题命中加正文佐证，
+        // 或正文两处命中，或语义近似够高，或命中了同义/跨语言概念。
         val sparse = query.terms.size <= 6
-        // stage == 1 就是「整句短语或别名命中」，与显式重算短语命中等价
         val relevant = stage == 1 ||
             coverage >= 0.45 ||
             headingHits >= 1 && headingHits + bodyHits >= 2 ||
             bodyHits >= 2 ||
-            fuzzy >= 0.35
-        if (!relevant || score < if (sparse) SPARSE_MIN_SCORE else MIN_SCORE) return null
+            fuzzy >= 0.30 ||
+            conceptOverlap.isNotEmpty()
+        if (!relevant || score < if (sparse) SPARSE_MIN_SCORE else MIN_SCORE) {
+            return ScoreEvaluation(null, "未过相关性门槛")
+        }
+
+        // 弃权规则 1：查询有主题词，却只命中了「多少/一般/温度」这类套话，没有任何主题证据。
+        // 典型误召回：「烤箱预热多少分钟」被「通勤四十分钟」召回。标题整句命中不受此限。
+        val topicExactHits = topicHeadingHits + topicBodyHits
+        if (query.topicTerms.isNotEmpty() && topicExactHits == 0 &&
+            conceptOverlap.isEmpty() && !headingPhraseHit
+        ) {
+            return ScoreEvaluation(null, "只命中套话/属性词，没有命中主题词")
+        }
+        // 只有标题命中、正文完全没提，且问题有多个主题词：「阅读软件的要求」不能靠
+        // 标题里的「阅读」召回「阅读速度」。
+        if (query.topicTerms.size >= 2 && titleHits >= 1 && summaryHits == 0 &&
+            topicBodyHits == 0 && topicCoverage < 0.5 && !headingPhraseHit
+        ) {
+            return ScoreEvaluation(null, "仅标题命中一个主题词，正文无证据（${(topicCoverage * 100).toInt()}%）")
+        }
+
+        val headingProof = topicHeadingHits + headingConceptOverlap.size
+        // 弃权规则 2：查询问了具体属性（价格/品牌/容量…），记忆完全没提，标题也没有主题证据。
+        val missingProperties = MemoryQueryProperties.missing(file, query)
+        if (!query.broad && missingProperties.isNotEmpty() && !headingPhraseHit) {
+            return ScoreEvaluation(null, "记忆没有提到${missingProperties.first().label}，标题未整句命中")
+        }
+
+        // 弃权规则 3：查询问了可验证的答案形状（数字/时间/价格/利率/时长/联系方式/地点），
+        // 记忆里连对应形状都没有，标题又只是泛泛相关。宁可空着，也不给模型一条无法回答的证据。
+        if (!query.broad && query.answerTypes.isNotEmpty() && headingProof == 0 &&
+            topicBodyHits < 2 && !headingPhraseHit
+        ) {
+            val fullText = heading + " " + body
+            val missingType = query.answerTypes.firstOrNull { !MemoryLexicon.hasAnswerEvidence(fullText, it) }
+            if (missingType != null) {
+                return ScoreEvaluation(null, "记忆没有${missingType.label}证据，标题也未命中主题")
+            }
+        }
 
         score += file.importance * 3
         if (file.importance > 0) reasons += "重要程度 ${file.importance}"
@@ -462,7 +595,7 @@ internal object MemoryRecallEngine {
         score += recency
         if (recency > 0) reasons += "最近更新"
 
-        return RecallCandidate(file, score, stage, reasons)
+        return ScoreEvaluation(RecallCandidate(file, score, stage, reasons))
     }
 
     /**
@@ -474,16 +607,20 @@ internal object MemoryRecallEngine {
         if (targetGapReason(file, query) != null) return null
         val heading = file.headingText
         val body = file.recallBody.lowercase(Locale.ROOT)
+        val features = featuresOf(file)
         var covered = 0.0
         var hits = 0
         var headingHits = 0
         var headingHit = false
+        var topicHeadingHits = 0
+        var topicBodyHits = 0
         for (term in query.allTerms) {
-            val weight = (weights.weights[term] ?: 0.0) * if (term in query.expanded) EXPANDED_WEIGHT else 1.0
+            val expanded = term in query.expanded
+            val weight = (weights.weights[term] ?: 0.0) * if (expanded) EXPANDED_WEIGHT else 1.0
             val inHeading = heading.containsRecallLexeme(term)
             val inBody = !inHeading && body.containsRecallLexeme(term)
             if (inHeading || inBody) {
-                covered += weight
+                if (!expanded) covered += weight
                 hits++
                 if (inHeading) {
                     headingHit = true
@@ -491,13 +628,41 @@ internal object MemoryRecallEngine {
                 }
             }
         }
-        val coverage = if (weights.total > 0) covered / weights.total else 0.0
+        // 主题词分别按标题/正文独立统计：同一个词在标题和正文都出现时，正文证据不能被漏掉。
+        topicHeadingHits = query.topicTerms.count { heading.containsRecallLexeme(it) }
+        topicBodyHits = query.topicTerms.count { body.containsRecallLexeme(it) }
+        val headingCore = (file.title + " " + file.description + " " + file.aliases.joinToString(" "))
+            .lowercase(Locale.ROOT)
+        val headingCoreHits = query.topicTerms.count { headingCore.containsRecallLexeme(it) }
+        val titleHits = query.topicTerms.count {
+            file.title.lowercase(Locale.ROOT).containsRecallLexeme(it)
+        }
+        val summaryHits = query.topicTerms.count {
+            (file.description + " " + file.aliases.joinToString(" ")).lowercase(Locale.ROOT)
+                .containsRecallLexeme(it)
+        }
+        val baseTotal = query.terms.sumOf { weights.weights[it] ?: 0.0 }
+        val coverage = if (baseTotal > 0) covered / baseTotal else 0.0
         // 与强命中同一条属性约束：问了价格/品牌…而记忆没提，且标题也没有佐证时，不在兜底里复活。
         if (!query.broad && headingHits < PROPERTY_HEADING_PROOF && query.properties.isNotEmpty() &&
             MemoryQueryProperties.missing(file, query).isNotEmpty()
         ) return null
         // 弱命中兜底不能凭单个宽泛词就把一条记忆顶出来：要么标题直接佐证，要么至少两个不同词被覆盖。
         if (hits == 0 || coverage < WEAK_MIN_COVERAGE || (!headingHit && hits < 2)) return null
+        val conceptOverlap = conceptsMatched(file, query)
+        val topicExactHits = topicHeadingHits + topicBodyHits
+        if (query.topicTerms.isNotEmpty() && topicExactHits == 0 && conceptOverlap.isEmpty()) return null
+        val headingTopicCoverage = if (query.topicTerms.isEmpty()) 1.0
+        else (topicHeadingHits + topicBodyHits).toDouble() / query.topicTerms.size
+        if (query.topicTerms.size >= 2 && titleHits >= 1 && summaryHits == 0 &&
+            topicBodyHits == 0 && headingTopicCoverage < 0.5
+        ) return null
+        val missingProperties = MemoryQueryProperties.missing(file, query)
+        if (!query.broad && missingProperties.isNotEmpty()) return null
+        if (!query.broad && query.answerTypes.isNotEmpty()) {
+            val fullText = heading + " " + body
+            if (query.answerTypes.any { !MemoryLexicon.hasAnswerEvidence(fullText, it) }) return null
+        }
         val score = 6 + (coverage * 10).toInt() + file.importance * 3
         return RecallCandidate(
             file = file,
@@ -536,31 +701,46 @@ internal object MemoryRecallEngine {
         return result
     }
 
-    private fun bigramsOf(file: MemoryFile): Set<String> {
-        val key = "${file.path}:${file.updatedAt}:${file.version}"
-        BigramCache.get(key)?.let { return it }
-        val value = cjkBigrams(
+    /** 只匹配查询关心的概念，避免为每条记忆遍历整个概念表。 */
+    private fun conceptsMatched(file: MemoryFile, query: RecallQuery, headingOnly: Boolean = false): Set<String> {
+        if (query.concepts.isEmpty()) return emptySet()
+        val text = if (headingOnly) file.headingText else
             (file.title + " " + file.description + " " + file.aliases.joinToString(" ") + " " + file.recallBody)
-                .lowercase(Locale.ROOT),
-        )
-        BigramCache.put(key, value)
+                .lowercase(Locale.ROOT)
+        val bigrams = if (headingOnly) cjkBigrams(text) else featuresOf(file).bigrams
+        return MemoryLexicon.conceptsOf(text, bigrams, query.concepts)
+    }
+
+    private fun featuresOf(file: MemoryFile): MemoryTextFeatures {
+        val key = "${file.path}:${file.updatedAt}:${file.version}"
+        FeatureCache.get(key)?.let { return it }
+        val heading = file.headingText
+        val text = (file.title + " " + file.description + " " + file.aliases.joinToString(" ") + " " + file.recallBody)
+            .lowercase(Locale.ROOT)
+        val bigrams = cjkBigrams(text)
+        val value = MemoryTextFeatures(bigrams = bigrams)
+        FeatureCache.put(key, value)
         return value
     }
 
-    /** 小容量 LRU：同一批记忆在连续多轮聊天中不必重复切词。 */
-    private object BigramCache {
+    internal data class MemoryTextFeatures(
+        val bigrams: Set<String>,
+    )
+
+    /** 小容量 LRU：同一批记忆在连续多轮聊天中不必重复切词/匹配概念。 */
+    private object FeatureCache {
         private const val MAX = 2_048
-        private val map = object : LinkedHashMap<String, Set<String>>(256, 0.75f, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Set<String>>?): Boolean =
+        private val map = object : LinkedHashMap<String, MemoryTextFeatures>(256, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, MemoryTextFeatures>?): Boolean =
                 size > MAX
         }
 
         @Synchronized
-        fun get(key: String): Set<String>? = map[key]
+        fun get(key: String): MemoryTextFeatures? = map[key]
 
         @Synchronized
-        fun put(key: String, value: Set<String>) {
-            if (value.isNotEmpty()) map[key] = value
+        fun put(key: String, value: MemoryTextFeatures) {
+            map[key] = value
         }
     }
 }

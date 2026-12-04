@@ -1,5 +1,15 @@
 package me.rerere.rikkahub.data.ai.memory
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.text.Normalizer
+import java.util.Locale
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import kotlin.math.sqrt
+
 /**
  * RM-038：可插拔的文本向量来源。
  *
@@ -35,4 +45,192 @@ interface EmbeddingProvider {
      * 本地词面哈希向量的分值整体偏低，若沿用 0.62 这条路径几乎永远不触发，等于没接。
      */
     val minCosine: Float get() = MemoryVectorIndex.MIN_COSINE
+    /** 批量编码；默认逐个调用。远端实现应覆盖此方法，把一次召回的文件合并成一批。 */
+    fun embedAll(texts: List<String>): List<FloatArray?> = texts.map { embed(it) }
+}
+
+/**
+ * 本地确定性词面向量。
+ *
+ * **不是神经 embedding**：只把中文二元组与英文/数字词元做稳定哈希，得到固定维度的词袋向量。
+ * 它只负责「离线、可复现的兜底」——用词有重叠的说法能对上，真正的同义/跨语言语义由
+ * [MemoryLexicon] 的概念通道负责，二者不能互相冒充。
+ */
+class LocalDeterministicEmbeddingProvider : EmbeddingProvider {
+    override val dimension: Int = DIM
+
+    override fun embed(text: String): FloatArray? {
+        val normalized = Normalizer.normalize(text.take(2_000), Normalizer.Form.NFKC).lowercase(Locale.ROOT)
+        if (normalized.isBlank()) return null
+        val tokens = ArrayList<String>(64)
+        wordRegex.findAll(normalized).forEach { tokens += it.value }
+        val run = StringBuilder()
+        fun flushHan() {
+            when {
+                run.length >= 2 -> for (i in 0 until run.length - 1) tokens += run.substring(i, i + 2)
+                run.length == 1 -> tokens += run.toString()
+            }
+            run.setLength(0)
+        }
+        for (ch in normalized) {
+            if (Character.UnicodeScript.of(ch.code) == Character.UnicodeScript.HAN) run.append(ch) else flushHan()
+        }
+        flushHan()
+        if (tokens.isEmpty()) return null
+        val vector = FloatArray(DIM)
+        for (token in tokens) vector[bucket(token)] += 1f
+        var norm = 0.0
+        for (value in vector) norm += value.toDouble() * value
+        norm = sqrt(norm)
+        if (norm == 0.0) return null
+        for (i in vector.indices) vector[i] = (vector[i] / norm).toFloat()
+        return vector
+    }
+
+    private fun bucket(token: String): Int {
+        var hash = 2166136261.toInt()
+        for (byte in token.toByteArray(Charsets.UTF_8)) {
+            hash = hash xor (byte.toInt() and 0xff)
+            hash *= 16777619
+        }
+        return (hash and 0x7fffffff) % DIM
+    }
+
+    companion object {
+        const val DIM = 128
+        private val wordRegex = Regex("[a-z0-9_]+")
+    }
+}
+
+/**
+ * 带超时、异常兜底与熔断的 embedding 运行时。
+ *
+ * 聊天路径最怕的不是「没有向量」，而是向量服务挂起把整轮请求卡死。这里保证：
+ * - 主 provider 超过 [timeoutMs] 就当失败，不等待；
+ * - 抛异常同样当失败，不向上泄漏；
+ * - 连续失败 [failureThreshold] 次后熔断 [cooldownMs]，期间直接用本地兜底；
+ * - 本地兜底也失败时返回 null，调用方走纯关键词召回。
+ */
+class MemoryEmbeddingRuntime(
+    private val primary: EmbeddingProvider?,
+    private val fallback: EmbeddingProvider? = LocalDeterministicEmbeddingProvider(),
+    private val timeoutMs: Long = 120L,
+    private val failureThreshold: Int = 3,
+    private val cooldownMs: Long = 60_000L,
+) {
+    private var failures = 0
+    private var disabledUntil = 0L
+    private var lastFallbackReason: String? = null
+
+    val dimension: Int get() = primary?.dimension ?: fallback?.dimension ?: 0
+
+    /** 守护线程池：超时后可以中断卡住的实现，不会拖住协程调度线程。 */
+    private val executor = Executors.newCachedThreadPool { runnable ->
+        Thread(runnable, "memory-embedding").apply { isDaemon = true }
+    }
+
+    /** 最近一次回退原因，供召回诊断；null 表示没有回退。 */
+    fun fallbackReason(): String? = lastFallbackReason
+
+    suspend fun embed(text: String): FloatArray? {
+        if (text.isBlank()) return null
+        val now = System.currentTimeMillis()
+        if (primary == null) {
+            lastFallbackReason = "未配置向量服务，使用本地词面向量"
+            return runCatching { fallback?.embed(text) }.getOrNull()?.takeIf { it.isNotEmpty() }
+        }
+        if (now < disabledUntil) {
+            lastFallbackReason = "向量服务连续失败，熔断中"
+            return runCatching { fallback?.embed(text) }.getOrNull()?.takeIf { it.isNotEmpty() }
+        }
+        val vector = withContext(Dispatchers.IO) {
+            runWithDeadline(timeoutMs) { primary.embed(text) }
+        }
+        if (vector != null && vector.isNotEmpty()) {
+            failures = 0
+            lastFallbackReason = null
+            return vector
+        }
+        failures++
+        if (failures >= failureThreshold) disabledUntil = now + cooldownMs
+        lastFallbackReason = if (vector == null) "向量服务超时或返回空，回退本地词面向量" else null
+        return runCatching { fallback?.embed(text) }.getOrNull()?.takeIf { it.isNotEmpty() }
+    }
+
+    /**
+     * 批量编码。远端服务只调一次；超时或异常时整批回退本地实现。
+     * 返回列表长度始终与 [texts] 一致，算不出的位置是 null。
+     */
+    suspend fun embedAll(texts: List<String>): List<FloatArray?> {
+        if (texts.isEmpty()) return emptyList()
+        val now = System.currentTimeMillis()
+        if (primary == null || now < disabledUntil) {
+            if (primary != null) lastFallbackReason = "向量服务连续失败，熔断中"
+            return texts.map { text -> runCatching { fallback?.embed(text) }.getOrNull() }
+        }
+        val vectors = withContext(Dispatchers.IO) {
+            runWithDeadline(timeoutMs * 2) { primary.embedAll(texts) }
+        }
+        if (vectors != null && vectors.size == texts.size && vectors.any { it != null }) {
+            failures = 0
+            lastFallbackReason = null
+            return vectors
+        }
+        failures++
+        if (failures >= failureThreshold) disabledUntil = now + cooldownMs
+        lastFallbackReason = "向量服务批量编码失败，回退本地词面向量"
+        return texts.map { text -> runCatching { fallback?.embed(text) }.getOrNull() }
+    }
+
+    private fun <T> runWithDeadline(timeout: Long, block: () -> T): T? {
+        val future = executor.submit(Callable { runCatching(block).getOrNull() })
+        return try {
+            future.get(timeout, TimeUnit.MILLISECONDS)
+        } catch (_: TimeoutException) {
+            // 中断卡住的实现；线程是守护线程，即使不响应中断也不会拖住进程退出。
+            future.cancel(true)
+            null
+        } catch (_: Exception) {
+            future.cancel(true)
+            null
+        }
+    }
+}
+
+/**
+ * 有界向量缓存：键是「路径 + 版本」，正文改过就自动失效。
+ *
+ * 只缓存已经算过的记忆，容量固定，不随记忆库增长；没有命中时由调用方决定要不要现算。
+ */
+internal class MemoryVectorCache(private val maxEntries: Int = 2_048) {
+    private val map = object : LinkedHashMap<String, FloatArray>(256, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, FloatArray>?): Boolean =
+            size > maxEntries
+    }
+
+    @Synchronized
+    fun get(file: me.rerere.rikkahub.data.model.MemoryFile): FloatArray? {
+        val key = "${file.path}:${file.version}"
+        return map[key]
+    }
+
+    @Synchronized
+    fun put(file: me.rerere.rikkahub.data.model.MemoryFile, vector: FloatArray) {
+        if (vector.isEmpty()) return
+        map["${file.path}:${file.version}"] = vector
+    }
+
+    /** 一条记忆的向量：命中缓存就直接用，否则现算并写入。算不出时返回 null。 */
+    suspend fun vectorOf(
+        runtime: MemoryEmbeddingRuntime,
+        file: me.rerere.rikkahub.data.model.MemoryFile,
+    ): FloatArray? {
+        get(file)?.let { return it }
+        val vector = runtime.embed(file.recallContent) ?: return null
+        put(file, vector)
+        return vector
+    }
+
+    @Synchronized
+    fun size(): Int = map.size
 }
