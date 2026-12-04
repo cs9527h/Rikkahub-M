@@ -58,6 +58,21 @@ Compose 只重组受影响的子树，`remember` 状态对象原地保留。
    - 双栏 → 单栏：草稿仍在，正文回到窗口左边缘；
    - 全程记录每次重组看到的 `ChatPageUiState` 实例，断言只有一个实例（切换形态没有重建状态）。
 
+## 用例怎么模拟「折叠屏展开态」
+
+`ChatAdaptiveFoldStateTest` 需要一块展开态宽度（≥600dp）的窗口，但 CI 模拟器是手机宽度：
+
+- 直接把 `twoPane` 打开、画布仍是手机宽度 → 常驻抽屉吃掉大半宽度，输入行里的发送按钮被
+  挤成 28dp 宽（CI 47281300256 / job 144867284962：`DpRect(width=28dp, height=48dp)`），
+  这是场景不成立，不是组件缩水；
+- 塞一个 `Modifier.requiredWidth(720.dp)` 的超宽 Box → 内容越出窗口，
+  `assertIsDisplayed` 直接判「没显示」（CI 47283957611 / job 144867284962 之后那次）。
+
+最终做法：把 1dp 对应的像素按比例改小（`LocalDensity provides Density(base.density * scale)`），
+让**逻辑窗口宽度**变成 720dp。布局、断点判定、抽屉宽度与 48dp 命中区域全部仍按 dp 计算，
+走的还是 `ChatAdaptiveScaffold` / `ChatInput` 的真实代码，断言（48dp 命中区域、两栏左右关系、
+状态实例唯一、草稿保留）一条没放松。
+
 ## 判定入口
 
 共享的 `daily-build` 仪器化批次不会跑这两个用例（它只跑 memory/dao/richtext/files/message 之外的固定批次），
