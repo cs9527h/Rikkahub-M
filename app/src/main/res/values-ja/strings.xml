@@ -1990,4 +1990,5 @@
   <string name="feedback_admin_reply_hint">公式返信</string>
   <string name="feedback_admin_resolved_note">対応メモ</string>
   <string name="feedback_admin_resolution_version">修正バージョン</string>
+    <string name="feedback_reply">返信</string>
 </resources>

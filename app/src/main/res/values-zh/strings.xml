@@ -1989,4 +1989,5 @@
   <string name="feedback_admin_resolution_version">修复版本</string>
   <string name="feedback_subtitle">常见问题、意见建议与问题反馈</string>
   <string name="feedback_admin_entry_desc">审核、回复、处理与删除用户反馈，发布公告</string>
+    <string name="feedback_reply">回复</string>
 </resources>

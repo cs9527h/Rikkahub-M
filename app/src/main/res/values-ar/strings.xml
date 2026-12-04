@@ -1990,4 +1990,5 @@
   <string name="feedback_admin_reply_hint">رد رسمي</string>
   <string name="feedback_admin_resolved_note">ملاحظة الحل</string>
   <string name="feedback_admin_resolution_version">أُصلح في الإصدار</string>
+    <string name="feedback_reply">رد</string>
 </resources>

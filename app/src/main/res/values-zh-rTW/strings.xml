@@ -1976,4 +1976,5 @@
   <string name="feedback_admin_reply_hint">官方回覆</string>
   <string name="feedback_admin_resolved_note">解決說明</string>
   <string name="feedback_admin_resolution_version">修正版本</string>
+    <string name="feedback_reply">回覆</string>
 </resources>

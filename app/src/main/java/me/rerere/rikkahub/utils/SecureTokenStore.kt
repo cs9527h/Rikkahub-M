@@ -11,6 +11,7 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import me.rerere.common.util.formatExceptionForLog
 
 /**
  * 敏感令牌的本机存储：AES/GCM 密钥放 Android Keystore，密文放普通 SharedPreferences。

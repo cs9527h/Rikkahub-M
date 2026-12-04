@@ -1990,4 +1990,5 @@
   <string name="feedback_admin_reply_hint">Offizielle Antwort</string>
   <string name="feedback_admin_resolved_note">Lösungsnotiz</string>
   <string name="feedback_admin_resolution_version">Behoben in Version</string>
+    <string name="feedback_reply">Antworten</string>
 </resources>

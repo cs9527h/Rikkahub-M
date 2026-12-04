@@ -1989,4 +1989,5 @@
   <string name="feedback_admin_resolution_version">Fixed in version</string>
   <string name="feedback_subtitle">FAQ, suggestions and issue reports</string>
   <string name="feedback_admin_entry_desc">Review, reply, resolve and delete user feedback, and publish announcements</string>
+    <string name="feedback_reply">Reply</string>
 </resources>

@@ -1990,4 +1990,5 @@
   <string name="feedback_admin_reply_hint">공식 답변</string>
   <string name="feedback_admin_resolved_note">해결 메모</string>
   <string name="feedback_admin_resolution_version">수정 버전</string>
+    <string name="feedback_reply">답변</string>
 </resources>

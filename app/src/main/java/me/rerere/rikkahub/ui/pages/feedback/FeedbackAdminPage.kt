@@ -35,6 +35,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -687,7 +688,7 @@ private fun AdminAttachmentImage(repository: FeedbackRepository, feedbackId: Lon
         val bitmap = android.graphics.BitmapFactory.decodeFile(target.absolutePath)
         if (bitmap != null) {
             androidx.compose.foundation.Image(
-                bitmap = androidx.compose.ui.graphics.asImageBitmap(bitmap),
+                bitmap = bitmap.asImageBitmap(),
                 contentDescription = null,
                 modifier = Modifier.padding(horizontal = 16.dp).size(200.dp),
             )
