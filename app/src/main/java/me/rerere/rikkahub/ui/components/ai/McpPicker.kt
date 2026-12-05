@@ -187,6 +187,12 @@ fun McpPicker(
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.error,
                         )
+
+                        is McpStatus.NotConfigured -> Icon(
+                            imageVector = HugeIcons.Alert01,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 },
                 // ListItem 测量时会读 supporting 的基线判断是否多行，这里放多子节点布局会在测量中提前放置子节点，
@@ -201,6 +207,7 @@ fun McpPicker(
                             is McpStatus.Error -> "Error: ${s.message}"
                             is McpStatus.NeedsAuthorization -> "Needs authorization"
                             is McpStatus.Authorizing -> "Authorizing"
+                            is McpStatus.NotConfigured -> "Not configured"
                         },
                         maxLines = 5,
                         overflow = TextOverflow.Ellipsis,

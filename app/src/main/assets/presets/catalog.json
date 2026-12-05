@@ -1,20 +1,6 @@
 {
-  "version": 1,
+  "version": 2,
   "items": [
-    {
-      "id": "skill.weread",
-      "kind": "skill",
-      "name": "微信读书",
-      "icon": "📖",
-      "description": "书架、阅读进度、划线笔记、阅读统计与阅读报告。凭用户自己的 WEREAD_API_KEY 调用官方 Agent API。",
-      "category": "阅读",
-      "sourceUrl": "https://weread.qq.com/r/weread-skills",
-      "version": 1,
-      "auth": "api_key",
-      "authField": "WEREAD_API_KEY",
-      "skillName": "weread",
-      "available": true
-    },
     {
       "id": "skill.web-reader",
       "kind": "skill",
@@ -24,6 +10,7 @@
       "category": "信息",
       "sourceUrl": "https://github.com/cs9527h/Rikkahub-M",
       "version": 1,
+      "install": "default",
       "auth": "none",
       "skillName": "web-reader",
       "available": true
@@ -37,6 +24,7 @@
       "category": "学习",
       "sourceUrl": "https://github.com/cs9527h/Rikkahub-M",
       "version": 1,
+      "install": "default",
       "auth": "none",
       "skillName": "study-coach",
       "available": true
@@ -50,6 +38,7 @@
       "category": "研究",
       "sourceUrl": "https://github.com/cs9527h/Rikkahub-M",
       "version": 1,
+      "install": "default",
       "auth": "none",
       "skillName": "deep-research",
       "available": true
@@ -63,6 +52,7 @@
       "category": "办公",
       "sourceUrl": "https://github.com/cs9527h/Rikkahub-M",
       "version": 1,
+      "install": "default",
       "auth": "none",
       "skillName": "doc-tools",
       "available": true
@@ -76,6 +66,7 @@
       "category": "办公",
       "sourceUrl": "https://github.com/cs9527h/Rikkahub-M",
       "version": 1,
+      "install": "default",
       "auth": "none",
       "skillName": "data-analysis",
       "available": true
@@ -89,22 +80,9 @@
       "category": "开发",
       "sourceUrl": "https://github.com/cs9527h/Rikkahub-M",
       "version": 1,
+      "install": "default",
       "auth": "none",
       "skillName": "code-review",
-      "available": true
-    },
-    {
-      "id": "skill.github-helper",
-      "kind": "skill",
-      "name": "GitHub 助手",
-      "icon": "🐙",
-      "description": "查询仓库、Issue、PR 与提交；需要 GitHub 凭据或已启用的 GitHub MCP。",
-      "category": "开发",
-      "sourceUrl": "https://docs.github.com/rest",
-      "version": 1,
-      "auth": "pat",
-      "authField": "GITHUB_TOKEN",
-      "skillName": "github-helper",
       "available": true
     },
     {
@@ -116,6 +94,7 @@
       "category": "通用",
       "sourceUrl": "https://github.com/cs9527h/Rikkahub-M",
       "version": 1,
+      "install": "default",
       "auth": "none",
       "skillName": "memory-curator",
       "available": true
@@ -129,23 +108,39 @@
       "category": "写作",
       "sourceUrl": "https://github.com/cs9527h/Rikkahub-M",
       "version": 1,
+      "install": "default",
       "auth": "none",
       "skillName": "writer",
       "available": true
     },
     {
-      "id": "mcp.github",
-      "kind": "mcp",
-      "name": "GitHub MCP",
-      "icon": "🐙",
-      "description": "仓库、Issue、PR、代码搜索。官方远端 Streamable HTTP，需要 GitHub PAT。",
-      "category": "开发",
-      "sourceUrl": "https://github.com/github/github-mcp-server",
+      "id": "skill.weread",
+      "kind": "skill",
+      "name": "微信读书",
+      "icon": "📖",
+      "description": "书架、阅读进度、划线笔记、阅读统计与阅读报告。凭用户自己的 WEREAD_API_KEY 调用官方 Agent API。",
+      "category": "阅读",
+      "sourceUrl": "https://weread.qq.com/r/weread-skills",
       "version": 1,
+      "install": "optional",
+      "auth": "api_key",
+      "authField": "WEREAD_API_KEY",
+      "skillName": "weread",
+      "available": true
+    },
+    {
+      "id": "skill.github-helper",
+      "kind": "skill",
+      "name": "GitHub 助手",
+      "icon": "🐙",
+      "description": "查询仓库、Issue、PR 与提交；优先已启用的 GitHub MCP，否则用公开 REST（60 次/小时）。",
+      "category": "开发",
+      "sourceUrl": "https://docs.github.com/rest",
+      "version": 1,
+      "install": "optional",
       "auth": "pat",
-      "authField": "Authorization: Bearer <GitHub PAT>",
-      "transport": "streamable_http",
-      "url": "https://api.githubcopilot.com/mcp/",
+      "authField": "GITHUB_TOKEN",
+      "skillName": "github-helper",
       "available": true
     },
     {
@@ -156,10 +151,14 @@
       "description": "按库名查最新版本文档与代码示例。官方远端，无需 Key。",
       "category": "开发",
       "sourceUrl": "https://context7.com",
-      "version": 1,
+      "version": 2,
+      "install": "default",
       "auth": "none",
       "transport": "streamable_http",
       "url": "https://mcp.context7.com/mcp",
+      "legacyUrls": [
+        "https://mcp.context7.com/mcp"
+      ],
       "available": true
     },
     {
@@ -170,10 +169,35 @@
       "description": "微软官方文档与技术问答检索。官方远端，无需 Key。",
       "category": "文档",
       "sourceUrl": "https://learn.microsoft.com",
-      "version": 1,
+      "version": 2,
+      "install": "default",
       "auth": "none",
       "transport": "streamable_http",
       "url": "https://learn.microsoft.com/api/mcp",
+      "legacyUrls": [
+        "https://learn.microsoft.com/api/mcp"
+      ],
+      "available": true
+    },
+    {
+      "id": "mcp.github",
+      "kind": "mcp",
+      "name": "GitHub MCP",
+      "icon": "🐙",
+      "description": "仓库、Issue、PR、代码搜索。官方远端 Streamable HTTP；使用 GitHub 个人访问令牌（PAT），不走 OAuth。",
+      "category": "开发",
+      "sourceUrl": "https://github.com/github/github-mcp-server",
+      "version": 2,
+      "install": "optional",
+      "auth": "pat",
+      "authField": "GitHub 个人访问令牌（classic 或 fine-grained，需 repo 权限）",
+      "authHeader": "Authorization",
+      "authPrefix": "Bearer ",
+      "transport": "streamable_http",
+      "url": "https://api.githubcopilot.com/mcp/",
+      "legacyUrls": [
+        "https://api.githubcopilot.com/mcp/"
+      ],
       "available": true
     },
     {
@@ -181,14 +205,20 @@
       "kind": "mcp",
       "name": "Exa 语义搜索",
       "icon": "🧭",
-      "description": "语义/神经搜索与网页内容提取。官方远端，需 Exa API Key。",
+      "description": "语义/神经搜索与网页内容提取。官方远端；Key 按官方约定放在 exaApiKey 查询参数，无 Key 额度受限。",
       "category": "信息",
       "sourceUrl": "https://exa.ai",
-      "version": 1,
+      "version": 2,
+      "install": "optional",
       "auth": "api_key",
-      "authField": "exaApiKey",
+      "authField": "Exa API Key（exaApiKey）",
+      "authQueryParam": "exaApiKey",
+      "authOptional": true,
       "transport": "streamable_http",
       "url": "https://mcp.exa.ai/mcp",
+      "legacyUrls": [
+        "https://mcp.exa.ai/mcp"
+      ],
       "available": true
     },
     {
@@ -196,14 +226,19 @@
       "kind": "mcp",
       "name": "Tavily 网络搜索",
       "icon": "🔎",
-      "description": "面向 AI 的网页搜索与抓取。官方远端，需 Tavily API Key（勿复用开发者额度）。",
+      "description": "面向 AI 的网页搜索与抓取。官方远端；Key 按官方约定放在 tavilyApiKey 查询参数（勿复用开发者额度）。",
       "category": "信息",
       "sourceUrl": "https://tavily.com",
-      "version": 1,
+      "version": 2,
+      "install": "optional",
       "auth": "api_key",
-      "authField": "tavilyApiKey",
+      "authField": "Tavily API Key（tavilyApiKey）",
+      "authQueryParam": "tavilyApiKey",
       "transport": "streamable_http",
       "url": "https://mcp.tavily.com/mcp/",
+      "legacyUrls": [
+        "https://mcp.tavily.com/mcp/"
+      ],
       "available": true
     },
     {
@@ -211,14 +246,21 @@
       "kind": "mcp",
       "name": "Firecrawl 网页提取",
       "icon": "🔥",
-      "description": "整站抓取、正文提取与结构化。官方远端，需 Firecrawl API Key。",
+      "description": "整站抓取、正文提取与结构化。官方远端；不填 Key 可用但有额度限制，填 Key 后走完整额度。",
       "category": "信息",
       "sourceUrl": "https://firecrawl.dev",
-      "version": 1,
+      "version": 2,
+      "install": "optional",
       "auth": "api_key",
       "authField": "Firecrawl API Key",
+      "authUrlTemplate": "https://mcp.firecrawl.dev/{key}/v2/mcp",
+      "authOptional": true,
       "transport": "streamable_http",
-      "url": "https://mcp.firecrawl.dev/mcp",
+      "url": "https://mcp.firecrawl.dev/v2/mcp",
+      "legacyUrls": [
+        "https://mcp.firecrawl.dev/mcp",
+        "https://mcp.firecrawl.dev/v2/mcp"
+      ],
       "available": true
     },
     {
@@ -226,29 +268,18 @@
       "kind": "mcp",
       "name": "Notion",
       "icon": "📝",
-      "description": "读写 Notion 页面与数据库。官方远端，使用 OAuth 授权。",
+      "description": "读写 Notion 页面与数据库。官方远端，使用 OAuth 授权（支持动态客户端注册）。",
       "category": "办公",
       "sourceUrl": "https://developers.notion.com",
-      "version": 1,
+      "version": 2,
+      "install": "optional",
       "auth": "oauth",
       "transport": "streamable_http",
       "url": "https://mcp.notion.com/mcp",
+      "legacyUrls": [
+        "https://mcp.notion.com/mcp"
+      ],
       "available": true
-    },
-    {
-      "id": "mcp.sequential-thinking",
-      "kind": "mcp",
-      "name": "Sequential Thinking",
-      "icon": "🧩",
-      "description": "把复杂问题拆成可回退的思考步骤。官方实现只有 STDIO（npx），Android 上不具备运行环境。",
-      "category": "通用",
-      "sourceUrl": "https://github.com/modelcontextprotocol/servers/tree/main/src/sequentialthinking",
-      "version": 1,
-      "auth": "none",
-      "transport": "stdio",
-      "url": "",
-      "dependency": "需要 Node.js（npx）运行时；RM Android 端未内置，启用前需自备兼容执行环境",
-      "available": false
     }
   ]
 }

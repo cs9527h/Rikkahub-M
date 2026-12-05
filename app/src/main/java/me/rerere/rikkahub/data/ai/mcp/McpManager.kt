@@ -108,7 +108,13 @@ class McpManager(
     fun getAllAvailableTools(assistant: Assistant): List<Triple<Uuid, String, McpTool>> {
         val settings = settingsStore.settingsFlow.value
         return settings.mcpServers
-            .filter { it.commonOptions.enable && it.id in assistant.mcpServers }
+            .filter {
+                // 三条件缺一不可：用户启用、助手引用、当前真的连上了。
+                // 仅有历史工具表（上次连接残留 / 待授权 / 待填凭据）不算可用。
+                it.commonOptions.enable &&
+                    it.id in assistant.mcpServers &&
+                    sessionRegistry.isConnected(it.id)
+            }
             .flatMap { server ->
                 server.commonOptions.tools
                     .filter { tool -> tool.enable }

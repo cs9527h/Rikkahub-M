@@ -82,6 +82,14 @@ internal class McpSessionRegistry(
 
     fun getClient(configId: Uuid): Client? = sessions[configId]?.client
 
+    /**
+     * 是否真的连上了（initialize + tools/list 都成功）。
+     *
+     * 配置里的 enable=true 只代表“用户打开了开关”，不代表可用；工具注入必须以此为准，
+     * 否则未授权/未配置的服务会把上次残留的工具表塞进模型上下文。
+     */
+    fun isConnected(configId: Uuid): Boolean = sessions[configId]?.client != null
+
     fun getStatus(configId: Uuid): Flow<McpStatus> = statusStore.get(configId)
 
     fun reconcile(configs: List<McpServerConfig>) {
@@ -158,6 +166,16 @@ internal class McpSessionRegistry(
 
         val session = sessions.computeIfAbsent(desiredConfig.id) { McpSession(desiredConfig) }
         session.config = desiredConfig
+
+        // 配置不完整时根本不发起连接：不能让空地址被解析成 localhost:80 之类的假服务，
+        // 也不能在没凭据时反复打 401，把「待填写」误报成「服务坏了」。
+        val blockingIssue = desiredConfig.configIssue()
+        if (blockingIssue != null) {
+            statusStore.update(desiredConfig.id, McpStatus.NotConfigured(blockingIssue))
+            closeSession(session)
+            return
+        }
+
         connectSession(
             session = session,
             requestedConfig = desiredConfig,
@@ -424,13 +442,13 @@ internal class McpSessionRegistry(
         transportFactory?.let { factory -> return TransportCallbackFanout(factory(config)) }
         val transport = when (config) {
             is McpServerConfig.SseTransportServer -> SseClientTransport(
-                urlString = config.url,
+                urlString = config.resolvedUrl,
                 client = httpClient,
                 requestBuilder = { appendResolvedHeaders(config) },
             )
 
             is McpServerConfig.StreamableHTTPServer -> StreamableHttpClientTransport(
-                url = config.url,
+                url = config.resolvedUrl,
                 client = httpClient,
                 requestBuilder = { appendResolvedHeaders(config) },
             )
@@ -440,7 +458,7 @@ internal class McpSessionRegistry(
 
     private fun HttpRequestBuilder.appendResolvedHeaders(config: McpServerConfig) {
         headers.appendAll(StringValues.build {
-            config.resolvedHeaders().forEach { (name, value) -> append(name, value) }
+            config.resolvedRequestHeaders().forEach { (name, value) -> append(name, value) }
         })
     }
 
@@ -470,24 +488,13 @@ internal fun McpServerConfig.connectionKey(): McpConnectionKey = McpConnectionKe
         is McpServerConfig.SseTransportServer -> "sse"
         is McpServerConfig.StreamableHTTPServer -> "streamable_http"
     },
-    serverUrl = serverUrl,
+    // 凭据可能注入在 query/路径里，用解析后的地址保证“换 Key 会重连”
+    serverUrl = resolvedUrl,
     clientName = commonOptions.name,
-    headers = resolvedHeaders(),
+    headers = resolvedRequestHeaders(),
 )
 
 private fun hasSameConnectionParameters(
     left: McpServerConfig?,
     right: McpServerConfig?,
 ): Boolean = left != null && right != null && left.connectionKey() == right.connectionKey()
-
-private fun McpServerConfig.resolvedHeaders(): List<Pair<String, String>> {
-    // 设置页“添加请求头”后未填写会留下空名称，OkHttp 会直接抛出 "name is empty"
-    val base = commonOptions.headers.filter { it.first.isNotBlank() }
-    val token = commonOptions.oauth?.takeIf { it.enabled }?.accessToken
-    val hasAuthorization = base.any { it.first.equals("Authorization", ignoreCase = true) }
-    return if (!token.isNullOrBlank() && !hasAuthorization) {
-        base + ("Authorization" to "Bearer $token")
-    } else {
-        base
-    }
-}

@@ -282,6 +282,7 @@ private fun McpServerItem(
                 McpStatus.Authorizing -> CircularProgressIndicator(
                     modifier = Modifier.size(24.dp)
                 )
+                is McpStatus.NotConfigured -> Icon(HugeIcons.MessageBlocked, null)
             }
 
             Column(
@@ -358,6 +359,26 @@ private fun McpServerItem(
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                     ) {
                         Text("取消授权")
+                    }
+                }
+                if (status is McpStatus.NotConfigured) {
+                    val issue = (status as McpStatus.NotConfigured).issue
+                    Text(
+                        text = when (issue) {
+                            McpConfigIssue.MISSING_CREDENTIAL -> "待填写凭据，填好前不会连接"
+                            McpConfigIssue.MISSING_URL -> "待填写服务地址"
+                            McpConfigIssue.INVALID_URL -> "服务地址无效，需要改成 http(s) 地址"
+                            McpConfigIssue.UNSUPPORTED_RUNTIME -> "当前环境缺少运行依赖"
+                            McpConfigIssue.COVERED_BY_NATIVE -> "已由内置能力承担，无需连接"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(
+                        onClick = { onEdit(item) },
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                    ) {
+                        Text("去配置")
                     }
                 }
             }
