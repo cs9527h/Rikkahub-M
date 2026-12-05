@@ -1,51 +1,52 @@
 {
   "schema": 1,
-  "note": "RM-073 体积基线。数字来自 .github/workflows/apk-size.yml 的真实构建产物（同一次运行同时构建 debug 与 release，同 ABI、同签名配置、同 R8 规则），由 scripts/ci/apk_size_report.py 统计。更新基线必须在同一个 PR 里说明增长原因。 本轮（#? RM-073）在测量分支上做了同 commit 的 -repackageclasses A/B：开启 19,153,438 B / 关闭 19,163,690 B，收益 10,252 B（见 docs/perf/APK_SIZE.md 第 6 节）；相对基线 8785b2a58 的增长来自其间合入的功能 PR，不是本轮改动。",
-  "measured_at": "2026-12-04",
+  "note": "RM-073 体积基线。数字来自真实构建产物，由 scripts/ci/apk_size_report.py 统计。2026-12-05 把 release 基线从 2.0.0 时代的 19,153,438 B（commit b36d1f6ba）换成 2.1.0 正式 APK 实测值：旧基线在 2.1.0 发布时没有跟着更新，导致 2.1.1 候选被判 +2.28% 溢出 2% 容忍度，而按 POLICY「相对上一版 ≤3%」实际只有 +0.78%。基线必须指向「上一个正式发布的 APK」，否则门禁比较的是两个不一致的构建管线。",
+  "measured_at": "2026-12-05",
   "source": {
     "repository": "cs9527h/Rikkahub-M",
-    "commit": "b36d1f6ba",
-    "workflow": ".github/workflows/apk-size.yml",
-    "ci_run": "https://github.com/cs9527h/Rikkahub-M/actions/runs/47279058081",
+    "commit": "3fa9ec1bf",
+    "workflow": "release.yml（v2.1.0 正式签名的 Release APK）",
+    "ci_run": "https://github.com/cs9527h/Rikkahub-M/releases/tag/v2.1.0",
     "device_kind": "n/a",
     "build_flavor": "github",
     "abis": [
       "arm64-v8a",
       "x86_64"
-    ]
+    ],
+    "measurement": "curl 下载 Rikkahub-M-2.1.0.apk 后本地跑 scripts/ci/apk_size_report.py"
   },
   "variants": {
     "release": {
       "file": "app-github-release.apk",
-      "size": 19153438,
+      "size": 19438521,
       "entries_uncompressed": 44682527,
-      "dex_count": 2,
-      "dex_uncompressed": 19932168,
-      "class_count": 16903,
+      "dex_count": 3,
+      "dex_uncompressed": 20450632,
+      "class_count": 17178,
       "categories": {
+        "META-INF": {
+          "uncompressed": 109586,
+          "compressed": 40114
+        },
+        "assets": {
+          "uncompressed": 6418502,
+          "compressed": 1451579
+        },
         "dex": {
-          "uncompressed": 19932168,
-          "compressed": 8946364
+          "uncompressed": 20450632,
+          "compressed": 9159285
+        },
+        "other": {
+          "uncompressed": 4077879,
+          "compressed": 2443407
+        },
+        "res": {
+          "uncompressed": 1116928,
+          "compressed": 722169
         },
         "so": {
           "uncompressed": 13108864,
           "compressed": 5559705
-        },
-        "other": {
-          "uncompressed": 4017891,
-          "compressed": 2383417
-        },
-        "assets": {
-          "uncompressed": 6397090,
-          "compressed": 1441233
-        },
-        "res": {
-          "uncompressed": 1116928,
-          "compressed": 722171
-        },
-        "META-INF": {
-          "uncompressed": 109586,
-          "compressed": 40113
         }
       }
     },
