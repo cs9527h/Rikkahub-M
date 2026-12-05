@@ -2019,4 +2019,5 @@
     <string name="feedback_reply">Antworten</string>
   <string name="feedback_admin_pin">Oben anheften</string>
   <string name="feedback_admin_unpin">Loslösen</string>
+  <string name="safe_mode_description_runtime">Die App ist beim letzten Mal im Betrieb abgestürzt und im sicheren Modus neu gestartet.</string>
 </resources>

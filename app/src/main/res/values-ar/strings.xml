@@ -2019,4 +2019,5 @@
     <string name="feedback_reply">رد</string>
   <string name="feedback_admin_pin">تثبيت في الأعلى</string>
   <string name="feedback_admin_unpin">إلغاء التثبيت</string>
+  <string name="safe_mode_description_runtime">تعطل التطبيق أثناء التشغيل آخر مرة وتم تشغيله في الوضع الآمن.</string>
 </resources>

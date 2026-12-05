@@ -2018,4 +2018,5 @@
     <string name="feedback_reply">回复</string>
   <string name="feedback_admin_pin">置顶</string>
   <string name="feedback_admin_unpin">取消置顶</string>
+  <string name="safe_mode_description_runtime">应用上次运行中崩溃了，已自动进入安全模式。</string>
 </resources>

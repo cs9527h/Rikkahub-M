@@ -2019,4 +2019,5 @@
     <string name="feedback_reply">返信</string>
   <string name="feedback_admin_pin">先頭に固定</string>
   <string name="feedback_admin_unpin">固定を解除</string>
+  <string name="safe_mode_description_runtime">前回の実行中にアプリがクラッシュしたため、セーフモードで起動しました。</string>
 </resources>

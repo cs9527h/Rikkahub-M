@@ -2019,4 +2019,5 @@
     <string name="feedback_reply">Ответить</string>
   <string name="feedback_admin_pin">Закрепить сверху</string>
   <string name="feedback_admin_unpin">Открепить</string>
+  <string name="safe_mode_description_runtime">Приложение аварийно завершилось во время работы и перезапущено в безопасном режиме.</string>
 </resources>

@@ -2019,4 +2019,5 @@
     <string name="feedback_reply">답변</string>
   <string name="feedback_admin_pin">맨 위에 고정</string>
   <string name="feedback_admin_unpin">고정 해제</string>
+  <string name="safe_mode_description_runtime">앱이 지난번 실행 중 충돌하여 안전 모드로 다시 시작되었습니다.</string>
 </resources>

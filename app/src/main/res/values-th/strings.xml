@@ -2018,4 +2018,5 @@
     <string name="feedback_reply">ตอบกลับ</string>
   <string name="feedback_admin_pin">ปักไว้ด้านบน</string>
   <string name="feedback_admin_unpin">เลิกปัก</string>
+  <string name="safe_mode_description_runtime">แอปขัดข้องระหว่างการใช้งานครั้งล่าสุดและรีสตาร์ทในโหมดปลอดภัย</string>
 </resources>

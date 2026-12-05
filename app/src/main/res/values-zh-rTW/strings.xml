@@ -2005,4 +2005,5 @@
     <string name="feedback_reply">回覆</string>
   <string name="feedback_admin_pin">置頂</string>
   <string name="feedback_admin_unpin">取消置頂</string>
+  <string name="safe_mode_description_runtime">應用程式上次執行時崩潰，已自動進入安全模式。</string>
 </resources>
