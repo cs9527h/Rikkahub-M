@@ -9,6 +9,7 @@ import me.rerere.rikkahub.data.ai.mcp.configIssue
 import me.rerere.rikkahub.data.ai.mcp.missingCredential
 import me.rerere.rikkahub.data.ai.mcp.resolvedRequestHeaders
 import me.rerere.rikkahub.data.ai.mcp.resolvedUrl
+import me.rerere.rikkahub.data.ai.mcp.serverUrl
 import me.rerere.rikkahub.data.datastore.Settings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

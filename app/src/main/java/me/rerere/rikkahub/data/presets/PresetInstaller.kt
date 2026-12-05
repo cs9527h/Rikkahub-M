@@ -603,7 +603,7 @@ internal fun computeInstallPlan(
                 PresetKind.MCP -> if (item.url.isNullOrBlank()) Unit else mcps += item
             }
         }
-        if (needsUpgrade && item.kind == PresetKind.MCP && installed) {
+        if (needsUpgrade && item.kind == PresetKind.MCP && !item.isNative && installed) {
             upgrades += item
         }
         if (needsInstall || needsUpgrade) {
