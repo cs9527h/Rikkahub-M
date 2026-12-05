@@ -21,6 +21,8 @@ class HttpException(
     val retryAfter: Duration? = null,
     /** false 表示"再试也没用"（额度为 0、账号没开通），重试策略必须直接放弃 */
     val retryable: Boolean = true,
+    /** 服务端错误码（如 model_not_found / gateway_timeout），用于分类；不参与展示文案。 */
+    val code: String? = null,
 ) : RuntimeException(message)
 
 /**
@@ -48,7 +50,7 @@ fun JsonElement.parseErrorDetail(): HttpException {
             val code = (this["code"] ?: this["type"]).asTextOrNull()
             val message = this["message"].asTextOrNull()
             if (message != null) {
-                return HttpException(listOfNotNull(code, message).joinToString(": "))
+                return HttpException(message, code = code)
             }
 
             // 尝试获取常见的错误字段
