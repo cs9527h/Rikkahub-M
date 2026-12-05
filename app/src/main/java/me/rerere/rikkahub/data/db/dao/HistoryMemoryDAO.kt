@@ -98,7 +98,7 @@ interface HistoryMemoryDAO {
 
     @Query(
         "DELETE FROM history_memory_task_log WHERE scope = :scope AND id NOT IN " +
-            "(SELECT id FROM history_memory_task_log WHERE scope = :scope ORDER BY createdAt DESC LIMIT :keep)"
+            "(SELECT id FROM history_memory_task_log WHERE scope = :scope ORDER BY createdAt DESC, id DESC LIMIT :keep)"
     )
     suspend fun trimTaskLogs(scope: String, keep: Int)
 
@@ -205,7 +205,7 @@ interface HistoryMemoryDAO {
 
     @Query(
         "DELETE FROM memory_bulk_undo WHERE scope = :scope AND id NOT IN " +
-            "(SELECT id FROM memory_bulk_undo WHERE scope = :scope ORDER BY createdAt DESC LIMIT 10)"
+            "(SELECT id FROM memory_bulk_undo WHERE scope = :scope ORDER BY createdAt DESC, id DESC LIMIT 10)"
     )
     suspend fun trimUndo(scope: String)
 
@@ -215,7 +215,7 @@ interface HistoryMemoryDAO {
     @Query("SELECT * FROM memory_recall WHERE scope = :scope ORDER BY recordedAt DESC LIMIT 50")
     fun recalls(scope: String): Flow<List<MemoryRecallRecord>>
 
-    @Query("DELETE FROM memory_recall WHERE scope = :scope AND id NOT IN (SELECT id FROM memory_recall WHERE scope = :scope ORDER BY recordedAt DESC LIMIT 50)")
+    @Query("DELETE FROM memory_recall WHERE scope = :scope AND id NOT IN (SELECT id FROM memory_recall WHERE scope = :scope ORDER BY recordedAt DESC, id DESC LIMIT 50)")
     suspend fun trimRecalls(scope: String)
 
     @Query("DELETE FROM memory_recall WHERE scope = :scope")

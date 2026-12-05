@@ -9,7 +9,7 @@ import me.rerere.rikkahub.data.db.entity.TranslationHistoryEntity
 
 @Dao
 interface TranslationHistoryDAO {
-    @Query("SELECT * FROM translation_history ORDER BY create_at DESC")
+    @Query("SELECT * FROM translation_history ORDER BY create_at DESC, id DESC")
     fun pagingAll(): PagingSource<Int, TranslationHistoryEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -22,6 +22,6 @@ interface TranslationHistoryDAO {
     suspend fun deleteAll()
 
     // 只留最新的 keep 条
-    @Query("DELETE FROM translation_history WHERE id NOT IN (SELECT id FROM translation_history ORDER BY create_at DESC LIMIT :keep)")
+    @Query("DELETE FROM translation_history WHERE id NOT IN (SELECT id FROM translation_history ORDER BY create_at DESC, id DESC LIMIT :keep)")
     suspend fun trimTo(keep: Int)
 }

@@ -39,9 +39,10 @@ interface MessageNodeDAO {
         limit: Int,
     ): List<MessageNodeEntity>
 
+    /** 手动 OFFSET 翻页：同一 node_index 的行必须用 id 定序，否则翻页会重复或漏行。 */
     @Query(
         "SELECT * FROM message_node WHERE conversation_id = :conversationId " +
-            "ORDER BY node_index ASC LIMIT :limit OFFSET :offset"
+            "ORDER BY node_index ASC, id ASC LIMIT :limit OFFSET :offset"
     )
     suspend fun getNodesOfConversationPaged(
         conversationId: String,
