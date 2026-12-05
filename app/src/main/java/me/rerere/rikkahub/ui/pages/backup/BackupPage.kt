@@ -610,7 +610,6 @@ private fun RecordsSheet(
     onDelete: (String, suspend () -> Unit) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val resources = LocalResources.current
     var section by remember { mutableStateOf(target) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -683,7 +682,7 @@ private fun <T> BackupList(
                 }
             }
         }
-        is UiState.Error -> Text(stringResource(R.string.backup_page_list_failed_prefix, state.error.message ?: resources.getString(R.string.backup_page_network_error)))
+        is UiState.Error -> Text(stringResource(R.string.backup_page_list_failed_prefix, state.error.message ?: stringResource(R.string.backup_page_network_error)))
         else -> Text(stringResource(R.string.backup_page_loading))
     }
 }
