@@ -292,7 +292,7 @@ object Diagnostics {
         runCatching {
             // #638 隐私红线：原始堆栈是自由文本，可能夹带路径/内容，一律不上传。
             // 只留应用内部符号归一化后的指纹 + 固定分类码，足以做聚合去重与排行。
-            sendBuilt(context.applicationContext) {
+            sendPayload(context.applicationContext) {
                 buildPayload(context.applicationContext, appVersion, versionCode, sdk)
                     .put("crash", crashFingerprint(stackTrace))
                     .put("crash_code", classifyCrash(stackTrace).wire)
@@ -321,7 +321,7 @@ object Diagnostics {
         }
 
     /** 在持锁期间构造并发送：崩溃上报也要走同一条串行通道，避免与普通上传同时取走数据。 */
-    private suspend fun sendBuilt(context: Context, build: () -> JSONObject): String =
+    private suspend fun sendPayload(context: Context, build: () -> JSONObject): String =
         uploadMutex.withLock { readUploadResult(context, newUploadCall(build())) }
 
     private fun newUploadCall(payloadJson: JSONObject): Call {
