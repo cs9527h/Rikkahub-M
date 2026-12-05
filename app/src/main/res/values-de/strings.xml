@@ -437,6 +437,7 @@
   <string name="safe_mode_current_assistant">Aktueller Assistent: %s</string>
   <string name="safe_mode_default_assistant">Standard-Assistent</string>
   <string name="safe_mode_description">Die App ist beim letzten Start abgestürzt.</string>
+  <string name="safe_mode_description_runtime">Die App ist beim letzten Mal im Betrieb abgestürzt und im sicheren Modus neu gestartet.</string>
   <string name="safe_mode_enter_app">App öffnen</string>
   <string name="safe_mode_switch_assistant">Assistent wechseln</string>
   <string name="safe_mode_title">Sicherer Modus</string>
@@ -1932,6 +1933,7 @@
   <string name="feedback_empty">Noch kein öffentliches Feedback</string>
   <string name="feedback_mine_empty">Du hast noch kein Feedback gesendet</string>
   <string name="feedback_load_more">Mehr laden</string>
+  <string name="feedback_no_more">Keine weiteren</string>
   <string name="feedback_pinned">Angepinnt</string>
   <string name="feedback_official">Offiziell</string>
   <string name="feedback_has_reply">Beantwortet</string>

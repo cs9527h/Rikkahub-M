@@ -70,6 +70,24 @@ def test_accepts_valid_batch_and_stores_no_identity(client):
     assert not columns & {"install_id", "device_id", "ip", "ua", "user_agent"}
 
 
+def test_crash_field_stays_rejected_so_crash_reports_use_feedback(client):
+    """2.1.0 安全模式上传 400 的契约回归。
+
+    崩溃报告不能靠放宽匿名诊断白名单来「修复」：`crash` 仍是未知字段，
+    空 `metrics` 也仍然整批拒绝；崩溃报告走用户可见的反馈通道。
+    """
+    with_crash = client.post(
+        "/v1/diagnostics",
+        json=payload(crash="deadbeef", crash_code="crash_java"),
+    )
+    assert with_crash.status_code == 400
+    assert "crash" in with_crash.json()["detail"]
+
+    empty_metrics = client.post("/v1/diagnostics", json=payload(metrics=[]))
+    assert empty_metrics.status_code == 400
+    assert "metrics" in empty_metrics.json()["detail"]
+
+
 def test_rejects_unknown_field(client):
     response = client.post("/v1/diagnostics", json=payload(surprise="x"))
     assert response.status_code == 400

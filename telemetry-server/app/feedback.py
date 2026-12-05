@@ -498,7 +498,10 @@ def list_public(
     )
     params: list[Any] = []
     if before_id:
-        sql += "AND id < ? "
+        # 置顶项只在第一页出现。排序是 `pinned DESC, id DESC`，游标却只有 id；
+        # 若翻页时仍带置顶项，id 小于上一页游标的置顶条目会再次返回，客户端按
+        # public_id 做 Lazy 列表 key 时直接崩（Key ... was already used）。
+        sql += "AND pinned = 0 AND id < ? "
         params.append(before_id)
     if query:
         sql += "AND body LIKE ? "
@@ -552,7 +555,9 @@ def list_admin(
         sql += "AND (body LIKE ? OR title LIKE ? OR public_id LIKE ?) "
         params.extend([f"%{query}%", f"%{query}%", f"%{query.upper()}%"])
     if before_id:
-        sql += "AND id < ? "
+        # 与公开流同一口径：置顶项只在第一页，避免 `pinned DESC, id DESC` 下
+        # 置顶条目在后续页重复出现（管理端也用 id 作为列表 key）。
+        sql += "AND pinned = 0 AND id < ? "
         params.append(before_id)
     sql += "ORDER BY pinned DESC, id DESC LIMIT ?"
     params.append(limit)

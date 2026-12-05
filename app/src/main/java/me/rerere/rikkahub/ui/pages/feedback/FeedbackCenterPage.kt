@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -45,8 +46,10 @@ import kotlinx.coroutines.launch
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.feedback.Announcement
+import me.rerere.rikkahub.data.feedback.FeedbackFeedPaging
 import me.rerere.rikkahub.data.feedback.FeedbackItem
 import me.rerere.rikkahub.data.feedback.FeedbackRepository
+import me.rerere.rikkahub.data.feedback.FeedRequestGate
 import me.rerere.rikkahub.data.feedback.PublicFeedbackItem
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.context.LocalNavController
@@ -79,29 +82,58 @@ fun FeedbackCenterPage() {
     var announcements by remember { mutableStateOf<List<Announcement>>(emptyList()) }
     var mine by remember { mutableStateOf<List<FeedbackItem>>(emptyList()) }
     var cursor by remember { mutableLongStateOf(0L) }
-    var loading by remember { mutableStateOf(false) }
+    var hasMore by rememberSaveable { mutableStateOf(true) }
+    var inFlight by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf(false) }
+    val gate = remember { FeedRequestGate() }
+    val loading = inFlight > 0
 
+    /**
+     * 分页加载。旧实现是 `publicItems + it.items`：服务端置顶条目的 id 可能小于上一页
+     * 末尾游标，翻页会重复返回同一条；重复 key 进 LazyColumn 直接抛
+     * `IllegalArgumentException: Key ... was already used`，点「加载更多」即闪退。
+     * 现在统一走 [FeedbackFeedPaging]：按 public_id 稳定去重、游标取本页最后一条普通条目、
+     * 空页/短页/无进展判定到底，并用闸门丢弃换搜索词之前的旧响应。
+     */
     suspend fun loadPublic(reset: Boolean) {
-        if (loading) return
-        loading = true
+        val ticket = gate.begin(reset) ?: return
+        inFlight++
         error = false
-        repository.publicFeed(query = query, before = cursor.takeIf { !reset && it > 0 })
-            .onSuccess {
-                publicItems = if (reset) it.items else publicItems + it.items
-                cursor = it.items.lastOrNull()?.cursor ?: 0L
-            }
-            .onFailure { error = true }
-        loading = false
+        if (reset) {
+            hasMore = true
+        }
+        val requestedBefore = if (reset) null else cursor.takeIf { it > 0 }
+        try {
+            val result = repository.publicFeed(query = query, before = requestedBefore)
+            if (!gate.isCurrent(ticket)) return
+            result.onSuccess { response ->
+                val page = if (reset) {
+                    FeedbackFeedPaging.reset(response.items)
+                } else {
+                    FeedbackFeedPaging.merge(publicItems, response.items, requestedBefore)
+                }
+                publicItems = page.items
+                cursor = page.cursor
+                hasMore = page.hasMore
+            }.onFailure { error = true }
+        } finally {
+            inFlight = (inFlight - 1).coerceAtLeast(0)
+            gate.finish(ticket)
+        }
     }
 
     suspend fun loadMine() {
-        loading = true
+        val ticket = gate.begin(reset = true) ?: return
+        inFlight++
         error = false
-        runCatching { repository.refreshMine() }
-            .onSuccess { mine = it }
-            .onFailure { error = true }
-        loading = false
+        try {
+            runCatching { repository.refreshMine() }
+                .onSuccess { mine = it.distinctBy { item -> item.publicId } }
+                .onFailure { error = true }
+        } finally {
+            inFlight = (inFlight - 1).coerceAtLeast(0)
+            gate.finish(ticket)
+        }
     }
 
     // 从提交页 / 详情页返回时重新拉一次当前页签，否则新提交或刚删除的条目要杀进程才出现
@@ -125,8 +157,11 @@ fun FeedbackCenterPage() {
 
     LaunchedEffect(tab, query) {
         if (tab == 0) {
-            announcements = repository.announcements().getOrDefault(emptyList())
+            // 换搜索词/重新进入「全部」：先清掉旧结果，避免旧响应或旧词结果混进新列表
+            publicItems = emptyList()
             cursor = 0L
+            hasMore = true
+            announcements = repository.announcements().getOrDefault(emptyList())
             loadPublic(reset = true)
         } else {
             loadMine()
@@ -182,7 +217,10 @@ fun FeedbackCenterPage() {
                     contentAlignment = Alignment.Center,
                 ) { CircularProgressIndicator() }
 
-                error -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                error && publicItems.isEmpty() && mine.isEmpty() -> Box(
+                    Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(stringResource(R.string.feedback_load_failed), color = MaterialTheme.colorScheme.error)
                         TextButton(onClick = {
@@ -217,15 +255,38 @@ fun FeedbackCenterPage() {
                             )
                         }
                     }
-                    items(publicItems, key = { it.publicId }) { item ->
+                    items(publicItems.distinctBy { it.publicId }, key = { it.publicId }) { item ->
                         PublicFeedbackCard(item)
                     }
-                    if (publicItems.isNotEmpty()) {
+                    if (error) {
+                        item("retry") {
+                            TextButton(
+                                onClick = { scope.launch { loadPublic(reset = false) } },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    stringResource(R.string.feedback_load_failed) + " · " +
+                                        stringResource(R.string.feedback_retry),
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        }
+                    } else if (publicItems.isNotEmpty() && hasMore) {
                         item("more") {
                             TextButton(
                                 onClick = { scope.launch { loadPublic(reset = false) } },
                                 modifier = Modifier.fillMaxWidth(),
                             ) { Text(stringResource(R.string.feedback_load_more)) }
+                        }
+                    } else if (publicItems.isNotEmpty()) {
+                        item("end") {
+                            Text(
+                                text = stringResource(R.string.feedback_no_more),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = RmSpace.Md.value),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
                         }
                     }
                 }
@@ -244,9 +305,23 @@ fun FeedbackCenterPage() {
                             )
                         }
                     }
-                    items(mine, key = { it.publicId }) { item ->
+                    items(mine.distinctBy { it.publicId }, key = { it.publicId }) { item ->
                         MyFeedbackCard(item) {
                             navController.navigate(Screen.FeedbackDetail(item.publicId))
+                        }
+                    }
+                    if (error && mine.isNotEmpty()) {
+                        item("retry") {
+                            TextButton(
+                                onClick = { scope.launch { loadMine() } },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    stringResource(R.string.feedback_load_failed) + " · " +
+                                        stringResource(R.string.feedback_retry),
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
                         }
                     }
                 }

@@ -1,40 +1,88 @@
 package me.rerere.rikkahub.utils
 
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
 /**
- * 「关掉即停 / 删除即清」的两条遗漏路径。
+ * 崩溃上报的隐私边界（源码级守门；相关路径依赖 Android 运行时，JVM 跑不动真实请求）。
  *
- * 1. 安全模式的手动崩溃上传（`uploadCrash`）曾经绕过 `canUploadManually`：用户关掉匿名统计后，
- *    后台请求确实停了，但安全模式里点一次「上传崩溃日志」仍会把版本、ABI、崩溃指纹发出去；
- * 2. 「删除已上报的统计数据」只清了服务端与 telemetry prefs，本地 `pending_crash_*` 还在，
- *    下一次崩溃会把这些已删除的计数重新补报。
+ * 2.1.0 安全模式「上传崩溃日志」返回 HTTP 400，根因是客户端把 `crash` / `crash_code`
+ * 塞进了匿名诊断体：服务端 `rm-diag-1` 是白名单 + `extra="forbid"`，未知字段整批拒绝；
+ * 安全模式里 metrics 往往还是空的，`metrics` 也有 min_length=1，于是 400。
  *
- * 两处都依赖 Android 运行时（OkHttp/SharedPreferences），JVM 单测跑不动，沿用
- * [DiagnosticsCrashOptOutTest] 的源码级守门方式钉住不变量。
+ * 正确做法不是放宽白名单，而是把崩溃报告改走「用户主动提交的反馈」通道：
+ * 设备上先脱敏 → 反馈接口入库 → 管理员在现有后台可见 → 用户能在「我的反馈」删除。
  */
 class DiagnosticsPrivacyGateTest {
 
     private val diagnostics: String by lazy { read("me/rerere/rikkahub/utils/Diagnostics.kt") }
-
     private val developerPage: String by lazy {
         read("me/rerere/rikkahub/ui/pages/setting/SettingDeveloperPage.kt")
     }
+    private val safeMode: String by lazy {
+        read("me/rerere/rikkahub/ui/activity/SafeModeActivity.kt")
+    }
+    private val crashHandler: String by lazy { read("me/rerere/rikkahub/utils/CrashHandler.kt") }
+    private val uploader: String by lazy {
+        read("me/rerere/rikkahub/data/feedback/CrashReportUploader.kt")
+    }
 
     @Test
-    fun `manual crash upload shares the same opt-out gate as diagnostic upload`() {
-        val body = functionBody(diagnostics, "suspend fun uploadCrash(")
-        val gateAt = body.indexOf("canUploadManually(")
-        val sendAt = body.indexOf("sendPayload(")
+    fun `anonymous diagnostics payload never carries crash fields`() {
+        assertFalse(
+            "匿名诊断体是白名单协议，携带 crash 字段会被服务端整批 400",
+            diagnostics.contains(".put(\"crash\"") || diagnostics.contains("crash_code"),
+        )
+        assertFalse(
+            "uploadCrash 已删除：崩溃报告不能再复用 /v1/diagnostics",
+            diagnostics.contains("fun uploadCrash("),
+        )
+    }
+
+    @Test
+    fun `crash report goes through the user visible feedback channel`() {
         assertTrue(
-            "uploadCrash 必须先过 canUploadManually，否则关掉统计后手动入口仍在网络上报",
-            gateAt >= 0 && sendAt > gateAt,
+            "崩溃报告应提交为私密反馈，用户才能在「我的反馈」里查看/删除",
+            uploader.contains("repository.submit(") &&
+                uploader.contains("FeedbackCategory.BUG") &&
+                uploader.contains("visibilityPublic = false"),
         )
         assertTrue(
-            "门禁要同时看统计主开关，不能只看是否点了按钮",
-            body.contains("Telemetry.isCollectionAllowed(context)"),
+            "安全模式必须使用新的上传器，而不是匿名诊断",
+            safeMode.contains("CrashReportUploader(") && !safeMode.contains("Diagnostics.uploadCrash"),
+        )
+    }
+
+    @Test
+    fun `failed upload shows the reason and a retry entry`() {
+        assertTrue("失败要展示服务端/网络给出的具体原因", safeMode.contains("CrashUploadState.Failed"))
+        assertTrue("上传失败必须提供重试入口", safeMode.contains("Text(\"重试\")"))
+        assertTrue("上传前要让用户看到将提交的脱敏内容", safeMode.contains("crashReport.body()"))
+    }
+
+    @Test
+    fun `anonymous diagnostic upload still follows the opt-out gate`() {
+        val body = functionBody(diagnostics, "suspend fun uploadNow(")
+        val gateAt = body.indexOf("canUploadManually(")
+        val sendAt = body.indexOf("send(context.applicationContext")
+        assertTrue("手动诊断上传必须先过 canUploadManually", gateAt >= 0 && sendAt > gateAt)
+        assertTrue("门禁要看匿名统计主开关", body.contains("Telemetry.isCollectionAllowed(context)"))
+    }
+
+    @Test
+    fun `crash stage distinguishes startup from runtime`() {
+        assertTrue(
+            "崩溃时要把阶段写进本机记录",
+            crashHandler.contains("Diagnostics.isAwaitingFirstContentDraw()") &&
+                crashHandler.contains("CrashStage.STARTUP") &&
+                crashHandler.contains("CrashStage.RUNTIME"),
+        )
+        assertTrue(
+            "安全模式按阶段给不同提示",
+            safeMode.contains("CrashStage.RUNTIME") &&
+                safeMode.contains("R.string.safe_mode_description_runtime"),
         )
     }
 
@@ -43,10 +91,7 @@ class DiagnosticsPrivacyGateTest {
         val deleteAt = developerPage.indexOf("Telemetry.deleteAll(context)")
         val clearAt = developerPage.indexOf("Diagnostics.clearPendingCrashes(context)")
         assertTrue("找不到删除入口", deleteAt >= 0)
-        assertTrue(
-            "删除已上报数据后必须清本地 pending_crash_*，否则下次崩溃会补报已删除的计数",
-            clearAt > deleteAt,
-        )
+        assertTrue("删除已上报数据后必须清本地 pending_crash_*", clearAt > deleteAt)
         assertTrue(
             "清理入口必须真的 remove pending_crash_* 键",
             functionBody(diagnostics, "private fun clearPendingCrashes(")

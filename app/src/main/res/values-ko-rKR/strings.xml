@@ -471,6 +471,7 @@
   <string name="safe_mode_current_assistant">현재 어시스턴트: %s</string>
   <string name="safe_mode_default_assistant">기본 비서</string>
   <string name="safe_mode_description">앱이 마지막 실행에서 충돌했습니다.</string>
+  <string name="safe_mode_description_runtime">앱이 지난번 실행 중 충돌하여 안전 모드로 다시 시작되었습니다.</string>
   <string name="safe_mode_switch_assistant">어시스턴트 전환</string>
   <string name="safe_mode_title">안전 모드</string>
   <string name="search_ability_scrape">스크래핑</string>
@@ -1932,6 +1933,7 @@
   <string name="feedback_empty">공개 피드백이 없습니다</string>
   <string name="feedback_mine_empty">아직 보낸 피드백이 없습니다</string>
   <string name="feedback_load_more">더 보기</string>
+  <string name="feedback_no_more">더 이상 없습니다</string>
   <string name="feedback_pinned">고정</string>
   <string name="feedback_official">공식</string>
   <string name="feedback_has_reply">답변 있음</string>

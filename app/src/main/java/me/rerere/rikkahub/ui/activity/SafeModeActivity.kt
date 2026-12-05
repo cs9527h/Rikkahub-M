@@ -14,20 +14,22 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -52,8 +54,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import me.rerere.rikkahub.R
 import androidx.compose.ui.text.font.FontFamily
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -65,6 +69,7 @@ import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.getCurrentAssistant
 import me.rerere.rikkahub.data.sync.BackupManager
+import me.rerere.rikkahub.data.feedback.CrashReportUploader
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.pages.backup.components.BackupDialog
 import me.rerere.rikkahub.ui.hooks.writeStringPreference
@@ -73,7 +78,10 @@ import me.rerere.rikkahub.RouteActivity
 import me.rerere.rikkahub.BuildConfig
 import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.utils.CrashHandler
-import me.rerere.rikkahub.utils.Diagnostics
+import me.rerere.rikkahub.utils.CrashReport
+import me.rerere.rikkahub.utils.CrashReportSanitizer
+import me.rerere.rikkahub.utils.CrashStage
+import me.rerere.rikkahub.utils.DiagnosticsMetrics
 import org.koin.android.ext.android.inject
 import java.io.File
 import java.time.LocalDateTime
@@ -94,7 +102,7 @@ class SafeModeActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val stackTrace = CrashHandler.getStackTrace(this)
+        val crashRecord = CrashHandler.getRecord(this)
         CrashHandler.clearCrashed(this)
         enableEdgeToEdge()
         setContent {
@@ -109,10 +117,25 @@ class SafeModeActivity : ComponentActivity() {
                 var importing by remember { mutableStateOf(false) }
                 var showImportConfirm by remember { mutableStateOf(false) }
                 var restoreStaged by remember { mutableStateOf(false) }
-                var uploadingCrash by remember { mutableStateOf(false) }
+                var showFullStack by remember { mutableStateOf(false) }
+                var showCrashConfirm by remember { mutableStateOf(false) }
+                var crashUpload by remember { mutableStateOf<CrashUploadState>(CrashUploadState.Idle) }
                 val busy = exporting || importing
                 val scope = rememberCoroutineScope()
                 val context = LocalContext.current
+                val crashReport = remember(crashRecord) {
+                    crashRecord?.let { record ->
+                        CrashReportSanitizer.build(
+                            raw = record.stackTrace,
+                            stage = record.stage,
+                            appVersion = BuildConfig.VERSION_NAME,
+                            versionCode = BuildConfig.VERSION_CODE.toIntOrNull() ?: 0,
+                            sdkMajor = android.os.Build.VERSION.SDK_INT,
+                            abi = DiagnosticsMetrics.primaryAbi(),
+                        )
+                    }
+                }
+                val crashUploader = remember(context) { CrashReportUploader(context.applicationContext) }
 
                 val exportLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.CreateDocument("application/zip")
@@ -214,10 +237,16 @@ class SafeModeActivity : ComponentActivity() {
                             .fillMaxSize()
                             .padding(innerPadding)
                             .padding(RmSpace.Lg.value),
-                        verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
                     ) {
                         Text(
-                            text = stringResource(R.string.safe_mode_description),
+                            text = stringResource(
+                                if (crashRecord?.stage == CrashStage.RUNTIME) {
+                                    R.string.safe_mode_description_runtime
+                                } else {
+                                    R.string.safe_mode_description
+                                }
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -298,66 +327,81 @@ class SafeModeActivity : ComponentActivity() {
                             }
                         }
 
-                        if (stackTrace != null) {
-                            Row(
+                        if (crashRecord != null && crashReport != null) {
+                            Column(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                             ) {
-                                Text(
-                                    text = stringResource(R.string.safe_mode_crash_report),
-                                    style = MaterialTheme.typography.titleSmall,
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.safe_mode_crash_report),
+                                        style = MaterialTheme.typography.titleSmall,
+                                    )
+                                    Text(
+                                        text = crashRecord.stage.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                                 Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
-                                    OutlinedButton(
-                                        onClick = {
-                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                            cm.setPrimaryClip(ClipData.newPlainText("crash", stackTrace))
-                                        }
-                                    ) {
+                                    OutlinedButton(onClick = { copyToClipboard(context, crashRecord.stackTrace) }) {
                                         Text(stringResource(R.string.safe_mode_copy))
                                     }
-                                    OutlinedButton(
-                                        onClick = {
-                                            if (!uploadingCrash) {
-                                                uploadingCrash = true
-                                                scope.launch {
-                                                    val result = Diagnostics.uploadCrash(
-                                                        context,
-                                                        stackTrace,
-                                                        BuildConfig.VERSION_NAME,
-                                                        BuildConfig.VERSION_CODE.toIntOrNull() ?: 0,
-                                                        android.os.Build.VERSION.SDK_INT,
-                                                    )
-                                                    uploadingCrash = false
-                                                    Toast.makeText(context, result, Toast.LENGTH_LONG).show()
-                                                }
-                                            }
-                                        },
-                                        enabled = !uploadingCrash,
-                                    ) {
-                                        Text(if (uploadingCrash) "上传中…" else "上传崩溃日志")
+                                    OutlinedButton(onClick = { showFullStack = true }) {
+                                        Text("查看全文")
                                     }
                                 }
-                            }
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                                )
-                            ) {
-                                val vScroll = rememberScrollState()
-                                val hScroll = rememberScrollState()
-                                Text(
-                                    text = stackTrace,
+                                Button(
+                                    onClick = { showCrashConfirm = true },
+                                    enabled = crashUpload !is CrashUploadState.Uploading,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(
+                                        if (crashUpload is CrashUploadState.Uploading) "正在上传…"
+                                        else "上传崩溃报告"
+                                    )
+                                }
+                                when (val state = crashUpload) {
+                                    is CrashUploadState.Done -> Text(
+                                        text = "已提交：${state.publicId}。可在「设置 → 帮助与反馈 → 我的」查看进度或删除。",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    is CrashUploadState.Failed -> {
+                                        Text(
+                                            text = "上传失败：${state.message}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.error,
+                                        )
+                                        TextButton(onClick = { showCrashConfirm = true }) { Text("重试") }
+                                    }
+                                    else -> Unit
+                                }
+                                Card(
                                     modifier = Modifier
-                                        .padding(RmSpace.Md.value)
-                                        .verticalScroll(vScroll)
-                                        .horizontalScroll(hScroll),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontFamily = FontFamily.Monospace,
-                                )
+                                        .fillMaxWidth()
+                                        .weight(1f),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                    )
+                                ) {
+                                    // 自动换行 + 可选择：长异常信息不再被横向裁掉，也不用左右拖
+                                    SelectionContainer {
+                                        Text(
+                                            text = crashRecord.stackTrace,
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .padding(RmSpace.Md.value)
+                                                .verticalScroll(rememberScrollState()),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontFamily = FontFamily.Monospace,
+                                            softWrap = true,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -386,6 +430,90 @@ class SafeModeActivity : ComponentActivity() {
 
                 if (restoreStaged) {
                     BackupDialog()
+                }
+
+                if (showFullStack && crashRecord != null) {
+                    AlertDialog(
+                        onDismissRequest = { showFullStack = false },
+                        title = { Text("完整崩溃堆栈") },
+                        text = {
+                            Box(
+                                modifier = Modifier
+                                    .heightIn(max = 460.dp)
+                                    .verticalScroll(rememberScrollState()),
+                            ) {
+                                SelectionContainer {
+                                    Text(
+                                        text = crashRecord.stackTrace,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontFamily = FontFamily.Monospace,
+                                    )
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                copyToClipboard(context, crashRecord.stackTrace)
+                                showFullStack = false
+                            }) { Text(stringResource(R.string.safe_mode_copy)) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showFullStack = false }) {
+                                Text(stringResource(R.string.cancel))
+                            }
+                        },
+                    )
+                }
+
+                if (showCrashConfirm && crashReport != null) {
+                    AlertDialog(
+                        onDismissRequest = { showCrashConfirm = false },
+                        title = { Text("上传崩溃报告？") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
+                                Text(
+                                    text = CrashReportUploader.privacyNotice(crashReport.appVersion),
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                Text("将提交的内容（已脱敏）：", style = MaterialTheme.typography.labelSmall)
+                                Box(
+                                    modifier = Modifier
+                                        .heightIn(max = 220.dp)
+                                        .verticalScroll(rememberScrollState()),
+                                ) {
+                                    Text(
+                                        text = crashReport.body(),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontFamily = FontFamily.Monospace,
+                                    )
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                showCrashConfirm = false
+                                crashUpload = CrashUploadState.Uploading
+                                scope.launch {
+                                    crashUploader.upload(crashReport).fold(
+                                        onSuccess = { receipt ->
+                                            crashUpload = CrashUploadState.Done(receipt.publicId)
+                                            Toast.makeText(context, receipt.hint, Toast.LENGTH_LONG).show()
+                                        },
+                                        onFailure = { error ->
+                                            crashUpload = CrashUploadState.Failed(
+                                                error.message ?: "未知错误"
+                                            )
+                                        },
+                                    )
+                                }
+                            }) { Text("确认上传") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showCrashConfirm = false }) {
+                                Text(stringResource(R.string.cancel))
+                            }
+                        },
+                    )
                 }
 
                 pendingClearKey?.let { key ->
@@ -439,8 +567,7 @@ class SafeModeActivity : ComponentActivity() {
 
 // 认得的 key 显示成界面上的名字，其余直接显示 key
 @Composable
-private fun storedFieldLabel(key: String): String = when (key) {
-    SettingsStore.LOREBOOKS.name -> stringResource(R.string.prompt_page_lorebook_tab)
+private fun storedFieldLabel(key: String): String = when (key) {    SettingsStore.LOREBOOKS.name -> stringResource(R.string.prompt_page_lorebook_tab)
     SettingsStore.ASSISTANTS.name -> stringResource(R.string.safe_mode_assistants)
     else -> key
 }
@@ -533,4 +660,17 @@ private fun AssistantPickerSheet(
             }
         }
     }
+}
+
+private sealed interface CrashUploadState {
+    data object Idle : CrashUploadState
+    data object Uploading : CrashUploadState
+    data class Done(val publicId: String) : CrashUploadState
+    data class Failed(val message: String) : CrashUploadState
+}
+
+private fun copyToClipboard(context: Context, text: String) {
+    val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    manager.setPrimaryClip(ClipData.newPlainText("crash", text))
+    Toast.makeText(context, "已复制崩溃堆栈", Toast.LENGTH_SHORT).show()
 }

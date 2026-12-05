@@ -613,3 +613,54 @@ def test_init_db_migrates_old_feedback_table(tmp_path, monkeypatch):
         row = opened.execute("SELECT * FROM feedback WHERE public_id = 'FB-OLD-1'").fetchone()
         assert row["title"] is None
         assert row["pinned"] == 0
+
+
+# --------------------------------------------------------------------------- #
+# 分页：置顶项不能在后续页重复返回
+# --------------------------------------------------------------------------- #
+
+def test_public_feed_pagination_never_repeats_pinned_item(tmp_path, monkeypatch):
+    """线上「加载更多」闪退的根因回归。
+
+    排序是 `pinned DESC, id DESC`，游标却只有 id：置顶条目的 id 比上一页末尾小，
+    第二页会把它再返回一次。客户端按 public_id 做 Lazy 列表 key，重复即抛
+    `IllegalArgumentException: Key ... was already used`。
+    """
+    client = make_client(tmp_path, monkeypatch)
+    created = [
+        submit(client, visibility="public", body=f"分页回归第 {i} 条，正文足够长。")
+        for i in range(12)
+    ]
+    oldest_id = created[0]["public_id"]
+    admin_items = client.get("/admin/api/feedback", headers=admin_headers()).json()["items"]
+    oldest = next(item for item in admin_items if item["public_id"] == oldest_id)
+    assert client.patch(
+        f"/admin/api/feedback/{oldest['id']}",
+        json={"pinned": True},
+        headers=admin_headers(),
+    ).status_code == 200
+
+    page1 = client.get("/v1/feedback/public", params={"limit": 5}).json()["items"]
+    assert page1[0]["public_id"] == oldest_id
+    assert page1[0]["pinned"] is True
+    page2 = client.get(
+        "/v1/feedback/public",
+        params={"limit": 5, "before": page1[-1]["cursor"]},
+    ).json()["items"]
+
+    first_ids = [item["public_id"] for item in page1]
+    second_ids = [item["public_id"] for item in page2]
+    assert len(second_ids) == 5
+    assert not set(first_ids) & set(second_ids), "第二页不能重复返回第一页的置顶条目"
+
+    # 管理端同一口径
+    admin_page1 = client.get(
+        "/admin/api/feedback", params={"limit": 5}, headers=admin_headers()
+    ).json()["items"]
+    admin_page2 = client.get(
+        "/admin/api/feedback",
+        params={"limit": 5, "before": admin_page1[-1]["cursor"]},
+        headers=admin_headers(),
+    ).json()["items"]
+    assert not {item["id"] for item in admin_page1} & {item["id"] for item in admin_page2}
+

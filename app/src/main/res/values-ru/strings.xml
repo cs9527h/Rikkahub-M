@@ -471,6 +471,7 @@
   <string name="safe_mode_current_assistant">Текущий ассистент: %s</string>
   <string name="safe_mode_default_assistant">Ассистент по умолчанию</string>
   <string name="safe_mode_description">При последнем запуске приложение завершилось с ошибкой.</string>
+  <string name="safe_mode_description_runtime">Приложение аварийно завершилось во время работы и перезапущено в безопасном режиме.</string>
   <string name="safe_mode_switch_assistant">Переключить помощника</string>
   <string name="safe_mode_title">Безопасный режим</string>
   <string name="search_ability_scrape">Собрать</string>
@@ -1932,6 +1933,7 @@
   <string name="feedback_empty">Публичных отзывов пока нет</string>
   <string name="feedback_mine_empty">Вы ещё не отправляли отзыв</string>
   <string name="feedback_load_more">Загрузить ещё</string>
+  <string name="feedback_no_more">Больше нет</string>
   <string name="feedback_pinned">Закреплено</string>
   <string name="feedback_official">Официально</string>
   <string name="feedback_has_reply">Есть ответ</string>
