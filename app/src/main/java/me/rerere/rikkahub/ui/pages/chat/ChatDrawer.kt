@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -46,6 +48,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -365,57 +369,48 @@ fun ChatDrawerContent(
                 }
             )
 
+            // 四个入口此前只有圆圈图标，名字只藏在 Tooltip 里：新用户看不出「统计」和「设置」的区别，
+            // 而且每次点都得先长按试。这里统一成「图标 + 常显文字」，并把整格做成按钮，
+            // 触控区域从图标扩到整列；文字用 labelSmall，200% 字号下允许折成两行。
             Row(
-                horizontalArrangement = Arrangement.SpaceAround,
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
+                verticalAlignment = Alignment.Top,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = RmSpace.Sm.value)
             ) {
                 DrawerAction(
-                    icon = {
-                        Icon(
-                            imageVector = HugeIcons.LookTop,
-                            contentDescription = stringResource(R.string.assistant_page_title)
-                        )
-                    },
-                    label = {
-                        Text(stringResource(R.string.assistant_page_title))
-                    },
+                    modifier = Modifier.weight(1f),
+                    icon = { Icon(HugeIcons.LookTop, contentDescription = null) },
+                    label = stringResource(R.string.chat_drawer_assistants),
                     onClick = {
                         navController.navigate(Screen.Assistant)
                     },
                 )
 
                 DrawerAction(
-                    icon = {
-                        Icon(HugeIcons.InLove, stringResource(R.string.favorite_page_title))
-                    },
-                    label = {
-                        Text(stringResource(R.string.favorite_page_title))
-                    },
+                    modifier = Modifier.weight(1f),
+                    icon = { Icon(HugeIcons.InLove, contentDescription = null) },
+                    label = stringResource(R.string.favorite_page_title),
                     onClick = {
                         navController.navigate(Screen.Favorite)
                     },
                 )
 
                 DrawerAction(
-                    icon = {
-                        Icon(HugeIcons.ChartColumn, "统计数据")
-                    },
-                    label = {
-                        Text("统计数据")
-                    },
+                    modifier = Modifier.weight(1f),
+                    // 柱状图标在小尺寸下和「设置」的滑杆观感接近，换成折线更易区分
+                    icon = { Icon(HugeIcons.ChartLineData01, contentDescription = null) },
+                    label = stringResource(R.string.chat_drawer_stats),
                     onClick = {
                         navController.navigate(Screen.Stats)
                     },
                 )
 
                 DrawerAction(
-                    icon = {
-                        Icon(HugeIcons.Settings03, null)
-                    },
-                    label = { Text(stringResource(R.string.settings)) },
+                    modifier = Modifier.weight(1f),
+                    icon = { Icon(HugeIcons.Settings03, contentDescription = null) },
+                    label = stringResource(R.string.settings),
                     onClick = {
                         navController.navigate(Screen.Setting)
                     },
@@ -814,20 +809,20 @@ private fun DrawerEntry(
 private fun DrawerAction(
     modifier: Modifier = Modifier,
     icon: @Composable () -> Unit,
-    label: @Composable () -> Unit,
+    label: String,
     onClick: () -> Unit,
 ) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        shape = CircleShape,
-        contentColor = MaterialTheme.colorScheme.onSurface,
+    Column(
+        modifier = modifier
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = RmSpace.Xs.value),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Tooltip(
-            tooltip = {
-                label()
-            }
+        Surface(
+            color = MaterialTheme.colorScheme.primaryContainer,
+            shape = CircleShape,
+            contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
             Box(
                 modifier = Modifier
@@ -837,6 +832,16 @@ private fun DrawerAction(
                 icon()
             }
         }
+        Spacer(Modifier.height(RmSpace.Xs.value))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
