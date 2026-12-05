@@ -95,6 +95,12 @@ data class PublicFeedbackItem(
 @Serializable
 data class PublicFeedResponse(
     val items: List<PublicFeedbackItem> = emptyList(),
+    /**
+     * 服务端显式告知是否还有下一页；旧服务端没有该字段时为 null，
+     * 客户端按「本页是否满页」保守推断，宁可多请求一次也不能漏内容。
+     */
+    @SerialName("has_more") val hasMore: Boolean? = null,
+    @SerialName("next_cursor") val nextCursor: Long? = null,
 )
 
 @Serializable
@@ -174,6 +180,8 @@ data class AdminFeedbackItem(
 data class AdminFeedbackListResponse(
     val items: List<AdminFeedbackItem> = emptyList(),
     val stats: FeedbackStats = FeedbackStats(),
+    @SerialName("has_more") val hasMore: Boolean = false,
+    @SerialName("next_cursor") val nextCursor: Long? = null,
 )
 
 @Serializable
