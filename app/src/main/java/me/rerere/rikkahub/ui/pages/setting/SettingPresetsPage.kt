@@ -172,7 +172,7 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                     definitions.filter { it.kind == PresetKind.SKILL }.forEach { item ->
                         val state = states[item.id]
                         presetItem(
-                            item = item,
+                            definition = item,
                             state = state,
                             statusText = {
                                 stringResource(
@@ -238,7 +238,7 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                             else -> runtimeStatus[server.id] ?: McpStatus.Idle
                         }
                         presetItem(
-                            item = item,
+                            definition = item,
                             state = state,
                             statusText = {
                                 when {
@@ -406,7 +406,7 @@ private fun SectionTitle(text: String) {
         text,
         style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(bottom = RmTheme.spacing.tightGap.value, start = 8.dp),
+        modifier = Modifier.padding(bottom = RmTheme.spacing.inlineGap.value, start = 8.dp),
     )
 }
 

@@ -3,8 +3,8 @@ package me.rerere.rikkahub.ui.components.ai
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,6 +45,7 @@ import me.rerere.rikkahub.data.ai.mcp.McpStatus
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.ui.components.ui.Tag
 import me.rerere.rikkahub.ui.components.ui.TagType
+import me.rerere.rikkahub.ui.pages.setting.mcpStatusLabel
 import org.koin.compose.koinInject
 
 @Composable
@@ -181,6 +182,13 @@ fun McpPicker(
                         is McpStatus.Reconnecting,
                         McpStatus.Authorizing -> CircularProgressIndicator(modifier = Modifier.size(24.dp))
 
+                        McpStatus.Disabled,
+                        is McpStatus.NotConfigured -> Icon(
+                            imageVector = HugeIcons.McpServer,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.outline,
+                        )
+
                         is McpStatus.Error,
                         McpStatus.NeedsAuthorization -> Icon(
                             imageVector = HugeIcons.Alert01,
@@ -193,15 +201,7 @@ fun McpPicker(
                 // 触发 Compose UI 1.12 的 "LayoutNode not found in RectList" 崩溃 (#2179)，所以只放单个 Text
                 supportingContent = {
                     Text(
-                        text = when (val s = status) {
-                            is McpStatus.Idle -> "Idle"
-                            is McpStatus.Connecting -> "Connecting"
-                            is McpStatus.Connected -> "Connected"
-                            is McpStatus.Reconnecting -> "Reconnecting (${s.attempt}/${s.maxAttempts})"
-                            is McpStatus.Error -> "Error: ${s.message}"
-                            is McpStatus.NeedsAuthorization -> "Needs authorization"
-                            is McpStatus.Authorizing -> "Authorizing"
-                        },
+                        text = mcpStatusLabel(server, status),
                         maxLines = 5,
                         overflow = TextOverflow.Ellipsis,
                     )

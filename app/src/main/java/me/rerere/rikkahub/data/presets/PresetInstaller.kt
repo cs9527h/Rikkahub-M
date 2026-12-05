@@ -9,6 +9,7 @@ import me.rerere.common.util.formatExceptionForLog
 import me.rerere.rikkahub.data.ai.mcp.McpCommonOptions
 import me.rerere.rikkahub.data.ai.mcp.McpPresetAuth
 import me.rerere.rikkahub.data.ai.mcp.McpServerConfig
+import me.rerere.rikkahub.data.ai.mcp.serverUrl
 import me.rerere.rikkahub.data.ai.tools.local.LocalToolOption
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.SettingsStore
@@ -108,7 +109,7 @@ class PresetInstaller(
             var statesOut = plan.nextStates
             var assistantsOut = current.assistants
             catalog.items.filter { it.isNative && it.nativeToolOption != null }.forEach { item ->
-                val st = statesOut.stateFor(item.id)
+                val st = stateFor(statesOut, item.id)
                 val shouldEnable = !st.removed && !st.disabled && st.installedVersion > 0
                 if (shouldEnable && !st.nativeApplied) {
                     val option = item.nativeToolOption!!
