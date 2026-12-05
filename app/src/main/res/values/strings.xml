@@ -1998,7 +1998,7 @@
   <string name="update_notification_paused_title">Update download paused</string>
   <string name="update_notification_paused_text">Resume anytime; downloaded parts are kept</string>
   <string name="setting_telemetry_delete_title">Delete uploaded statistics</string>
-  <string name="setting_telemetry_delete_summary">Deletes this install's report records only</string>
+  <string name="setting_telemetry_delete_summary">Deletes this install\'s report records only</string>
   <string name="setting_telemetry_delete_confirm_title">Delete statistics data?</string>
   <string name="setting_telemetry_delete_confirm_message">Sends a request to delete this install\'s random ID and records. On success the local identity is removed. The statistics switch stays unchanged.</string>
   <string name="setting_telemetry_delete_deleted">Uploaded statistics deleted</string>
