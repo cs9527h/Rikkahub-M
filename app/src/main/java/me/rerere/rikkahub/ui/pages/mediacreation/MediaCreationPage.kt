@@ -91,6 +91,7 @@ import me.rerere.ui.components.Tooltip
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 import kotlin.uuid.Uuid
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 /**
  * 一个媒体创作会话：一条时间线，最新的记录在最下面，紧挨着输入区，上一轮的产出可以直接放回输入区继续用。
@@ -308,7 +309,7 @@ private fun MediaCreationTimeline(
         reverseLayout = true,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
     ) {
         items(
             count = nodes.itemCount,
@@ -353,8 +354,8 @@ private fun TimelineEmpty(
             .fillMaxSize()
             // 键盘弹出后高度不够时可以滚动，不至于被裁掉
             .verticalScroll(rememberScrollState())
-            .padding(32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+            .padding(RmSpace.Xxxl.value),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
@@ -430,8 +431,8 @@ private fun MediaCreationSelectionBar(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
     ) {
         Row(
-            modifier = Modifier.padding(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(RmSpace.Sm.value),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val exitLabel = stringResource(R.string.media_creation_page_exit_selection)

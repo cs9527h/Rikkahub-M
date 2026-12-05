@@ -56,6 +56,7 @@ import me.rerere.rikkahub.data.db.fts.MessageSearchSort
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.utils.navigateToChatPage
 import me.rerere.rikkahub.utils.plus
 import me.rerere.rikkahub.utils.toLocalDateTime
@@ -223,7 +224,7 @@ fun SearchPage(vm: SearchVM = koinViewModel()) {
                     else -> {
                         LazyColumn(
                             contentPadding = PaddingValues(horizontal = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                             modifier = Modifier.fillMaxSize(),
                         ) {
                             // 一个 node 下可能命中多条消息，messageId 才是唯一键
@@ -339,9 +340,9 @@ private fun SearchResultItem(
     ) {
         Column(
             modifier = Modifier
-                .padding(16.dp)
+                .padding(RmSpace.Lg.value)
                 .fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)
         ) {
             Text(
                 text = result.title.ifBlank { untitled },

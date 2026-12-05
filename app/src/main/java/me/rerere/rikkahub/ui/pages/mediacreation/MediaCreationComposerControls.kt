@@ -305,7 +305,7 @@ internal fun AssetRow(
 }
 
 private val AssetTileSize = 60.dp
-private val AssetTileShape = RoundedCornerShape(RmShapeTokens().bubblePressed.dp)
+private val AssetTileShape = RoundedCornerShape(RmShapeTokens().container.dp)
 
 @Composable
 private fun AssetTile(
@@ -573,7 +573,7 @@ private fun ModelRow(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(RmTheme.shapes.bubblePressed.dp),
+        shape = RoundedCornerShape(RmTheme.shapes.container.dp),
         color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
     ) {
         Row(

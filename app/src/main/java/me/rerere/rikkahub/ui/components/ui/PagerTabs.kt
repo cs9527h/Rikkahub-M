@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
 import kotlinx.coroutines.launch
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 internal interface PagerTab {
     val icon: ImageVector
@@ -67,7 +68,7 @@ internal fun PagerTabs(
             .horizontalScroll(rememberScrollState())
             .padding(contentPadding)
             .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
     ) {
         tabs.fastForEachIndexed { index, tab ->
             val selected = index == selectedIndex

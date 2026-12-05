@@ -54,6 +54,8 @@ import me.rerere.hugeicons.stroke.Fullscreen
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.modifier.onClick
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 
 /**
  * A multi-line text input component with a header and file import functionality.
@@ -120,7 +122,7 @@ fun TextArea(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)
     ) {
         // Header with label, fullscreen and import button
         if (label.isNotEmpty()) {
@@ -135,7 +137,7 @@ fun TextArea(
                     style = MaterialTheme.typography.labelLarge
                 )
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value, Alignment.End),
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f)
                 ) {
@@ -221,10 +223,10 @@ private fun FullScreenTextEditor(
             ) {
                 Column(
                     modifier = Modifier
-                        .padding(8.dp)
+                        .padding(RmSpace.Sm.value)
                         .fillMaxSize(),
                     horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 ) {
                     Row {
                         TextButton(
@@ -242,7 +244,7 @@ private fun FullScreenTextEditor(
                         modifier = Modifier
                             .imePadding()
                             .fillMaxSize(),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(RmTheme.shapes.card.dp),
                         placeholder = if (placeholder.isNotEmpty()) {
                             { Text(placeholder) }
                         } else if (label.isNotEmpty()) {

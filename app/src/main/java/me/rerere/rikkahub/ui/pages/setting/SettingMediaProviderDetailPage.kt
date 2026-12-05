@@ -63,6 +63,7 @@ import me.rerere.rikkahub.ui.pages.setting.components.MediaGenerationProviderBas
 import me.rerere.rikkahub.ui.pages.setting.components.MediaGenerationProviderModelsConfigure
 import me.rerere.rikkahub.ui.pages.setting.components.typeName
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
@@ -129,7 +130,7 @@ fun SettingMediaProviderDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
                 title = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
                     ) {
                         AutoAIIcon(name, modifier = Modifier.size(22.dp))
                         Text(text = name, maxLines = 1, overflow = TextOverflow.Ellipsis)

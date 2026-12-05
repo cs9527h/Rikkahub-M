@@ -35,6 +35,7 @@ import me.rerere.ai.ui.DiffMetadata
 import me.rerere.ai.ui.metadataAs
 import me.rerere.common.http.jsonObjectOrNull
 import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTypeScale
 import me.rerere.rikkahub.ui.components.richtext.CodeHighlightText
 import androidx.compose.ui.res.stringResource
 import me.rerere.hugeicons.HugeIcons
@@ -259,7 +260,7 @@ private fun FileContentSummary(text: String, path: String?, loading: Boolean) {
         CodeHighlightText(
             code = preview,
             language = languageOf(path),
-            fontSize = 11.sp,
+            fontSize = RmTypeScale.LabelSmall.sizeSp.sp,
             lineHeight = 14.sp,
             maxLines = FILE_SUMMARY_MAX_LINES,
             overflow = TextOverflow.Ellipsis,
@@ -337,7 +338,6 @@ object ShellToolUI : ToolUIRenderer {
                     text = command,
                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 11.sp,
                     lineHeight = 14.sp,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
@@ -356,7 +356,6 @@ object ShellToolUI : ToolUIRenderer {
                     Text(
                         text = combined.lineSequence().take(SUMMARY_MAX_LINES).joinToString("\n"),
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                        fontSize = 11.sp,
                         lineHeight = 14.sp,
                         maxLines = SUMMARY_MAX_LINES,
                         overflow = TextOverflow.Ellipsis,

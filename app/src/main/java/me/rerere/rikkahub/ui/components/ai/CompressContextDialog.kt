@@ -33,6 +33,8 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Add01
 import me.rerere.hugeicons.stroke.Remove01
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 
 @Composable
 fun CompressContextDialog(
@@ -51,7 +53,7 @@ fun CompressContextDialog(
             Text(stringResource(R.string.chat_page_compress_context_title))
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value)) {
                 Text(stringResource(R.string.chat_page_compress_context_desc))
                 OutlinedTextField(
                     value = additionalPrompt,
@@ -61,7 +63,7 @@ fun CompressContextDialog(
                     modifier = Modifier.fillMaxWidth(),
                     maxLines = 4,
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -95,7 +97,7 @@ fun CompressContextDialog(
                                 .width(56.dp)
                                 .background(
                                     color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(RmTheme.shapes.container.dp),
                                 )
                                 .padding(vertical = 8.dp),
                         )

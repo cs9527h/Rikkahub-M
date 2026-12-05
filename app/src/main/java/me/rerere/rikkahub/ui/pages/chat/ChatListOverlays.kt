@@ -38,6 +38,7 @@ import me.rerere.hugeicons.stroke.ArrowUp01
 import me.rerere.hugeicons.stroke.ArrowUpDouble
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.model.Conversation
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 // 消息列表上浮着的小组件：底部的建议回复、侧边的快速跳转
 
@@ -51,7 +52,7 @@ internal fun ChatSuggestionsRow(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items(conversation.chatSuggestions) { suggestion ->
@@ -92,8 +93,8 @@ internal fun BoxScope.MessageJumper(
         )
     ) {
         Column(
-            modifier = Modifier.padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(RmSpace.Sm.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
         ) {
             Surface(
                 onClick = {
@@ -112,7 +113,7 @@ internal fun BoxScope.MessageJumper(
                     imageVector = HugeIcons.ArrowUpDouble,
                     contentDescription = null,
                     modifier = Modifier
-                        .padding(4.dp)
+                        .padding(RmSpace.Xs.value)
                 )
             }
             Surface(
@@ -136,7 +137,7 @@ internal fun BoxScope.MessageJumper(
                     imageVector = HugeIcons.ArrowUp01,
                     contentDescription = null,
                     modifier = Modifier
-                        .padding(4.dp)
+                        .padding(RmSpace.Xs.value)
                 )
             }
             Surface(
@@ -156,7 +157,7 @@ internal fun BoxScope.MessageJumper(
                     imageVector = HugeIcons.ArrowDown01,
                     contentDescription = null,
                     modifier = Modifier
-                        .padding(4.dp)
+                        .padding(RmSpace.Xs.value)
                 )
             }
             Surface(
@@ -178,7 +179,7 @@ internal fun BoxScope.MessageJumper(
                     imageVector = HugeIcons.ArrowDownDouble,
                     contentDescription = stringResource(R.string.chat_page_scroll_to_bottom),
                     modifier = Modifier
-                        .padding(4.dp)
+                        .padding(RmSpace.Xs.value)
                 )
             }
         }

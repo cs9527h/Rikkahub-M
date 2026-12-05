@@ -88,6 +88,8 @@ import me.rerere.rikkahub.ui.theme.AtomOneDarkPalette
 import me.rerere.rikkahub.ui.theme.AtomOneLightPalette
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
 import me.rerere.rikkahub.ui.theme.LocalDarkMode
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTypeScale
 import me.rerere.rikkahub.utils.toDp
 import me.rerere.ui.toast.ToastType
 import me.rerere.ui.webview.WebView
@@ -104,8 +106,8 @@ fun HighlightCodeBlock(
     modifier: Modifier = Modifier,
     completeCodeBlock: Boolean = true,
     style: TextStyle? = TextStyle(
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
+        fontSize = RmTypeScale.BodySmall.sizeSp.sp,
+        lineHeight = RmTypeScale.BodySmall.lineHeightSp.sp,
     ),
 ) {
     val darkMode = LocalDarkMode.current
@@ -237,7 +239,7 @@ fun HighlightCodeBlock(
                                 modifier = Modifier
                                     .align(Alignment.Center)
                                     .padding(vertical = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
@@ -399,7 +401,7 @@ private fun HighlightCodeActions(
         Text(
             // 没有语言、或写的 plaintext 之类，用当前语言的「纯文本」；未知语言原样显示
             text = language.displayName ?: stringResource(id = R.string.code_block_plain_text),
-            fontSize = 12.sp,
+            fontSize = RmTypeScale.BodySmall.sizeSp.sp,
             lineHeight = 12.sp,
             fontFamily = JetbrainsMono,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -409,7 +411,7 @@ private fun HighlightCodeActions(
             modifier = Modifier.weight(1f),
         )
         Row(
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val iconSize = 16.dp
@@ -420,6 +422,7 @@ private fun HighlightCodeActions(
                 contentDescription = stringResource(id = R.string.chat_page_save),
                 tint = iconTint,
                 modifier = Modifier
+                    // RM-011：4dp 不在形状标度上（xs=6 为最小档），无等值语义档，保留既有视觉。
                     .clip(RoundedCornerShape(4.dp))
                     .onClick {
                         val extension = codeBlockFileExtension(language.key)
@@ -429,7 +432,7 @@ private fun HighlightCodeActions(
                             }.$extension"
                         )
                     }
-                    .padding(4.dp)
+                    .padding(RmSpace.Xs.value)
                     .size(iconSize)
             )
 
@@ -457,11 +460,12 @@ private fun HighlightCodeActions(
                     contentDescription = if (previewMode) "Code" else stringResource(id = R.string.code_block_preview),
                     tint = iconTint,
                     modifier = Modifier
+                        // RM-011：4dp 不在形状标度上（xs=6 为最小档），无等值语义档，保留既有视觉。
                         .clip(RoundedCornerShape(4.dp))
                         .onClick {
                             onTogglePreviewMode()
                         }
-                        .padding(4.dp)
+                        .padding(RmSpace.Xs.value)
                         .size(iconSize)
                 )
             }
@@ -472,6 +476,7 @@ private fun HighlightCodeActions(
                     contentDescription = stringResource(id = R.string.code_block_preview),
                     tint = iconTint,
                     modifier = Modifier
+                        // RM-011：4dp 不在形状标度上（xs=6 为最小档），无等值语义档，保留既有视觉。
                         .clip(RoundedCornerShape(4.dp))
                         .onClick {
                             scope.launch {
@@ -488,7 +493,7 @@ private fun HighlightCodeActions(
                                 }
                             }
                         }
-                        .padding(4.dp)
+                        .padding(RmSpace.Xs.value)
                         .size(iconSize)
                 )
             }
@@ -516,6 +521,7 @@ private fun CodeBlockPreview(
 
     WebView(
         state = state,
+        // RM-011：4dp 不在形状标度上（xs=6 为最小档），无等值语义档，保留既有视觉。
         modifier = modifier.clip(RoundedCornerShape(4.dp)),
     )
 }

@@ -19,6 +19,7 @@ import coil3.svg.css
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.hooks.rememberAvatarShape
 import me.rerere.rikkahub.ui.theme.LocalDarkMode
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.utils.computeAIIconByName
 import me.rerere.rikkahub.utils.toCssHex
 
@@ -64,7 +65,7 @@ private fun AIIcon(
         AsyncImage(
             model = model,
             contentDescription = name,
-            modifier = Modifier.padding(4.dp)
+            modifier = Modifier.padding(RmSpace.Xs.value)
         )
     }
 }
@@ -92,7 +93,7 @@ fun AutoAIIcon(
             androidx.compose.material3.Icon(
                 painter = androidx.compose.ui.res.painterResource(R.drawable.ic_cloud_connection),
                 contentDescription = name,
-                modifier = Modifier.padding(4.dp),
+                modifier = Modifier.padding(RmSpace.Xs.value),
                 tint = iconColor,
             )
         }

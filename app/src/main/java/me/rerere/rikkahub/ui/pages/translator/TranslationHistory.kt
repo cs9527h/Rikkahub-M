@@ -28,6 +28,7 @@ import me.rerere.rikkahub.ui.components.ui.SwipeToDelete
 import me.rerere.rikkahub.utils.toLocalDateTime
 import java.time.Instant
 import java.util.Locale
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 @Composable
 fun TranslationHistoryHeader(
@@ -95,8 +96,8 @@ fun TranslationHistoryItem(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(RmSpace.Lg.value),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
             ) {
                 Text(
                     text = entry.sourceText,

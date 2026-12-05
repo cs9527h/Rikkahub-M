@@ -48,8 +48,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -115,6 +114,8 @@ import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.ui.toast.rememberToasterState
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.RikkahubTheme
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 import me.rerere.rikkahub.utils.getActivity
 import me.rerere.rikkahub.utils.JsonInstantPretty
 import me.rerere.rikkahub.utils.jsonPrimitiveOrNull
@@ -246,7 +247,7 @@ fun ChatExportSheet(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
             ) {
                 Text(
                     text = stringResource(id = R.string.chat_page_export_format),
@@ -254,7 +255,7 @@ fun ChatExportSheet(
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
 
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                     ConnectedChoiceButtons(
                         options = ChatExportFormat.entries,
                         selected = format,
@@ -301,7 +302,7 @@ fun ChatExportSheet(
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                     ChatExportButton(
                         text = stringResource(R.string.common_save),
                         icon = HugeIcons.Download04,
@@ -562,14 +563,15 @@ private fun ExportedChatImage(
             LocalToaster provides toasterState
         ) {
             Surface(
-                modifier = Modifier.width(540.dp) // like 1080p but with density independence
+                modifier = Modifier.width(540.dp), // like 1080p but with density independence
+                shape = RoundedCornerShape(RmTheme.shapes.md.dp),
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.surface)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                        .padding(RmSpace.Lg.value),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -611,6 +613,7 @@ private fun ExportedChatImage(
                     Column {
                         Text(
                             text = stringResource(R.string.export_image_warning),
+                            // 10sp 不在排版标度上（LabelSmall 11 为最小档），无等值层级，保留既有视觉。
                             fontSize = 10.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
                         )
@@ -651,7 +654,7 @@ private fun ExportedChatMessage(
             modifier = Modifier
                 .widthIn(max = (540 * 0.9).dp)
                 .fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             horizontalAlignment = if (message.role == MessageRole.USER) Alignment.End else Alignment.Start
         ) {
             groupedParts.forEach { block ->
@@ -698,25 +701,23 @@ private fun ExportedChatMessage(
                                 if (part.text.isNotBlank()) {
                                     ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
                                         if (message.role == MessageRole.USER) {
-                                            Card(
+                                            Surface(
                                                 shape = MaterialTheme.shapes.medium,
                                             ) {
                                                 MarkdownBlock(
                                                     content = part.text,
-                                                    modifier = Modifier.padding(8.dp)
+                                                    modifier = Modifier.padding(RmSpace.Sm.value)
                                                 )
                                             }
                                         } else {
                                             if (settings.displaySetting.showAssistantBubble) {
-                                                Card(
+                                                Surface(
                                                     shape = MaterialTheme.shapes.medium,
-                                                    colors = CardDefaults.cardColors(
-                                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                                    )
+                                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                                                 ) {
                                                     MarkdownBlock(
                                                         content = part.text,
-                                                        modifier = Modifier.padding(8.dp)
+                                                        modifier = Modifier.padding(RmSpace.Sm.value)
                                                     )
                                                 }
                                             } else {
@@ -739,7 +740,7 @@ private fun ExportedChatMessage(
                                     contentDescription = "Image",
                                     modifier = Modifier
                                         .sizeIn(maxHeight = 300.dp)
-                                        .clip(RoundedCornerShape(12.dp)),
+                                        .clip(RoundedCornerShape(RmTheme.shapes.container.dp)),
                                 )
                             }
 
@@ -755,7 +756,7 @@ private fun ExportedChatMessage(
 
     if (showModelIcon) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(top = 8.dp)
         ) {

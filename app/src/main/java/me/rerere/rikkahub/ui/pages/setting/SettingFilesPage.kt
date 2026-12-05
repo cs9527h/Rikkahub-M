@@ -126,6 +126,7 @@ import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.utils.fileSizeToString
 import org.koin.compose.koinInject
 import java.io.File
@@ -301,12 +302,12 @@ internal fun FileManagerFilters(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
     )
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
         listOf(null, ManagedFileType.IMAGE, ManagedFileType.DOCUMENT, ManagedFileType.VIDEO, ManagedFileType.AUDIO, ManagedFileType.OTHER).forEach { type ->
             FilterChip(selected = selectedType == type, onClick = { onType(type) }, label = { Text(fileTypeLabel(type)) })
         }
     }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
         var ownerMenu by remember { mutableStateOf(false) }
         Box(Modifier.weight(1f)) {
             FilledTonalButton(onClick = { ownerMenu = true }, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 12.dp)) {
@@ -421,7 +422,7 @@ internal fun FileItem(
                     }, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Column(Modifier.fillMaxWidth().padding(start = 12.dp, top = 4.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(Modifier.fillMaxWidth().padding(start = 12.dp, top = 4.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(entity.displayName, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     var menu by remember { mutableStateOf(false) }
@@ -484,7 +485,7 @@ internal fun CleanFilesSheet(
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()
             .padding(horizontal = 16.dp).padding(bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
     ) {
         Text(stringResource(R.string.setting_files_page_clean_title), style = MaterialTheme.typography.headlineSmall)
         Text(
@@ -531,7 +532,7 @@ internal fun CleanFilesSheet(
                 current.items.forEach { entry ->
                     Column(
                         Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value),
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(

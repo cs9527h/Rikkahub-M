@@ -23,8 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -52,9 +50,13 @@ import kotlinx.coroutines.launch
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Search01
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.theme.RmTheme
+
 import me.rerere.rikkahub.utils.Emoji
 import me.rerere.rikkahub.utils.EmojiData
 import org.koin.compose.koinInject
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmGlyphSize
 
 @Preview
 @Composable
@@ -82,9 +84,9 @@ fun EmojiPicker(
                     .height(height.dp)
                     .background(
                         MaterialTheme.colorScheme.surface,
-                        RoundedCornerShape(12.dp)
+                        RoundedCornerShape(RmTheme.shapes.container.dp)
                     )
-                    .padding(8.dp)
+                    .padding(RmSpace.Sm.value)
             ) {
                 // Search bar
                 if (showSearch) {
@@ -117,13 +119,14 @@ fun EmojiPicker(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
                 ) {
                     items(data.categories.size) { index ->
                         val category = data.categories[index]
                         val isSelected = selectedCategoryIndex == index
 
-                        Card(
+                        // RM-011：Surface 替代裸 Card；圆角走形状标度 lg 档（等值 20dp）。
+                        Surface(
                             modifier = Modifier
                                 .clickable {
                                     selectedCategoryIndex = index
@@ -131,14 +134,13 @@ fun EmojiPicker(
                                         lazyListState.animateScrollToItem(0)
                                     }
                                 }
-                                .clip(RoundedCornerShape(20.dp)),
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (isSelected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceVariant
-                                }
-                            )
+                                .clip(RoundedCornerShape(RmTheme.shapes.lg.dp)),
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            },
+                            shape = RoundedCornerShape(RmTheme.shapes.md.dp),
                         ) {
                             Text(
                                 text = when (category.name) {
@@ -190,8 +192,8 @@ fun EmojiPicker(
                     state = lazyListState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)
                 ) {
                     items(filteredEmojiVariants.toList(), key = { it.first.emoji }) { (baseEmoji, variants) ->
                         EmojiItem(
@@ -245,6 +247,7 @@ private fun EmojiItem(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
+            // 8dp 不在形状标度上（xs=6、sm=10），无等值语义档，保留既有视觉。
             .clip(RoundedCornerShape(8.dp))
             .background(
                 MaterialTheme.colorScheme.surfaceVariant.copy(
@@ -255,6 +258,7 @@ private fun EmojiItem(
     ) {
         Text(
             text = emoji.emoji,
+            // 20sp 不在排版标度上（TitleLarge 22、HeadlineSmall 24），无等值层级，保留既有视觉。
             fontSize = 20.sp,
             textAlign = TextAlign.Center
         )
@@ -278,14 +282,15 @@ private fun EmojiModifierPicker(
         Surface(
             modifier = Modifier
                 .wrapContentSize()
-                .padding(16.dp),
-            shape = RoundedCornerShape(12.dp),
+                .padding(RmSpace.Lg.value),
+            // 12dp 是浮层容器的既有圆角，语义不在气泡按压态上，走 shapes.container。
+            shape = RoundedCornerShape(RmTheme.shapes.container.dp),
             color = MaterialTheme.colorScheme.surface,
             shadowElevation = 8.dp,
             tonalElevation = 8.dp
         ) {
             Column(
-                modifier = Modifier.padding(16.dp)
+                modifier = Modifier.padding(RmSpace.Lg.value)
             ) {
                 Text(
                     text = stringResource(R.string.emoji_picker_select_skin_tone),
@@ -294,20 +299,21 @@ private fun EmojiModifierPicker(
                 )
 
                 LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
                 ) {
                     items(variants) { variant ->
                         Box(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clickable { onEmojiSelected(variant) }
+                                // 8dp 不在形状标度上（xs=6、sm=10），无等值语义档，保留既有视觉。
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = variant.emoji,
-                                fontSize = 24.sp,
+                                fontSize = RmGlyphSize.Large.sp,
                                 textAlign = TextAlign.Center
                             )
                         }

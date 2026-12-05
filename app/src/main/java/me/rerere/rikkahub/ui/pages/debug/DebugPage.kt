@@ -408,6 +408,7 @@ private fun ColorsPage() {
 
 @Composable
 private fun ColorTokenItem(name: String, color: Color) {
+    // RM-011：8dp 不在形状标度上（xs=6、sm=10），无等值语义档，保留既有视觉。
     val shape = RoundedCornerShape(8.dp)
     Row(
         modifier = Modifier
@@ -422,8 +423,10 @@ private fun ColorTokenItem(name: String, color: Color) {
             modifier = Modifier
                 .height(40.dp)
                 .weight(1f)
+                // RM-011：4dp 不在形状标度上（xs=6 为最小档），无等值语义档，保留既有视觉。
                 .clip(RoundedCornerShape(4.dp))
                 .background(color)
+                // RM-011：4dp 不在形状标度上（xs=6 为最小档），无等值语义档，保留既有视觉。
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(4.dp))
         )
         Column(modifier = Modifier.weight(2f)) {

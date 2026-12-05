@@ -29,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -43,6 +42,7 @@ import java.io.IOException
 import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.sqrt
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 internal data class ManagedPdfPage(val bitmap: Bitmap, val index: Int, val pageCount: Int)
 
@@ -118,20 +118,20 @@ internal fun ManagedFilePreviewPdf(
                 ManagedPdfState.Loading -> CircularProgressIndicator()
                 is ManagedPdfState.Failure -> Text(
                     text = current.message,
-                    modifier = Modifier.padding(24.dp),
+                    modifier = Modifier.padding(RmSpace.Xxl.value),
                     color = MaterialTheme.colorScheme.error,
                 )
                 is ManagedPdfState.Ready -> Image(
                     bitmap = current.page.bitmap.asImageBitmap(),
                     contentDescription = "PDF 第 ${current.page.index + 1} 页",
-                    modifier = Modifier.fillMaxSize().padding(8.dp),
+                    modifier = Modifier.fillMaxSize().padding(RmSpace.Sm.value),
                     contentScale = ContentScale.Fit,
                 )
             }
         }
         Row(
-            modifier = Modifier.padding(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            modifier = Modifier.padding(RmSpace.Sm.value),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Xl.value),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FilledTonalIconButton(

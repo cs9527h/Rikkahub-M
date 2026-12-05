@@ -25,6 +25,7 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Alert01
 import me.rerere.hugeicons.stroke.Notification01
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 /**
  * 本地网络权限状态, Android 17 以下不需要这个权限, 返回 null
@@ -102,9 +103,9 @@ private fun PermissionRequestCard(
         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(RmSpace.Lg.value),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
         ) {
             Box(
                 modifier = Modifier
@@ -121,7 +122,7 @@ private fun PermissionRequestCard(
             }
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value),
             ) {
                 Text(
                     text = title,

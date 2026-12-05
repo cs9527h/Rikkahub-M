@@ -49,6 +49,7 @@ import me.rerere.rikkahub.ui.components.ui.permission.PermissionNotification
 import me.rerere.rikkahub.ui.components.ui.permission.rememberPermissionState
 import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.utils.UpdateChecker
 import me.rerere.rikkahub.utils.plus
 import me.rerere.rikkahub.utils.toLocalDateTime
@@ -115,7 +116,7 @@ fun SettingPreferencesNotificationPage(vm: SettingVM = koinViewModel()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding + PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value)
         ) {
             // Play 版由商店负责更新，不提供更新提醒
             if (!BuildConfig.IS_PLAY_STORE) {
@@ -220,7 +221,7 @@ fun SettingPreferencesNotificationPage(vm: SettingVM = koinViewModel()) {
             title = { Text(stringResource(R.string.setting_update_reminder_pause_title)) },
             text = {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value)
                 ) {
                     Text(stringResource(R.string.setting_update_reminder_pause_description))
                     ConnectedChoiceButtons(

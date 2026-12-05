@@ -42,7 +42,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Card
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -509,7 +508,7 @@ private fun ReferenceImagesRow(
         images.forEach { image ->
             Surface(
                 modifier = Modifier.size(56.dp),
-                shape = RoundedCornerShape(RmTheme.shapes.bubblePressed.dp),
+                shape = RoundedCornerShape(RmTheme.shapes.container.dp),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
@@ -688,7 +687,7 @@ private fun ImageGalleryScreen(
                         image?.let {
                             var showPreview by remember { mutableStateOf(false) }
 
-                            Card(
+                            Surface(
                                 modifier = Modifier.fillMaxWidth().combinedClickable(
                                     onClick = {
                                         if (selectionMode) toggleSelection(it) else showPreview = true
@@ -703,7 +702,9 @@ private fun ImageGalleryScreen(
                                 ),
                                 border = if (it.id in selectedImages) {
                                     BorderStroke(RmSpace.Hairline.value, MaterialTheme.colorScheme.primary)
-                                } else null
+                                } else null,
+                                shape = RoundedCornerShape(RmTheme.shapes.md.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
                             ) {
                                 Column {
                                     Box {

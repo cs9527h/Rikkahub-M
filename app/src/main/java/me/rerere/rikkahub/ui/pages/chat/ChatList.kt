@@ -71,6 +71,7 @@ import me.rerere.rikkahub.ui.components.message.ChatMessage
 import me.rerere.rikkahub.ui.components.ui.ErrorCardsDisplay
 import me.rerere.rikkahub.ui.pages.quickstart.QuickStartCard
 import me.rerere.rikkahub.ui.theme.ChatFontProvider
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.ui.theme.RmTheme
 import me.rerere.rikkahub.utils.plus
 import me.rerere.ui.components.ListSelectableItem
@@ -765,9 +766,9 @@ private fun ChatListNormal(
 @Composable
 private fun ChatLoadingIndicator(processingStatus: String?, modifier: Modifier = Modifier) {
     Row(
-        modifier = modifier.padding(8.dp),
+        modifier = modifier.padding(RmSpace.Sm.value),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
     ) {
         ContainedLoadingIndicator(modifier = Modifier.size(28.dp))
         AnimatedVisibility(visible = processingStatus != null) {
