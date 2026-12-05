@@ -17,12 +17,13 @@ on:
         default: 'manual'
         type: string
       mode:
-        description: 'deploy=备份+同步+重建+自检；cleanup=只清理 9.9.9 合成测试记录'
+        description: 'deploy=备份+同步+重建+自检；backup=只备份并校验；cleanup=只清理 9.9.9 合成测试记录'
         required: false
         default: deploy
         type: choice
         options:
           - deploy
+          - backup
           - cleanup
 
 concurrency:
@@ -91,7 +92,7 @@ jobs:
         run: |
           set -euo pipefail
           H="${HOST:-root@8.133.167.195}"
-          ssh "$H" "cd '$DIR' && docker compose exec -T telemetry python -m app.deploy_tools cleanup-synthetic --version 9.9.9"
+          ssh "$H" "cd '$DIR' && docker compose exec -T telemetry python -m app.deploy_tools cleanup-synthetic --version 9.9.9 </dev/null"
 
       - name: Preflight and backup
         if: ${{ inputs.mode == 'deploy' }}
@@ -116,12 +117,37 @@ jobs:
           docker tag "$PREV" "telemetry-rollback:$(date -u +%Y%m%dT%H%M%SZ)"
           docker images | grep -E 'telemetry-rollback|rm-telemetry-telemetry' | head -5
           echo "--- db backup (old image, no new module needed) ---"
-          BK=$(docker compose exec -T telemetry python -c 'import os,sqlite3,datetime;src=os.environ.get("TELEMETRY_DB","/data/telemetry.db");dst="/data/predeploy-"+datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")+".db";s=sqlite3.connect(src);d=sqlite3.connect(dst);s.backup(d);d.commit();d.close();s.close();print(dst)')
+          BK=$(docker compose exec -T telemetry python -c 'import os,sqlite3,datetime;src=os.environ.get("TELEMETRY_DB","/data/telemetry.db");dst="/data/predeploy-"+datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")+".db";s=sqlite3.connect(src);d=sqlite3.connect(dst);s.backup(d);d.commit();d.close();s.close();print(dst)' </dev/null)
           echo "backup file: $BK"
           [ -n "$BK" ] || { echo "::error::数据库备份失败，停止部署"; exit 1; }
           mkdir -p backups
           docker compose cp "telemetry:$BK" ./backups/
-          ls -lh backups | tail -3
+          ls -lh "backups/$(basename "$BK")"
+          test -s "backups/$(basename "$BK")" || { echo "::error::主机侧备份文件为空，停止部署"; exit 1; }
+          echo "host backup ok"
+          REMOTE
+
+      - name: Backup only
+        if: ${{ inputs.mode == 'backup' }}
+        env:
+          HOST: ${{ secrets.MIRROR_HOST }}
+          DIR: ${{ steps.locate.outputs.dir }}
+        run: |
+          set -euo pipefail
+          H="${HOST:-root@8.133.167.195}"
+          ssh "$H" "DIR='$DIR' bash -s" <<'REMOTE'
+          set -euo pipefail
+          cd "$DIR"
+          CID=$(docker compose ps -q telemetry)
+          docker inspect -f 'image={{.Image}} started={{.State.StartedAt}}' "$CID"
+          BK=$(docker compose exec -T telemetry python -c 'import os,sqlite3,datetime;src=os.environ.get("TELEMETRY_DB","/data/telemetry.db");dst="/data/predeploy-"+datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")+".db";s=sqlite3.connect(src);d=sqlite3.connect(dst);s.backup(d);d.commit();d.close();s.close();print(dst)' </dev/null)
+          echo "backup file: $BK"
+          [ -n "$BK" ] || { echo "::error::数据库备份失败"; exit 1; }
+          mkdir -p backups
+          docker compose cp "telemetry:$BK" ./backups/
+          docker compose exec -T telemetry python -c 'import os,sqlite3;c=sqlite3.connect(os.environ.get("TELEMETRY_DB","/data/telemetry.db"));print("integrity:",c.execute("PRAGMA integrity_check").fetchone()[0])' </dev/null
+          ls -lh "backups/$(basename "$BK")"
+          test -s "backups/$(basename "$BK")" && echo "host backup ok"
           REMOTE
 
       - name: Sync source (keep server-side .env, keys, data)
@@ -183,7 +209,7 @@ jobs:
           cat .deployed_sha
           CID=$(docker compose ps -q telemetry)
           docker inspect -f 'image={{.Image}} started={{.State.StartedAt}} running={{.State.Running}}' "$CID"
-          docker compose exec -T telemetry python -m app.deploy_tools counts
+          docker compose exec -T telemetry python -m app.deploy_tools counts </dev/null
           docker compose exec -T telemetry python -c 'import os,sqlite3;c=sqlite3.connect(os.environ.get("TELEMETRY_DB","/data/telemetry.db"));print("synthetic 9.9.9 batches:",c.execute("SELECT COUNT(*) FROM diagnostics_batches WHERE app_version=?",("9.9.9",)).fetchone()[0]);print("crash rows:",c.execute("SELECT COUNT(*) FROM diagnostics_batches WHERE crash IS NOT NULL").fetchone()[0])'
           REMOTE
 
