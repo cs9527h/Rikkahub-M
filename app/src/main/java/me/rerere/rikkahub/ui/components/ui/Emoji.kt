@@ -258,8 +258,9 @@ private fun EmojiItem(
     ) {
         Text(
             text = emoji.emoji,
-            // 20sp 不在排版标度上（TitleLarge 22、HeadlineSmall 24），无等值层级，保留既有视觉。
-            fontSize = 20.sp,
+            // 字形尺寸走 RmGlyphSize（Medium 就是 20f），和同一文件里变体按钮的 Large 保持同一套取值；
+            // 它表达的不是排版层级，所以不进 RmTypeScale。
+            fontSize = RmGlyphSize.Medium.sp,
             textAlign = TextAlign.Center
         )
     }
