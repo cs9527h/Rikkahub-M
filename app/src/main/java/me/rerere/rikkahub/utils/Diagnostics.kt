@@ -45,6 +45,9 @@ object Diagnostics {
     private const val KEY_LAST_DAY = "last_upload_day"
     private const val KEY_LAST_RESULT = "last_result"
     private const val KEY_LAST_AT = "last_upload_at"
+    // 「上次尝试」与「上次成功」分开记：两者合成一个键时，一次失败会把上一次的成功时间
+    // 覆盖掉，用户只看到「上次上传 失败」，无法判断上一次真正落库是什么时候（RM-821）。
+    private const val KEY_LAST_OK_AT = "last_success_at"
     private const val KEY_SAMPLES = "startup_samples"
     private const val KEY_PENDING_CRASH_PREFIX = "pending_crash_"
     private const val MAX_SAMPLES = 10
@@ -248,21 +251,26 @@ object Diagnostics {
         }
     }
 
-    /** 开发者页展示用：上次上传时间与结果 + 已有首帧采样数。 */
+    /** 开发者页展示用：上次尝试 / 上次成功 / 已有首帧采样数，三件事分开说。 */
     fun summary(context: Context): String {
         val store = prefs(context)
         val lastAt = store.getLong(KEY_LAST_AT, 0L)
+        val lastOkAt = store.getLong(KEY_LAST_OK_AT, 0L)
         val samples = store.getString(KEY_SAMPLES, "").orEmpty()
             .split(',')
             .count { it.trim().toLongOrNull() != null }
-        val head = if (lastAt > 0L) {
-            val time = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(lastAt))
-            "上次上传 $time · ${store.getString(KEY_LAST_RESULT, "成功").orEmpty()}"
+        val attempt = if (lastAt > 0L) {
+            val time = formatStamp(lastAt)
+            "上次尝试 $time · ${store.getString(KEY_LAST_RESULT, "成功").orEmpty()}"
         } else {
             "还没有上传过"
         }
-        return "$head · 已积累 $samples 次首帧采样"
+        val success = if (lastOkAt > 0L) "上次成功 ${formatStamp(lastOkAt)}" else "还没有成功过"
+        return "$attempt · $success · 待上报 $samples 次首帧采样"
     }
+
+    private fun formatStamp(millis: Long): String =
+        SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(millis))
 
     /** 安全模式里手动上传崩溃栈：和诊断日志同一条通道，payload 多一个 crash 字段。 */
     suspend fun uploadCrash(
@@ -334,8 +342,16 @@ object Diagnostics {
             store.edit {
                 putLong(KEY_LAST_AT, System.currentTimeMillis())
                 putString(KEY_LAST_RESULT, text)
+                if (ok) putLong(KEY_LAST_OK_AT, System.currentTimeMillis())
             }
-            if (!ok) throw IllegalStateException(text.removePrefix("失败："))
+            if (!ok) {
+                // 失败不动聚合器：这一批原样留在内存里，下次上传继续带上，不丢数据也不重试。
+                throw IllegalStateException(text.removePrefix("失败："))
+            }
+            // 成功即清账：聚合器是「自上次成功上传以来」的累计值，不清就会在当天第二次
+            // 上传（手动 + 自动）里把这些样本再发一遍，报表里直接算成两倍（RM-821）。
+            DiagnosticsMetrics.clear()
+            store.edit { remove(KEY_SAMPLES) }
             "诊断日志已上传"
         }
 

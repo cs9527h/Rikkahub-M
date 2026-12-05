@@ -166,6 +166,21 @@ object DiagnosticsMetrics {
         sampledTick = 0
     }
 
+    /**
+     * 上报前裁剪的硬上限，与服务端 `telemetry-server/app/diagnostics.py` 的线上契约逐条对齐。
+     *
+     * 聚合器在进程内一直累加（一天可能跑满几小时），`sum`/`count` 很容易越过服务端按
+     * 「单个样本 / 样本条数」设计的限制：`tokens_input` 的 `count` 是 token **总量**，
+     * `pss_kb` 的 `sum` 是多次 KB 采样之和，一天正常用量就会超。只要有一项越界，
+     * 服务端会**整批** 400（`字段 metrics.N.count 不合法`），把所有合法指标一起丢掉，
+     * 因此宁可在客户端截断，也不能让整批落空（RM-821）。
+     *
+     * 服务端新口径（计数类放到 1000 万 / 10 亿）部署后，这两个值可以跟着放宽。
+     */
+    internal const val MAX_WIRE_COUNT = 100_000L
+    internal const val MAX_WIRE_SUM = 86_400_000L
+    internal const val MAX_WIRE_MS = 86_400_000L
+
     /** 每日一批的结构化 payload：没有 install_id，没有自由文本。 */
     @Synchronized
     fun snapshot(
@@ -182,12 +197,12 @@ object DiagnosticsMetrics {
             if (bin.count == 0L) continue
             val summary = MetricSummary(
                 id = id,
-                count = bin.count,
-                sum = bin.sum,
+                count = bin.count.coerceIn(1L, MAX_WIRE_COUNT),
+                sum = bin.sum.coerceIn(0L, MAX_WIRE_SUM),
                 p50 = id.percentile(bin, 0.50),
                 p95 = id.percentile(bin, 0.95),
-                max = bin.max,
-            )
+                max = bin.max.coerceIn(0L, MAX_WIRE_MS),
+            ).normalized()
             metrics.put(
                 JSONObject()
                     .put("id", summary.id.wire)
@@ -224,7 +239,25 @@ object DiagnosticsMetrics {
         val p50: Long,
         val p95: Long,
         val max: Long,
-    )
+    ) {
+        /**
+         * 裁剪之后重建协议不变量 `p50 <= p95 <= max` 与 `p95 <= sum`。
+         *
+         * 单独夹 `max`/`sum` 会打破原本成立的顺序（max 被夹小、p95 还停在旧值），
+         * 而服务端对顺序和 `p95 > sum` 都是整批拒绝，所以顺序要在裁剪之后再立一次。
+         */
+        fun normalized(): MetricSummary {
+            val cappedMax = max.coerceIn(0L, MAX_WIRE_MS)
+            val cappedP95 = p95.coerceIn(0L, cappedMax)
+            val cappedP50 = p50.coerceIn(0L, cappedP95)
+            return copy(
+                sum = sum.coerceAtLeast(cappedP95),
+                p50 = cappedP50,
+                p95 = cappedP95,
+                max = cappedMax,
+            )
+        }
+    }
 
     private fun MetricId.percentile(bin: Bins, q: Double): Long {
         if (!latency || bin.count == 0L) return 0

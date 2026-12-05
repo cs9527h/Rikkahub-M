@@ -112,6 +112,57 @@ def test_rejects_quantile_ordering(client):
     assert client.post("/v1/diagnostics", json=bad).status_code == 400
 
 
+REAL_DEVICE_METRICS = [
+    # 真机跑满一天后 DiagnosticsMetrics 实际会发的形状：日志类是样本数，
+    # tokens_* 与 KB 类是「总量」（count 是 token 数 / 采样和，不是样本数）。
+    {"id": "startup_cold_ms", "count": 6, "sum": 9000, "p50": 1600, "p95": 1600, "max": 1600},
+    {"id": "frame_time_ms", "count": 20000, "sum": 320000, "p50": 16, "p95": 25, "max": 3200},
+    {"id": "jank_count", "count": 5000, "sum": 5000, "p50": 0, "p95": 0, "max": 0},
+    {"id": "api_first_token_ms", "count": 120, "sum": 180000, "p50": 1500, "p95": 1600, "max": 1600},
+    {"id": "tokens_input", "count": 600000, "sum": 600000, "p50": 0, "p95": 0, "max": 0},
+    {"id": "tokens_output", "count": 90000, "sum": 90000, "p50": 0, "p95": 0, "max": 0},
+    {"id": "heap_java_kb", "count": 96, "sum": 17280000, "p50": 0, "p95": 0, "max": 180000},
+    # 每 5 分钟一次 PSS 采样：96 × 420 000KB = 40.3M；长窗口重传时会到 105M
+    {"id": "pss_kb", "count": 250, "sum": 105000000, "p50": 0, "p95": 0, "max": 420000},
+    {"id": "feature_use_count", "count": 480, "sum": 480, "p50": 0, "p95": 0, "max": 0},
+]
+
+
+@pytest.mark.parametrize("metric", REAL_DEVICE_METRICS, ids=[m["id"] for m in REAL_DEVICE_METRICS])
+def test_accepts_realistic_day_values_for_every_metric_class(metric):
+    """RM-821：真机一天的合法值不能被「毫秒/样本数」口径判 400。"""
+    parsed = diagnostics.parse_payload(json.dumps(payload(metrics=[metric]), ensure_ascii=False).encode())
+    stored = parsed.metrics[0]
+    assert stored.count == metric["count"]
+    assert stored.sum == metric["sum"]
+
+
+def test_rejects_counter_values_above_total_ceiling():
+    """放开单位口径不等于无上限：token 数超过 1000 万、累积和超过 10 亿仍要拒。"""
+    too_many = payload(metrics=[{"id": "tokens_input", "count": 10_000_001, "sum": 1, "p50": 0, "p95": 0, "max": 0}])
+    with pytest.raises(diagnostics.Rejected):
+        diagnostics.parse_payload(json.dumps(too_many).encode())
+    too_much = payload(
+        metrics=[{"id": "pss_kb", "count": 2, "sum": 1_000_000_001, "p50": 0, "p95": 0, "max": 400000}]
+    )
+    with pytest.raises(diagnostics.Rejected):
+        diagnostics.parse_payload(json.dumps(too_much).encode())
+
+
+def test_duration_metric_sample_count_still_bounded():
+    """耗时类的 count 仍是样本数：一天不可能有 20 万个 1 秒样本。"""
+    bad = payload(metrics=[{"id": "frame_time_ms", "count": 200_000, "sum": 320000, "p50": 16, "p95": 25, "max": 32}])
+    with pytest.raises(diagnostics.Rejected):
+        diagnostics.parse_payload(json.dumps(bad).encode())
+
+
+def test_realistic_day_batch_is_accepted_end_to_end(client):
+    """整批 9 个指标（含 tokens/KB 类）必须入库，而不是被一条指标拖垮整批。"""
+    response = client.post("/v1/diagnostics", json=payload(metrics=REAL_DEVICE_METRICS))
+    assert response.status_code == 204
+    assert len(_rows()) == 1
+
+
 def test_rejects_null_and_nested_objects(client):
     bad = payload(errors=[{"code": "api_timeout", "count": None}])
     assert client.post("/v1/diagnostics", json=bad).status_code == 400
