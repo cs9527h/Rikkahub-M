@@ -62,6 +62,7 @@ import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.components.Tooltip
 import org.koin.androidx.compose.koinViewModel
 import kotlin.uuid.Uuid
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 @Composable
 fun HistoryPage(vm: HistoryVM = koinViewModel()) {
@@ -148,7 +149,7 @@ fun HistoryPage(vm: HistoryVM = koinViewModel()) {
     ) { contentPadding ->
         LazyColumn(
             contentPadding = contentPadding + PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         ) {
             items(conversations, key = { it.id }) { conversation ->
                 val selected = selectedIds
@@ -237,8 +238,8 @@ private fun HistorySelectionBar(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
     ) {
         Row(
-            modifier = Modifier.padding(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(RmSpace.Sm.value),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val exitLabel = stringResource(R.string.history_page_exit_selection)
@@ -296,7 +297,7 @@ private fun ConversationItem(
             headlineContent = {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                 ) {
                     if (conversation.isPinned) {
                         Icon(

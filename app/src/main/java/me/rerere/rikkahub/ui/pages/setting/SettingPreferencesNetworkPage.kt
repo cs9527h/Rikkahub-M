@@ -40,6 +40,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.ui.toast.ToastType
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -177,7 +178,7 @@ fun SettingPreferencesNetworkPage(vm: SettingVM = koinViewModel()) {
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 ) {
                     OutlinedTextField(
                         value = proxyUrlDraft,
@@ -278,7 +279,7 @@ fun SettingPreferencesNetworkPage(vm: SettingVM = koinViewModel()) {
                 .fillMaxSize()
                 .imePadding(),
             contentPadding = contentPadding + PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
         ) {
             item {
                 CardGroup {

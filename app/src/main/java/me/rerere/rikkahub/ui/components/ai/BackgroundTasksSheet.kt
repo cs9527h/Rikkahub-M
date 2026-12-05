@@ -60,8 +60,10 @@ import me.rerere.rikkahub.service.BackgroundShellTask
 import me.rerere.rikkahub.ui.components.richtext.HighlightCodeBlock
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
+import me.rerere.rikkahub.ui.theme.RmTypeScale
 import org.koin.compose.koinInject
 import java.io.IOException
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 private const val TAG = "BackgroundTasksSheet"
 
@@ -105,7 +107,7 @@ fun BackgroundTasksSheet(
                 .fillMaxHeight(0.8f)
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
         ) {
             if (selected != null) {
                 BackHandler { selectedId = null }
@@ -187,7 +189,7 @@ private fun ColumnScope.TaskDetail(
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
     ) {
         IconButton(onClick = onBack) {
             Icon(HugeIcons.ArrowLeft01, contentDescription = stringResource(R.string.back))
@@ -213,7 +215,7 @@ private fun ColumnScope.TaskDetail(
     ) {
         // 长命令展开后限制高度并在内部滚动，避免把日志区挤没
         val commandMaxHeight = maxHeight * 0.5f
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -299,9 +301,9 @@ fun BackgroundTaskLog(
         Box(
             modifier = Modifier
                 .verticalScroll(rememberScrollState(), reverseScrolling = true)
-                .padding(12.dp),
+                .padding(RmSpace.Md.value),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                 if (log?.truncated == true) {
                     Text(
                         text = stringResource(R.string.background_tasks_log_truncated, task.logPath),
@@ -321,7 +323,7 @@ fun BackgroundTaskLog(
                         Text(
                             text = text,
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
+                            fontSize = RmTypeScale.LabelSmall.sizeSp.sp,
                             lineHeight = 14.sp,
                         )
                     }

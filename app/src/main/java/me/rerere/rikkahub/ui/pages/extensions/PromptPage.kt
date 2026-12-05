@@ -29,8 +29,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FloatingToolbarDefaults.ScreenOffset
 import androidx.compose.material3.FloatingToolbarDefaults.floatingToolbarVerticalNestedScroll
@@ -305,13 +304,11 @@ private fun ModeInjectionCard(
     var showDeleteDialog by remember { mutableStateOf(false) }
     val exporter = rememberExporter(injection, ModeInjectionSerializer)
 
-    Card(
+    Surface(
         onClick = onEdit,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(RmTheme.shapes.lg.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = CustomColors.listItemColors.containerColor
-        )
+        color = CustomColors.listItemColors.containerColor,
     ) {
         Row(
             modifier = Modifier
@@ -712,13 +709,11 @@ private fun LorebookCard(
     var showDeleteDialog by remember { mutableStateOf(false) }
     val exporter = rememberExporter(book, LorebookSerializer)
 
-    Card(
+    Surface(
         onClick = onEdit,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(RmTheme.shapes.lg.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = CustomColors.listItemColors.containerColor
-        )
+        color = CustomColors.listItemColors.containerColor,
     ) {
         Row(
             modifier = Modifier

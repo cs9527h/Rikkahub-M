@@ -46,6 +46,7 @@ import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.ui.components.ui.Tag
 import me.rerere.rikkahub.ui.components.ui.TagType
 import org.koin.compose.koinInject
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 @Composable
 fun McpPickerListItem(
@@ -118,7 +119,7 @@ internal fun McpPickerPage(
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                 modifier = Modifier.padding(bottom = 16.dp)
             ) {
                 LinearWavyProgressIndicator()
@@ -213,7 +214,7 @@ fun McpPicker(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 ) {
                     Text(
                         text = server.commonOptions.name,

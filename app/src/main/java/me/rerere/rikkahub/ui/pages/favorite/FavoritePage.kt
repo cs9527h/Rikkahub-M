@@ -10,8 +10,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Card
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -39,7 +40,9 @@ import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.navigateToChatPage
 import me.rerere.rikkahub.utils.plus
 import me.rerere.rikkahub.utils.toLocalDateTime
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.ui.theme.RmTextEmphasis
+import me.rerere.rikkahub.ui.theme.RmTheme
 import org.koin.androidx.compose.koinViewModel
 import java.time.Instant
 
@@ -89,7 +92,7 @@ fun FavoritePage(vm: FavoriteVM = koinViewModel()) {
 
         LazyColumn(
             contentPadding = innerPadding + PaddingValues(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             modifier = Modifier.fillMaxSize(),
         ) {
             items(favorites, key = { it.id }) { item ->
@@ -145,15 +148,16 @@ private fun FavoriteCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
+    Surface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        colors = CustomColors.cardColorsOnSurfaceContainer,
+        color = CustomColors.cardColorsOnSurfaceContainer.containerColor,
+        shape = RoundedCornerShape(RmTheme.shapes.md.dp),
     ) {
         SelectionContainer {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(RmSpace.Lg.value),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
             ) {
                 Text(
                     text = item.conversationTitle.ifBlank { stringResource(R.string.favorite_page_untitled_conversation) },

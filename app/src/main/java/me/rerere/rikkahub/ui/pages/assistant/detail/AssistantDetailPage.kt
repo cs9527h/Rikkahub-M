@@ -60,6 +60,7 @@ import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.hooks.heroAnimation
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.utils.plus
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -111,7 +112,7 @@ fun AssistantDetailPage(id: String) {
             modifier = Modifier.fillMaxSize(),
             state = listState,
             contentPadding = innerPadding + PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
         ) {
             item {
                 AssistantHeader(
@@ -196,7 +197,7 @@ private fun AssistantHeader(
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)
     ) {
         UIAvatar(
             value = assistant.avatar,
@@ -224,8 +225,8 @@ private fun AssistantHeader(
 
         if (tags.isNotEmpty()) {
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             ) {
                 tags.fastForEach { tag ->
                     HeaderChip(text = tag.name)

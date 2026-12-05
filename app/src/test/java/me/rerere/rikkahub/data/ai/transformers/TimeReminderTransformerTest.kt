@@ -157,6 +157,68 @@ class TimeReminderTransformerTest {
     }
 
     @Test
+    fun `context checkpoint does not become the gap anchor`() {
+        // 压缩检查点也是 role=USER 的一条消息，但 createdAt 是压缩发生的时刻（12:00），
+        // 不是用户开口的时刻。锚点必须落回 10:00 那条真实用户消息，否则 2.5 小时的空档被算成 30 分钟。
+        val messages = listOf(
+            userMessage("Hello", LocalDateTime(2026, 2, 22, 10, 0, 0)),
+            assistantMessage(LocalDateTime(2026, 2, 22, 10, 1, 0)),
+            UIMessage(
+                role = MessageRole.USER,
+                parts = listOf(UIMessagePart.Text("[summary]")),
+                createdAt = LocalDateTime(2026, 2, 22, 12, 0, 0),
+                isContextCheckpoint = true,
+            ),
+            assistantMessage(LocalDateTime(2026, 2, 22, 12, 0, 30)),
+            userMessage("World", LocalDateTime(2026, 2, 22, 12, 30, 0)),
+        )
+        val result = applyTimeReminder(messages)
+        val injected = result.filter { it.isSynthetic }
+        assertEquals(2, injected.size)
+        // 第二条提醒紧跟在最后一条用户消息之前，间隔按 10:00 → 12:30 算
+        assertEquals("World", getMessageText(result.last()))
+        assertTrue(getMessageText(result[result.size - 2]).contains("2 h since last message"))
+    }
+
+    @Test
+    fun `notice only user message does not become the gap anchor`() {
+        // 运行时通知单独占一条 role=USER 的消息，不是用户发言，不能把空档切断。
+        val messages = listOf(
+            userMessage("Hello", LocalDateTime(2026, 2, 22, 10, 0, 0)),
+            assistantMessage(LocalDateTime(2026, 2, 22, 10, 1, 0)),
+            UIMessage(
+                role = MessageRole.USER,
+                parts = listOf(UIMessagePart.Notice(title = "event", text = "<notice>event</notice>")),
+                createdAt = LocalDateTime(2026, 2, 22, 10, 2, 0),
+            ),
+            assistantMessage(LocalDateTime(2026, 2, 22, 10, 3, 0)),
+            userMessage("World", LocalDateTime(2026, 2, 22, 12, 10, 0)),
+        )
+        val result = applyTimeReminder(messages)
+        assertEquals("World", getMessageText(result.last()))
+        assertTrue(getMessageText(result[result.size - 2]).contains("2 h since last message"))
+    }
+
+    @Test
+    fun `request with only a checkpoint still gets the current time reminder`() {
+        // 只剩压缩检查点 + 助手续写的请求（压缩在一轮中途发生）里没有真实用户发言，
+        // 此时退回所有用户消息，保住「当前时间」这条提示。
+        val messages = listOf(
+            UIMessage(
+                role = MessageRole.USER,
+                parts = listOf(UIMessagePart.Text("[summary]")),
+                createdAt = LocalDateTime(2026, 2, 22, 12, 0, 0),
+                isContextCheckpoint = true,
+            ),
+            assistantMessage(LocalDateTime(2026, 2, 22, 12, 0, 30)),
+        )
+        val result = applyTimeReminder(messages)
+        assertEquals(3, result.size)
+        assertTrue(result[0].isSynthetic)
+        assertTrue(getMessageText(result[0]).contains("<time_reminder>"))
+    }
+
+    @Test
     fun `empty messages should return empty`() {
         val result = applyTimeReminder(emptyList())
         assertEquals(0, result.size)

@@ -119,10 +119,6 @@ fun RikkahubTheme(
     // RM-011：Material 组件的圆角也走同一套形状标度，避免按钮/卡片自己带一套圆角。
     val shapes = remember { RmTokensShapes.shapes.toMaterialShapes() }
 
-    // RM-011：动效同样走 RmMotionTokens（三档弹簧 + 三档淡入淡出），不再用 Material 自带
-    // 的 `MotionScheme.expressive()`，否则同一次交互里 Material 组件和自定义组件弹得不一样快。
-    val motionScheme = remember { RmMotionScheme(RmTokensShapes.tokens.motion) }
-
     CompositionLocalProvider(
         LocalDarkMode provides darkTheme,
         LocalExtendColors provides extendColors,
@@ -133,7 +129,9 @@ fun RikkahubTheme(
             colorScheme = colorSchemeConverted,
             typography = Typography,
             shapes = shapes,
-            motionScheme = motionScheme,
+            // RM-011：动效也接到 token 层。之前这里是 Material 自带的 MotionScheme.expressive()，
+            // 于是 38 处 MaterialTheme.motionScheme.* 全走 Material 默认弹簧，RmMotionTokens 成了摆设。
+            motionScheme = RmMotionScheme,
         ) {
             CompositionLocalProvider(
                 LocalTextSelectionColors provides textSelectionColors,

@@ -48,6 +48,7 @@ import me.rerere.rikkahub.ui.components.ai.ReasoningButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.CardGroupScope
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 @Composable
 internal fun PromptSettingsPage(settings: Settings, vm: SettingVM, contentPadding: PaddingValues) {
@@ -57,7 +58,7 @@ internal fun PromptSettingsPage(settings: Settings, vm: SettingVM, contentPaddin
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
     ) {
         item {
             val containerColor = MaterialTheme.colorScheme.primaryContainer
@@ -215,7 +216,7 @@ private fun PromptEditSheet(
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 16.dp)
                 .imePadding(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         ) {
             Text(
                 text = title,

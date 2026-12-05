@@ -34,10 +34,14 @@ internal fun applyTimeReminder(
     val result = mutableListOf<UIMessage>()
     val tz = TimeZone.currentSystemDefault()
 
+    // 锚点只认真实用户发言（见 [isRealUserTurn]）；整段请求里一条都没有时（只剩压缩检查点 +
+    // 续写提示）退回所有用户消息，至少保住「当前时间」这条提示不被吞掉。
+    val anchorOnRealUser = messages.any { it.isRealUserTurn }
+
     var firstUserFound = false
     var lastUserInstant: Instant? = null
     for (current in messages) {
-        if (current.role == MessageRole.USER) {
+        if (current.role == MessageRole.USER && (!anchorOnRealUser || current.isRealUserTurn)) {
             val currInstant = current.createdAt.toInstant(tz)
             if (!firstUserFound) {
                 firstUserFound = true
@@ -59,6 +63,17 @@ internal fun applyTimeReminder(
 
     return result
 }
+
+/**
+ * 真实用户发言：用户本人说的话。
+ *
+ * 压缩检查点（`isContextCheckpoint`）在请求里同样是 role=USER 的一条消息，取的是最后一次压缩
+ * 发生的时刻；运行时通知（只有 `Notice` 的消息）与各转换器插入的合成消息也一样。它们的
+ * `createdAt` 是「系统此刻」，不是用户开口的时刻，拿它们当锚点会把用户离开的空档算短——
+ * 和用紧邻助手回复当锚点是同一类错误。
+ */
+private val UIMessage.isRealUserTurn: Boolean
+    get() = role == MessageRole.USER && !isSynthetic && !isNoticeOnly && !isContextCheckpoint
 
 private fun buildTimeReminderMessage(gapSeconds: Long?, instant: Instant): UIMessage {
     val javaInstant = instant.toJavaInstant()

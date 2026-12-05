@@ -50,34 +50,56 @@ PR：见本条记录的合并提交（分支 `chore/retire-dead-pr-gates`）
 现在只保留后者——它一直是文档里写的"正式复跑入口"
 （`docs/audit/2026-12-03-rm042-streaming-refresh.md`），PR 分支早就不可达。
 
-## 4. 能力去哪了：每个用例的复跑命令
+## 4. 能力去哪了：每个用例的复跑入口
 
-删掉的是触发器，用例和断言脚本都还在仓库里。要复跑证据，直接跑对应类：
+删掉的是触发器，用例和断言脚本都还在仓库里。**复跑入口是 `.github/workflows/evidence-rerun.yml`**
+（手动 dispatch）：选一条退役门禁，它在 api 35 / x86_64 模拟器上逐类跑当年的测试类，
+再像当年一样按 JUnit XML 校验「真的执行过、没有失败」，证据打成 artifact。
+
+“只在文档里留一段手敲命令”不算留入口：没人记得类名，也没人知道跑完怎么判通过。
+门禁清单因此落在代码里——`scripts/ci/evidence_targets.py`（`--list` / `--resolve <id>`），
+`scripts/test_evidence_targets.py` 守住三条：列出的类必须真的在仓库里、退役的 YAML 不许加回来、
+dispatch 入口不许挂 `pull_request` 触发器。
 
 ```bash
-# 通用形式（api 35 模拟器，x86_64，与原来各 workflow 的 runner 一致）
-bash scripts/ci/gradle-retry.sh ./gradlew :app:connectedGithubDebugAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=<Class>#<method> --stacktrace --no-daemon
+# 看清单 / 解析目标
+python3 scripts/ci/evidence_targets.py --list
+python3 scripts/ci/evidence_targets.py --resolve rm002-send-anchor
+
+# 本地或模拟器上手动复跑（与 dispatch 同一条路径）
+bash scripts/ci/rerun_evidence_test.sh rm002-send-anchor
 ```
 
-| 原 workflow | 复跑目标（`Class#method`） |
+| 原 workflow | 复跑目标（`gate key` → 测试类） |
 | --- | --- |
-| chat-avatar-layout-test | `ChatMessageUserAvatarLayoutTest#narrowHeaderKeepsAvatarVisibleWithAnOversizedNickname`<br>`ChatMessageAssistantAvatarLayoutTest#narrowLargeFontHeaderEllipsizesLongAssistantNameAndKeepsAvatar`<br>`ChatMessageUserAvatarLayoutTest#largeFontDocumentChipWrapsWithoutLosingTheFilenameOrClickAction` |
-| rm001-startup-notification-channels | `StartupNotificationChannelsTest`、`startup.AfterFirstContentDrawTest`（整类） |
-| rm002-integrated-anchor-evidence | `LongChatSendAnchorTest`（整类） |
-| rm002-paged-anchor-handshake | `LongChatSendAnchorTest`（整类） |
-| rm005-image-decode | `ImagePreviewDecodeTest`（整类） |
-| rm005-preview-cache-stress | `ImagePreviewCacheStressTest#previewCacheStaysBoundedAndReusesRecentFilesAcrossRepeatedPasses` |
-| rm016-selection-evidence | `ChatMessageSelectionQuoteTest#quoteUsesTheExactPartialRangeAcrossTwoDisplayedParts` |
-| rm021-chat-selection | `ChatSelectionAccessibilityTest`（整类） |
-| rm025-usage-provenance | `ChatMessageUsageProvenanceTest#finishedAssistantShowsEstimatedOutputOnlyWhenProviderUsageIsAbsent` |
-| rm036-memory-source | `MemoryFileSourceDetailTest`（整类） |
-| rm036-source-evidence | `HistoryMemoryCandidateScopeTest#restoringOneJobKeepsTheOtherJobsSavedCandidate` |
-| rm049-managed-file-preview | `ManagedFilePreviewDialogTest`（整类） |
-| rm051-managed-restore-evidence | `BackupManagerTest#fullArchiveNeverRebindsAnOmittedAvatarToAnUnrelatedLiveFile` 等 4 例 + `IndependentInstallBackupRestoreTest#productionExportRestoresIntoIndependentSeededStorageAfterSourceIsGone` |
+| chat-avatar-layout-test | `rm013-avatar-layout` → `ChatMessageUserAvatarLayoutTest`、`ChatMessageAssistantAvatarLayoutTest`（整类） |
+| rm001-startup-notification-channels | `rm001-startup` → `StartupNotificationChannelsTest`、`startup.AfterFirstContentDrawTest`（整类） |
+| rm002-integrated-anchor-evidence | `rm002-send-anchor` → `LongChatSendAnchorTest`（整类） |
+| rm002-paged-anchor-handshake | `rm002-send-anchor` → `LongChatSendAnchorTest`（整类） |
+| rm005-image-decode | `rm005-image-decode` → `ImagePreviewDecodeTest`（整类） |
+| rm005-preview-cache-stress | `rm005-preview-cache` → `ImagePreviewCacheStressTest`（整类） |
+| rm016-selection-evidence | `rm016-selection-quote` → `ChatMessageSelectionQuoteTest`（整类） |
+| rm021-chat-selection | `rm021-chat-selection` → `ChatSelectionAccessibilityTest`（整类） |
+| rm025-usage-provenance | `rm025-usage-provenance` → `ChatMessageUsageProvenanceTest`（整类） |
+| rm036-memory-source | `rm036-memory-source` → `MemoryFileSourceDetailTest`（整类） |
+| rm036-source-evidence | `rm036-history-source` → `HistoryMemoryCandidateScopeTest`（整类） |
+| rm049-managed-file-preview | `rm049-managed-file-preview` → `ManagedFilePreviewDialogTest`（整类） |
+| rm051-managed-restore-evidence | `rm051-managed-restore` → `BackupManagerTest`、`IndependentInstallBackupRestoreTest`（整类） |
+
+整类而不是单个方法：方法改名会让入口静默失效，整类还顺带覆盖同文件里后来补的用例；
+`verify_android_test_results.py` 对 skipped 也判失败，所以「类在但一条没跑」同样会红。
 
 日常门禁不受影响：`daily-build.yml` 的 instrumented 批次（`memory` / `dao` / `page-leak` / `file-catalog`）照旧按路径触发；
-上面这些用例本来就是"一次性验收证据"，不属于每次 PR 都跑的范围。
+上面这些用例本来就是"一次性验收证据"，不属于每次 PR 都跑的范围——但**必须留一个能跑起来的入口**，
+就是第 4 节那条 dispatch。其中两条本来就有等价自动入口，不需要等 dispatch：
+
+| gate | 保留 workflow 里的等价自动入口 |
+| --- | --- |
+| `rm002-send-anchor` | `chat-window-regression.yml`（`@ChatWindowGate` 自动发现，改动 `ui/pages/chat` / `ChatService` 时跑整类） |
+| `rm036-history-source` | `daily-build.yml` instrumented「memory」批次（包过滤 `me.rerere.rikkahub.data.ai.memory`） |
+
+其余 10 条只有 dispatch：`rm021-accessibility.yml` 只覆盖 `ui/a11y/**`，`rm-android26-compat.yml` 只跑迁移与项目记忆类，
+都不包含它们。
 
 ## 5. 不让它长回来的守卫
 

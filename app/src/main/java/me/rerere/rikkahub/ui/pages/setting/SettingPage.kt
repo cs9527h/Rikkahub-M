@@ -74,6 +74,7 @@ import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.hooks.rememberColorMode
 import me.rerere.rikkahub.ui.theme.ColorMode
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.utils.plus
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -106,7 +107,7 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = innerPadding + PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
         ) {
             if (settings.isNotConfigured()) {
                 item {
@@ -138,7 +139,7 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
                     formItem {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
                         ) {
                             CardGroupIcon(colorMode.icon(), containerColor = containerColor, contentColor = contentColor)
                             Text(stringResource(R.string.setting_page_color_mode))
@@ -352,11 +353,11 @@ private fun ProviderConfigWarningCard(onClick: () -> Unit) {
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
             ) {
                 Box(
                     modifier = Modifier
@@ -373,7 +374,7 @@ private fun ProviderConfigWarningCard(onClick: () -> Unit) {
                 }
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value),
                 ) {
                     Text(
                         text = stringResource(R.string.setting_page_config_api_title),

@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.ui.theme.extendColors
 
 enum class TagType {
@@ -72,8 +73,8 @@ fun Tag(
 @Preview(showBackground = true)
 private fun TagPreview() {
     Column(
-        modifier = Modifier.padding(32.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        modifier = Modifier.padding(RmSpace.Xxxl.value),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)
     ) {
         Tag(type = TagType.SUCCESS) {
             Text("测试")

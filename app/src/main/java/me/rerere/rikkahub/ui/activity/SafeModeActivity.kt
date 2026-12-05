@@ -31,8 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -357,13 +356,13 @@ class SafeModeActivity : ComponentActivity() {
                                     }
                                 }
                             }
-                            Card(
+                            // RM-011：Surface 替代裸 Card；形状沿用 M3 Card 默认值 large。
+                            Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .weight(1f),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                                )
+                                shape = MaterialTheme.shapes.large,
+                                color = MaterialTheme.colorScheme.surfaceVariant
                             ) {
                                 val vScroll = rememberScrollState()
                                 val hScroll = rememberScrollState()
@@ -523,7 +522,7 @@ private fun AssistantPickerSheet(
             ) {
                 items(filteredAssistants, key = { it.id }) { assistant ->
                     val checked = assistant.id == settings.assistantId
-                    Card(
+                    Surface(
                         onClick = {
                             scope.launch {
                                 sheetState.hide()
@@ -532,12 +531,10 @@ private fun AssistantPickerSheet(
                         },
                         modifier = Modifier.animateItem(),
                         shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (checked) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surface,
-                            contentColor = if (checked) MaterialTheme.colorScheme.onPrimaryContainer
-                            else MaterialTheme.colorScheme.onSurface,
-                        ),
+                        color = if (checked) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surface,
+                        contentColor = if (checked) MaterialTheme.colorScheme.onPrimaryContainer
+                        else MaterialTheme.colorScheme.onSurface,
                     ) {
                         Text(
                             text = assistant.name.ifEmpty { stringResource(R.string.safe_mode_default_assistant) },

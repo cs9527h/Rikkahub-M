@@ -28,7 +28,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -127,7 +126,7 @@ internal fun MediaCreationRecordItem(
     val haptic = LocalHapticFeedback.current
     val progressByRecord by vm.progress.collectAsStateWithLifecycle()
 
-    Card(
+    Surface(
         modifier = modifier
             .fillMaxWidth()
             .then(
@@ -147,7 +146,7 @@ internal fun MediaCreationRecordItem(
             ),
         // 内容离边 16dp，里面的小块圆角 12dp，和外圈同心
         shape = MaterialTheme.shapes.extraLarge,
-        colors = CustomColors.cardColors,
+        color = CustomColors.cardColors.containerColor,
         border = if (selected ?: editing) BorderStroke(RmSpace.Hairline.value, MaterialTheme.colorScheme.primary) else null,
     ) {
         Box {
@@ -325,7 +324,7 @@ private fun RecordProgress(record: MediaCreationRecord, progress: MediaTaskProgr
     )
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        shape = RoundedCornerShape(RmTheme.shapes.bubblePressed.dp),
+        shape = RoundedCornerShape(RmTheme.shapes.container.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         val stageLabel = progress?.stage?.label ?: record.status.label
@@ -372,7 +371,7 @@ private fun RecordFailure(record: MediaCreationRecord) {
         } else {
             MaterialTheme.colorScheme.onErrorContainer
         },
-        shape = RoundedCornerShape(RmTheme.shapes.bubblePressed.dp),
+        shape = RoundedCornerShape(RmTheme.shapes.container.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         SelectionContainer {
@@ -451,7 +450,7 @@ private fun OutputTile(
     Box(
         modifier = modifier
             .aspectRatio(output.aspectRatio())
-            .clip(RoundedCornerShape(RmTheme.shapes.bubblePressed.dp))
+            .clip(RoundedCornerShape(RmTheme.shapes.container.dp))
             .clickable { onPreview(MediaPreview(file, output.isVideo)) },
     ) {
         MediaThumbnail(

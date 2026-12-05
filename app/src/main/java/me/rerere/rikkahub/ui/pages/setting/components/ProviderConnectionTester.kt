@@ -49,6 +49,7 @@ import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.findProvider
 import me.rerere.rikkahub.ui.components.ai.ModelSelector
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.ui.theme.extendColors
 import me.rerere.rikkahub.utils.UiState
 import org.koin.compose.koinInject
@@ -85,7 +86,7 @@ fun ProviderConnectionTestDialog(
             Text(stringResource(R.string.setting_provider_page_test_connection))
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)) {
                 ModelSelector(
                     modelId = model?.id,
                     providers = listOf(internalProvider),
@@ -265,7 +266,7 @@ private fun TestResultItem(
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
     ) {
         Text(
             text = label,
@@ -283,7 +284,7 @@ private fun TestResultItem(
             is UiState.Loading -> LinearWavyProgressIndicator(modifier = Modifier.weight(1f))
             is UiState.Success -> Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value)
             ) {
                 Text(
                     text = "✓",
@@ -328,7 +329,7 @@ private fun TestResultItem(
                     .fillMaxHeight(0.8f)
                     .padding(16.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
             ) {
                 Text(
                     text = label,

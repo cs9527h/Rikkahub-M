@@ -39,6 +39,7 @@ import me.rerere.rikkahub.service.InboxState
 import me.rerere.rikkahub.service.QueuedMessage
 import me.rerere.rikkahub.service.QueuedNotice
 import me.rerere.rikkahub.ui.hooks.ChatInputState
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 @Composable
 internal fun MessageQueuePanel(
@@ -83,7 +84,7 @@ internal fun MessageQueuePanel(
                         if (item is QueuedNotice) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                             ) {
                                 Icon(
                                     imageVector = HugeIcons.Notification01,
@@ -107,7 +108,7 @@ internal fun MessageQueuePanel(
                         val message = item as QueuedMessage
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                         ) {
                             val attachmentLabels = listOf(
                                 stringResource(R.string.chat_page_queue_image),
@@ -162,7 +163,7 @@ internal fun MessageQueuePanel(
             onDismissRequest = { editing = null },
             title = { Text(stringResource(R.string.chat_page_queue_edit_title)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                     if (input.messageContent.isNotEmpty()) MediaFileInputRow(input)
                     TextField(
                         state = input.textContent,

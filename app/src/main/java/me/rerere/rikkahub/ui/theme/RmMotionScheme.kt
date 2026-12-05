@@ -4,20 +4,21 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.material3.MotionScheme
 
 /**
- * RM-011：Material 组件的动效曲线也走 [RmMotionTokens]，而不是 Material 自带的那套数值。
+ * RM-011：把 Material 的动效入口接到项目自己的动效标度上。
  *
- * `MotionScheme.expressive()` 给的是库作者的默认弹簧；产品已经在 [RmMotionTokens] 里定了
- * 三档弹簧与三档淡入淡出（设置页抽屉、列表重排、按压反馈都用它），两套并存的结果是
- * 「同一次交互里，Material 组件和自定义组件弹得不一样快」。这里把 token 直接喂给
- * Material 的 `motionScheme`，让 `animate*AsState`、`AnimatedVisibility` 这类组件默认值
- * 与自定义动画同源。
+ * 之前 [me.rerere.rikkahub.ui.theme.RikkahubTheme] 里写的是
+ * `motionScheme = MotionScheme.expressive()`——动效是 Material 自带的那一套，
+ * 而 [RmMotionTokens] 只被一处 `animateContentSize` 用到，等于「动效 token 有了但没接线」。
+ * 界面里 38 处 `MaterialTheme.motionScheme.*` 因此全部走的是 Material 的默认弹簧，
+ * 「统一动效」这一条只能算声明过、没有生效。
  *
- * 空间动效（位移/尺寸/布局）用弹簧，纯淡入淡出（透明度/颜色）用 tween —— 与
- * [RmMotionTokens] 的注释口径一致：Expressive 的「物理感」来自弹簧，不是固定时长。
+ * 这个对象把 [MotionScheme] 的六个入口（三段空间 + 三段效果）全部指向 [RmMotionTokens]：
+ * 改 token 就改全站动效，不再需要逐页替换调用点。它没有 `@Composable` 依赖，
+ * JVM 单测可以直接断言「scheme 的 spec == token 的 spec」，见 `RmMotionSchemeTest`。
  */
-internal class RmMotionScheme(
-    private val motion: RmMotionTokens = RmMotionTokens(),
-) : MotionScheme {
+object RmMotionScheme : MotionScheme {
+    private val motion: RmMotionTokens = RmTokens().motion
+
     override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = motion.spatialDefault.spec()
 
     override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = motion.spatialFast.spec()

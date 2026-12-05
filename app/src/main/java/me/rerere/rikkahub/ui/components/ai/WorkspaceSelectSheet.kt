@@ -33,6 +33,7 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.ui.pages.extensions.workspace.statusLabel
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 @Composable
 internal fun WorkspaceSelectSheet(
@@ -54,7 +55,7 @@ internal fun WorkspaceSelectSheet(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
         ) {
             Text(
                 text = stringResource(R.string.workspace_select),
@@ -66,7 +67,7 @@ internal fun WorkspaceSelectSheet(
                 modifier = Modifier
                     .heightIn(max = 360.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
             ) {
                 // 不绑定
                 WorkspaceSelectRow(

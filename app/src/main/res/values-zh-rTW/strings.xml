@@ -143,6 +143,10 @@
   <string name="avatar_url_dialog_title">輸入圖片連結</string>
   <string name="avatar_url_hint">請輸入圖片連結</string>
   <string name="back">返回</string>
+  <string name="backup_page_auto_backup">自動備份</string>
+  <string name="backup_page_auto_chats_interval">檢查聊天記錄</string>
+  <string name="backup_page_auto_retention">自動版本保留份數</string>
+  <string name="backup_page_auto_settings_interval">檢查設定、人格、本機記憶與必要資源</string>
   <string name="backup_page_backup_items">備份項目</string>
   <string name="backup_page_backup_success">備份成功</string>
   <string name="backup_page_connection_failed">連線失敗: %s</string>
@@ -346,6 +350,10 @@
   <string name="language_traditional_chinese">🇨🇳 繁體中文</string>
   <string name="mcp_picker_syncing">正在同步MCP伺服器…</string>
   <string name="mcp_picker_title">MCP伺服器</string>
+  <string name="memory_delete_forever">永久刪除</string>
+  <string name="memory_deleted_at">刪除於 %1$s</string>
+  <string name="memory_move_to_deleted">將這條記憶移入「最近刪除」？之後可在記憶頁恢復。</string>
+  <string name="memory_restore">恢復到記憶庫</string>
   <string name="menu_page_afternoon_greeting">下午好👋</string>
   <string name="menu_page_evening_greeting">晚上好👋</string>
   <string name="menu_page_morning_greeting">早上好👋</string>
@@ -446,6 +454,7 @@
   <string name="prompt_page_unnamed_entry">未命名項目</string>
   <string name="prompt_page_unnamed_lorebook">未命名資料書</string>
   <string name="prompt_page_use_regex">使用正規表達式</string>
+  <string name="provider_quota_unavailable">餘額不可用</string>
   <string name="quick_messages_page_add_title">新增快速訊息</string>
   <string name="quick_messages_page_delete_message">您確定要刪除「%s」嗎？此動作無法復原。</string>
   <string name="quick_messages_page_delete_title">刪除快速訊息</string>
@@ -721,6 +730,10 @@
   <string name="setting_page_theme_setting_desc">自訂應用配色方案</string>
   <string name="setting_presets_desc">官方預製的 MCP 與 Skills，可單獨啟停、刪除與還原</string>
   <string name="setting_presets_title">預製擴充功能</string>
+  <string name="setting_provider_page_balance_currency_hint">僅加上貨幣符號，不會自動換算匯率。</string>
+  <string name="setting_provider_page_balance_currency_symbol">貨幣符號（可選）</string>
+  <string name="setting_provider_page_balance_divisor">餘額顯示除數（例如 500000）</string>
+  <string name="setting_provider_page_balance_divisor_hint">將介面原始值除以這個數字，僅影響顯示。</string>
   <string name="setting_theme_page_preset_themes">預設主題</string>
   <string name="setting_theme_page_custom_themes">自訂主題</string>
   <string name="setting_theme_page_add_theme">新增</string>
@@ -2005,4 +2018,7 @@
     <string name="feedback_reply">回覆</string>
   <string name="feedback_admin_pin">置頂</string>
   <string name="feedback_admin_unpin">取消置頂</string>
+  <!-- 聊天抽屉底部四个入口的短标签（常显在图标下方；完整名称见 assistant_page_title 等） -->
+  <string name="chat_drawer_assistants">助手</string>
+  <string name="chat_drawer_stats">統計</string>
 </resources>

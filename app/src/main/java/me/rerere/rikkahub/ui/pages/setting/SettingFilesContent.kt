@@ -122,6 +122,7 @@ import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.utils.fileSizeToString
 import org.koin.compose.koinInject
 import java.io.File
@@ -169,7 +170,7 @@ internal fun SettingFilesContent(
             onDismissRequest = { pendingDelete = null },
             title = { Text(stringResource(R.string.setting_files_page_delete_file_title)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)) {
                     Text(target.entity.displayName)
                     Text(stringResource(if (target.isShared) R.string.file_manager_shared_warning else R.string.file_manager_delete_warning))
                 }
@@ -210,7 +211,7 @@ internal fun SettingFilesContent(
             onDismissRequest = { confirmedCleanup = null },
             title = { Text(stringResource(R.string.file_manager_clean_confirm, targets.size)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                     Text(stringResource(R.string.file_manager_clean_warning))
                     LazyColumn(Modifier.heightIn(max = 200.dp)) {
                         items(targets.size) { index ->
@@ -269,13 +270,13 @@ internal fun SettingFilesContent(
             ),
             contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = innerPadding.calculateBottomPadding() + 16.dp),
             verticalItemSpacing = 10.dp,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Snug.value),
             state = gridState,
             columns = StaggeredGridCells.Adaptive(160.dp),
         ) {
             item(key = "filters", span = StaggeredGridItemSpan.FullLine, contentType = "filters") {
                 Column {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                         listOf(STORAGE_AREA_CHAT, STORAGE_AREA_AVATARS).forEach { area ->
                             FilterChip(
                                 selected = storageArea == area,
@@ -312,7 +313,7 @@ internal fun SettingFilesContent(
             when {
                 !catalogFailed && selection == null -> item(key = "loading", span = StaggeredGridItemSpan.FullLine) {
                     Box(Modifier.fillMaxWidth().heightIn(min = 200.dp), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)) {
                             CircularProgressIndicator()
                             Text(stringResource(R.string.file_manager_loading), style = MaterialTheme.typography.bodyMedium)
                         }
@@ -320,7 +321,7 @@ internal fun SettingFilesContent(
                 }
                 catalogFailed -> item(key = "error", span = StaggeredGridItemSpan.FullLine) {
                     Box(Modifier.fillMaxWidth().heightIn(min = 200.dp), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)) {
                             Text(stringResource(R.string.file_manager_load_error))
                             Button(onClick = onRefresh) { Text(stringResource(R.string.file_manager_retry)) }
                         }
