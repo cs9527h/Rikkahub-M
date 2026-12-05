@@ -106,10 +106,11 @@ private val IntervalOptions = listOf(6, 12, 24, 72)
 private val RetentionOptions = listOf(0, 5, 10, 20)
 private val RestoreSections = listOf(BackupTarget.LOCAL, BackupTarget.WEBDAV, BackupTarget.S3)
 
-private fun BackupTarget.label(): String = when (this) {
-    BackupTarget.LOCAL -> "本机文件"
-    BackupTarget.WEBDAV -> "WebDAV"
-    BackupTarget.S3 -> "S3"
+@Composable
+private fun BackupTarget.labelRes(): Int = when (this) {
+    BackupTarget.LOCAL -> R.string.backup_page_target_local
+    BackupTarget.WEBDAV -> R.string.backup_page_webdav
+    BackupTarget.S3 -> R.string.backup_page_s3
 }
 
 /**
@@ -124,11 +125,12 @@ fun BackupPage(vm: BackupVM = koinViewModel()) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val toaster = LocalToaster.current
+    val resources = LocalResources.current
     val webDavItems by vm.webDavBackupItems.collectAsStateWithLifecycle()
     val s3Items by vm.s3BackupItems.collectAsStateWithLifecycle()
 
     var busy by remember { mutableStateOf(false) }
-    var busyLabel by remember { mutableStateOf("备份中…") }
+    var busyLabel by remember { mutableStateOf(resources.getString(R.string.backup_page_busy_backing_up)) }
     var restoreFraction by remember { mutableStateOf<Float?>(null) }
     var showProgress by remember { mutableStateOf(false) }
     var showRestart by remember { mutableStateOf(false) }
@@ -150,13 +152,13 @@ fun BackupPage(vm: BackupVM = koinViewModel()) {
         scope.launch {
             busy = true
             restoreFraction = null
-            busyLabel = "正在打包备份…"
+            busyLabel = resources.getString(R.string.backup_page_busy_packing)
             runUiOperation("Backup.exportLocal", { Log.e("BackupPage", it) }, { busy = false }) {
                 val export = vm.exportToFile()
                 try {
                     // 200MB 级的包写到 SAF 上必须离开主线程：原来这段同步 copy 直接把界面冻住，
                     // 用户看到的就是「一直显示备份中，然后不动了」。
-                    busyLabel = "正在写入文件…"
+                    busyLabel = resources.getString(R.string.backup_page_busy_writing)
                     withContext(Dispatchers.IO) {
                         requireNotNull(context.contentResolver.openOutputStream(uri)) { "无法写入所选位置" }
                             .use { out -> FileInputStream(export).use { copyTo(out, it) } }
@@ -165,8 +167,8 @@ fun BackupPage(vm: BackupVM = koinViewModel()) {
                 } finally {
                     export.delete()
                 }
-            }.onSuccess { toast("备份已保存") }
-                .onFailure { toast("备份失败：" + (it.message ?: "未知错误"), error = true) }
+            }.onSuccess { toast(resources.getString(R.string.backup_page_saved)) }
+                .onFailure { toast(resources.getString(R.string.backup_page_failed_prefix, it.message ?: resources.getString(R.string.backup_page_unknown_error)), error = true) }
             busy = false
         }
     }
@@ -176,7 +178,7 @@ fun BackupPage(vm: BackupVM = koinViewModel()) {
         scope.launch {
             busy = true
             restoreFraction = null
-            busyLabel = "正在解压并校验备份…"
+            busyLabel = resources.getString(R.string.backup_page_busy_restoring)
             try {
                 vm.restoreFromStream({ context.contentResolver.openInputStream(uri) }) { done, total ->
                     if (total > 0) {
@@ -187,13 +189,13 @@ fun BackupPage(vm: BackupVM = koinViewModel()) {
                         }
                     }
                 }
-                toast("恢复完成")
+                toast(resources.getString(R.string.backup_page_restore_success))
                 showRestart = true
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e("BackupPage", formatExceptionForLog("Backup.restoreLocal", e))
-                toast("恢复失败：" + (e.message ?: "未知错误"), error = true)
+                toast(resources.getString(R.string.backup_page_restore_failed, e.message ?: resources.getString(R.string.backup_page_unknown_error)), error = true)
             } finally {
                 busy = false
             }
@@ -205,7 +207,7 @@ fun BackupPage(vm: BackupVM = koinViewModel()) {
     Scaffold(
         topBar = {
             LargeFlexibleTopAppBar(
-                title = { Text("备份与恢复") },
+                title = { Text(stringResource(R.string.backup_page_title)) },
                 navigationIcon = { BackButton() },
                 scrollBehavior = scrollBehavior,
                 colors = CustomColors.topBarColors,
@@ -225,19 +227,19 @@ fun BackupPage(vm: BackupVM = koinViewModel()) {
             CardGroup {
                 item(
                     leadingContent = { CardGroupIcon(HugeIcons.Clock01) },
-                    headlineContent = { Text("备份状态") },
+                    headlineContent = { Text(stringResource(R.string.backup_page_status)) },
                     supportingContent = {
                         Column {
                             Text(
                                 if (config.lastBackupTime == 0L) {
                                     stringResource(R.string.backup_page_reminder_no_record)
                                 } else {
-                                    "最近备份：" + Instant.ofEpochMilli(config.lastBackupTime).toLocalDateTime()
+                                    stringResource(R.string.backup_page_last_backup_prefix, Instant.ofEpochMilli(config.lastBackupTime).toLocalDateTime().toString())
                                 }
                             )
-                            Text("存储位置：" + target.label())
+                            Text(stringResource(R.string.backup_page_storage_prefix, stringResource(target.labelRes())))
                             if (config.lastAutoBackupError.isNotBlank()) {
-                                Text("上次自动备份失败：" + config.lastAutoBackupError)
+                                Text(stringResource(R.string.backup_page_last_auto_error_prefix, config.lastAutoBackupError))
                             }
                         }
                     },
@@ -259,18 +261,18 @@ fun BackupPage(vm: BackupVM = koinViewModel()) {
                                 busy = true
                                 runUiOperation("Backup.upload", { Log.e("BackupPage", it) }, { busy = false }) { vm.backupNow(target) }
                                     .onSuccess {
-                                        toast("备份已完成")
+                                        toast(resources.getString(R.string.backup_page_backup_success))
                                         vm.loadBackupFileItems()
                                         vm.loadS3BackupFileItems()
                                     }
-                                    .onFailure { toast("备份失败：" + (it.message ?: "未知错误"), error = true) }
+                                    .onFailure { toast(resources.getString(R.string.backup_page_failed_prefix, it.message ?: resources.getString(R.string.backup_page_unknown_error)), error = true) }
                                 busy = false
                             }
                         }
                     },
                     enabled = !busy,
                     modifier = Modifier.weight(1f),
-                ) { Text(if (busy) busyLabel else "立即备份") }
+                ) { Text(if (busy) busyLabel else stringResource(R.string.backup_page_backup_now)) }
                 FilledTonalButton(
                     onClick = {
                         vm.loadBackupFileItems()
@@ -279,7 +281,7 @@ fun BackupPage(vm: BackupVM = koinViewModel()) {
                     },
                     enabled = !busy,
                     modifier = Modifier.weight(1f),
-                ) { Text("恢复备份") }
+                ) { Text(stringResource(R.string.backup_page_restore_backup)) }
             }
 
             CardGroup {
@@ -288,17 +290,17 @@ fun BackupPage(vm: BackupVM = koinViewModel()) {
                     onCheckedChange = { enabled ->
                         scope.launch {
                             vm.setAutoBackupEnabled(enabled)
-                            toast(if (enabled) "自动备份已开启" else "自动备份已关闭")
+                            toast(resources.getString(if (enabled) R.string.backup_page_auto_on else R.string.backup_page_auto_off))
                         }
                     },
                     headlineContent = { Text(stringResource(R.string.backup_page_auto_backup)) },
-                    supportingContent = { Text("保存聊天、助手、记忆和设置；需要可用的备份位置") },
+                    supportingContent = { Text(stringResource(R.string.backup_page_auto_desc)) },
                 )
                 item(
                     onClick = { showStorage = true },
                     leadingContent = { CardGroupIcon(HugeIcons.SmartPhone01) },
-                    headlineContent = { Text("存储位置") },
-                    supportingContent = { Text(target.label()) },
+                    headlineContent = { Text(stringResource(R.string.backup_page_storage_location)) },
+                    supportingContent = { Text(stringResource(target.labelRes())) },
                 )
                 item(
                     onClick = {
@@ -307,20 +309,20 @@ fun BackupPage(vm: BackupVM = koinViewModel()) {
                         showRecords = true
                     },
                     leadingContent = { CardGroupIcon(HugeIcons.FileZip) },
-                    headlineContent = { Text("备份记录") },
-                    supportingContent = { Text("恢复、删除、刷新") },
+                    headlineContent = { Text(stringResource(R.string.backup_page_records)) },
+                    supportingContent = { Text(stringResource(R.string.backup_page_records_desc)) },
                 )
                 item(
                     onClick = { showImport = true },
                     leadingContent = { CardGroupIcon(HugeIcons.Folder01) },
-                    headlineContent = { Text("从其他应用导入") },
-                    supportingContent = { Text("Chatbox、DeepSeek、Cherry Studio") },
+                    headlineContent = { Text(stringResource(R.string.backup_page_import_other)) },
+                    supportingContent = { Text(stringResource(R.string.backup_page_import_other_desc)) },
                 )
                 item(
                     onClick = { showAdvanced = true },
                     leadingContent = { CardGroupIcon(HugeIcons.Settings02) },
-                    headlineContent = { Text("高级设置") },
-                    supportingContent = { Text("备份范围、周期、保留份数") },
+                    headlineContent = { Text(stringResource(R.string.backup_page_advanced)) },
+                    supportingContent = { Text(stringResource(R.string.backup_page_advanced_desc)) },
                 )
             }
         }
@@ -359,7 +361,7 @@ fun BackupPage(vm: BackupVM = koinViewModel()) {
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
                     Text(
-                        "大备份（几百 MB）需要几十秒到几分钟，请不要退出本页面。",
+                        stringResource(R.string.backup_page_busy_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -385,17 +387,17 @@ fun BackupPage(vm: BackupVM = koinViewModel()) {
                 showRecords = false
                 scope.launch {
                     busy = true
-                    busyLabel = "正在下载并校验备份…"
+                    busyLabel = resources.getString(R.string.backup_page_busy_downloading)
                     try {
                         action()
-                        toast("恢复完成")
+                        toast(resources.getString(R.string.backup_page_restore_success))
                         showRecords = false
                         showRestart = true
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
                         Log.e("BackupPage", formatExceptionForLog("Backup.restoreRemote", e))
-                        toast("恢复失败：" + (e.message ?: "未知错误"), error = true)
+                        toast(resources.getString(R.string.backup_page_restore_failed, e.message ?: resources.getString(R.string.backup_page_unknown_error)), error = true)
                     } finally {
                         restoringName = null
                         busy = false
@@ -427,8 +429,8 @@ fun BackupPage(vm: BackupVM = koinViewModel()) {
     deleteTarget?.let { (name, action) ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("删除备份") },
-            text = { Text("删除「$name」后无法恢复，确定删除？") },
+            title = { Text(stringResource(R.string.backup_page_delete_title)) },
+            text = { Text(stringResource(R.string.backup_page_delete_confirm, name)) },
             confirmButton = {
                 TextButton(onClick = {
                     deleteTarget = null
@@ -436,14 +438,14 @@ fun BackupPage(vm: BackupVM = koinViewModel()) {
                         scope.launch {
                             runUiOperation("Backup.deleteRemote", { Log.e("BackupPage", it) }) { runDelete() }
                                 .onSuccess {
-                                    toast("已删除")
+                                    toast(resources.getString(R.string.backup_page_deleted))
                                     vm.loadBackupFileItems()
                                     vm.loadS3BackupFileItems()
                                 }
-                                .onFailure { toast("删除失败：" + (it.message ?: "未知错误"), error = true) }
+                                .onFailure { toast(resources.getString(R.string.backup_page_delete_failed_prefix, it.message ?: resources.getString(R.string.backup_page_unknown_error)), error = true) }
                         }
                     }
-                }) { Text("删除") }
+                }) { Text(stringResource(R.string.common_delete)) }
             },
             dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text(stringResource(R.string.cancel)) } },
         )
@@ -485,41 +487,40 @@ private fun StorageSheet(
                 .padding(horizontal = RmSpace.Lg.value, vertical = RmSpace.Sm.value),
             verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
         ) {
-            Text("存储位置", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.backup_page_storage_location), style = MaterialTheme.typography.titleLarge)
             CardGroup {
                 RestoreSections.forEach { option ->
                     item(
                         onClick = { onSelect(option) },
                         leadingContent = { CardGroupIcon(HugeIcons.SmartPhone01) },
-                        headlineContent = { Text(option.label()) },
-                        supportingContent = { Text(if (option == target) "当前使用" else "点击切换") },
+                        headlineContent = { Text(stringResource(option.labelRes())) },
+                        supportingContent = { Text(stringResource(if (option == target) R.string.backup_page_in_use else R.string.backup_page_tap_switch)) },
                     )
                 }
             }
 
             when (target) {
                 BackupTarget.LOCAL -> Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
-                    Text("本机备份保存为你选择的文件，是普通 zip，不加密、不需要口令。")
+                    Text(stringResource(R.string.backup_page_local_desc))
                     Text(
-                        "导出即完整备份：设置 + 聊天记录 + 附件 + API Key，换机拷文件回来直接恢复。",
+                        stringResource(R.string.backup_page_local_full_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    FilledTonalButton(onClick = onRestoreLocal) { Text("从本机文件恢复") }
+                    FilledTonalButton(onClick = onRestoreLocal) { Text(stringResource(R.string.backup_page_restore_local_file)) }
                     Text(
-                        "原版 RikkaHub 导出的备份（settings.json + rikka_hub.db + 附件）也能直接导入，" +
-                            "聊天记录会在 34→41 迁移后一起恢复。",
+                        stringResource(R.string.backup_page_upstream_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    OutlinedButton(onClick = onRestoreLocal) { Text("导入原版 RikkaHub 备份") }
+                    OutlinedButton(onClick = onRestoreLocal) { Text(stringResource(R.string.backup_page_import_upstream)) }
                 }
                 BackupTarget.WEBDAV -> CardGroup(title = { Text("WebDAV") }) {
                     // 明文地址 + Basic 认证 = 口令在局域网上裸奔，这里显式提示而不是静默拦下
                     val webDavUrl = settings.webDavConfig.url
                     val plaintextWarning = webDavUrl.startsWith("http://", ignoreCase = true) &&
                         settings.webDavConfig.password.isNotBlank()
-                    formItem(headlineContent = { Text("地址") }) {
+                    formItem(headlineContent = { Text(stringResource(R.string.backup_page_webdav_url)) }) {
                         OutlinedTextField(
                             value = webDavUrl,
                             onValueChange = { value -> vm.updateSettings { it.copy(webDavConfig = it.webDavConfig.copy(url = value.trim())) } },
@@ -533,14 +534,14 @@ private fun StorageSheet(
                             colors = plaintextWarningItemColors,
                             headlineContent = {
                                 Text(
-                                    text = "当前地址是 http://，用户名与密码会以明文传输。建议改用 https:// 地址。",
+                                    text = stringResource(R.string.backup_page_plaintext_warning),
                                     color = plaintextWarningColors.text,
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                             },
                         )
                     }
-                    formItem(headlineContent = { Text("用户名") }) {
+                    formItem(headlineContent = { Text(stringResource(R.string.backup_page_username)) }) {
                         OutlinedTextField(
                             value = settings.webDavConfig.username,
                             onValueChange = { value -> vm.updateSettings { it.copy(webDavConfig = it.webDavConfig.copy(username = value.trim())) } },
@@ -548,7 +549,7 @@ private fun StorageSheet(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    formItem(headlineContent = { Text("密码") }) {
+                    formItem(headlineContent = { Text(stringResource(R.string.backup_page_password)) }) {
                         OutlinedTextField(
                             value = settings.webDavConfig.password,
                             onValueChange = { value -> vm.updateSettings { it.copy(webDavConfig = it.webDavConfig.copy(password = value)) } },
@@ -556,7 +557,7 @@ private fun StorageSheet(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    formItem(headlineContent = { Text("目录") }) {
+                    formItem(headlineContent = { Text(stringResource(R.string.backup_page_webdav_path)) }) {
                         OutlinedTextField(
                             value = settings.webDavConfig.path,
                             onValueChange = { value -> vm.updateSettings { it.copy(webDavConfig = it.webDavConfig.copy(path = value.trim())) } },
@@ -574,7 +575,7 @@ private fun StorageSheet(
                                 testing = false
                             }
                         },
-                        headlineContent = { Text(if (testing) "测试中…" else "测试连接") },
+                        headlineContent = { Text(if (testing) stringResource(R.string.backup_page_testing) else stringResource(R.string.backup_page_test_connection)) },
                     )
                 }
                 BackupTarget.S3 -> CardGroup(title = { Text("S3") }) {
@@ -589,7 +590,7 @@ private fun StorageSheet(
                                 testing = false
                             }
                         },
-                        headlineContent = { Text(if (testing) "测试中…" else "测试连接") },
+                        headlineContent = { Text(if (testing) stringResource(R.string.backup_page_testing) else stringResource(R.string.backup_page_test_connection)) },
                     )
                 }
             }
@@ -622,18 +623,18 @@ private fun RecordsSheet(
                 .padding(horizontal = RmSpace.Lg.value, vertical = RmSpace.Sm.value),
             verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
         ) {
-            Text("恢复备份", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.backup_page_restore_backup), style = MaterialTheme.typography.titleLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                 RestoreSections.forEach { option ->
                     FilledTonalButton(onClick = { section = option }) {
-                        Text(option.label() + if (section == option) " ●" else "")
+                        Text(stringResource(option.labelRes()) + if (section == option) " ●" else "")
                     }
                 }
             }
             when (section) {
                 BackupTarget.LOCAL -> Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
-                    Text("选择备份文件：本应用的完整备份、原版 RikkaHub 的备份（settings.json + rikka_hub.db + 附件）都能直接恢复，聊天记录会一起导入。")
-                    Button(onClick = onLocalRestore, enabled = restoringName == null) { Text("选择文件") }
+                    Text(stringResource(R.string.backup_page_restore_file_hint))
+                    Button(onClick = onLocalRestore, enabled = restoringName == null) { Text(stringResource(R.string.backup_page_pick_file)) }
                 }
                 BackupTarget.WEBDAV -> BackupList(
                     state = webDavItems,
@@ -664,7 +665,7 @@ private fun <T> BackupList(
 ) {
     when (state) {
         is UiState.Success -> if (state.data.isEmpty()) {
-            Text("这里还没有备份记录。")
+            Text(stringResource(R.string.backup_page_no_records))
         } else {
             state.data.forEach { item ->
                 val (name, detail) = describe(item)
@@ -676,13 +677,13 @@ private fun <T> BackupList(
                         Text(name, style = MaterialTheme.typography.titleSmall)
                         Text(detail, style = MaterialTheme.typography.bodySmall)
                     }
-                    TextButton(onClick = { onRestore(item) }, enabled = restoringName == null) { Text("恢复") }
-                    TextButton(onClick = { onDelete(item) }, enabled = restoringName == null) { Text("删除") }
+                    TextButton(onClick = { onRestore(item) }, enabled = restoringName == null) { Text(stringResource(R.string.backup_page_restore)) }
+                    TextButton(onClick = { onDelete(item) }, enabled = restoringName == null) { Text(stringResource(R.string.common_delete)) }
                 }
             }
         }
-        is UiState.Error -> Text("无法读取备份列表：" + (state.error.message ?: "网络错误"))
-        else -> Text("加载中…")
+        is UiState.Error -> Text(stringResource(R.string.backup_page_list_failed_prefix, state.error.message ?: stringResource(R.string.backup_page_network_error)))
+        else -> Text(stringResource(R.string.backup_page_loading))
     }
 }
 
@@ -696,6 +697,7 @@ private fun AdvancedSheet(
     val items by vm.localBackupItems.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val toaster = LocalToaster.current
+    val resources = LocalResources.current
     fun toast(message: String, error: Boolean = false) {
         toaster.show(message, type = if (error) ToastType.Error else ToastType.Success)
     }
@@ -714,31 +716,31 @@ private fun AdvancedSheet(
                 .padding(horizontal = RmSpace.Lg.value, vertical = RmSpace.Sm.value),
             verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
         ) {
-            Text("高级设置", style = MaterialTheme.typography.titleLarge)
-            CardGroup(title = { Text("备份范围") }) {
+            Text(stringResource(R.string.backup_page_advanced), style = MaterialTheme.typography.titleLarge)
+            CardGroup(title = { Text(stringResource(R.string.backup_page_scope)) }) {
                 backupContentItem(
                     options = WebDavConfig.BackupItem.entries,
                     selected = items,
                     onChange = { vm.updateLocalBackupItems(it) },
-                ) { item -> if (item == WebDavConfig.BackupItem.DATABASE) "聊天与数据库" else "附件与文件" }
+                ) { item -> stringResource(if (item == WebDavConfig.BackupItem.DATABASE) R.string.backup_page_scope_db else R.string.backup_page_scope_files) }
             }
-            CardGroup(title = { Text("凭据") }) {
+            CardGroup(title = { Text(stringResource(R.string.backup_page_credentials)) }) {
                 // 默认保持 0.9.16 以来的行为：带凭据，换机不用重配
                 switchItem(
                     checked = config.includeCredentialsInBackup,
                     onCheckedChange = { include ->
                         update { it.copy(excludeCredentialsFromBackup = !include) }
                     },
-                    headlineContent = { Text("备份包含 API 凭据") },
+                    headlineContent = { Text(stringResource(R.string.backup_page_include_credentials)) },
                     supportingContent = {
-                        Text("关闭后，新生成的手动和自动备份会排除设置中的 API Key、OAuth 和密码。已有备份、聊天记录和附件不受影响。")
+                        Text(stringResource(R.string.backup_page_include_credentials_desc))
                     },
                 )
             }
-            CardGroup(title = { Text("自动备份") }) {
+            CardGroup(title = { Text(stringResource(R.string.backup_page_auto_backup)) }) {
                 formItem(
                     headlineContent = { Text(stringResource(R.string.backup_page_auto_settings_interval)) },
-                    trailingContent = { CardGroupValue("${config.autoSettingsIntervalHours} 小时") },
+                    trailingContent = { CardGroupValue(resources.getString(R.string.backup_page_hours, config.autoSettingsIntervalHours)) },
                 ) {
                     ConnectedChoiceButtons(
                         options = IntervalOptions,
@@ -748,7 +750,7 @@ private fun AdvancedSheet(
                 }
                 formItem(
                     headlineContent = { Text(stringResource(R.string.backup_page_auto_chats_interval)) },
-                    trailingContent = { CardGroupValue("${config.autoChatsIntervalHours} 小时") },
+                    trailingContent = { CardGroupValue(resources.getString(R.string.backup_page_hours, config.autoChatsIntervalHours)) },
                 ) {
                     ConnectedChoiceButtons(
                         options = IntervalOptions,
@@ -759,14 +761,14 @@ private fun AdvancedSheet(
                 formItem(
                     headlineContent = { Text(stringResource(R.string.backup_page_auto_retention)) },
                     trailingContent = {
-                        CardGroupValue(if (config.autoRetainVersions == 0) "保留全部" else "保留 ${config.autoRetainVersions} 份")
+                        CardGroupValue(if (config.autoRetainVersions == 0) stringResource(R.string.backup_page_retain_all) else stringResource(R.string.backup_page_retain_n, config.autoRetainVersions))
                     },
                 ) {
                     ConnectedChoiceButtons(
                         options = RetentionOptions,
                         selected = config.autoRetainVersions,
                         onSelect = { keep -> update { it.copy(autoRetainVersions = keep) } },
-                    ) { keep, selected -> ConnectedChoiceLabel(if (keep == 0) "全部" else keep.toString(), selected) }
+                    ) { keep, selected -> ConnectedChoiceLabel(if (keep == 0) stringResource(R.string.backup_page_all) else keep.toString(), selected) }
                 }
             }
         }
@@ -782,6 +784,7 @@ private fun ImportSheet(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val toaster = LocalToaster.current
+    val resources = LocalResources.current
     var type by remember { mutableStateOf("chatbox") }
     var busy by remember { mutableStateOf(false) }
     var cherryPreview by remember { mutableStateOf<List<ProviderSetting>?>(null) }
@@ -804,10 +807,10 @@ private fun ImportSheet(
                 }.onSuccess {
                     cherryFile = temp
                     cherryPreview = it
-                    if (it.isEmpty()) toaster.show("未发现可新增的提供商，确认后将只导入会话。")
+                    if (it.isEmpty()) toaster.show(resources.getString(R.string.backup_page_no_new_provider))
                 }.onFailure {
                     temp.delete()
-                    toaster.show("无法读取 Cherry Studio 备份。", type = ToastType.Error)
+                    toaster.show(resources.getString(R.string.backup_page_cherry_read_failed), type = ToastType.Error)
                 }
                 return@launch
             }
@@ -825,12 +828,12 @@ private fun ImportSheet(
                 }.onSuccess { draft ->
                     if (draft.preview.sessions.isEmpty() && draft.preview.providers.isEmpty()) {
                         draft.file.delete()
-                        toaster.show("这个备份里没有可导入的会话或提供商。")
+                        toaster.show(resources.getString(R.string.backup_page_import_empty))
                     } else {
                         chatboxPreview = draft
                     }
                 }.onFailure {
-                    toaster.show("无法读取 Chatbox 备份，现有数据未修改。", type = ToastType.Error)
+                    toaster.show(resources.getString(R.string.backup_page_chatbox_read_failed), type = ToastType.Error)
                 }
                 return@launch
             }
@@ -842,10 +845,10 @@ private fun ImportSheet(
                     else -> error("Unsupported backup type")
                 }
             }.onSuccess {
-                toaster.show("导入完成", type = ToastType.Success)
+                toaster.show(resources.getString(R.string.backup_page_import_done), type = ToastType.Success)
                 if (chosenType != "deepseek") onRestart() else onDone()
             }.onFailure {
-                toaster.show("导入失败：" + (it.message ?: "未知错误"), type = ToastType.Error)
+                toaster.show(resources.getString(R.string.backup_page_import_failed_prefix, it.message ?: resources.getString(R.string.backup_page_unknown_error)), type = ToastType.Error)
             }
             busy = false
         }
@@ -858,18 +861,18 @@ private fun ImportSheet(
             modifier = Modifier.fillMaxWidth().padding(horizontal = RmSpace.Lg.value).padding(bottom = RmSpace.Xxxl.value),
             verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
         ) {
-            Text("从其他应用导入", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.backup_page_import_other), style = MaterialTheme.typography.titleLarge)
             CardGroup {
                 listOf(
-                    "chatbox" to "Chatbox 备份",
-                    "deepseek" to "DeepSeek 导出",
-                    "cherry" to "Cherry Studio 备份",
-                    "upstream" to "原版 RikkaHub 备份",
-                ).forEach { (key, label) ->
+                    "chatbox" to R.string.backup_page_import_chatbox,
+                    "deepseek" to R.string.backup_page_import_deepseek,
+                    "cherry" to R.string.backup_page_import_cherry,
+                    "upstream" to R.string.backup_page_import_upstream_label,
+                ).forEach { (key, labelRes) ->
                     item(
                         onClick = { type = key },
-                        headlineContent = { Text(label) },
-                        supportingContent = { Text(if (type == key) "已选择" else "点击选择") },
+                        headlineContent = { Text(stringResource(labelRes)) },
+                        supportingContent = { Text(if (type == key) stringResource(R.string.backup_page_selected) else stringResource(R.string.backup_page_tap_select)) },
                     )
                 }
             }
@@ -877,7 +880,7 @@ private fun ImportSheet(
                 onClick = { picker.launch(arrayOf("application/zip", "application/json", "*/*")) },
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text(if (busy) "处理中…" else if (type == "cherry") "选择文件并预览" else "选择文件并导入") }
+            ) { Text(if (busy) stringResource(R.string.backup_page_processing) else if (type == "cherry") stringResource(R.string.backup_page_pick_preview) else stringResource(R.string.backup_page_pick_import)) }
         }
     }
     chatboxPreview?.let { draft ->
@@ -907,13 +910,13 @@ private fun ImportSheet(
                         }.onSuccess { result ->
                             chatboxPreview = null
                             toaster.show(
-                                "已导入 ${result.importedConversations} 个会话、${result.importedProviders} 个提供商",
+                                resources.getString(R.string.backup_page_import_summary_chats, result.importedConversations, result.importedProviders),
                                 type = ToastType.Success,
                             )
                             onRestart()
                         }.onFailure {
                             chatboxPreview = null
-                            toaster.show("导入失败：" + (it.message ?: "未知错误"), type = ToastType.Error)
+                            toaster.show(resources.getString(R.string.backup_page_import_failed_prefix, it.message ?: resources.getString(R.string.backup_page_unknown_error)), type = ToastType.Error)
                         }
                         busy = false
                     }
@@ -947,17 +950,17 @@ private fun ImportSheet(
                             file?.delete()
                             val invalidReason = conversationResult?.invalidReason
                             if (invalidReason != null) {
-                                toaster.show("会话导入失败：$invalidReason", type = ToastType.Error)
+                                toaster.show(resources.getString(R.string.backup_page_session_failed_prefix, invalidReason), type = ToastType.Error)
                             } else {
                                 val importedConversations = conversationResult?.importedConversations ?: 0
                                 val skippedConversations = conversationResult?.skippedExistingConversations ?: 0
                                 val skippedSuffix =
-                                    if (skippedConversations > 0) "，跳过 $skippedConversations 个已存在会话" else ""
-                                toaster.show("已导入 $providerCount 个提供商、$importedConversations 个会话$skippedSuffix")
+                                    if (skippedConversations > 0) resources.getString(R.string.backup_page_skipped_suffix, skippedConversations) else ""
+                                toaster.show(resources.getString(R.string.backup_page_import_summary_providers, providerCount, importedConversations, skippedSuffix))
                             }
                             onDone()
                         }.onFailure {
-                            toaster.show("未能完成 Cherry Studio 导入。", type = ToastType.Error)
+                            toaster.show(resources.getString(R.string.backup_page_cherry_failed), type = ToastType.Error)
                         }
                     }
                 }
@@ -977,7 +980,7 @@ private fun CherryProviderPreview(
     val hasProviders = providers.isNotEmpty()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Cherry Studio 导入预览") },
+        title = { Text(stringResource(R.string.backup_page_cherry_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                 if (hasProviders) {
@@ -998,25 +1001,25 @@ private fun CherryProviderPreview(
                                 Checkbox(checked = checked, onCheckedChange = null, enabled = !busy)
                                 Column {
                                     Text(provider.name)
-                                    Text("${provider.models.size} 个模型")
+                                    Text(stringResource(R.string.backup_page_models_count, provider.models.size))
                                 }
                             }
                         }
                     }
-                    TextButton(onClick = { selected = providers.indices.toSet() }, enabled = !busy) { Text("全选") }
+                    TextButton(onClick = { selected = providers.indices.toSet() }, enabled = !busy) { Text(stringResource(R.string.backup_page_select_all)) }
                 } else {
-                    Text("没有可新增的提供商。")
+                    Text(stringResource(R.string.backup_page_no_new_providers))
                 }
-                Text("备份中的会话会一并导入；已存在的会话自动跳过。")
+                Text(stringResource(R.string.backup_page_import_session_note))
             }
         },
         confirmButton = {
             TextButton(
                 enabled = (!hasProviders || selected.isNotEmpty()) && !busy,
                 onClick = { onConfirm(providers.filterIndexed { index, _ -> index in selected }) },
-            ) { Text(if (hasProviders) "导入所选项" else "仅导入会话") }
+            ) { Text(if (hasProviders) stringResource(R.string.backup_page_import_selected) else stringResource(R.string.backup_page_import_sessions_only)) }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("取消") } },
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 
@@ -1046,23 +1049,22 @@ private fun ChatboxImportPreviewDialog(
     var selectedProviders by remember(preview) { mutableStateOf(importableProviders) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("确认导入 Chatbox 备份") },
+        title = { Text(stringResource(R.string.backup_page_chatbox_confirm_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                 Text(
-                    "共 ${preview.sessions.size} 个会话、${preview.providers.size} 个提供商、" +
-                        "${preview.imageResourceCount} 张图片资源，已勾选的新条目会被写入。",
+                    stringResource(R.string.backup_page_chatbox_summary, preview.sessions.size, preview.providers.size, preview.imageResourceCount),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
                     if (preview.providers.isNotEmpty()) {
-                        item { Text("提供商", style = MaterialTheme.typography.titleSmall) }
+                        item { Text(stringResource(R.string.backup_page_providers), style = MaterialTheme.typography.titleSmall) }
                         items(preview.providers.size) { index ->
                             val provider = preview.providers[index]
                             val checked = provider.id in selectedProviders
                             PreviewCheckRow(
                                 title = provider.name,
-                                subtitle = if (provider.alreadyExists) "已存在，跳过" else "${provider.modelCount} 个模型",
+                                subtitle = if (provider.alreadyExists) stringResource(R.string.backup_page_exists_skip) else stringResource(R.string.backup_page_models_count, provider.modelCount),
                                 checked = checked,
                                 enabled = !busy && !provider.alreadyExists,
                                 onCheckedChange = { value ->
@@ -1073,14 +1075,14 @@ private fun ChatboxImportPreviewDialog(
                         }
                     }
                     if (preview.sessions.isNotEmpty()) {
-                        item { Text("会话", style = MaterialTheme.typography.titleSmall) }
+                        item { Text(stringResource(R.string.backup_page_sessions), style = MaterialTheme.typography.titleSmall) }
                         items(preview.sessions.size) { index ->
                             val session = preview.sessions[index]
                             val checked = session.conversationId in selectedConversations
                             PreviewCheckRow(
                                 title = session.title,
-                                subtitle = if (session.alreadyExists) "已存在，跳过"
-                                else "${session.messageCount} 条消息",
+                                subtitle = if (session.alreadyExists) stringResource(R.string.backup_page_exists_skip)
+                                else stringResource(R.string.backup_page_messages_count, session.messageCount),
                                 checked = checked,
                                 enabled = !busy && !session.alreadyExists,
                                 onCheckedChange = { value ->
@@ -1098,14 +1100,14 @@ private fun ChatboxImportPreviewDialog(
                             selectedConversations = importableConversations
                             selectedProviders = importableProviders
                         },
-                    ) { Text("全选新条目") }
+                    ) { Text(stringResource(R.string.backup_page_select_all_new)) }
                     TextButton(
                         enabled = !busy,
                         onClick = {
                             selectedConversations = emptySet()
                             selectedProviders = emptySet()
                         },
-                    ) { Text("全不选") }
+                    ) { Text(stringResource(R.string.backup_page_select_none)) }
                 }
             }
         },
@@ -1113,9 +1115,9 @@ private fun ChatboxImportPreviewDialog(
             TextButton(
                 enabled = !busy && (selectedConversations.isNotEmpty() || selectedProviders.isNotEmpty()),
                 onClick = { onConfirm(selectedConversations, selectedProviders) },
-            ) { Text(if (busy) "导入中…" else "导入所选项") }
+            ) { Text(if (busy) stringResource(R.string.backup_page_importing) else stringResource(R.string.backup_page_import_selected)) }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("取消") } },
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 

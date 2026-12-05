@@ -411,7 +411,7 @@ internal fun FileItem(
         color = CustomColors.listItemColors.containerColor,
     ) {
         Column {
-            Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).padding(4.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).padding(RmSpace.Xs.value).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
                 if (file.type == ManagedFileType.IMAGE) {
                     AsyncImage(model = fileOnDisk, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 } else {

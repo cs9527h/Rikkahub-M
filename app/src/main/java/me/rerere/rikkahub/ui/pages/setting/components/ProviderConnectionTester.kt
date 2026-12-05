@@ -327,7 +327,7 @@ private fun TestResultItem(
                 modifier = Modifier
                     .fillMaxWidth()
                     .fillMaxHeight(0.8f)
-                    .padding(16.dp)
+                    .padding(RmSpace.Lg.value)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
             ) {
