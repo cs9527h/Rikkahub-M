@@ -21,6 +21,8 @@ class HttpException(
     val retryAfter: Duration? = null,
     /** false 表示"再试也没用"（额度为 0、账号没开通），重试策略必须直接放弃 */
     val retryable: Boolean = true,
+    /** 厂商错误码（如 `model_not_found`）。它是结构字段，不能拼进 message：文案要给用户看。 */
+    val errorCode: String? = null,
 ) : RuntimeException(message)
 
 /**
@@ -59,12 +61,18 @@ fun JsonElement.parseErrorDetail(): HttpException {
 
             // OpenAI 等厂商用 `code` 区分 404 的两种含义（模型不存在 vs 端点错误）。
             // 递归只保留 message 会把这个信息丢掉，连接诊断就只能看到 "端点错误"。
-            // 这里只补一个技术码前缀，不引入响应体原文，避免把服务端回显内容带进日志。
+            // 这里把 code 放进独立字段：用户文案不变，分类器可以据此精确判断。
             val code = this["code"]?.let { (it as? JsonPrimitive)?.contentOrNull }
-            if (code.isNullOrBlank() || base.message.orEmpty().contains(code)) {
+            if (code.isNullOrBlank() || base.errorCode != null) {
                 base
             } else {
-                HttpException("$code: ${base.message.orEmpty()}", base.statusCode, base.retryAfter, base.retryable)
+                HttpException(
+                    message = base.message.orEmpty(),
+                    statusCode = base.statusCode,
+                    retryAfter = base.retryAfter,
+                    retryable = base.retryable,
+                    errorCode = code,
+                )
             }
         }
 

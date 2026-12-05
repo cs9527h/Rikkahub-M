@@ -3,7 +3,7 @@ package me.rerere.ai.util
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
@@ -16,17 +16,18 @@ class ErrorCodePreservationTest {
 
     @Test fun keepsModelNotFoundCode() {
         val error = decode("""{"error":{"code":"model_not_found","message":"model not exist"}}""")
-        assertTrue(error.message!!.contains("model_not_found"))
-        assertTrue(error.message!!.contains("model not exist"))
+        assertEquals("model_not_found", error.errorCode)
+        assertEquals("用户文案里不能出现技术码", "model not exist", error.message)
     }
 
     @Test fun keepsCodeOfTopLevelEnvelope() {
         val error = decode("""{"code":"invalid_api_key","message":"bad key"}""")
-        assertTrue(error.message!!.contains("invalid_api_key"))
+        assertEquals("invalid_api_key", error.errorCode)
     }
 
     @Test fun plainMessageIsUnchanged() {
         val error = decode("""{"error":{"message":"boom"}}""")
         assertEquals("boom", error.message)
+        assertNull(error.errorCode)
     }
 }

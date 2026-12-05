@@ -34,7 +34,10 @@ internal fun classifyConnectionFailure(error: Throwable): ConnectionFailure {
             ConnectionFailureKind.RateLimit
         status != null && status >= 500 -> ConnectionFailureKind.Server
         status == 408 -> ConnectionFailureKind.Network
-        chain.any { MODEL_FAILURE.containsMatchIn(it.message.orEmpty().take(1024)) } -> ConnectionFailureKind.Model
+        chain.any {
+            (it is HttpException && it.errorCode?.lowercase() in MODEL_ERROR_CODES) ||
+                MODEL_FAILURE.containsMatchIn(it.message.orEmpty().take(1024))
+        } -> ConnectionFailureKind.Model
         status != null -> ConnectionFailureKind.Protocol
         chain.any {
             it is EmptyConnectionProbeReply || it is SerializationException || it is ProtocolException ||
@@ -46,6 +49,9 @@ internal fun classifyConnectionFailure(error: Throwable): ConnectionFailure {
     return ConnectionFailure(kind, status)
 }
 
+private val MODEL_ERROR_CODES = setOf(
+    "model_not_found", "invalid_model", "unsupported_model", "model_not_supported", "deploymentnotfound",
+)
 private val LEGACY_STATUS = Regex("""^Failed to get response: ([45][0-9]{2})(?=\s|$)""")
 private val MODEL_FAILURE = Regex(
     """\b(?:model_not_found|invalid_model|unsupported_model|model_not_supported|deploymentnotfound)\b|""" +
