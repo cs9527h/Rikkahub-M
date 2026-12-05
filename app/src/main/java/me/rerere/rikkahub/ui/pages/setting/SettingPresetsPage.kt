@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,6 +80,7 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
     val mcpManager = koinInject<McpManager>()
     val runtimeStatus by mcpManager.syncingStatus.collectAsStateWithLifecycle()
     val navController = LocalNavController.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val definitions = remember { installer.definitions() }
@@ -109,7 +111,7 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                                     showBatchMenu = false
                                     scope.launch {
                                         definitions.forEach { installer.setEnabled(it.id, true) }
-                                        snackbar.showSnackbar("已启用全部预制项")
+                                        snackbar.showSnackbar(context.getString(R.string.setting_presets_toast_all_enabled))
                                     }
                                 },
                             )
@@ -119,22 +121,22 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                                     showBatchMenu = false
                                     scope.launch {
                                         definitions.forEach { installer.setEnabled(it.id, false) }
-                                        snackbar.showSnackbar("已停用全部预制项")
+                                        snackbar.showSnackbar(context.getString(R.string.setting_presets_toast_all_disabled))
                                     }
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("恢复全部预制项") },
+                                text = { Text(stringResource(R.string.setting_presets_action_restore_all)) },
                                 onClick = {
                                     showBatchMenu = false
                                     scope.launch {
                                         val n = installer.restoreAll()
-                                        snackbar.showSnackbar("已恢复 $n 个预制项")
+                                        snackbar.showSnackbar(context.getString(R.string.setting_presets_toast_restored_count, n))
                                     }
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("删除全部预制项") },
+                                text = { Text(stringResource(R.string.setting_presets_action_delete_all)) },
                                 onClick = {
                                     showBatchMenu = false
                                     pendingRemoveAll = true
@@ -201,9 +203,9 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                             onTest = {
                                 scope.launch {
                                     val msg = if (item.id == "skill.weread" && settings.wereadApiKey.isBlank()) {
-                                        "微信读书未配置 WEREAD_API_KEY，调用会明确报错"
+                                        context.getString(R.string.setting_presets_toast_weread_missing_key)
                                     } else {
-                                        "技能文件已就位；模型调用时按需读取正文"
+                                        context.getString(R.string.setting_presets_toast_skill_ready)
                                     }
                                     snackbar.showSnackbar(msg)
                                 }
@@ -212,7 +214,7 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                             onRestore = {
                                 scope.launch {
                                     installer.restore(item.id)
-                                    snackbar.showSnackbar("${item.name} 已恢复")
+                                    snackbar.showSnackbar(context.getString(R.string.setting_presets_toast_restored_one, item.name))
                                 }
                             },
                         )
@@ -262,9 +264,7 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                                 scope.launch {
                                     installer.sync()
                                     if (item.isNative) {
-                                        snackbar.showSnackbar(
-                                            "顺序思考已内置：可在助手设置 → 本地工具里单独开关"
-                                        )
+                                        snackbar.showSnackbar(context.getString(R.string.setting_presets_toast_sequential_native))
                                     } else {
                                         navController.navigate(Screen.SettingMcpDetail(serverId))
                                     }
@@ -274,13 +274,13 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                                 scope.launch {
                                     installer.sync()
                                     if (item.isNative) {
-                                        snackbar.showSnackbar("内置工具，无需网络与 Node 运行时")
+                                        snackbar.showSnackbar(context.getString(R.string.setting_presets_toast_native_no_runtime))
                                     } else {
                                         val target = settings.mcpServers.firstOrNull {
                                             it.id.toString() == serverId
                                         }
                                         if (target == null) {
-                                            snackbar.showSnackbar("配置尚未安装，请先启用")
+                                            snackbar.showSnackbar(context.getString(R.string.setting_presets_toast_not_installed))
                                         } else {
                                             navController.navigate(Screen.SettingMcpDetail(serverId))
                                         }
@@ -291,7 +291,7 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                             onRestore = {
                                 scope.launch {
                                     installer.restore(item.id)
-                                    snackbar.showSnackbar("${item.name} 已恢复")
+                                    snackbar.showSnackbar(context.getString(R.string.setting_presets_toast_restored_one, item.name))
                                 }
                             },
                         )
@@ -317,15 +317,15 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                     TextButton(onClick = {
                         scope.launch {
                             installer.setAllEnabled(true)
-                            snackbar.showSnackbar("已启用全部预制项（已删除的会跳过）")
+                            snackbar.showSnackbar(context.getString(R.string.setting_presets_toast_all_enabled_skip_removed))
                         }
-                    }) { Text("全部启用") }
+                    }) { Text(stringResource(R.string.setting_presets_action_enable_everything)) }
                     TextButton(onClick = {
                         scope.launch {
                             installer.setAllEnabled(false)
-                            snackbar.showSnackbar("已禁用全部预制项")
+                            snackbar.showSnackbar(context.getString(R.string.setting_presets_toast_all_disabled))
                         }
-                    }) { Text("全部禁用") }
+                    }) { Text(stringResource(R.string.setting_presets_action_disable_everything)) }
                 }
             }
         }
@@ -355,18 +355,18 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
     if (pendingRemoveAll) {
         AlertDialog(
             onDismissRequest = { pendingRemoveAll = false },
-            title = { Text("删除全部预制扩展？") },
-            text = { Text("只删除官方预制项，你自己的 MCP 与 Skills 会保留。") },
+            title = { Text(stringResource(R.string.setting_presets_remove_all_title)) },
+            text = { Text(stringResource(R.string.setting_presets_remove_all_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     pendingRemoveAll = false
                     scope.launch {
                         val n = installer.removeAllPresets()
-                        snackbar.showSnackbar("已删除 $n 个预制项")
+                        snackbar.showSnackbar(context.getString(R.string.setting_presets_toast_removed_count, n))
                     }
-                }) { Text("全部删除") }
+                }) { Text(stringResource(R.string.setting_presets_remove_all_confirm)) }
             },
-            dismissButton = { TextButton(onClick = { pendingRemoveAll = false }) { Text("取消") } },
+            dismissButton = { TextButton(onClick = { pendingRemoveAll = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
@@ -374,11 +374,11 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
         var draft by remember { mutableStateOf(settings.wereadApiKey) }
         AlertDialog(
             onDismissRequest = { configureWeread = false },
-            title = { Text("微信读书授权") },
+            title = { Text(stringResource(R.string.setting_presets_weread_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value)) {
                     Text(
-                        "在 weread.qq.com/r/weread-skills 扫码获取 wrk- 开头的 Key。它只保存在本机，不进入聊天、日志或诊断。",
+                        stringResource(R.string.setting_presets_weread_help),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     OutlinedTextField(
@@ -393,10 +393,10 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                 TextButton(onClick = {
                     vm.updateSettings { it.copy(wereadApiKey = draft.trim()) }
                     configureWeread = false
-                    scope.launch { snackbar.showSnackbar("已保存") }
-                }) { Text("保存") }
+                    scope.launch { snackbar.showSnackbar(context.getString(R.string.setting_presets_saved)) }
+                }) { Text(stringResource(R.string.setting_presets_save)) }
             },
-            dismissButton = { TextButton(onClick = { configureWeread = false }) { Text("取消") } },
+            dismissButton = { TextButton(onClick = { configureWeread = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }

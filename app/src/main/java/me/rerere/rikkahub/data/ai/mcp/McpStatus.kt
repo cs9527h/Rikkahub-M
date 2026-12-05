@@ -149,3 +149,21 @@ enum class McpErrorCode {
     MISSING_RUNTIME,
     UNKNOWN,
 }
+
+/** 错误文本里被抹掉的凭据占位符。 */
+internal const val MCP_REDACTED_CREDENTIAL = "***"
+
+/**
+ * 把错误文本里出现的预制凭据抹掉。
+ *
+ * Exa / Tavily / Firecrawl 这类预制项按官方约定把 Key 放在 query 或路径里，异常消息（以及用户
+ * 能展开、能复制的详情）常常整段带上请求 URL；直接展示或复制等于把凭据写进日志和剪贴板。
+ * 连接的配置就是凭据来源，所以脱敏只需要这一份 config。
+ */
+internal fun McpStatus.Error.redactedFor(config: McpServerConfig): McpStatus.Error {
+    val secret = config.commonOptions.presetAuth?.credential?.takeIf { it.isNotBlank() } ?: return this
+    fun scrub(text: String?): String? = text
+        ?.replace(secret, MCP_REDACTED_CREDENTIAL)
+        ?.replace(java.net.URLEncoder.encode(secret, Charsets.UTF_8.name()), MCP_REDACTED_CREDENTIAL)
+    return copy(message = scrub(message) ?: message, detail = scrub(detail))
+}
