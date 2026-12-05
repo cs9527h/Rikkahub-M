@@ -59,6 +59,11 @@ class PresetInstaller(
 
     /** 启动/进入设置时调用：补齐缺失项，跳过用户删过的。返回是否有变更。 */
     suspend fun sync(): Boolean = withContext(Dispatchers.IO) {
+        // 升级迁移：2.1.0 把 stdio 预制装成了空 HTTP 服务（连 127.0.0.1）。
+        // 只清「旧预制装过、用户没改过」的残留；用户自己改过的一律不动。
+        val before = settingsStore.settingsFlow.value
+        val purged = purgeUnsupportedInstalls(catalog, before)
+        if (purged != before) settingsStore.update { purgeUnsupportedInstalls(catalog, it) }
         val settings = settingsStore.settingsFlow.value
         val plan = planInstall(settings, existingSkillNames())
         if (plan.isEmpty()) return@withContext false
@@ -71,7 +76,8 @@ class PresetInstaller(
             plan.mcpToAdd.forEach { item ->
                 val id = PresetCatalogLoader.stableServerId(item.id)
                 if (servers.none { it.id.toString() == id }) {
-                    servers = servers + buildServer(item, id, enabled = !plan.disabledIds.contains(item.id))
+                    val server = buildServer(item, id, enabled = !plan.disabledIds.contains(item.id))
+                    if (server != null) servers = servers + server
                 }
             }
             // 禁用状态同步到 MCP 的 enable 位
@@ -97,6 +103,8 @@ class PresetInstaller(
      */
     suspend fun setEnabled(presetId: String, enabled: Boolean): Boolean = withContext(Dispatchers.IO) {
         val item = catalog.items.firstOrNull { it.id == presetId } ?: return@withContext false
+        // 没有运行环境的条目不可能被“启用”成可用连接，直接拒绝而不是造一个空服务。
+        if (item.kind == PresetKind.MCP && !item.available) return@withContext false
         val installed = item.skillName == null || item.skillName in existingSkillNames()
         var plan = planEnable(settingsStore.settingsFlow.value, item, enabled, installed)
         settingsStore.update { current ->
@@ -287,19 +295,22 @@ class PresetInstaller(
         if (target.parentFile?.canonicalFile == root.canonicalFile) target.deleteRecursively()
     }
 
-    private fun buildServer(item: PresetDefinition, id: String, enabled: Boolean): McpServerConfig {
+    private fun buildServer(item: PresetDefinition, id: String, enabled: Boolean): McpServerConfig? {
         val options = McpCommonOptions(enable = enabled, name = item.name)
+        // 未知/空 transport 不再回落成 HTTP：stdio 条目没有 url，回落只会造出一个
+        // 连 127.0.0.1 的空服务。宁可不建，也不给用户一条永远失败的连接。
         return when (item.transport) {
             "sse" -> McpServerConfig.SseTransportServer(
                 id = Uuid.parse(id),
                 commonOptions = options,
                 url = item.url.orEmpty(),
             )
-            else -> McpServerConfig.StreamableHTTPServer(
+            "streamable_http", "streamableHttp" -> McpServerConfig.StreamableHTTPServer(
                 id = Uuid.parse(id),
                 commonOptions = options,
                 url = item.url.orEmpty(),
             )
+            else -> null
         }
     }
 
@@ -336,6 +347,33 @@ internal fun bulkToggleStates(
 }
 
 /** 纯计划计算：不碰 Android/IO，单测直接喂 catalog 与已存在的技能目录名。 */
+/**
+ * 清掉「目录里已标记不可用、但 2.1.0 安装器仍把它建成了 HTTP 服务」的残留。
+ *
+ * 判定必须同时满足：条目当前 `available=false`、状态里没有 `userModified`、没有被用户删过。
+ * 用户自己加过 header/改过地址的，`userModified` 已置位，这里绝不会碰。
+ */
+internal fun purgeUnsupportedInstalls(catalog: PresetCatalog, settings: Settings): Settings {
+    val unsupported = catalog.items.filter { it.kind == PresetKind.MCP && !it.available }
+    if (unsupported.isEmpty()) return settings
+    var servers = settings.mcpServers
+    var states = settings.presetExtensions
+    var changed = false
+    unsupported.forEach { item ->
+        val state = states.stateOf(item.id)
+        if (state.removed || state.userModified) return@forEach
+        val targetId = state.serverId ?: PresetCatalogLoader.stableServerId(item.id)
+        val present = servers.any { it.id.toString() == targetId }
+        if (!present && state.serverId == null && state.installedVersion == 0) return@forEach
+        if (present) servers = servers.filterNot { it.id.toString() == targetId }
+        states = states.upsert(
+            state.copy(serverId = null, installedVersion = 0, updatedAt = System.currentTimeMillis()),
+        )
+        changed = true
+    }
+    return if (changed) settings.copy(mcpServers = servers, presetExtensions = states) else settings
+}
+
 internal fun computeInstallPlan(
     catalog: PresetCatalog,
     settings: Settings,
@@ -362,9 +400,13 @@ internal fun computeInstallPlan(
         val installed = state.serverId != null &&
             servers.any { it.id.toString() == state.serverId }
         val skillPresent = item.skillName != null && item.skillName in existingSkills
-        val needsInstall = when (item.kind) {
-            PresetKind.SKILL -> !skillPresent
-            PresetKind.MCP -> !installed
+        // stdio 类条目在 Android 上没有执行环境（目录里 available=false）：不安装、不记版本，
+        // 否则会被当成 HTTP 服务装进去并连 127.0.0.1，用户看到一条永远连不上的扩展。
+        val unsupportedMcp = item.kind == PresetKind.MCP && !item.available
+        val needsInstall = when {
+            unsupportedMcp -> false
+            item.kind == PresetKind.SKILL -> !skillPresent
+            else -> !installed
         }
         // 升级只针对“清单记录过已经装过”的项：没有记录说明东西是用户自己装/删好后残留的，
         // 交给下面的“只补记录、不覆盖”分支，不能被当成旧版本覆盖掉。
@@ -378,7 +420,9 @@ internal fun computeInstallPlan(
                 PresetKind.MCP -> mcps += item
             }
         }
-        if (needsInstall || needsUpgrade) {
+        if (unsupportedMcp) {
+            nextStates += state
+        } else if (needsInstall || needsUpgrade) {
             nextStates += state.copy(
                 installedVersion = item.version,
                 serverId = if (item.kind == PresetKind.MCP) {
