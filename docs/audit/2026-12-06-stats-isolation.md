@@ -60,6 +60,36 @@
 - 所有统计查询（`installs_total`、`new_installs_*`、DAU/WAU/MAU、版本/API 分布、导出）统一
   `WHERE excluded_reason IS NULL`，口径一致；`data_quality` 同时给出原始量与隔离量。
 
+## 3.4 生产部署与真实联调（2026-12-06 00:17Z 完成）
+
+- 部署前用 sqlite 在线备份 API 落了一份 `/data/backups/telemetry-pre-817-20261205-161715.db`（1,798,144 B，
+  sha256 `ddc5e47e…`），迁移随容器启动执行，`installs` 新列与 `released_versions` 表就位，旧行全部可读。
+- 用 GitHub Release 的真实 `published_at` 登记了 72 个已发布版本（三段式），`0.1.0-preview.*` 这类
+  预发行按设计永不登记。
+- 真实请求（全部打到公网 `https://8.133.167.195/telemetry`）：
+
+| 用例 | 结果 |
+| --- | --- |
+| 未登记 `9.9.9` ping | 204，`installs_total` 3567 → 3567，库中零新增行 |
+| 已登记 `2.1.1` ping | 204，3567 → 3568，`versions.2.1.1` 68 → 69 |
+| 老版本 `1.2.5` ping | 204，3568 → 3569（升级后老客户端不被丢） |
+| 走 `/v1/delete` 撤回上面两条 | 两条均 204，总量回到 3567 |
+| 未登记 `9.9.9` 诊断批次 | 204，`diagnostics_batches` 行数不变，`unreleased_diagnostics` 计数 +1 |
+| 已登记 `2.1.1` 诊断批次 | 204，入库 1 行（验证后已删除，行数回到 48） |
+
+- 历史隔离（先备份、只改标记）：`pre_release` 命中 25 条；`release_day_emulator` 对 2.0.0 / 2.1.0 /
+  2.1.1 / 1.2.22 / 1.2.19 / 1.2.21 共命中 1,903 条。`installs_raw` 仍为 3,567，`installs_total` 3,567 → 1,639，
+  DAU 608 → 539。
+- 仍有 1,639 条在册：主体是 1.2.22（941）与 2.1.0（537），它们的首见日期在发布时间之后、但同样是
+  API 35 单日活跃——按"发布当天"判据抓不到，按"明确证据"标准也不该算确证，因此保留在统计里，
+  由 `data_quality.api35_share`（94%）明示这批历史数据掺了 CI 噪声，不作为真实用户数引用。
+  需要更严格口径时可用 `POST /admin/api/quarantine` 的 `clear` 反向恢复任何一批。
+
+```bash
+# 复现（只读）
+curl -s -H "Authorization: Bearer $TELEMETRY_ADMIN_TOKEN" https://8.133.167.195/telemetry/admin/api/data-quality
+```
+
 ## 4. 验收
 
 - `telemetry-server/tests/test_stats_isolation.py`：7 个用例（未登记丢弃、登记入库、登记幂等与格式校验、
