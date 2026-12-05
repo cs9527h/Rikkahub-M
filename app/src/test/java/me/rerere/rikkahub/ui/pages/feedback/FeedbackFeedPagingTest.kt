@@ -218,4 +218,60 @@ class FeedbackFeedPagingTest {
         assertEquals(listOf("C"), after.items.map { it.publicId })
         assertEquals(30L, after.cursor)
     }
+
+    /**
+     * 用户实机症状：只有一条反馈，返回里也没有 has_more，页面上却仍然有「加载更多」。
+     * 不满页必须直接判定为末页（`has_more ?: size >= PAGE_SIZE` 的优先级一旦写错，
+     * 这里就会变成「永远还有下一页」，甚至整段代码编译不过）。
+     */
+    @Test
+    fun `short first page from an old server hides load more`() {
+        val state = PublicFeedState()
+        val first = state.begin(reset = true)!!
+        val after = first.applyResult(
+            Result.success(page(listOf(item("ONLY", cursor = 7)))),
+            reset = true,
+            requestId = first.requestId,
+        )
+
+        assertFalse("单条反馈不允许再显示加载更多", after.hasMore)
+        assertFalse(after.canLoadMore)
+        assertNull(after.begin(reset = false))
+        assertEquals(listOf("ONLY"), after.items.map { it.publicId })
+    }
+
+    /** 多页 + 置顶重复的完整翻页：任何时刻 `items` 的 publicId 都必须唯一，否则 LazyColumn 直接崩。 */
+    @Test
+    fun `paging through repeated pinned rows keeps every key unique`() {
+        var state = PublicFeedState()
+        state = state.begin(reset = true)!!.let { begun ->
+            begun.applyResult(
+                Result.success(
+                    page(
+                        listOf(item("PIN", pinned = true, cursor = 90), item("A", cursor = 89)),
+                        hasMore = true,
+                        next = 89,
+                    ),
+                ),
+                reset = true,
+                requestId = begun.requestId,
+            )
+        }
+        // 旧服务端每一页都把置顶行再吐一次，第二页还混进一条已经见过的 A
+        listOf(
+            listOf(item("PIN", pinned = true, cursor = 90), item("A", cursor = 89), item("B", cursor = 88)),
+            listOf(item("PIN", pinned = true, cursor = 90), item("B", cursor = 88), item("C", cursor = 87)),
+        ).forEach { incoming ->
+            val begun = state.begin(reset = false)!!
+            state = begun.applyResult(
+                Result.success(page(incoming, hasMore = true, next = incoming.last().cursor)),
+                reset = false,
+                requestId = begun.requestId,
+            )
+            val ids = state.items.map { it.publicId }
+            assertEquals("第 ${ids.size} 条时 key 必须唯一", ids.size, ids.toSet().size)
+        }
+
+        assertEquals(listOf("PIN", "A", "B", "C"), state.items.map { it.publicId })
+    }
 }
