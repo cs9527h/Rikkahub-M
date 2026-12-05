@@ -48,7 +48,6 @@ import me.rerere.rikkahub.ui.components.ui.TagType
 import me.rerere.rikkahub.ui.pages.setting.mcpStatusLabel
 import me.rerere.rikkahub.ui.theme.RmSpace
 import org.koin.compose.koinInject
-import me.rerere.rikkahub.ui.theme.RmSpace
 
 @Composable
 fun McpPickerListItem(
