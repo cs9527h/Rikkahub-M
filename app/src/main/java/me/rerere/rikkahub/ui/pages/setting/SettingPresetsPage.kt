@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Delete01
@@ -47,6 +48,7 @@ import me.rerere.rikkahub.data.presets.PresetKind
 import me.rerere.rikkahub.data.presets.isOptional
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.context.LocalNavController
+import me.rerere.rikkahub.ui.context.Navigator
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.ui.theme.RmTheme
@@ -394,8 +396,8 @@ private fun openMcpConfigure(
     item: PresetDefinition,
     states: Map<String, me.rerere.rikkahub.data.presets.PresetExtensionState>,
     installer: PresetInstaller,
-    navController: androidx.navigation.NavController,
-    scope: kotlinx.coroutines.CoroutineScope,
+    navController: Navigator,
+    scope: CoroutineScope,
 ) {
     scope.launch {
         installer.sync()
