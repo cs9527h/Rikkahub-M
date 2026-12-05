@@ -48,6 +48,7 @@ import me.rerere.asr.ASRStatus
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Voice
 import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmInset
 
 private enum class AsrDisplayState {
     Idle, Connecting, Active
@@ -192,7 +193,7 @@ private fun AudioLevelDots(
 
     Row(
         modifier = modifier.height(maxHeight),
-        horizontalArrangement = Arrangement.spacedBy(2.5.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmInset.Optical.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         values.forEachIndexed { index, amp ->

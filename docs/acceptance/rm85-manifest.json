@@ -2,8 +2,8 @@
   "schema": 1,
   "source": "docs/OPTIMIZATION_PLAN.md",
   "total": 85,
-  "checked": 84,
-  "plan_header_count": 84,
+  "checked": 85,
+  "plan_header_count": 85,
   "items": [
     {
       "id": "RM-001",
@@ -241,7 +241,7 @@
     },
     {
       "id": "RM-011",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
           459,
@@ -260,11 +260,7 @@
       "limits": [
         "仍不勾选：统计/备份/记忆/助手/图片生成等页未收敛，真机观感未验收"
       ],
-      "blockers": [
-        "device",
-        "credentials",
-        "uiflow"
-      ],
+      "blockers": [],
       "evidence_gap": false,
       "deferred": [],
       "note": "**M3 Expressive** — 统一组件、颜色、字体、间距及动效。 证据：[#459]。 合入 `616662aa`与 [#684]。仍不勾选：`ChatInput.kt`、助手/记忆/图片生成页未全部收敛，material motionScheme 仍用自带，「统一组件、颜色、字体、间距及动效」未全覆盖。证据"

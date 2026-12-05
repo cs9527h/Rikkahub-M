@@ -83,6 +83,8 @@ import me.rerere.bettertext.text.InlineMetrics
 import org.koin.compose.koinInject
 import kotlin.math.roundToInt
 import kotlin.time.Clock
+import me.rerere.rikkahub.ui.theme.RmTheme
+import me.rerere.rikkahub.ui.theme.RmTextScale
 
 @Preview(showBackground = true)
 @Composable
@@ -183,8 +185,8 @@ fun MarkdownBlock(
                     model = rememberWorkspaceImageUrl(image.url),
                     contentDescription = image.alt,
                     modifier = Modifier
-                        // RM-011：8dp 不在形状标度上（xs=6、sm=10），无等值语义档，保留既有视觉。
-                        .clip(RoundedCornerShape(8.dp))
+                        // RM-011：8dp 走 RmShapeTokens.tiny（标度外具名档，数值与既有视觉一致）。
+                        .clip(RoundedCornerShape(RmTheme.shapes.tiny.dp))
                         .widthIn(min = 120.dp)
                         .heightIn(min = 120.dp),
                 )
@@ -263,7 +265,7 @@ private fun citationWidget(link: MarkdownInline.Link, onClick: (String) -> Unit)
                 text = domain,
                 style = TextStyle(
                     // 10sp 不在排版标度上（LabelSmall 11 为最小档），无等值层级，保留既有视觉。
-                    fontSize = 10.sp,
+                    fontSize = RmTextScale.Caption.sp,
                     lineHeight = 10.sp,
                     fontFamily = JetbrainsMono,
                     color = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -403,8 +405,8 @@ private fun TableCard(table: MarkdownBlock.Table) {
                     contentDescription = "Copy",
                     tint = iconTint,
                     modifier = Modifier
-                        // RM-011：4dp 不在形状标度上（xs=6 为最小档），无等值语义档，保留既有视觉。
-                        .clip(RoundedCornerShape(4.dp))
+                        // RM-011：4dp 走 RmShapeTokens.micro（标度外具名档，数值与既有视觉一致）。
+                        .clip(RoundedCornerShape(RmTheme.shapes.micro.dp))
                         .onClick {
                             scope.launch {
                                 clipboardManager.setClipEntry(ClipEntry(ClipData.newPlainText("table", tableText)))
@@ -419,8 +421,8 @@ private fun TableCard(table: MarkdownBlock.Table) {
                     contentDescription = "Download",
                     tint = iconTint,
                     modifier = Modifier
-                        // RM-011：4dp 不在形状标度上（xs=6 为最小档），无等值语义档，保留既有视觉。
-                        .clip(RoundedCornerShape(4.dp))
+                        // RM-011：4dp 走 RmShapeTokens.micro（标度外具名档，数值与既有视觉一致）。
+                        .clip(RoundedCornerShape(RmTheme.shapes.micro.dp))
                         .onClick {
                             createDocumentLauncher.launch(
                                 "table_${

@@ -34,6 +34,7 @@ import me.rerere.rikkahub.utils.JsonInstantPretty
 import me.rerere.rikkahub.utils.jsonPrimitiveOrNull
 import me.rerere.ui.components.FormItem
 import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTextScale
 
 /**
  * 工具调用的渲染上下文, 预解析好工具入参与输出, 避免各渲染器重复解析
@@ -157,7 +158,7 @@ fun DefaultToolPreview(
                 code = JsonInstantPretty.encodeToString(context.arguments),
                 language = "json",
                 // 10sp 不在排版标度上（LabelSmall 11 为最小档），无等值层级，保留既有视觉。
-                style = TextStyle(fontSize = 10.sp, lineHeight = 12.sp)
+                style = TextStyle(fontSize = RmTextScale.Caption.sp, lineHeight = 12.sp)
             )
         }
         if (context.tool.output.isNotEmpty()) {
@@ -177,7 +178,7 @@ fun DefaultToolPreview(
                                 }.getOrElse { part.text },
                                 language = "json",
                                 // 10sp 不在排版标度上（LabelSmall 11 为最小档），无等值层级，保留既有视觉。
-                                style = TextStyle(fontSize = 10.sp, lineHeight = 12.sp)
+                                style = TextStyle(fontSize = RmTextScale.Caption.sp, lineHeight = 12.sp)
                             )
 
                             is UIMessagePart.Image -> ZoomableAsyncImage(

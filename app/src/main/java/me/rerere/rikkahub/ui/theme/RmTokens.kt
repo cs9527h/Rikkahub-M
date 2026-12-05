@@ -80,6 +80,23 @@ data class RmShapeTokens(
      * 现在给它们独立的语义位，[bubblePressed] 只留给气泡的按压反馈。
      */
     val container: Int = 12,
+    /**
+     * 细描边容器 / 代码块 / 权限提示的既有圆角（4dp）。
+     *
+     * 不在 [scale] 上：M3 的组件角色里没有 4dp 这一档，但代码块、内联图片、调试卡片
+     * 全站都用它做「紧贴内容」的小圆角。给它独立语义位，而不是拿 [none]（直角）
+     * 或 [xs]（6dp）凑合——那会把代码块悄悄改成直角或变圆。
+     */
+    val micro: Int = 4,
+    /** 小标签、缩略图、分享条目的既有圆角（8dp）；同样不在 [scale] 上。 */
+    val tiny: Int = 8,
+    /**
+     * 输入框与附件胶囊的既有圆角（18dp）。
+     *
+     * 它和 [card]（16）/[lg]（20）都不同：输入框是「比卡片更圆一点但仍不是胶囊」的形态，
+     * 附件缩略图与它同形。此前这两个组件各自写 18.dp，改一处不会带动另一处。
+     */
+    val composer: Int = 18,
     /** 胶囊形状用百分比表达，避免在大屏上变成超大圆角。 */
     val capsulePercent: Int = 50,
 ) {
@@ -247,6 +264,42 @@ object RmGlyphSize {
 
     /** 小号字形：终端 tab 的关闭「×」。 */
     const val Small = 18f
+}
+
+/**
+ * 亚栅格内缩（不在 [RmSpace] 的 2dp 栅格上）。
+ *
+ * 这些值全部是既有视觉里「再小就不是间距、而是描边内衬或光学微调」的取值。
+ * 放进 [RmSpace] 会破坏「所有档位都在 2dp 栅格上」的标度约束（`RmTokensTest` 会红），
+ * 留在组件里又会变成新的裸 dp，所以单独一档、只允许用在这几个语义上：
+ * - [Hairline]：1dp 描边/内衬，让 1dp 边框不贴内容；
+ * - [Optical]：2.5dp 光学间隙（ASR 按钮组，2dp 太挤、3dp 又散）；
+ * - [Inset]：3dp 微内缩（缩略图角标、输入区图标）；
+ * - [Tight]：5dp 小头像内衬；
+ * - [Snug]：14dp 分组留白（统计页指标组之间，12 太紧、16 太松）。
+ */
+object RmInset {
+    const val Hairline = 1f
+    const val Optical = 2.5f
+    const val Inset = 3f
+    const val Tight = 5f
+    const val Snug = 14f
+}
+
+/**
+ * 标度外的小字号（sp）。
+ *
+ * 这些不是排版层级，而是「固定密度区域里的说明/徽标/编辑器正文」：
+ * 套 [RmTypeScale] 的层级会把工具脚注和正文绑在一起，改正文会连带改脚注。
+ * 只允许用在这三个语义上，且不允许新增档位来绕开标度。
+ */
+object RmTextScale {
+    /** 8sp：消息状态徽标这类必须极小、且不可点的字形。 */
+    const val Badge = 8f
+    /** 10sp：工具调用脚注、Markdown 脚注、导出文档的行内说明。 */
+    const val Caption = 10f
+    /** 13sp：工作区文件编辑器的等宽正文（比正文小一档以容纳长行）。 */
+    const val Editor = 13f
 }
 
 /**

@@ -48,6 +48,7 @@ import me.rerere.ui.webview.WebView
 import me.rerere.ui.webview.rememberWebViewState
 import me.rerere.workspace.WorkspaceStorageArea
 import org.koin.compose.koinInject
+import me.rerere.rikkahub.ui.theme.RmTextScale
 
 /**
  * 工作区文本文件编辑/预览页.
@@ -183,7 +184,7 @@ fun WorkspaceFileEditorPage(
                 textStyle = LocalTextStyle.current.copy(
                     fontFamily = JetbrainsMono,
                     // 13sp 不在排版标度上（BodySmall 12、BodyMedium 14），无等值层级，保留既有视觉。
-                    fontSize = 13.sp,
+                    fontSize = RmTextScale.Editor.sp,
                     lineHeight = 18.sp,
                 ),
             )

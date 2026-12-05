@@ -135,6 +135,7 @@ import kotlin.uuid.Uuid
 import me.rerere.rikkahub.ui.theme.RmShapeTokens
 import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.ui.theme.RmTheme
+import me.rerere.rikkahub.ui.theme.RmInset
 
 /**
  * 输入区的内容是从时间线上的一条记录填回来的：生成的结果会成为它的新版本。退出后内容保留，生成时另起一条。
@@ -345,7 +346,7 @@ private fun AssetTile(
         Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(3.dp)
+                .padding(RmInset.Inset.dp)
                 .size(RmSpace.Xl.value)
                 .clip(CircleShape)
                 .background(Color.Black.copy(alpha = 0.55f))

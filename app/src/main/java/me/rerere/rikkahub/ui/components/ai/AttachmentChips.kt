@@ -221,11 +221,11 @@ private fun AttachmentChip(
     onClick: (() -> Unit)? = null,
 ) {
     Surface(
-        // 18dp 不在形状标度上（card=16、lg=20），无等值语义档，保留既有视觉。
+        // RM-011：18dp 走 RmShapeTokens.composer（标度外具名档，数值与既有视觉一致）。
         modifier = Modifier
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(RmTheme.shapes.composer.dp))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(RmTheme.shapes.composer.dp),
         tonalElevation = 1.dp,
         shadowElevation = 0.dp,
         color = MaterialTheme.colorScheme.surface,

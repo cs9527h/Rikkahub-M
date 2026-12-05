@@ -58,6 +58,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.max
 import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.ui.theme.RmTheme
+import me.rerere.rikkahub.ui.theme.RmInset
 
 /** 统计看板接口：只读聚合数据，凭管理员令牌访问。 */
 private const val STATS_ENDPOINT = "https://8.133.167.195/telemetry/admin/api/stats?days=30"
@@ -299,7 +300,7 @@ private fun OverviewCard(snapshot: TelemetryStats) {
     ) {
         Column(
             modifier = Modifier.padding(RmSpace.Lg.value),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(RmInset.Snug.dp),
         ) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Column(modifier = Modifier.weight(1f)) {

@@ -767,8 +767,8 @@ private fun SearchWebPreview(
                             else -> value.jsonPrimitiveOrNull?.contentOrNull ?: value.toString()
                         }
                         Surface(
-                            // 8dp 不在形状标度上（xs=6、sm=10），无等值语义档，保留既有视觉。
-                            shape = RoundedCornerShape(8.dp),
+                            // RM-011：8dp 走 RmShapeTokens.tiny（标度外具名档，数值与既有视觉一致）。
+                            shape = RoundedCornerShape(RmTheme.shapes.tiny.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         ) {

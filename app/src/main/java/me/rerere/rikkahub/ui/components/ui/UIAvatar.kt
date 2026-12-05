@@ -66,6 +66,7 @@ import me.rerere.rikkahub.ui.components.ai.useCropLauncher
 import me.rerere.rikkahub.ui.hooks.rememberAvatarShape
 import org.koin.compose.koinInject
 import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmInset
 
 @Composable
 fun TextAvatar(
@@ -188,7 +189,7 @@ fun UIAvatar(
                             ),
                             lineHeight = 0.8.em,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(5.dp)
+                            modifier = Modifier.padding(RmInset.Tight.dp)
                         )
                     }
 

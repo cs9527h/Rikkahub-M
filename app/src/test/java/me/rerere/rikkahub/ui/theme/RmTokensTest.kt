@@ -311,4 +311,35 @@ class RmTokensTest {
             spacing.messageRoleChangeGap.dp > spacing.messageSameRoleGap.dp,
         )
     }
+
+    @Test
+    fun offScaleSlotsAreNamedAndStayOffTheGrid() {
+        val shapes = RmShapeTokens()
+        // 4/8/18dp 这三个圆角不在 scale 上，但必须各自有语义位，且数值与既有视觉一致。
+        assertEquals("代码块/权限提示的小圆角", 4, shapes.micro)
+        assertEquals("标签/缩略图的小圆角", 8, shapes.tiny)
+        assertEquals("输入框/附件胶囊的圆角", 18, shapes.composer)
+        assertTrue("micro 必须小于 tiny", shapes.micro < shapes.tiny)
+        assertTrue("tiny 必须夹在 micro 与 sm 之间", shapes.tiny in (shapes.micro + 1) until shapes.sm)
+        assertTrue("composer 必须夹在 card 与 lg 之间", shapes.composer in (shapes.card + 1) until shapes.lg)
+
+        // 亚栅格内缩：不进 RmSpace（会破坏 2dp 栅格断言），但必须严格递增且都小于最小档位之外不重叠。
+        val insets = listOf(RmInset.Hairline, RmInset.Optical, RmInset.Inset, RmInset.Tight, RmInset.Snug)
+        insets.zipWithNext { lower, higher ->
+            assertTrue("亚栅格内缩必须递增：$lower -> $higher", lower < higher)
+        }
+        assertEquals("1dp 描边内衬", 1f, RmInset.Hairline)
+        assertEquals("2.5dp 光学间隙", 2.5f, RmInset.Optical)
+        assertEquals("3dp 微内缩", 3f, RmInset.Inset)
+        assertEquals("5dp 小头像内衬", 5f, RmInset.Tight)
+        assertEquals("14dp 分组留白", 14f, RmInset.Snug)
+        insets.forEach { value ->
+            assertTrue("亚栅格档位不能混进 2dp 栅格：$value", value % RmSpace.GRID_DP != 0f)
+        }
+
+        // 标度外小字：必须严格递增，且都在最小排版层级（11sp）以下。
+        assertTrue("徽标字号必须小于脚注", RmTextScale.Badge < RmTextScale.Caption)
+        assertTrue("脚注字号必须小于编辑器正文", RmTextScale.Caption < RmTextScale.Editor)
+        assertTrue("编辑器正文必须小于 LabelSmall", RmTextScale.Editor < RmTypeScale.LabelSmall.sizeSp)
+    }
 }
