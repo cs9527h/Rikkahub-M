@@ -18,20 +18,24 @@ import me.rerere.hugeicons.stroke.ChartLineData01
 import me.rerere.hugeicons.stroke.InLove
 import me.rerere.hugeicons.stroke.Settings03
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
 /**
- * 抽屉底部四个入口的可读性回归：文字必须常显（不能只藏在 Tooltip 里），
- * 图标不再重复播报，整格都是按钮。
+ * 抽屉底部四个入口的契约：**纯图标**，名字只作无障碍名称。
  *
- * 对应缺陷：四个圆圈只有图形没有文字，「统计」与「设置」图形区分度低，
- * 设置入口的 contentDescription 还是 null（TalkBack 读不到这个按钮）。
+ * 2.1.0 曾要求四个入口常显文字，2.1.1 按仓库所有者要求改回纯图标（整屏信息密度优先）。
+ * 可辨识性由三件事兜住，正是本文件要钉住的东西：
+ * 1. 不渲染可见文字，也不把名字塞进 Tooltip 之外的地方；
+ * 2. `contentDescription` 等于该入口的名字，TalkBack 念得出「统计」「设置」；
+ * 3. 整格仍是按钮，命中区至少 48dp，四个入口各自触发自己的动作。
  */
-class DrawerActionLabelTest {
+class DrawerActionIconTest {
     @get:Rule val compose = createComposeRule()
 
     private val clicked = mutableListOf<String>()
+    private val labels = listOf("Assistants", "Favorites", "Stats", "Settings")
 
     private fun content() {
         compose.setContent {
@@ -70,28 +74,31 @@ class DrawerActionLabelTest {
     }
 
     @Test
-    fun four_labels_are_always_visible() {
+    fun labels_are_not_rendered_as_visible_text() {
         content()
-        listOf("Assistants", "Favorites", "Stats", "Settings").forEach {
-            compose.onNodeWithText(it).assertIsDisplayed()
+        labels.forEach { label ->
+            compose.onNodeWithText(label).assertDoesNotExist()
         }
     }
 
     @Test
-    fun icon_does_not_duplicate_the_visible_label_for_screen_readers() {
+    fun each_cell_exposes_its_label_as_accessible_name() {
         content()
-        // 旧实现把名字塞进 Tooltip，并给统计图标写了中文 contentDescription「统计数据」；
-        // 现在可读名只由常显文字承担，图标不应再带描述。
-        compose.onNodeWithContentDescription("统计数据").assertDoesNotExist()
-        compose.onNodeWithText("Stats").assertIsDisplayed()
+        labels.forEach { label ->
+            compose.onNodeWithContentDescription(label).assertIsDisplayed()
+        }
     }
 
     @Test
-    fun every_cell_is_a_button_and_fires_its_own_action() {
+    fun each_cell_keeps_a_48dp_touch_target_and_fires_its_own_action() {
         content()
-        listOf("Assistants", "Favorites", "Stats", "Settings").forEach {
-            compose.onNodeWithText(it).assertHasClickAction()
-            compose.onNodeWithText(it).performClick()
+        labels.forEach { label ->
+            val node = compose.onNodeWithContentDescription(label)
+            node.assertHasClickAction()
+            val size = node.fetchSemanticsNode().size
+            assertTrue("$label 的命中区宽 ${size.width}px 小于 48dp", size.width >= with(compose.density) { 48.dp.roundToPx() })
+            assertTrue("$label 的命中区高 ${size.height}px 小于 48dp", size.height >= with(compose.density) { 48.dp.roundToPx() })
+            node.performClick()
         }
         assertEquals(listOf("assistants", "favorites", "stats", "settings"), clicked)
     }
