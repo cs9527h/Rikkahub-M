@@ -32,7 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,7 +80,9 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
     val mcpManager = koinInject<McpManager>()
     val runtimeStatus by mcpManager.syncingStatus.collectAsStateWithLifecycle()
     val navController = LocalNavController.current
-    val context = LocalContext.current
+    // 文案在 onClick/协程里弹出：用 LocalResources（配置敏感）而不是 LocalContext.getString，
+    // 否则切语言/改字体缩放后弹的还是旧文案（Compose lint: LocalContextGetResourceValueCall）。
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val definitions = remember { installer.definitions() }
@@ -111,7 +113,7 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                                     showBatchMenu = false
                                     scope.launch {
                                         definitions.forEach { installer.setEnabled(it.id, true) }
-                                        snackbar.showSnackbar(context.getString(R.string.setting_presets_toast_all_enabled))
+                                        snackbar.showSnackbar(resources.getString(R.string.setting_presets_toast_all_enabled))
                                     }
                                 },
                             )
@@ -121,7 +123,7 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                                     showBatchMenu = false
                                     scope.launch {
                                         definitions.forEach { installer.setEnabled(it.id, false) }
-                                        snackbar.showSnackbar(context.getString(R.string.setting_presets_toast_all_disabled))
+                                        snackbar.showSnackbar(resources.getString(R.string.setting_presets_toast_all_disabled))
                                     }
                                 },
                             )
@@ -131,7 +133,7 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                                     showBatchMenu = false
                                     scope.launch {
                                         val n = installer.restoreAll()
-                                        snackbar.showSnackbar(context.getString(R.string.setting_presets_toast_restored_count, n))
+                                        snackbar.showSnackbar(resources.getString(R.string.setting_presets_toast_restored_count, n))
                                     }
                                 },
                             )
@@ -203,9 +205,9 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                             onTest = {
                                 scope.launch {
                                     val msg = if (item.id == "skill.weread" && settings.wereadApiKey.isBlank()) {
-                                        context.getString(R.string.setting_presets_toast_weread_missing_key)
+                                        resources.getString(R.string.setting_presets_toast_weread_missing_key)
                                     } else {
-                                        context.getString(R.string.setting_presets_toast_skill_ready)
+                                        resources.getString(R.string.setting_presets_toast_skill_ready)
                                     }
                                     snackbar.showSnackbar(msg)
                                 }
@@ -214,7 +216,7 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                             onRestore = {
                                 scope.launch {
                                     installer.restore(item.id)
-                                    snackbar.showSnackbar(context.getString(R.string.setting_presets_toast_restored_one, item.name))
+                                    snackbar.showSnackbar(resources.getString(R.string.setting_presets_toast_restored_one, item.name))
                                 }
                             },
                         )
@@ -264,7 +266,7 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                                 scope.launch {
                                     installer.sync()
                                     if (item.isNative) {
-                                        snackbar.showSnackbar(context.getString(R.string.setting_presets_toast_sequential_native))
+                                        snackbar.showSnackbar(resources.getString(R.string.setting_presets_toast_sequential_native))
                                     } else {
                                         navController.navigate(Screen.SettingMcpDetail(serverId))
                                     }
@@ -274,13 +276,13 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                                 scope.launch {
                                     installer.sync()
                                     if (item.isNative) {
-                                        snackbar.showSnackbar(context.getString(R.string.setting_presets_toast_native_no_runtime))
+                                        snackbar.showSnackbar(resources.getString(R.string.setting_presets_toast_native_no_runtime))
                                     } else {
                                         val target = settings.mcpServers.firstOrNull {
                                             it.id.toString() == serverId
                                         }
                                         if (target == null) {
-                                            snackbar.showSnackbar(context.getString(R.string.setting_presets_toast_not_installed))
+                                            snackbar.showSnackbar(resources.getString(R.string.setting_presets_toast_not_installed))
                                         } else {
                                             navController.navigate(Screen.SettingMcpDetail(serverId))
                                         }
@@ -291,7 +293,7 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                             onRestore = {
                                 scope.launch {
                                     installer.restore(item.id)
-                                    snackbar.showSnackbar(context.getString(R.string.setting_presets_toast_restored_one, item.name))
+                                    snackbar.showSnackbar(resources.getString(R.string.setting_presets_toast_restored_one, item.name))
                                 }
                             },
                         )
@@ -317,13 +319,13 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                     TextButton(onClick = {
                         scope.launch {
                             installer.setAllEnabled(true)
-                            snackbar.showSnackbar(context.getString(R.string.setting_presets_toast_all_enabled_skip_removed))
+                            snackbar.showSnackbar(resources.getString(R.string.setting_presets_toast_all_enabled_skip_removed))
                         }
                     }) { Text(stringResource(R.string.setting_presets_action_enable_everything)) }
                     TextButton(onClick = {
                         scope.launch {
                             installer.setAllEnabled(false)
-                            snackbar.showSnackbar(context.getString(R.string.setting_presets_toast_all_disabled))
+                            snackbar.showSnackbar(resources.getString(R.string.setting_presets_toast_all_disabled))
                         }
                     }) { Text(stringResource(R.string.setting_presets_action_disable_everything)) }
                 }
@@ -362,7 +364,7 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                     pendingRemoveAll = false
                     scope.launch {
                         val n = installer.removeAllPresets()
-                        snackbar.showSnackbar(context.getString(R.string.setting_presets_toast_removed_count, n))
+                        snackbar.showSnackbar(resources.getString(R.string.setting_presets_toast_removed_count, n))
                     }
                 }) { Text(stringResource(R.string.setting_presets_remove_all_confirm)) }
             },
@@ -393,7 +395,7 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                 TextButton(onClick = {
                     vm.updateSettings { it.copy(wereadApiKey = draft.trim()) }
                     configureWeread = false
-                    scope.launch { snackbar.showSnackbar(context.getString(R.string.setting_presets_saved)) }
+                    scope.launch { snackbar.showSnackbar(resources.getString(R.string.setting_presets_saved)) }
                 }) { Text(stringResource(R.string.setting_presets_save)) }
             },
             dismissButton = { TextButton(onClick = { configureWeread = false }) { Text(stringResource(R.string.cancel)) } },
