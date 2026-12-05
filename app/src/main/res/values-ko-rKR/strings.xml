@@ -2019,4 +2019,7 @@
     <string name="feedback_reply">답변</string>
   <string name="feedback_admin_pin">맨 위에 고정</string>
   <string name="feedback_admin_unpin">고정 해제</string>
+  <!-- 聊天抽屉底部四个入口的短标签（常显在图标下方；完整名称见 assistant_page_title 等） -->
+  <string name="chat_drawer_assistants">어시스턴트</string>
+  <string name="chat_drawer_stats">통계</string>
 </resources>
