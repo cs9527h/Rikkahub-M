@@ -365,7 +365,9 @@ jobs:
   publish:
     name: Publish GitHub Release
     needs: [build, upgrade]
-    if: needs.build.result == 'success' && needs.upgrade.result == 'success' && github.event_name == 'workflow_dispatch' && (inputs.publish_release == true || inputs.publish_release == 'true') && github.ref == 'refs/heads/master'
+    # issue #822：REST dispatch 后 `inputs` 上下文可能为 null，但 event payload 里的
+    # github.event.inputs 仍是字符串。两个来源都认，避免手工造 release。
+    if: needs.build.result == 'success' && needs.upgrade.result == 'success' && github.event_name == 'workflow_dispatch' && (inputs.publish_release == true || inputs.publish_release == 'true' || github.event.inputs.publish_release == 'true') && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions:
       contents: write
