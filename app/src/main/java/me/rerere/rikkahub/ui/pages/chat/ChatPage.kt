@@ -765,6 +765,7 @@ private fun TopBar(
                             maxLines = 1,
                             color = LocalContentColor.current.copy(0.65f),
                             style = MaterialTheme.typography.labelSmall.copy(
+                                // 8sp 不在排版标度上（LabelSmall 11 为最小档），无等值层级，保留既有视觉。
                                 fontSize = 8.sp,
                             )
                         )

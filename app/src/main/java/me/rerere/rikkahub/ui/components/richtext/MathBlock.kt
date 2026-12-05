@@ -7,9 +7,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.takeOrElse
 import me.rerere.bettertext.latex.LatexBlock
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 /** 块级公式，居中显示，太宽时横向滚动；字号和颜色默认跟随当前文字样式 */
 @Composable
@@ -21,7 +21,7 @@ fun MathBlock(
     val style = LocalTextStyle.current
     LatexBlock(
         latex = latex,
-        modifier = modifier.padding(8.dp),
+        modifier = modifier.padding(RmSpace.Sm.value),
         fontSize = fontSize.takeOrElse { style.fontSize },
         color = style.color.takeOrElse { LocalContentColor.current },
     )

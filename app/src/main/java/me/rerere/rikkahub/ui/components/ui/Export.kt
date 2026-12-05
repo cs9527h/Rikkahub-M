@@ -14,12 +14,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.File01
 import me.rerere.hugeicons.stroke.Share01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.hooks.ExporterState
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 @Composable
 fun <T> ExportDialog(
@@ -31,7 +31,7 @@ fun <T> ExportDialog(
         onDismissRequest = onDismiss,
         title = { Text(title ?: stringResource(R.string.export_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                 OutlinedCard(
                     onClick = {
                         exporter.exportToFile()
@@ -42,8 +42,8 @@ fun <T> ExportDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            .padding(RmSpace.Lg.value),
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                     ) {
                         Icon(HugeIcons.File01, null)
@@ -70,8 +70,8 @@ fun <T> ExportDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            .padding(RmSpace.Lg.value),
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                     ) {
                         Icon(HugeIcons.Share01, null)

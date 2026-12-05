@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Setting07
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 @Composable
 fun ConversationSystemPromptButton(
@@ -64,7 +65,7 @@ fun ConversationSystemPromptButton(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             ) {
                 OutlinedTextField(
                     value = editText,
@@ -75,7 +76,7 @@ fun ConversationSystemPromptButton(
                     maxLines = 8,
                 )
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                     modifier = Modifier.align(Alignment.End),
                 ) {
                     if (!customSystemPrompt.isNullOrBlank()) {

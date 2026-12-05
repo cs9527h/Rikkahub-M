@@ -33,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.rerere.ui.toast.ToastType
 import kotlinx.coroutines.ensureActive
@@ -44,6 +43,7 @@ import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.ui.webview.WebView
 import me.rerere.ui.webview.rememberWebViewState
 import me.rerere.workspace.WorkspaceStorageArea
@@ -158,7 +158,7 @@ fun WorkspaceFileEditorPage(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    .padding(16.dp),
+                    .padding(RmSpace.Lg.value),
             ) {
                 Text(text = loadError, color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = { loadState = loadState.retry() }) {
@@ -182,6 +182,7 @@ fun WorkspaceFileEditorPage(
                 lineLimits = TextFieldLineLimits.MultiLine(),
                 textStyle = LocalTextStyle.current.copy(
                     fontFamily = JetbrainsMono,
+                    // 13sp 不在排版标度上（BodySmall 12、BodyMedium 14），无等值层级，保留既有视觉。
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
                 ),

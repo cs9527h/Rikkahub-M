@@ -31,6 +31,7 @@ import me.rerere.hugeicons.stroke.Share03
 import me.rerere.rikkahub.data.datastore.migration.migrateProviderQuotaQuery
 import me.rerere.rikkahub.utils.JsonInstant
 import kotlin.io.encoding.Base64
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 @Composable
 fun ShareSheet(
@@ -47,13 +48,13 @@ fun ShareSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(RmSpace.Lg.value),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 ) {
                     Text("共享你的LLM模型", style = MaterialTheme.typography.titleLarge)
 
@@ -81,6 +82,7 @@ fun ShareSheet(
                 QRCode(
                     value = state.currentProvider?.encodeForShare() ?: "",
                     modifier = Modifier
+                        // 8dp 不在形状标度上（xs=6、sm=10），无等值语义档，保留既有视觉。
                         .clip(RoundedCornerShape(8.dp))
                         .fillMaxWidth()
                         .aspectRatio(1f)

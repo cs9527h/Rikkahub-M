@@ -47,6 +47,7 @@ import me.rerere.rikkahub.R
 import me.rerere.asr.ASRStatus
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Voice
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 private enum class AsrDisplayState {
     Idle, Connecting, Active
@@ -151,7 +152,7 @@ internal fun AsrButton(
                         modifier = Modifier
                             .fillMaxHeight()
                             .padding(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         AudioLevelDots(

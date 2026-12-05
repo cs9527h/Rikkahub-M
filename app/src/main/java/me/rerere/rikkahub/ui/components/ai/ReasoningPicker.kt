@@ -47,6 +47,7 @@ import me.rerere.ui.icons.ReasoningHigh
 import me.rerere.ui.icons.ReasoningLow
 import me.rerere.ui.icons.ReasoningMedium
 import kotlin.math.roundToInt
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 private val levels = ReasoningLevel.entries
 private val levelCount = levels.size
@@ -77,7 +78,7 @@ fun ReasoningButton(
         Row(
             modifier = Modifier.padding(vertical = 8.dp, horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
         ) {
             Box(
                 modifier = Modifier.size(24.dp),
@@ -128,7 +129,7 @@ fun ReasoningPicker(
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
         ) {
             PickerValueHeader(
                 title = stringResource(R.string.reasoning_picker_title),

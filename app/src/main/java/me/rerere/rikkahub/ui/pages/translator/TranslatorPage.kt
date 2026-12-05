@@ -89,6 +89,7 @@ import me.rerere.rikkahub.ui.components.richtext.MarkdownBlock
 import me.rerere.rikkahub.ui.components.richtext.SelectableContent
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.utils.getText
 import org.koin.androidx.compose.koinViewModel
 import java.util.Locale
@@ -148,7 +149,7 @@ fun TranslatorPage(vm: TranslatorVM = koinViewModel()) {
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
             ) {
                 if (modelMissing) {
                     item(key = "model_missing") {
@@ -348,8 +349,8 @@ private fun ResultCard(
         Column(
             modifier = Modifier
                 .animateContentSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(RmSpace.Lg.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
         ) {
             Text(
                 text = translationLanguageName(targetLanguage),
@@ -384,7 +385,7 @@ private fun ResultCard(
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value, Alignment.End),
                 ) {
                     IconButton(onClick = onUseAsInput) {
                         Icon(HugeIcons.ArrowDataTransferVertical, contentDescription = stringResource(R.string.translator_page_use_as_input))

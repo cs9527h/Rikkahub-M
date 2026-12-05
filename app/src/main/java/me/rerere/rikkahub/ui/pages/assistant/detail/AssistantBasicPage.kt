@@ -52,6 +52,7 @@ import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.hooks.heroAnimation
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.utils.toFixed
 import me.rerere.ui.components.Select
 import org.koin.androidx.compose.koinViewModel
@@ -138,7 +139,7 @@ internal fun AssistantBasicContent(
             .padding(innerPadding)
             .padding(bottom = 16.dp)
             .imePadding(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)
     ) {
         Box(
             modifier = Modifier
