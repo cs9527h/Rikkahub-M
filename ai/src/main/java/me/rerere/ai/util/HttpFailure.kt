@@ -68,6 +68,7 @@ internal fun Throwable.withHttpHint(response: Response?): Throwable {
             code,
             retryAfter ?: hint,
             retryable = retryable,
+            providerCode = providerCode,
         )
         is HttpFailureException -> this
         else -> HttpFailureException(this, code, hint)
