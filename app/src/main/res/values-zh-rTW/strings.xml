@@ -471,6 +471,7 @@
   <string name="safe_mode_current_assistant">目前助理：%s</string>
   <string name="safe_mode_default_assistant">預設助理</string>
   <string name="safe_mode_description">應用程式在上次啟動時崩潰。</string>
+  <string name="safe_mode_description_runtime">應用程式上次執行時崩潰，已自動進入安全模式。</string>
   <string name="safe_mode_switch_assistant">切換助理</string>
   <string name="safe_mode_title">安全模式</string>
   <string name="search_ability_scrape">爬取</string>
@@ -1918,6 +1919,7 @@
   <string name="feedback_empty">尚無公開意見</string>
   <string name="feedback_mine_empty">你還沒有送出意見</string>
   <string name="feedback_load_more">載入更多</string>
+  <string name="feedback_no_more">沒有更多了</string>
   <string name="feedback_pinned">置頂</string>
   <string name="feedback_official">官方</string>
   <string name="feedback_has_reply">已回覆</string>

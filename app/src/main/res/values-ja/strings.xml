@@ -471,6 +471,7 @@
   <string name="safe_mode_current_assistant">現在のアシスタント: %s</string>
   <string name="safe_mode_default_assistant">デフォルトアシスタント</string>
   <string name="safe_mode_description">前回の起動時にアプリがクラッシュしました。</string>
+  <string name="safe_mode_description_runtime">前回の実行中にアプリがクラッシュしたため、セーフモードで起動しました。</string>
   <string name="safe_mode_switch_assistant">アシスタントを切り替える</string>
   <string name="safe_mode_title">セーフモード</string>
   <string name="search_ability_scrape">スクレイピング</string>
@@ -1932,6 +1933,7 @@
   <string name="feedback_empty">公開フィードバックはまだありません</string>
   <string name="feedback_mine_empty">まだフィードバックを送信していません</string>
   <string name="feedback_load_more">さらに読み込む</string>
+  <string name="feedback_no_more">これ以上ありません</string>
   <string name="feedback_pinned">固定</string>
   <string name="feedback_official">公式</string>
   <string name="feedback_has_reply">返信あり</string>

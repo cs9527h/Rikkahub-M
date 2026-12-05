@@ -473,6 +473,7 @@
   <string name="safe_mode_current_assistant">ผู้ช่วยปัจจุบัน: %s</string>
   <string name="safe_mode_default_assistant">ผู้ช่วยเริ่มต้น</string>
   <string name="safe_mode_description">แอปขัดข้องเมื่อเปิดครั้งล่าสุด</string>
+  <string name="safe_mode_description_runtime">แอปขัดข้องระหว่างการใช้งานครั้งล่าสุดและรีสตาร์ทในโหมดปลอดภัย</string>
   <string name="safe_mode_enter_app">เข้าสู่แอป</string>
   <string name="safe_mode_switch_assistant">สลับผู้ช่วย</string>
   <string name="safe_mode_title">โหมดปลอดภัย</string>
@@ -1931,6 +1932,7 @@
   <string name="feedback_empty">ยังไม่มีความคิดเห็นสาธารณะ</string>
   <string name="feedback_mine_empty">คุณยังไม่ได้ส่งข้อเสนอแนะ</string>
   <string name="feedback_load_more">โหลดเพิ่ม</string>
+  <string name="feedback_no_more">ไม่มีเพิ่มเติม</string>
   <string name="feedback_pinned">ปักหมุด</string>
   <string name="feedback_official">ทางการ</string>
   <string name="feedback_has_reply">ตอบแล้ว</string>

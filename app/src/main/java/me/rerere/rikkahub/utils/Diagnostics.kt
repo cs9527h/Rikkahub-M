@@ -264,36 +264,17 @@ object Diagnostics {
         return "$head · 已积累 $samples 次首帧采样"
     }
 
-    /** 安全模式里手动上传崩溃栈：和诊断日志同一条通道，payload 多一个 crash 字段。 */
-    suspend fun uploadCrash(
-        context: Context,
-        stackTrace: String,
-        appVersion: String,
-        versionCode: Int,
-        sdk: Int,
-        explicitlyConfirmed: Boolean = true,
-    ): String = withContext(Dispatchers.IO) {
-        // 与 uploadNow 同一道门禁：安全模式点按钮算显式确认，但匿名统计主开关关掉后
-        // 仍然不允许上传——否则「关掉即停」只是后台停了，手动入口还在漏版本/ABI/崩溃指纹。
-        if (!canUploadManually(explicitlyConfirmed, Telemetry.isCollectionAllowed(context))) {
-            return@withContext if (!explicitlyConfirmed) "需要明确确认后才能上传诊断日志"
-            else "请先在开发者选项打开匿名统计"
-        }
-        runCatching {
-            // #638 隐私红线：原始堆栈是自由文本，可能夹带路径/内容，一律不上传。
-            // 只留应用内部符号归一化后的指纹 + 固定分类码，足以做聚合去重与排行。
-            val payload = buildPayload(context.applicationContext, appVersion, versionCode, sdk)
-                .put("crash", crashFingerprint(stackTrace))
-                .put("crash_code", classifyCrash(stackTrace).wire)
-            sendPayload(context.applicationContext, payload)
-        }.getOrElse { "上传失败：${it.message ?: "网络不可用"}" }
-    }
-
     private fun send(context: Context, appVersion: String, versionCode: Int, sdk: Int, automatic: Boolean = false): String {
-        if (!automatic) return sendPayload(context, buildPayload(context, appVersion, versionCode, sdk))
+        val payload = buildPayload(context, appVersion, versionCode, sdk)
+        // 服务端 `metrics` 有 min_length=1：没有任何指标时发出去只会换回 400。
+        // 安全模式刚启动时聚合器必然为空，这里先拦住并给明确结果，而不是伪造一条指标。
+        if (!hasUploadableMetrics(payload)) {
+            return if (automatic) "无指标，跳过" else "暂无可上传的统计数据"
+        }
+        if (!automatic) return sendPayload(context, payload)
         val call = synchronized(this) {
             check(refreshCollection(context) && automaticCall == null)
-            newUploadCall(buildPayload(context, appVersion, versionCode, sdk)).also { automaticCall = it }
+            newUploadCall(payload).also { automaticCall = it }
         }
         return try {
             readUploadResult(context, call)
@@ -405,6 +386,13 @@ internal fun classifyCrash(stackTrace: String): DiagnosticsMetrics.ErrorCode = w
 /** 手动诊断上传必须同时具备用户明确操作和打开的统计开关。 */
 internal fun canUploadManually(explicitlyConfirmed: Boolean, statisticsAllowed: Boolean): Boolean =
     explicitlyConfirmed && statisticsAllowed
+
+/**
+ * 服务端 `rm-diag-1` 的 `metrics` 是 `min_length=1`：空批次发出去只会 400。
+ * 判定放在客户端发送前，避免把「没有数据」伪装成一次失败上传。
+ */
+internal fun hasUploadableMetrics(payload: JSONObject): Boolean =
+    (payload.optJSONArray("metrics")?.length() ?: 0) > 0
 
 /**
  * 崩溃计数是否该落本地：诊断开关与匿名统计主开关必须同时打开。

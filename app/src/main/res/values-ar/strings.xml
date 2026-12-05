@@ -575,6 +575,7 @@
   <string name="safe_mode_current_assistant">المساعد الحالي: %s</string>
   <string name="safe_mode_default_assistant">المساعد الافتراضي</string>
   <string name="safe_mode_description">تعطل التطبيق عند آخر تشغيل.</string>
+  <string name="safe_mode_description_runtime">تعطل التطبيق أثناء التشغيل آخر مرة وتم تشغيله في الوضع الآمن.</string>
   <string name="safe_mode_enter_app">دخول التطبيق</string>
   <string name="safe_mode_switch_assistant">تبديل المساعد</string>
   <string name="safe_mode_title">الوضع الآمن</string>
@@ -1932,6 +1933,7 @@
   <string name="feedback_empty">لا توجد ملاحظات عامة بعد</string>
   <string name="feedback_mine_empty">لم ترسل أي ملاحظة بعد</string>
   <string name="feedback_load_more">تحميل المزيد</string>
+  <string name="feedback_no_more">لا مزيد</string>
   <string name="feedback_pinned">مثبّت</string>
   <string name="feedback_official">رسمي</string>
   <string name="feedback_has_reply">تم الرد</string>
