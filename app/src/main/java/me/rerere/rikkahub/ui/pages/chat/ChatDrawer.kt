@@ -806,7 +806,7 @@ private fun DrawerEntry(
 }
 
 @Composable
-private fun DrawerAction(
+internal fun DrawerAction(
     modifier: Modifier = Modifier,
     icon: @Composable () -> Unit,
     label: String,
