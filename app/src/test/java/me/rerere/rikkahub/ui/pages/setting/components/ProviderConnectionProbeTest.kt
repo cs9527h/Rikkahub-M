@@ -42,7 +42,8 @@ class ProviderConnectionProbeTest {
         val failure = requireNotNull(result.exceptionOrNull())
         assertEquals(1, attempts)
         val display = classifyConnectionFailure(failure)
-        assertEquals(expected, display)
+        // 环境差异排查：分类不符时把真实异常文本带出来，否则只能看到 kind 不同。
+        assertEquals("probe failure: ${failure.message}", expected, display)
         val diagnostics = formatExceptionForLog("provider.test", failure)
         assertFalse((display.toString() + diagnostics).contains("SYNTHETIC-PRIVATE-RESPONSE"))
         assertFalse((display.toString() + diagnostics).contains("SYNTHETIC-CREDENTIAL"))
