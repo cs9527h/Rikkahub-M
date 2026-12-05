@@ -50,6 +50,7 @@ import me.rerere.ai.util.configureReferHeaders
 import me.rerere.ai.util.configureSessionHeaders
 import me.rerere.ai.util.encodeBase64
 import me.rerere.ai.util.encodeDocument
+import me.rerere.ai.util.httpResponseFailure
 import me.rerere.ai.util.asTextOrNotice
 import me.rerere.ai.util.json
 import me.rerere.ai.util.logRequestBody
@@ -112,7 +113,7 @@ internal class InteractionsAPI(
         // await() waits for the response headers; reading the body can still block.
         client.newCall(request).await().use { response ->
             if (!response.isSuccessful) {
-                throw Exception("Failed to get response: ${response.code} ${response.body.string()}")
+                throw httpResponseFailure("interactions.generateText", response)
             }
             val bodyJson = json.parseToJsonElement(response.body.string()).jsonObject
             parseInteraction(bodyJson, fallbackModel = params.model.modelId)

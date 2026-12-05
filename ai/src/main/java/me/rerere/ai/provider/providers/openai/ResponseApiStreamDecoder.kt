@@ -27,7 +27,10 @@ internal class ResponseApiStreamDecoder : StreamChunkDecoder {
         if (state.finished) return DecodeResult(completed = true)
         if (event.data == "[DONE]") return DecodeResult(state.finish(), completed = true)
 
-        val payload = json.parseToJsonElement(event.data).jsonObject
+        // 中转/网关可能在流里插纯文本心跳（`data: ping`）、`data: null` 或非对象 JSON；
+        // 这类事件不是协议载荷，跳过即可，不能让整段回复在解析时崩掉。
+        val payload = runCatching { json.parseToJsonElement(event.data) }
+            .getOrNull()?.jsonObjectOrNull ?: return DecodeResult()
         val eventType = payload["type"]?.jsonPrimitive?.contentOrNull
         val chunks = parseEvent(payload)
         val completed = eventType == "response.completed" || eventType == "response.incomplete" ||
