@@ -885,7 +885,6 @@ private fun McpAuthSection(
     val installer = koinInject<PresetInstaller>()
     val mcpManager = koinInject<McpManager>()
     val scope = rememberCoroutineScope()
-    val scope = rememberCoroutineScope()
     val toaster = LocalToaster.current
     val context = LocalContext.current
     val auth = config.commonOptions.presetAuth ?: preset.toPresetAuth(null)

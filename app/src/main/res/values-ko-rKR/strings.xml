@@ -1931,7 +1931,7 @@
   <string name="setting_mcp_status_not_configured_runtime">실행 환경 없음</string>
   <string name="setting_mcp_status_not_configured_native">내장 도구로 제공됨</string>
   <string name="setting_mcp_status_next_step">눌러서 설정</string>
-  <string name="setting_mcp_error_unauthorized">자격 증명이 거부되었습니다. '설정'에서 확인하거나 다시 입력하세요.</string>
+  <string name="setting_mcp_error_unauthorized">자격 증명이 거부되었습니다. “설정”에서 확인하거나 다시 입력하세요.</string>
   <string name="setting_mcp_error_invalid_url">서버 URL 형식이 올바르지 않습니다.</string>
   <string name="setting_mcp_error_network">서버에 연결할 수 없습니다. 네트워크나 URL을 확인하세요.</string>
   <string name="setting_mcp_error_timeout">서버 응답 시간이 초과되었습니다. 잠시 후 다시 시도하세요.</string>
