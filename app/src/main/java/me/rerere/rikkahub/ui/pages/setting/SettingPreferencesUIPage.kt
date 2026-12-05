@@ -338,7 +338,7 @@ fun SettingPreferencesUIPage(vm: SettingVM = koinViewModel()) {
                         ) {
                             MarkdownBlock(
                                 content = stringResource(R.string.setting_display_page_font_size_preview),
-                                modifier = Modifier.padding(12.dp),
+                                modifier = Modifier.padding(RmSpace.Md.value),
                                 style = LocalTextStyle.current.copy(
                                     fontSize = LocalTextStyle.current.fontSize * displaySetting.fontSizeRatio,
                                     lineHeight = LocalTextStyle.current.lineHeight * displaySetting.fontSizeRatio,

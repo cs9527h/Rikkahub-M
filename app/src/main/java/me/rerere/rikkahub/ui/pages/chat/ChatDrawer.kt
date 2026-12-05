@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -27,6 +26,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -49,9 +49,10 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -369,9 +370,9 @@ fun ChatDrawerContent(
                 }
             )
 
-            // 四个入口此前只有圆圈图标，名字只藏在 Tooltip 里：新用户看不出「统计」和「设置」的区别，
-            // 而且每次点都得先长按试。这里统一成「图标 + 常显文字」，并把整格做成按钮，
-            // 触控区域从图标扩到整列；文字用 labelSmall，200% 字号下允许折成两行。
+            // 用户明确要求：底部四个入口保持**纯图标**——整屏信息密度优先，不给每个图标配文字。
+            // 可辨识性靠两件事兜住：图标本身语义明确（折线=统计，滑杆=设置），以及每个入口都把
+            // label 写进 contentDescription，读屏能念出名字；整格仍是按钮，触控区域覆盖整列。
             Row(
                 horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                 verticalAlignment = Alignment.Top,
@@ -812,36 +813,34 @@ internal fun DrawerAction(
     label: String,
     onClick: () -> Unit,
 ) {
+    // 纯图标：不渲染可见文字，label 只作为无障碍名称（读屏念得出「统计」「设置」）。
+    // 没有可见文字不等于没有提示：长按仍给出 Tooltip；命中区域由
+    // minimumInteractiveComponentSize 撑到 48dp，不为「更紧凑」牺牲可点性。
     Column(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .clip(MaterialTheme.shapes.medium)
             .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label }
             .padding(vertical = RmSpace.Xs.value),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Surface(
-            color = MaterialTheme.colorScheme.primaryContainer,
-            shape = CircleShape,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ) {
-            Box(
-                modifier = Modifier
-                    .padding(RmSpace.Snug.value)
-                    .size(RmTheme.sizes.iconLarge.dp),
+        Tooltip(tooltip = { Text(label) }) {
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                shape = CircleShape,
+                contentColor = MaterialTheme.colorScheme.onSurface,
             ) {
-                icon()
+                Box(
+                    modifier = Modifier
+                        .padding(RmSpace.Snug.value)
+                        .size(RmTheme.sizes.iconLarge.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    icon()
+                }
             }
         }
-        Spacer(Modifier.height(RmSpace.Xs.value))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 }
 
