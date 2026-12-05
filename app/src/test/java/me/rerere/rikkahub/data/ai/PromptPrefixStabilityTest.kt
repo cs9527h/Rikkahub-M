@@ -89,8 +89,9 @@ class PromptPrefixStabilityTest {
             PromptPrefixAudit.fingerprint(branchB),
         )
 
-        // 同一段历史派生的两个分支：系统与整段历史必须逐字一致，不存在前缀分叉。
-        assertEquals(history.size + 1, report.commonPrefix)
+        // 同一段历史派生的两个分支：系统、整段历史以及同问题派生的召回尾巴都逐字一致，
+        // 不存在前缀分叉（分叉只能来自之后追加的候选回复）。
+        assertEquals(history.size + 2, report.commonPrefix)
         assertEquals(null, report.firstDivergence)
     }
 
@@ -106,9 +107,9 @@ class PromptPrefixStabilityTest {
             PromptPrefixAudit.fingerprint(continued),
         )
 
-        // 系统 + u1 逐字一致；召回紧跟 u1，被打断的部分回复排在召回之后。
-        assertEquals(2, report.commonPrefix)
-        assertEquals(2, report.firstDivergence)
+        // 系统 + u1 + 同问题召回尾巴逐字一致；被打断的部分回复排在召回之后，继续请求才多出这一段。
+        assertEquals(3, report.commonPrefix)
+        assertEquals(3, report.firstDivergence)
         assertEquals(first[0].toText(), continued[0].toText())
         assertEquals(first[1].toText(), continued[1].toText())
         assertTrue(continued[2].isSynthetic)
