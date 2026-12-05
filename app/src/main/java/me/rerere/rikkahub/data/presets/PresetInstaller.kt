@@ -145,19 +145,6 @@ class PresetInstaller(
      * 「这项能力是否可用」，具体哪个助手用得到，由用户在「助手 → 本机工具」里开。
      * 早期实现这里会把 option 加进/移出所有助手，等于一次点击改了全部助手的工具面。
      */
-    internal fun applyNativePresetState(
-        settings: Settings,
-        item: PresetDefinition,
-        enabled: Boolean,
-    ): Settings {
-        if (item.nativeToolOption == null) return settings
-        val previous = settings.presetExtensions.stateOf(item.id)
-        val state = previous.copy(
-            nativeApplied = previous.nativeApplied || enabled,
-            updatedAt = System.currentTimeMillis(),
-        )
-        return settings.copy(presetExtensions = settings.presetExtensions.upsert(state))
-    }
 
     /**
      * 保存预制项凭据（PAT / API Key）。
@@ -700,3 +687,23 @@ internal fun upgradePresetServer(server: McpServerConfig, item: PresetDefinition
 
 internal fun stateFor(states: List<PresetExtensionState>, id: String): PresetExtensionState =
     states.firstOrNull { it.id == id } ?: PresetExtensionState(id = id)
+
+/**
+ * 记录内置工具预制项的启停状态（纯函数，便于在 JVM 上直接断言）。
+ *
+ * 有意不碰 [Settings.assistants]：本机工具按助手授权，预制页的开关只决定
+ * 「这项能力是否可用」，具体哪个助手用得到，由用户在「助手 → 本机工具」里开。
+ */
+internal fun applyNativePresetState(
+    settings: Settings,
+    item: PresetDefinition,
+    enabled: Boolean,
+): Settings {
+    if (item.nativeToolOption == null) return settings
+    val previous = settings.presetExtensions.stateOf(item.id)
+    val state = previous.copy(
+        nativeApplied = previous.nativeApplied || enabled,
+        updatedAt = System.currentTimeMillis(),
+    )
+    return settings.copy(presetExtensions = settings.presetExtensions.upsert(state))
+}
