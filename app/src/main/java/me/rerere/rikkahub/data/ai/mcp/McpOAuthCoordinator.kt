@@ -126,6 +126,10 @@ internal class McpOAuthCoordinator(
     }
 
     suspend fun needsAuthorization(config: McpServerConfig, error: Throwable): Boolean {
+        // 预制项声明的是 PAT / API Key 时，401 表示凭据错误，不能把它引导进 OAuth：
+        // GitHub 这类授权服务器没有动态注册，走 OAuth 只会得到“缺少 client_id”。
+        val presetAuth = config.commonOptions.presetAuth
+        if (presetAuth != null && !presetAuth.allowsOAuth) return false
         if (config.commonOptions.headers.any { it.first.equals("Authorization", ignoreCase = true) }) {
             return false
         }
