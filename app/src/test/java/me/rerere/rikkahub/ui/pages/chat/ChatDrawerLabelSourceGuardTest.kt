@@ -89,6 +89,15 @@ class ChatDrawerLabelSourceGuardTest {
             "整格可点才把触控区域从图标扩到整列",
             action.contains("clickable(role = Role.Button"),
         )
+        // 纯图标之后最容易悄悄退化的两点：命中区域缩回图标本身、长按不再有任何提示。
+        assertTrue(
+            "命中区域必须撑到 48dp：minimumInteractiveComponentSize 是 Material 的最小交互尺寸",
+            action.contains("minimumInteractiveComponentSize()"),
+        )
+        assertTrue(
+            "纯图标仍要能长按看到名字：Tooltip(tooltip = { Text(label) }) 不能丢",
+            action.contains("Tooltip(tooltip = { Text(label) })"),
+        )
     }
 
     @Test
