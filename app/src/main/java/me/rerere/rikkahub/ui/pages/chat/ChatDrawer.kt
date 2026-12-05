@@ -369,19 +369,18 @@ fun ChatDrawerContent(
                 }
             )
 
-            // 四个入口此前只有圆圈图标，名字只藏在 Tooltip 里：新用户看不出「统计」和「设置」的区别，
-            // 而且每次点都得先长按试。这里统一成「图标 + 常显文字」，并把整格做成按钮，
-            // 触控区域从图标扩到整列；文字用 labelSmall，200% 字号下允许折成两行。
+            // 四个入口恢复纯图标（用户要求）：图标即入口，常显文字去掉；
+            // 名字仍保留在 contentDescription（TalkBack）与长按 Tooltip 里，
+            // 触控范围由 Material3 Surface 的最小交互尺寸保证，不因去掉文字而变小。
             Row(
-                horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
-                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.SpaceAround,
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = RmSpace.Sm.value)
             ) {
                 DrawerAction(
-                    modifier = Modifier.weight(1f),
-                    icon = { Icon(HugeIcons.LookTop, contentDescription = null) },
+                    icon = HugeIcons.LookTop,
                     label = stringResource(R.string.chat_drawer_assistants),
                     onClick = {
                         navController.navigate(Screen.Assistant)
@@ -389,8 +388,7 @@ fun ChatDrawerContent(
                 )
 
                 DrawerAction(
-                    modifier = Modifier.weight(1f),
-                    icon = { Icon(HugeIcons.InLove, contentDescription = null) },
+                    icon = HugeIcons.InLove,
                     label = stringResource(R.string.favorite_page_title),
                     onClick = {
                         navController.navigate(Screen.Favorite)
@@ -398,9 +396,8 @@ fun ChatDrawerContent(
                 )
 
                 DrawerAction(
-                    modifier = Modifier.weight(1f),
-                    // 柱状图标在小尺寸下和「设置」的滑杆观感接近，换成折线更易区分
-                    icon = { Icon(HugeIcons.ChartLineData01, contentDescription = null) },
+                    // 柱状图标在小尺寸下和「设置」的滑杆观感接近，保留折线图标的辨识度
+                    icon = HugeIcons.ChartLineData01,
                     label = stringResource(R.string.chat_drawer_stats),
                     onClick = {
                         navController.navigate(Screen.Stats)
@@ -408,8 +405,7 @@ fun ChatDrawerContent(
                 )
 
                 DrawerAction(
-                    modifier = Modifier.weight(1f),
-                    icon = { Icon(HugeIcons.Settings03, contentDescription = null) },
+                    icon = HugeIcons.Settings03,
                     label = stringResource(R.string.settings),
                     onClick = {
                         navController.navigate(Screen.Setting)
@@ -808,40 +804,29 @@ private fun DrawerEntry(
 @Composable
 internal fun DrawerAction(
     modifier: Modifier = Modifier,
-    icon: @Composable () -> Unit,
+    icon: ImageVector,
     label: String,
     onClick: () -> Unit,
 ) {
-    Column(
-        modifier = modifier
-            .clip(MaterialTheme.shapes.medium)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = RmSpace.Xs.value),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        shape = CircleShape,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
-        Surface(
-            color = MaterialTheme.colorScheme.primaryContainer,
-            shape = CircleShape,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ) {
+        Tooltip(tooltip = { Text(label) }) {
             Box(
                 modifier = Modifier
                     .padding(RmSpace.Snug.value)
                     .size(RmTheme.sizes.iconLarge.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                icon()
+                // 纯图标布局没有可见文字，可读名必须由图标自己承担；
+                // 统计入口与设置入口的图形相近，TalkBack 读名字才不会混。
+                Icon(imageVector = icon, contentDescription = label)
             }
         }
-        Spacer(Modifier.height(RmSpace.Xs.value))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 }
 
