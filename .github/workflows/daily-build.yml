@@ -242,6 +242,8 @@ jobs:
         run: |
           python3 scripts/ci/check_evidence_gates.py
           python3 scripts/test_check_evidence_gates.py
+          # 退役门禁必须仍然有可执行的复跑入口（类是否存在、dispatch 入口是否还在）
+          python3 -m unittest scripts.test_evidence_targets -v
       - name: Diagnostic redaction gate
         # RM-066：异常 message / 完整堆栈不能直接进 logcat。源码层门禁，任何 PR 都跑。
         run: |
