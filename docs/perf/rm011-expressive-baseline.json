@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "note": "RM-011/RM-013 Expressive 收敛棘轮基线。计数由 scripts/ci/rm011_expressive_inventory.py 扫描 app/src/main/java/me/rerere/rikkahub/ui 得出，任何类别变大即失败；变小就同步把这里的数字改小（必须和迁移改动同一个 PR）。RM-011 第七轮再收敛 98 处裸间距（8 个页面/组件），literal_spacing 458→360。当前值不代表「已经统一」，只代表「不许再变多」：legacy_card 54、hardcoded_fontsize 19、literal_shape 50 与 literal_spacing 360 仍是分批迁移的 backlog，迁移一项就减一项。",
+  "note": "RM-011/RM-013 Expressive 收敛棘轮基线。计数由 scripts/ci/rm011_expressive_inventory.py 扫描 app/src/main/java/me/rerere/rikkahub/ui 得出，任何类别变大即失败；变小就同步把这里的数字改小（必须和迁移改动同一个 PR）。RM-011 第七轮再收敛 98 处裸间距（8 个页面/组件），literal_spacing 458→360。当前值不代表「已经统一」，只代表「不许再变多」：legacy_card 53、hardcoded_fontsize 19、literal_shape 50 与 literal_spacing 360 仍是分批迁移的 backlog，迁移一项就减一项。",
   "measured_at": "2026-12-05",
   "commit": "eb831a627",
   "totals": {
     "hardcoded_color": 0,
-    "legacy_card": 54,
+    "legacy_card": 53,
     "legacy_divider": 0,
     "hardcoded_fontsize": 19,
     "literal_spacing": 360,

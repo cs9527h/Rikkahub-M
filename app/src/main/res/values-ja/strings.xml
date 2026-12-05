@@ -1945,6 +1945,7 @@
   <string name="setting_mcp_action_enable_all">すべて有効化</string>
   <string name="setting_mcp_action_disable_all">すべて無効化</string>
   <string name="setting_mcp_action_configure">設定</string>
+  <string name="setting_mcp_action_retry">再試行</string>
   <string name="setting_mcp_auth_title">認証</string>
   <string name="setting_mcp_auth_default_field">アクセストークン</string>
   <string name="setting_mcp_auth_oauth_hint">このサービスは OAuth を使用します。ブラウザでログインを完了します。認証待ちは正常な状態です。</string>

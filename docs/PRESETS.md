@@ -38,25 +38,29 @@
 
 技能只描述**当前真实存在的工具**，没有把提示词包装成“可调用工具”。`weread` 的工具仅在助手的 `enabledSkills` 含 `weread` 时注入。
 
-## 3. 预制 MCP（8）
+## 3. 预制 MCP（8，其中 7 个官方远端 + 1 个内置原生）
 
 2.1.1 的认证口径：PAT / API Key 由清单声明注入位置，用户只填令牌本身；只有 `auth=oauth` 的项才走 OAuth。
 
-| ID | 地址 | 传输 | 认证（清单声明） | 2026-12-05 实测 |
-|---|---|---|---|---|
-| `mcp.context7` | `https://mcp.context7.com/mcp` | streamable_http | 无 | initialize + tools/list（2 个）+ `resolve-library-id` 实调成功 |
-| `mcp.microsoft-learn` | `https://learn.microsoft.com/api/mcp` | streamable_http | 无 | initialize + tools/list（3 个）+ `microsoft_docs_search` 实调成功 |
-| `mcp.exa` | `https://mcp.exa.ai/mcp` | streamable_http | `exaApiKey` 查询参数 | 无 Key / 假 Key 均被 Cloudflare 403；必须配置真实 Key 才能连接 |
-| `mcp.tavily` | `https://mcp.tavily.com/mcp/` | streamable_http | `tavilyApiKey` 查询参数 | 无 Key 返回 401（带 OAuth 元数据）；带 Key 形态 initialize + tools/list（5 个）通过 |
-| `mcp.firecrawl` | `https://mcp.firecrawl.dev/v2/mcp` | streamable_http | `{key}` 路径，可选 | keyless initialize + tools/list（3 个）+ `firecrawl_search` 实调成功 |
-| `mcp.github` | `https://api.githubcopilot.com/mcp/` | streamable_http | PAT：`Authorization: Bearer` | 无令牌 401；GitHub 不提供 OAuth 动态注册，**不能走 OAuth** |
-| `mcp.notion` | `https://mcp.notion.com/mcp` | streamable_http | OAuth 2.1 | 401 + `registration_endpoint` + `client_id_metadata_document_supported=true`，可自动注册 |
-| `mcp.sequential-thinking` | —（内置 `sequential_thinking` 工具） | native | 无 | 不建 MCP 服务；应用内原生实现，无 Node.js 依赖 |
+### 3.0 官方契约核对表
+
+下表逐项核对官方文档约定的端点 / 鉴权方式与我们实际发出的请求。端点与协议版本：Streamable HTTP，`initialize` JSON-RPC（`protocolVersion: 2025-06-18`，`Accept: application/json, text/event-stream`）。「一致性」只对照官方文档写明的形态；服务端在真实 Key 下的兼容性以最后一列为实测备注。
+
+| # | ID | 官方文档 | 清单端点 / 传输 | 官方约定鉴权 | 我们实际请求 | 一致性 | 实测备注（2026-12-05） |
+|---|---|---|---|---|---|---|---|
+| 1 | `mcp.context7` | https://context7.com/docs/resources/all-clients | `https://mcp.context7.com/mcp` / streamable_http | 无鉴权（匿名可用，受限额度） | 无额外头的 `initialize` | 一致 | 匿名 200，回 `protocolVersion 2025-06-18` + capabilities；tools/list 与 `resolve-library-id` 实调成功 |
+| 2 | `mcp.microsoft-learn` | https://learn.microsoft.com/en-ie/training/support/mcp | `https://learn.microsoft.com/api/mcp` / streamable_http | 无鉴权 | 无额外头的 `initialize` | 一致 | 匿名 200，`serverInfo = Microsoft Learn MCP Server`；tools/list 与 `microsoft_docs_search` 实调成功 |
+| 3 | `mcp.github` | https://github.com/github/github-mcp-server | `https://api.githubcopilot.com/mcp/` / streamable_http | PAT，`Authorization: Bearer <token>`；不提供 OAuth 动态注册 | 预制凭据注入 `Authorization: Bearer <PAT>`，不发起 OAuth 注册 | 一致 | 无令牌 401 `missing required Authorization header`；真实 PAT 联调待用户凭据 |
+| 4 | `mcp.exa` | https://exa.ai/docs/get-started/exa-mcp | `https://mcp.exa.ai/mcp` / streamable_http | `x-api-key: <EXA_API_KEY>` 请求头（官方另接受 `exaApiKey` 查询参数 / `Authorization: Bearer`） | 预制凭据注入 `x-api-key` 头，地址不带 Key | 一致（采用官方推荐头注入） | 匿名 200 受限额度；本机被 Cloudflare 1010 拦截，真实 Key 下连接待复验 |
+| 5 | `mcp.tavily` | https://docs.tavily.com/documentation/integrations/claude | `https://mcp.tavily.com/mcp/` / streamable_http | `Authorization: Bearer tvly-<KEY>` 请求头；匿名用 `X-Tavily-Access-Mode: keyless` | 预制凭据注入 `Authorization: Bearer <KEY>` 头 | 一致（官方推荐头注入；旧 `tavilyApiKey` 查询参数形态服务端仍可能接受，但清单不再使用） | 裸请求 401；带 `X-Tavily-Access-Mode: keyless` 头 200；真实 Key 联调待复验 |
+| 6 | `mcp.firecrawl` | https://docs.firecrawl.dev/authentication | `https://mcp.firecrawl.dev/v2/mcp` / streamable_http | `Authorization: Bearer fc-<KEY>` 请求头；可选 keyless（不带 `Authorization`） | 可选凭据：填 Key 时注入 `Authorization: Bearer <KEY>` 头，不填则不带鉴权头 | 一致（旧 `{key}` 路径模板非官方形态，已废弃） | keyless 匿名 200，`serverInfo = firecrawl-fastmcp 3.42.0`；真实 Key 联调待复验 |
+| 7 | `mcp.notion` | https://developers.notion.com/docs/get-started-with-mcp | `https://mcp.notion.com/mcp` / streamable_http | OAuth 2.1 动态客户端注册 | 401 后走内置 OAuth 动态注册，不要求静态令牌 | 一致 | 未授权 401，回 `registration_endpoint`；真实授权联调待复验 |
+| 8 | `mcp.sequential-thinking` | https://github.com/modelcontextprotocol/servers/tree/main/src/sequential-thinking | 无远端；`transport=native`，由内置 `sequential_thinking` 工具承担 | 官方实现仅 STDIO / `npx`，无官方远端 MCP | 不建 MCP 服务、不发起网络请求，装配本地工具 | 一致（不依赖官方远端，也不依赖本机 Node.js） | 应用内原生实现；旧 2.1.0 空地址 HTTP 服务在迁移时移除 |
 
 ### 认证映射规则
 
 - `auth=pat` / `api_key`：连接前检查凭据，缺失时状态是“待配置”，**不发起请求、不自动进入 OAuth**；
-- 凭据注入位置三选一：请求头（`authHeader` + `authPrefix`）、查询参数（`authQueryParam`）、URL 路径（`authUrlTemplate` 的 `{key}`）；
+- 凭据注入位置：请求头（`authHeader` + `authPrefix`）为主；清单保留查询参数（`authQueryParam`）与 URL 路径（`authUrlTemplate` 的 `{key}`）作为兼容机制，但 7 个远端预制项当前一律走官方约定的头注入；
 - `auth=oauth`：401 才进入授权流程；`McpPresetAuth.mode` 非 `oauth` 时 401 直接显示“凭据无效”；
 - 凭据只存 `McpCommonOptions.presetAuth.credential`，不写进 `headers` / `url`，日志与 `toString` 均脱敏；
 - 用户手写的同名请求头优先于预制凭据，避免重复 `Authorization`。
@@ -77,7 +81,7 @@
 ## 3.1 2.1.0 → 2.1.1 迁移
 
 - 2.1.0 误建的 Sequential Thinking 空地址 HTTP 服务会被移除（空地址不再退化成 `localhost:80`），改为内置工具，首次同步写入助手本地工具；
-- Firecrawl 旧地址 `https://mcp.firecrawl.dev/mcp` 修正为 `/v2/mcp`，并挂上路径 Key 规格；
+- Firecrawl 旧地址 `https://mcp.firecrawl.dev/mcp` 修正为 `/v2/mcp`，鉴权规格改为官方约定的 `Authorization: Bearer` 头；
 - GitHub 清掉“点过授权但没拿到令牌”的残留 OAuth 状态，改为 PAT 待配置；
 - 仅当服务仍是旧版地址且 `presetAuth == null` 时才迁移；用户改过地址、请求头、启停或已删除的项一律不动；
 - 迁移幂等：写入 `presetAuth` 后再次同步不会重复修改。

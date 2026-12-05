@@ -158,8 +158,8 @@ val McpServerConfig.serverUrl: String
 /**
  * 实际请求地址。
  *
- * 部分官方 MCP（Exa / Tavily / Firecrawl）按规范把 API Key 放在 query 或路径里，
- * 而不是 Authorization 头；这里统一由预制凭据生成，避免用户手动改地址。
+ * 预制凭据除头注入外，也支持 query 参数与 URL 路径模板两种兼容注入形态；
+ * 官方约定优先走请求头，这里统一由预制凭据生成，避免用户手动改地址。
  */
 val McpServerConfig.resolvedUrl: String
     get() {

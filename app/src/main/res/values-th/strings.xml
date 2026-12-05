@@ -1944,6 +1944,7 @@
   <string name="setting_mcp_action_enable_all">เปิดทั้งหมด</string>
   <string name="setting_mcp_action_disable_all">ปิดทั้งหมด</string>
   <string name="setting_mcp_action_configure">ตั้งค่า</string>
+  <string name="setting_mcp_action_retry">ลองอีกครั้ง</string>
   <string name="setting_mcp_auth_title">การยืนยันตัวตน</string>
   <string name="setting_mcp_auth_default_field">โทเคนเข้าถึง</string>
   <string name="setting_mcp_auth_oauth_hint">บริการนี้ใช้ OAuth การเข้าสู่ระบบจะเสร็จในเบราว์เซอร์ การรออนุญาตเป็นเรื่องปกติ</string>

@@ -148,6 +148,9 @@ class McpManager(
 
     suspend fun syncAll() = sessionRegistry.syncAll()
 
+    /** 单项手动重试：强制断开并按当前配置重新握手。 */
+    suspend fun retry(config: McpServerConfig) = sessionRegistry.retry(config)
+
     fun startAuthorization(config: McpServerConfig, context: Context) {
         oauthCoordinator.startAuthorization(config, context)
     }

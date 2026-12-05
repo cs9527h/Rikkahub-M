@@ -2061,6 +2061,7 @@
   <string name="setting_mcp_action_enable_all">Enable all</string>
   <string name="setting_mcp_action_disable_all">Disable all</string>
   <string name="setting_mcp_action_configure">Configure</string>
+  <string name="setting_mcp_action_retry">Retry</string>
   <string name="setting_mcp_auth_title">Authentication</string>
   <string name="setting_mcp_auth_default_field">Access token</string>
   <string name="setting_mcp_auth_oauth_hint">This service uses OAuth. Sign-in finishes in your browser; waiting for authorization is normal.</string>

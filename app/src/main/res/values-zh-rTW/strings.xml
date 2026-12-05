@@ -1931,6 +1931,7 @@
   <string name="setting_mcp_action_enable_all">全部启用</string>
   <string name="setting_mcp_action_disable_all">全部停用</string>
   <string name="setting_mcp_action_configure">設定</string>
+  <string name="setting_mcp_action_retry">重試</string>
   <string name="setting_mcp_auth_title">驗證</string>
   <string name="setting_mcp_auth_default_field">存取權杖</string>
   <string name="setting_mcp_auth_oauth_hint">該服務使用 OAuth，登入會在瀏覽器中完成；等待授權是正常狀態。</string>

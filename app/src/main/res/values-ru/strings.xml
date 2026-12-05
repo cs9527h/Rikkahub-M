@@ -1945,6 +1945,7 @@
   <string name="setting_mcp_action_enable_all">Включить все</string>
   <string name="setting_mcp_action_disable_all">Отключить все</string>
   <string name="setting_mcp_action_configure">Настроить</string>
+  <string name="setting_mcp_action_retry">Повторить</string>
   <string name="setting_mcp_auth_title">Аутентификация</string>
   <string name="setting_mcp_auth_default_field">Токен доступа</string>
   <string name="setting_mcp_auth_oauth_hint">Сервис использует OAuth. Вход завершается в браузере; ожидание авторизации — норма.</string>

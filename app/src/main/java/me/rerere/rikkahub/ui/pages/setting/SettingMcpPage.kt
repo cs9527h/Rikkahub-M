@@ -80,6 +80,7 @@ import me.rerere.rikkahub.ui.components.ui.ItemAction
 import me.rerere.rikkahub.ui.components.ui.ItemActionMenu
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.utils.writeClipboardText
 import me.rerere.ui.components.RikkaConfirmDialog
 import org.koin.androidx.compose.koinViewModel
@@ -172,7 +173,7 @@ fun SettingMcpPage(vm: SettingVM = koinViewModel()) {
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value),
                 contentPadding = PaddingValues(
                     start = innerPadding.calculateStartPadding(layoutDirection),
                     top = innerPadding.calculateTopPadding() + 8.dp,
@@ -211,7 +212,7 @@ fun SettingMcpPage(vm: SettingVM = koinViewModel()) {
             if (mcpConfigs.isEmpty()) {
                 Column(
                     modifier = Modifier.align(Alignment.Center),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(text = stringResource(R.string.setting_mcp_page_no_mcp_servers_found))
@@ -250,6 +251,7 @@ private fun McpServerRow(
     onEdit: () -> Unit,
 ) {
     val mcpManager = koinInject<McpManager>()
+    val scope = rememberCoroutineScope()
     var showDeleteDialog by remember { mutableStateOf(false) }
     var errorDetail by remember { mutableStateOf<McpStatus.Error?>(null) }
     val effectiveStatus = if (!item.commonOptions.enable) McpStatus.Disabled else status
@@ -271,7 +273,7 @@ private fun McpServerRow(
                 .clickable(onClick = onEdit)
                 .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
         ) {
             Box(
                 modifier = Modifier
@@ -287,7 +289,7 @@ private fun McpServerRow(
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
                 ) {
                     if (effectiveStatus == McpStatus.Connecting ||
                         effectiveStatus == McpStatus.Authorizing ||
@@ -313,6 +315,11 @@ private fun McpServerRow(
                 val context = LocalContext.current
                 TextButton(onClick = { mcpManager.startAuthorization(item, context) }) {
                     Text(stringResource(R.string.setting_mcp_auth_oauth_login))
+                }
+            }
+            if (effectiveStatus is McpStatus.Error) {
+                TextButton(onClick = { scope.launch { mcpManager.retry(item) } }) {
+                    Text(stringResource(R.string.setting_mcp_action_retry))
                 }
             }
             Switch(
@@ -380,7 +387,7 @@ internal fun McpErrorDetailDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                 Text(
                     text = mcpErrorActionLabel(error.code),
                     style = MaterialTheme.typography.bodyMedium,
@@ -467,9 +474,9 @@ private fun McpImportModal(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.7f)
-                .padding(16.dp)
+                .padding(RmSpace.Lg.value)
                 .imePadding(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)
         ) {
             Text(stringResource(R.string.setting_mcp_page_import_title), style = MaterialTheme.typography.titleLarge)
             Text(
@@ -492,7 +499,7 @@ private fun McpImportModal(
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value, Alignment.End)
             ) {
                 TextButton(onClick = onDismiss) {
                     Text(stringResource(R.string.cancel))

@@ -25,6 +25,39 @@ class McpStatusKindTest {
     }
 
     @Test
+    fun `unsupported runtime is a not configured state rather than a failure`() {
+        assertEquals(
+            McpStatusKind.NOT_CONFIGURED,
+            McpStatus.NotConfigured(McpConfigIssue.UNSUPPORTED_RUNTIME).kind(enabled = true),
+        )
+    }
+
+    @Test
+    fun `all seven status buckets are covered`() {
+        // 已连接
+        assertEquals(McpStatusKind.CONNECTED, McpStatus.Connected.kind(enabled = true))
+        // 连接中（含授权中 / 重连中）
+        assertEquals(McpStatusKind.CONNECTING, McpStatus.Connecting.kind(enabled = true))
+        assertEquals(McpStatusKind.CONNECTING, McpStatus.Authorizing.kind(enabled = true))
+        // 待授权
+        assertEquals(McpStatusKind.NEEDS_AUTH, McpStatus.NeedsAuthorization.kind(enabled = true))
+        // 待配置（缺地址 / 凭据）
+        assertEquals(
+            McpStatusKind.NOT_CONFIGURED,
+            McpStatus.NotConfigured(McpConfigIssue.MISSING_URL).kind(enabled = true),
+        )
+        // 失败
+        assertEquals(McpStatusKind.FAILED, McpStatus.Error("boom").kind(enabled = true))
+        // 缺运行环境
+        assertEquals(
+            McpStatusKind.NOT_CONFIGURED,
+            McpStatus.NotConfigured(McpConfigIssue.UNSUPPORTED_RUNTIME).kind(enabled = true),
+        )
+        // 已禁用
+        assertEquals(McpStatusKind.DISABLED, McpStatus.Disabled.kind(enabled = false))
+    }
+
+    @Test
     fun `401 is classified as unauthorized for pat and api key servers`() {
         val error = McpStatus.Error.from(IllegalStateException("HTTP 401 Unauthorized"))
         assertEquals(McpErrorCode.UNAUTHORIZED, error.code)

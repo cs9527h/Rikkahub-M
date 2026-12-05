@@ -1945,6 +1945,7 @@
   <string name="setting_mcp_action_enable_all">모두 사용</string>
   <string name="setting_mcp_action_disable_all">모두 중지</string>
   <string name="setting_mcp_action_configure">설정</string>
+  <string name="setting_mcp_action_retry">다시 시도</string>
   <string name="setting_mcp_auth_title">인증</string>
   <string name="setting_mcp_auth_default_field">액세스 토큰</string>
   <string name="setting_mcp_auth_oauth_hint">이 서비스는 OAuth를 사용합니다. 브라우저에서 로그인을 마치며, 인증 대기는 정상 상태입니다.</string>

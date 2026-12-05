@@ -195,6 +195,33 @@ internal class McpSessionRegistry(
         sessions.values.toList().forEach { session -> syncSession(session) }
     }
 
+    /**
+     * 单项手动重试：强制断开旧连接并按当前配置重新握手，不复用已缓存的 client。
+     * 配置被禁用/清空或存在阻塞性问题（缺地址/凭据/运行环境）时不发起新连接。
+     */
+    suspend fun retry(configInput: McpServerConfig) {
+        val desiredConfig = settingsStore.settingsFlow.value.mcpServers.find { it.id == configInput.id }
+            ?: return
+        if (!desiredConfig.commonOptions.enable || desiredConfig.commonOptions.name.isBlank()) return
+
+        val session = sessions.computeIfAbsent(desiredConfig.id) { McpSession(desiredConfig) }
+        session.config = desiredConfig
+
+        val blockingIssue = desiredConfig.configIssue()
+        if (blockingIssue != null) {
+            statusStore.update(desiredConfig.id, McpStatus.NotConfigured(blockingIssue))
+            closeSession(session)
+            return
+        }
+
+        connectSession(
+            session = session,
+            requestedConfig = desiredConfig,
+            cancelPendingReconnect = true,
+            forceReconnect = true,
+        )
+    }
+
     private suspend fun connectSession(
         session: McpSession,
         requestedConfig: McpServerConfig,

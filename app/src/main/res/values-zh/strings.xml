@@ -1961,6 +1961,7 @@
   <string name="setting_mcp_action_enable_all">全部启用</string>
   <string name="setting_mcp_action_disable_all">全部停用</string>
   <string name="setting_mcp_action_configure">配置</string>
+  <string name="setting_mcp_action_retry">重试</string>
   <string name="setting_mcp_auth_title">认证</string>
   <string name="setting_mcp_auth_default_field">访问令牌</string>
   <string name="setting_mcp_auth_oauth_hint">该服务使用 OAuth，登录会在浏览器中完成；等待授权是正常状态。</string>

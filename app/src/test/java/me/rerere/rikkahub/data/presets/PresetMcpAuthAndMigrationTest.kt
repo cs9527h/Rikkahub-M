@@ -155,7 +155,8 @@ class PresetMigrationTest {
         legacyUrls = listOf("https://mcp.firecrawl.dev/mcp", "https://mcp.firecrawl.dev/v2/mcp"),
         version = 2,
         auth = PresetAuth.API_KEY,
-        authUrlTemplate = "https://mcp.firecrawl.dev/{key}/v2/mcp",
+        authHeader = "Authorization",
+        authPrefix = "Bearer ",
         authOptional = true,
     )
 
@@ -201,7 +202,8 @@ class PresetMigrationTest {
 
         assertEquals("https://mcp.firecrawl.dev/v2/mcp", migrated.serverUrl)
         assertEquals(item.id, migrated.commonOptions.presetAuth?.presetId)
-        assertEquals("https://mcp.firecrawl.dev/{key}/v2/mcp", migrated.commonOptions.presetAuth?.urlTemplate)
+        assertEquals("Authorization", migrated.commonOptions.presetAuth?.headerName)
+        assertEquals("Bearer ", migrated.commonOptions.presetAuth?.headerPrefix)
     }
 
     @Test
@@ -264,5 +266,29 @@ class PresetMigrationTest {
             emptySet(),
         )
         assertTrue(plan.mcpUpgrades.isEmpty())
+    }
+
+    @Test
+    fun `removed preset server is not resurrected by upgrade or reinstall plan`() {
+        val item = promotedPreset()
+        val server = legacyServer(item.id, "https://mcp.firecrawl.dev/mcp")
+        val state = PresetExtensionState(
+            id = item.id,
+            installedVersion = 1,
+            serverId = server.id.toString(),
+            removed = true,
+        )
+        val plan = computeInstallPlan(
+            PresetCatalog(version = 1, items = listOf(item)),
+            Settings(mcpServers = listOf(server), presetExtensions = listOf(state)),
+            emptySet(),
+        )
+
+        // 删过的项：既不补装也不升级，状态里的 removed 保留，不会被重置成启用。
+        assertTrue(plan.mcpToAdd.isEmpty())
+        assertTrue(plan.mcpUpgrades.isEmpty())
+        val next = plan.nextStates.single()
+        assertTrue(next.removed)
+        assertEquals(server.id.toString(), next.serverId)
     }
 }
