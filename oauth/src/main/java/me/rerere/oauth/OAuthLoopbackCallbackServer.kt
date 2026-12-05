@@ -172,7 +172,8 @@ class OAuthLoopbackCallbackServer(
      * 偶发 `ConnectException`（CI 上已复现）。这里只做一次有上界的就绪探测，超时不阻塞授权。
      */
     private suspend fun awaitLoopbackAccepting(port: Int) = withContext(Dispatchers.IO) {
-        val deadline = System.nanoTime() + READY_TIMEOUT_MS * 1_000_000
+        val startedAt = System.nanoTime()
+        val deadline = startedAt + READY_TIMEOUT_MS * 1_000_000
         while (System.nanoTime() < deadline) {
             val accepted = runCatching {
                 Socket().use { it.connect(InetSocketAddress(LOOPBACK_HOST, port), READY_PROBE_TIMEOUT_MS) }
@@ -180,6 +181,12 @@ class OAuthLoopbackCallbackServer(
             if (accepted) return@withContext
             delay(20)
         }
+        // 以前这里超时就静默返回，后续请求只能拿到 ConnectException，看不出是「没绑上」还是
+        // 「绑上了但没 accept」。现在直接把端口与等待时长抛出来，CI 复现时能一次定位。
+        val waitedMs = (System.nanoTime() - startedAt) / 1_000_000
+        throw IllegalStateException(
+            "OAuth 回环服务器在 ${waitedMs}ms 内未能在 $LOOPBACK_HOST:$port 上 accept 连接"
+        )
     }
 
     private suspend fun handleCallback(call: ApplicationCall) {
@@ -274,7 +281,7 @@ class OAuthLoopbackCallbackServer(
     private companion object {
         const val LOOPBACK_HOST = "127.0.0.1"
         const val LOOPBACK_HOST_V6 = "::1"
-        const val READY_TIMEOUT_MS = 2_000L
+        const val READY_TIMEOUT_MS = 10_000L
         const val READY_PROBE_TIMEOUT_MS = 200
     }
 
