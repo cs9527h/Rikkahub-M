@@ -34,6 +34,8 @@ internal fun classifyConnectionFailure(error: Throwable): ConnectionFailure {
             ConnectionFailureKind.RateLimit
         status != null && status >= 500 -> ConnectionFailureKind.Server
         status == 408 -> ConnectionFailureKind.Network
+        // 非流式失败已把机读 code 写进 message（见 ai/util/StreamFailure.kt），
+        // 这里只需按同一套文本规则判定，不再依赖 HttpException 上的额外字段。
         chain.any { MODEL_FAILURE.containsMatchIn(it.message.orEmpty().take(1024)) } -> ConnectionFailureKind.Model
         status != null -> ConnectionFailureKind.Protocol
         chain.any {

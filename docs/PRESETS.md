@@ -1,4 +1,4 @@
-# 预制 MCP 与 Skills（2.1.0）
+# 预制 MCP 与 Skills（2.1.0 起，2.1.1 修订）
 
 官方预制扩展 = 一份随 App 分发的清单（`app/src/main/assets/presets/catalog.json`）+ 安装器 + 管理页。
 不引入新的运行时、不常驻后台、不默认连接任何外部服务。
@@ -7,7 +7,7 @@
 
 | 层 | 位置 | 说明 |
 |---|---|---|
-| 清单 | `assets/presets/catalog.json` | 18 项：10 个 Skill、8 个 MCP |
+| 清单 | `assets/presets/catalog.json` | 18 项：10 个 Skill、8 个 MCP（其中 1 项由内置工具承担） |
 | 技能正文 | `assets/presets/skills/<name>/SKILL.md` | 安装时复制到 `filesDir/skills`，用户可以改、可以删 |
 | 状态 | `Settings.presetExtensions` | `removed/disabled/userModified/installedVersion/serverId`，随备份走 |
 | 安装器 | `data/presets/PresetInstaller.kt` | 启动首帧后 `sync()`，只补缺失项 |
@@ -38,22 +38,49 @@
 
 技能只描述**当前真实存在的工具**，没有把提示词包装成“可调用工具”。`weread` 的工具仅在助手的 `enabledSkills` 含 `weread` 时注入。
 
-## 3. 预制 MCP（8 + 1 不可用）
+## 3. 预制 MCP（8）
 
-2026-12-04 实测（`curl -s -o /dev/null -w "%{http_code}"`）：
+2.1.1 的认证口径：PAT / API Key 由清单声明注入位置，用户只填令牌本身；只有 `auth=oauth` 的项才走 OAuth。
 
-| ID | 地址 | 传输 | 实测 | 授权 |
+| ID | 地址 | 传输 | 认证（清单声明） | 2026-12-05 实测 |
 |---|---|---|---|---|
-| `mcp.context7` | `https://mcp.context7.com/mcp` | streamable_http | 200，返回真实 initialize | 无 |
-| `mcp.microsoft-learn` | `https://learn.microsoft.com/api/mcp` | streamable_http | 200，`Microsoft Learn MCP Server 1.0.0` | 无 |
-| `mcp.exa` | `https://mcp.exa.ai/mcp` | streamable_http | 200 | 无 Key 可用，额度受限 |
-| `mcp.firecrawl` | `https://mcp.firecrawl.dev/mcp` | streamable_http | 200，`firecrawl-fastmcp 3.42.0` | 需 Key 才能抓取 |
-| `mcp.github` | `https://api.githubcopilot.com/mcp/` | streamable_http | 401 | PAT（`Authorization: Bearer`） |
-| `mcp.tavily` | `https://mcp.tavily.com/mcp/` | streamable_http | 401 | API Key |
-| `mcp.notion` | `https://mcp.notion.com/mcp` | streamable_http | 401 | OAuth 2.1（复用现有 `McpOAuthState`） |
-| `mcp.sequential-thinking` | — | stdio（npx） | 不可用 | Android 无 Node 运行时，清单标 `available=false`，只做说明 |
+| `mcp.context7` | `https://mcp.context7.com/mcp` | streamable_http | 无 | initialize + tools/list（2 个）+ `resolve-library-id` 实调成功 |
+| `mcp.microsoft-learn` | `https://learn.microsoft.com/api/mcp` | streamable_http | 无 | initialize + tools/list（3 个）+ `microsoft_docs_search` 实调成功 |
+| `mcp.exa` | `https://mcp.exa.ai/mcp` | streamable_http | `exaApiKey` 查询参数 | 无 Key / 假 Key 均被 Cloudflare 403；必须配置真实 Key 才能连接 |
+| `mcp.tavily` | `https://mcp.tavily.com/mcp/` | streamable_http | `tavilyApiKey` 查询参数 | 无 Key 返回 401（带 OAuth 元数据）；带 Key 形态 initialize + tools/list（5 个）通过 |
+| `mcp.firecrawl` | `https://mcp.firecrawl.dev/v2/mcp` | streamable_http | `{key}` 路径，可选 | keyless initialize + tools/list（3 个）+ `firecrawl_search` 实调成功 |
+| `mcp.github` | `https://api.githubcopilot.com/mcp/` | streamable_http | PAT：`Authorization: Bearer` | 无令牌 401；GitHub 不提供 OAuth 动态注册，**不能走 OAuth** |
+| `mcp.notion` | `https://mcp.notion.com/mcp` | streamable_http | OAuth 2.1 | 401 + `registration_endpoint` + `client_id_metadata_document_supported=true`，可自动注册 |
+| `mcp.sequential-thinking` | —（内置 `sequential_thinking` 工具） | native | 无 | 不建 MCP 服务；应用内原生实现，无 Node.js 依赖 |
 
-地址、协议、认证方式写在清单里，凭据一律用户自填；仓库内没有任何开发者密钥。
+### 认证映射规则
+
+- `auth=pat` / `api_key`：连接前检查凭据，缺失时状态是“待配置”，**不发起请求、不自动进入 OAuth**；
+- 凭据注入位置三选一：请求头（`authHeader` + `authPrefix`）、查询参数（`authQueryParam`）、URL 路径（`authUrlTemplate` 的 `{key}`）；
+- `auth=oauth`：401 才进入授权流程；`McpPresetAuth.mode` 非 `oauth` 时 401 直接显示“凭据无效”；
+- 凭据只存 `McpCommonOptions.presetAuth.credential`，不写进 `headers` / `url`，日志与 `toString` 均脱敏；
+- 用户手写的同名请求头优先于预制凭据，避免重复 `Authorization`。
+
+### 状态语义
+
+| 状态 | 含义 | 颜色 |
+|---|---|---|
+| `Connected` | initialize + tools/list 成功且至少有一个工具 | 绿色（唯一绿色） |
+| `Connecting` / `Reconnecting` / `Authorizing` | 进行中 | 主色 |
+| `NeedsAuthorization` | OAuth 待授权（正常中间状态） | 第三色 |
+| `NotConfigured` | 缺地址 / 缺凭据 / 缺运行时 / 由内置工具承担 | 第三色 |
+| `Error` | 失败，列表只显示可操作提示，原始异常折叠 | 错误色 |
+| `Disabled` | 用户关闭开关；即使上次连接成功也不显示绿色 | 灰色 |
+
+工具注入同时要求：开关打开 + 助手引用 + **当前真的连接成功**；仅凭历史工具表不再注入。
+
+## 3.1 2.1.0 → 2.1.1 迁移
+
+- 2.1.0 误建的 Sequential Thinking 空地址 HTTP 服务会被移除（空地址不再退化成 `localhost:80`），改为内置工具，首次同步写入助手本地工具；
+- Firecrawl 旧地址 `https://mcp.firecrawl.dev/mcp` 修正为 `/v2/mcp`，并挂上路径 Key 规格；
+- GitHub 清掉“点过授权但没拿到令牌”的残留 OAuth 状态，改为 PAT 待配置；
+- 仅当服务仍是旧版地址且 `presetAuth == null` 时才迁移；用户改过地址、请求头、启停或已删除的项一律不动；
+- 迁移幂等：写入 `presetAuth` 后再次同步不会重复修改。
 
 ## 4. Token 口径
 
@@ -67,6 +94,7 @@
 ## 5. 未完成 / 待联调
 
 - 微信读书：代码路径完整，但仓库与 CI 没有真实 `WEREAD_API_KEY`，**未做真实账号联调**，只验证“无 Key 时明确报错”。
-- GitHub / Tavily / Notion / Firecrawl：配置引导已就位，真实授权调用待用户凭据。
+- GitHub / Tavily / Notion / Exa：配置引导与认证映射已就位，真实授权调用待用户凭据；GitHub 明确只支持 PAT。
+- Exa：本机探测被 Cloudflare 以 1010 拒绝（含假 Key），需真实 Key 复验。
 - APK 体积增量：需 Release 构建产物对比，当前未测，不填估算值。
 - 按 ABI 拆包（RM-073）未做，属发布形态变更，需批准。
