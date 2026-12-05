@@ -874,6 +874,7 @@ private fun sourceLabel(source: SourceUsage): String {
             UsageSource.TRANSLATION -> R.string.stats_page_source_translation
             UsageSource.MEMORY -> R.string.stats_page_source_memory
             UsageSource.OCR -> R.string.stats_page_source_ocr
+            UsageSource.DAILY_QUOTE -> R.string.stats_page_source_daily_quote
         }
     )
 }

@@ -818,7 +818,7 @@
   <string name="setting_presets_action_disable_everything">すべて無効化</string>
   <string name="setting_presets_action_enable_everything">すべて有効化</string>
   <string name="setting_presets_action_restore_all">すべてのプリセットを復元</string>
-  <string name="setting_presets_desc">公式プリセットの MCP と Skills。個別に有効化・削除・復元できます</string>
+  <string name="setting_presets_desc">公式の MCP と Skills。個別にオン・オフできます</string>
   <string name="setting_presets_remove_all_confirm">すべて削除</string>
   <string name="setting_presets_remove_all_message">公式プリセットのみ削除します。自分の MCP と Skills は残ります。</string>
   <string name="setting_presets_remove_all_title">すべてのプリセットを削除しますか？</string>
@@ -1981,7 +1981,7 @@
   <string name="update_notification_paused_title">更新のダウンロードを一時停止しました</string>
   <string name="update_notification_paused_text">いつでも再開できます。ダウンロード済みの部分は保持されます</string>
   <string name="setting_telemetry_delete_title">アップロード済み統計を削除</string>
-  <string name="setting_telemetry_delete_summary">このインストールのランダム ID とサーバー記録のみを削除します。チャット、メモリ、ローカルデータには影響しません。</string>
+  <string name="setting_telemetry_delete_summary">この端末の報告記録のみ削除</string>
   <string name="setting_telemetry_delete_confirm_title">統計データを削除しますか？</string>
   <string name="setting_telemetry_delete_confirm_message">このインストールのランダム ID と記録の削除をサーバーに要求します。成功するとローカル ID も削除されます。統計スイッチは変更されません。</string>
   <string name="setting_telemetry_delete_deleted">アップロード済み統計を削除しました</string>
@@ -2175,7 +2175,7 @@
   <string name="feedback_admin_token">管理者トークン</string>
   <string name="feedback_admin_login">ロック解除</string>
   <string name="feedback_admin_auth_failed">トークンが拒否されたか、サーバーに接続できません。</string>
-  <string name="feedback_admin_entry_desc">ユーザーのフィードバックを審査・返信・処理・削除し、お知らせを公開します</string>
+  <string name="feedback_admin_entry_desc">フィードバックへの返信と処理</string>
   <string name="feedback_tab_feedback">フィードバック</string>
   <string name="feedback_admin_new_announcement">お知らせを作成</string>
   <string name="feedback_edit">編集</string>
@@ -2198,4 +2198,13 @@
   <string name="chat_drawer_assistants">アシスタント</string>
   <string name="chat_drawer_stats">統計</string>
   <string name="safe_mode_description_runtime">前回の実行中にアプリがクラッシュしたため、セーフモードで起動しました。</string>
+  <string name="setting_telemetry_desc_short">ランダムID・バージョン・利用日のみ</string>
+  <string name="setting_model_page_daily_quote">今日のひとこと</string>
+  <string name="setting_model_page_daily_quote_desc">ドロワーに短い励ましの一言を毎日表示</string>
+  <string name="setting_model_page_daily_quote_model">生成モデル</string>
+  <string name="setting_model_page_daily_quote_model_desc">1日1回だけ生成に使用</string>
+  <string name="setting_model_page_daily_quote_follow_fast">高速モデルに従う</string>
+  <string name="feedback_user">ユーザー</string>
+  <string name="daily_quote_prompt">%1$sで短い励ましの一文を書いてください。チャットアプリのドロワー用です。18語以内、引用符・絵文字・ハッシュタグなし。</string>
+  <string name="stats_page_source_daily_quote">今日のひとこと</string>
 </resources>

@@ -1,8 +1,8 @@
 {
-  "version": "2.1.2",
+  "version": "2.2.0",
   "measured": "partial",
   "physicalDeviceStatus": "single_sample_inherited",
-  "source": "沿用 1.2.6 的单次真机样本（经 2.0.0 / 2.1.0 / 2.1.1 原样继承）；2.1.2 是维护版，未引入新的启动或渲染路径，未在同一台小米设备上复测，未计算 P50/P95",
+  "source": "沿用 1.2.6 的单次真机样本（经 2.0.0 / 2.1.0 / 2.1.1 原样继承）；2.2.0 只改了抽屉标题排版、抽屉头部一句话与反馈列表，未引入新的启动或渲染主路径，未在同一台小米设备上复测，未计算 P50/P95",
   "device": "Xiaomi 24129PN74C · Android API 37 · arm64-v8a · 8 核 · 120Hz · RAM 15113MB",
   "buildType": "release",
   "thresholdPercent": 10,

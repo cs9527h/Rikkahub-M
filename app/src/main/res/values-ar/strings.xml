@@ -1021,7 +1021,7 @@
   <string name="setting_presets_action_disable_everything">تعطيل الكل</string>
   <string name="setting_presets_action_enable_everything">تفعيل الكل</string>
   <string name="setting_presets_action_restore_all">استعادة كل الإضافات الجاهزة</string>
-  <string name="setting_presets_desc">إضافات MCP وSkills الرسمية، يمكن تمكينها أو حذفها أو استعادتها كلٌّ على حدة</string>
+  <string name="setting_presets_desc">إضافات MCP وSkills الرسمية، قابلة للتمكين فرديًا</string>
   <string name="setting_presets_remove_all_confirm">إزالة الكل</string>
   <string name="setting_presets_remove_all_message">ستُزال الإضافات الرسمية فقط؛ ستبقى خوادم MCP والمهارات الخاصة بك.</string>
   <string name="setting_presets_remove_all_title">إزالة كل الإضافات الجاهزة؟</string>
@@ -1981,7 +1981,7 @@
   <string name="update_notification_paused_title">تم إيقاف تنزيل التحديث مؤقتًا</string>
   <string name="update_notification_paused_text">يمكنك المتابعة لاحقًا؛ الأجزاء التي تم تنزيلها محفوظة</string>
   <string name="setting_telemetry_delete_title">حذف الإحصاءات المرفوعة</string>
-  <string name="setting_telemetry_delete_summary">يحذف معرّف التثبيت العشوائي وسجلات الخادم فقط. لا يؤثر على الدردشات أو الذكريات أو البيانات المحلية.</string>
+  <string name="setting_telemetry_delete_summary">يحذف سجلات هذا التثبيت فقط</string>
   <string name="setting_telemetry_delete_confirm_title">حذف بيانات الإحصاءات؟</string>
   <string name="setting_telemetry_delete_confirm_message">يرسل طلبًا لحذف معرّف التثبيت العشوائي والسجلات. عند النجاح يُحذف المعرّف المحلي أيضًا. يبقى مفتاح الإحصاءات دون تغيير.</string>
   <string name="setting_telemetry_delete_deleted">تم حذف الإحصاءات المرفوعة</string>
@@ -2175,7 +2175,7 @@
   <string name="feedback_admin_token">رمز المسؤول</string>
   <string name="feedback_admin_login">فتح</string>
   <string name="feedback_admin_auth_failed">رُفض الرمز أو الخادم غير متاح.</string>
-  <string name="feedback_admin_entry_desc">راجع ملاحظات المستخدمين وردّ عليها وعالجها واحذفها وانشر الإعلانات</string>
+  <string name="feedback_admin_entry_desc">ردّ على الملاحظات وعالجها</string>
   <string name="feedback_tab_feedback">الملاحظات</string>
   <string name="feedback_admin_new_announcement">إعلان جديد</string>
   <string name="feedback_edit">تعديل</string>
@@ -2198,4 +2198,13 @@
   <string name="chat_drawer_assistants">المساعدون</string>
   <string name="chat_drawer_stats">الإحصاءات</string>
   <string name="safe_mode_description_runtime">تعطل التطبيق أثناء التشغيل آخر مرة وتم تشغيله في الوضع الآمن.</string>
+  <string name="setting_telemetry_desc_short">معرّف عشوائي وإصدار ويوم نشاط فقط</string>
+  <string name="setting_model_page_daily_quote">عبارة اليوم</string>
+  <string name="setting_model_page_daily_quote_desc">عبارة قصيرة محفّزة في الدرج، تتجدد يوميًا</string>
+  <string name="setting_model_page_daily_quote_model">نموذج العبارة</string>
+  <string name="setting_model_page_daily_quote_model_desc">يُستخدم مرة واحدة يوميًا</string>
+  <string name="setting_model_page_daily_quote_follow_fast">اتباع النموذج السريع</string>
+  <string name="feedback_user">مستخدم</string>
+  <string name="daily_quote_prompt">اكتب جملة تحفيزية قصيرة باللغة %1$s لدرج تطبيق محادثة. بحد أقصى 18 كلمة، بدون اقتباسات أو رموز تعبيرية أو وسوم.</string>
+  <string name="stats_page_source_daily_quote">عبارة اليوم</string>
 </resources>

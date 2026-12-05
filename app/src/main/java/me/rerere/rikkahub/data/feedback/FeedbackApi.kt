@@ -80,6 +80,14 @@ class FeedbackApi(
             .build(),
     ) { body -> json.decodeFromString(FeedbackItem.serializer(), body) }
 
+    /** 公开条目的匿名只读详情：不带凭证，服务端只回公开字段（无联系方式、无截图）。 */
+    suspend fun detailPublic(publicId: String): FeedbackItem = execute(
+        Request.Builder()
+            .url(url("v1/feedback/$publicId").build())
+            .get()
+            .build(),
+    ) { body -> json.decodeFromString(FeedbackItem.serializer(), body) }
+
     suspend fun appendMessage(publicId: String, token: String, body: String): FeedbackItem = execute(
         Request.Builder()
             .url(url("v1/feedback/$publicId/messages").build())

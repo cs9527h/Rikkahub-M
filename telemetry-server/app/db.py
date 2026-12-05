@@ -122,6 +122,15 @@ CREATE TABLE IF NOT EXISTS feedback_attachments (
     created_at  TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_feedback_attachments ON feedback_attachments(feedback_id);
+CREATE TABLE IF NOT EXISTS feedback_archive (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id   TEXT NOT NULL UNIQUE,
+    payload     TEXT NOT NULL,
+    reason      TEXT NOT NULL DEFAULT 'retention',
+    created_at  TEXT NOT NULL,
+    archived_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_feedback_archive_created ON feedback_archive(created_at);
 CREATE TABLE IF NOT EXISTS feedback_announcements (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     title      TEXT NOT NULL,

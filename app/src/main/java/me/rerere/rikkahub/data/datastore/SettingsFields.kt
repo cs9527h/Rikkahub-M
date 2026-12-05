@@ -108,6 +108,17 @@ internal val SETTINGS_FIELDS: List<SettingsField<*, *>> = with(SettingsStore) {
         plain(MEMORY_DAILY_TOKEN_BUDGET, Settings::memoryDailyTokenBudget) { copy(memoryDailyTokenBudget = it) },
         uuid(TRANSLATE_MODEL, Settings::translateModeId) { copy(translateModeId = it) },
         plain(ENABLE_SUGGESTION, Settings::enableSuggestion) { copy(enableSuggestion = it) },
+        plain(DAILY_QUOTE_ENABLED, Settings::dailyQuoteEnabled) { copy(dailyQuoteEnabled = it) },
+        // 没选模型时不占 key：留空语义就是「跟随快速模型」
+        SettingsField(
+            DAILY_QUOTE_MODEL,
+            Settings::dailyQuoteModelId,
+            { copy(dailyQuoteModelId = it) },
+            encode = { it?.toString() },
+            decode = { Uuid.parse(it) },
+        ),
+        plain(DAILY_QUOTE_TEXT, Settings::dailyQuoteText) { copy(dailyQuoteText = it) },
+        plain(DAILY_QUOTE_DAY, Settings::dailyQuoteDay) { copy(dailyQuoteDay = it) },
         uuid(IMAGE_GENERATION_MODEL, Settings::imageGenerationModelId) { copy(imageGenerationModelId = it) },
         plain(ENABLE_AUTO_TITLE, Settings::enableAutoTitle) { copy(enableAutoTitle = it) },
         plain(TITLE_PROMPT, Settings::titlePrompt) { copy(titlePrompt = it) },

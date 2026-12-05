@@ -63,6 +63,10 @@ class SettingsFieldsTest {
         assertEquals("LOW", stored["fast_model_reasoning_level"])
         assertEquals("""[{"id":"00000000-0000-0000-0000-000000000007","name":"tag"}]""", stored["assistant_tags"])
         assertEquals("""{"resultSize":3}""", stored["search_common"])
+        assertEquals(true, stored["daily_quote_enabled"])
+        assertEquals("00000000-0000-0000-0000-000000000006", stored["daily_quote_model"])
+        assertEquals("keep going", stored["daily_quote_text"])
+        assertEquals("2026-12-06", stored["daily_quote_day"])
     }
 
     @Test
@@ -138,6 +142,11 @@ private val SAMPLE = Settings(
     translateTargetLanguage = "ja",
     enableSuggestion = false,
     suggestionPrompt = "suggestion",
+    // 每日一句：默认关闭，这里显式打开并写死文案，保证四个字段都参与往返
+    dailyQuoteEnabled = true,
+    dailyQuoteModelId = id(6),
+    dailyQuoteText = "keep going",
+    dailyQuoteDay = "2026-12-06",
     ocrModelId = id(5),
     ocrPrompt = "ocr",
     enableAutoCompress = false,
@@ -195,6 +204,10 @@ private val STORED_KEYS = setOf(
     "memory_daily_token_budget",
     "translate_model",
     "enable_suggestion",
+    "daily_quote_enabled",
+    "daily_quote_model",
+    "daily_quote_text",
+    "daily_quote_day",
     "enable_auto_title",
     "image_generation_model",
     "title_prompt",

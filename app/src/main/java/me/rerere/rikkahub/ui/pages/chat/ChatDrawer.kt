@@ -209,6 +209,10 @@ fun ChatDrawerContent(
                 onClick = { navController.navigate(Screen.Backup) },
             )
 
+            LaunchedEffect(settings.dailyQuoteEnabled, settings.dailyQuoteModelId, settings.dailyQuoteDay) {
+                vm.refreshDailyQuoteIfNeeded()
+            }
+
             // 用户头像和昵称自定义区域
             Row(
                 modifier = Modifier
@@ -260,9 +264,20 @@ fun ChatDrawerContent(
                                 .size(LocalTextStyle.current.fontSize.toDp())
                         )
                     }
-                    Greeting(
-                        style = MaterialTheme.typography.labelMedium,
-                    )
+                    // 每日一句：开启且有当天文案时替代时段问候；没开/没生成/失败都保持原来的「早上好👋」
+                    val dailyQuote = settings.dailyQuoteText
+                    if (settings.dailyQuoteEnabled && dailyQuote.isNotBlank()) {
+                        Text(
+                            text = dailyQuote,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    } else {
+                        Greeting(
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
                 }
             }
 

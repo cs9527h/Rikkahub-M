@@ -818,7 +818,7 @@
   <string name="setting_presets_action_disable_everything">모두 중지</string>
   <string name="setting_presets_action_enable_everything">모두 사용</string>
   <string name="setting_presets_action_restore_all">모든 프리셋 복원</string>
-  <string name="setting_presets_desc">공식 프리셋 MCP와 Skills. 개별 활성화, 삭제, 복원 가능</string>
+  <string name="setting_presets_desc">공식 MCP와 Skills. 개별로 켜고 끌 수 있어요</string>
   <string name="setting_presets_remove_all_confirm">모두 삭제</string>
   <string name="setting_presets_remove_all_message">공식 프리셋만 삭제합니다. 직접 추가한 MCP와 Skills는 유지됩니다.</string>
   <string name="setting_presets_remove_all_title">모든 프리셋을 삭제할까요?</string>
@@ -1981,7 +1981,7 @@
   <string name="update_notification_paused_title">업데이트 다운로드가 일시중지되었습니다</string>
   <string name="update_notification_paused_text">언제든 다시 시작할 수 있으며, 받은 부분은 유지됩니다</string>
   <string name="setting_telemetry_delete_title">업로드된 통계 삭제</string>
-  <string name="setting_telemetry_delete_summary">이 설치의 무작위 ID와 서버 기록만 삭제합니다. 채팅, 메모리, 로컬 데이터에는 영향을 주지 않습니다.</string>
+  <string name="setting_telemetry_delete_summary">이 설치의 보고 기록만 삭제</string>
   <string name="setting_telemetry_delete_confirm_title">통계 데이터를 삭제할까요?</string>
   <string name="setting_telemetry_delete_confirm_message">이 설치의 무작위 ID와 기록 삭제를 서버에 요청합니다. 성공하면 로컬 ID도 삭제됩니다. 통계 스위치는 변경되지 않습니다.</string>
   <string name="setting_telemetry_delete_deleted">업로드된 통계를 삭제했습니다</string>
@@ -2175,7 +2175,7 @@
   <string name="feedback_admin_token">관리자 토큰</string>
   <string name="feedback_admin_login">잠금 해제</string>
   <string name="feedback_admin_auth_failed">토큰이 거부되었거나 서버를 사용할 수 없습니다.</string>
-  <string name="feedback_admin_entry_desc">사용자 피드백 검토·답변·처리·삭제 및 공지 게시</string>
+  <string name="feedback_admin_entry_desc">피드백 답변 및 처리</string>
   <string name="feedback_tab_feedback">피드백</string>
   <string name="feedback_admin_new_announcement">공지 작성</string>
   <string name="feedback_edit">편집</string>
@@ -2198,4 +2198,13 @@
   <string name="chat_drawer_assistants">어시스턴트</string>
   <string name="chat_drawer_stats">통계</string>
   <string name="safe_mode_description_runtime">앱이 지난번 실행 중 충돌하여 안전 모드로 다시 시작되었습니다.</string>
+  <string name="setting_telemetry_desc_short">무작위 ID, 버전, 활성 날짜만</string>
+  <string name="setting_model_page_daily_quote">오늘의 한마디</string>
+  <string name="setting_model_page_daily_quote_desc">서랍에 짧은 격려 문구를 매일 표시</string>
+  <string name="setting_model_page_daily_quote_model">생성 모델</string>
+  <string name="setting_model_page_daily_quote_model_desc">하루 한 번만 사용</string>
+  <string name="setting_model_page_daily_quote_follow_fast">빠른 모델 따르기</string>
+  <string name="feedback_user">사용자</string>
+  <string name="daily_quote_prompt">%1$s로 채팅 앱 서랍에 넣을 짧은 격려 문장 하나를 써 주세요. 18단어 이내, 따옴표·이모지·해시태그 금지.</string>
+  <string name="stats_page_source_daily_quote">오늘의 한마디</string>
 </resources>

@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
@@ -301,41 +302,52 @@ internal fun ConversationItem(
             }
             .background(backgroundColor),
     ) {
-        Row(
+        // 标题居中：之前是"左对齐 + 右侧图标把标题挤窄"，短标题贴着左边、长标题和图标挤在一起，
+        // 一列看下来参差。改成整行宽度内居中，右侧状态图标叠在行尾，标题用等宽内边距避让，
+        // 视觉重心落在胶囊中间，和上下日期头/底部纯图标栏同一条中轴。
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
                     horizontal = RmSpace.Md.value,
                     vertical = RmSpace.Tight.value,
                 ),
-            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = conversation.title.ifBlank { stringResource(id = R.string.chat_page_new_message) },
                 maxLines = titleMaxLines,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // 两侧各留一个图标的宽度：置顶/生成中图标叠在行尾，标题既不跑过去也不会偏。
+                    .padding(horizontal = RmTheme.sizes.iconSmall.dp)
             )
-            Spacer(Modifier.weight(1f))
 
-            // 置顶图标
-            AnimatedVisibility(conversation.isPinned) {
-                Icon(
-                    imageVector = HugeIcons.Pin,
-                    contentDescription = stringResource(R.string.chat_conversation_pinned),
-                    modifier = Modifier.size(RmTheme.sizes.iconSmall.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
-            AnimatedVisibility(loading) {
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(MaterialTheme.extendColors.green6)
-                        .size(RmTheme.sizes.dot.dp)
-                        .semantics {
-                            contentDescription = generatingLabel
-                        }
-                )
+            Row(
+                modifier = Modifier.align(Alignment.CenterEnd),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // 置顶图标
+                AnimatedVisibility(conversation.isPinned) {
+                    Icon(
+                        imageVector = HugeIcons.Pin,
+                        contentDescription = stringResource(R.string.chat_conversation_pinned),
+                        modifier = Modifier.size(RmTheme.sizes.iconSmall.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+                AnimatedVisibility(loading) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(MaterialTheme.extendColors.green6)
+                            .size(RmTheme.sizes.dot.dp)
+                            .semantics {
+                                contentDescription = generatingLabel
+                            }
+                    )
+                }
             }
             DropdownMenu(
                 expanded = showDropdownMenu,

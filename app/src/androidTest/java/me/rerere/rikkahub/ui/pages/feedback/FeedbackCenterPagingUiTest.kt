@@ -47,6 +47,7 @@ class FeedbackCenterPagingUiTest {
                     showAnnouncements = false,
                     onRefresh = {},
                     onLoadMore = onLoadMore,
+                    onOpen = {},
                 )
             }
         }

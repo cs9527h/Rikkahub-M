@@ -233,6 +233,7 @@ fun FeedbackCenterPage() {
                     showAnnouncements = query.isBlank(),
                     onRefresh = { loadPublic(reset = true) },
                     onLoadMore = { loadPublic(reset = false) },
+                    onOpen = { navController.navigate(Screen.FeedbackDetail(it)) },
                 )
             } else {
                 MineFeedContent(
@@ -256,6 +257,7 @@ internal fun PublicFeedContent(
     showAnnouncements: Boolean,
     onRefresh: () -> Unit,
     onLoadMore: () -> Unit,
+    onOpen: (String) -> Unit,
 ) {
     if (state.items.isEmpty() && state.refreshing) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -299,7 +301,7 @@ internal fun PublicFeedContent(
                 }
             }
             items(state.items, key = { it.publicId }) { item ->
-                PublicFeedbackCard(item)
+                PublicFeedbackCard(item, onClick = { onOpen(item.publicId) })
             }
             if (state.loadingMore) {
                 item("loading-more") {
@@ -428,8 +430,9 @@ private fun AnnouncementCard(announcement: Announcement) {
 }
 
 @Composable
-private fun PublicFeedbackCard(item: PublicFeedbackItem) {
-    FeedbackBlock(modifier = Modifier.fillMaxWidth()) {
+private fun PublicFeedbackCard(item: PublicFeedbackItem, onClick: () -> Unit) {
+    // 公开条目可以点开看开发者回复；只读详情，不出现回复/删除
+    FeedbackBlock(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(RmSpace.Lg.value), verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                 Text(
