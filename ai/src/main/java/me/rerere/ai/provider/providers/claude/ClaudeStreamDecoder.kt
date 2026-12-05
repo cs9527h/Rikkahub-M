@@ -17,6 +17,7 @@ import me.rerere.ai.ui.StreamChunk
 import me.rerere.ai.ui.toMetadata
 import me.rerere.ai.util.json
 import me.rerere.ai.util.parseErrorDetail
+import me.rerere.common.http.jsonObjectOrNull
 
 internal class ClaudeStreamDecoder : StreamChunkDecoder {
     private val blocks = mutableMapOf<Int, ClaudeStreamBlock>()
@@ -29,7 +30,10 @@ internal class ClaudeStreamDecoder : StreamChunkDecoder {
         if (finished) return DecodeResult(completed = true)
         if (event.data == "[DONE]") return DecodeResult(finish(), completed = true)
 
-        val dataJson = json.parseToJsonElement(event.data).jsonObject
+        // 中转/网关可能在流里插纯文本心跳（`data: ping`）、`data: null` 或非对象 JSON；
+        // 这类事件不是协议载荷，跳过即可，不能让整段回复在解析时崩掉。
+        val dataJson = runCatching { json.parseToJsonElement(event.data) }
+            .getOrNull()?.jsonObjectOrNull ?: return DecodeResult()
         // 有的网关不下发 `event: error`，只把类型塞在 data 的 `type` 字段里。两种写法都要认，
         // 否则这类错误会被当成一个没有内容的事件跳过，用户最终只看到一条空回复。
         if (event.event == "error" || dataJson["type"]?.jsonPrimitive?.contentOrNull == "error") {
