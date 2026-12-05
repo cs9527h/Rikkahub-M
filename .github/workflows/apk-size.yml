@@ -100,6 +100,9 @@ jobs:
         # 与 docs/perf/apk-size-baseline.json 里同变体的记录比较：release 增长超过 2% 直接失败。
         # 合理增长（新增功能/依赖）应当在同一个 PR 里显式更新基线文件，让体积变化可审阅。
         run: |
+          # 之前这里接了 `| tee`，而默认 shell 没开 pipefail，脚本返回 1 也会被 tee 的 0 盖掉
+          # ——2026-12-05 就出现过「日志里 ❌ 超限、job 却是绿的」。门禁必须真的失败。
+          set -o pipefail
           python3 scripts/ci/apk_size_report.py \
             --baseline docs/perf/apk-size-baseline.json \
             --variant release \
