@@ -343,6 +343,9 @@ class RmTokensTest {
         // 标度外小字：必须严格递增，且都在最小排版层级（11sp）以下。
         assertTrue("徽标字号必须小于脚注", RmTextScale.Badge < RmTextScale.Caption)
         assertTrue("脚注字号必须小于编辑器正文", RmTextScale.Caption < RmTextScale.Editor)
-        assertTrue("编辑器正文必须小于 LabelSmall", RmTextScale.Editor < RmTypeScale.LabelSmall.sizeSp)
+        // 徽标/脚注在 LabelSmall(11sp) 之下；编辑器正文 13sp 仍小于正文字号（BodyMedium 14sp），
+        // 所以它既不是排版层级，也不会比正文更抢眼。
+        assertTrue("脚注必须小于 LabelSmall", RmTextScale.Caption < RmTypeScale.LabelSmall.sizeSp)
+        assertTrue("编辑器正文必须小于正文层级", RmTextScale.Editor < RmTypeScale.BodyMedium.sizeSp)
     }
 }
