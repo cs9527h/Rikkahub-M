@@ -85,6 +85,9 @@ private const val TAG = "SafeModeActivity"
 // 盘上单个字段超过这么多字符才算「超大」：正常使用到不了这个量级，到了就可能在读写设置时撑爆内存
 private const val LARGE_FIELD_MIN_CHARS = 5_000_000
 
+// 15 秒内发生的崩溃归为启动阶段：应用还没进入可交互状态，与使用中崩溃的排查方向不同。
+private const val STARTUP_CRASH_WINDOW_MS = 15_000L
+
 class SafeModeActivity : ComponentActivity() {
     private val settingsStore by inject<SettingsStore>()
 
@@ -94,6 +97,8 @@ class SafeModeActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 阶段信息必须在 clearCrashed 之前读，否则与堆栈一起被清掉。
+        val crashUptimeMillis = CrashHandler.getCrashUptimeMillis(this)
         val stackTrace = CrashHandler.getStackTrace(this)
         CrashHandler.clearCrashed(this)
         enableEdgeToEdge()
@@ -299,6 +304,19 @@ class SafeModeActivity : ComponentActivity() {
                         }
 
                         if (stackTrace != null) {
+                            crashUptimeMillis?.let { uptime ->
+                                val startupCrash = uptime < STARTUP_CRASH_WINDOW_MS
+                                Text(
+                                    text = if (startupCrash) {
+                                        "崩溃发生在启动阶段（进程运行 ${"%.1f".format(uptime / 1000f)} 秒）"
+                                    } else {
+                                        "崩溃发生在使用过程中（进程已运行 ${"%.0f".format(uptime / 1000f)} 秒）"
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(bottom = RmSpace.Xs.value),
+                                )
+                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween

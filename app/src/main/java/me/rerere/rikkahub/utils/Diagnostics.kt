@@ -325,8 +325,10 @@ object Diagnostics {
             val ok = response.code in 200..299
             val text = when {
                 ok -> "成功"
+                response.code == 400 -> "失败：服务端不接受这份报告，已保留本地崩溃信息，可复制后反馈（400）"
                 response.code == 413 -> "失败：数据过大"
-                response.code == 429 -> "失败：请求过频"
+                response.code == 429 -> "失败：请求过频，请稍后再试"
+                response.code in 500..599 -> "失败：服务端暂时不可用，请稍后重试（${response.code}）"
                 else -> "失败：HTTP ${response.code}"
             }
             store.edit {
