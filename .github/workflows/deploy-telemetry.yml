@@ -17,7 +17,7 @@ on:
         default: 'manual'
         type: string
       mode:
-        description: 'deploy=备份+同步+重建+自检；backup=只备份并校验；inspect=只读查看 nginx；cleanup=只清理 9.9.9 合成记录'
+        description: 'deploy=部署；backup=只备份；inspect=只读看 nginx；nginx-crashes=放行崩溃排行只读接口；cleanup=清理合成记录'
         required: false
         default: deploy
         type: choice
@@ -25,6 +25,7 @@ on:
           - deploy
           - backup
           - inspect
+          - nginx-crashes
           - cleanup
 
 concurrency:
@@ -160,6 +161,53 @@ jobs:
           H="${HOST:-root@8.133.167.195}"
           ssh "$H" 'nginx -v 2>&1; echo "--- files ---"; ls -l /etc/nginx/conf.d /etc/nginx/sites-enabled 2>/dev/null || true'
           ssh "$H" 'nginx -T 2>/dev/null | grep -n -i -B 8 -A 30 "telemetry" | head -200'
+
+      - name: Allow crash ranking endpoint in nginx
+        if: ${{ inputs.mode == 'nginx-crashes' }}
+        env:
+          HOST: ${{ secrets.MIRROR_HOST }}
+        run: |
+          set -euo pipefail
+          H="${HOST:-root@8.133.167.195}"
+          # nginx 用显式白名单放行 admin 只读接口，/admin/api/crashes 是 #756 新增的，
+          # 没进名单就会 403。这里只加一条 exact location，改前备份、nginx -t 失败即回滚。
+          ssh "$H" "python3 -" <<'PY'
+          import datetime, shutil, subprocess, sys
+
+          CONF = "/etc/nginx/conf.d/mate-https.conf"
+          text = open(CONF, encoding="utf-8").read()
+          if "/telemetry/admin/api/crashes" in text:
+              print("already present, nothing to do")
+          else:
+              marker = "    # 诊断日志：列表与单条下载，同样只放行只读接口"
+              if marker not in text:
+                  print("ERROR marker not found"); sys.exit(1)
+              block = (
+                  "    # 崩溃指纹排行（#756）：只读聚合，不含逐设备记录；与统计看板同档限流\n"
+                  "    location = /telemetry/admin/api/crashes {\n"
+                  "        limit_req zone=rmtelconsole burst=5 nodelay;\n"
+                  "        access_log off;\n"
+                  "        proxy_set_header Host $host;\n"
+                  "        proxy_set_header X-Forwarded-For \"\";\n"
+                  "        proxy_pass http://127.0.0.1:18080/admin/api/crashes;\n"
+                  "    }\n\n"
+              )
+              backup = CONF + ".bak.crashes." + datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+              shutil.copy2(CONF, backup)
+              print("backup:", backup)
+              open(CONF, "w", encoding="utf-8").write(text.replace(marker, block + marker, 1))
+              print("patched")
+          test = subprocess.run(["nginx", "-t"], capture_output=True, text=True)
+          print(test.stdout, test.stderr)
+          if test.returncode != 0:
+              if "backup" in dir():
+                  shutil.copy2(backup, CONF)
+                  print("nginx -t failed, restored", backup)
+              sys.exit(1)
+          subprocess.run(["nginx", "-s", "reload"], check=True)
+          print("reloaded")
+          PY
+          ssh "$H" 'sleep 2; curl -s -o /dev/null -w "localhost crashes: %{http_code}\n" https://127.0.0.1/telemetry/admin/api/crashes'
 
       - name: Sync source (keep server-side .env, keys, data)
         if: ${{ inputs.mode == 'deploy' }}
