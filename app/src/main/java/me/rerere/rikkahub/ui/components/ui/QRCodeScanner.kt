@@ -58,8 +58,10 @@ import kotlinx.coroutines.awaitCancellation
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.theme.RmTheme
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 /**
  * 全屏扫描二维码，识别到内容后回调一次 [onResult]。
@@ -101,14 +103,14 @@ fun QRCodeScannerDialog(
                 modifier = Modifier
                     .align(Alignment.Center)
                     .size(240.dp)
-                    .border(2.dp, Color.White.copy(alpha = 0.8f), RoundedCornerShape(28.dp))
+                    .border(2.dp, Color.White.copy(alpha = 0.8f), RoundedCornerShape(RmTheme.shapes.xl.dp))
             )
             IconButton(
                 onClick = onDismissRequest,
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .statusBarsPadding()
-                    .padding(8.dp)
+                    .padding(RmSpace.Sm.value)
             ) {
                 Icon(HugeIcons.Cancel01, stringResource(R.string.cancel), tint = Color.White)
             }
@@ -121,7 +123,7 @@ fun QRCodeScannerDialog(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(32.dp)
+                    .padding(RmSpace.Xxxl.value)
             )
         }
     }

@@ -36,6 +36,7 @@ import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.model.Tag
 import kotlin.uuid.Uuid
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 @Composable
 fun TagsInput(
@@ -51,8 +52,8 @@ fun TagsInput(
 
     FlowRow(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
         itemVerticalAlignment = Alignment.CenterVertically
     ) {
         // 显示已选择的tags
@@ -86,7 +87,7 @@ fun TagsInput(
                 imageVector = HugeIcons.Add01,
                 contentDescription = stringResource(R.string.add),
                 modifier = Modifier
-                    .padding(6.dp)
+                    .padding(RmSpace.Tight.value)
                     .size(16.dp),
                 tint = MaterialTheme.colorScheme.primary
             )
@@ -120,8 +121,8 @@ fun TagsInput(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         unselectedTags.forEach { tag ->

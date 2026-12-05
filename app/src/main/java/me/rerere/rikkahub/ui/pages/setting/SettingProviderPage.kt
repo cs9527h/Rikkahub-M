@@ -25,8 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
@@ -552,17 +551,15 @@ private fun ProviderItem(
     onClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(RmTheme.shapes.lg.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (provider.enabled) {
-                CustomColors.listItemColors.containerColor
-            } else MaterialTheme.colorScheme.errorContainer,
-        ),
+    Surface(
         onClick = {
             onClick()
-        }
+        },
+        modifier = modifier,
+        shape = RoundedCornerShape(RmTheme.shapes.lg.dp),
+        color = if (provider.enabled) {
+            CustomColors.listItemColors.containerColor
+        } else MaterialTheme.colorScheme.errorContainer,
     ) {
         Row(
             modifier = Modifier.padding(start = RmSpace.Lg.value, top = RmSpace.Md.value, end = RmSpace.Xs.value, bottom = RmSpace.Md.value),

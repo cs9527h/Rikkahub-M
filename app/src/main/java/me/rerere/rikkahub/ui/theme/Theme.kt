@@ -7,7 +7,6 @@ import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
@@ -130,7 +129,9 @@ fun RikkahubTheme(
             colorScheme = colorSchemeConverted,
             typography = Typography,
             shapes = shapes,
-            motionScheme = MotionScheme.expressive(),
+            // RM-011：动效也接到 token 层。之前这里是 Material 自带的 MotionScheme.expressive()，
+            // 于是 38 处 MaterialTheme.motionScheme.* 全走 Material 默认弹簧，RmMotionTokens 成了摆设。
+            motionScheme = RmMotionScheme,
         ) {
             CompositionLocalProvider(
                 LocalTextSelectionColors provides textSelectionColors,

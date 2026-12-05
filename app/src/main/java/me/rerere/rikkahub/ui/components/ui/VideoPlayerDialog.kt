@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -41,6 +40,7 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.rikkahub.R
 import java.io.File
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 /**
  * 全屏循环播放一个本地视频文件。设备解不了这个视频时给出提示，并可以交给其他应用打开。
@@ -94,8 +94,8 @@ fun VideoPlayerDialog(
                 Column(
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .padding(32.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                        .padding(RmSpace.Xxxl.value),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
@@ -122,7 +122,7 @@ fun VideoPlayerDialog(
                 onClick = onDismissRequest,
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(8.dp)
+                    .padding(RmSpace.Sm.value)
             ) {
                 Icon(HugeIcons.Cancel01, stringResource(R.string.cancel), tint = Color.White)
             }

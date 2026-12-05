@@ -56,6 +56,7 @@ import me.rerere.ui.table.DataTable
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.max
 import me.rerere.bettertext.markdown.Markdown as BetterMarkdown
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 /**
  * 用 Material 3 主题渲染 Markdown，解析和排版交给 BetterText 的 Markdown 模块。
@@ -181,7 +182,7 @@ object MaterialMarkdownDefaults {
                     .clip(MaterialTheme.shapes.small)
                     .clickable { expanded = !expanded }
                     .padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
@@ -210,8 +211,8 @@ object MaterialMarkdownDefaults {
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Column(
-                modifier = Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(RmSpace.Md.value),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             ) {
                 block.language?.let { language ->
                     Text(
@@ -242,7 +243,7 @@ object MaterialMarkdownDefaults {
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(

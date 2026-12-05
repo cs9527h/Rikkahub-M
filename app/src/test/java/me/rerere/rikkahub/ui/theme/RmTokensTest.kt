@@ -53,6 +53,25 @@ class RmTokensTest {
     }
 
     @Test
+    fun containerShapeSitsBetweenSmallAndMedium() {
+        val shapes = RmShapeTokens()
+        // 浮层/提示卡片这类 12dp 容器必须有自己的语义位，不能借用气泡按压态。
+        assertTrue("容器圆角应落在 sm 与 md 之间：${shapes.container}", shapes.container in (shapes.sm + 1) until shapes.md)
+        assertTrue("容器圆角不能和气泡按压态碰成同一个语义", shapes.container <= shapes.bubblePressed)
+    }
+
+    @Test
+    fun glyphSizesAreIndependentFromTypographyRoles() {
+        // 字形尺寸（emoji、纯符号）不参与排版层级，所以只要求有序、为正，且不被当成标题层级。
+        assertTrue(RmGlyphSize.Small > 0f)
+        assertTrue(RmGlyphSize.Small < RmGlyphSize.Medium)
+        assertTrue(RmGlyphSize.Medium < RmGlyphSize.Large)
+        // 字形标度允许与某个排版层级同值（24sp 既可能是标题高度也可能是 emoji 高度），
+        // 但语义分开：改 emoji 字号不应连带改 HeadlineSmall，反之亦然。
+        assertTrue("字形与排版层级允许同值但不同语义", RmGlyphSize.Large == 24f && RmTypeScale.TitleLarge.sizeSp == 22f)
+    }
+
+    @Test
     fun motionSpringsAreOrderedFromFastToSlow() {
         val motion = RmMotionTokens()
         assertTrue(

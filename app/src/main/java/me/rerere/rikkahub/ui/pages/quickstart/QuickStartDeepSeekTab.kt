@@ -38,6 +38,7 @@ import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.utils.UiState
 import me.rerere.rikkahub.utils.openUrl
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 private const val DEEPSEEK_WEB_URL = "https://chat.deepseek.com"
 private const val DEEPSEEK_API_KEYS_URL = "https://platform.deepseek.com/api_keys"
@@ -62,8 +63,8 @@ internal fun QuickStartDeepSeekTab(vm: QuickStartVM) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(RmSpace.Lg.value),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
     ) {
         QuickStartHeroCard(
             title = stringResource(R.string.quick_start_page_deepseek_title),
@@ -148,7 +149,7 @@ internal fun QuickStartDeepSeekTab(vm: QuickStartVM) {
                 description = R.string.quick_start_page_deepseek_api_desc,
                 state = if (deepSeekReady) StepState.DONE else StepState.OPTIONAL,
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value), verticalAlignment = Alignment.CenterVertically) {
                     FilledTonalButton(
                         onClick = { context.openUrl(DEEPSEEK_API_KEYS_URL) },
                         modifier = Modifier.weight(1f),

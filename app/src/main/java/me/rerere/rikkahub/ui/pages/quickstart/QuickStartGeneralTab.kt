@@ -39,6 +39,7 @@ import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.tts.provider.TTSProviderSetting
 import androidx.compose.ui.res.stringResource
 import kotlin.uuid.Uuid
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 // 必要步骤只有提供商和默认模型，搜索和语音都有不用配置就能用的默认服务
 private const val REQUIRED_STEPS = 2
@@ -63,8 +64,8 @@ internal fun QuickStartGeneralTab(vm: QuickStartVM) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(RmSpace.Lg.value),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
     ) {
         QuickStartHeroCard(
             title = stringResource(
@@ -84,7 +85,7 @@ internal fun QuickStartGeneralTab(vm: QuickStartVM) {
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
             ) {
                 LinearWavyProgressIndicator(
                     progress = { doneSteps / REQUIRED_STEPS.toFloat() },
@@ -215,7 +216,7 @@ private fun StepActionButton(
 private fun CurrentServiceRow(current: String, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
     ) {
         Text(
             text = stringResource(R.string.quick_start_page_current_service, current),

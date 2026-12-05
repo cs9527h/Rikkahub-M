@@ -52,7 +52,9 @@ import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.ui.components.ui.ImagePreviewDialog
 import me.rerere.ui.sketch.SketchDialog
 import me.rerere.rikkahub.ui.hooks.ChatInputState
+import me.rerere.rikkahub.ui.theme.RmTheme
 import org.koin.compose.koinInject
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 @Composable
 internal fun MediaFileInputRow(
@@ -131,7 +133,7 @@ internal fun MediaFileInputRow(
     }
 
     Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 6.dp, vertical = 6.dp)
@@ -150,7 +152,7 @@ internal fun MediaFileInputRow(
                         leading = {
                             Surface(
                                 modifier = Modifier.size(34.dp),
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(RmTheme.shapes.sm.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             ) {
                                 AsyncImage(
@@ -219,6 +221,7 @@ private fun AttachmentChip(
     onClick: (() -> Unit)? = null,
 ) {
     Surface(
+        // 18dp 不在形状标度上（card=16、lg=20），无等值语义档，保留既有视觉。
         modifier = Modifier
             .clip(RoundedCornerShape(18.dp))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
@@ -233,7 +236,7 @@ private fun AttachmentChip(
                 .height(44.dp)
                 .padding(start = 8.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
         ) {
             leading()
             Text(
@@ -267,7 +270,7 @@ private fun AttachmentLeadingIcon(
 ) {
     Surface(
         modifier = Modifier.size(34.dp),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(RmTheme.shapes.sm.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Box(

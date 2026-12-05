@@ -16,8 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +57,7 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 import kotlin.math.max
 import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 
 /** 统计看板接口：只读聚合数据，凭管理员令牌访问。 */
 private const val STATS_ENDPOINT = "https://8.133.167.195/telemetry/admin/api/stats?days=30"
@@ -143,11 +143,10 @@ fun SettingTelemetryStatsPage() {
         ) {
             if (token.isBlank() || editingToken) {
                 item {
-                    Card(
+                    Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        ),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        shape = RoundedCornerShape(RmTheme.shapes.md.dp),
                     ) {
                         Column(
                             modifier = Modifier.padding(RmSpace.Lg.value),
@@ -256,11 +255,10 @@ fun SettingTelemetryStatsPage() {
 @Composable
 private fun StatusCard(snapshot: TelemetryStats) {
     val color = if (snapshot.paused) MaterialTheme.colorScheme.error else Color(0xFF2E7D32)
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        ),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(RmTheme.shapes.md.dp),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = RmSpace.Lg.value, vertical = RmSpace.Md.value),
@@ -294,11 +292,10 @@ private fun StatusCard(snapshot: TelemetryStats) {
 
 @Composable
 private fun OverviewCard(snapshot: TelemetryStats) {
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        ),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(RmTheme.shapes.md.dp),
     ) {
         Column(
             modifier = Modifier.padding(RmSpace.Lg.value),
@@ -367,11 +364,10 @@ private fun DistributionCard(
     val total = sorted.sumOf { it.second }
     val visible = if (expanded) sorted else sorted.take(6)
 
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        ),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(RmTheme.shapes.md.dp),
     ) {
         Column(
             modifier = Modifier.padding(RmSpace.Lg.value),
@@ -439,11 +435,10 @@ private fun TrendCard(snapshot: TelemetryStats) {
     val peak = days.maxOfOrNull { it.second } ?: 0L
     val activeDays = snapshot.allDays.count { it.second > 0 }
 
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        ),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(RmTheme.shapes.md.dp),
     ) {
         Column(
             modifier = Modifier.padding(RmSpace.Lg.value),

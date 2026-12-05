@@ -21,6 +21,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import me.rerere.ai.provider.Currency
 import me.rerere.ai.provider.ModelPricing
+import me.rerere.rikkahub.ui.theme.RmSpace
 import kotlin.uuid.Uuid
 
 /**
@@ -45,7 +46,7 @@ private fun PricingBody(
     pricing: ModelPricing,
     onChange: (ModelPricing) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)) {
         Text("费用（可选）", style = MaterialTheme.typography.titleMedium)
         Text(
             "每百万 Token 的单价，仅用于统计页估算；不会改变请求内容。",
