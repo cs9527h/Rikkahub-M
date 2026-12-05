@@ -2,8 +2,8 @@
   "schema": 1,
   "source": "docs/OPTIMIZATION_PLAN.md",
   "total": 85,
-  "checked": 83,
-  "plan_header_count": 83,
+  "checked": 84,
+  "plan_header_count": 84,
   "items": [
     {
       "id": "RM-001",
@@ -1358,7 +1358,7 @@
     },
     {
       "id": "RM-073",
-      "checked": false,
+      "checked": true,
       "evidence": {
         "prs": [
           346,
@@ -1371,9 +1371,7 @@
       "limits": [
         "剩余可观收益分别属于发布形态与 web 资源路由的产品决策，未做"
       ],
-      "blockers": [
-        "release"
-      ],
+      "blockers": [],
       "evidence_gap": false,
       "deferred": [],
       "note": "**APK瘦身** — 保留功能语言及ABI，按实测决定目标。、一次性自签 keystore、`jniLibs.useLegacyPackaging=true`，与发布同口径，基线见 `docs/perf/APK_SIZE_BASELINE.md`；旧记录里的 githubDebug 63,002,286 字节是不裁剪"
