@@ -26,6 +26,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -813,25 +814,31 @@ internal fun DrawerAction(
     onClick: () -> Unit,
 ) {
     // 纯图标：不渲染可见文字，label 只作为无障碍名称（读屏念得出「统计」「设置」）。
+    // 没有可见文字不等于没有提示：长按仍给出 Tooltip；命中区域由
+    // minimumInteractiveComponentSize 撑到 48dp，不为「更紧凑」牺牲可点性。
     Column(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .clip(MaterialTheme.shapes.medium)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label }
             .padding(vertical = RmSpace.Xs.value),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Surface(
-            color = MaterialTheme.colorScheme.primaryContainer,
-            shape = CircleShape,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ) {
-            Box(
-                modifier = Modifier
-                    .padding(RmSpace.Snug.value)
-                    .size(RmTheme.sizes.iconLarge.dp),
+        Tooltip(tooltip = { Text(label) }) {
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                shape = CircleShape,
+                contentColor = MaterialTheme.colorScheme.onSurface,
             ) {
-                icon()
+                Box(
+                    modifier = Modifier
+                        .padding(RmSpace.Snug.value)
+                        .size(RmTheme.sizes.iconLarge.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    icon()
+                }
             }
         }
     }
