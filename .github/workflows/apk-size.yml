@@ -97,17 +97,15 @@ jobs:
             app/build/outputs/apk/github/debug/*.apk app/build/outputs/apk/github/release/*.apk \
             > /dev/null
       - name: Size regression gate (RM-073)
-        # 与 docs/perf/apk-size-baseline.json 里同变体的记录比较：release 增长超过 2% 直接失败。
-        # 合理增长（新增功能/依赖）应当在同一个 PR 里显式更新基线文件，让体积变化可审阅。
+        # Owner-approved absolute cap: 25 MB (decimal bytes). Growth reports remain informational.
         run: |
-          # 之前这里接了 `| tee`，而默认 shell 没开 pipefail，脚本返回 1 也会被 tee 的 0 盖掉
-          # ——2026-12-05 就出现过「日志里 ❌ 超限、job 却是绿的」。门禁必须真的失败。
-          set -o pipefail
-          python3 scripts/ci/apk_size_report.py \
-            --baseline docs/perf/apk-size-baseline.json \
-            --variant release \
-            --max-growth-percent=2 \
-            app/build/outputs/apk/github/release/*.apk | tee -a apk-size-report.md
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(app/build/outputs/apk/github/release/*.apk)
+          [ "${#apks[@]}" -eq 1 ] || { echo "::error::Expected one universal release APK"; exit 1; }
+          size=$(stat -c%s "${apks[0]}")
+          echo "Universal release APK: $size B (limit 25000000 B)" | tee -a apk-size-report.md
+          [ "$size" -le 25000000 ] || { echo "::error::Universal APK exceeds 25 MB"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

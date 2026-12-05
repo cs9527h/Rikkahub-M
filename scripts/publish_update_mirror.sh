@@ -90,6 +90,11 @@ NGINX
 
 if [[ "${3:-}" == "--deploy" || "${2:-}" == "--deploy" ]]; then
   HOST=${MIRROR_HOST:-root@8.133.167.195}
+  APK_NAME="Rikkahub-M-${VERSION}.apk"
+  LOCAL_SHA=$(sha256sum "$OUT_DIR/$APK_NAME" | cut -d' ' -f1)
+  LOCAL_SIZE=$(stat -c%s "$OUT_DIR/$APK_NAME")
+  echo "本地产物：$APK_NAME  ${LOCAL_SIZE} B  sha256=${LOCAL_SHA}"
+
   ssh "$HOST" 'mkdir -p /var/www/updates/notes'
   # 用户版说明（新增/优化/修复/其他）放进 notes/，服务端重建清单时按版本取用
   python3 - "$VERSION" > "$OUT_DIR/notes-$VERSION.md" <<'PYNOTES'
@@ -99,13 +104,62 @@ data = json.loads(pathlib.Path("app/src/main/assets/updates.json").read_text(enc
 body = next((r.get("body", "") for r in data["releases"] if r.get("version") == version), "")
 sys.stdout.write(body)
 PYNOTES
-  scp "$OUT_DIR/Rikkahub-M-${VERSION}.apk" "$OUT_DIR/notes-$VERSION.md" "$HOST:/var/www/updates/"
-  # scp 落盘是 600，nginx worker 读不到会返回 403（0.8.0 首次上传就踩到了）
-  ssh "$HOST" "chmod 644 /var/www/updates/Rikkahub-M-${VERSION}.apk /var/www/updates/manifest.json"
-  ssh "$HOST" "mv /var/www/updates/notes-$VERSION.md /var/www/updates/notes/$VERSION.md"
-  # 远端重建清单用独立脚本文件，避免 heredoc 经 ssh 传输时被去引号
+
+  # 1) 先传到临时名（同一文件系统的隐藏文件），校验通过后才原子 mv 到正式名。
+  #    直接 scp 覆盖正式路径会有"下载到半个包"的窗口，也会在失败时留下坏包。
+  INCOMING=".incoming-${APK_NAME}"
+  scp "$OUT_DIR/$APK_NAME" "$HOST:/var/www/updates/$INCOMING"
+
+  ssh "$HOST" "bash -s -- '$INCOMING' '$APK_NAME' '$LOCAL_SHA' '$LOCAL_SIZE' '$VERSION'" <<'PYREMOTE'
+set -euo pipefail
+INCOMING="$1"; FINAL="$2"; EXPECT="$3"; EXPECT_SIZE="$4"; VERSION="$5"
+cd /var/www/updates
+[ -f "$INCOMING" ] || { echo "ERROR: 临时 APK 不存在"; exit 1; }
+ACTUAL=$(sha256sum "$INCOMING" | cut -d' ' -f1)
+ACTUAL_SIZE=$(stat -c%s "$INCOMING")
+if [ "$ACTUAL" != "$EXPECT" ] || [ "$ACTUAL_SIZE" != "$EXPECT_SIZE" ]; then
+  rm -f "$INCOMING"
+  echo "ERROR: 传输后校验不符 expected $EXPECT_SIZE/$EXPECT actual $ACTUAL_SIZE/$ACTUAL"
+  exit 1
+fi
+if [ -f "$FINAL" ]; then
+  EXISTING=$(sha256sum "$FINAL" | cut -d' ' -f1)
+  if [ "$EXISTING" = "$ACTUAL" ]; then
+    # 同一版本、同一内容：幂等重发，不产生新写入
+    rm -f "$INCOMING"
+    echo "already-present: $FINAL $EXISTING"
+  else
+    rm -f "$INCOMING"
+    echo "ERROR: $VERSION 已存在且内容不同（已有 ${EXISTING:0:16}，本次 ${ACTUAL:0:16}）——拒绝覆盖已发布的同版本产物"
+    exit 1
+  fi
+else
+  chmod 644 "$INCOMING"
+  mv -f "$INCOMING" "$FINAL"   # 同目录 rename，原子
+  echo "uploaded: $FINAL $ACTUAL"
+fi
+PYREMOTE
+
+  # 2) 说明文件同样"同版本同内容才接受"，避免镜像更新日志和 GitHub 悄悄分叉。
+  #    放在 APK 通过之后上传，APK 被拒时不会在服务器留下任何临时文件。
+  NOTES_IN=".incoming-notes-$VERSION.md"
+  scp "$OUT_DIR/notes-$VERSION.md" "$HOST:/var/www/updates/$NOTES_IN"
+  ssh "$HOST" "bash -s -- '$NOTES_IN' 'notes/$VERSION.md'" <<'PYREMOTE'
+set -euo pipefail
+cd /var/www/updates
+IN="$1"; OUT="$2"
+if [ -f "$OUT" ] && ! cmp -s "$IN" "$OUT"; then
+  rm -f "$IN"
+  echo "ERROR: $OUT 已存在且内容不同，拒绝覆盖"
+  exit 1
+fi
+mv -f "$IN" "$OUT" && chmod 644 "$OUT"
+echo "notes: $OUT"
+PYREMOTE
+
+  # 3) 远端重建清单用独立脚本文件，避免 heredoc 经 ssh 传输时被去引号
   cat > "$OUT_DIR/rebuild-manifest.py" <<'PYREMOTE'
-import datetime, hashlib, json, pathlib
+import datetime, hashlib, json, os, pathlib, tempfile
 
 base = pathlib.Path('/var/www/updates')
 manifest_path = base / 'manifest.json'
@@ -149,17 +203,40 @@ for release in releases:
     expected = f"Rikkahub-M-{release['version']}.apk"
     if release['apkUrl'].rsplit('/', 1)[-1] != expected:
         raise SystemExit(f"manifest 自检失败：{release['version']} 指向 {release['apkUrl']}")
+    if not (base / expected).is_file():
+        raise SystemExit(f"manifest 自检失败：缺少 {expected}")
 
-manifest_path.write_text(json.dumps({
+payload = json.dumps({
     'format': 1,
     'updatedAt': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
     'releases': releases,
-}, ensure_ascii=False, indent=2), encoding='utf-8')
+}, ensure_ascii=False, indent=2)
+# 原子替换：nginx 只可能读到旧清单或新清单，不会读到半截 JSON
+fd, tmp = tempfile.mkstemp(dir=str(base), prefix='.manifest-', suffix='.json')
+with os.fdopen(fd, 'w', encoding='utf-8') as handle:
+    handle.write(payload)
+    handle.flush()
+    os.fsync(handle.fileno())
+os.chmod(tmp, 0o644)
+os.replace(tmp, manifest_path)
 latest = releases[-1] if releases else {}
 print('deployed latest:', latest.get('version'), latest.get('apkSize'), str(latest.get('sha256'))[:16])
 PYREMOTE
   scp "$OUT_DIR/rebuild-manifest.py" "$HOST:/tmp/rebuild-manifest.py"
   ssh "$HOST" "python3 /tmp/rebuild-manifest.py && chown www-data:www-data /var/www/updates/manifest.json && chmod 644 /var/www/updates/manifest.json"
+
+  # 4) 把这次发布登记到统计服务，否则新版本客户端的 ping 会被"未登记版本"闸门丢弃
+  #    （#817）。令牌只从服务器自己的 .env 读，不进日志、不进仓库。
+  if [[ "$VERSION" != *-* ]]; then
+    PUBLISHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    ssh "$HOST" "set -e; TOKEN=\$(sed -n 's/^TELEMETRY_ADMIN_TOKEN=//p' /opt/rm-telemetry/.env); \
+      test -n \"\$TOKEN\" || { echo 'ERROR: 服务器 .env 缺 TELEMETRY_ADMIN_TOKEN'; exit 1; }; \
+      curl --fail --silent --show-error --retry 3 -o /dev/null -w 'release-registered %{http_code}\n' \
+        -X POST http://127.0.0.1:18080/admin/api/releases \
+        -H \"Authorization: Bearer \$TOKEN\" -H 'Content-Type: application/json' \
+        -d '{\"version\":\"$VERSION\",\"released_at\":\"$PUBLISHED_AT\"}'"
+  fi
+
   echo "已上传到 $HOST:/var/www/updates 并重建 manifest。"
 else
   echo "生成完毕，未部署。部署：bash scripts/publish_update_mirror.sh $VERSION dist/Rikkahub-M-$VERSION.apk --deploy"

@@ -197,6 +197,9 @@ jobs:
           apks=("$APK_DIR"/*.apk)
           [ "${#apks[@]}" -eq 1 ] || { echo "::error::Expected exactly one universal APK"; exit 1; }
           apk=${apks[0]}
+          size=$(stat -c%s "$apk")
+          echo "Signed universal APK: $size B (limit 25000000 B)"
+          [ "$size" -le 25000000 ] || { echo "::error::Universal APK exceeds 25 MB"; exit 1; }
           test -x "$APKANALYZER"
           test "$("$APKANALYZER" manifest version-name "$apk")" = "$VERSION"
           test "$("$APKANALYZER" manifest version-code "$apk")" -gt 91
@@ -401,6 +404,16 @@ jobs:
           gh api "/repos/$GH_REPO" -q '.permissions' || true
           gh api "/repos/$GH_REPO/actions/permissions/workflow" || true
 
+      - name: Require domestic mirror credentials for stable release
+        env:
+          MIRROR_SSH_KEY: ${{ secrets.MIRROR_SSH_KEY }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+          if [[ "$VERSION" != *-* && "${PRERELEASE:-false}" != "true" ]]; then
+            [ -n "${MIRROR_SSH_KEY:-}" ] || { echo "::error::Domestic mirror credentials missing; stable release blocked"; exit 1; }
+          fi
+
       - name: Publish verified release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -456,18 +469,21 @@ jobs:
               sleep 5
             done
           fi
-      - name: Publish to domestic update mirror (optional)
-        # 备用更新源长期停在 0.8.3 的原因之一：这一步从来没接进流水线，全靠手动。
-        # 配好 MIRROR_SSH_KEY 后每次正式发布都会同步 APK + 重建 manifest。
+      - name: Publish and verify domestic update mirror
+        # Stable releases require both sources; never publish an internal candidate to the mirror.
+        if: ${{ inputs.prerelease != true }}
         env:
           MIRROR_SSH_KEY: ${{ secrets.MIRROR_SSH_KEY }}
           MIRROR_HOST: ${{ secrets.MIRROR_HOST }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          if [ -z "${MIRROR_SSH_KEY:-}" ]; then
-            echo "未配置 MIRROR_SSH_KEY，跳过备用源更新（不影响 GitHub 发布）"
-            exit 0
-          fi
+          [[ "$VERSION" != *-* ]] || exit 0
+          [ -n "${MIRROR_SSH_KEY:-}" ] || { echo "::error::Domestic mirror credentials missing"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/public-release"
+          gh release download "v${VERSION}" --repo "$GH_REPO" --pattern "Rikkahub-M-${VERSION}.apk" --dir "$RUNNER_TEMP/public-release"
+          cmp "dist/Rikkahub-M-${VERSION}.apk" "$RUNNER_TEMP/public-release/Rikkahub-M-${VERSION}.apk"
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
           printf '%s\n' "$MIRROR_SSH_KEY" > ~/.ssh/id_mirror && chmod 600 ~/.ssh/id_mirror
           HOST="${MIRROR_HOST:-root@8.133.167.195}"
@@ -479,5 +495,7 @@ jobs:
             echo "  ConnectTimeout 20"
           } >> ~/.ssh/config
           bash scripts/publish_update_mirror.sh "$VERSION" "dist/Rikkahub-M-${VERSION}.apk" --deploy
-          curl -fsSk "https://${HOST#*@}/updates/manifest.json" \
-            | python3 -c "import json,sys; d=json.load(sys.stdin); v=d['releases'][-1]['version']; print('mirror latest:', v); sys.exit(0 if v=='$VERSION' else 1)"
+          MIRROR_BASE=https://8.133.167.195/updates
+          curl --fail --silent --show-error --retry 3 --connect-timeout 20 --max-time 120 "$MIRROR_BASE/manifest.json" -o "$RUNNER_TEMP/mirror-manifest.json"
+          curl --fail --silent --show-error --retry 3 --connect-timeout 20 --max-time 120 "$MIRROR_BASE/Rikkahub-M-${VERSION}.apk" -o "$RUNNER_TEMP/mirror.apk"
+          python3 scripts/verify_update_mirror.py "$VERSION" "$RUNNER_TEMP/mirror-manifest.json" "dist/Rikkahub-M-${VERSION}.apk" "$RUNNER_TEMP/mirror.apk"
