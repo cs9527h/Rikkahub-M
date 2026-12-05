@@ -122,7 +122,7 @@ def test_public_feed_never_exposes_contact(tmp_path, monkeypatch):
 def test_public_feed_respects_opt_in_and_resolution(tmp_path, monkeypatch):
     client = make_client(tmp_path, monkeypatch)
     public = submit(client, visibility="public", body="希望增加导出为 Markdown 的选项。")
-    submit(client, body="这条是私密的，不该出现。")
+    private = submit(client, body="这条是私密的，不该出现。")
 
     items = client.get("/v1/feedback/public").json()["items"]
     assert [item["public_id"] for item in items] == [public["public_id"]]
@@ -130,7 +130,20 @@ def test_public_feed_respects_opt_in_and_resolution(tmp_path, monkeypatch):
     items = client.get("/admin/api/feedback", headers=admin_headers()).json()["items"]
     feedback_id = next(item["id"] for item in items if item["public_id"] == public["public_id"])
     client.patch(f"/admin/api/feedback/{feedback_id}", json={"status": "resolved"}, headers=admin_headers())
-    assert client.get("/v1/feedback/public").json()["items"] == []
+    # 2.2.0 起已解决不再立刻消失：留在公开流 180 天，可看到开发者回复，之后由清理任务归档
+    items = client.get("/v1/feedback/public").json()["items"]
+    assert [item["public_id"] for item in items] == [public["public_id"]]
+    assert items[0]["status"] == "resolved"
+
+    # 任何人可匿名点开公开条目，看不到联系方式与截图
+    anon = client.get(f"/v1/feedback/{public['public_id']}")
+    assert anon.status_code == 200
+    assert anon.json()["contact"] is None
+    assert anon.json()["attachments"] == []
+    assert anon.json()["read_only"] is True
+
+    # 私有条目匿名拿不到内容
+    assert client.get(f"/v1/feedback/{private['public_id']}").status_code == 403
 
 
 def test_public_feed_can_search(tmp_path, monkeypatch):
@@ -773,3 +786,47 @@ def test_init_db_migrates_old_feedback_table(tmp_path, monkeypatch):
         row = opened.execute("SELECT * FROM feedback WHERE public_id = 'FB-OLD-1'").fetchone()
         assert row["title"] is None
         assert row["pinned"] == 0
+
+
+def test_purge_archives_before_delete_and_restore(tmp_path, monkeypatch):
+    client = make_client(tmp_path, monkeypatch)
+    created = submit(
+        client,
+        visibility="public",
+        body="归档前的正文，恢复后要能原样看到。",
+        contact="me@example.com",
+    )
+    feedback_id = next(
+        item["id"]
+        for item in client.get("/admin/api/feedback", headers=admin_headers()).json()["items"]
+    )
+    client.post(
+        f"/admin/api/feedback/{feedback_id}/reply",
+        json={"body": "开发者回复：下个版本修。"},
+        headers=admin_headers(),
+    )
+
+    from app import db, feedback
+
+    with db.connect() as connection:
+        assert feedback.purge_older_than(connection, days=-1, dry_run=False) >= 1
+        assert connection.execute("SELECT COUNT(*) AS n FROM feedback").fetchone()["n"] == 0
+        archived = feedback.list_archive(connection)
+        assert [item["public_id"] for item in archived] == [created["public_id"]]
+        assert archived[0]["excerpt"].startswith("归档前的正文")
+
+        # 恢复：正文、状态、回复都在，编号不变，归档记录清掉
+        row = feedback.restore_archive(connection, archived[0]["archive_id"])
+        assert row["public_id"] == created["public_id"]
+        detail = feedback.feedback_detail(connection, row)
+        assert detail["contact"] == "me@example.com"
+        assert [message["role"] for message in detail["messages"]] == ["admin"]
+        assert feedback.list_archive(connection) == []
+
+    # 恢复后原凭证仍然能查到自己的反馈
+    own = client.get(
+        f"/v1/feedback/{created['public_id']}",
+        headers={"X-Feedback-Token": created["query_token"]},
+    )
+    assert own.status_code == 200
+    assert own.json()["body"].startswith("归档前的正文")

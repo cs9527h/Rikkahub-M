@@ -458,6 +458,15 @@ def feedback_detail(connection, row) -> dict[str, Any]:
     }
 
 
+def public_feedback_detail(connection, row) -> dict[str, Any]:
+    """任何人可看的公开详情：正文 + 公开回复，永远不带联系方式与截图。"""
+    detail = feedback_detail(connection, row)
+    detail["contact"] = None
+    detail["attachments"] = []
+    detail["read_only"] = True
+    return detail
+
+
 def add_message(connection, row, *, role: str, body: str) -> None:
     now = _now()
     connection.execute(
@@ -515,8 +524,9 @@ def list_public(
 ) -> tuple[list[dict[str, Any]], bool]:
     limit = max(1, min(limit, MAX_PAGE))
     sql = (
+        # 已解决的条目继续留在公开流里 180 天（之后归档再清），
+        # 这样别人点开能看到开发者最后怎么回的，而不是问题一解决就消失。
         "SELECT * FROM feedback WHERE visibility = 'public' "
-        "AND status != 'resolved' "
     )
     params: list[Any] = []
     sql += _pinned_page_clause(before_id, before_pinned, params)
@@ -652,14 +662,145 @@ def list_announcements(connection, *, only_published: bool) -> list[dict[str, An
     return [announcement_dict(row) for row in connection.execute(sql).fetchall()]
 
 
+def _archive_payload(connection, row) -> dict[str, Any]:
+    """把一条反馈连同回复、截图字节整体序列化，供后台恢复。"""
+    messages = [
+        {
+            "role": message["role"],
+            "body": message["body"],
+            "created_at": message["created_at"],
+        }
+        for message in connection.execute(
+            "SELECT role, body, created_at FROM feedback_messages WHERE feedback_id = ? ORDER BY id",
+            (row["id"],),
+        ).fetchall()
+    ]
+    attachments = [
+        {
+            "mime": attachment["mime"],
+            "size": attachment["size"],
+            "sha256": attachment["sha256"],
+            "created_at": attachment["created_at"],
+            "bytes": base64.b64encode(attachment["bytes"]).decode("ascii"),
+        }
+        for attachment in connection.execute(
+            "SELECT mime, size, sha256, created_at, bytes FROM feedback_attachments WHERE feedback_id = ? ORDER BY id",
+            (row["id"],),
+        ).fetchall()
+    ]
+    return {
+        "feedback": {key: row[key] for key in row.keys() if key != "id"},
+        "messages": messages,
+        "attachments": attachments,
+    }
+
+
+def archive_feedback(connection, row, *, reason: str = "retention") -> None:
+    """删除前先留一份完整快照；同一 public_id 只留最早那份，重复清理不会覆盖。"""
+    payload = json.dumps(_archive_payload(connection, row), ensure_ascii=False)
+    connection.execute(
+        "INSERT OR IGNORE INTO feedback_archive (public_id, payload, reason, created_at, archived_at) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (row["public_id"], payload, reason, row["created_at"], _now()),
+    )
+
+
+def list_archive(connection, *, limit: int = 50) -> list[dict[str, Any]]:
+    limit = max(1, min(limit, MAX_PAGE))
+    rows = connection.execute(
+        "SELECT id, public_id, reason, created_at, archived_at, payload "
+        "FROM feedback_archive ORDER BY id DESC LIMIT ?",
+        (limit,),
+    ).fetchall()
+    items = []
+    for row in rows:
+        try:
+            snapshot = json.loads(row["payload"])
+            feedback = snapshot.get("feedback", {})
+        except (json.JSONDecodeError, TypeError):
+            feedback = {}
+        items.append(
+            {
+                "archive_id": row["id"],
+                "public_id": row["public_id"],
+                "reason": row["reason"],
+                "category": feedback.get("category"),
+                "title": feedback.get("title"),
+                "excerpt": (feedback.get("body") or "")[:160],
+                "status": feedback.get("status"),
+                "visibility": feedback.get("visibility"),
+                "created_at": row["created_at"],
+                "archived_at": row["archived_at"],
+            }
+        )
+    return items
+
+
+def restore_archive(connection, archive_id: int):
+    """把归档快照写回反馈表（含凭证哈希、回复与截图），返回新的 feedback 行。"""
+    archived = connection.execute(
+        "SELECT payload FROM feedback_archive WHERE id = ?", (archive_id,)
+    ).fetchone()
+    if archived is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "归档不存在")
+    snapshot = json.loads(archived["payload"])
+    feedback = snapshot.get("feedback") or {}
+    public_id = feedback.get("public_id")
+    if not public_id:
+        raise HTTPException(status.HTTP_409_CONFLICT, "归档数据不完整")
+    if get_by_public_id(connection, public_id) is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "同编号反馈已存在，无需恢复")
+    columns = [
+        "public_id", "token_hash", "category", "title", "body", "contact",
+        "app_version", "sdk_major", "locale", "diagnostics", "visibility",
+        "status", "pinned", "created_at", "updated_at",
+    ]
+    values = [feedback.get(column) for column in columns]
+    # NOT NULL 列给回退值，避免旧快照字段缺失时 500
+    for index, column in enumerate(columns):
+        if values[index] is None and column in {"token_hash", "category", "body", "app_version", "sdk_major"}:
+            values[index] = "" if column != "sdk_major" else 0
+    cursor = connection.execute(
+        f"INSERT INTO feedback ({', '.join(columns)}) VALUES ({', '.join('?' for _ in columns)})",
+        values,
+    )
+    new_id = cursor.lastrowid
+    for message in snapshot.get("messages") or []:
+        connection.execute(
+            "INSERT INTO feedback_messages (feedback_id, role, body, created_at) VALUES (?, ?, ?, ?)",
+            (new_id, message.get("role", "user"), message.get("body", ""), message.get("created_at") or _now()),
+        )
+    for attachment in snapshot.get("attachments") or []:
+        try:
+            raw = base64.b64decode(attachment.get("bytes") or "", validate=True)
+        except (binascii.Error, ValueError):
+            continue
+        connection.execute(
+            "INSERT INTO feedback_attachments (feedback_id, mime, size, sha256, bytes, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                new_id,
+                attachment.get("mime") or "application/octet-stream",
+                len(raw),
+                attachment.get("sha256") or hashlib.sha256(raw).hexdigest(),
+                raw,
+                attachment.get("created_at") or _now(),
+            ),
+        )
+    connection.execute("DELETE FROM feedback_archive WHERE id = ?", (archive_id,))
+    return connection.execute("SELECT * FROM feedback WHERE id = ?", (new_id,)).fetchone()
+
+
 def purge_older_than(connection, days: int, *, dry_run: bool = False) -> int:
     cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat(timespec="seconds")
     rows = connection.execute(
-        "SELECT id FROM feedback WHERE created_at < ?", (cutoff,)
+        "SELECT * FROM feedback WHERE created_at < ?", (cutoff,)
     ).fetchall()
     if dry_run:
         return len(rows)
     for row in rows:
+        # 先归档再删：180 天后公开流里看不到，但后台还能整条恢复
+        archive_feedback(connection, row)
         delete_feedback(connection, row["id"])
     return len(rows)
 
@@ -794,8 +935,14 @@ def register(
     ) -> dict[str, Any]:
         _limit(request, owner_limiter)
         with db.connect() as connection:
-            row = authorize(connection, public_id, token)
-            return feedback_detail(connection, row)
+            if token:
+                return feedback_detail(connection, authorize(connection, public_id, token))
+            # 公开条目允许匿名只读：不带凭证只能看 public，且响应里没有联系方式和截图
+            row = get_by_public_id(connection, public_id)
+            if row is None or row["visibility"] != "public":
+                # 与「凭证不符」同一个出口，避免编号被拿来探测私有条目是否存在
+                raise HTTPException(status.HTTP_403_FORBIDDEN, "该反馈不公开")
+            return public_feedback_detail(connection, row)
 
     @app.post("/v1/feedback/{public_id}/messages", status_code=status.HTTP_201_CREATED)
     async def append_message(
@@ -881,6 +1028,19 @@ def register(
                 raise HTTPException(status.HTTP_404_NOT_FOUND, "反馈不存在")
             add_message(connection, row, role="admin", body=payload.body)
             return feedback_detail(connection, get_by_public_id(connection, row["public_id"]))
+
+    @app.get("/admin/api/feedback/archive", dependencies=[admin_gate()])
+    def admin_archive_list(limit: int = Query(default=50)) -> dict[str, Any]:
+        with db.connect() as connection:
+            return {"items": list_archive(connection, limit=limit)}
+
+    @app.post("/admin/api/feedback/archive/{archive_id}/restore", dependencies=[admin_gate()])
+    def admin_archive_restore(archive_id: int) -> dict[str, Any]:
+        with db.connect() as connection:
+            row = restore_archive(connection, archive_id)
+            detail = feedback_detail(connection, row)
+            detail["id"] = row["id"]
+            return detail
 
     @app.patch("/admin/api/feedback/{feedback_id}", dependencies=[admin_gate()])
     def admin_update(feedback_id: int, payload: StatusIn) -> dict[str, Any]:

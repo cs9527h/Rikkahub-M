@@ -52,6 +52,8 @@ fun FeedbackDetailPage(publicId: String) {
     val navController = LocalNavController.current
     val scope = rememberCoroutineScope()
     val repository = remember { FeedbackRepository(context) }
+    // 有本机凭证 = 本人反馈；否则是点开别人的公开条目，只读
+    val isOwner = remember(publicId) { repository.hasLocalToken(publicId) }
 
     var detail by remember { mutableStateOf<FeedbackItem?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -189,11 +191,11 @@ fun FeedbackDetailPage(publicId: String) {
                         }
                         value.messages.forEachIndexed { index, message ->
                             item("message-$index") {
-                                FeedbackMessageRow(message.role, message.body, message.createdAt)
+                                FeedbackMessageRow(message.role, message.body, message.createdAt, asOwner = isOwner)
                             }
                         }
                     }
-                    item("reply") {
+                    if (isOwner) item("reply") {
                         Column(
                             Modifier.padding(horizontal = 16.dp),
                             verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
@@ -271,14 +273,14 @@ fun FeedbackDetailPage(publicId: String) {
 }
 
 @Composable
-internal fun FeedbackMessageRow(role: String, body: String, createdAt: String) {
+internal fun FeedbackMessageRow(role: String, body: String, createdAt: String, asOwner: Boolean = true) {
     val official = role == "admin"
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
     ) {
         Text(
-            text = (if (official) stringResource(R.string.feedback_developer) else stringResource(R.string.feedback_you)) +
+            text = (if (official) stringResource(R.string.feedback_developer) else if (asOwner) stringResource(R.string.feedback_you) else stringResource(R.string.feedback_user)) +
                 " · " + formatFeedbackTime(createdAt),
             style = MaterialTheme.typography.labelSmall,
             color = if (official) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,

@@ -59,6 +59,12 @@ data class Settings(
     val translateTargetLanguage: String = "zh-CN",
     val enableSuggestion: Boolean = true,
     val suggestionPrompt: String = DEFAULT_SUGGESTION_PROMPT,
+    // 抽屉顶部「每日一句」：默认关闭，只有用户显式开启并选了模型（或留空跟随快速模型）才会请求。
+    // 文案与日期一起存，跨天才会重新生成一次；关掉后回到按时段的内置问候。
+    val dailyQuoteEnabled: Boolean = false,
+    val dailyQuoteModelId: Uuid? = null,
+    val dailyQuoteText: String = "",
+    val dailyQuoteDay: String = "",
     // 回复结束后上下文占用达到聊天模型上下文窗口的 autoCompressThreshold 时自动压缩历史
     val enableAutoCompress: Boolean = true,
     val autoCompressThreshold: Float = 0.8f,

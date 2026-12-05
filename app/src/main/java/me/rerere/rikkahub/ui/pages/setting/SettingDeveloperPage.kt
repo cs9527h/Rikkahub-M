@@ -59,6 +59,7 @@ fun SettingDeveloperPage() {
     var deleting by remember { mutableStateOf(false) }
     var deleteStatus by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var showPrivacy by remember { mutableStateOf(false) }
     var confirmUpload by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -90,8 +91,12 @@ fun SettingDeveloperPage() {
                             }
                         },
                         headlineContent = { Text(stringResource(R.string.setting_telemetry_title)) },
+                        // 一行摘要就够；完整口径放进可点的隐私说明，避免四行长文案把开关挤歪
                         supportingContent = {
-                            Text(stringResource(R.string.setting_telemetry_desc))
+                            Text(
+                                text = stringResource(R.string.setting_telemetry_desc_short),
+                                modifier = Modifier.clickable { showPrivacy = true },
+                            )
                         },
                     )
                     item(
@@ -116,7 +121,7 @@ fun SettingDeveloperPage() {
                         },
                         headlineContent = { Text("上传诊断日志") },
                         supportingContent = {
-                            Text("只含机型、系统、内存与首帧耗时，不含聊天内容；默认开启，可随时关闭")
+                            Text("机型、内存与首帧耗时，不含聊天")
                         },
                     )
                     item(
@@ -134,7 +139,7 @@ fun SettingDeveloperPage() {
                     item(
                         onClick = { navController.navigate(Screen.SettingTelemetryStats) },
                         headlineContent = { Text(stringResource(R.string.setting_telemetry_console)) },
-                        supportingContent = { Text("安装规模、活跃、版本与系统分布") },
+                        supportingContent = { Text("安装、活跃与版本分布") },
                     )
                     item(
                         onClick = { navController.navigate(Screen.FeedbackAdmin) },
@@ -242,6 +247,19 @@ fun SettingDeveloperPage() {
             dismissButton = {
                 TextButton(enabled = !deleting, onClick = { confirmDelete = false }) {
                     Text(stringResource(android.R.string.cancel))
+                }
+            },
+                )
+    }
+
+    if (showPrivacy) {
+        AlertDialog(
+            onDismissRequest = { showPrivacy = false },
+            title = { Text(stringResource(R.string.setting_telemetry_title)) },
+            text = { Text(stringResource(R.string.setting_telemetry_desc)) },
+            confirmButton = {
+                TextButton(onClick = { showPrivacy = false }) {
+                    Text(stringResource(android.R.string.ok))
                 }
             },
         )

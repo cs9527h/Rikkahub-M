@@ -890,7 +890,7 @@
   <string name="setting_presets_action_disable_everything">Disable all</string>
   <string name="setting_presets_action_enable_everything">Enable all</string>
   <string name="setting_presets_action_restore_all">Restore all presets</string>
-  <string name="setting_presets_desc">Official MCP and Skills, each can be enabled, removed or restored</string>
+  <string name="setting_presets_desc">Official MCP and Skills you can toggle individually</string>
   <string name="setting_presets_remove_all_confirm">Remove all</string>
   <string name="setting_presets_remove_all_message">Only official presets are removed; your own MCP servers and Skills stay.</string>
   <string name="setting_presets_remove_all_title">Remove all presets?</string>
@@ -1998,7 +1998,7 @@
   <string name="update_notification_paused_title">Update download paused</string>
   <string name="update_notification_paused_text">Resume anytime; downloaded parts are kept</string>
   <string name="setting_telemetry_delete_title">Delete uploaded statistics</string>
-  <string name="setting_telemetry_delete_summary">Deletes this install\'s random ID and server records. Chats, memories and local data are not affected.</string>
+  <string name="setting_telemetry_delete_summary">Deletes this install's report records only</string>
   <string name="setting_telemetry_delete_confirm_title">Delete statistics data?</string>
   <string name="setting_telemetry_delete_confirm_message">Sends a request to delete this install\'s random ID and records. On success the local identity is removed. The statistics switch stays unchanged.</string>
   <string name="setting_telemetry_delete_deleted">Uploaded statistics deleted</string>
@@ -2131,7 +2131,7 @@
   <string name="feedback_admin_resolved_note">Resolution note</string>
   <string name="feedback_admin_resolution_version">Fixed in version</string>
   <string name="feedback_subtitle">FAQ, suggestions and issue reports</string>
-  <string name="feedback_admin_entry_desc">Review, reply, resolve and delete user feedback, and publish announcements</string>
+  <string name="feedback_admin_entry_desc">Reply to and resolve feedback</string>
     <string name="feedback_reply">Reply</string>
   <string name="feedback_admin_pin">Pin to top</string>
   <string name="feedback_admin_unpin">Unpin</string>
@@ -2196,4 +2196,12 @@
   <string name="chat_drawer_assistants">Assistants</string>
   <string name="chat_drawer_stats">Stats</string>
   <string name="safe_mode_description_runtime">The app crashed while running last time and restarted in safe mode.</string>
+  <string name="setting_telemetry_desc_short">Random install ID, version and active day only</string>
+  <string name="setting_model_page_daily_quote">Daily quote</string>
+  <string name="setting_model_page_daily_quote_desc">One short uplifting line in the drawer, refreshed once a day</string>
+  <string name="setting_model_page_daily_quote_model">Quote model</string>
+  <string name="setting_model_page_daily_quote_model_desc">Used once a day to write the quote</string>
+  <string name="setting_model_page_daily_quote_follow_fast">Follow fast model</string>
+  <string name="daily_quote_prompt">Write one short uplifting sentence in %1$s for a chat app drawer. Max 18 words, no quotes, no emoji, no hashtags.</string>
+  <string name="feedback_user">User</string>
 </resources>

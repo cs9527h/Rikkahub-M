@@ -31,6 +31,7 @@ enum class UsageSource {
     TRANSLATION,
     MEMORY,
     OCR,
+    DAILY_QUOTE,
 }
 
 /** 记录用量时附带的归属信息 */

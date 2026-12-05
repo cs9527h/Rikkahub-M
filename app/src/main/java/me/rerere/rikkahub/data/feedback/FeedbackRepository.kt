@@ -93,8 +93,14 @@ class FeedbackRepository(
         return refreshed
     }
 
+    /** 本机是否有这条反馈的查询凭证：有才显示补充说明/删除，否则按公开条目只读。 */
+    fun hasLocalToken(publicId: String): Boolean =
+        myRecords().any { it.publicId == publicId && it.token.isNotBlank() }
+
     suspend fun detail(publicId: String): Result<FeedbackItem> = runCatching {
-        api.detail(publicId, requireToken(publicId))
+        val token = myRecords().firstOrNull { it.publicId == publicId }?.token
+        // 自己的走带凭证的完整详情；别人的公开条目匿名只读，不再因为缺少本地凭证就整页失败
+        if (token.isNullOrBlank()) api.detailPublic(publicId) else api.detail(publicId, token)
     }
 
     suspend fun appendMessage(publicId: String, body: String): Result<FeedbackItem> = runCatching {

@@ -141,6 +141,11 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingVM, contentPadding:
         providers = settings.providers,
         type = ModelType.CHAT,
     )
+    val dailyQuoteModel = rememberModelListState(
+        modelId = settings.dailyQuoteModelId,
+        providers = settings.providers,
+        type = ModelType.CHAT,
+    )
     val translateModel = rememberModelListState(
         modelId = settings.translateModeId,
         providers = settings.providers,
@@ -212,6 +217,35 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingVM, contentPadding:
             }
         }
         item {
+            // 抽屉顶部的每日一句：默认关闭；开启后才显示模型选择，避免默认多打一次请求
+            val containerColor = MaterialTheme.colorScheme.primaryContainer
+            val contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            CardGroup {
+                switchItem(
+                    checked = settings.dailyQuoteEnabled,
+                    onCheckedChange = {
+                        vm.updateSettings { latest -> latest.copy(dailyQuoteEnabled = it) }
+                    },
+                    headlineContent = { Text(stringResource(R.string.setting_model_page_daily_quote)) },
+                    supportingContent = {
+                        Text(stringResource(R.string.setting_model_page_daily_quote_desc))
+                    },
+                )
+                if (settings.dailyQuoteEnabled) {
+                    modelItem(
+                        icon = HugeIcons.BubbleChat,
+                        title = R.string.setting_model_page_daily_quote_model,
+                        description = R.string.setting_model_page_daily_quote_model_desc,
+                        state = dailyQuoteModel,
+                        iconContainerColor = containerColor,
+                        iconContentColor = contentColor,
+                        placeholder = R.string.setting_model_page_daily_quote_follow_fast,
+                        onClear = { vm.updateSettings { latest -> latest.copy(dailyQuoteModelId = null) } },
+                    )
+                }
+            }
+        }
+        item {
             // 没设置时用快速模型，配色和它保持一致
             val containerColor = MaterialTheme.colorScheme.tertiaryContainer
             val contentColor = MaterialTheme.colorScheme.onTertiaryContainer
@@ -275,6 +309,9 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingVM, contentPadding:
     }
     ModelListSheet(state = memoryModel) {
         vm.updateSettings { latest -> latest.copy(memoryModelId = it.id) }
+    }
+    ModelListSheet(state = dailyQuoteModel) {
+        vm.updateSettings { latest -> latest.copy(dailyQuoteModelId = it.id) }
     }
     ModelListSheet(state = translateModel) {
         vm.updateSettings { latest -> latest.copy(translateModeId = it.id) }

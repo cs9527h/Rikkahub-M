@@ -1226,6 +1226,22 @@ class ChatService(
         session.flush()
     }
 
+    // ---- 每日一句 ----
+
+    /**
+     * 按用户设置生成今天的抽屉短句。失败、没配模型或开关关着都返回 null，
+     * 由界面决定显示什么；这里不写设置，避免把 UI 状态混进服务层。
+     */
+    suspend fun generateDailyQuote(): String? = withContext(Dispatchers.IO) {
+        val settings = settingsStore.awaitLoaded()
+        if (!settings.dailyQuoteEnabled) return@withContext null
+        runCatchingCancellable {
+            metaGenerator.generateDailyQuote(settings, settings.dailyQuoteModelId)
+        }.onFailure {
+            Log.w(TAG, formatExceptionForLog("daily.quote", it))
+        }.getOrNull()
+    }
+
     // ---- 生成标题 ----
 
     suspend fun generateTitle(
