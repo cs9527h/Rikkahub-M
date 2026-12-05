@@ -79,9 +79,13 @@ android {
             )
             buildConfigField("String", "VERSION_NAME", "\"${android.defaultConfig.versionName}\"")
             buildConfigField("String", "VERSION_CODE", "\"${android.defaultConfig.versionCode}\"")
+            // #817：统计上报只允许 release 构建。debug（含仪器测试、开发机）一律不发；
+            // release 里未正式发布的候选版本由服务端 released_versions 登记表二次丢弃。
+            buildConfigField("boolean", "TELEMETRY_ALLOWED", "true")
         }
         debug {
             applicationIdSuffix = ".debug"
+            buildConfigField("boolean", "TELEMETRY_ALLOWED", "false")
             buildConfigField("String", "VERSION_NAME", "\"${android.defaultConfig.versionName}\"")
             buildConfigField("String", "VERSION_CODE", "\"${android.defaultConfig.versionCode}\"")
         }

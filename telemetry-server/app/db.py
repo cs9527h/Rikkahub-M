@@ -31,6 +31,12 @@ CREATE TABLE IF NOT EXISTS active_days (
     PRIMARY KEY (install_id, day)
 );
 CREATE INDEX IF NOT EXISTS idx_active_days_day ON active_days(day);
+-- 正式发布登记表。统计只接受"这里登记过"的版本，避免开发/候选/CI 构建把安装量刷高。
+-- 版本一旦登记就不删：老客户端继续正常统计。
+CREATE TABLE IF NOT EXISTS released_versions (
+    version     TEXT PRIMARY KEY,
+    released_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS meta (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -147,6 +153,8 @@ def connect(path: str | None = None) -> Iterator[sqlite3.Connection]:
         # 懒建表：容器刚起来、或测试直接构造 app 时都不该因为缺表 500
         if target not in _PREPARED:
             connection.executescript(SCHEMA)
+            # 迁移必须跟着建表一起跑：测试与容器冷启动都可能只有 connect() 没有 init_db()。
+            _migrate_installs(connection)
             _PREPARED.add(target)
         yield connection
         connection.commit()
@@ -162,6 +170,7 @@ def init_db(path: str | None = None) -> None:
         connection.executescript(SCHEMA)
         _migrate_feedback(connection)
         _migrate_diagnostics(connection)
+        _migrate_installs(connection)
 
 
 # 线上库是 CREATE TABLE IF NOT EXISTS 建出来的，加列必须单独补，不能指望建表语句。
@@ -197,6 +206,23 @@ def _migrate_diagnostics(connection: sqlite3.Connection) -> None:
             connection.execute(f"ALTER TABLE diagnostics_batches ADD COLUMN {name} {ddl}")
 
 
+# 安装表后来加了"排除原因"与"首见时间戳"：前者用于隔离有证据的测试数据（只标记不删），
+# 后者让今后的审计能精确到秒，而不是只有 UTC 日期。
+_INSTALLS_COLUMNS = (
+    ("excluded_reason", "TEXT"),
+    ("first_seen_at", "TEXT"),
+)
+
+
+def _migrate_installs(connection: sqlite3.Connection) -> None:
+    existing = {
+        row["name"] for row in connection.execute("PRAGMA table_info(installs)").fetchall()
+    }
+    for name, ddl in _INSTALLS_COLUMNS:
+        if name not in existing:
+            connection.execute(f"ALTER TABLE installs ADD COLUMN {name} {ddl}")
+
+
 def record_ping(
     connection: sqlite3.Connection,
     *,
@@ -213,14 +239,14 @@ def record_ping(
     duplicate = row is not None
     connection.execute(
         """
-        INSERT INTO installs (install_id, delete_token_hash, first_seen, last_seen, app_version, sdk_major)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO installs (install_id, delete_token_hash, first_seen, last_seen, app_version, sdk_major, first_seen_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(install_id) DO UPDATE SET
             last_seen = excluded.last_seen,
             app_version = excluded.app_version,
             sdk_major = excluded.sdk_major
         """,
-        (install_id, token_hash, day, day, app_version, sdk_major),
+        (install_id, token_hash, day, day, app_version, sdk_major, _now_iso()),
     )
     connection.execute(
         "INSERT OR IGNORE INTO active_days (install_id, day) VALUES (?, ?)", (install_id, day)
@@ -240,25 +266,154 @@ def delete_install(connection: sqlite3.Connection, install_id: str, token_hash: 
     return True
 
 
+def _now_iso() -> str:
+    from datetime import datetime, timezone
+
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def register_release(connection: sqlite3.Connection, version: str, released_at: str) -> bool:
+    """登记一个正式发布版本。重复登记返回 False，已登记的发布时间不会被旧值覆盖。"""
+    existing = connection.execute(
+        "SELECT 1 FROM released_versions WHERE version = ?", (version,)
+    ).fetchone()
+    if existing:
+        return False
+    connection.execute(
+        "INSERT INTO released_versions (version, released_at) VALUES (?, ?)",
+        (version, released_at),
+    )
+    return True
+
+
+def released_versions(connection: sqlite3.Connection) -> list[dict[str, str]]:
+    rows = connection.execute(
+        "SELECT version, released_at FROM released_versions ORDER BY released_at"
+    ).fetchall()
+    return [{"version": row["version"], "released_at": row["released_at"]} for row in rows]
+
+
+def is_released_version(connection: sqlite3.Connection, version: str) -> bool:
+    """只有登记过的版本才允许写统计。未登记 = 开发/候选/CI 构建，静默丢弃。"""
+    return connection.execute(
+        "SELECT 1 FROM released_versions WHERE version = ?", (version,)
+    ).fetchone() is not None
+
+
+def bump_unreleased_ping(connection: sqlite3.Connection, version: str, day: str) -> None:
+    """记一笔被丢弃的未发布版本上报，只用于观测，不落任何实例信息。"""
+    key = f"unreleased_ping:{day}"
+    current = get_meta(connection, key, "0")
+    try:
+        value = int(current)
+    except ValueError:
+        value = 0
+    set_meta(connection, key, str(value + 1))
+    _ = version  # 版本只用于日志语义，不落库，避免变成设备画像
+
+
+def quarantine_pre_release(connection: sqlite3.Connection) -> int:
+    """把"首见日期早于该版本发布时间"的安装标记为 pre_release_build。
+
+    只改 excluded_reason，不删行、不动 active_days，可随时取消。这是唯一
+    不需要猜测的判据：版本发布前不可能有真实用户装到这个版本。
+    """
+    rows = connection.execute(
+        "SELECT version, released_at FROM released_versions"
+    ).fetchall()
+    marked = 0
+    for row in rows:
+        released_day = row["released_at"][:10]
+        cursor = connection.execute(
+            """UPDATE installs SET excluded_reason = 'pre_release_build'
+               WHERE app_version = ? AND first_seen < ? AND excluded_reason IS NULL""",
+            (row["version"], released_day),
+        )
+        marked += cursor.rowcount or 0
+    return marked
+
+
+def quarantine_release_day_emulator(connection: sqlite3.Connection, version: str) -> int:
+    """标记"发布当天、API 35、只活跃过一天"的安装为 release_day_emulator_suspected。
+
+    适用前提写在审计文档里：该版本正式发布前，仓库 CI 的仪器测试与候选构建全是
+    API 35 模拟器，且每个模拟器只活跃一天。它仍是"可疑"而不是"确证"，所以只标记、
+    不删除，后台可按原因过滤查看与回滚。
+    """
+    row = connection.execute(
+        "SELECT released_at FROM released_versions WHERE version = ?", (version,)
+    ).fetchone()
+    if row is None:
+        return 0
+    day = row["released_at"][:10]
+    cursor = connection.execute(
+        """UPDATE installs SET excluded_reason = 'release_day_emulator_suspected'
+           WHERE app_version = ? AND first_seen = ? AND sdk_major = 35
+             AND excluded_reason IS NULL
+             AND install_id IN (SELECT install_id FROM active_days GROUP BY install_id HAVING COUNT(*) = 1)""",
+        (version, day),
+    )
+    return cursor.rowcount or 0
+
+
+def clear_quarantine(connection: sqlite3.Connection, reason: str) -> int:
+    cursor = connection.execute(
+        "UPDATE installs SET excluded_reason = NULL WHERE excluded_reason = ?", (reason,)
+    )
+    return cursor.rowcount or 0
+
+
+def data_quality(connection: sqlite3.Connection) -> dict[str, object]:
+    """统计质量面板：多少被隔离、多少是 API 35、多少未发布版本被丢。"""
+    excluded = {
+        row["k"]: row["n"]
+        for row in connection.execute(
+            """SELECT COALESCE(excluded_reason, 'counted') AS k, COUNT(*) AS n
+               FROM installs GROUP BY 1"""
+        ).fetchall()
+    }
+    api35 = connection.execute(
+        "SELECT COUNT(*) AS n FROM installs WHERE excluded_reason IS NULL AND sdk_major = 35"
+    ).fetchone()["n"]
+    counted = connection.execute(
+        "SELECT COUNT(*) AS n FROM installs WHERE excluded_reason IS NULL"
+    ).fetchone()["n"]
+    return {
+        "installs_counted": counted,
+        "installs_raw": connection.execute("SELECT COUNT(*) AS n FROM installs").fetchone()["n"],
+        "excluded": excluded,
+        "api35_share": round(api35 / counted, 4) if counted else 0.0,
+        "released_versions": len(released_versions(connection)),
+    }
+
+
 def count_installs(connection: sqlite3.Connection) -> int:
-    return connection.execute("SELECT COUNT(*) AS n FROM installs").fetchone()["n"]
+    return connection.execute(
+        "SELECT COUNT(*) AS n FROM installs WHERE excluded_reason IS NULL"
+    ).fetchone()["n"]
 
 
 def new_installs_since(connection: sqlite3.Connection, since: str) -> int:
     return connection.execute(
-        "SELECT COUNT(*) AS n FROM installs WHERE first_seen >= ?", (since,)
+        "SELECT COUNT(*) AS n FROM installs WHERE first_seen >= ? AND excluded_reason IS NULL",
+        (since,),
     ).fetchone()["n"]
 
 
 def active_on(connection: sqlite3.Connection, day: str) -> int:
     return connection.execute(
-        "SELECT COUNT(DISTINCT install_id) AS n FROM active_days WHERE day = ?", (day,)
+        """SELECT COUNT(DISTINCT a.install_id) AS n FROM active_days a
+           JOIN installs i ON i.install_id = a.install_id
+           WHERE a.day = ? AND i.excluded_reason IS NULL""",
+        (day,),
     ).fetchone()["n"]
 
 
 def active_between(connection: sqlite3.Connection, start: str, end: str) -> int:
     return connection.execute(
-        "SELECT COUNT(DISTINCT install_id) AS n FROM active_days WHERE day BETWEEN ? AND ?",
+        """SELECT COUNT(DISTINCT a.install_id) AS n FROM active_days a
+           JOIN installs i ON i.install_id = a.install_id
+           WHERE a.day BETWEEN ? AND ? AND i.excluded_reason IS NULL""",
         (start, end),
     ).fetchone()["n"]
 
@@ -266,7 +421,8 @@ def active_between(connection: sqlite3.Connection, start: str, end: str) -> int:
 def version_distribution(connection: sqlite3.Connection, since: str) -> dict[str, int]:
     rows = connection.execute(
         """SELECT app_version AS k, COUNT(*) AS n FROM installs
-           WHERE last_seen >= ? GROUP BY app_version ORDER BY n DESC""",
+           WHERE last_seen >= ? AND excluded_reason IS NULL
+           GROUP BY app_version ORDER BY n DESC""",
         (since,),
     ).fetchall()
     return {row["k"]: row["n"] for row in rows}
@@ -275,7 +431,8 @@ def version_distribution(connection: sqlite3.Connection, since: str) -> dict[str
 def sdk_distribution(connection: sqlite3.Connection, since: str) -> dict[str, int]:
     rows = connection.execute(
         """SELECT CAST(sdk_major AS TEXT) AS k, COUNT(*) AS n FROM installs
-           WHERE last_seen >= ? GROUP BY sdk_major ORDER BY sdk_major""",
+           WHERE last_seen >= ? AND excluded_reason IS NULL
+           GROUP BY sdk_major ORDER BY sdk_major""",
         (since,),
     ).fetchall()
     return {row["k"]: row["n"] for row in rows}

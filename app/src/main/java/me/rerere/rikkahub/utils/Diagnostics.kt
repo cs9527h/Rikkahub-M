@@ -212,6 +212,8 @@ object Diagnostics {
 
     /** 冷启动后调用，一天最多自动上传一次；失败不重试，不打扰使用。 */
     fun uploadIfDue(context: Context, appVersion: String, versionCode: Int, sdk: Int) {
+        // #817：技术诊断同样只允许正式构建自动上报，debug/仪器测试跑出来的包一律不发。
+        if (!BuildConfig.TELEMETRY_ALLOWED) return
         val app = context.applicationContext
         attach(app)
         if (!refreshCollection(app)) return
