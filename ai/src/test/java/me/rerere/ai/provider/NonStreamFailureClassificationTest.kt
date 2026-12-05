@@ -129,6 +129,25 @@ class NonStreamFailureClassificationTest {
     }
 
     @Test
+    fun `non stream 404 keeps the provider error code so model errors stay distinguishable`() {
+        // OpenAI 把分类码与消息分开放在 {"error":{"code":...,"message":...}} 里。只保留 message
+        // 会让上层再也分不清「模型不存在」（404 + model_not_found）与「协议不对」（404 + 其它），
+        // 设置页连接测试就会把模型问题显示成协议异常。
+        val failure = chatFailure(
+            404,
+            """{"error":{"code":"model_not_found","message":"The model does not exist"}}""",
+        )
+        assertNotNull(failure)
+        assertEquals(404, failure!!.httpStatus())
+        assertTrue(
+            "分类码必须留在异常链里，实际：${failure.message}",
+            generateSequence(failure) { it.cause }.any {
+                it.message.orEmpty().contains("model_not_found")
+            },
+        )
+    }
+
+    @Test
     fun `non stream html error page keeps the status instead of dropping it`() {
         gateway.respond(
             ScriptedResponse.text("<html><body>503 Service Unavailable</body></html>", code = 503),

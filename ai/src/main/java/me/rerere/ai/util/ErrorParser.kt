@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Duration
 
@@ -39,6 +40,16 @@ fun rateLimitEntitlementMessage(code: Int, body: String?): String? {
         "请改用对应的 API Key 计费方式，或等待服务方开放该订阅通道；重复重试不会恢复。"
 }
 
+/**
+ * 错误体里的分类码：OpenAI 用 `code`、Google 用 `status`、Anthropic 用 `type`。
+ * 只在值是标量时取，避免把嵌套对象拼进消息。
+ */
+private fun JsonObject.codeOrType(): String? =
+    listOf("code", "type", "status")
+        .firstNotNullOfOrNull { key ->
+            (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+        }
+
 fun JsonElement.parseErrorDetail(): HttpException {
     return when (this) {
         is JsonObject -> {
@@ -50,7 +61,17 @@ fun JsonElement.parseErrorDetail(): HttpException {
 
             if (foundField != null) {
                 // 递归解析找到的字段值
-                this[foundField]!!.parseErrorDetail()
+                val detail = this[foundField]!!.parseErrorDetail()
+                // 结构化错误常把分类码与消息分开：OpenAI 是 {"error":{"code":"model_not_found",
+                // "message":"..."}}，Google 用 status，Anthropic 用 type。只保留 message 会丢掉
+                // 分类信息——上层 classifyConnectionFailure 靠 code 区分「模型不存在」与「协议不对」，
+                // 诊断里也看不出到底哪一步不对。这里只在 message 旁边补上分类码前缀。
+                val code = codeOrType()
+                if (code != null && foundField == "message") {
+                    HttpException("$code: ${detail.message}")
+                } else {
+                    detail
+                }
             } else {
                 // 如果没有找到任何错误字段，序列化整个对象
                 HttpException(Json.encodeToString(JsonElement.serializer(), this))
