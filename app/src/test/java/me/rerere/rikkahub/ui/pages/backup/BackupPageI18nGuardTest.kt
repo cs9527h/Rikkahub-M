@@ -35,7 +35,6 @@ class BackupPageI18nGuardTest {
 
     private companion object {
         val CJK = Regex("[一-鿿]")
-        val STRING_LITERAL = Regex("\"((?:[^\"\\\\]|\\\\.)*)\"")
         val RESOURCE_REF = Regex("R\\.string\\.(\\w+)")
 
         // 命中这些调用形态才算用户可见文案；异常 requireNotNull 消息、状态码等不在其列。
@@ -62,14 +61,52 @@ class BackupPageI18nGuardTest {
         return code
     }
 
+    /**
+     * 逐字符扫字符串字面量，不用正则。
+     *
+     * 原先的 `"(?:(?:[^"\\]|\\.)*)"` 是嵌套量词，在 1162 行、最长 212 字符的源码上会让
+     * `java.util.regex.Pattern` 回溯到栈溢出（CI 里 `StackOverflowError at Pattern.java:3957`），
+     * 门禁本身先崩了。手写扫描是线性的，也不会把转义引号截断。
+     */
+    private fun stringLiterals(code: String): List<Pair<Int, String>> {
+        val found = mutableListOf<Pair<Int, String>>()
+        var i = 0
+        while (i < code.length) {
+            if (code[i] != '"') {
+                i++
+                continue
+            }
+            val start = i
+            val literal = StringBuilder()
+            i++
+            while (i < code.length) {
+                when (val ch = code[i]) {
+                    '\\' -> {
+                        if (i + 1 < code.length) literal.append(code[i + 1])
+                        i += 2
+                    }
+                    '"' -> {
+                        i++
+                        break
+                    }
+                    else -> {
+                        literal.append(ch)
+                        i++
+                    }
+                }
+            }
+            found += start to literal.toString()
+        }
+        return found
+    }
+
     @Test
     fun noHardcodedChinesePromptLiteralRemains() {
         val code = cleanedSource()
         val offenders = mutableListOf<String>()
-        STRING_LITERAL.findAll(code).forEach { match ->
-            val literal = match.groupValues[1]
+        stringLiterals(code).forEach { (offset, literal) ->
             if (!CJK.containsMatchIn(literal)) return@forEach
-            val prefix = code.substring(0, match.range.first).takeLast(40)
+            val prefix = code.substring(0, offset).takeLast(40)
             val matchesCall = OFFENDER_PREFIXES.any { it.containsMatchIn(prefix) }
             if (matchesCall) {
                 offenders += "残留中文文案字面量：\"$literal\"（前缀：…$prefix）"
@@ -84,11 +121,17 @@ class BackupPageI18nGuardTest {
         val referenced = RESOURCE_REF.findAll(code).map { it.groupValues[1] }.toSet()
         assertTrue("备份页至少应引用一个 stringResource 键", referenced.isNotEmpty())
 
+        // 一个 locale 的 key 可能分散在 strings.xml 与专用资源文件里（如 mode_rule_roles.xml），
+        // 只读 strings.xml 会把已经翻译好的 key 误判成缺失。
         val keysByLocale = locales.associateWith { locale ->
-            val file = File(resRoot, "$locale/strings.xml")
-            assertTrue("缺少资源文件：${file.path}", file.isFile)
-            Regex("<string name=\"([^\"]+)\"").findAll(file.readText())
-                .map { it.groupValues[1] }.toSet()
+            val directory = File(resRoot, locale)
+            assertTrue("缺少资源目录：${directory.path}", directory.isDirectory)
+            directory.listFiles { file -> file.isFile && file.name.endsWith(".xml") }
+                .orEmpty()
+                .flatMap { file ->
+                    Regex("<string name=\"([^\"]+)\"").findAll(file.readText()).map { it.groupValues[1] }
+                }
+                .toSet()
         }
 
         val missing = mutableListOf<String>()
