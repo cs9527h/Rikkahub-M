@@ -195,6 +195,32 @@ internal class McpSessionRegistry(
         sessions.values.toList().forEach { session -> syncSession(session) }
     }
 
+    /**
+     * 单项重试：强制按最新配置重连一次，不影响其它服务器。
+     * 配置仍不完整时回到「待配置」状态，不发起请求；进行中状态由连接层状态流回传。
+     */
+    suspend fun retry(configInput: McpServerConfig) {
+        val desired = settingsStore.settingsFlow.value.mcpServers.find { it.id == configInput.id }
+            ?: return
+        if (!desired.commonOptions.enable || desired.commonOptions.name.isBlank()) return
+        val session = sessions.computeIfAbsent(desired.id) { McpSession(desired) }
+        session.config = desired
+
+        val blockingIssue = desired.configIssue()
+        if (blockingIssue != null) {
+            statusStore.update(desired.id, McpStatus.NotConfigured(blockingIssue))
+            closeSession(session)
+            return
+        }
+
+        connectSession(
+            session = session,
+            requestedConfig = desired,
+            cancelPendingReconnect = true,
+            forceReconnect = true,
+        )
+    }
+
     private suspend fun connectSession(
         session: McpSession,
         requestedConfig: McpServerConfig,

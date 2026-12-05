@@ -148,6 +148,9 @@ class McpManager(
 
     suspend fun syncAll() = sessionRegistry.syncAll()
 
+    /** 单项重试：只重连这一台服务器，进行中/结果通过状态流回传。 */
+    suspend fun retry(config: McpServerConfig) = sessionRegistry.retry(config)
+
     fun startAuthorization(config: McpServerConfig, context: Context) {
         oauthCoordinator.startAuthorization(config, context)
     }

@@ -30,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,6 +40,7 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Delete01
 import me.rerere.hugeicons.stroke.Refresh
 import me.rerere.hugeicons.stroke.Settings01
+import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.presets.PresetAuth
 import me.rerere.rikkahub.data.presets.PresetCatalogLoader
@@ -75,6 +77,17 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
     val definitions = remember { installer.definitions() }
     val states = settings.presetExtensions.associateBy { it.id }
 
+    // stringResource 只能在组合上下文解析；下面这些文案先在组合体内取出，
+    // 再带进协程回调里展示，避免在 launch 块里调用组合函数。
+    val restoredFmt = stringResource(R.string.presets_restored_count)
+    val removedFmt = stringResource(R.string.presets_removed_count)
+    val allEnabledMsg = stringResource(R.string.presets_all_enabled)
+    val allDisabledMsg = stringResource(R.string.presets_all_disabled)
+    val skillReadyMsg = stringResource(R.string.presets_test_skill_ready)
+    val wereadMissingKeyMsg = stringResource(R.string.presets_weread_missing_key)
+    val credentialSavedMsg = stringResource(R.string.presets_credential_saved)
+    val credentialClearedMsg = stringResource(R.string.presets_credential_cleared)
+
     var pendingDelete by remember { mutableStateOf<PresetDefinition?>(null) }
     var pendingRemoveAll by remember { mutableStateOf(false) }
     var configureWeread by remember { mutableStateOf(false) }
@@ -100,17 +113,17 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
     Scaffold(
         topBar = {
             LargeFlexibleTopAppBar(
-                title = { Text("预制扩展") },
+                title = { Text(stringResource(R.string.presets_page_title)) },
                 navigationIcon = { BackButton() },
                 actions = {
                     IconButton(onClick = {
                         scope.launch {
                             val n = installer.restoreAll()
-                            snackbar.showSnackbar("已恢复 $n 个预制项")
+                            snackbar.showSnackbar(restoredFmt.format(n))
                         }
-                    }) { Icon(HugeIcons.Refresh, "恢复全部") }
+                    }) { Icon(HugeIcons.Refresh, stringResource(R.string.presets_action_restore_all)) }
                     IconButton(onClick = { pendingRemoveAll = true }) {
-                        Icon(HugeIcons.Delete01, "删除全部预制")
+                        Icon(HugeIcons.Delete01, stringResource(R.string.presets_action_remove_all))
                     }
                 },
                 colors = CustomColors.topBarColors,
@@ -127,7 +140,7 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
         ) {
             item {
                 Text(
-                    "开箱可用：免费、无需账号，已实测可连接。可选安装：需要你自己的账号或 API Key，默认关闭，填好凭据再开启。删掉的不会在升级后自动回来。",
+                    stringResource(R.string.presets_page_description),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -135,7 +148,7 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
 
             item {
                 val count = definitions.count { it.kind == PresetKind.SKILL && !it.isOptional }
-                SectionTitle("开箱可用 · Skills $count")
+                SectionTitle(stringResource(R.string.presets_section_skills_default, count))
             }
             items(definitions.filter { it.kind == PresetKind.SKILL && !it.isOptional }, key = { it.id }) { item ->
                 PresetRow(
@@ -150,22 +163,25 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                             else -> navController.navigate(Screen.Skills)
                         }
                     },
-                    onTest = {
-                        scope.launch {
-                            snackbar.showSnackbar("技能文件已就位；模型调用时按需读取正文")
-                        }
-                    },
+                    onTest = { scope.launch { snackbar.showSnackbar(skillReadyMsg) } },
                     onDelete = { pendingDelete = item },
-                    onRestore = {
+                    onRestore = { msg ->
                         scope.launch {
                             installer.restore(item.id)
-                            snackbar.showSnackbar("${item.name} 已恢复")
+                            snackbar.showSnackbar(msg)
                         }
                     },
                 )
             }
 
-            item { SectionTitle("开箱可用 · MCP ${definitions.count { it.kind == PresetKind.MCP && !it.isOptional }}") }
+            item {
+                SectionTitle(
+                    stringResource(
+                        R.string.presets_section_mcp_default,
+                        definitions.count { it.kind == PresetKind.MCP && !it.isOptional },
+                    ),
+                )
+            }
             items(definitions.filter { it.kind == PresetKind.MCP && !it.isOptional }, key = { it.id }) { item ->
                 PresetRow(
                     item = item,
@@ -176,18 +192,23 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                     onConfigure = { openMcpConfigure(item, states, installer, navController, scope) },
                     onTest = { openMcpConfigure(item, states, installer, navController, scope) },
                     onDelete = { pendingDelete = item },
-                    onRestore = {
+                    onRestore = { msg ->
                         scope.launch {
                             installer.restore(item.id)
-                            snackbar.showSnackbar("${item.name} 已恢复")
+                            snackbar.showSnackbar(msg)
                         }
                     },
                 )
             }
 
             item {
-                SectionTitle("可选安装 · Skills ${definitions.count { it.kind == PresetKind.SKILL && it.isOptional }}")
-                Hint("需要你自己的账号或 Key，默认不安装。开启前请先点「配置」填好凭据。")
+                SectionTitle(
+                    stringResource(
+                        R.string.presets_section_skills_optional,
+                        definitions.count { it.kind == PresetKind.SKILL && it.isOptional },
+                    ),
+                )
+                Hint(stringResource(R.string.presets_optional_skills_hint))
             }
             items(definitions.filter { it.kind == PresetKind.SKILL && it.isOptional }, key = { it.id }) { item ->
                 PresetRow(
@@ -205,26 +226,31 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                     onTest = {
                         scope.launch {
                             val msg = if (item.id == "skill.weread" && settings.wereadApiKey.isBlank()) {
-                                "微信读书未配置 WEREAD_API_KEY，调用会明确报错"
+                                wereadMissingKeyMsg
                             } else {
-                                "技能文件已就位；模型调用时按需读取正文"
+                                skillReadyMsg
                             }
                             snackbar.showSnackbar(msg)
                         }
                     },
                     onDelete = { pendingDelete = item },
-                    onRestore = {
+                    onRestore = { msg ->
                         scope.launch {
                             installer.restore(item.id)
-                            snackbar.showSnackbar("${item.name} 已恢复")
+                            snackbar.showSnackbar(msg)
                         }
                     },
                 )
             }
 
             item {
-                SectionTitle("可选安装 · MCP ${definitions.count { it.kind == PresetKind.MCP && it.isOptional }}")
-                Hint("需要 Key 或 OAuth 的服务放在这里，默认不连接、不注入工具。选中后按提示填写凭据。")
+                SectionTitle(
+                    stringResource(
+                        R.string.presets_section_mcp_optional,
+                        definitions.count { it.kind == PresetKind.MCP && it.isOptional },
+                    ),
+                )
+                Hint(stringResource(R.string.presets_optional_mcp_hint))
             }
             items(definitions.filter { it.kind == PresetKind.MCP && it.isOptional }, key = { it.id }) { item ->
                 PresetRow(
@@ -242,10 +268,10 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                     },
                     onTest = { openMcpConfigure(item, states, installer, navController, scope) },
                     onDelete = { pendingDelete = item },
-                    onRestore = {
+                    onRestore = { msg ->
                         scope.launch {
                             installer.restore(item.id)
-                            snackbar.showSnackbar("${item.name} 已恢复")
+                            snackbar.showSnackbar(msg)
                         }
                     },
                 )
@@ -257,10 +283,10 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                     horizontalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value),
                 ) {
                     TextButton(onClick = { navController.navigate(Screen.SettingMcp) }) {
-                        Text("导入自己的 MCP")
+                        Text(stringResource(R.string.presets_import_own_mcp))
                     }
                     TextButton(onClick = { navController.navigate(Screen.Skills) }) {
-                        Text("管理自己的 Skills")
+                        Text(stringResource(R.string.presets_manage_own_skills))
                     }
                 }
                 Row(
@@ -270,53 +296,54 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                     TextButton(onClick = {
                         scope.launch {
                             installer.setAllEnabled(true)
-                            snackbar.showSnackbar("已启用全部预制项（已删除的会跳过）")
+                            snackbar.showSnackbar(allEnabledMsg)
                         }
-                    }) { Text("全部启用") }
+                    }) { Text(stringResource(R.string.presets_enable_all)) }
                     TextButton(onClick = {
                         scope.launch {
                             installer.setAllEnabled(false)
-                            snackbar.showSnackbar("已禁用全部预制项")
+                            snackbar.showSnackbar(allDisabledMsg)
                         }
-                    }) { Text("全部禁用") }
+                    }) { Text(stringResource(R.string.presets_disable_all)) }
                 }
             }
         }
     }
 
     pendingDelete?.let { item ->
+        val deletedMsg = stringResource(R.string.presets_removed_item, item.name)
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("删除 ${item.name}？") },
-            text = { Text("会停止加载并移除它的配置与本地文件。之后只能由你手动恢复；其他扩展与聊天记录不受影响。") },
+            title = { Text(stringResource(R.string.presets_delete_title, item.name)) },
+            text = { Text(stringResource(R.string.presets_delete_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     pendingDelete = null
                     scope.launch {
                         installer.remove(item.id)
-                        snackbar.showSnackbar("${item.name} 已删除，升级与重启都不会再自动添加")
+                        snackbar.showSnackbar(deletedMsg)
                     }
-                }) { Text("删除") }
+                }) { Text(stringResource(R.string.presets_delete_confirm)) }
             },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("取消") } },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
     if (pendingRemoveAll) {
         AlertDialog(
             onDismissRequest = { pendingRemoveAll = false },
-            title = { Text("删除全部预制扩展？") },
-            text = { Text("只删除官方预制项，你自己的 MCP 与 Skills 会保留。") },
+            title = { Text(stringResource(R.string.presets_remove_all_title)) },
+            text = { Text(stringResource(R.string.presets_remove_all_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     pendingRemoveAll = false
                     scope.launch {
                         val n = installer.removeAllPresets()
-                        snackbar.showSnackbar("已删除 $n 个预制项")
+                        snackbar.showSnackbar(removedFmt.format(n))
                     }
-                }) { Text("全部删除") }
+                }) { Text(stringResource(R.string.presets_remove_all_confirm)) }
             },
-            dismissButton = { TextButton(onClick = { pendingRemoveAll = false }) { Text("取消") } },
+            dismissButton = { TextButton(onClick = { pendingRemoveAll = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
@@ -324,17 +351,17 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
         var draft by remember { mutableStateOf(settings.wereadApiKey) }
         AlertDialog(
             onDismissRequest = { configureWeread = false },
-            title = { Text("微信读书授权") },
+            title = { Text(stringResource(R.string.presets_weread_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value)) {
                     Text(
-                        "在 weread.qq.com/r/weread-skills 扫码获取 wrk- 开头的 Key。它只保存在本机，不进入聊天、日志或诊断。",
+                        stringResource(R.string.presets_weread_message),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     OutlinedTextField(
                         value = draft,
                         onValueChange = { draft = it },
-                        label = { Text("WEREAD_API_KEY") },
+                        label = { Text(stringResource(R.string.presets_weread_field)) },
                         singleLine = true,
                     )
                 }
@@ -344,12 +371,12 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                     vm.updateSettings { it.copy(wereadApiKey = draft.trim()) }
                     scope.launch {
                         installer.setEnabled("skill.weread", true)
-                        snackbar.showSnackbar("已保存并启用")
+                        snackbar.showSnackbar(skillReadyMsg)
                     }
                     configureWeread = false
-                }) { Text("保存并启用") }
+                }) { Text(stringResource(R.string.presets_save_enable)) }
             },
-            dismissButton = { TextButton(onClick = { configureWeread = false }) { Text("取消") } },
+            dismissButton = { TextButton(onClick = { configureWeread = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
@@ -358,11 +385,11 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
         val label = item.authField ?: "API Key"
         AlertDialog(
             onDismissRequest = { configureCredential = null },
-            title = { Text("${item.name} 凭据") },
+            title = { Text(stringResource(R.string.presets_credential_title, item.name)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value)) {
                     Text(
-                        "凭据只保存在本机，用来直接向官方服务发起请求；不会进入聊天、日志或诊断。",
+                        stringResource(R.string.presets_credential_message),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     OutlinedTextField(
@@ -372,7 +399,7 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                         singleLine = true,
                     )
                     item.dependency?.let {
-                        Text("依赖：$it", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.presets_dependency, it), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             },
@@ -381,13 +408,13 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
                     scope.launch {
                         installer.setCredential(item.id, draft)
                         snackbar.showSnackbar(
-                            if (draft.isBlank()) "已清除凭据" else "凭据已保存，正在重新连接"
+                            if (draft.isBlank()) credentialClearedMsg else credentialSavedMsg,
                         )
                     }
                     configureCredential = null
-                }) { Text("保存并启用") }
+                }) { Text(stringResource(R.string.presets_save_enable)) }
             },
-            dismissButton = { TextButton(onClick = { configureCredential = null }) { Text("取消") } },
+            dismissButton = { TextButton(onClick = { configureCredential = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -436,13 +463,32 @@ private fun PresetRow(
     onConfigure: () -> Unit,
     onTest: () -> Unit,
     onDelete: () -> Unit,
-    onRestore: () -> Unit,
+    onRestore: (String) -> Unit,
 ) {
+    val restoreMsg = stringResource(R.string.presets_restored_item, item.name)
     val removed = state?.removed == true
     val disabled = state?.disabled == true
     val userModified = state?.userModified == true
     val needsCredential = (item.auth == PresetAuth.API_KEY || item.auth == PresetAuth.PAT) &&
         item.authField != null
+    val authLabel = when (item.auth) {
+        PresetAuth.NONE -> stringResource(R.string.presets_auth_none)
+        PresetAuth.API_KEY -> stringResource(R.string.presets_auth_api_key, item.authField ?: "API Key")
+        PresetAuth.OAUTH -> stringResource(R.string.presets_auth_oauth)
+        PresetAuth.PAT -> stringResource(R.string.presets_auth_pat)
+    }
+    val credentialLabel = if (needsCredential) {
+        if (credential.isBlank()) {
+            stringResource(R.string.presets_credential_unfilled)
+        } else {
+            stringResource(R.string.presets_credential_filled)
+        }
+    } else {
+        ""
+    }
+    val dependencyLabel = item.dependency?.let {
+        stringResource(R.string.presets_dependency, it)
+    } ?: ""
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -458,27 +504,27 @@ private fun PresetRow(
                         Text(item.name, style = MaterialTheme.typography.titleMedium)
                         if (item.isOptional) {
                             Text(
-                                " 可选",
+                                stringResource(R.string.presets_row_optional),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         }
                         if (removed) {
                             Text(
-                                " 已删除",
+                                stringResource(R.string.presets_row_removed),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.error,
                             )
                         } else if (disabled) {
                             Text(
-                                " 已禁用",
+                                stringResource(R.string.presets_row_disabled),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         if (userModified) {
                             Text(
-                                " 已自定义",
+                                stringResource(R.string.presets_row_custom),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
                             )
@@ -501,18 +547,9 @@ private fun PresetRow(
             Text(
                 buildString {
                     append("v${item.version} · ${item.category} · ")
-                    append(
-                        when (item.auth) {
-                            PresetAuth.NONE -> "无需授权"
-                            PresetAuth.API_KEY -> "需要 ${item.authField ?: "API Key"}"
-                            PresetAuth.OAUTH -> "需要 OAuth 登录"
-                            PresetAuth.PAT -> "需要个人访问令牌"
-                        }
-                    )
-                    if (needsCredential) {
-                        append(if (credential.isBlank()) " · 未填写" else " · 已填写")
-                    }
-                    item.dependency?.let { append(" · 依赖 $it") }
+                    append(authLabel)
+                    append(credentialLabel)
+                    append(dependencyLabel)
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -528,14 +565,22 @@ private fun PresetRow(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)) {
                 if (removed) {
-                    TextButton(onClick = onRestore) { Text("恢复") }
+                    TextButton(onClick = { onRestore(restoreMsg) }) {
+                        Text(stringResource(R.string.presets_action_restore))
+                    }
                 } else {
                     TextButton(onClick = onConfigure) {
                         Icon(HugeIcons.Settings01, null)
-                        Text(if (needsCredential) " 填凭据" else " 配置")
+                        Text(
+                            if (needsCredential) {
+                                stringResource(R.string.presets_action_fill_credential)
+                            } else {
+                                stringResource(R.string.presets_action_configure)
+                            }
+                        )
                     }
-                    TextButton(onClick = onTest) { Text("测试") }
-                    TextButton(onClick = onDelete) { Text("删除") }
+                    TextButton(onClick = onTest) { Text(stringResource(R.string.presets_action_test)) }
+                    TextButton(onClick = onDelete) { Text(stringResource(R.string.presets_action_delete)) }
                 }
             }
         }

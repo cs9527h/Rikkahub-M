@@ -48,24 +48,26 @@
 
 ### 可选 MCP（5）
 
-`github`（PAT）、`exa`（exaApiKey）、`tavily`（tavilyApiKey）、`firecrawl`（路径 Key，
-可 keyless）、`notion`（OAuth）。
+`github`（PAT → Bearer 头）、`exa`（`x-api-key` 头，可匿名受限）、`tavily`（Bearer 头，
+可 keyless 受限）、`firecrawl`（Bearer 头，可 keyless）、`notion`（OAuth）。
 
-## 2. 实测证据（2026-12-05）
+## 2. 服务端契约核对（2026-12-05）
 
-方法：对每个地址发一条标准 JSON-RPC `initialize`（`protocolVersion=2025-06-18`，
-`Accept: application/json, text/event-stream`），看是否返回真实 `serverInfo`。
+核对方法：逐项对照官方文档的端点、传输方式、鉴权方式与必填参数；再从本机对每个地址发一条
+标准 JSON-RPC `initialize`（`protocolVersion=2025-06-18`，
+`Accept: application/json, text/event-stream`），记录实际状态码与回包。
 
-| 条目 | 地址 | 结果 | 结论 |
-|---|---|---|---|
-| `mcp.context7` | `https://mcp.context7.com/mcp` | 200，返回 `protocolVersion` 与 capabilities | 默认提供 |
-| `mcp.microsoft-learn` | `https://learn.microsoft.com/api/mcp` | 200，`Microsoft Learn MCP Server` | 默认提供 |
-| `mcp.exa` | `https://mcp.exa.ai/mcp` | 200，无 Key 可 initialize（额度受限） | 可选，Key 放 `exaApiKey` |
-| `mcp.tavily` | `https://mcp.tavily.com/mcp/` | 401（缺 Key） | 可选，Key 放 `tavilyApiKey` |
-| `mcp.firecrawl` | `https://mcp.firecrawl.dev/v2/mcp` | 200，`firecrawl-fastmcp 3.42.0` | 可选，Key 可放路径模板 |
-| `mcp.github` | `https://api.githubcopilot.com/mcp/` | 401 `missing required Authorization header` | 可选，PAT → `Authorization: Bearer` |
-| `mcp.notion` | `https://mcp.notion.com/mcp` | 401 | 可选，走 OAuth |
-| `mcp.sequential-thinking` | —（stdio/npx） | 无可用远端 | 移除 |
+| 预制 | 官方文档 URL | 官方传输 / 端点 | 官方鉴权 | 我们发的实际请求与实测 | 与官方一致 |
+|---|---|---|---|---|---|
+| Context7 文档查询 | https://context7.com/docs/resources/all-clients | Streamable HTTP，`https://mcp.context7.com/mcp` | 可选 Key：`Authorization: Bearer` 或 `Context7-API-Key` 头；匿名受限可用 | `POST /mcp`（无凭证）→ 200，回 `protocolVersion 2025-06-18` 与 capabilities | 一致。默认匿名、不预置 Key |
+| Microsoft Learn | https://learn.microsoft.com/en-ie/training/support/mcp | Streamable HTTP，`https://learn.microsoft.com/api/mcp` | 无需鉴权 | `POST /api/mcp`（无凭证）→ 200，`serverInfo = Microsoft Learn MCP Server` | 一致。默认提供 |
+| GitHub MCP | https://github.com/github/github-mcp-server | Streamable HTTP，`https://api.githubcopilot.com/mcp/` | PAT → `Authorization: Bearer <PAT>`；不走 OAuth | 无凭证 `POST /mcp/` → 401 `missing required Authorization header`；我们把 PAT 注入 `Authorization: Bearer` 头 | 一致。PAT 模式，不触发 OAuth 流程 |
+| Exa 语义搜索 | https://exa.ai/docs/get-started/exa-mcp | Streamable HTTP，`https://mcp.exa.ai/mcp` | 可选 Key：`x-api-key` 头；匿名受限可用 | 无凭证 `POST /mcp` → 200（受限额度）；Key 走 `x-api-key` 头 | 一致。已从旧版 `exaApiKey` 查询参数改为官方 `x-api-key` 头 |
+| Tavily 网络搜索 | https://docs.tavily.com/documentation/integrations/claude | Streamable HTTP，`https://mcp.tavily.com/mcp/` | OAuth 或 `Authorization: Bearer tvly-…`；匿名经 `X-Tavily-Access-Mode: keyless` 受限 | 裸请求 → 401；带 `X-Tavily-Access-Mode: keyless` → 200；Key 走 `Authorization: Bearer` 头 | 一致。已从旧版 `tavilyApiKey` 查询参数改为官方 Bearer 头 |
+| Firecrawl 网页提取 | https://docs.firecrawl.dev/authentication | Streamable HTTP，`https://mcp.firecrawl.dev/v2/mcp` | 可选 Key：`Authorization: Bearer fc-…`；匿名受限可用 | 无凭证 `POST /v2/mcp` → 200，`serverInfo = firecrawl-fastmcp 3.42.0`；Key 走 Bearer 头 | 一致。已从旧版 URL 路径模板改为官方 Bearer 头 |
+| Notion | https://developers.notion.com/docs/get-started-with-mcp | Streamable HTTP，`https://mcp.notion.com/mcp`（另提供 `/sse`） | 一键 OAuth 授权 | 未授权 `POST /mcp` → 401；客户端走动态注册 OAuth | 一致。可选安装，待授权状态引导 OAuth |
+| Sequential Thinking | https://github.com/modelcontextprotocol/servers/tree/main/src/sequential-thinking | 仅 STDIO（`npx`），无官方远端 | — | Android 无 Node 运行时，无法起子进程；不建远端空壳 | 一致。已下线，仅清理未改过的旧空壳 |
+| 微信读书（Skill，非 MCP） | https://weread.qq.com/r/weread-skills | 原生技能调用内置工具，无远端 MCP 端点 | 用户自填 `WEREAD_API_KEY`（`wrk-…`） | 未在 CI 用真实凭据联调；缺 Key 时调用明确报错 | 部分一致。真实账号链路待用户凭据验证 |
 
 ## 3. GitHub MCP 认证修复
 
@@ -89,7 +91,8 @@
 - PAT 的 401 不再触发 OAuth（GitHub 授权服务器没有动态注册，走 OAuth 只会缺 `client_id`）。
 - `toString()` 对凭据脱敏，日志 / 诊断不会出现明文。
 
-Exa / Tavily 走 query 参数，Firecrawl 走 URL 路径模板，均由同一份 `presetAuth` 统一处理。
+Exa 走 `x-api-key` 头，Tavily / Firecrawl 走 `Authorization: Bearer` 头，均由同一份 `presetAuth` 统一处理；
+三种机制（header / query / URL 模板）在注入层都保留并有单测覆盖，当前清单只使用官方约定的头注入。
 
 ## 4. 升级迁移规则（只清未修改项）
 
@@ -112,7 +115,8 @@ Exa / Tavily 走 query 参数，Firecrawl 走 URL 路径模板，均由同一份
 
 ## 6. 未完成 / 待真实凭据
 
-- 微信读书、GitHub、Exa、Tavily、Firecrawl、Notion 的真实账号联调需要用户自己的凭据；
-  仓库与 CI 不含任何开发者密钥，只验证了「未配置时明确提示、不连接、不报 401」。
+- 微信读书、GitHub、Notion 的真实账号联调需要用户自己的凭据；Exa / Firecrawl 匿名受限
+  已实测 200，Tavily 匿名 `X-Tavily-Access-Mode: keyless` 已实测 200；带 Key 的完整额度链路
+  未在 CI 验证。仓库与 CI 不含任何开发者密钥。
 - APK 体积增量需 Release 构建产物对比，未测，不填估算值。
 - 按 ABI 拆包（RM-073）属发布形态变更，需用户批准。

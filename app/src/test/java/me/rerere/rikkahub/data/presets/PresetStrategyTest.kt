@@ -260,6 +260,74 @@ class PresetStrategyTest {
     }
 
     @Test
+    fun `removed optional mcp is not resurrected by upgrade`() {
+        // 场景三：用户删过的预制项，升级/重启都不能复活（不落服务、不补记录为已装）。
+        val item = mcp("mcp.github", install = PresetInstall.OPTIONAL, version = 2, auth = PresetAuth.PAT)
+        val removedId = PresetCatalogLoader.stableServerId("mcp.github")
+        val settings = Settings(
+            presetExtensions = listOf(
+                PresetExtensionState(id = "mcp.github", removed = true, serverId = removedId),
+            ),
+        )
+        val plan = computeInstallPlan(catalog(item), settings, emptySet())
+        assertTrue("已删除的 MCP 不能重新加入安装计划", plan.mcpToAdd.isEmpty())
+        assertTrue(plan.nextStates.first { it.id == "mcp.github" }.removed)
+    }
+
+    @Test
+    fun `untouched legacy optional mcp is disabled but its config survives migration`() {
+        // 场景一：2.1.0 装过、用户没改过的旧预制配置，迁移只断开连接并修正结构，不删除。
+        val item = mcp(
+            "mcp.exa",
+            install = PresetInstall.OPTIONAL,
+            version = 2,
+            auth = PresetAuth.API_KEY,
+            authQueryParam = "exaApiKey",
+        )
+        val legacy = server("mcp.exa", "https://mcp.exa.ai/mcp")
+        val settings = Settings(
+            mcpServers = listOf(legacy),
+            presetExtensions = listOf(
+                PresetExtensionState(
+                    id = "mcp.exa",
+                    installedVersion = 1,
+                    optedIn = true,
+                    serverId = legacy.id.toString(),
+                ),
+            ),
+        )
+        val plan = computeInstallPlan(catalog(item), settings, emptySet())
+        assertTrue("未改过的旧可选项必须断开连接", "mcp.exa" in plan.disabledIds)
+        assertTrue("配置本身不能被清理", plan.mcpRemovals.isEmpty())
+    }
+
+    @Test
+    fun `user touched legacy preset server is preserved as-is`() {
+        // 场景二：用户改过地址或加过请求头的旧预制配置，迁移一律不动。
+        val item = mcp("mcp.exa", install = PresetInstall.OPTIONAL, version = 2, auth = PresetAuth.API_KEY)
+        val custom = server(
+            "mcp.exa",
+            "https://my-proxy.example.com/mcp",
+            headers = listOf("X-Tenant" to "mine"),
+        )
+        val settings = Settings(
+            mcpServers = listOf(custom),
+            presetExtensions = listOf(
+                PresetExtensionState(
+                    id = "mcp.exa",
+                    installedVersion = 1,
+                    optedIn = true,
+                    userModified = true,
+                    serverId = custom.id.toString(),
+                ),
+            ),
+        )
+        val plan = computeInstallPlan(catalog(item), settings, emptySet())
+        assertTrue("用户改过的服务不能进升级队列", plan.mcpUpgrades.isEmpty())
+        assertTrue("用户改过的服务不能被清理", plan.mcpRemovals.isEmpty())
+    }
+
+    @Test
     fun `preset auth maps credential requirements`() {
         val required = mcp(
             id = "mcp.github",

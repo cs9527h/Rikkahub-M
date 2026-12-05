@@ -24,9 +24,10 @@ data class McpCommonOptions(
 /**
  * 预制 MCP 的认证落地形态。
  *
- * 不同官方 MCP 对凭据位置的要求并不统一：GitHub 走 `Authorization: Bearer`，Exa/Tavily 走
- * query 参数，Firecrawl 走 URL 路径。2.1.0 只写了「需要 PAT」却没把凭据注入到任何位置，
- * 于是 GitHub 永远是 401，用户以为「授权按钮坏了」。这里把注入位置数据化，由连接层统一处理。
+ * 不同官方 MCP 对凭据位置的要求并不统一：GitHub / Tavily / Firecrawl 走 `Authorization: Bearer`，
+ * Exa 走 `x-api-key` 头；注入层同时保留 query 与 URL 模板两种历史机制。2.1.0 只写了「需要 PAT」
+ * 却没把凭据注入到任何位置，于是 GitHub 永远是 401，用户以为「授权按钮坏了」。这里把注入位置
+ * 数据化，由连接层统一处理。
  */
 @Serializable
 data class McpPresetAuth(
@@ -38,7 +39,7 @@ data class McpPresetAuth(
     /** 注入为请求头时使用；例如 Authorization + "Bearer "。 */
     val headerName: String? = null,
     val headerPrefix: String = "",
-    /** 注入为查询参数时使用；例如 exaApiKey / tavilyApiKey。 */
+    /** 注入为查询参数时使用（历史机制，当前清单未使用）。 */
     val queryParam: String? = null,
     /** 注入为 URL 路径时使用；`{key}` 会被替换成凭据。 */
     val urlTemplate: String? = null,
@@ -164,8 +165,8 @@ val McpServerConfig.serverUrl: String
 /**
  * 实际请求地址。
  *
- * 部分官方 MCP（Exa / Tavily / Firecrawl）按各自规范把 API Key 放在 query 或路径里，
- * 而不是 Authorization 头；这里统一由预制凭据生成，避免用户手动拼接地址。
+ * 注入层保留 query 参数与 URL 模板两种历史机制；当前清单按官方约定使用请求头注入，
+ * 这里统一由预制凭据生成最终地址，避免用户手动拼接。
  */
 val McpServerConfig.resolvedUrl: String
     get() {

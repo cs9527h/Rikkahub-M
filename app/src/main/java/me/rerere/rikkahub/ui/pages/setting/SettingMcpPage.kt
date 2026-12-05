@@ -1,9 +1,7 @@
 package me.rerere.rikkahub.ui.pages.setting
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,8 +21,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,6 +30,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -48,7 +45,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -68,6 +64,7 @@ import me.rerere.hugeicons.stroke.Delete01
 import me.rerere.hugeicons.stroke.FileImport
 import me.rerere.hugeicons.stroke.McpServer
 import me.rerere.hugeicons.stroke.MessageBlocked
+import me.rerere.hugeicons.stroke.Refresh
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.ai.mcp.McpCommonOptions
@@ -75,11 +72,10 @@ import me.rerere.rikkahub.data.ai.mcp.McpConfigIssue
 import me.rerere.rikkahub.data.ai.mcp.McpManager
 import me.rerere.rikkahub.data.ai.mcp.McpServerConfig
 import me.rerere.rikkahub.data.ai.mcp.McpStatus
+import me.rerere.rikkahub.data.ai.mcp.McpUiState
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.ItemAction
 import me.rerere.rikkahub.ui.components.ui.ItemActionMenu
-import me.rerere.rikkahub.ui.components.ui.Tag
-import me.rerere.rikkahub.ui.components.ui.TagType
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.RmSpace
@@ -160,10 +156,41 @@ fun SettingMcpPage(vm: SettingVM = koinViewModel()) {
                     bottom = innerPadding.calculateBottomPadding() + 16.dp,
                 )
             ) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
+                    ) {
+                        TextButton(onClick = {
+                            vm.updateSettings { latest ->
+                                latest.copy(
+                                    mcpServers = latest.mcpServers.map { server ->
+                                        server.withEnable(true)
+                                    },
+                                )
+                            }
+                        }) {
+                            Text(stringResource(R.string.mcp_batch_enable_all))
+                        }
+                        TextButton(onClick = {
+                            vm.updateSettings { latest ->
+                                latest.copy(
+                                    mcpServers = latest.mcpServers.map { server ->
+                                        server.withEnable(false)
+                                    },
+                                )
+                            }
+                        }) {
+                            Text(stringResource(R.string.mcp_batch_disable_all))
+                        }
+                    }
+                }
+
                 items(mcpConfigs, key = { it.id }) { mcpConfig ->
                     McpServerItem(
                         item = mcpConfig,
-                        status = feedback.statusOf(mcpConfig.id),
+                        uiState = feedback.uiStateOf(mcpConfig),
+                        runtime = feedback.runtimeStatusOf(mcpConfig.id),
                         onEdit = {
                             navController.navigate(Screen.SettingMcpDetail(serverId = mcpConfig.id.toString()))
                         },
@@ -173,6 +200,18 @@ fun SettingMcpPage(vm: SettingVM = koinViewModel()) {
                                     mcpServers = latest.mcpServers.filter { it.id != mcpConfig.id }
                                 )
                             }
+                        },
+                        onToggle = { enabled ->
+                            vm.updateSettings { latest ->
+                                latest.copy(
+                                    mcpServers = latest.mcpServers.map { server ->
+                                        if (server.id == mcpConfig.id) server.withEnable(enabled) else server
+                                    },
+                                )
+                            }
+                        },
+                        onRetry = {
+                            scope.launch { mcpManager.retry(mcpConfig) }
                         },
                         modifier = Modifier.animateItem()
                     )
@@ -207,13 +246,24 @@ fun SettingMcpPage(vm: SettingVM = koinViewModel()) {
     }
 }
 
+private fun McpServerConfig.withEnable(enabled: Boolean): McpServerConfig {
+    val options = commonOptions.copy(enable = enabled)
+    return when (this) {
+        is McpServerConfig.SseTransportServer -> copy(commonOptions = options)
+        is McpServerConfig.StreamableHTTPServer -> copy(commonOptions = options)
+    }
+}
+
 @Composable
 private fun McpServerItem(
     item: McpServerConfig,
-    status: McpStatus,
+    uiState: McpUiState,
+    runtime: McpStatus?,
     modifier: Modifier = Modifier,
     onDelete: () -> Unit,
     onEdit: (McpServerConfig) -> Unit,
+    onToggle: (Boolean) -> Unit,
+    onRetry: () -> Unit,
 ) {
     val mcpManager = koinInject<McpManager>()
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -253,162 +303,91 @@ private fun McpServerItem(
             },
         )
     }
-    Card(
-        onClick = { onEdit(item) },
-        modifier = modifier,
-        colors = CardDefaults.cardColors(
-            containerColor = CustomColors.listItemColors.containerColor
-        )
+
+    val statusColor = when (uiState) {
+        McpUiState.Connected -> MaterialTheme.extendColors.green6
+        McpUiState.Failed,
+        McpUiState.NeedsAuthorization -> MaterialTheme.colorScheme.error
+
+        McpUiState.Connecting -> MaterialTheme.colorScheme.primary
+        McpUiState.NeedsConfig,
+        McpUiState.UnsupportedRuntime,
+        McpUiState.Disabled -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = RmSpace.Md.value, vertical = RmSpace.Sm.value),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
+        StateIcon(uiState)
+
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(RmSpace.Lg.value),
-            horizontalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
-            verticalAlignment = Alignment.CenterVertically,
+                .weight(1f)
+                .clickable { onEdit(item) },
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
         ) {
-            when (status) {
-                McpStatus.Idle -> Icon(HugeIcons.MessageBlocked, null)
-                McpStatus.Connecting -> CircularProgressIndicator(
-                    modifier = Modifier.size(
-                        24.dp
-                    )
-                )
-
-                McpStatus.Connected -> Icon(HugeIcons.McpServer, null)
-                is McpStatus.Reconnecting -> CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp)
-                )
-                is McpStatus.Error -> Icon(HugeIcons.AlertCircle, null)
-                McpStatus.NeedsAuthorization -> Icon(HugeIcons.AlertCircle, null)
-                McpStatus.Authorizing -> CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp)
-                )
-                is McpStatus.NotConfigured -> Icon(HugeIcons.MessageBlocked, null)
-            }
-
-            Column(
-                modifier = Modifier.weight(1f),
-                // RM-014：管理列表按「标题 + 一行状态」两行密度走，不再用 8dp 的大块间隙
-                // 和 22sp 的标题把每一项撑成半屏
-                verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
-                ) {
-                    Text(
-                        text = item.commonOptions.name.ifBlank { "MCP" },
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    // RM-021 反馈：绿灯过去只看「开关是否打开」，于是待配置、待授权、401 全是绿的。
-                    // 启停（开关）与连接（状态）是两件事：只有真的 initialize + tools/list 成功才给绿色，
-                    // 开关关掉是中性灰，不拿「用户打开开关」冒充「服务可用」。
-                    val dotColor = when {
-                        !item.commonOptions.enable -> MaterialTheme.colorScheme.outline
-                        status.isConnected -> MaterialTheme.extendColors.green6
-                        status is McpStatus.Error -> MaterialTheme.extendColors.red6
-                        status is McpStatus.NotConfigured ||
-                            status == McpStatus.NeedsAuthorization -> MaterialTheme.extendColors.orange6
-                        else -> MaterialTheme.colorScheme.outline
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .drawWithContent {
-                                drawCircle(
-                                    color = dotColor
-                                )
-                            }
-                    )
-                }
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
-                ) {
-                    // 协议名不是「成功」信息，用中性色，避免和连接状态抢同一个绿
-                    Tag(type = TagType.DEFAULT) {
-                        when (item) {
-                            is McpServerConfig.SseTransportServer -> Text("SSE")
-                            is McpServerConfig.StreamableHTTPServer -> Text("Streamable HTTP")
-                        }
-                    }
-                    Tag(type = if (status.isConnected) TagType.SUCCESS else TagType.DEFAULT) {
-                        Text(stringResource(statusLabelRes(status, item.commonOptions.enable)))
-                    }
-                }
-                if (status is McpStatus.Error) {
-                    val error = status as McpStatus.Error
-                    Text(
-                        text = error.message,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clickable { errorDetail = error },
-                    )
-                }
-                if (status == McpStatus.NeedsAuthorization) {
-                    val context = LocalContext.current
-                    Text(
-                        text = "需要 OAuth 授权",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    Button(
-                        onClick = { mcpManager.startAuthorization(item, context) },
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                    ) {
-                        Text("OAuth 授权")
-                    }
-                }
-                if (status == McpStatus.Authorizing) {
-                    Text(
-                        text = "正在授权，请在浏览器中完成…",
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                    TextButton(
-                        onClick = { mcpManager.cancelAuthorization(item) },
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                    ) {
-                        Text("取消授权")
-                    }
-                }
-                if (status is McpStatus.NotConfigured) {
-                    val issue = (status as McpStatus.NotConfigured).issue
-                    Text(
-                        text = when (issue) {
-                            McpConfigIssue.MISSING_CREDENTIAL -> "待填写凭据，填好前不会连接"
-                            McpConfigIssue.MISSING_URL -> "待填写服务地址"
-                            McpConfigIssue.INVALID_URL -> "服务地址无效，需要改成 http(s) 地址"
-                            McpConfigIssue.UNSUPPORTED_RUNTIME -> "当前环境缺少运行依赖"
-                            McpConfigIssue.COVERED_BY_NATIVE -> "已由内置能力承担，无需连接"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    TextButton(
-                        onClick = { onEdit(item) },
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                    ) {
-                        Text("去配置")
-                    }
-                }
-            }
-
-            ItemActionMenu(
-                actions = listOf(
-                    ItemAction(
-                        text = stringResource(R.string.delete),
-                        icon = HugeIcons.Delete01,
-                        destructive = true,
-                        onClick = { showDeleteDialog = true },
-                    ),
-                )
+            Text(
+                text = item.commonOptions.name.ifBlank { "MCP" },
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
+            Text(
+                text = statusLabel(item, uiState, runtime),
+                style = MaterialTheme.typography.labelSmall,
+                color = statusColor,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (uiState == McpUiState.Failed && runtime is McpStatus.Error) {
+                Text(
+                    text = runtime.message,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.clickable { errorDetail = runtime },
+                )
+            }
         }
+
+        if (uiState == McpUiState.NeedsAuthorization) {
+            Button(
+                onClick = { mcpManager.startAuthorization(item, LocalContext.current) },
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            ) {
+                Text(stringResource(R.string.mcp_action_authorize))
+            }
+        }
+
+        val canRetry = uiState == McpUiState.Failed ||
+            uiState == McpUiState.NeedsAuthorization ||
+            uiState == McpUiState.NeedsConfig
+        if (canRetry) {
+            IconButton(onClick = onRetry) {
+                Icon(HugeIcons.Refresh, contentDescription = stringResource(R.string.mcp_action_retry))
+            }
+        }
+
+        Switch(
+            checked = item.commonOptions.enable,
+            onCheckedChange = onToggle,
+        )
+
+        ItemActionMenu(
+            actions = listOf(
+                ItemAction(
+                    text = stringResource(R.string.delete),
+                    icon = HugeIcons.Delete01,
+                    destructive = true,
+                    onClick = { showDeleteDialog = true },
+                ),
+            )
+        )
     }
 
     RikkaConfirmDialog(
@@ -426,22 +405,45 @@ private fun McpServerItem(
     }
 }
 
-/**
- * 连接状态文案。
- *
- * 与开关状态分开表达：开关打开只说明用户启用了这一项，不等于连上；
- * 待配置 / 待授权 / 连接失败必须能各自被读出来，否则用户只会看到「开着但没用」。
- */
-@StringRes
-private fun statusLabelRes(status: McpStatus, enabled: Boolean): Int = when {
-    !enabled -> R.string.setting_mcp_state_disabled
-    status.isConnected -> R.string.setting_mcp_state_connected
-    status is McpStatus.Connecting || status is McpStatus.Reconnecting -> R.string.setting_mcp_state_connecting
-    status is McpStatus.Authorizing -> R.string.setting_mcp_state_authorizing
-    status == McpStatus.NeedsAuthorization -> R.string.setting_mcp_state_pending_auth
-    status is McpStatus.NotConfigured -> R.string.setting_mcp_state_pending_config
-    status is McpStatus.Error -> R.string.setting_mcp_state_error
-    else -> R.string.setting_mcp_state_idle
+@Composable
+private fun StateIcon(uiState: McpUiState) {
+    when (uiState) {
+        McpUiState.Connected -> Icon(HugeIcons.McpServer, null)
+        McpUiState.Connecting -> CircularProgressIndicator(modifier = Modifier.size(20.dp))
+        McpUiState.NeedsAuthorization,
+        McpUiState.Failed -> Icon(HugeIcons.AlertCircle, null)
+
+        McpUiState.NeedsConfig,
+        McpUiState.UnsupportedRuntime,
+        McpUiState.Disabled -> Icon(HugeIcons.MessageBlocked, null)
+    }
+}
+
+@Composable
+private fun statusLabel(
+    item: McpServerConfig,
+    uiState: McpUiState,
+    runtime: McpStatus?,
+): String = when (uiState) {
+    McpUiState.Connected -> stringResource(R.string.setting_mcp_state_connected)
+    McpUiState.Connecting -> stringResource(R.string.setting_mcp_state_connecting)
+    McpUiState.NeedsAuthorization -> stringResource(R.string.setting_mcp_state_pending_auth)
+    McpUiState.Failed -> stringResource(R.string.setting_mcp_state_error)
+    McpUiState.UnsupportedRuntime -> stringResource(R.string.mcp_state_unsupported_runtime)
+    McpUiState.Disabled -> stringResource(R.string.setting_mcp_state_disabled)
+    McpUiState.NeedsConfig -> {
+        val issue = item.configIssue() ?: (runtime as? McpStatus.NotConfigured)?.issue
+        issue?.let { issueLabel(it) } ?: stringResource(R.string.setting_mcp_state_pending_config)
+    }
+}
+
+@Composable
+private fun issueLabel(issue: McpConfigIssue): String = when (issue) {
+    McpConfigIssue.MISSING_URL -> stringResource(R.string.mcp_issue_missing_url)
+    McpConfigIssue.MISSING_CREDENTIAL -> stringResource(R.string.mcp_issue_missing_credential)
+    McpConfigIssue.INVALID_URL -> stringResource(R.string.mcp_issue_invalid_url)
+    McpConfigIssue.UNSUPPORTED_RUNTIME -> stringResource(R.string.mcp_issue_unsupported_runtime)
+    McpConfigIssue.COVERED_BY_NATIVE -> stringResource(R.string.mcp_issue_covered_by_native)
 }
 
 private fun parseMcpServersFromJson(json: String): List<McpServerConfig> {
