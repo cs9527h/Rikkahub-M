@@ -1,5 +1,6 @@
 package me.rerere.oauth
 
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
@@ -29,8 +30,9 @@ class OAuthLoopbackCallbackServerTest {
                 assertEquals(400, response.code)
             }
 
-            val callbackAndClose = async(Dispatchers.IO) {
-                session.awaitCallback(2.seconds).also { session.close() }
+            // UNDISPATCHED：保证请求发出去之前等待者已经在收集，避免偶发的「回调先到、无人接」
+            val callbackAndClose = async(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
+                session.awaitCallback(10.seconds).also { session.close() }
             }
             withContext(Dispatchers.IO) {
                 execute(callbackUrl(session, "code=auth-code&state=expected-state")).use { response ->
@@ -64,7 +66,7 @@ class OAuthLoopbackCallbackServerTest {
             if (!v6Ready) return@runBlocking // 设备没有 IPv6 回环时跳过，不当作失败
 
             val callbackAndClose = async(Dispatchers.IO) {
-                session.awaitCallback(2.seconds).also { session.close() }
+                session.awaitCallback(10.seconds).also { session.close() }
             }
             withContext(Dispatchers.IO) {
                 execute("http://[::1]:$port/oauth/callback?code=v6-code&state=v6-state").use { response ->
