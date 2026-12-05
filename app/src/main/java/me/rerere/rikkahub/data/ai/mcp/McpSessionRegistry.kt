@@ -259,7 +259,7 @@ internal class McpSessionRegistry(
                     statusStore.update(config.id, McpStatus.NeedsAuthorization)
                     ConnectResult.NeedsAuthorization
                 } else {
-                    statusStore.update(config.id, McpStatus.Error.from(e))
+                    statusStore.update(config.id, McpStatus.Error.from(e).redactedFor(config))
                     ConnectResult.Failed
                 }
             }
@@ -294,7 +294,7 @@ internal class McpSessionRegistry(
                         if (oauthCoordinator.needsAuthorization(config, e)) {
                             statusStore.update(config.id, McpStatus.NeedsAuthorization)
                         } else {
-                            statusStore.update(config.id, McpStatus.Error.from(e))
+                            statusStore.update(config.id, McpStatus.Error.from(e).redactedFor(config))
                         }
                     }
                 }
