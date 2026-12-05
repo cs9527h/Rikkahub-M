@@ -3,7 +3,7 @@
 简体中文是项目默认语言，完整介绍请看 [项目首页 README.md](README.md)。
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v2.1.1**（2026-12-05，commit `master`）
+> **最新正式版：v2.1.1**（2026-12-05，commit `695c9fbf`）
 >
 > 安装包：[Rikkahub-M-2.1.1.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v2.1.1/Rikkahub-M-2.1.1.apk) · 18.7 MB · universal（arm64-v8a + x86_64）
 >

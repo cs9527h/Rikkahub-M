@@ -9,7 +9,7 @@
 [下载安装](https://github.com/cs9527h/Rikkahub-M/releases) · [更新日志](CHANGELOG_MATE.md) · [使用指南](docs/MATE_USER_GUIDE.md) · [问题反馈](https://github.com/cs9527h/Rikkahub-M/issues)
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v2.1.1**（2026-12-05，commit `master`）
+> **最新正式版：v2.1.1**（2026-12-05，commit `695c9fbf`）
 >
 > 安装包：[Rikkahub-M-2.1.1.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v2.1.1/Rikkahub-M-2.1.1.apk) · 18.7 MB · universal（arm64-v8a + x86_64）
 >
