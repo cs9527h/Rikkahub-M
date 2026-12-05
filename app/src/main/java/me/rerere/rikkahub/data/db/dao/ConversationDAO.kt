@@ -46,7 +46,7 @@ interface ConversationDAO {
     ): PagingSource<Int, LightConversationEntity>
 
     @Query(
-        "SELECT * FROM conversationentity WHERE assistant_id = :assistantId ORDER BY is_pinned DESC, update_at DESC LIMIT :limit"
+        "SELECT * FROM conversationentity WHERE assistant_id = :assistantId ORDER BY is_pinned DESC, update_at DESC, id DESC LIMIT :limit"
     )
     suspend fun getRecentConversationsOfAssistant(assistantId: String, limit: Int): List<ConversationEntity>
 

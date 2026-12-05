@@ -33,7 +33,9 @@ class PagingOrderingStabilityTest {
         listOf("ConversationDAO.kt", "getConversationsOfFolderPaging", "id DESC"),
         listOf("ConversationDAO.kt", "searchConversationsPaging", "id DESC"),
         listOf("ConversationDAO.kt", "searchConversationsOfAssistantPaging", "id DESC"),
+        listOf("ConversationDAO.kt", "getRecentConversationsOfAssistant", "id DESC"),
         listOf("GenMediaDAO.kt", "getAll", "id DESC"),
+        listOf("MessageNodeDAO.kt", "getNodesOfConversationPaged", ", id ASC"),
         listOf("MediaCreationDAO.kt", "nodePagingSource", "n.rowid DESC"),
         listOf("TranslationHistoryDAO.kt", "pagingAll", "id DESC"),
     )
