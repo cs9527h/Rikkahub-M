@@ -7,7 +7,6 @@ import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
@@ -120,6 +119,10 @@ fun RikkahubTheme(
     // RM-011：Material 组件的圆角也走同一套形状标度，避免按钮/卡片自己带一套圆角。
     val shapes = remember { RmTokensShapes.shapes.toMaterialShapes() }
 
+    // RM-011：动效同样走 RmMotionTokens（三档弹簧 + 三档淡入淡出），不再用 Material 自带
+    // 的 `MotionScheme.expressive()`，否则同一次交互里 Material 组件和自定义组件弹得不一样快。
+    val motionScheme = remember { RmMotionScheme(RmTokensShapes.tokens.motion) }
+
     CompositionLocalProvider(
         LocalDarkMode provides darkTheme,
         LocalExtendColors provides extendColors,
@@ -130,7 +133,7 @@ fun RikkahubTheme(
             colorScheme = colorSchemeConverted,
             typography = Typography,
             shapes = shapes,
-            motionScheme = MotionScheme.expressive(),
+            motionScheme = motionScheme,
         ) {
             CompositionLocalProvider(
                 LocalTextSelectionColors provides textSelectionColors,
