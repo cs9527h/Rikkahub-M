@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Duration
 
@@ -48,12 +49,22 @@ fun JsonElement.parseErrorDetail(): HttpException {
             // 查找第一个存在的错误字段
             val foundField = errorFields.firstOrNull { this[it] != null }
 
-            if (foundField != null) {
+            val base = if (foundField != null) {
                 // 递归解析找到的字段值
                 this[foundField]!!.parseErrorDetail()
             } else {
                 // 如果没有找到任何错误字段，序列化整个对象
                 HttpException(Json.encodeToString(JsonElement.serializer(), this))
+            }
+
+            // OpenAI 等厂商用 `code` 区分 404 的两种含义（模型不存在 vs 端点错误）。
+            // 递归只保留 message 会把这个信息丢掉，连接诊断就只能看到 "端点错误"。
+            // 这里只补一个技术码前缀，不引入响应体原文，避免把服务端回显内容带进日志。
+            val code = this["code"]?.let { (it as? JsonPrimitive)?.contentOrNull }
+            if (code.isNullOrBlank() || base.message.orEmpty().contains(code)) {
+                base
+            } else {
+                HttpException("$code: ${base.message.orEmpty()}", base.statusCode, base.retryAfter, base.retryable)
             }
         }
 
