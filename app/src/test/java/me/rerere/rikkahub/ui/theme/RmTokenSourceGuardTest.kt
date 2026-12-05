@@ -131,6 +131,9 @@ class RmTokenSourceGuardTest {
         "ui/pages/setting/components/ModelPricingSettings.kt",
         "ui/pages/setting/components/ProviderConfigure.kt",
         "ui/pages/setting/components/ProviderConnectionTester.kt",
+        // 第十轮：设置页与预制主题按钮的 14 处裸间距收敛（数值不变），锁住不许写回。
+        "ui/pages/setting/SettingSpeechPage.kt",
+        "ui/pages/setting/components/PresetThemeButton.kt",
         "ui/pages/setting/components/ProviderSheets.kt",
         "ui/pages/setting/components/QuotaQueryOption.kt",
         "ui/pages/setting/components/TTSProviderConfigure.kt",
