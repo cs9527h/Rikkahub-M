@@ -22,11 +22,15 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * 抽屉底部四个入口的可读性回归：文字必须常显（不能只藏在 Tooltip 里），
- * 图标不再重复播报，整格都是按钮。
+ * 抽屉底部四个入口的「纯图标」契约回归（对应 #803 用户最新要求）：
+ * 四个入口必须保持纯图标、**不配常显文字**，label 只作为无障碍名称（contentDescription），
+ * 整格都是可点击按钮。
  *
- * 对应缺陷：四个圆圈只有图形没有文字，「统计」与「设置」图形区分度低，
- * 设置入口的 contentDescription 还是 null（TalkBack 读不到这个按钮）。
+ * 历史：581900ffd 曾把它们改成「图标 + 常显文字」并用本测试锁住那个方向；#803 按用户要求
+ * 把 DrawerAction 收回纯图标、并同步更新了 ChatDrawerLabelSourceGuardTest，但漏改了本
+ * instrumented 测试，导致完整 connectedAndroidTest 在本文件上确定性失败。这里把断言方向
+ * 翻转到「纯图标 + 必须有 contentDescription + 无重复可见文字 + 整格可点」，不是放宽，
+ * 而是锁用户要的方向（与 #803 对源码守卫测试的处理一致）。
  */
 class DrawerActionLabelTest {
     @get:Rule val compose = createComposeRule()
@@ -70,28 +74,32 @@ class DrawerActionLabelTest {
     }
 
     @Test
-    fun four_labels_are_always_visible() {
+    fun four_icons_expose_accessible_labels() {
         content()
+        // 纯图标：读屏靠 contentDescription 念出「助手 / 收藏 / 统计 / 设置」，且每个图标都可见。
         listOf("Assistants", "Favorites", "Stats", "Settings").forEach {
-            compose.onNodeWithText(it).assertIsDisplayed()
+            compose.onNodeWithContentDescription(it).assertIsDisplayed()
         }
     }
 
     @Test
-    fun icon_does_not_duplicate_the_visible_label_for_screen_readers() {
+    fun icon_only_has_no_redundant_visible_label() {
         content()
-        // 旧实现把名字塞进 Tooltip，并给统计图标写了中文 contentDescription「统计数据」；
-        // 现在可读名只由常显文字承担，图标不应再带描述。
+        // 用户要求纯图标：不应再出现常显文字（否则等于把「图标 + 文字」又加回来）。
+        listOf("Assistants", "Favorites", "Stats", "Settings").forEach {
+            compose.onNodeWithText(it).assertDoesNotExist()
+        }
+        // 旧实现曾给统计图标写死中文 contentDescription「统计数据」，不应再残留。
         compose.onNodeWithContentDescription("统计数据").assertDoesNotExist()
-        compose.onNodeWithText("Stats").assertIsDisplayed()
     }
 
     @Test
     fun every_cell_is_a_button_and_fires_its_own_action() {
         content()
-        listOf("Assistants", "Favorites", "Stats", "Settings").forEach {
-            compose.onNodeWithText(it).assertHasClickAction()
-            compose.onNodeWithText(it).performClick()
+        val order = listOf("Assistants", "Favorites", "Stats", "Settings")
+        order.forEach {
+            compose.onNodeWithContentDescription(it).assertHasClickAction()
+            compose.onNodeWithContentDescription(it).performClick()
         }
         assertEquals(listOf("assistants", "favorites", "stats", "settings"), clicked)
     }
