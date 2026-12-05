@@ -146,4 +146,22 @@ class ChatInputStateTest {
 
         assertNull(state.editingReasoning)
     }
+
+    @Test
+    fun `cancelling an edit keeps newly added attachments and the draft`() {
+        val state = ChatInputState()
+        state.setMessageText("没发出去的话")
+        state.addFiles(listOf(UIMessagePart.Document("file:///before-edit.pdf", "before-edit.pdf", "application/pdf")))
+        state.beginEdit(
+            Uuid.random(),
+            listOf(UIMessagePart.Text("历史原文"), UIMessagePart.Document("file:///history.pdf", "history.pdf", "application/pdf")),
+        )
+        state.addFiles(listOf(UIMessagePart.Document("file:///added.pdf", "added-while-editing.pdf", "application/pdf")))
+
+        state.cancelEdit()
+
+        val docs = state.getContents().filterIsInstance<UIMessagePart.Document>().map { it.fileName }
+        assertEquals(listOf("before-edit.pdf", "added-while-editing.pdf"), docs)
+        assertEquals("没发出去的话", state.draftTextForPersistence())
+    }
 }

@@ -27,6 +27,9 @@ class ChatInputState {
     /** 进编辑态之前输入框里的草稿，结束编辑时放回去，不让「改一下某条消息」顺手吃掉没发的话 */
     private var draftBeforeEditing by mutableStateOf<String?>(null)
 
+    /** 进编辑态之前输入框里挂的附件，退出编辑时连同新加的一起放回去（原消息的附件仍归原消息） */
+    private var contentBeforeEditing: List<UIMessagePart>? = null
+
     fun clearInput() {
         textContent.setTextAndPlaceCursorAtEnd("")
         messageContent = emptyList()
@@ -35,6 +38,7 @@ class ChatInputState {
         editingParts = null
         editingAttachmentUrls = emptySet()
         draftBeforeEditing = null
+        contentBeforeEditing = null
         quotedText = null
     }
 
@@ -42,6 +46,7 @@ class ChatInputState {
     fun beginEdit(messageId: Uuid, contents: List<UIMessagePart>) {
         if (!isEditing()) {
             draftBeforeEditing = textContent.text.toString().takeIf { it.isNotBlank() }
+            contentBeforeEditing = messageContent
         }
         editingMessage = messageId
         // 引用属于「正在写的新消息」，进编辑后先收起，避免引用块混进历史消息
@@ -49,11 +54,20 @@ class ChatInputState {
         setContents(contents)
     }
 
-    /** 取消编辑：清掉消息内容，把进编辑之前的草稿放回来 */
+    /**
+     * 取消编辑：把进编辑之前的草稿与附件放回来。
+     *
+     * 编辑期间新加的附件也要留下——它属于「正在写的新消息」，用户没有取消它；
+     * 原消息的附件仍然归原消息，所以这里按 [editingParts] 做差集剔除。
+     */
     fun cancelEdit() {
         if (!isEditing()) return
         val draft = draftBeforeEditing
+        val before = contentBeforeEditing.orEmpty()
+        val original = editingParts.orEmpty()
+        val addedWhileEditing = messageContent.filter { part -> original.none { it == part } }
         clearInput()
+        messageContent = before + addedWhileEditing
         if (!draft.isNullOrBlank()) setMessageText(draft)
     }
 
