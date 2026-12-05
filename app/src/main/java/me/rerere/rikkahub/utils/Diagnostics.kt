@@ -15,6 +15,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import me.rerere.rikkahub.BuildConfig
 import me.rerere.rikkahub.startup.FirstContentDrawTiming
@@ -290,28 +292,37 @@ object Diagnostics {
         runCatching {
             // #638 隐私红线：原始堆栈是自由文本，可能夹带路径/内容，一律不上传。
             // 只留应用内部符号归一化后的指纹 + 固定分类码，足以做聚合去重与排行。
-            val payload = buildPayload(context.applicationContext, appVersion, versionCode, sdk)
-                .put("crash", crashFingerprint(stackTrace))
-                .put("crash_code", classifyCrash(stackTrace).wire)
-            sendPayload(context.applicationContext, payload)
+            sendPayload(context.applicationContext) {
+                buildPayload(context.applicationContext, appVersion, versionCode, sdk)
+                    .put("crash", crashFingerprint(stackTrace))
+                    .put("crash_code", classifyCrash(stackTrace).wire)
+            }
         }.getOrElse { "上传失败：${it.message ?: "网络不可用"}" }
     }
 
-    private fun send(context: Context, appVersion: String, versionCode: Int, sdk: Int, automatic: Boolean = false): String {
-        if (!automatic) return sendPayload(context, buildPayload(context, appVersion, versionCode, sdk))
-        val call = synchronized(this) {
-            check(refreshCollection(context) && automaticCall == null)
-            newUploadCall(buildPayload(context, appVersion, versionCode, sdk)).also { automaticCall = it }
-        }
-        return try {
-            readUploadResult(context, call)
-        } finally {
-            synchronized(this) { automaticCall = null }
-        }
-    }
+    /**
+     * 同一时刻只允许一个上传在飞：手动上传与自动上传撞在一起时，两边都会取走同一批数据，
+     * 服务端按批次累加就直接翻倍。Mutex 把「取走 → 发送 → 提交/回滚」整段串起来。
+     */
+    private val uploadMutex = Mutex()
 
-    private fun sendPayload(context: Context, payloadJson: JSONObject): String =
-        readUploadResult(context, newUploadCall(payloadJson))
+    private suspend fun send(context: Context, appVersion: String, versionCode: Int, sdk: Int, automatic: Boolean = false): String =
+        uploadMutex.withLock {
+            if (automatic) check(refreshCollection(context) && automaticCall == null)
+            val payload = buildPayload(context, appVersion, versionCode, sdk)
+            val call = synchronized(this) {
+                newUploadCall(payload).also { if (automatic) automaticCall = it }
+            }
+            try {
+                readUploadResult(context, call)
+            } finally {
+                if (automatic) synchronized(this) { automaticCall = null }
+            }
+        }
+
+    /** 在持锁期间构造并发送：崩溃上报也要走同一条串行通道，避免与普通上传同时取走数据。 */
+    private suspend fun sendPayload(context: Context, build: () -> JSONObject): String =
+        uploadMutex.withLock { readUploadResult(context, newUploadCall(build())) }
 
     private fun newUploadCall(payloadJson: JSONObject): Call {
         val client = OkHttpClient.Builder()
@@ -345,12 +356,13 @@ object Diagnostics {
                 if (ok) putLong(KEY_LAST_OK_AT, System.currentTimeMillis())
             }
             if (!ok) {
-                // 失败不动聚合器：这一批原样留在内存里，下次上传继续带上，不丢数据也不重试。
+                // 失败把这一批原样并回聚合器：上传期间新产生的采样不受影响，下次一起带。
+                DiagnosticsMetrics.rollbackDrain()
                 throw IllegalStateException(text.removePrefix("失败："))
             }
-            // 成功即清账：聚合器是「自上次成功上传以来」的累计值，不清就会在当天第二次
-            // 上传（手动 + 自动）里把这些样本再发一遍，报表里直接算成两倍（RM-821）。
-            DiagnosticsMetrics.clear()
+            // 成功只提交「这次真正发出去的那批」，上传期间新攒的采样留在聚合器里等下一批，
+            // 不会被一起清掉（旧实现是 clear()，那段窗口里的采样直接丢）。
+            DiagnosticsMetrics.commitDrain()
             store.edit { remove(KEY_SAMPLES) }
             "诊断日志已上传"
         }
@@ -360,9 +372,9 @@ object Diagnostics {
      * 机型、语言、时区、屏幕、存储、install_id 全部移除——这些组合起来足以形成设备指纹。
      */
     private fun buildPayload(context: Context, appVersion: String, versionCode: Int, sdk: Int): JSONObject {
-        // 崩溃补报必须在 snapshot() 之前进入聚合器，否则这一批永远带不上。
+        // 崩溃补报必须先进入聚合器，否则这一批永远带不上。
         drainPendingCrashes(context)
-        return DiagnosticsMetrics.snapshot(
+        return DiagnosticsMetrics.drain(
             appVersion = appVersion,
             sdkMajor = sdk,
             abi = DiagnosticsMetrics.primaryAbi(),

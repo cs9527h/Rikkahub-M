@@ -114,26 +114,60 @@ class DiagnosticsMetricsTest {
     }
 
     @Test
-    fun `token totals are clipped to the count ceiling so the batch is still accepted`() {
-        // 一天 60 万 prompt token：count 是 token 总量，服务端按样本数设计的上限是 10 万。
-        // 不裁剪就会整批 400（`字段 metrics.N.count 不合法`），把别的合法指标一起丢掉。
+    fun `token totals within the server ceiling are reported verbatim`() {
+        // 一天 60 万 prompt token：count 是 token 总量，服务端计数类上限是 1000 万。
+        // 旧实现按 10 万截断，报表里 token 数量直接少报，这里要求原值上报。
         DiagnosticsMetrics.increment(DiagnosticsMetrics.MetricId.TOKENS_INPUT, 600_000)
 
         val entry = metricEntry("tokens_input")
-        assertEquals(DiagnosticsMetrics.MAX_WIRE_COUNT, entry.getLong("count"))
+        assertEquals(600_000L, entry.getLong("count"))
         assertEquals(600_000L, entry.getLong("sum"))
-        assertTrue(entry.getLong("count") <= DiagnosticsMetrics.MAX_WIRE_COUNT)
     }
 
     @Test
-    fun `accumulated byte gauges are clipped to the sum ceiling`() {
-        // PSS 每 5 分钟一次采样：300 × 420 000KB = 126 000 000，远超服务端的 sum 上限。
+    fun `oversized counters are split into bounded entries without losing the total`() {
+        // 2500 万 token 超过单条 1000 万上限：拆成同 id 多条，服务端按 id 求和，总量不变。
+        DiagnosticsMetrics.increment(DiagnosticsMetrics.MetricId.TOKENS_INPUT, 25_000_000)
+
+        val entries = metricEntries("tokens_input")
+        assertTrue("应拆成多条", entries.size >= 3)
+        assertEquals(25_000_000L, entries.sumOf { it.getLong("count") })
+        assertEquals(25_000_000L, entries.sumOf { it.getLong("sum") })
+        entries.forEach { assertTrue(it.getLong("count") <= DiagnosticsMetrics.MAX_WIRE_COUNT_TOTAL) }
+    }
+
+    @Test
+    fun `accumulated byte gauge sums are reported within the server ceiling`() {
+        // PSS 每 5 分钟一次采样：300 × 420 000KB = 126 000 000，低于新的 10 亿上限，不再截断。
         repeat(300) { DiagnosticsMetrics.record(DiagnosticsMetrics.MetricId.PSS_KB, 420_000) }
 
         val entry = metricEntry("pss_kb")
         assertEquals(300L, entry.getLong("count"))
-        assertEquals(DiagnosticsMetrics.MAX_WIRE_SUM, entry.getLong("sum"))
+        assertEquals(126_000_000L, entry.getLong("sum"))
         assertEquals(420_000L, entry.getLong("max"))
+    }
+
+    @Test
+    fun `drain commits only the batch that was uploaded`() {
+        DiagnosticsMetrics.increment(DiagnosticsMetrics.MetricId.TOKENS_INPUT, 100)
+        val payload = DiagnosticsMetrics.drain("2.1.0", 34, "arm64-v8a", 2, "2026-12-04")
+        assertEquals(100L, payload.getJSONArray("metrics").getJSONObject(0).getLong("count"))
+
+        // 上传过程中新采集的样本不能在 commit 时被一起清掉
+        DiagnosticsMetrics.increment(DiagnosticsMetrics.MetricId.TOKENS_INPUT, 50)
+        DiagnosticsMetrics.commitDrain()
+        assertEquals(50L, metricEntry("tokens_input").getLong("count"))
+    }
+
+    @Test
+    fun `drain rolls back into the aggregator when upload fails`() {
+        DiagnosticsMetrics.increment(DiagnosticsMetrics.MetricId.TOKENS_INPUT, 100)
+        DiagnosticsMetrics.drain("2.1.0", 34, "arm64-v8a", 2, "2026-12-04")
+        DiagnosticsMetrics.increment(DiagnosticsMetrics.MetricId.TOKENS_INPUT, 50)
+        DiagnosticsMetrics.rollbackDrain()
+
+        assertEquals(150L, metricEntry("tokens_input").getLong("count"))
+        assertTrue(DiagnosticsMetrics.hasData())
     }
 
     @Test
@@ -155,7 +189,9 @@ class DiagnosticsMetricsTest {
             assertTrue("p95<=max @$i", p95 <= max)
             assertTrue("p95<=sum @$i", p95 <= sum)
             assertTrue("count>=1 @$i", count >= 1)
-            assertTrue("count<=ceiling @$i", count <= DiagnosticsMetrics.MAX_WIRE_COUNT)
+            val latency = DiagnosticsMetrics.MetricId.entries.first { it.wire == entry.getString("id") }.latency
+            val countCeiling = if (latency) DiagnosticsMetrics.MAX_WIRE_COUNT else DiagnosticsMetrics.MAX_WIRE_COUNT_TOTAL
+            assertTrue("count<=ceiling @$i", count <= countCeiling)
             assertTrue("sum<=ceiling @$i", sum <= DiagnosticsMetrics.MAX_WIRE_SUM)
             assertTrue("max<=ceiling @$i", max <= DiagnosticsMetrics.MAX_WIRE_MS)
         }
@@ -210,15 +246,19 @@ class DiagnosticsMetricsTest {
         )
     }
 
-    private fun metricEntry(wire: String): JSONObject {
+    private fun metricEntries(wire: String): List<JSONObject> {
         val metrics = DiagnosticsMetrics.snapshot("2.1.0", 34, "arm64-v8a", 2, "2026-12-04")
             .getJSONArray("metrics")
+        val found = ArrayList<JSONObject>()
         for (i in 0 until metrics.length()) {
             val entry = metrics.getJSONObject(i)
-            if (entry.getString("id") == wire) return entry
+            if (entry.getString("id") == wire) found += entry
         }
-        throw AssertionError("missing metric $wire")
+        if (found.isEmpty()) throw AssertionError("missing metric $wire")
+        return found
     }
+
+    private fun metricEntry(wire: String): JSONObject = metricEntries(wire).first()
 
     private fun metricCount(): Int =
         DiagnosticsMetrics.snapshot("2.1.0", 34, "arm64-v8a", 2, "2026-12-04")
