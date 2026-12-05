@@ -414,15 +414,19 @@ internal fun computeInstallPlan(
             !state.userModified &&
             state.installedVersion in 1 until item.version
 
+        if (unsupportedMcp) {
+            // 不可用条目既不安装也不写版本；只有原本就有记录时才原样保留，
+            // 否则会凭空多出一条 state，让 stateChanged 恒为 true、安装流程每次都判定有更新。
+            if (states.any { it.id == item.id }) nextStates += state
+            return@forEach
+        }
         if (needsInstall) {
             when (item.kind) {
                 PresetKind.SKILL -> skills += item
                 PresetKind.MCP -> mcps += item
             }
         }
-        if (unsupportedMcp) {
-            nextStates += state
-        } else if (needsInstall || needsUpgrade) {
+        if (needsInstall || needsUpgrade) {
             nextStates += state.copy(
                 installedVersion = item.version,
                 serverId = if (item.kind == PresetKind.MCP) {
@@ -442,7 +446,7 @@ internal fun computeInstallPlan(
         }
     }
 
-    val next = catalog.items.map { item -> nextStates.first { it.id == item.id } }
+    val next = catalog.items.mapNotNull { item -> nextStates.firstOrNull { it.id == item.id } }
     val changed = next.associateBy { it.id } != states.associateBy { it.id }
     return PresetInstaller.InstallPlan(skills, mcps, next, disabled, owner, changed)
 }
