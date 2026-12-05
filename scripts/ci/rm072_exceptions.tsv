@@ -7,3 +7,5 @@
 796008709	2026-12-05	#789 只去一条重复 import 并把 Surface(onClick) 的 lambda 参数对齐到既有 onEdit: () -> Unit 签名，等价变换；正确性由 :app:compileGithubDebugKotlin（本次修复的门禁本身）与既有 SettingMcp 相关用例覆盖
 3439bd821	2026-12-05	#797 把 4 处 padding 字面量换成数值相同的 RmSpace 档位（16/12/4dp 不变），无分支无状态；覆盖即 RmTokenSourceGuardTest.spacingConvergedFilesDoNotRegressToLiteralPadding 与 rm011 棘轮基线（literal_spacing 22→18）
 08bbc7426	2026-12-05	#797 把 context.getString 换成 LocalResources.getString（同资源 id、同参数），修 16 个 LocalContextGetResourceValueCall；覆盖即 :app:lintGithubDebug 该检查本身与既有 9 语言资源一致性门禁 check_strings_parity
+7407f5c05	2026-12-05	#768 把 BackupPage 的中文提示搬进 9 个 locale 的 strings.xml（纯文案搬迁、无分支），覆盖由同分支随后引入的 BackupPageI18nGuardTest（禁止可见中文字面量回退 + 校验 9 语言键齐全）承担
+572e9cd5f	2026-12-05	#768 把 BackupList 的文本改成 stringResource 并删掉未用的 resources 变量，等价取值；覆盖同上，由 BackupPageI18nGuardTest 的键存在性断言与 check_strings_parity 九语言一致性门禁承担
