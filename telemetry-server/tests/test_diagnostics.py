@@ -394,3 +394,52 @@ def test_report_markdown_script_smoke(tmp_path, monkeypatch, capsys):
     markdown = module.render_markdown(report, since="2026-11-28", until="2026-12-04")
     assert "样本不足，待真实数据" in markdown
     assert "采样偏差" in markdown
+
+
+# ---------------------------------------------------------------------------
+# 崩溃指纹（2.1.0 安全模式手动上传）：客户端一直在发 crash/crash_code，
+# 服务端缺字段会让整批 400，用户看到「上传失败：HTTP 400」。
+# ---------------------------------------------------------------------------
+
+
+def test_crash_fingerprint_is_accepted_and_stored(client):
+    body = payload(crash="0123456789abcdef", crash_code="crash_java")
+    assert client.post("/v1/diagnostics", json=body).status_code == 204
+    row = _rows()[0]
+    assert row["crash"] == "0123456789abcdef"
+    assert row["crash_code"] == "crash_java"
+
+
+def test_crash_fingerprint_rejects_free_text(client):
+    # 服务端只收归一化指纹，绝不接受堆栈原文——否则等于开了自由文本入口。
+    body = payload(crash="java.lang.IllegalStateException at com.x.Y", crash_code="crash_java")
+    response = client.post("/v1/diagnostics", json=body)
+    assert response.status_code == 400
+    assert "crash" in response.json()["detail"]
+    assert _rows() == []
+
+
+def test_crash_fingerprint_accepts_none_marker(client):
+    assert client.post("/v1/diagnostics", json=payload(crash="none", crash_code="crash_java")).status_code == 204
+
+
+def test_crash_code_must_be_whitelisted(client):
+    assert client.post("/v1/diagnostics", json=payload(crash="0123456789abcdef", crash_code="boom")).status_code == 400
+    assert _rows() == []
+
+
+def test_crash_fields_stay_optional(client):
+    assert client.post("/v1/diagnostics", json=payload()).status_code == 204
+    assert _rows()[0]["crash"] is None
+
+
+def test_admin_crash_ranking_requires_token_and_aggregates(client):
+    assert client.get("/admin/api/crashes").status_code == 401
+    client.post("/v1/diagnostics", json=payload(crash="0123456789abcdef", crash_code="crash_java"))
+    client.post("/v1/diagnostics", json=payload(crash="0123456789abcdef", crash_code="crash_java"))
+    client.post("/v1/diagnostics", json=payload(crash="fedcba9876543210", crash_code="oom"))
+    response = client.get("/admin/api/crashes", headers={"Authorization": "Bearer test-admin-token"})
+    assert response.status_code == 200
+    items = response.json()["items"]
+    assert items[0] == {"fingerprint": "0123456789abcdef", "crash_code": "crash_java", "batches": 2}
+    assert {item["fingerprint"] for item in items} == {"0123456789abcdef", "fedcba9876543210"}
