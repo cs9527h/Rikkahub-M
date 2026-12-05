@@ -95,11 +95,32 @@ object DiagnosticsMetrics {
         var count = 0L
         var sum = 0L
         var max = 0L
+
+        fun copy(): Bins {
+            val clone = Bins()
+            buckets.copyInto(clone.buckets)
+            clone.count = count
+            clone.sum = sum
+            clone.max = max
+            return clone
+        }
+
+        /** 把一份已上报但失败的快照并回来：桶、计数、总和、最大值都要加回去。 */
+        fun mergeFrom(other: Bins) {
+            for (i in buckets.indices) buckets[i] += other.buckets[i]
+            count += other.count
+            sum += other.sum
+            if (other.max > max) max = other.max
+        }
     }
 
     // The same monitor protects writes and the consent transition that discards pending data.
-    private val bins = mutableMapOf<MetricId, Bins>()
-    private val errorCounts = mutableMapOf<ErrorCode, Long>()
+    // var 而非 val：drain() 要把「已取走的一批」和「上传期间新写入的一批」分开，
+    // 成功只提交前者，失败再并回来，绝不因为一次网络请求丢掉采样。
+    private var bins = mutableMapOf<MetricId, Bins>()
+    private var errorCounts = mutableMapOf<ErrorCode, Long>()
+    private var inflightBins: Map<MetricId, Bins>? = null
+    private var inflightErrors: Map<ErrorCode, Long>? = null
 
     private var sampledTick = 0
 
@@ -157,31 +178,35 @@ object DiagnosticsMetrics {
     }
 
     @Synchronized
-    fun hasData(): Boolean = bins.isNotEmpty() || errorCounts.isNotEmpty()
+    fun hasData(): Boolean =
+        bins.isNotEmpty() || errorCounts.isNotEmpty() || inflightBins?.isNotEmpty() == true
 
     @Synchronized
     fun clear() {
         bins.clear()
         errorCounts.clear()
+        inflightBins = null
+        inflightErrors = null
         sampledTick = 0
     }
 
     /**
-     * 上报前裁剪的硬上限，与服务端 `telemetry-server/app/diagnostics.py` 的线上契约逐条对齐。
+     * 上报契约上限，与服务端 `telemetry-server/app/diagnostics.py` 逐条对齐。
      *
-     * 聚合器在进程内一直累加（一天可能跑满几小时），`sum`/`count` 很容易越过服务端按
-     * 「单个样本 / 样本条数」设计的限制：`tokens_input` 的 `count` 是 token **总量**，
-     * `pss_kb` 的 `sum` 是多次 KB 采样之和，一天正常用量就会超。只要有一项越界，
-     * 服务端会**整批** 400（`字段 metrics.N.count 不合法`），把所有合法指标一起丢掉，
-     * 因此宁可在客户端截断，也不能让整批落空（RM-821）。
+     * 旧实现把所有指标一律夹到 `100_000` / `86_400_000`（按「样本数 / 毫秒」设计），
+     * 而 `tokens_*` 的 `count` 是当天 token 总量、`pss_kb` 的 `sum` 是多次 KB 采样之和：
+     * 一天正常用量就会被截断，报表里的 token 与内存数字直接失真（RM-821 复核）。
      *
-     * 服务端新口径（计数类放到 1000 万 / 10 亿）部署后，这两个值可以跟着放宽。
+     * 现在的做法是**不截断正常数据**：超过单条上限时把同一指标拆成多条同 id 的条目
+     * （服务端按 id 求和，聚合口径不变），既不丢量也不触发整批 400。
      */
     internal const val MAX_WIRE_COUNT = 100_000L
-    internal const val MAX_WIRE_SUM = 86_400_000L
+    internal const val MAX_WIRE_COUNT_TOTAL = 10_000_000L
+    internal const val MAX_WIRE_SUM = 1_000_000_000L
     internal const val MAX_WIRE_MS = 86_400_000L
+    private const val MAX_WIRE_METRICS = 40
 
-    /** 每日一批的结构化 payload：没有 install_id，没有自由文本。 */
+    /** 只读快照：不清空聚合器，给测试与调试用。 */
     @Synchronized
     fun snapshot(
         appVersion: String,
@@ -189,35 +214,104 @@ object DiagnosticsMetrics {
         abi: String,
         deviceTier: Int,
         day: String = utcDay(),
+    ): JSONObject = buildPayload(bins, errorCounts, appVersion, sdkMajor, abi, deviceTier, day)
+
+    /**
+     * 取走一批：把当前聚合器原子地换成空桶，取走的那份记为 inflight。
+     *
+     * 上传期间新产生的采样写进新的桶，不会受影响：
+     * - 上传成功 → [commitDrain] 丢掉 inflight，新采样留到下一批；
+     * - 上传失败 → [rollbackDrain] 把 inflight 并回来，一条都不丢。
+     *
+     * 旧实现是「上传成功后 clear()」，会把请求期间新攒的样本一起清掉，属于静默丢数据。
+     */
+    @Synchronized
+    fun drain(
+        appVersion: String,
+        sdkMajor: Int,
+        abi: String,
+        deviceTier: Int,
+        day: String = utcDay(),
+    ): JSONObject {
+        // 正常情况下 mutex 保证没有未决 inflight；万一上次在发请求前后异常退出，
+        // 这里先把它并回来再取新的一批，宁可重发也不丢。
+        if (inflightBins != null) rollbackDrain()
+        val takenBins = bins.mapValues { it.value.copy() }
+        val takenErrors = errorCounts.toMap()
+        inflightBins = takenBins
+        inflightErrors = takenErrors
+        bins = mutableMapOf()
+        errorCounts = mutableMapOf()
+        return buildPayload(takenBins, takenErrors, appVersion, sdkMajor, abi, deviceTier, day)
+    }
+
+    /** 上传成功：丢弃 inflight，只保留上传期间新产生的采样。 */
+    @Synchronized
+    fun commitDrain() {
+        inflightBins = null
+        inflightErrors = null
+    }
+
+    /** 上传失败：把 inflight 原样并回聚合器，下一次上传继续带。 */
+    @Synchronized
+    fun rollbackDrain() {
+        val taken = inflightBins ?: return
+        for ((id, bin) in taken) {
+            bins.getOrPut(id) { Bins() }.mergeFrom(bin)
+        }
+        inflightErrors?.forEach { (code, count) -> errorCounts.merge(code, count, Long::plus) }
+        inflightBins = null
+        inflightErrors = null
+    }
+
+    private fun buildPayload(
+        sourceBins: Map<MetricId, Bins>,
+        sourceErrors: Map<ErrorCode, Long>,
+        appVersion: String,
+        sdkMajor: Int,
+        abi: String,
+        deviceTier: Int,
+        day: String,
     ): JSONObject {
         val metrics = JSONArray()
         // 固定枚举顺序，便于服务端/报表做逐版本对齐
+        val prepared = ArrayList<List<MetricSummary>>()
+        var entries = 0
         for (id in MetricId.entries) {
-            val bin = bins[id] ?: continue
+            val bin = sourceBins[id] ?: continue
             if (bin.count == 0L) continue
-            val summary = MetricSummary(
+            val summaries = MetricSummary(
                 id = id,
-                count = bin.count.coerceIn(1L, MAX_WIRE_COUNT),
-                sum = bin.sum.coerceIn(0L, MAX_WIRE_SUM),
+                count = bin.count,
+                sum = bin.sum,
                 p50 = id.percentile(bin, 0.50),
                 p95 = id.percentile(bin, 0.95),
-                max = bin.max.coerceIn(0L, MAX_WIRE_MS),
-            ).normalized()
-            metrics.put(
-                JSONObject()
-                    .put("id", summary.id.wire)
-                    .put("count", summary.count)
-                    .put("sum", summary.sum)
-                    .put("p50", summary.p50)
-                    .put("p95", summary.p95)
-                    .put("max", summary.max),
-            )
+                max = bin.max,
+            ).normalized().withinContract()
+            prepared += summaries
+            entries += summaries.size
+        }
+        // 服务端一条 payload 最多 40 条指标；真遇到几乎所有指标都要拆的极端情况，
+        // 退回「每条指标一条」的单条形态，宁可少量截断也不能整批被拒。
+        val finalList = if (entries > MAX_WIRE_METRICS) prepared.map { list -> listOf(list.first().clippedSingle()) } else prepared
+        for (summaries in finalList) {
+            for (summary in summaries) {
+                metrics.put(
+                    JSONObject()
+                        .put("id", summary.id.wire)
+                        .put("count", summary.count)
+                        .put("sum", summary.sum)
+                        .put("p50", summary.p50)
+                        .put("p95", summary.p95)
+                        .put("max", summary.max),
+                )
+            }
         }
 
         val errors = JSONArray()
         for (code in ErrorCode.entries) {
-            val count = errorCounts[code] ?: continue
-            errors.put(JSONObject().put("code", code.wire).put("count", count))
+            val count = sourceErrors[code] ?: continue
+            errors.put(JSONObject().put("code", code.wire).put("count", count.coerceAtMost(MAX_WIRE_COUNT_TOTAL)))
         }
 
         return JSONObject()
@@ -256,6 +350,52 @@ object DiagnosticsMetrics {
                 p95 = cappedP95,
                 max = cappedMax,
             )
+        }
+
+        /** 极端情况下退回单条形态：按上限夹一次，保证协议合法。 */
+        fun clippedSingle(): MetricSummary {
+            val countCap = if (id.latency) MAX_WIRE_COUNT else MAX_WIRE_COUNT_TOTAL
+            return copy(count = count.coerceAtMost(countCap), sum = sum.coerceAtMost(MAX_WIRE_SUM))
+        }
+
+        /**
+         * 超过单条上限时拆成多条同 id 条目，而不是把正常数据截断。
+         *
+         * 服务端按 id 汇总（`_metric_block` 对同 id 的 count 求和），所以拆条不改变总量；
+         * 每份都保留原来的 p50/p95/max，只按比例分 count/sum，分位数口径也随之按 count 加权。
+         */
+        fun withinContract(): List<MetricSummary> {
+            val countCap = if (id.latency) MAX_WIRE_COUNT else MAX_WIRE_COUNT_TOTAL
+            val byCount = (count + countCap - 1) / countCap
+            val bySum = (sum + MAX_WIRE_SUM - 1) / MAX_WIRE_SUM
+            // p95 是每份都必须满足的下界：sum 不够切这么多份时就少切，绝不让某份 sum < p95
+            val maxBySum = if (p95 > 0L) maxOf(1L, sum / p95) else Long.MAX_VALUE
+            val parts = maxOf(1L, maxOf(byCount, bySum))
+                .coerceAtMost(minOf(maxOf(1L, count), maxBySum))
+                .toInt()
+            if (parts <= 1) return listOf(clippedSingle())
+
+            val out = ArrayList<MetricSummary>(parts)
+            var leftCount = count
+            var leftSum = sum
+            for (index in 0 until parts) {
+                val remaining = parts - index
+                val partCount = if (index == parts - 1) {
+                    leftCount
+                } else {
+                    minOf(countCap, leftCount - (remaining - 1)).coerceAtLeast(1L)
+                }
+                val partSum = if (index == parts - 1) {
+                    leftSum
+                } else {
+                    // 按剩余份数均分，同时保证每份不低于 p95（协议要求 p95 <= sum）
+                    minOf(MAX_WIRE_SUM, maxOf(p95, leftSum / remaining))
+                }
+                out += copy(count = partCount, sum = partSum)
+                leftCount -= partCount
+                leftSum -= partSum
+            }
+            return out
         }
     }
 
