@@ -893,6 +893,7 @@ private fun McpAuthSection(
     val scope = rememberCoroutineScope()
     val toaster = LocalToaster.current
     val context = LocalContext.current
+    val resources = LocalResources.current
     val auth = config.commonOptions.presetAuth ?: preset.toPresetAuth(null)
     var credential by remember(config.id, auth.credential) {
         mutableStateOf(auth.credential.orEmpty())
@@ -935,7 +936,7 @@ private fun McpAuthSection(
                             scope.launch {
                                 mcpManager.clearAuthorization(config)
                                 toaster.show(
-                                    context.getString(R.string.setting_mcp_auth_cleared),
+                                    resources.getString(R.string.setting_mcp_auth_cleared),
                                     type = ToastType.Success,
                                 )
                             }
@@ -989,7 +990,7 @@ private fun McpAuthSection(
                                 installer.setCredential(preset.id, credential)
                                 saving = false
                                 toaster.show(
-                                    context.getString(R.string.setting_mcp_auth_saved),
+                                    resources.getString(R.string.setting_mcp_auth_saved),
                                     type = ToastType.Success,
                                 )
                             }
