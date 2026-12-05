@@ -35,22 +35,24 @@ internal fun applyTimeReminder(
     val tz = TimeZone.currentSystemDefault()
 
     var firstUserFound = false
-    for (i in messages.indices) {
-        val current = messages[i]
+    var lastUserInstant: Instant? = null
+    for (current in messages) {
         if (current.role == MessageRole.USER) {
             val currInstant = current.createdAt.toInstant(tz)
             if (!firstUserFound) {
                 firstUserFound = true
                 result.add(buildTimeReminderMessage(null, currInstant))
             } else {
-                val previous = messages[i - 1]
-                val prevInstant = previous.createdAt.toInstant(tz)
+                // 间隔按上一条用户消息算：真实会话里两条用户消息之间夹着助手回复，不能拿紧邻的
+                // 助手消息时间戳当锚点——长回复会把用户离开的空档算短，漏掉该注入的时间提醒。
+                val prevInstant = lastUserInstant!!
                 val gapSeconds = (currInstant - prevInstant).inWholeSeconds
 
                 if (gapSeconds > thresholdSeconds) {
                     result.add(buildTimeReminderMessage(gapSeconds, currInstant))
                 }
             }
+            lastUserInstant = currInstant
         }
         result.add(current)
     }
