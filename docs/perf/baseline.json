@@ -1,8 +1,8 @@
 {
-  "version": "2.1.1",
+  "version": "2.1.2",
   "measured": "partial",
   "physicalDeviceStatus": "single_sample_inherited",
-  "source": "沿用 1.2.6 的单次真机样本（经 2.0.0 / 2.1.0 原样继承）；2.1.1 是稳定性修复版，未引入新的性能路径，也未在同一台小米设备上复测，未计算 P50/P95",
+  "source": "沿用 1.2.6 的单次真机样本（经 2.0.0 / 2.1.0 / 2.1.1 原样继承）；2.1.2 是维护版，未引入新的启动或渲染路径，未在同一台小米设备上复测，未计算 P50/P95",
   "device": "Xiaomi 24129PN74C · Android API 37 · arm64-v8a · 8 核 · 120Hz · RAM 15113MB",
   "buildType": "release",
   "thresholdPercent": 10,
@@ -12,8 +12,13 @@
     "nativeHeapMb": 28,
     "ramAvailMb": 5453
   },
-  "note": "2.1.1 发布前未取得新的真机样本：metrics 里的数值是历史单次样本，只用于数量级对比，不能当作 2.1.1 的性能结论。真机帧率/启动/耗电验收已按用户 2026-12-05 批准的验收政策延期，按 docs/acceptance/POLICY_2.1.0.md 与 docs/acceptance/device-deferral.md 的跟踪表执行。",
+  "note": "2.1.2 发布前未取得新的真机样本：metrics 里的数值是历史单次样本，只用于数量级对比，不能当作 2.1.2 的性能结论。真机帧率/启动/耗电验收按用户 2026-12-05 批准的验收政策延期，按 docs/acceptance/device-deferral.md 的跟踪表执行。",
   "versionHistory": [
+    {
+      "version": "2.1.2",
+      "measured": "partial",
+      "source": "维护版：统计口径与发布链路改动，不涉及启动/渲染路径；沿用继承样本，未复测"
+    },
     {
       "version": "2.1.1",
       "measured": "partial",
