@@ -247,8 +247,8 @@ private fun EmojiItem(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
-            // 8dp 不在形状标度上（xs=6、sm=10），无等值语义档，保留既有视觉。
-            .clip(RoundedCornerShape(8.dp))
+            // RM-011：8dp 走 RmShapeTokens.tiny（标度外具名档，数值与既有视觉一致）。
+            .clip(RoundedCornerShape(RmTheme.shapes.tiny.dp))
             .background(
                 MaterialTheme.colorScheme.surfaceVariant.copy(
                     alpha = if (hasVariants) 0.5f else 0.3f
@@ -307,8 +307,8 @@ private fun EmojiModifierPicker(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clickable { onEmojiSelected(variant) }
-                                // 8dp 不在形状标度上（xs=6、sm=10），无等值语义档，保留既有视觉。
-                                .clip(RoundedCornerShape(8.dp))
+                                // RM-011：8dp 走 RmShapeTokens.tiny（标度外具名档，数值与既有视觉一致）。
+                                .clip(RoundedCornerShape(RmTheme.shapes.tiny.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
                             contentAlignment = Alignment.Center
                         ) {

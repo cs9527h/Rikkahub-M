@@ -123,6 +123,7 @@ import java.io.File
 import kotlin.uuid.Uuid
 import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.ui.theme.RmTheme
+import me.rerere.rikkahub.ui.theme.RmInset
 
 @Composable
 fun ImageGenPage(
@@ -524,7 +525,7 @@ private fun ReferenceImagesRow(
                         onClick = { onRemove(image) },
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(3.dp)
+                            .padding(RmInset.Inset.dp)
                             .size(RmSpace.Xl.value),
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f),

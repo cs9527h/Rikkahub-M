@@ -68,6 +68,7 @@ import org.koin.androidx.compose.koinViewModel
 import kotlin.random.Random
 import kotlin.random.nextInt
 import kotlin.uuid.Uuid
+import me.rerere.rikkahub.ui.theme.RmTheme
 
 private enum class DebugTab(
     override val icon: ImageVector,
@@ -408,8 +409,8 @@ private fun ColorsPage() {
 
 @Composable
 private fun ColorTokenItem(name: String, color: Color) {
-    // RM-011：8dp 不在形状标度上（xs=6、sm=10），无等值语义档，保留既有视觉。
-    val shape = RoundedCornerShape(8.dp)
+    // RM-011：8dp 走 RmShapeTokens.tiny（标度外具名档，数值与既有视觉一致）。
+    val shape = RoundedCornerShape(RmTheme.shapes.tiny.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -423,11 +424,11 @@ private fun ColorTokenItem(name: String, color: Color) {
             modifier = Modifier
                 .height(40.dp)
                 .weight(1f)
-                // RM-011：4dp 不在形状标度上（xs=6 为最小档），无等值语义档，保留既有视觉。
-                .clip(RoundedCornerShape(4.dp))
+                // RM-011：4dp 走 RmShapeTokens.micro（标度外具名档，数值与既有视觉一致）。
+                .clip(RoundedCornerShape(RmTheme.shapes.micro.dp))
                 .background(color)
-                // RM-011：4dp 不在形状标度上（xs=6 为最小档），无等值语义档，保留既有视觉。
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(4.dp))
+                // RM-011：4dp 走 RmShapeTokens.micro（标度外具名档，数值与既有视觉一致）。
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(RmTheme.shapes.micro.dp))
         )
         Column(modifier = Modifier.weight(2f)) {
             Text(name, style = MaterialTheme.typography.bodyMedium)

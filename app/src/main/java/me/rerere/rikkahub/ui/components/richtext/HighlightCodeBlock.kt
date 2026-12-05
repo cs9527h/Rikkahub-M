@@ -96,6 +96,7 @@ import me.rerere.ui.webview.WebView
 import me.rerere.ui.webview.WebViewContentCache
 import me.rerere.ui.webview.rememberWebViewState
 import kotlin.time.Clock
+import me.rerere.rikkahub.ui.theme.RmTheme
 
 private val PREVIEWABLE_LANGUAGES = setOf("html", "svg")
 
@@ -422,8 +423,8 @@ private fun HighlightCodeActions(
                 contentDescription = stringResource(id = R.string.chat_page_save),
                 tint = iconTint,
                 modifier = Modifier
-                    // RM-011：4dp 不在形状标度上（xs=6 为最小档），无等值语义档，保留既有视觉。
-                    .clip(RoundedCornerShape(4.dp))
+                    // RM-011：4dp 走 RmShapeTokens.micro（标度外具名档，数值与既有视觉一致）。
+                    .clip(RoundedCornerShape(RmTheme.shapes.micro.dp))
                     .onClick {
                         val extension = codeBlockFileExtension(language.key)
                         createDocumentLauncher.launch(
@@ -460,8 +461,8 @@ private fun HighlightCodeActions(
                     contentDescription = if (previewMode) "Code" else stringResource(id = R.string.code_block_preview),
                     tint = iconTint,
                     modifier = Modifier
-                        // RM-011：4dp 不在形状标度上（xs=6 为最小档），无等值语义档，保留既有视觉。
-                        .clip(RoundedCornerShape(4.dp))
+                        // RM-011：4dp 走 RmShapeTokens.micro（标度外具名档，数值与既有视觉一致）。
+                        .clip(RoundedCornerShape(RmTheme.shapes.micro.dp))
                         .onClick {
                             onTogglePreviewMode()
                         }
@@ -476,8 +477,8 @@ private fun HighlightCodeActions(
                     contentDescription = stringResource(id = R.string.code_block_preview),
                     tint = iconTint,
                     modifier = Modifier
-                        // RM-011：4dp 不在形状标度上（xs=6 为最小档），无等值语义档，保留既有视觉。
-                        .clip(RoundedCornerShape(4.dp))
+                        // RM-011：4dp 走 RmShapeTokens.micro（标度外具名档，数值与既有视觉一致）。
+                        .clip(RoundedCornerShape(RmTheme.shapes.micro.dp))
                         .onClick {
                             scope.launch {
                                 try {
@@ -521,8 +522,8 @@ private fun CodeBlockPreview(
 
     WebView(
         state = state,
-        // RM-011：4dp 不在形状标度上（xs=6 为最小档），无等值语义档，保留既有视觉。
-        modifier = modifier.clip(RoundedCornerShape(4.dp)),
+        // RM-011：4dp 走 RmShapeTokens.micro（标度外具名档，数值与既有视觉一致）。
+        modifier = modifier.clip(RoundedCornerShape(RmTheme.shapes.micro.dp)),
     )
 }
 

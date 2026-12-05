@@ -128,6 +128,7 @@ import java.time.LocalDateTime
 import kotlinx.datetime.toJavaLocalDateTime
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
+import me.rerere.rikkahub.ui.theme.RmTextScale
 
 private enum class ChatExportFormat(
     val extension: String,
@@ -614,7 +615,7 @@ private fun ExportedChatImage(
                         Text(
                             text = stringResource(R.string.export_image_warning),
                             // 10sp 不在排版标度上（LabelSmall 11 为最小档），无等值层级，保留既有视觉。
-                            fontSize = 10.sp,
+                            fontSize = RmTextScale.Caption.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
                         )
                     }

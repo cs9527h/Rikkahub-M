@@ -115,6 +115,7 @@ import org.koin.compose.koinInject
 import me.rerere.rikkahub.data.model.MessageNode
 import org.koin.core.parameter.parametersOf
 import kotlin.uuid.Uuid
+import me.rerere.rikkahub.ui.theme.RmTextScale
 
 @Composable
 fun ChatPage(
@@ -766,7 +767,7 @@ private fun TopBar(
                             color = LocalContentColor.current.copy(0.65f),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 // 8sp 不在排版标度上（LabelSmall 11 为最小档），无等值层级，保留既有视觉。
-                                fontSize = 8.sp,
+                                fontSize = RmTextScale.Badge.sp,
                             )
                         )
                     }

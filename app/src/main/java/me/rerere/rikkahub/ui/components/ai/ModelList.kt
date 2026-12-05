@@ -103,6 +103,7 @@ import org.koin.compose.koinInject
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import kotlin.uuid.Uuid
+import me.rerere.rikkahub.ui.theme.RmInset
 
 class ModelListState internal constructor(
     modelId: Uuid?,
@@ -904,7 +905,7 @@ fun ModelModalityTag(model: Model) {
                 contentDescription = null,
                 modifier = Modifier
                     .size(LocalTextStyle.current.lineHeight.toDp())
-                    .padding(1.dp)
+                    .padding(RmInset.Hairline.dp)
             )
         }
         Icon(
@@ -923,7 +924,7 @@ fun ModelModalityTag(model: Model) {
                 contentDescription = null,
                 modifier = Modifier
                     .size(LocalTextStyle.current.lineHeight.toDp())
-                    .padding(1.dp)
+                    .padding(RmInset.Hairline.dp)
             )
         }
     }
