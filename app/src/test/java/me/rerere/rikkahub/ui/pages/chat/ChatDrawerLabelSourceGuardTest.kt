@@ -7,14 +7,20 @@ import org.junit.Test
 import java.io.File
 
 /**
- * 抽屉底部四个入口「图标 + 常显文字」的源码级回归守卫。
+ * 抽屉底部四个入口的源码级回归守卫。
  *
- * 为什么只能读源码：这个改动本身是 Compose 布局，纯 JVM 单测跑不到 Row/Column 的实际放置；
- * 而它要修的病恰好是「名字只喂给 Tooltip，从没进可见布局」——编译、lint、既有用例全绿也能退回去。
- * 所以这里锁三件事：
- * 1. 四个入口的 `label` 都必须是 `stringResource(R.string.x)`，不许硬编码字面量；
- * 2. `DrawerAction` 的 label 必须渲染成可见 `Text(`，且不再被 `Tooltip` 包裹；
- * 3. 新增的两个 key 必须在全部 9 个语言里都存在，不能只补默认语言。
+ * 产品决策（2026-12-05，用户最新要求）：**四个入口保持纯图标**，整体美观与信息密度优先，
+ * 不给每个图标配常显文字。此前一轮把这里改成「图标 + 常显文字」并加了本用例锁住它，
+ * 与用户要求相反，按最新决策把断言翻过来——不是放宽，而是锁住相反的方向：
+ *
+ * 1. 四个入口的 `label` 仍必须是 `stringResource(R.string.x)`，不许硬编码字面量
+ *    （它现在只作为无障碍名称，但一旦硬编码，读屏在 9 种语言下都会念中文）；
+ * 2. `DrawerAction` 不得渲染可见 `Text(text = label)`，必须把 label 写进 `contentDescription`，
+ *    保留整格 `clickable(role = Role.Button)`；
+ * 3. 用到的两个 key 必须在全部 9 个语言里都存在，不能只补默认语言。
+ *
+ * 为什么只能读源码：Compose 布局在纯 JVM 单测里跑不到，而「又给图标加上文字」这种回退
+ * 编译、lint、既有用例全绿也能发生。
  */
 class ChatDrawerLabelSourceGuardTest {
 
@@ -42,7 +48,7 @@ class ChatDrawerLabelSourceGuardTest {
     )
 
     @Test
-    fun `every drawer entry renders a string resource label`() {
+    fun `every drawer entry still carries a string resource name`() {
         drawerEntries.forEach { (screen, resourceName) ->
             val block = blockFor(screen)
             assertTrue(
@@ -69,19 +75,28 @@ class ChatDrawerLabelSourceGuardTest {
     }
 
     @Test
-    fun `drawer action label is visible text and not a tooltip payload`() {
+    fun `drawer action stays icon only and keeps an accessible name`() {
         val action = drawerActionBody()
-        assertTrue(
-            "label 必须渲染成可见 Text：DrawerAction 里找不到 text = label",
-            action.contains("text = label,"),
-        )
         assertFalse(
-            "label 不能只喂给 Tooltip —— 那样又变成「长按才知道是什么」",
-            action.contains("Tooltip("),
+            "四个入口必须是纯图标：DrawerAction 里又出现了可见文字 text = label",
+            action.contains("text = label"),
+        )
+        assertTrue(
+            "纯图标不等于没名字：label 必须写进 contentDescription，读屏要念得出来",
+            action.contains("contentDescription = label"),
         )
         assertTrue(
             "整格可点才把触控区域从图标扩到整列",
             action.contains("clickable(role = Role.Button"),
+        )
+        // 纯图标之后最容易悄悄退化的两点：命中区域缩回图标本身、长按不再有任何提示。
+        assertTrue(
+            "命中区域必须撑到 48dp：minimumInteractiveComponentSize 是 Material 的最小交互尺寸",
+            action.contains("minimumInteractiveComponentSize()"),
+        )
+        assertTrue(
+            "纯图标仍要能长按看到名字：Tooltip(tooltip = { Text(label) }) 不能丢",
+            action.contains("Tooltip(tooltip = { Text(label) })"),
         )
     }
 

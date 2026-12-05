@@ -452,7 +452,7 @@ private fun ProviderConfigWarningCard(onClick: () -> Unit) {
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(RmSpace.Lg.value),
             verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
         ) {
             Row(
