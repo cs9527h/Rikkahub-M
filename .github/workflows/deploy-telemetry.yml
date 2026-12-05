@@ -17,13 +17,14 @@ on:
         default: 'manual'
         type: string
       mode:
-        description: 'deploy=备份+同步+重建+自检；backup=只备份并校验；cleanup=只清理 9.9.9 合成测试记录'
+        description: 'deploy=备份+同步+重建+自检；backup=只备份并校验；inspect=只读查看 nginx；cleanup=只清理 9.9.9 合成记录'
         required: false
         default: deploy
         type: choice
         options:
           - deploy
           - backup
+          - inspect
           - cleanup
 
 concurrency:
@@ -149,6 +150,16 @@ jobs:
           ls -lh "backups/$(basename "$BK")"
           test -s "backups/$(basename "$BK")" && echo "host backup ok"
           REMOTE
+
+      - name: Inspect nginx routing (read only)
+        if: ${{ inputs.mode == 'inspect' }}
+        env:
+          HOST: ${{ secrets.MIRROR_HOST }}
+        run: |
+          set -euo pipefail
+          H="${HOST:-root@8.133.167.195}"
+          ssh "$H" 'nginx -v 2>&1; echo "--- files ---"; ls -l /etc/nginx/conf.d /etc/nginx/sites-enabled 2>/dev/null || true'
+          ssh "$H" 'nginx -T 2>/dev/null | grep -n -i -B 8 -A 30 "telemetry" | head -200'
 
       - name: Sync source (keep server-side .env, keys, data)
         if: ${{ inputs.mode == 'deploy' }}
