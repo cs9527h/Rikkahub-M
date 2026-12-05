@@ -709,6 +709,7 @@
   <string name="setting_page_about">Über</string>
   <string name="setting_page_about_desc">Info, Version, Lizenz und Migrationsstatus</string>
   <string name="setting_page_assistant">Assistent</string>
+  <string name="setting_page_assistant_desc">Assistenten, Personas und Modelle verwalten</string>
   <string name="setting_page_built_in_tools">Integrierte Tools</string>
   <string name="setting_page_built_in_tools_desc">Wähle integrierte Tools aus, die vom Modell unterstützt werden. Diese Tools werden direkt von der API bereitgestellt und erfordern keine App-Unterstützung. Derzeit wird diese Funktion nur von der offiziellen Gemini API unterstützt.</string>
   <string name="setting_page_built_in_tools_image_generation">Bildgenerierung</string>
@@ -720,6 +721,11 @@
   <string name="setting_page_chat_storage">Speicherverwaltung</string>
   <string name="setting_page_chat_storage_desc">%1$d Dateien, %2$.2f MB</string>
   <string name="setting_page_code_display_settings">Codeanzeige</string>
+  <string name="setting_page_data_backup_desc">Exportieren, importieren und Cloud-Backup</string>
+  <string name="setting_page_default_model_desc">Modell und Prompt für neue Chats</string>
+  <string name="setting_page_extensions_connections">Erweiterungen &amp; Verbindungen</string>
+  <string name="setting_page_extensions_desc">Gedächtnis, Prompts und Skills</string>
+  <string name="setting_page_preferences_desc">Design, Benachrichtigungen und Oberfläche</string>
   <string name="setting_page_preferences_general">Allgemein</string>
   <string name="setting_page_preferences_general_desc">Interaktionsverhalten, Scrollen, Eingabeeinstellungen</string>
   <string name="setting_page_preferences_ui">UI-Einstellungen</string>
@@ -769,6 +775,7 @@
   <string name="setting_page_no_share_app">Keine App zum Teilen gefunden</string>
   <string name="setting_page_providers">Anbieter</string>
   <string name="setting_page_providers_desc">KI-Anbieter konfigurieren</string>
+  <string name="setting_page_quick_start_desc">Kurze Anleitung für den Einstieg</string>
   <string name="setting_page_web_server_localhost_only">Nur localhost</string>
   <string name="setting_page_web_server_localhost_only_desc">Nur 127.0.0.1, LAN und mDNS aus</string>
   <string name="setting_page_web_server_mdns_address">mDNS-Adresse</string>
@@ -778,6 +785,8 @@
   <string name="setting_page_web_server_port_desc">Listen-Port (1024–65535)</string>
   <string name="setting_page_web_server_start">Starten</string>
   <string name="setting_page_web_server_stop">Stoppen</string>
+  <string name="setting_presets_desc">Offizielle MCP und Skills, einzeln aktivierbar, entfernbar oder wiederherstellbar</string>
+  <string name="setting_presets_title">Vorinstallierte Erweiterungen</string>
   <string name="setting_provider_page_abilities">Fähigkeiten</string>
   <string name="setting_page_search_test_query_hint">Testabfrage eingeben…</string>
   <string name="setting_page_search_test_run">Test ausführen</string>
