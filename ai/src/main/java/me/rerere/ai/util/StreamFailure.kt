@@ -2,6 +2,7 @@ package me.rerere.ai.util
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.Response
 import java.io.IOException
 
@@ -50,7 +51,33 @@ internal fun streamFailure(
  * 重试策略既不会把 5xx/429 当网络故障重试，也无法在 4xx 之间区分鉴权失败与模型不存在。
  */
 internal fun httpResponseFailure(operation: String, response: Response): Throwable {
-    val failure = streamFailure(operation, null, response)
+    val status = response.code
+    val failure = streamFailure(operation, null, response) { body ->
+        // 非流式路径只保留状态码与结构化错误里的机读 code：
+        // 供应商的 message 是自由文本，既可能夹带用户内容（隐私红线），
+        // 又会让「模型不存在」这类判断只能靠模糊匹配整段文本。
+        val code = providerErrorCode(body)
+        if (code == null) {
+            HttpException("$operation failed (HTTP $status)")
+        } else {
+            HttpException("$operation failed (HTTP $status, code=$code)")
+        }
+    }
     response.close()
     return failure
 }
+
+/** 结构化错误体里的机读 code：只看 `error.code` / `code` / `type`，且只接受短标识符。 */
+internal fun providerErrorCode(body: String): String? = runCatching {
+    val obj = json.parseToJsonElement(body) as? JsonObject ?: return null
+    val scopes = buildList {
+        (obj["error"] as? JsonObject)?.let { add(it) }
+        add(obj)
+    }
+    scopes.firstNotNullOfOrNull { scope ->
+        listOf("code", "type")
+            .firstNotNullOfOrNull { key ->
+                (scope[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+            }
+    }?.takeIf { value -> value.length in 2..40 && value.all { it.isLetterOrDigit() || it in "_-." } }
+}.getOrNull()

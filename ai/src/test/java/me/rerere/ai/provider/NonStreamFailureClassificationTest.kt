@@ -146,4 +146,30 @@ class NonStreamFailureClassificationTest {
         assertEquals(503, failure!!.httpStatus())
         assertTrue(isRetryableFailure(failure))
     }
+
+    @Test
+    fun `non stream model-not-found keeps the machine readable code and drops provider prose`() {
+        gateway.respond(
+            ScriptedResponse.text(
+                """{"error":{"code":"model_not_found","message":"SYNTHETIC-PRIVATE-RESPONSE"}}""",
+                code = 404,
+            ),
+        )
+        val failure = runBlocking {
+            runCatching {
+                OpenAIProvider(gateway.client).generateText(
+                    ProviderSetting.OpenAI(apiKey = "SYNTHETIC-CREDENTIAL", baseUrl = "https://probe.example.invalid/v1"),
+                    user,
+                    params("synthetic-model"),
+                )
+            }.exceptionOrNull()
+        }
+        assertNotNull(failure)
+        assertEquals(404, failure!!.httpStatus())
+        val text = generateSequence(failure) { it.cause }
+            .joinToString(" | ") { it.message.orEmpty() }
+        assertTrue("机读 code 必须保留，模型不存在才能被单独归类：$text", text.contains("model_not_found"))
+        assertFalse("供应商自由文本不许进异常：$text", text.contains("SYNTHETIC-PRIVATE-RESPONSE"))
+        assertFalse("凭据不许进异常：$text", text.contains("SYNTHETIC-CREDENTIAL"))
+    }
 }
