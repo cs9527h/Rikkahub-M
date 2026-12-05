@@ -98,6 +98,10 @@ object DiagnosticsMetrics {
     }
 
     // The same monitor protects writes and the consent transition that discards pending data.
+    /** 与服务端 DiagnosticsIn/MetricIn 的上限逐字对齐；改一处必须同时改另一处。 */
+    private const val MAX_METRIC_COUNT = 100_000L
+    private const val MAX_METRIC_MS = 86_400_000L
+
     private val bins = mutableMapOf<MetricId, Bins>()
     private val errorCounts = mutableMapOf<ErrorCode, Long>()
 
@@ -223,12 +227,6 @@ object DiagnosticsMetrics {
             .put("window_end", day)
             .put("metrics", metrics)
             .put("errors", errors)
-    }
-
-    private companion object {
-        /** 与服务端 DiagnosticsIn/MetricIn 的上限逐字对齐；改一处必须同时改另一处。 */
-        const val MAX_METRIC_COUNT = 100_000L
-        const val MAX_METRIC_MS = 86_400_000L
     }
 
     private data class MetricSummary(
