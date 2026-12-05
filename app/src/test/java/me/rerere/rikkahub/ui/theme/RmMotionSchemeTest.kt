@@ -68,16 +68,17 @@ class RmMotionSchemeTest {
     fun themeDoesNotFallBackToTheStockMotionScheme() {
         val theme = File(moduleRoot, "ui/theme/Theme.kt")
         assertTrue("找不到 ${theme.absolutePath}", theme.isFile)
-        val source = theme.readText()
+        // 只读代码行：注释里点名的 `MotionScheme.expressive()` 不算违规。
+        val code = theme.readLines().joinToString("\n") { it.substringBefore("//") }
         listOf("MotionScheme.expressive(", "MotionScheme.standard(").forEach { call ->
             assertTrue(
                 "Theme.kt 又用回了 $call，动效应走 RmMotionScheme(RmTokensShapes.tokens.motion)",
-                !source.contains(call),
+                !code.contains(call),
             )
         }
         assertTrue(
             "Theme.kt 没把 RmMotionScheme 传给 MaterialExpressiveTheme",
-            source.contains("motionScheme = motionScheme"),
+            code.contains("motionScheme = motionScheme"),
         )
     }
 }
