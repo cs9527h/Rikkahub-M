@@ -48,3 +48,23 @@ enum class McpConfigIssue {
     UNSUPPORTED_RUNTIME,
     COVERED_BY_NATIVE,
 }
+
+/** 错误文本里被抹掉的凭据占位符。 */
+internal const val MCP_REDACTED_CREDENTIAL = "***"
+
+/**
+ * 把错误文本里出现的预制凭据抹掉。
+ *
+ * Exa / Tavily / Firecrawl 的 Key 按官方约定放在 query 或路径里，异常消息（以及用户能复制的
+ * 详情）常常整段带上请求 URL；直接展示或复制就等于把凭据写进日志和剪贴板。
+ */
+internal fun McpStatus.Error.redactedFor(config: McpServerConfig): McpStatus.Error {
+    val secret = config.commonOptions.presetAuth?.credential?.takeIf { it.isNotBlank() }
+        ?: return this
+
+    fun scrub(text: String?): String? = text
+        ?.replace(secret, MCP_REDACTED_CREDENTIAL)
+        ?.replace(java.net.URLEncoder.encode(secret, Charsets.UTF_8.name()), MCP_REDACTED_CREDENTIAL)
+
+    return copy(message = scrub(message) ?: message, detail = scrub(detail))
+}

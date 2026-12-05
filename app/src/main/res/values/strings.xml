@@ -2018,4 +2018,12 @@
     <string name="feedback_reply">Reply</string>
   <string name="feedback_admin_pin">Pin to top</string>
   <string name="feedback_admin_unpin">Unpin</string>
+  <string name="setting_mcp_state_connected">Connected</string>
+  <string name="setting_mcp_state_connecting">Connecting</string>
+  <string name="setting_mcp_state_disabled">Disabled</string>
+  <string name="setting_mcp_state_pending_config">Needs setup</string>
+  <string name="setting_mcp_state_pending_auth">Needs authorization</string>
+  <string name="setting_mcp_state_authorizing">Authorizing</string>
+  <string name="setting_mcp_state_error">Connection failed</string>
+  <string name="setting_mcp_state_idle">Not connected</string>
 </resources>

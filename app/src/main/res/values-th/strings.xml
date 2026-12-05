@@ -2018,4 +2018,12 @@
     <string name="feedback_reply">ตอบกลับ</string>
   <string name="feedback_admin_pin">ปักไว้ด้านบน</string>
   <string name="feedback_admin_unpin">เลิกปัก</string>
+  <string name="setting_mcp_state_connected">เชื่อมต่อแล้ว</string>
+  <string name="setting_mcp_state_connecting">กำลังเชื่อมต่อ</string>
+  <string name="setting_mcp_state_disabled">ปิดใช้งาน</string>
+  <string name="setting_mcp_state_pending_config">ต้องตั้งค่า</string>
+  <string name="setting_mcp_state_pending_auth">ต้องอนุญาต</string>
+  <string name="setting_mcp_state_authorizing">กำลังอนุญาต</string>
+  <string name="setting_mcp_state_error">เชื่อมต่อไม่สำเร็จ</string>
+  <string name="setting_mcp_state_idle">ยังไม่เชื่อมต่อ</string>
 </resources>

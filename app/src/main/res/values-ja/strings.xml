@@ -2019,4 +2019,12 @@
     <string name="feedback_reply">返信</string>
   <string name="feedback_admin_pin">先頭に固定</string>
   <string name="feedback_admin_unpin">固定を解除</string>
+  <string name="setting_mcp_state_connected">接続済み</string>
+  <string name="setting_mcp_state_connecting">接続中</string>
+  <string name="setting_mcp_state_disabled">無効</string>
+  <string name="setting_mcp_state_pending_config">設定待ち</string>
+  <string name="setting_mcp_state_pending_auth">認証待ち</string>
+  <string name="setting_mcp_state_authorizing">認証中</string>
+  <string name="setting_mcp_state_error">接続失敗</string>
+  <string name="setting_mcp_state_idle">未接続</string>
 </resources>

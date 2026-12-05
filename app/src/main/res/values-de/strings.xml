@@ -2019,4 +2019,12 @@
     <string name="feedback_reply">Antworten</string>
   <string name="feedback_admin_pin">Oben anheften</string>
   <string name="feedback_admin_unpin">Loslösen</string>
+  <string name="setting_mcp_state_connected">Verbunden</string>
+  <string name="setting_mcp_state_connecting">Verbinde …</string>
+  <string name="setting_mcp_state_disabled">Deaktiviert</string>
+  <string name="setting_mcp_state_pending_config">Einrichtung nötig</string>
+  <string name="setting_mcp_state_pending_auth">Autorisierung nötig</string>
+  <string name="setting_mcp_state_authorizing">Autorisierung läuft</string>
+  <string name="setting_mcp_state_error">Verbindung fehlgeschlagen</string>
+  <string name="setting_mcp_state_idle">Nicht verbunden</string>
 </resources>

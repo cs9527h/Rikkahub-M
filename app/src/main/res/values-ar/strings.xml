@@ -2019,4 +2019,12 @@
     <string name="feedback_reply">رد</string>
   <string name="feedback_admin_pin">تثبيت في الأعلى</string>
   <string name="feedback_admin_unpin">إلغاء التثبيت</string>
+  <string name="setting_mcp_state_connected">متصل</string>
+  <string name="setting_mcp_state_connecting">جارٍ الاتصال</string>
+  <string name="setting_mcp_state_disabled">معطّل</string>
+  <string name="setting_mcp_state_pending_config">يحتاج إعدادًا</string>
+  <string name="setting_mcp_state_pending_auth">يحتاج تفويضًا</string>
+  <string name="setting_mcp_state_authorizing">جارٍ التفويض</string>
+  <string name="setting_mcp_state_error">فشل الاتصال</string>
+  <string name="setting_mcp_state_idle">غير متصل</string>
 </resources>

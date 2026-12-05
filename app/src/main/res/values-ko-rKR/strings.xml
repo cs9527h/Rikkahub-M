@@ -2019,4 +2019,12 @@
     <string name="feedback_reply">답변</string>
   <string name="feedback_admin_pin">맨 위에 고정</string>
   <string name="feedback_admin_unpin">고정 해제</string>
+  <string name="setting_mcp_state_connected">연결됨</string>
+  <string name="setting_mcp_state_connecting">연결 중</string>
+  <string name="setting_mcp_state_disabled">사용 안 함</string>
+  <string name="setting_mcp_state_pending_config">설정 필요</string>
+  <string name="setting_mcp_state_pending_auth">인증 필요</string>
+  <string name="setting_mcp_state_authorizing">인증 중</string>
+  <string name="setting_mcp_state_error">연결 실패</string>
+  <string name="setting_mcp_state_idle">연결 안 됨</string>
 </resources>

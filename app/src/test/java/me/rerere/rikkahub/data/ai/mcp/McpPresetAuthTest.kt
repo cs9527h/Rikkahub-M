@@ -137,6 +137,32 @@ class McpPresetAuthTest {
     }
 
     @Test
+    fun `error text never echoes the preset credential`() {
+        val auth = McpPresetAuth(
+            presetId = "mcp.exa",
+            mode = McpPresetAuth.MODE_API_KEY,
+            credential = "exa-secret-key",
+            queryParam = "exaApiKey",
+        )
+        val config = server("https://mcp.exa.ai/mcp", auth)
+        // Ktor 的错误消息经常整段带上请求 URL，query 里的 Key 就这样进了详情与剪贴板
+        val thrown = IllegalStateException("request failed: " + config.resolvedUrl)
+        val error = McpStatus.Error.from(thrown).redactedFor(config)
+
+        assertFalse("错误摘要里不能有明文凭据", error.message.contains("exa-secret-key"))
+        assertTrue("凭据应被替换成占位符", error.message.contains(MCP_REDACTED_CREDENTIAL))
+        assertTrue(error.detail?.contains("exa-secret-key") != true)
+    }
+
+    @Test
+    fun `redaction without preset credential keeps the message intact`() {
+        val plain = server("https://example.com/mcp")
+        val error = McpStatus.Error("boom", "detail").redactedFor(plain)
+        assertEquals("boom", error.message)
+        assertEquals("detail", error.detail)
+    }
+
+    @Test
     fun `credential is masked in toString`() {
         val auth = McpPresetAuth(credential = "ghp_super_secret")
         val text = auth.toString()

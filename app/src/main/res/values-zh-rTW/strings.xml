@@ -2005,4 +2005,12 @@
     <string name="feedback_reply">回覆</string>
   <string name="feedback_admin_pin">置頂</string>
   <string name="feedback_admin_unpin">取消置頂</string>
+  <string name="setting_mcp_state_connected">已連線</string>
+  <string name="setting_mcp_state_connecting">連線中</string>
+  <string name="setting_mcp_state_disabled">已停用</string>
+  <string name="setting_mcp_state_pending_config">待設定</string>
+  <string name="setting_mcp_state_pending_auth">待授權</string>
+  <string name="setting_mcp_state_authorizing">授權中</string>
+  <string name="setting_mcp_state_error">連線失敗</string>
+  <string name="setting_mcp_state_idle">未連線</string>
 </resources>

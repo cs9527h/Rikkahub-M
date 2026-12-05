@@ -59,7 +59,10 @@ internal class McpOAuthCoordinator(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, formatExceptionForLog("mcp.oauth.authorize", e))
-                updateStatus(config.id, McpStatus.Error.from(e, fallbackMessage = "OAuth authorization failed"))
+                updateStatus(
+                    config.id,
+                    McpStatus.Error.from(e, fallbackMessage = "OAuth authorization failed").redactedFor(config),
+                )
             }
         }
         authorizationJobs[config.id] = job

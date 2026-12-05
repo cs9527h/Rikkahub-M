@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.ui.pages.setting
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -302,8 +303,17 @@ private fun McpServerItem(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    val dotColor =
-                        if (item.commonOptions.enable) MaterialTheme.extendColors.green6 else MaterialTheme.extendColors.red6
+                    // RM-021 反馈：绿灯过去只看「开关是否打开」，于是待配置、待授权、401 全是绿的。
+                    // 启停（开关）与连接（状态）是两件事：只有真的 initialize + tools/list 成功才给绿色，
+                    // 开关关掉是中性灰，不拿「用户打开开关」冒充「服务可用」。
+                    val dotColor = when {
+                        !item.commonOptions.enable -> MaterialTheme.colorScheme.outline
+                        status.isConnected -> MaterialTheme.extendColors.green6
+                        status is McpStatus.Error -> MaterialTheme.extendColors.red6
+                        status is McpStatus.NotConfigured ||
+                            status == McpStatus.NeedsAuthorization -> MaterialTheme.extendColors.orange6
+                        else -> MaterialTheme.colorScheme.outline
+                    }
                     Box(
                         modifier = Modifier
                             .size(8.dp)
@@ -318,11 +328,15 @@ private fun McpServerItem(
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 ) {
-                    Tag(type = TagType.SUCCESS) {
+                    // 协议名不是「成功」信息，用中性色，避免和连接状态抢同一个绿
+                    Tag(type = TagType.DEFAULT) {
                         when (item) {
                             is McpServerConfig.SseTransportServer -> Text("SSE")
                             is McpServerConfig.StreamableHTTPServer -> Text("Streamable HTTP")
                         }
+                    }
+                    Tag(type = if (status.isConnected) TagType.SUCCESS else TagType.DEFAULT) {
+                        Text(stringResource(statusLabelRes(status, item.commonOptions.enable)))
                     }
                 }
                 if (status is McpStatus.Error) {
@@ -410,6 +424,24 @@ private fun McpServerItem(
     ) {
         Text(stringResource(R.string.common_delete_confirm_message, item.commonOptions.name))
     }
+}
+
+/**
+ * 连接状态文案。
+ *
+ * 与开关状态分开表达：开关打开只说明用户启用了这一项，不等于连上；
+ * 待配置 / 待授权 / 连接失败必须能各自被读出来，否则用户只会看到「开着但没用」。
+ */
+@StringRes
+private fun statusLabelRes(status: McpStatus, enabled: Boolean): Int = when {
+    !enabled -> R.string.setting_mcp_state_disabled
+    status.isConnected -> R.string.setting_mcp_state_connected
+    status is McpStatus.Connecting || status is McpStatus.Reconnecting -> R.string.setting_mcp_state_connecting
+    status is McpStatus.Authorizing -> R.string.setting_mcp_state_authorizing
+    status == McpStatus.NeedsAuthorization -> R.string.setting_mcp_state_pending_auth
+    status is McpStatus.NotConfigured -> R.string.setting_mcp_state_pending_config
+    status is McpStatus.Error -> R.string.setting_mcp_state_error
+    else -> R.string.setting_mcp_state_idle
 }
 
 private fun parseMcpServersFromJson(json: String): List<McpServerConfig> {
