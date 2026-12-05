@@ -18,8 +18,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.Card
+import androidx.compose.material3.Surface
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,7 +54,9 @@ import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.JsonTree
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.utils.JsonInstantPretty
+import me.rerere.rikkahub.ui.theme.RmTheme
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -114,7 +117,7 @@ private fun UnifiedLogList(
 
     LazyColumn(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         contentPadding = PaddingValues(16.dp)
     ) {
         item {
@@ -156,14 +159,15 @@ private fun RequestLoggingSwitchCard(
     enabled: Boolean,
     onEnabledChange: (Boolean) -> Unit
 ) {
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        colors = CustomColors.cardColorsOnSurfaceContainer,
+        color = CustomColors.cardColorsOnSurfaceContainer.containerColor,
+        shape = RoundedCornerShape(RmTheme.shapes.md.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(RmSpace.Md.value),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -190,15 +194,16 @@ private fun RequestLoggingSwitchCard(
 private fun RequestLogCard(log: LogEntry.RequestLog, onClick: () -> Unit) {
     val dateFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
 
-    Card(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        colors = CustomColors.cardColorsOnSurfaceContainer,
+        color = CustomColors.cardColorsOnSurfaceContainer.containerColor,
+        shape = RoundedCornerShape(RmTheme.shapes.md.dp),
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = Modifier.padding(RmSpace.Md.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -225,7 +230,7 @@ private fun RequestLogCard(log: LogEntry.RequestLog, onClick: () -> Unit) {
             )
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Lg.value)
             ) {
                 log.responseCode?.let { code ->
                     Text(
@@ -269,7 +274,7 @@ private fun RequestLogDetail(log: LogEntry.RequestLog, containerColor: Color) {
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)
         ) {
             item {
                 Text(
@@ -442,12 +447,13 @@ private fun HeaderItem(key: String, value: String) {
 private fun TextLogCard(log: LogEntry.TextLog) {
     val dateFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
 
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        colors = CustomColors.cardColorsOnSurfaceContainer,
+        color = CustomColors.cardColorsOnSurfaceContainer.containerColor,
+        shape = RoundedCornerShape(RmTheme.shapes.md.dp),
     ) {
         SelectionContainer {
-            Column(modifier = Modifier.padding(12.dp)) {
+            Column(modifier = Modifier.padding(RmSpace.Md.value)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween

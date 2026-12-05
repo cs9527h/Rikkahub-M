@@ -31,8 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -85,6 +84,9 @@ private const val TAG = "SafeModeActivity"
 // 盘上单个字段超过这么多字符才算「超大」：正常使用到不了这个量级，到了就可能在读写设置时撑爆内存
 private const val LARGE_FIELD_MIN_CHARS = 5_000_000
 
+// 15 秒内发生的崩溃归为启动阶段：应用还没进入可交互状态，与使用中崩溃的排查方向不同。
+private const val STARTUP_CRASH_WINDOW_MS = 15_000L
+
 class SafeModeActivity : ComponentActivity() {
     private val settingsStore by inject<SettingsStore>()
 
@@ -94,6 +96,8 @@ class SafeModeActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 阶段信息必须在 clearCrashed 之前读，否则与堆栈一起被清掉。
+        val crashUptimeMillis = CrashHandler.getCrashUptimeMillis(this)
         val stackTrace = CrashHandler.getStackTrace(this)
         CrashHandler.clearCrashed(this)
         enableEdgeToEdge()
@@ -299,6 +303,19 @@ class SafeModeActivity : ComponentActivity() {
                         }
 
                         if (stackTrace != null) {
+                            crashUptimeMillis?.let { uptime ->
+                                val startupCrash = uptime < STARTUP_CRASH_WINDOW_MS
+                                Text(
+                                    text = if (startupCrash) {
+                                        "崩溃发生在启动阶段（进程运行 ${"%.1f".format(uptime / 1000f)} 秒）"
+                                    } else {
+                                        "崩溃发生在使用过程中（进程已运行 ${"%.0f".format(uptime / 1000f)} 秒）"
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(bottom = RmSpace.Xs.value),
+                                )
+                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
@@ -339,13 +356,13 @@ class SafeModeActivity : ComponentActivity() {
                                     }
                                 }
                             }
-                            Card(
+                            // RM-011：Surface 替代裸 Card；形状沿用 M3 Card 默认值 large。
+                            Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .weight(1f),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                                )
+                                shape = MaterialTheme.shapes.large,
+                                color = MaterialTheme.colorScheme.surfaceVariant
                             ) {
                                 val vScroll = rememberScrollState()
                                 val hScroll = rememberScrollState()
@@ -505,7 +522,7 @@ private fun AssistantPickerSheet(
             ) {
                 items(filteredAssistants, key = { it.id }) { assistant ->
                     val checked = assistant.id == settings.assistantId
-                    Card(
+                    Surface(
                         onClick = {
                             scope.launch {
                                 sheetState.hide()
@@ -514,12 +531,10 @@ private fun AssistantPickerSheet(
                         },
                         modifier = Modifier.animateItem(),
                         shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (checked) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surface,
-                            contentColor = if (checked) MaterialTheme.colorScheme.onPrimaryContainer
-                            else MaterialTheme.colorScheme.onSurface,
-                        ),
+                        color = if (checked) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surface,
+                        contentColor = if (checked) MaterialTheme.colorScheme.onPrimaryContainer
+                        else MaterialTheme.colorScheme.onSurface,
                     ) {
                         Text(
                             text = assistant.name.ifEmpty { stringResource(R.string.safe_mode_default_assistant) },

@@ -21,8 +21,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Surface
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -83,6 +85,7 @@ import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.utils.writeClipboardText
 import me.rerere.ui.components.RikkaConfirmDialog
+import me.rerere.rikkahub.ui.theme.RmTheme
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 
@@ -263,13 +266,20 @@ private fun McpServerRow(
             onDismiss = { errorDetail = null },
         )
     }
-
-    Column(modifier = modifier.fillMaxWidth()) {
+    // 冲突取舍：保留 master 的 Surface 容器（RM-011 收敛要求列表项走 Surface + 形状标度，
+    // 裸 Material3 Card 已在基线里清零），内容用分支的「状态色圆点 + 单行状态」布局。
+    Surface(
+        onClick = { onEdit(item) },
+        modifier = modifier,
+        color = CustomColors.listItemColors.containerColor,
+        shape = RoundedCornerShape(RmTheme.shapes.md.dp),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 56.dp)
-                .clickable(onClick = onEdit)
+                // 点击已由外层 Surface(onClick) 承担；这里再挂一次 clickable 会让一次点击
+                // 触发两次 onEdit（等同于双击进入详情页），合并时去过一次重复。
                 .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
@@ -468,7 +478,7 @@ private fun McpImportModal(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.7f)
-                .padding(16.dp)
+                .padding(RmSpace.Lg.value)
                 .imePadding(),
             verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)
         ) {

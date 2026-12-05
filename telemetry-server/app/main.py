@@ -378,6 +378,19 @@ def create_app() -> FastAPI:
                 "paused": db.is_paused(connection),
             }
 
+    @app.get("/admin/api/crashes", dependencies=[Depends(require_admin)])
+    def crashes(days: int = 7, limit: int = 50) -> dict[str, object]:
+        """崩溃指纹排行：只有指纹、分类与批次计数，没有任何实例级信息。"""
+        days = max(1, min(days, 90))
+        with db.connect() as connection:
+            today = _today()
+            start = (today - timedelta(days=days - 1)).isoformat()
+            return {
+                "from": start,
+                "to": today.isoformat(),
+                "items": diag.crash_ranking(connection, start, today.isoformat(), limit),
+            }
+
     @app.post("/admin/api/pause", dependencies=[Depends(require_admin)])
     def pause(payload: PauseIn) -> dict[str, object]:
         with db.connect() as connection:

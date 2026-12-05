@@ -242,11 +242,19 @@ jobs:
         run: |
           python3 scripts/ci/check_evidence_gates.py
           python3 scripts/test_check_evidence_gates.py
+          # 退役门禁必须仍然有可执行的复跑入口（类是否存在、dispatch 入口是否还在）
+          python3 -m unittest scripts.test_evidence_targets -v
       - name: Diagnostic redaction gate
         # RM-066：异常 message / 完整堆栈不能直接进 logcat。源码层门禁，任何 PR 都跑。
         run: |
           python3 scripts/ci/check_diagnostic_redaction.py --check
           python3 scripts/test_check_diagnostic_redaction.py
+      - name: Multi-language resource parity gate
+        # 用户硬要求「新增文字补齐全部现有 9 种语言」。缺 key 不会编译报错，只会在真机
+        # 切到该语言时静默回退，所以必须在源码层逐模块比对 key 集合与格式化占位符。
+        run: |
+          python3 scripts/ci/check_strings_parity.py
+          python3 scripts/test_check_strings_parity.py
       - name: Docs-only contract checks
         # 只改文档/计划书的 PR 跳过 Gradle，但不能跳过计划书与工作流契约本身。
         if: needs.scope.outputs.docs_only == 'true'
@@ -421,6 +429,7 @@ jobs:
             bash scripts/ci/run_instrumented_test_batch.sh memory me.rerere.rikkahub.data.ai.memory me.rerere.rikkahub.data.ai.memory.HistoryMemoryMigrationTest me.rerere.rikkahub.data.ai.memory.HistoryMemoryIntegrationTest 'me.rerere.rikkahub.data.ai.memory.UsageReasoningMigrationTest#addsReasoningColumnAndKeepsExistingRows' me.rerere.rikkahub.data.ai.memory.ConversationProjectMigrationTest me.rerere.rikkahub.data.ai.memory.ProjectMemoryConcurrencyTest me.rerere.rikkahub.data.ai.memory.PromptPrefixRequestTest
             bash scripts/ci/run_instrumented_test_batch.sh dao me.rerere.rikkahub.data.db.dao me.rerere.rikkahub.data.db.dao.MessageNodePagingTest
             bash scripts/ci/run_instrumented_test_batch.sh page-leak me.rerere.rikkahub.ui.pages.leak.RepeatedPageEntryLeakTest
+            bash scripts/ci/run_instrumented_test_batch.sh feedback-paging me.rerere.rikkahub.ui.pages.feedback.FeedbackCenterPagingUiTest
             if [ "${{ steps.code-block-scope.outputs.run }}" = true ]; then bash scripts/ci/run_code_block_interaction_test.sh; fi
             if [ "${{ steps.file-catalog-scope.outputs.run }}" = true ]; then bash scripts/ci/run_instrumented_test_batch.sh file-catalog me.rerere.rikkahub.ui.pages.setting.SettingFilesInteractionTest 'me.rerere.rikkahub.ui.pages.setting.SettingFilesInteractionTest#newestQueryAndStorageAreaWinForTenThousandFiles'; fi
             if [ "${{ steps.message-menu-scope.outputs.run }}" = true ]; then bash scripts/ci/run_message_menu_test.sh; fi

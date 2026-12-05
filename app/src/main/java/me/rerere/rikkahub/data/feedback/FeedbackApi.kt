@@ -43,13 +43,24 @@ class FeedbackApi(
             .build(),
     ) { body -> json.decodeFromString(SubmitResponse.serializer(), body) }
 
-    suspend fun publicFeed(limit: Int = 20, before: Long? = null, query: String = ""): PublicFeedResponse =
+    suspend fun publicFeed(
+        limit: Int = 20,
+        before: Long? = null,
+        beforePinned: Boolean? = null,
+        query: String = "",
+    ): PublicFeedResponse =
         execute(
             Request.Builder()
                 .url(
                     url("v1/feedback/public").apply {
                         addQueryParameter("limit", limit.coerceIn(1, 50).toString())
-                        if (before != null) addQueryParameter("before", before.toString())
+                        if (before != null) {
+                            addQueryParameter("before", before.toString())
+                            // 置顶与 id 共同构成游标；旧服务端会忽略这个参数。
+                            if (beforePinned != null) {
+                                addQueryParameter("before_pinned", beforePinned.toString())
+                            }
+                        }
                         if (query.isNotBlank()) addQueryParameter("q", query.take(60))
                     }.build()
                 )

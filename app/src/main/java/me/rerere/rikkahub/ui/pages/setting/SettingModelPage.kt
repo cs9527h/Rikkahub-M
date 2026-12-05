@@ -48,6 +48,7 @@ import me.rerere.rikkahub.ui.components.ui.PagerTab
 import me.rerere.rikkahub.ui.components.ui.PagerTabs
 import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmSpace
 import org.koin.androidx.compose.koinViewModel
 
 private enum class ModelSettingTab(
@@ -154,7 +155,7 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingVM, contentPadding:
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
     ) {
         item {
             val containerColor = MaterialTheme.colorScheme.primaryContainer

@@ -32,6 +32,7 @@ import me.rerere.rikkahub.data.ai.memory.HistoryMemoryManager
 import me.rerere.rikkahub.data.db.dao.HistoryConversationSource
 import java.time.LocalDate
 import java.time.ZoneId
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 /**
  * 从历史重新整理：只有用户明确要走这条路时才重新扫描指定范围内的旧聊天。
@@ -84,7 +85,7 @@ internal fun MemoryReextractPicker(
         onDismissRequest = onDismiss,
         title = { Text("从历史重新整理") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value)) {
                 Text(
                     "只处理你在这里选中的聊天。已经整理过的相同内容会自动跳过，不会重复计费；" +
                         "已保存的记忆不会被覆盖。",
@@ -93,7 +94,7 @@ internal fun MemoryReextractPicker(
                 OutlinedTextField(from, { from = it }, label = { Text("起始日期 YYYY-MM-DD") }, singleLine = true)
                 OutlinedTextField(through, { through = it }, label = { Text("结束日期 YYYY-MM-DD") }, singleLine = true)
                 Text("按会话创建日期筛选，留空表示不限。", style = MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                     FilterChip(all, { all = true }, label = { Text("全部") })
                     FilterChip(!all, { all = false }, label = { Text("指定会话") })
                 }

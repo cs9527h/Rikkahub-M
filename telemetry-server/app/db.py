@@ -48,7 +48,9 @@ CREATE TABLE IF NOT EXISTS diagnostics_batches (
     window_start TEXT NOT NULL,
     window_end   TEXT NOT NULL,
     metrics      TEXT NOT NULL,
-    errors       TEXT NOT NULL
+    errors       TEXT NOT NULL,
+    crash        TEXT,
+    crash_code   TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_diagnostics_day ON diagnostics_batches(day, app_version);
 -- 旧客户端（2.0.0，rm-diag-1 之前的诊断体）单独一张表：带 install_id 与机型，
@@ -159,6 +161,7 @@ def init_db(path: str | None = None) -> None:
     with connect(path) as connection:
         connection.executescript(SCHEMA)
         _migrate_feedback(connection)
+        _migrate_diagnostics(connection)
 
 
 # 线上库是 CREATE TABLE IF NOT EXISTS 建出来的，加列必须单独补，不能指望建表语句。
@@ -176,6 +179,22 @@ def _migrate_feedback(connection: sqlite3.Connection) -> None:
     for name, ddl in _FEEDBACK_COLUMNS:
         if name not in existing:
             connection.execute(f"ALTER TABLE feedback ADD COLUMN {name} {ddl}")
+
+
+# 诊断批次后来加了崩溃指纹两列：线上库靠 CREATE TABLE IF NOT EXISTS 建表，必须单独补。
+_DIAGNOSTICS_COLUMNS = (
+    ("crash", "TEXT"),
+    ("crash_code", "TEXT"),
+)
+
+
+def _migrate_diagnostics(connection: sqlite3.Connection) -> None:
+    existing = {
+        row["name"] for row in connection.execute("PRAGMA table_info(diagnostics_batches)").fetchall()
+    }
+    for name, ddl in _DIAGNOSTICS_COLUMNS:
+        if name not in existing:
+            connection.execute(f"ALTER TABLE diagnostics_batches ADD COLUMN {name} {ddl}")
 
 
 def record_ping(

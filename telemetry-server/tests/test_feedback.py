@@ -141,6 +141,166 @@ def test_public_feed_can_search(tmp_path, monkeypatch):
     assert len(items) == 1
 
 
+def _pin(client: TestClient, public_id: str) -> None:
+    items = client.get("/admin/api/feedback", headers=admin_headers()).json()["items"]
+    feedback_id = next(item["id"] for item in items if item["public_id"] == public_id)
+    response = client.patch(
+        f"/admin/api/feedback/{feedback_id}", json={"pinned": True}, headers=admin_headers()
+    )
+    assert response.status_code == 200, response.text
+
+
+def _collect_pages(client: TestClient, limit: int) -> list[dict]:
+    seen: list[dict] = []
+    before = None
+    before_pinned = None
+    for _ in range(50):
+        params: dict[str, object] = {"limit": limit}
+        if before is not None:
+            params["before"] = before
+            params["before_pinned"] = str(before_pinned).lower()
+        page = client.get("/v1/feedback/public", params=params).json()
+        seen.extend(page["items"])
+        if not page["has_more"]:
+            return seen
+        before = page["next_cursor"]
+        before_pinned = page["items"][-1]["pinned"]
+    raise AssertionError("分页没有在 50 页内结束，游标没有前进")
+
+
+def test_public_feed_single_item_reports_no_next_page(tmp_path, monkeypatch):
+    """2.1.0 闪退的现场：只有一条反馈仍然显示「加载更多」。"""
+    client = make_client(tmp_path, monkeypatch)
+    only = submit(client, visibility="public", body="只有这一条公开反馈。")
+
+    page = client.get("/v1/feedback/public").json()
+    assert [item["public_id"] for item in page["items"]] == [only["public_id"]]
+    assert page["has_more"] is False
+    assert page["next_cursor"] == page["items"][0]["cursor"]
+
+    nxt = client.get(
+        "/v1/feedback/public",
+        params={"before": page["next_cursor"], "before_pinned": "false"},
+    ).json()
+    assert nxt["items"] == []
+    assert nxt["has_more"] is False
+
+
+def test_public_feed_pinned_item_never_repeats_across_pages(tmp_path, monkeypatch):
+    """置顶行必须只出现一次；旧实现 pinned DESC + id < before 会每页重复。"""
+    client = make_client(tmp_path, monkeypatch)
+    ids = [submit(client, visibility="public", body=f"公开反馈 {i}，正文足够长。")["public_id"] for i in range(6)]
+    _pin(client, ids[0])
+
+    seen = _collect_pages(client, limit=2)
+    collected = [item["public_id"] for item in seen]
+
+    assert len(collected) == len(set(collected)), f"分页出现重复条目: {collected}"
+    assert set(collected) == set(ids)
+    assert seen[0]["pinned"] is True, "置顶条目仍应排在首页最前"
+
+
+def test_public_feed_legacy_cursor_does_not_repeat_pinned(tmp_path, monkeypatch):
+    """已发布的 2.1.0 客户端只传 before=<id>，服务端也不能再返回置顶重复项。"""
+    client = make_client(tmp_path, monkeypatch)
+    ids = [submit(client, visibility="public", body=f"旧客户端反馈 {i}，正文足够长。")["public_id"] for i in range(4)]
+    _pin(client, ids[0])
+
+    first = client.get("/v1/feedback/public", params={"limit": 2}).json()
+    second = client.get(
+        "/v1/feedback/public",
+        params={"limit": 2, "before": first["next_cursor"]},
+    ).json()
+
+    first_ids = {item["public_id"] for item in first["items"]}
+    second_ids = {item["public_id"] for item in second["items"]}
+    assert first_ids & second_ids == set(), "旧协议分页出现重复"
+
+
+def test_admin_list_paginates_without_duplicates(tmp_path, monkeypatch):
+    client = make_client(tmp_path, monkeypatch)
+    ids = [submit(client, visibility="public", body=f"管理端反馈 {i}，正文足够长。")["public_id"] for i in range(5)]
+    _pin(client, ids[0])
+
+    seen: list[str] = []
+    before = None
+    before_pinned = None
+    for _ in range(20):
+        params: dict[str, object] = {"limit": 2}
+        if before is not None:
+            params["before"] = before
+            params["before_pinned"] = str(before_pinned).lower()
+        page = client.get("/admin/api/feedback", params=params, headers=admin_headers()).json()
+        seen.extend(item["public_id"] for item in page["items"])
+        if not page["has_more"]:
+            break
+        before = page["next_cursor"]
+        before_pinned = page["items"][-1]["pinned"]
+    assert len(seen) == len(set(seen)) == len(ids)
+
+
+def _walk_public(client: TestClient, limit: int) -> list[dict]:
+    """按新客户端的方式翻完整个公开流，返回所有条目（含重复项）。"""
+    collected: list[dict] = []
+    before = None
+    before_pinned: bool | None = None
+    for _ in range(200):
+        params: dict[str, object] = {"limit": limit}
+        if before is not None:
+            params["before"] = before
+            params["before_pinned"] = str(before_pinned).lower()
+        page = client.get("/v1/feedback/public", params=params).json()
+        collected.extend(page["items"])
+        if not page["has_more"]:
+            return collected
+        before = page["next_cursor"]
+        before_pinned = page["items"][-1]["pinned"]
+    raise AssertionError("分页没有在 200 页内结束，游标没有前进")
+
+
+@pytest.mark.parametrize("total", [0, 1, 2, 5])
+@pytest.mark.parametrize("pinned_count", [0, 1, 2, 4])
+@pytest.mark.parametrize("limit", [1, 2, 5])
+def test_public_feed_cursor_is_complete_and_unique_for_any_limit(
+    tmp_path, monkeypatch, total: int, pinned_count: int, limit: int
+) -> None:
+    """复合游标 (pinned, id) 的穷举回归：置顶数超过一页、limit=1 的边界最容易丢行/重复。"""
+    client = make_client(tmp_path, monkeypatch)
+    ids = [
+        submit(client, visibility="public", body=f"游标回归 {i}，正文足够长。")["public_id"]
+        for i in range(total)
+    ]
+    for public_id in ids[:pinned_count]:
+        _pin(client, public_id)
+
+    collected = [item["public_id"] for item in _walk_public(client, limit)]
+
+    assert len(collected) == len(set(collected)), f"分页出现重复条目: {collected}"
+    assert set(collected) == set(ids), f"分页丢行: 差集={set(ids) ^ set(collected)}"
+
+
+def test_public_feed_legacy_cursor_only_skips_pinned_rows(tmp_path, monkeypatch) -> None:
+    """旧客户端只传 before：置顶行只出现在第一页，后续页不得重复（宁可少给，不可重复）。"""
+    client = make_client(tmp_path, monkeypatch)
+    ids = [submit(client, visibility="public", body=f"旧协议 {i}，正文足够长。")["public_id"] for i in range(5)]
+    _pin(client, ids[0])
+
+    seen: list[str] = []
+    before = None
+    for _ in range(50):
+        params = {"limit": 2}
+        if before is not None:
+            params["before"] = before
+        page = client.get("/v1/feedback/public", params=params).json()
+        seen.extend(item["public_id"] for item in page["items"])
+        if not page["has_more"]:
+            break
+        before = page["next_cursor"]
+
+    assert len(seen) == len(set(seen)), f"旧协议分页出现重复: {seen}"
+    assert ids[0] in seen, "置顶行（最高 id）必须出现在第一页"
+
+
 # --------------------------------------------------------------------------- #
 # 输入校验与限流
 # --------------------------------------------------------------------------- #

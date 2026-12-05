@@ -88,6 +88,10 @@ WORKFLOW_MANIFEST: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "dependency-audit.yml": (frozenset({"schedule", "workflow_dispatch", "pull_request"}), frozenset()),
     "acceptance-ledger.yml": (frozenset({"pull_request", "push", "schedule", "workflow_dispatch"}), frozenset()),
     "dead-code.yml": (frozenset({"pull_request", "push", "workflow_dispatch"}), frozenset()),
+    "evidence-rerun.yml": (frozenset({"workflow_dispatch"}), frozenset()),
+    # 生产 telemetry 部署：只读仓库 + SSH 到自家服务器同步 master 并重建容器，不接触不可信 PR 代码，
+    # 只允许手动触发（每次都会重启生产容器，不能被 push 自动带起）。
+    "deploy-telemetry.yml": (frozenset({"workflow_dispatch"}), frozenset()),
     "labeler.yml": (frozenset({"pull_request"}), frozenset({"label:pull-requests"})),
     "rm018-draft-switch-while-generating.yml": (frozenset({"pull_request"}), frozenset()),
     "chat-window-regression.yml": (frozenset({"pull_request", "push", "workflow_dispatch"}), frozenset()),

@@ -60,7 +60,7 @@ data class RmShapeTokens(
     /**
      * 列表行 / 设置卡片这类「中等圆角」容器。
      *
-     * 这个值原本以 `RoundedCornerShape(16.dp)` 的形式散落在设置页各文件里；
+     * 这个值原本以 16dp 圆角（`RoundedCornerShape` 传 16）的形式散落在设置页各文件里；
      * [md]（14）与 [lg]（20）之间没有 16 这一档，但既有视觉确实是 16，
      * 所以单独给它一个语义位，而不是为了对齐标度把卡片悄悄改圆或改方。
      */
@@ -71,6 +71,15 @@ data class RmShapeTokens(
     val bubbleTail: Int = 6,
     /** 气泡按下时圆角收拢到的值，制造 M3 Expressive 的「压扁」反馈。 */
     val bubblePressed: Int = 12,
+    /**
+     * 浮层 / 提示卡片 / 素材格子这类中等容器的既有圆角（12dp）。
+     *
+     * 它夹在 [sm]（10）与 [md]（14）之间，不在 [scale] 上；M3 的组件角色里也没有这一档，
+     * 但全站有十几处容器确实是 12dp。之前这些地方借用 [bubblePressed] 表达，等于把
+     * 「气泡按压中间态」当成通用圆角桶用：气泡的按压动画一改，这些容器会跟着变形。
+     * 现在给它们独立的语义位，[bubblePressed] 只留给气泡的按压反馈。
+     */
+    val container: Int = 12,
     /** 胶囊形状用百分比表达，避免在大屏上变成超大圆角。 */
     val capsulePercent: Int = 50,
 ) {
@@ -220,6 +229,24 @@ object RmTypeScale {
         fontWeight = spec.weight,
         letterSpacing = spec.letterSpacingSp.sp,
     )
+}
+
+/**
+ * 非文案字形的字号（emoji 面板、纯符号按钮、终端里的 ×/＋）。
+ *
+ * 这些数字表达的是「字形要多大才看得清、点得中」，不是排版层级，所以不进 [RmTypeScale]：
+ * 借用 `HeadlineSmall`（24sp）会让「emoji 字号」和「标题层级」被同一条规则绑在一起，
+ * 改标题字号会连带改 emoji，改 emoji 又会被标度断言当成排版回归。
+ */
+object RmGlyphSize {
+    /** 大号字形：emoji 变体面板、tab 栏的「+」。 */
+    const val Large = 24f
+
+    /** 中号字形：emoji 面板单格。 */
+    const val Medium = 20f
+
+    /** 小号字形：终端 tab 的关闭「×」。 */
+    const val Small = 18f
 }
 
 /**

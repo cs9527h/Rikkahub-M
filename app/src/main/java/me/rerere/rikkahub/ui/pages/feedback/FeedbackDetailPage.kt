@@ -56,6 +56,7 @@ fun FeedbackDetailPage(publicId: String) {
     var detail by remember { mutableStateOf<FeedbackItem?>(null) }
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
+    var actionFailed by remember { mutableStateOf(false) }
     var reply by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -64,7 +65,7 @@ fun FeedbackDetailPage(publicId: String) {
     suspend fun reload() {
         loading = true
         repository.detail(publicId)
-            .onSuccess { detail = it; failed = false }
+            .onSuccess { detail = it; failed = false; actionFailed = false }
             .onFailure { failed = true }
         loading = false
     }
@@ -105,6 +106,25 @@ fun FeedbackDetailPage(publicId: String) {
                     contentPadding = innerPadding,
                     verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
                 ) {
+                    if (actionFailed) {
+                        item("action-failed") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.error_title_operation),
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                                TextButton(onClick = { actionFailed = false }) {
+                                    Text(stringResource(R.string.feedback_close))
+                                }
+                            }
+                        }
+                    }
                     item("head") {
                         Column(
                             Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -192,9 +212,11 @@ fun FeedbackDetailPage(publicId: String) {
                                     onClick = {
                                         scope.launch {
                                             busy = true
+                                            actionFailed = false
                                             repository.appendMessage(publicId, reply)
-                                                .onSuccess { detail = it; reply = "" }
-                                                .onFailure { failed = true }
+                                                .onSuccess { detail = it; reply = ""; actionFailed = false }
+                                                // 补充说明失败只提示这一动作，不能把已经加载好的详情整页换掉
+                                                .onFailure { actionFailed = true }
                                             busy = false
                                         }
                                     },
@@ -224,7 +246,7 @@ fun FeedbackDetailPage(publicId: String) {
                     scope.launch {
                         repository.delete(publicId)
                             .onSuccess { deleted = true }
-                            .onFailure { failed = true }
+                            .onFailure { actionFailed = true }
                     }
                 }) { Text(stringResource(R.string.feedback_delete), color = MaterialTheme.colorScheme.error) }
             },

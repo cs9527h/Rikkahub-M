@@ -35,6 +35,7 @@ import org.koin.compose.koinInject
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 /**
  * 记忆使用记录：只回答三个问题——这轮找到了什么、注入了什么、有没有被模型读过。
@@ -56,7 +57,7 @@ internal fun MemoryUsageScreen(
         state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
     ) {
         item {
             Text("最近 50 轮聊天用到了哪些记忆。", style = MaterialTheme.typography.titleSmall)
@@ -100,7 +101,7 @@ internal fun MemoryUsageScreen(
             onDismissRequest = { detail = null },
             title = { Text(usageHeadline(matched.size, injected.size)) },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                     Text("本轮问题", style = MaterialTheme.typography.titleSmall)
                     Text(record.query.ifBlank { "（旧记录未保存问题）" })
                     Text(

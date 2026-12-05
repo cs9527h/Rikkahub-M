@@ -43,6 +43,7 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.DEFAULT_PROVIDERS
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
+import me.rerere.rikkahub.ui.theme.RmSpace
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** 自定义额度查询的设置项，只给 API Key 类提供商用 */
@@ -63,7 +64,7 @@ fun SettingProviderQuotaQuery(
             supportingContent = supportingContent,
             trailingContent = {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = { expand = !expand }) {
@@ -81,7 +82,7 @@ fun SettingProviderQuotaQuery(
         ) {
             AnimatedVisibility(visible = expand) {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 ) {
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                         QuotaQueryMethod.entries.forEachIndexed { index, method ->
@@ -105,7 +106,7 @@ fun SettingProviderQuotaQuery(
                     query.headers.forEachIndexed { index, header ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                         ) {
                             OutlinedTextField(
                                 value = header.name,

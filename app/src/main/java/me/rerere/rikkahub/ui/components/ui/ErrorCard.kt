@@ -46,7 +46,9 @@ import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.service.ChatError
 import me.rerere.rikkahub.service.ChatErrorSolution
 import me.rerere.rikkahub.ui.context.LocalNavController
+import me.rerere.rikkahub.ui.theme.RmTheme
 import kotlin.uuid.Uuid
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 @Composable
 fun ErrorCardsDisplay(
@@ -62,19 +64,20 @@ fun ErrorCardsDisplay(
         exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
     ) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             horizontalAlignment = Alignment.End,
         ) {
             // 清除全部按钮（当有多个错误时显示）
             if (errors.size > 1) {
                 Surface(
                     onClick = onClearAllErrors,
+                    // 8dp 不在形状标度上（xs=6、sm=10），也没有等值语义档；本轮保留既有视觉，不强行对齐标度。
                     shape = RoundedCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.8f),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
@@ -129,20 +132,20 @@ fun ErrorCard(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(RmTheme.shapes.container.dp),
         color = MaterialTheme.colorScheme.errorContainer,
         shadowElevation = 4.dp,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(RmSpace.Md.value),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
             ) {
                 if (error.title != null) {
                     Text(

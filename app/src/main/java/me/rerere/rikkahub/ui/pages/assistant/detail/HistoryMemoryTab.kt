@@ -19,11 +19,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import me.rerere.rikkahub.data.ai.memory.HistoryMemoryManager
 import me.rerere.rikkahub.data.db.entity.HistoryMemoryCandidate
 import me.rerere.rikkahub.data.model.MemoryFile
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 /**
  * 单条候选：只在用户想改一条、或者想看看来源和旧记忆时才打开。
@@ -55,7 +55,7 @@ internal fun HistoryCandidateDialog(
         onDismissRequest = onDismiss,
         title = { Text(candidate.subject) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                 Text("${categoryLabel(candidate.category)} · ${localDate(candidate.sourceTime)}")
                 OutlinedTextField(
                     value = fact,

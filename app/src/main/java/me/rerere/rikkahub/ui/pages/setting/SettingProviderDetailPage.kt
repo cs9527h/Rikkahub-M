@@ -38,8 +38,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.FloatingToolbarDefaults.ScreenOffset
 import androidx.compose.material3.FloatingToolbarDefaults.floatingToolbarVerticalNestedScroll
@@ -1379,13 +1378,11 @@ private fun ModelCard(
         }
     }
 
-    Card(
+    Surface(
         onClick = { dialogState.open(model.copy()) },
         modifier = modifier,
         shape = RoundedCornerShape(RmTheme.shapes.lg.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = CustomColors.listItemColors.containerColor
-        ),
+        color = CustomColors.listItemColors.containerColor,
     ) {
         Row(
             modifier = Modifier

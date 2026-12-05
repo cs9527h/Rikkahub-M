@@ -55,6 +55,7 @@ import me.rerere.rikkahub.data.model.MediaCreationParams
 import me.rerere.rikkahub.data.model.MediaCreationStatus
 import me.rerere.rikkahub.utils.getActivity
 import java.io.File
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 internal val ImageRole.label: String
     @Composable get() = when (this) {
@@ -257,7 +258,7 @@ internal fun MediaThumbnail(
                 modifier = Modifier
                     .size(playIconSize + 12.dp)
                     .background(Color.Black.copy(alpha = 0.45f), CircleShape)
-                    .padding(6.dp),
+                    .padding(RmSpace.Tight.value),
             )
         }
     }

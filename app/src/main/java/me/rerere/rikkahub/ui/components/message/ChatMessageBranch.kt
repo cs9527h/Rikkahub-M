@@ -24,6 +24,7 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowLeft01
 import me.rerere.hugeicons.stroke.ArrowRight01
 import me.rerere.rikkahub.data.model.MessageNode
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 @Composable
 fun ChatMessageBranchSelector(
@@ -34,7 +35,7 @@ fun ChatMessageBranchSelector(
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
     ) {
         if (node.messages.size > 1) {
             val actionColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -58,7 +59,7 @@ fun ChatMessageBranchSelector(
                             }
                         }
                     )
-                    .padding(8.dp)
+                    .padding(RmSpace.Sm.value)
                     .size(16.dp),
                 tint = actionColor
             )
@@ -88,7 +89,7 @@ fun ChatMessageBranchSelector(
                             }
                         }
                     )
-                    .padding(8.dp)
+                    .padding(RmSpace.Sm.value)
                     .size(16.dp),
                 tint = actionColor
             )

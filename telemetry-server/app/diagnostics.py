@@ -8,6 +8,8 @@
 - 任意层级 `extra="forbid"`，未知字段直接 400；
 - 指标 id、错误码、abi 都是固定枚举，未知值整体拒绝；
 - 没有自由文本字段；唯一接近文本的 `app_version` 有正则与长度上限；
+- `count` / `sum` 的上限按**指标单位**分两类（耗时类是样本数/毫秒，计数类是一天的
+  总量），两者共用一套毫秒口径会把正常设备载荷判 400（RM-821）；
 - `null` 一律拒绝（strict 模式 + 无 Optional 字段）；
 - 隐私字段名（install_id / device_id / ip / ua …）出现时不只是“未知字段”，
   而是单独的 rejection reason，方便在拒收计数里看出有人在试着上报标识。
@@ -27,6 +29,9 @@ SCHEMA_NAME = Literal["rm-diag-1"]
 
 APP_VERSION = re.compile(r"^[0-9]+(\.[0-9]+){1,3}(-(alpha|beta|rc)[0-9]+)?$")
 DAY = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+# 崩溃指纹由客户端对「类名.方法名」前 5 帧做 sha256 取前 8 字节；拿不到帧时写 none。
+CRASH_FP = re.compile(r"^([0-9a-f]{16}|none)$")
+CRASH_CODES = ("crash_java", "crash_native", "oom", "anr")
 
 ABIS = ("arm64-v8a", "armeabi-v7a", "x86", "x86_64", "unknown")
 
@@ -93,6 +98,28 @@ ERROR_CODES = (
     "unknown_classified",
 )
 
+# 耗时类指标（客户端 `MetricId.latency == true`）：`count` 是样本数，一天最多 86 400 个，
+# 因此能沿用按「样本数」设计的 MAX_COUNT。其余指标（tokens_*、*_count、heap/pss KB、
+# feature_use_count …）的 `count` 是总量，改用 MAX_COUNT_TOTAL。
+DURATION_METRIC_IDS = frozenset(
+    {
+        "startup_cold_ms",
+        "startup_warm_ms",
+        "startup_first_frame_ms",
+        "frame_time_ms",
+        "api_first_token_ms",
+        "memory_recall_ms",
+        "chat_page_load_ms",
+        "markdown_render_ms",
+        "image_decode_ms",
+        "db_query_ms",
+        "db_migration_ms",
+        "backup_ms",
+        "restore_ms",
+    }
+)
+COUNTER_METRIC_IDS = frozenset(METRIC_IDS) - DURATION_METRIC_IDS
+
 # 这些字段名一出现就单独计数：不是“拼错的字段”，而是有人想把设备标识带上来。
 PRIVACY_FIELD_NAMES = frozenset(
     {"install_id", "device_id", "deviceid", "ip", "ip_address", "ua", "user_agent", "idfa", "oaid", "android_id", "imei"}
@@ -102,7 +129,19 @@ MAX_BODY_BYTES = 32 * 1024
 MAX_METRICS = 40
 MAX_ERRORS = 20
 MAX_DAY_MS = 86_400_000
+# `count` / `sum` 的单位随指标而变，上限必须跟着单位走（RM-821）：
+#
+# - 耗时类（见 DURATION_METRIC_IDS）：`count` 是样本数，一天最多 86 400 个（1 秒 1 个），
+#   `MAX_COUNT` 就是这条「样本数」上限；`sum` 是累积毫秒，允许超过一天（一天内累积
+#   采样时长可以比窗口长，例如每 5 分钟一次的 PSS 采样累加）。
+# - 计数/容量类（token 数、命中次数、KB 采样和）：`count` 本身是**总量**，
+#   一天几千次请求 × 上万 prompt token 就会越过 10 万；旧口径按样本数设限，
+#   真实设备载荷会被整批判 400（`字段 metrics.N.count 不合法`）。
+#   这里单独给 `MAX_COUNT_TOTAL`，并为两类共用一个放得下「一天真实用量 + 长窗口重传」
+#   的 `MAX_SUM`：1e9 毫秒 ≈ 11.5 天累积时长，也够 1e9 token。
 MAX_COUNT = 100_000
+MAX_COUNT_TOTAL = 10_000_000
+MAX_SUM = 1_000_000_000
 MAX_STRING = 40
 MAX_VERSION = 20
 MAX_WINDOW_SPAN_DAYS = 1
@@ -122,8 +161,11 @@ class MetricIn(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     id: str
-    count: int = Field(ge=1, le=MAX_COUNT)
-    sum: int = Field(ge=0, le=MAX_DAY_MS)
+    # 上限取两类的并集，具体到指标再加一道分类校验（见 _limits）：Field 只表达
+    # 「任何指标都不可能超过」的天花板，分类上限放在 model_validator 里，
+    # 这样耗时类仍然拒绝一天 10 万个样本这种不可能的值。
+    count: int = Field(ge=1, le=MAX_COUNT_TOTAL)
+    sum: int = Field(ge=0, le=MAX_SUM)
     p50: int = Field(ge=0, le=MAX_DAY_MS)
     p95: int = Field(ge=0, le=MAX_DAY_MS)
     max: int = Field(ge=0, le=MAX_DAY_MS)
@@ -143,12 +185,20 @@ class MetricIn(BaseModel):
             raise ValueError("p95 不能大于 sum")
         return self
 
+    @model_validator(mode="after")
+    def _limits(self) -> "MetricIn":
+        """耗时类指标的 count 是样本数，一天不可能超过 86 400 个。"""
+        if self.id in DURATION_METRIC_IDS and self.count > MAX_COUNT:
+            raise ValueError("耗时类指标一天样本数超上限")
+        return self
+
 
 class ErrorIn(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     code: str
-    count: int = Field(ge=1, le=MAX_COUNT)
+    # 错误码的 count 同样是「一天发生了多少次」，不是样本数：沿用同一条总量上限。
+    count: int = Field(ge=1, le=MAX_COUNT_TOTAL)
 
     @field_validator("code")
     @classmethod
@@ -172,6 +222,28 @@ class DiagnosticsIn(BaseModel):
     window_end: str = Field(min_length=10, max_length=10)
     metrics: list[MetricIn] = Field(min_length=1, max_length=MAX_METRICS)
     errors: list[ErrorIn] = Field(default_factory=list, max_length=MAX_ERRORS)
+    # 安全模式手动上传崩溃栈时附带：只收归一化指纹与固定分类，不收堆栈原文。
+    # 2.1.0 客户端一直在发这两个字段，服务端缺字段导致整批 400（用户看到「上传失败：HTTP 400」）。
+    crash: str | None = None
+    crash_code: str | None = None
+
+    @field_validator("crash")
+    @classmethod
+    def _crash_fp(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if not CRASH_FP.match(value):
+            raise ValueError("崩溃指纹必须是 16 位十六进制或 none")
+        return value
+
+    @field_validator("crash_code")
+    @classmethod
+    def _crash_code(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if value not in CRASH_CODES:
+            raise ValueError("未知崩溃分类")
+        return value
 
     @field_validator("app_version")
     @classmethod
@@ -275,8 +347,8 @@ def record_batch(
         """
         INSERT INTO diagnostics_batches
             (received_at, day, app_version, sdk_major, abi, device_tier,
-             window_start, window_end, metrics, errors)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             window_start, window_end, metrics, errors, crash, crash_code)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             stamp,
@@ -289,6 +361,8 @@ def record_batch(
             payload.window_end,
             json.dumps([m.model_dump() for m in payload.metrics], ensure_ascii=False, separators=(",", ":")),
             json.dumps([e.model_dump() for e in payload.errors], ensure_ascii=False, separators=(",", ":")),
+            payload.crash,
+            payload.crash_code,
         ),
     )
     return True
@@ -303,6 +377,24 @@ def purge_older_than(connection: sqlite3.Connection, days: int = 30, dry_run: bo
     if count and not dry_run:
         connection.execute("DELETE FROM diagnostics_batches WHERE day < ?", (cutoff,))
     return count
+
+
+def crash_ranking(
+    connection: sqlite3.Connection, start: str, end: str, limit: int = 50
+) -> list[dict[str, object]]:
+    """按崩溃指纹聚合：只给指纹、分类与批次计数，不含任何设备或用户信息。"""
+    rows = connection.execute(
+        """
+        SELECT crash AS fingerprint, crash_code, COUNT(*) AS batches
+        FROM diagnostics_batches
+        WHERE day BETWEEN ? AND ? AND crash IS NOT NULL
+        GROUP BY crash, crash_code
+        ORDER BY batches DESC, fingerprint ASC
+        LIMIT ?
+        """,
+        (start, end, max(1, min(limit, 200))),
+    ).fetchall()
+    return [dict(row) for row in rows]
 
 
 def count_batches(connection: sqlite3.Connection) -> int:

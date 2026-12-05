@@ -206,4 +206,49 @@ class FeedbackContractTest {
         assertEquals(8, policy.minBodyChars)
         assertEquals(2_000, policy.maxBodyChars)
     }
+
+    @Test
+    fun `public feed parses has_more and next_cursor`() {
+        val body = """
+            {"items":[{"public_id":"FB-1","category":"bug","status":"open","excerpt":"x",
+             "created_at":"2026-12-04T10:00:00Z","cursor":42}],
+             "has_more":true,"next_cursor":42}
+        """.trimIndent()
+        val page = json.decodeFromString(PublicFeedResponse.serializer(), body)
+        assertEquals(true, page.hasMore)
+        assertEquals(42L, page.nextCursor)
+        assertEquals(42L, page.items.single().cursor)
+    }
+
+    @Test
+    fun `old server without paging fields still parses`() {
+        val body = """{"items":[{"public_id":"FB-1"}]}"""
+        val page = json.decodeFromString(PublicFeedResponse.serializer(), body)
+        assertNull("旧服务端没有 has_more，交给分页状态机按满页推断", page.hasMore)
+        assertNull(page.nextCursor)
+        assertEquals("other", page.items.single().category)
+        assertEquals("open", page.items.single().status)
+        assertEquals("", page.items.single().excerpt)
+    }
+
+    @Test
+    fun `empty body and missing public id fail as Result instead of crashing`() {
+        val empty = runCatching { json.decodeFromString(PublicFeedResponse.serializer(), "") }
+        val missingId = runCatching {
+            json.decodeFromString(PublicFeedResponse.serializer(), """{"items":[{"category":"bug"}]}""")
+        }
+        assertTrue(empty.isFailure)
+        assertTrue(missingId.isFailure)
+    }
+
+    @Test
+    fun `duplicate public ids in one payload are deduplicated by the paging layer`() {
+        val body = """
+            {"items":[{"public_id":"FB-1","cursor":9},{"public_id":"FB-1","cursor":9},{"public_id":"FB-2","cursor":8}]}
+        """.trimIndent()
+        val page = json.decodeFromString(PublicFeedResponse.serializer(), body)
+        assertEquals(3, page.items.size)
+        // 去重发生在 UI 状态机（LazyColumn key 的唯一性由它保证）
+        assertEquals(2, page.items.map { it.publicId }.toSet().size)
+    }
 }

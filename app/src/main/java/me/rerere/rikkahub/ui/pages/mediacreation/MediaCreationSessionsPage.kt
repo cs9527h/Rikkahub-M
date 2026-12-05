@@ -54,6 +54,8 @@ import me.rerere.rikkahub.ui.components.ui.ItemActionMenu
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.hooks.heroContainer
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmShapeTokens
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.utils.plus
 import me.rerere.rikkahub.utils.toMessageTimeString
 import me.rerere.ui.components.RikkaConfirmDialog
@@ -106,7 +108,7 @@ fun MediaCreationSessionsPage(vm: MediaCreationSessionsVM = koinViewModel()) {
             // 底部留出悬浮按钮的位置，最后一项的菜单才点得到
             contentPadding = innerPadding + PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 96.dp),
             // 会话之间互不相关，各自一张卡片，不做成分组
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
         ) {
             if (sessions?.isEmpty() == true) {
                 item {
@@ -169,7 +171,7 @@ private fun EmptySessionsState(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value, Alignment.CenterVertically),
     ) {
         Box(
             modifier = Modifier
@@ -202,7 +204,7 @@ private fun EmptySessionsState(modifier: Modifier = Modifier) {
     }
 }
 
-private val SessionItemShape = RoundedCornerShape(20.dp)
+private val SessionItemShape = RoundedCornerShape(RmShapeTokens().lg.dp)
 private val SessionLeadingSize = 48.dp
 
 // 每个会话按 id 固定分到一个形状，列表看起来不那么整齐划一

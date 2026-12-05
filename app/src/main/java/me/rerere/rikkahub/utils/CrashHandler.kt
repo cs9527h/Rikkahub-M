@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.utils
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.edit
 
@@ -8,6 +9,8 @@ private const val TAG = "CrashHandler"
 private const val PREFS_NAME = "crash_handler"
 private const val KEY_CRASHED = "crashed"
 private const val KEY_STACKTRACE = "stacktrace"
+// 崩溃时刻距进程启动的毫秒数：用来区分「启动阶段崩溃」与「使用过程中崩溃」。
+private const val KEY_CRASH_UPTIME = "crash_uptime_ms"
 private const val MAX_STACKTRACE_LENGTH = 8000
 
 object CrashHandler {
@@ -37,9 +40,16 @@ object CrashHandler {
             .getString(KEY_STACKTRACE, null)
     }
 
+    /** 崩溃时进程已运行的毫秒数；旧版本留下的记录没有这个值，返回 null。 */
+    fun getCrashUptimeMillis(context: Context): Long? {
+        val value = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getLong(KEY_CRASH_UPTIME, -1L)
+        return value.takeIf { it >= 0L }
+    }
+
     fun clearCrashed(context: Context) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit { remove(KEY_CRASHED).remove(KEY_STACKTRACE) }
+            .edit { remove(KEY_CRASHED).remove(KEY_STACKTRACE).remove(KEY_CRASH_UPTIME) }
     }
 
     private fun markCrashed(context: Context, thread: Thread, throwable: Throwable) {
@@ -51,6 +61,7 @@ object CrashHandler {
             .edit(commit = true) {
                 putBoolean(KEY_CRASHED, true)
                 putString(KEY_STACKTRACE, stackTrace)
+                putLong(KEY_CRASH_UPTIME, SystemClock.elapsedRealtime())
             } // commit() 同步写入，确保崩溃前写完
     }
 }

@@ -38,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Alert02
@@ -56,6 +55,7 @@ import me.rerere.rikkahub.data.model.sharedStorageRoot
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import java.io.File
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 @Composable
 internal fun WorkspaceStorageMountCard(
@@ -77,7 +77,7 @@ internal fun WorkspaceStorageMountCard(
 
     CardGroup(
         title = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)) {
                 Text(stringResource(R.string.workspace_detail_storage_title))
                 Text(
                     text = stringResource(R.string.workspace_detail_storage_desc),
@@ -199,7 +199,7 @@ private fun StorageMountDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)) {
                 OutlinedTextField(
                     value = path,
                     onValueChange = {
