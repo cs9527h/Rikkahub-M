@@ -147,6 +147,7 @@
   <string name="backup_page_advanced_desc">備份範圍、週期、保留份數</string>
   <string name="backup_page_all">全部</string>
   <string name="backup_page_auto_desc">儲存聊天、助手、記憶體與設定；需要可用的備份位置</string>
+  <string name="backup_page_auto_backup">自動備份</string>
   <string name="backup_page_auto_off">自動備份已關閉</string>
   <string name="backup_page_auto_on">自動備份已開啟</string>
   <string name="backup_page_backup_items">備份項目</string>
