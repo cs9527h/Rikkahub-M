@@ -29,13 +29,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Image02
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.files.FilesManager
 import org.koin.compose.koinInject
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 @Composable
 fun BackgroundPicker(
@@ -64,7 +64,7 @@ fun BackgroundPicker(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
     ) {
         if (background != null) {
             AsyncImage(
@@ -78,7 +78,7 @@ fun BackgroundPicker(
         }
 
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FilledTonalButton(
@@ -122,7 +122,7 @@ fun BackgroundPicker(
             },
             text = {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
                 ) {
                     Button(
                         onClick = {

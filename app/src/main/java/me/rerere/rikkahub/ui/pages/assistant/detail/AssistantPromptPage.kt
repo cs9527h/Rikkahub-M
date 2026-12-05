@@ -94,6 +94,7 @@ import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.theme.ChatFontProvider
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
+import me.rerere.rikkahub.ui.theme.RmTypeScale
 import me.rerere.rikkahub.utils.UiState
 import me.rerere.rikkahub.utils.insertAtCursor
 import me.rerere.rikkahub.utils.onError
@@ -292,7 +293,7 @@ private fun AssistantPromptContent(
                         { Text(stringResource(R.string.assistant_page_message_template_missing_message)) }
                     } else null,
                     textStyle = LocalTextStyle.current.copy(
-                        fontSize = 12.sp,
+                        fontSize = RmTypeScale.BodySmall.sizeSp.sp,
                         fontFamily = JetbrainsMono,
                         lineHeight = 16.sp
                     )

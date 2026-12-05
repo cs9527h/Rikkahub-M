@@ -33,6 +33,7 @@ import me.rerere.ai.ui.UIMessagePart
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Notification01
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 /**
  * 空闲时单独开一轮的运行时通知。角色是 user 但不是用户说的话，
@@ -56,12 +57,12 @@ fun ChatMessageNotices(
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         ) {
             notices.forEach { notice ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 ) {
                     Icon(
                         imageVector = HugeIcons.Notification01,
@@ -83,7 +84,7 @@ fun ChatMessageNotices(
                 enter = expandVertically() + fadeIn(),
                 exit = shrinkVertically() + fadeOut(),
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                     notices.forEach { notice ->
                         Text(
                             text = notice.text,

@@ -120,6 +120,51 @@ class RmTokenSourceGuardTest {
         "ui/pages/debug/DebugPage.kt",
     )
 
+    /**
+     * RM-011 第八轮：把裸 Material3 `Card(` 改成现有 `Surface` + `RmTheme.shapes` 组合的文件。
+     *
+     * 这些文件里还留着既有内边距/间距与非等值字号、圆角，本轮未迁移，不能整文件纳入
+     * [guardedFiles]；但容器这一类必须锁住——否则下一轮随手写回裸 `Card(`，库存又涨回去。
+     * 清单按「`Card(` 计数真的下降了」逐个核对，实际收敛的 29 个文件全部登记：
+     * 只登记一部分等于守卫形同虚设——没登记的文件写回裸 `Card(` 也不会红。
+     *
+     * 另外注意：`Card` 的默认形状是 `MaterialTheme.shapes.medium`（本项目映射到 `md` = 14dp），
+     * 换成 `Surface` 时必须显式补 `shape`，否则默认 `RectangleShape` 会让卡片变直角，
+     * 而这类回归编译、单测、棘轮计数全都不会红。见 [convertedSurfacesKeepAShape]。
+     */
+    private val cardConvertedFiles = listOf(
+        "ui/activity/SafeModeActivity.kt",
+        "ui/components/ai/AssistantPicker.kt",
+        "ui/components/ai/ModelList.kt",
+        "ui/components/message/ChatMessageEditedFiles.kt",
+        "ui/components/message/ChatMessageTranslation.kt",
+        "ui/components/message/tools/BuiltinToolUIs.kt",
+        "ui/components/ui/BackupReminderCard.kt",
+        "ui/components/ui/ChainOfThought.kt",
+        "ui/components/ui/Emoji.kt",
+        "ui/components/ui/UpdateCard.kt",
+        "ui/components/ui/permission/PermissionRationaleDialog.kt",
+        "ui/pages/assistant/AssistantPage.kt",
+        "ui/pages/chat/ConversationExport.kt",
+        "ui/pages/extensions/PromptPage.kt",
+        "ui/pages/favorite/FavoritePage.kt",
+        "ui/pages/imggen/ImgGenPage.kt",
+        "ui/pages/log/LogPage.kt",
+        "ui/pages/mediacreation/MediaCreationRecordItem.kt",
+        "ui/pages/memory/MemoryCenterPage.kt",
+        "ui/pages/share/handler/ShareHandlerPage.kt",
+        "ui/pages/setting/SettingMcpDetailPage.kt",
+        "ui/pages/setting/SettingMcpPage.kt",
+        "ui/pages/setting/SettingMediaPage.kt",
+        "ui/pages/setting/SettingProviderDetailPage.kt",
+        "ui/pages/setting/SettingProviderPage.kt",
+        "ui/pages/setting/SettingSearchDetailPage.kt",
+        "ui/pages/setting/SettingSearchPage.kt",
+        "ui/pages/setting/SettingSpeechPage.kt",
+        "ui/pages/setting/SettingTelemetryStatsPage.kt",
+        "ui/pages/stats/StatsPage.kt",
+    )
+
     /** 本轮锁的是「间距」写法：padding/spacedBy 里直接写 dp。 */
     private val literalSpacing = Regex(
         """(?:padding\(\s*[0-9.]+\s*\.\s*dp|Arrangement\.spacedBy\(\s*[0-9.]+\s*\.\s*dp)"""
@@ -127,6 +172,9 @@ class RmTokenSourceGuardTest {
 
     /** 裸写的 dp/sp 字面量（前面不能紧跟标识符，避免命中 `1.5.dp` 之外的误报）。 */
     private val rawDimension = Regex("""(?<![\w.])\d+(?:\.\d+)?\s*\.\s*(dp|sp)\b""")
+
+    /** 裸 Material3 `Card(` 构造器（前面不能紧跟标识符，排除 `XxxCard(` 这类自定义组件）。 */
+    private val legacyCard = Regex("""(?<![\w.])Card\(""")
 
     @Test
     fun guardedFilesUseTokensInsteadOfRawDimensions() {
@@ -179,6 +227,107 @@ class RmTokenSourceGuardTest {
         }
         assertTrue(
             "RM-011：这些 padding/spacedBy 又写回裸 dp 了，应改用 RmSpace.<档位>.value：\n" +
+                offenders.joinToString("\n"),
+            offenders.isEmpty(),
+        )
+    }
+
+    @Test
+    fun cardConvertedFilesDoNotRegressToLegacyCard() {
+        // 第八轮把裸 Card 换成 Surface + RmTheme.shapes；这些文件不允许再写回裸 Material3 Card。
+        val offenders = mutableListOf<String>()
+        cardConvertedFiles.forEach { relative ->
+            val file = File(moduleRoot, relative)
+            assertTrue("RM-011 卡片收敛文件不存在：${file.absolutePath}", file.isFile)
+            file.readLines().forEachIndexed { index, rawLine ->
+                val line = rawLine.substringBefore("//")
+                if (legacyCard.containsMatchIn(line)) {
+                    offenders += "$relative:${index + 1}  ${rawLine.trim()}"
+                }
+            }
+        }
+        assertTrue(
+            "RM-011：这些文件又写回裸 Material3 Card( 了，应改用 Surface + RmTheme.shapes：\n" +
+                offenders.joinToString("\n"),
+            offenders.isEmpty(),
+        )
+    }
+
+    /**
+     * 本轮最容易犯的错：`Card(` → `Surface(` 时忘掉 `shape`。
+     *
+     * `Card` 自带 `MaterialTheme.shapes.medium`（本项目映射到 `md` = 14dp），
+     * `Surface` 默认 `RectangleShape`，漏一个参数就让卡片变直角——而这种回归
+     * 编译能过、单测能过、棘轮计数也不会变。这里检查「从 Card 换过来、并且用了
+     * themed 容器色」的 Surface：透明 scrim、纯色背景这类 Surface 本来就不需要圆角。
+     */
+    @Test
+    fun convertedSurfacesKeepAShape() {
+        val surfaceCall = Regex("""(?<![\w.])Surface\(""")
+        val offenders = mutableListOf<String>()
+        cardConvertedFiles.forEach { relative ->
+            val file = File(moduleRoot, relative)
+            assertTrue("RM-011 卡片收敛文件不存在：${file.absolutePath}", file.isFile)
+            val text = file.readText()
+            surfaceCall.findAll(text).forEach { match ->
+                val open = match.range.last
+                var depth = 0
+                var end = open
+                while (end < text.length) {
+                    when (text[end]) {
+                        '(' -> depth++
+                        ')' -> {
+                            depth--
+                            if (depth == 0) break
+                        }
+                    }
+                    end++
+                }
+                val args = text.substring(open + 1, end)
+                val isThemedContainer = listOf(
+                    "containerColor",
+                    "colorScheme.surface",
+                    "colorScheme.primaryContainer",
+                    "colorScheme.errorContainer",
+                    "colorScheme.tertiaryContainer",
+                    "colorScheme.surfaceContainer",
+                ).any { args.contains(it) }
+                if (isThemedContainer && !args.contains("shape =")) {
+                    val line = text.substring(0, match.range.first).count { it == '\n' } + 1
+                    offenders += "$relative:$line"
+                }
+            }
+        }
+        assertTrue(
+            "RM-011：这些 Surface 是从 Card 换过来的，缺 shape 会丢掉 shapes.medium 圆角：\n" +
+                offenders.joinToString("\n"),
+            offenders.isEmpty(),
+        )
+    }
+
+    /**
+     * `bubblePressed` 只表达「气泡按下时圆角收拢」，不是通用 12dp 圆角桶。
+     *
+     * 第八轮之前有十几处容器拿它当 12dp 用：气泡按压的中间态一改，这些容器跟着变形。
+     * 容器请用 `shapes.container`。
+     */
+    @Test
+    fun bubblePressShapeIsOnlyUsedForBubblePress() {
+        val uiRoot = File(moduleRoot, "ui")
+        val offenders = mutableListOf<String>()
+        uiRoot.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .filter { it.name != "RmTokens.kt" && it.name != "RmShapeSpecs.kt" }
+            .forEach { file ->
+                file.readLines().forEachIndexed { index, rawLine ->
+                    val line = rawLine.substringBefore("//")
+                    if (line.contains("bubblePressed")) {
+                        offenders += file.relativeTo(uiRoot).path + ":" + (index + 1)
+                    }
+                }
+            }
+        assertTrue(
+            "RM-011：气泡按压态圆角被当成通用圆角用了，请改用 shapes.container：\n" +
                 offenders.joinToString("\n"),
             offenders.isEmpty(),
         )

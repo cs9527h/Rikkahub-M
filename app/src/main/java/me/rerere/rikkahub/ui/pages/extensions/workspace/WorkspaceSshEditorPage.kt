@@ -68,6 +68,7 @@ import me.rerere.rikkahub.ui.components.ui.CardGroupScope
 import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.workspace.ssh.SshAuthType
 import me.rerere.workspace.ssh.SshHostKey
 import org.koin.androidx.compose.koinViewModel
@@ -119,7 +120,7 @@ fun WorkspaceSshEditorPage(id: String?) {
                 top = innerPadding.calculateTopPadding() + 8.dp,
                 bottom = innerPadding.calculateBottomPadding() + 16.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
         ) {
             item {
                 CardGroup(title = { Text(stringResource(R.string.workspace_ssh_editor_basic)) }) {
@@ -493,7 +494,7 @@ private fun ProbeSection(
     state: WorkspaceSshEditorState,
     onTest: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)) {
         FilledTonalButton(
             onClick = onTest,
             enabled = !state.busy,
@@ -563,7 +564,7 @@ private fun HostKeyDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                 Text(
                     if (changed) {
                         stringResource(R.string.workspace_ssh_editor_host_key_changed_message, address)

@@ -15,8 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -48,6 +47,7 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import me.rerere.common.http.jsonObjectOrNull
 import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 import me.rerere.rikkahub.ui.components.richtext.CodeHighlightText
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowRight01
@@ -767,6 +767,7 @@ private fun SearchWebPreview(
                             else -> value.jsonPrimitiveOrNull?.contentOrNull ?: value.toString()
                         }
                         Surface(
+                            // 8dp 不在形状标度上（xs=6、sm=10），无等值语义档，保留既有视觉。
                             shape = RoundedCornerShape(8.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -784,10 +785,9 @@ private fun SearchWebPreview(
 
         if (answer != null) {
             item {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer
-                    )
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(RmTheme.shapes.md.dp),
                 ) {
                     MarkdownBlock(
                         content = answer,
@@ -814,7 +814,7 @@ private fun SearchWebPreview(
                             modifier = Modifier
                                 .height(120.dp)
                                 .width(160.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(RmTheme.shapes.container.dp))
                                 .clickable { context.openUrl(imageUrl) },
                         )
                     }
@@ -838,11 +838,10 @@ private fun SearchWebPreview(
                     }
                 }
 
-                Card(
+                Surface(
                     onClick = { context.openUrl(url) },
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    )
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    shape = RoundedCornerShape(RmTheme.shapes.md.dp),
                 ) {
                     Row(
                         modifier = Modifier
@@ -887,7 +886,6 @@ private fun SearchWebPreview(
                 CodeHighlightText(
                     code = JsonInstantPretty.encodeToString(content),
                     language = "json",
-                    fontSize = 12.sp
                 )
             }
         }
@@ -925,7 +923,11 @@ private fun ScrapeWebPreview(content: JsonElement) {
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
                     modifier = Modifier.fillMaxWidth()
                 )
-                Card {
+                // RM-011：Surface 替代裸 Card；形状/底色沿用 M3 Card 默认值（large + surfaceContainerLow）。
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
                     MarkdownBlock(
                         content = urlObject["content"]?.jsonPrimitive?.content ?: "",
                         modifier = Modifier

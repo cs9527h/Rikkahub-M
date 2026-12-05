@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Tick02
 import me.rerere.rikkahub.ui.components.ui.CardGroupScope
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 internal enum class StepState { DONE, TODO, OPTIONAL }
 
@@ -57,12 +58,12 @@ internal fun QuickStartHeroCard(
             // 截图实测：20dp 内边距 + 56dp 图标 + 16dp 间距让这张卡在聊天页占到 24% 屏高，
             // 未配置模型时首屏几乎只有一张大卡（用户反馈「空状态占用大量屏幕」「巨型卡片」）。
             // 收到 16dp/44dp/12dp：信息一个不少，视觉重量明显下降。
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(RmSpace.Lg.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
             ) {
                 Box(
                     modifier = Modifier
@@ -74,7 +75,7 @@ internal fun QuickStartHeroCard(
                 }
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                 ) {
                     Text(text = title, style = MaterialTheme.typography.titleMediumEmphasized)
                     Text(text = description, style = MaterialTheme.typography.bodyMedium)

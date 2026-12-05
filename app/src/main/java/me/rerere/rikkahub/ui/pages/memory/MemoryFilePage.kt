@@ -67,6 +67,7 @@ import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.utils.toLocalDateTime
 import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.toast.ToastType
@@ -237,7 +238,7 @@ fun MemoryFilePage(memoryId: String, path: String?, projectAssistantId: String? 
     ) { innerPadding ->
         when {
             access == false -> Box(
-                modifier = Modifier.fillMaxSize().padding(innerPadding).padding(32.dp),
+                modifier = Modifier.fillMaxSize().padding(innerPadding).padding(RmSpace.Xxxl.value),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(projectUnavailable, style = MaterialTheme.typography.bodyLarge)
@@ -276,7 +277,7 @@ fun MemoryFilePage(memoryId: String, path: String?, projectAssistantId: String? 
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    .padding(32.dp),
+                    .padding(RmSpace.Xxxl.value),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -302,7 +303,7 @@ fun MemoryFilePage(memoryId: String, path: String?, projectAssistantId: String? 
         },
         onDismiss = { showDeleteDialog = false },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                 Text(text = file?.path.orEmpty())
                 Text(stringResource(R.string.memory_move_to_deleted))
             }
@@ -383,7 +384,7 @@ internal fun MemoryFileDetail(
             }
             if (file.body.isNotBlank()) {
                 formItem {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)) {
                         // 和上面几项的 overline 保持一致
                         Text(
                             text = stringResource(R.string.memory_file_page_details),
@@ -412,7 +413,7 @@ internal fun MemoryFileDetail(
                 text = {
                     Column(
                         Modifier.verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                     ) {
                         Text(source.time.replace('T', ' '))
                         SelectableContent {
@@ -476,7 +477,7 @@ private fun MemoryFileEditor(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
             .padding(bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
     ) {
         // 紧跟在顶栏的标题下面，左边和标题对齐
         Text(
@@ -527,7 +528,7 @@ private fun MemoryFileEditor(
                     onAliasInputChange("")
                 }
                 if (aliases.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                         aliases.forEach { alias ->
                             InputChip(
                                 selected = false,

@@ -80,6 +80,8 @@ import me.rerere.rikkahub.ui.components.ui.Tag
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 import me.rerere.rikkahub.utils.plus
 import me.rerere.ui.components.RikkaConfirmDialog
 import org.koin.androidx.compose.koinViewModel
@@ -151,7 +153,7 @@ fun SkillsPage() {
                 top = 16.dp,
                 bottom = 16.dp + 72.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
         ) {
             if (skills.isEmpty()) {
                 item {
@@ -380,7 +382,7 @@ private fun SkillCard(
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(RmTheme.shapes.lg.dp),
         color = CustomColors.listItemColors.containerColor,
     ) {
         Row(
@@ -394,11 +396,11 @@ private fun SkillCard(
                 modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                 ) {
                     Text(
                         text = skill.name,
@@ -458,7 +460,7 @@ private fun SkillImportSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         ) {
             Text(
                 text = stringResource(R.string.skills_page_add_title),
@@ -554,7 +556,7 @@ private fun ImportSkillDialog(
         onDismissRequest = { if (!loading) onDismiss() },
         title = { Text(stringResource(R.string.skills_page_import_from_github)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)) {
                 Text(
                     text = stringResource(R.string.skills_page_import_description),
                     style = MaterialTheme.typography.bodySmall,
@@ -573,7 +575,7 @@ private fun ImportSkillDialog(
                 )
                 if (loading) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         CircularWavyProgressIndicator(modifier = Modifier.size(16.dp))

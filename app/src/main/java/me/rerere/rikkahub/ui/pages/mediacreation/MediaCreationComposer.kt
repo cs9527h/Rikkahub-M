@@ -133,6 +133,7 @@ import me.rerere.rikkahub.ui.pages.setting.components.label
 import me.rerere.rikkahub.ui.pages.setting.components.typeName
 import java.io.File
 import kotlin.uuid.Uuid
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 private const val MAX_PICKED_IMAGES = 8
 
@@ -215,7 +216,7 @@ internal fun MediaCreationComposerContent(
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value),
         ) {
             if (draft.editingNodeId != null) {
                 EditingBar(
@@ -282,7 +283,7 @@ internal fun MediaCreationComposerContent(
             ) {
                 Row(
                     modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     ModelButton(model = selection?.model, onClick = { showModels = true })

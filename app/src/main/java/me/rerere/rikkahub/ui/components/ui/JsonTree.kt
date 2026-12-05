@@ -47,6 +47,7 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowDown01
 import me.rerere.hugeicons.stroke.ArrowRight01
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 private class JsonTreePalette(scheme: ColorScheme, background: Color) {
     private val backgroundLuminance = background.luminance()
@@ -101,7 +102,7 @@ fun JsonTree(
                     modifier = Modifier
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
+                        .padding(RmSpace.Lg.value),
                     style = MaterialTheme.typography.bodySmall
                 )
             }

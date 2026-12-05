@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import me.rerere.hugeicons.stroke.MoreVertical
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.ui.webview.WEB_VIEW_BASE_URL
 import me.rerere.ui.webview.WebView
 import me.rerere.ui.webview.WebViewContentCache
@@ -158,10 +159,10 @@ fun WebViewPage(url: String, contentId: String) {
         }
     ) {
         when {
-            url.isEmpty() && previewContent == null -> CircularProgressIndicator(Modifier.padding(it).padding(24.dp))
+            url.isEmpty() && previewContent == null -> CircularProgressIndicator(Modifier.padding(it).padding(RmSpace.Xxl.value))
             url.isEmpty() && previewContent?.isFailure == true -> Text(
                 text = previewContent?.exceptionOrNull()?.message ?: "网页预览失败",
-                modifier = Modifier.padding(it).padding(24.dp),
+                modifier = Modifier.padding(it).padding(RmSpace.Xxl.value),
             )
             else -> WebView(
                 state = state,
@@ -178,7 +179,7 @@ fun WebViewPage(url: String, contentId: String) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp)
+                    .padding(RmSpace.Lg.value)
             ) {
                 Text(
                     text = "Console Logs",
@@ -212,7 +213,7 @@ fun WebViewPage(url: String, contentId: String) {
                         text = "No console messages",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp)
+                        modifier = Modifier.padding(RmSpace.Lg.value)
                     )
                 }
             }

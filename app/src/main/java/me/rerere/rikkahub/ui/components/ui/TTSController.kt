@@ -38,6 +38,7 @@ import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.hooks.CustomTtsState
 import me.rerere.tts.model.PlaybackState
 import me.rerere.tts.model.PlaybackStatus
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 @Composable
 fun TTSController() {
@@ -72,12 +73,12 @@ fun TTSController() {
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 4.dp,
-            modifier = Modifier.padding(8.dp),
+            modifier = Modifier.padding(RmSpace.Sm.value),
             shadowElevation = 4.dp,
         ) {
             Row(
-                modifier = Modifier.padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(RmSpace.Xs.value),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 PlayPauseButton(playbackState = playbackState, ttsState = ttsState)
@@ -96,7 +97,7 @@ fun TTSController() {
 
                 AnimatedVisibility(expand) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         SpeedButton(playbackState, ttsState)
@@ -182,7 +183,7 @@ private fun PlayPauseButton(
                     }
                 },
                 color = MaterialTheme.colorScheme.tertiary,
-                modifier = Modifier.padding(2.dp),
+                modifier = Modifier.padding(RmSpace.Hairline.value),
                 strokeWidth = 2.dp,
                 trackColor = Color.Transparent
             )

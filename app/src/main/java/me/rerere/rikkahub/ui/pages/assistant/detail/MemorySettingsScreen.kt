@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.ui.pages.assistant.detail
 
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.ui.theme.RmTheme
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.rikkahub.data.ai.memory.supportsEmbeddings
@@ -214,7 +215,7 @@ internal fun MemoryAdvancedSettings(
             onDismissRequest = { budgetDialog = null },
             title = { Text(if (kind == BudgetKind.RUN) "单次整理上限" else "每日整理预算") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                     Text("这里修改的是全局预算配置，适用于所有助手。按估算 Token 计算，填 0 表示不限制。达到上限会自动暂停，不会擅自继续花钱。")
                     TextField(
                         value = budgetInput,
@@ -247,7 +248,7 @@ internal fun MemoryAdvancedSettings(
         label = "memory-advanced-chevron",
     )
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
         CardGroup {
             item(
                 headlineContent = { Text("高级设置") },
@@ -276,7 +277,7 @@ internal fun MemoryAdvancedSettings(
                 shrinkVertically(animationSpec = tween(200)) + fadeOut(animationSpec = tween(120))
             },
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                 CardGroup {
                     item(
                         headlineContent = { Text("单次整理上限") },

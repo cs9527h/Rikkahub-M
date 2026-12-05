@@ -44,6 +44,7 @@ import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.LocalDarkMode
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.utils.escapeHtml
 import me.rerere.rikkahub.utils.toCssHex
 import me.rerere.ui.webview.WEB_VIEW_ASSET_URL
@@ -131,6 +132,7 @@ fun Mermaid(
         WebView(
             state = webViewState,
             modifier = Modifier
+                // RM-011：4dp 不在形状标度上（xs=6 为最小档），无等值语义档，保留既有视觉。
                 .clip(RoundedCornerShape(4.dp))
                 .height(200.dp),
         )
@@ -139,8 +141,8 @@ fun Mermaid(
             Row(
                 modifier = Modifier
                     .align(Alignment.End)
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    .padding(RmSpace.Xs.value),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
             ) {
                 IconButton(
                     onClick = {

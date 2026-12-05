@@ -44,6 +44,7 @@ import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.workspace.WorkspaceFileEntry
 import me.rerere.workspace.WorkspaceStorageArea
 import org.koin.compose.koinInject
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 @Composable
 fun WorkspaceCwdPickerSheet(
@@ -81,7 +82,7 @@ fun WorkspaceCwdPickerSheet(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         ) {
             Text(
                 text = stringResource(R.string.workspace_cwd_select_directory),
@@ -96,7 +97,7 @@ fun WorkspaceCwdPickerSheet(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             ) {
                 IconButton(
                     enabled = browsePath.isNotBlank(),
@@ -152,7 +153,7 @@ fun WorkspaceCwdPickerSheet(
                     item {
                         Text(
                             text = stringResource(R.string.workspace_cwd_no_subdirectories),
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier.padding(RmSpace.Lg.value),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -164,7 +165,7 @@ fun WorkspaceCwdPickerSheet(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (currentCwd != null) {

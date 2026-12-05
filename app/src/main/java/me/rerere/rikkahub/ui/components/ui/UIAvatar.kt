@@ -65,6 +65,7 @@ import me.rerere.rikkahub.data.model.Avatar
 import me.rerere.rikkahub.ui.components.ai.useCropLauncher
 import me.rerere.rikkahub.ui.hooks.rememberAvatarShape
 import org.koin.compose.koinInject
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 @Composable
 fun TextAvatar(
@@ -233,7 +234,7 @@ fun UIAvatar(
             },
             text = {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
                 ) {
                     Button(
                         onClick = {
@@ -301,7 +302,7 @@ fun UIAvatar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .wrapContentHeight()
-                    .padding(16.dp)
+                    .padding(RmSpace.Lg.value)
             )
         }
     }
@@ -395,8 +396,8 @@ private fun hslToColor(h: Float, s: Float, l: Float): Color {
 private fun PreviewUIAvatar() {
     var loading by remember { mutableStateOf(true) }
     Column(
-        modifier = Modifier.padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        modifier = Modifier.padding(RmSpace.Lg.value),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value)
     ) {
         UIAvatar(
             name = "John Doe",

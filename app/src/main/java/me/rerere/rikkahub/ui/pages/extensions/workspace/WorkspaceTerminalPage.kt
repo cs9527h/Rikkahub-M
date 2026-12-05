@@ -60,6 +60,10 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.theme.ColorMode
 import me.rerere.rikkahub.ui.theme.RikkahubTheme
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
+import me.rerere.rikkahub.ui.theme.RmGlyphSize
+
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
@@ -200,7 +204,7 @@ private fun WorkspaceTerminalContent(
                                             .fillMaxWidth()
                                             .padding(start = 16.dp, end = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
                                     ) {
                                         Text(
                                             text = tabTitle,
@@ -227,7 +231,8 @@ private fun WorkspaceTerminalContent(
                                                     contentDescription = closeDescription
                                                 },
                                         ) {
-                                            Text(text = "×", fontSize = 18.sp)
+                                            // 18sp 不在排版标度上（TitleLarge 22、HeadlineSmall 24），无等值层级，保留既有视觉。
+                                            Text(text = "×", fontSize = RmGlyphSize.Small.sp)
                                         }
                                     }
                                 }
@@ -243,7 +248,7 @@ private fun WorkspaceTerminalContent(
                         .size(48.dp)
                         .semantics { contentDescription = newTabDescription },
                 ) {
-                    Text(text = "+", fontSize = 24.sp)
+                    Text(text = "+", fontSize = RmGlyphSize.Large.sp)
                 }
             }
             if (selectedTab != null) {
@@ -258,7 +263,7 @@ private fun WorkspaceTerminalContent(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(RmSpace.Lg.value),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -348,7 +353,7 @@ private fun WorkspaceTerminalTabContent(
                     text = stringResource(R.string.workspace_terminal_exited),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(12.dp),
+                        .padding(RmSpace.Md.value),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                 )
@@ -378,7 +383,7 @@ private fun TerminalExtraKeysBar(
             .background(MaterialTheme.colorScheme.surface)
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TerminalExtraKey("ESC") { onSendText("\u001B") }
@@ -412,7 +417,7 @@ private fun TerminalExtraKey(
                 } else {
                     MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
                 },
-                shape = RoundedCornerShape(6.dp),
+                shape = RoundedCornerShape(RmTheme.shapes.xs.dp),
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
