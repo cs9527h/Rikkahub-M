@@ -25,6 +25,44 @@ class DiagnosticsMetricsTest {
     }
 
     @Test
+    fun `snapshot never exceeds the server contract`() {
+        val frame = DiagnosticsMetrics.MetricId.FRAME_TIME_MS
+        // 120Hz 设备跑一小时就是 43 万帧；不收敛的话 count 超过服务端上限，整批 400。
+        repeat(150_000) { DiagnosticsMetrics.record(frame, 8) }
+        val snapshot = DiagnosticsMetrics.snapshot(
+            appVersion = "2.1.1",
+            sdkMajor = 33,
+            abi = "arm64-v8a",
+            deviceTier = 2,
+            day = "2026-12-05",
+        )
+        val metrics = snapshot.getJSONArray("metrics")
+        assertTrue("必须至少上报一项", metrics.length() >= 1)
+        for (index in 0 until metrics.length()) {
+            val item = metrics.getJSONObject(index)
+            val count = item.getLong("count")
+            val sum = item.getLong("sum")
+            val p50 = item.getLong("p50")
+            val p95 = item.getLong("p95")
+            val max = item.getLong("max")
+            assertTrue("count 超出服务端上限", count <= 100_000L)
+            assertTrue("sum 超出一天毫秒", sum <= 86_400_000L)
+            assertTrue("分位数顺序必须 p50<=p95<=max", p50 <= p95 && p95 <= max)
+            assertTrue("p95 不能大于 sum", p95 <= sum)
+            assertTrue("max 不能超过一天毫秒", max <= 86_400_000L)
+        }
+    }
+
+    @Test
+    fun `error counts are capped like metrics`() {
+        repeat(120_000) { DiagnosticsMetrics.recordError(DiagnosticsMetrics.ErrorCode.API_TIMEOUT) }
+        val snapshot = DiagnosticsMetrics.snapshot("2.1.1", 33, "arm64-v8a", 2, "2026-12-05")
+        val errors = snapshot.getJSONArray("errors")
+        assertEquals(1, errors.length())
+        assertTrue(errors.getJSONObject(0).getLong("count") <= 100_000L)
+    }
+
+    @Test
     fun `disabled collection clears pending samples and rejects new ones`() {
         val latency = DiagnosticsMetrics.MetricId.STARTUP_COLD_MS
         DiagnosticsMetrics.record(latency, 10)

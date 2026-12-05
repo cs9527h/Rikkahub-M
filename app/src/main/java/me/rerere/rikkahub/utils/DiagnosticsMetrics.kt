@@ -180,13 +180,21 @@ object DiagnosticsMetrics {
         for (id in MetricId.entries) {
             val bin = bins[id] ?: continue
             if (bin.count == 0L) continue
+            // 服务端契约：count<=100000、sum/p50/p95/max<=1 天毫秒、p50<=p95<=max、p95<=sum。
+            // 帧耗时按天累计，120Hz 设备跑一小时就超过 count 上限；不在这里收敛，
+            // 整批会被服务端 400（用户看到「上传失败：HTTP 400」，240 次拒绝就这么来的）。
+            val capCount = bin.count.coerceAtMost(MAX_METRIC_COUNT)
+            val capSum = bin.sum.coerceAtMost(MAX_METRIC_MS)
+            val capMax = bin.max.coerceAtMost(MAX_METRIC_MS)
+            val p95 = minOf(id.percentile(bin, 0.95).coerceAtMost(MAX_METRIC_MS), capMax, capSum)
+            val p50 = minOf(id.percentile(bin, 0.50).coerceAtMost(MAX_METRIC_MS), p95)
             val summary = MetricSummary(
                 id = id,
-                count = bin.count,
-                sum = bin.sum,
-                p50 = id.percentile(bin, 0.50),
-                p95 = id.percentile(bin, 0.95),
-                max = bin.max,
+                count = capCount,
+                sum = capSum,
+                p50 = p50,
+                p95 = p95,
+                max = maxOf(capMax, p95),
             )
             metrics.put(
                 JSONObject()
@@ -201,7 +209,7 @@ object DiagnosticsMetrics {
 
         val errors = JSONArray()
         for (code in ErrorCode.entries) {
-            val count = errorCounts[code] ?: continue
+            val count = (errorCounts[code] ?: continue).coerceAtMost(MAX_METRIC_COUNT)
             errors.put(JSONObject().put("code", code.wire).put("count", count))
         }
 
@@ -215,6 +223,12 @@ object DiagnosticsMetrics {
             .put("window_end", day)
             .put("metrics", metrics)
             .put("errors", errors)
+    }
+
+    private companion object {
+        /** 与服务端 DiagnosticsIn/MetricIn 的上限逐字对齐；改一处必须同时改另一处。 */
+        const val MAX_METRIC_COUNT = 100_000L
+        const val MAX_METRIC_MS = 86_400_000L
     }
 
     private data class MetricSummary(
