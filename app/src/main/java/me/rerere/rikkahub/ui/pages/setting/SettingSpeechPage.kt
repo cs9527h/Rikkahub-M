@@ -72,6 +72,7 @@ import me.rerere.rikkahub.ui.pages.setting.components.ProviderTypeSheet
 import me.rerere.rikkahub.ui.pages.setting.components.TTSProviderConfigure
 import me.rerere.rikkahub.ui.pages.setting.components.typeName
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.ui.theme.RmTheme
 import me.rerere.tts.provider.TTSProviderSetting
 import me.rerere.ui.components.RikkaConfirmDialog
@@ -222,7 +223,7 @@ private fun TTSProviderList(
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         state = lazyListState
     ) {
         items(settings.ttsProviders, key = { it.id }) { provider ->
@@ -300,7 +301,7 @@ private fun ASRProviderList(
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         state = lazyListState
     ) {
         items(settings.asrProviders, key = { it.id }) { provider ->
@@ -494,7 +495,7 @@ private fun SpeechProviderItem(
                 modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
             ) {
                 Text(
                     text = name,
@@ -509,8 +510,8 @@ private fun SpeechProviderItem(
                 )
                 if (isSelected) {
                     FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                         itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
                         Tag(type = TagType.SUCCESS) {

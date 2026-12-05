@@ -37,6 +37,7 @@ import androidx.compose.ui.util.fastForEach
 import me.rerere.rikkahub.ui.theme.LocalDarkMode
 import me.rerere.rikkahub.ui.theme.PresetTheme
 import me.rerere.rikkahub.ui.theme.PresetThemes
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.ui.theme.RmTheme
 
 @Composable
@@ -51,7 +52,7 @@ fun PresetThemeButton(
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
         modifier = modifier
             .clip(RoundedCornerShape(RmTheme.shapes.card.dp))
             .clickable(
@@ -131,8 +132,8 @@ fun PresetThemeButtonGroup(
         modifier = modifier
             .fillMaxWidth()
             .padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         maxItemsInEachRow = THEME_GRID_COLUMNS,
     ) {
         PresetThemes.fastForEach { theme ->

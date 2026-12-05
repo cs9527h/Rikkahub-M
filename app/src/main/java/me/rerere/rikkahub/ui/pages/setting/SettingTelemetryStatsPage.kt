@@ -299,7 +299,7 @@ private fun OverviewCard(snapshot: TelemetryStats) {
     ) {
         Column(
             modifier = Modifier.padding(RmSpace.Lg.value),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
         ) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Column(modifier = Modifier.weight(1f)) {
