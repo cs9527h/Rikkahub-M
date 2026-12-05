@@ -154,6 +154,18 @@ enum class ConversationSortOrder {
     CREATE_TIME,
 }
 
+/**
+ * 发送后列表怎么走。
+ *
+ * [Pin] 把自己这条消息停在顶部、回复在下方展开（RM 原有行为，默认）；
+ * [Follow] 保持跟随最新内容滚动（上游从 3.3.2 起的默认，长消息不会只露出底部）。
+ */
+@Serializable
+enum class ChatScrollMode {
+    Pin,
+    Follow,
+}
+
 @Serializable
 data class DisplaySetting(
     val userAvatar: Avatar = Avatar.Dummy,
@@ -193,6 +205,11 @@ data class DisplaySetting(
     val enableBlurEffect: Boolean = false,
     val backgroundEffectType: BackgroundEffectType = BackgroundEffectType.BLUR,
     val chatFontFamily: ChatFontFamily = ChatFontFamily.DEFAULT,
+    /**
+     * 发送消息后的滚动方式。默认保持 RM 现有行为（置顶自己这条消息）。
+     * 上游 3.3.4 把它做成用户可选；默认值刻意与旧行为一致，升级不会改变观感。
+     */
+    val chatScrollMode: ChatScrollMode = ChatScrollMode.Pin,
     val chatCustomFontPath: String = "",
     val chatCustomFontName: String = "",
     val enableVolumeKeyScroll: Boolean = false,

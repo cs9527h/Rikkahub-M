@@ -29,6 +29,7 @@ import me.rerere.ai.ui.isEmptyInputMessage
 import me.rerere.common.util.formatExceptionForLog
 import me.rerere.rikkahub.BuildConfig
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.datastore.ChatScrollMode
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.chat.ChatDraftSession
 import me.rerere.rikkahub.data.chat.ChatDraftStore
@@ -278,7 +279,10 @@ class ChatVM(
     fun handleMessageSend(content: List<UIMessagePart>,answer: Boolean = true) {
         if (content.isEmptyInputMessage()) return
 
-        scrollAnchor.anchorNextUserMessage(conversation.value.messageNodes)
+        // 「置顶」把自己这条停在顶部、回复在下方展开；「跟随」不设锚点，列表继续跟到底部
+        if (settings.value.displaySetting.chatScrollMode == ChatScrollMode.Pin) {
+            scrollAnchor.anchorNextUserMessage(conversation.value.messageNodes)
+        }
         chatService.sendMessage(_conversationId, content, answer)
     }
 

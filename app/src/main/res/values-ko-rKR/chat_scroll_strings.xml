@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 发送后滚动方式（上游 3.3.4 ChatScrollMode）。单独成文件，避免与正在进行的多语言整改互相冲突。 -->
+<resources>
+  <string name="setting_display_page_chat_scroll_mode_title">전송 후</string>
+  <string name="setting_display_page_chat_scroll_mode_desc">내 메시지를 상단에 고정하거나 답변을 따라 스크롤합니다</string>
+  <string name="setting_display_page_chat_scroll_mode_pin">내 메시지 고정</string>
+  <string name="setting_display_page_chat_scroll_mode_follow">답변 따라가기</string>
+</resources>

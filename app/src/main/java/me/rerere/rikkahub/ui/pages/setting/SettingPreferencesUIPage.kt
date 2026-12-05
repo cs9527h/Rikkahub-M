@@ -53,6 +53,7 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Delete02
 import me.rerere.hugeicons.stroke.FileImport
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.datastore.ChatScrollMode
 import me.rerere.rikkahub.data.datastore.ChatFontFamily
 import me.rerere.rikkahub.data.datastore.DisplaySetting
 import me.rerere.rikkahub.data.files.FileFolders
@@ -317,6 +318,27 @@ fun SettingPreferencesUIPage(vm: SettingVM = koinViewModel()) {
                             }
                         }
                     )
+                    formItem(
+                        headlineContent = { Text(stringResource(R.string.setting_display_page_chat_scroll_mode_title)) },
+                        supportingContent = { Text(stringResource(R.string.setting_display_page_chat_scroll_mode_desc)) },
+                    ) {
+                        ConnectedChoiceButtons(
+                            options = ChatScrollMode.entries,
+                            selected = displaySetting.chatScrollMode,
+                            onSelect = { mode ->
+                                updateDisplaySetting(displaySetting.copy(chatScrollMode = mode))
+                            },
+                        ) { mode, _ ->
+                            Text(
+                                text = stringResource(
+                                    when (mode) {
+                                        ChatScrollMode.Pin -> R.string.setting_display_page_chat_scroll_mode_pin
+                                        ChatScrollMode.Follow -> R.string.setting_display_page_chat_scroll_mode_follow
+                                    }
+                                )
+                            )
+                        }
+                    }
                     formItem(
                         headlineContent = { Text(stringResource(R.string.setting_display_page_font_size_title)) },
                         trailingContent = { CardGroupValue("${(displaySetting.fontSizeRatio * 100).toInt()}%") },
