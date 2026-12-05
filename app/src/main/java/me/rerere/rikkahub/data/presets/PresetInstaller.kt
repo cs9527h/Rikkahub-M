@@ -104,29 +104,12 @@ class PresetInstaller(
                 val owner = plan.serverOwner[server.id.toString()] ?: return@map server
                 if (owner in disabled) server.withEnabled(false) else server
             }
-            // 5) 内置工具交由预制项管理：安装/迁移后第一次同步时写入助手（只做一次，
-            //    之后用户在单个助手里关掉不会被同步再打开）
-            var statesOut = plan.nextStates
-            var assistantsOut = current.assistants
-            catalog.items.filter { it.isNative && it.nativeToolOption != null }.forEach { item ->
-                val st = stateFor(statesOut, item.id)
-                val shouldEnable = !st.removed && !st.disabled && st.installedVersion > 0
-                if (shouldEnable && !st.nativeApplied) {
-                    val option = item.nativeToolOption!!
-                    assistantsOut = assistantsOut.map { assistant ->
-                        if (option in assistant.localTools) {
-                            assistant
-                        } else {
-                            assistant.copy(localTools = (assistant.localTools + option).distinct())
-                        }
-                    }
-                    statesOut = statesOut.upsert(st.copy(nativeApplied = true))
-                }
-            }
+            // 5) 内置工具（如循序思考）不写进助手：本机工具是「每个助手各自授权」的能力，
+            //    同步/安装只让它出现在助手的本机工具列表里，是否启用由用户在那个助手里决定。
+            //    2.1.0 的旧实现会在首次同步时注入所有助手，等于替用户改了模型可见的工具面。
             current.copy(
                 mcpServers = servers,
-                presetExtensions = statesOut,
-                assistants = assistantsOut,
+                presetExtensions = plan.nextStates,
             )
         }
         true
@@ -145,7 +128,7 @@ class PresetInstaller(
         var plan = planEnable(settingsStore.settingsFlow.value, item, enabled, installed)
         settingsStore.update { current ->
             plan = planEnable(current, item, enabled, installed)
-            applyNativeToolToggle(plan.settings, item, enabled)
+            applyNativePresetState(plan.settings, item, enabled)
         }
         if (plan.reinstallSkill) {
             installSkillFiles(item)
@@ -156,33 +139,24 @@ class PresetInstaller(
     }
 
     /**
-     * 内置工具跟随预制项开关写入/移出每个助手。
+     * 记录内置工具预制项的启停状态。
      *
-     * 只在用户显式启停时执行；首次安装由 sync 的 nativeApplied 一次性写入。
+     * 有意不碰 [Settings.assistants]：本机工具按助手授权，预制页的开关只决定
+     * 「这项能力是否可用」，具体哪个助手用得到，由用户在「助手 → 本机工具」里开。
+     * 早期实现这里会把 option 加进/移出所有助手，等于一次点击改了全部助手的工具面。
      */
-    private fun applyNativeToolToggle(
+    internal fun applyNativePresetState(
         settings: Settings,
         item: PresetDefinition,
         enabled: Boolean,
     ): Settings {
-        val option = item.nativeToolOption ?: return settings
+        if (item.nativeToolOption == null) return settings
         val previous = settings.presetExtensions.stateOf(item.id)
         val state = previous.copy(
             nativeApplied = previous.nativeApplied || enabled,
             updatedAt = System.currentTimeMillis(),
         )
-        val assistants = settings.assistants.map { assistant ->
-            val tools = if (enabled) {
-                assistant.localTools + option
-            } else {
-                assistant.localTools - option
-            }.distinct()
-            if (tools == assistant.localTools) assistant else assistant.copy(localTools = tools)
-        }
-        return settings.copy(
-            presetExtensions = settings.presetExtensions.upsert(state),
-            assistants = assistants,
-        )
+        return settings.copy(presetExtensions = settings.presetExtensions.upsert(state))
     }
 
     /**
@@ -311,7 +285,6 @@ class PresetInstaller(
             .filter { it.kind == PresetKind.SKILL && it.skillName != null }
             .associateBy { it.id }
         val allPresetSkillNames = skillNames.values.mapNotNull { it.skillName }.toSet()
-        val allNativeOptions = catalog.items.mapNotNull { it.nativeToolOption }.toSet()
         settingsStore.update { current ->
             var servers = current.mcpServers
             val nextStates = bulkToggleStates(catalog, current.presetExtensions, enabled).map { state ->
@@ -324,10 +297,6 @@ class PresetInstaller(
                 }
                 state
             }
-            val visibleNativeOptions = nextStates
-                .filter { !it.removed && !it.disabled }
-                .mapNotNull { state -> catalog.items.firstOrNull { it.id == state.id }?.nativeToolOption }
-                .toSet()
             val visibleSkillNames = nextStates
                 .filter { !it.removed && !it.disabled }
                 .mapNotNull { skillNames[it.id]?.skillName }
@@ -338,12 +307,11 @@ class PresetInstaller(
                 assistants = current.assistants.map { assistant ->
                     val kept = assistant.enabledSkills.filterNot { it in allPresetSkillNames }.toSet()
                     val merged: Set<String> = if (enabled) kept + visibleSkillNames else kept
-                    val nativeKept = assistant.localTools - allNativeOptions
-                    val nativeMerged = if (enabled) nativeKept + visibleNativeOptions else nativeKept
-                    if (merged == assistant.enabledSkills && nativeMerged == assistant.localTools) {
+                    // 内置工具不做批量写入：批量开关只处理预制技能与 MCP，本机工具仍按助手授权。
+                    if (merged == assistant.enabledSkills) {
                         assistant
                     } else {
-                        assistant.copy(enabledSkills = merged, localTools = nativeMerged)
+                        assistant.copy(enabledSkills = merged)
                     }
                 },
             )
