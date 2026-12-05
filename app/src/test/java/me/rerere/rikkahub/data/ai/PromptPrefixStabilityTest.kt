@@ -5,6 +5,8 @@ import me.rerere.ai.provider.Model
 import me.rerere.ai.ui.UIMessage
 import me.rerere.rikkahub.data.ai.diagnostics.PromptPrefixAudit
 import me.rerere.rikkahub.data.ai.memory.RecallInjection
+import me.rerere.rikkahub.data.ai.memory.isRecallUser
+import me.rerere.rikkahub.data.ai.memory.withRecallInjection
 import me.rerere.rikkahub.data.model.Assistant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
