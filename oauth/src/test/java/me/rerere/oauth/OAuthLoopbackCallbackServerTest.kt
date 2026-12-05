@@ -89,17 +89,21 @@ class OAuthLoopbackCallbackServerTest {
      */
     private fun execute(url: String): Response {
         var last: ConnectException? = null
-        repeat(20) {
+        val startedAt = System.nanoTime()
+        // 窗口 15s：CI 上真的出现过 1s 窗口内一直 Connection refused 的情况（run 47500821574），
+        // 说明不是「差几十毫秒」而是 accept 线程启动明显滞后。这里只放宽等待，不放宽任何状态码断言。
+        repeat(60) {
             try {
                 return executeOnce(url)
             } catch (e: ConnectException) {
                 last = e
-                Thread.sleep(50)
+                Thread.sleep(250)
             } catch (e: IOException) {
                 throw e
             }
         }
-        throw last!!
+        val waitedMs = (System.nanoTime() - startedAt) / 1_000_000
+        throw ConnectException("${last?.message}（已重试 60 次，共等待 ${waitedMs}ms）：$url")
     }
 
     private fun executeOnce(url: String) = httpClient.newCall(
