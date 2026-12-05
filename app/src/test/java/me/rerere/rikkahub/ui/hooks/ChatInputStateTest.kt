@@ -164,4 +164,22 @@ class ChatInputStateTest {
         assertEquals(listOf("before-edit.pdf", "added-while-editing.pdf"), docs)
         assertEquals("没发出去的话", state.draftTextForPersistence())
     }
+
+    @Test
+    fun `submitting an edit restores the earlier draft but never duplicates the attachments`() {
+        val state = ChatInputState()
+        state.setMessageText("没发出去的话")
+        state.addFiles(listOf(UIMessagePart.Document("file:///before-edit.pdf", "before-edit.pdf", "application/pdf")))
+        state.beginEdit(
+            Uuid.random(),
+            listOf(UIMessagePart.Text("历史原文"), UIMessagePart.Document("file:///history.pdf", "history.pdf", "application/pdf")),
+        )
+        state.addFiles(listOf(UIMessagePart.Document("file:///added.pdf", "added-while-editing.pdf", "application/pdf")))
+
+        state.resetAfterSubmit()
+
+        val docs = state.getContents().filterIsInstance<UIMessagePart.Document>().map { it.fileName }
+        assertEquals(listOf("before-edit.pdf"), docs)
+        assertEquals("没发出去的话", state.draftTextForPersistence())
+    }
 }

@@ -60,20 +60,35 @@ class ChatInputState {
      * 编辑期间新加的附件也要留下——它属于「正在写的新消息」，用户没有取消它；
      * 原消息的附件仍然归原消息，所以这里按 [editingParts] 做差集剔除。
      */
-    fun cancelEdit() {
+    fun cancelEdit() = exitEditing(keepAttachments = true)
+
+    /**
+     * 退出编辑态。
+     *
+     * [keepAttachments] 只在取消编辑时为 true：编辑期间新加的附件属于「正在写的新消息」，
+     * 用户并没有取消它；原消息的附件仍归原消息，所以按 [editingParts] 做差集剔除。
+     * 提交编辑时附件已经写进那条历史消息，再放回输入框会重复。
+     */
+    private fun exitEditing(keepAttachments: Boolean) {
         if (!isEditing()) return
         val draft = draftBeforeEditing
         val before = contentBeforeEditing.orEmpty()
         val original = editingParts.orEmpty()
-        val addedWhileEditing = messageContent.filter { part -> original.none { it == part } }
+        val addedWhileEditing = if (keepAttachments) {
+            messageContent.filter { part -> original.none { it == part } }
+        } else {
+            emptyList()
+        }
         clearInput()
-        messageContent = before + addedWhileEditing
+        // 取消：进编辑前的附件 + 编辑期间新加的；提交：只放回进编辑前的（新加的已经写进那条消息）
+        messageContent = if (keepAttachments) before + addedWhileEditing else before
         if (!draft.isNullOrBlank()) setMessageText(draft)
     }
 
     /** 提交旧消息编辑与取消编辑都保留原来的新消息草稿；只有发送新消息才清空它。 */
     fun resetAfterSubmit() {
-        if (isEditing()) cancelEdit() else clearInput()
+        // 提交编辑时附件已经随这条历史消息保存，不能再放回输入框（会重复）
+        if (isEditing()) exitEditing(keepAttachments = false) else clearInput()
     }
 
     /** 单独读取可持久化的新消息草稿，不能把历史消息正文误存成草稿。 */
