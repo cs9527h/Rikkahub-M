@@ -108,6 +108,10 @@ fun ChatMessageNerdLine(
     }
     var showUsageSheet by rememberSaveable(message.id) { mutableStateOf(false) }
     val panelTitle = stringResource(R.string.chat_message_usage_panel_title)
+    // 面板数据只有输出 Token、没有步数/速度/上下文时，行内一个子项都不渲染；
+    // 这时保持 48dp 可点会得到一个「点开是空面板」的隐形热区，直接不可点。
+    val hasVisibleStats = panelData != null &&
+        (panelData.steps > 1 || panelData.speedTps != null || panelData.context != null)
 
     ProvideTextStyle(MaterialTheme.typography.labelSmall.copy(color = color)) {
         CompositionLocalProvider(LocalContentColor provides color) {
@@ -117,7 +121,7 @@ fun ChatMessageNerdLine(
                 modifier = modifier
                     .minimumTouchTarget()
                     .clip(RoundedCornerShape(RmTheme.shapes.sm.dp))
-                    .clickable(role = Role.Button) { showUsageSheet = true }
+                    .clickable(enabled = hasVisibleStats, role = Role.Button) { showUsageSheet = true }
                     .semantics { contentDescription = panelTitle }
                     .padding(horizontal = RmSpace.Xs.value),
                 contentAlignment = Alignment.CenterStart,
@@ -173,7 +177,7 @@ fun ChatMessageNerdLine(
         }
     }
 
-    if (showUsageSheet && panelData != null) {
+    if (showUsageSheet && hasVisibleStats && panelData != null) {
         MessageUsageSheet(
             data = panelData,
             onDismissRequest = { showUsageSheet = false },
