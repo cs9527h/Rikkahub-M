@@ -44,8 +44,10 @@ class PresetUnsupportedTransportTest {
     fun `unsupported mcp is never planned for install`() {
         val plan = computeInstallPlan(catalog(stdio()), Settings(), emptySet())
         assertTrue("不可用条目不能进安装列表", plan.mcpToAdd.isEmpty())
-        val state = plan.nextStates.first { it.id == "mcp.sequential-thinking" }
-        assertEquals("不能写 installedVersion，否则下次不会再提示原因", 0, state.installedVersion)
+        assertTrue(
+            "首次安装不该凭空写记录，否则每次启动都判定有更新",
+            plan.nextStates.none { it.id == "mcp.sequential-thinking" },
+        )
         assertFalse(plan.stateChanged)
     }
 
