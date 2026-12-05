@@ -217,6 +217,9 @@ fun SettingDeveloperPage() {
                         deleting = true
                         scope.launch {
                             val result = Telemetry.deleteAll(context)
+                            // 删除已上报数据的同时清掉本地待补报的崩溃计数，否则下次
+                            // 崩溃会把这些「已删除」的计数重新补报上去。
+                            Diagnostics.clearPendingCrashes(context)
                             deleteStatus = when (result) {
                                 DeleteResult.Deleted -> telemetryDeletedText
                                 DeleteResult.NothingToDelete -> telemetryNothingText

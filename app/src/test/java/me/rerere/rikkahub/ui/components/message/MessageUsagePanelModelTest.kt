@@ -141,6 +141,21 @@ class MessageUsagePanelModelTest {
     }
 
     @Test
+    fun `multi step output uses the same basis as speed`() {
+        val data = buildMessageUsagePanelData(
+            lastUsage = usage(completion = 300),
+            total = usage(prompt = 2400, completion = 500),
+            steps = 2,
+            durationMillis = 2000,
+            contextWindow = null,
+        )!!
+        // 速度按总输出/总时长算，旁边显示的输出数也必须是总输出，否则两个数互相对不上。
+        assertEquals(500, data.outputTokens)
+        assertEquals(data.totalOutputTokens, data.outputTokens)
+        assertEquals(250f, data.speedTps!!, 1e-3f)
+    }
+
+    @Test
     fun `reasoning tokens are separate from output`() {
         val data = buildMessageUsagePanelData(
             lastUsage = usage(completion = 500, reasoning = 320),

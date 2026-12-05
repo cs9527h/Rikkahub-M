@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,8 +73,8 @@ fun FeedbackCenterPage() {
     val scope = rememberCoroutineScope()
     val repository = remember { FeedbackRepository(context) }
 
-    var tab by remember { mutableIntStateOf(0) }
-    var query by remember { mutableStateOf("") }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var query by rememberSaveable { mutableStateOf("") }
     var publicItems by remember { mutableStateOf<List<PublicFeedbackItem>>(emptyList()) }
     var announcements by remember { mutableStateOf<List<Announcement>>(emptyList()) }
     var mine by remember { mutableStateOf<List<FeedbackItem>>(emptyList()) }
@@ -104,7 +105,7 @@ fun FeedbackCenterPage() {
     }
 
     // 从提交页 / 详情页返回时重新拉一次当前页签，否则新提交或刚删除的条目要杀进程才出现
-    var firstResume by remember { mutableStateOf(true) }
+    var firstResume by rememberSaveable { mutableStateOf(true) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
