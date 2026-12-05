@@ -15,17 +15,27 @@ import java.util.UUID
  */
 @Serializable
 enum class PresetKind {
-    @SerialName("skill") SKILL,
-    @SerialName("mcp") MCP,
+    @SerialName("skill")
+    SKILL,
+
+    @SerialName("mcp")
+    MCP,
 }
 
 /** 预制项的授权方式，用来决定配置入口展示什么。 */
 @Serializable
 enum class PresetAuth {
-    @SerialName("none") NONE,
-    @SerialName("api_key") API_KEY,
-    @SerialName("oauth") OAUTH,
-    @SerialName("pat") PAT,
+    @SerialName("none")
+    NONE,
+
+    @SerialName("api_key")
+    API_KEY,
+
+    @SerialName("oauth")
+    OAUTH,
+
+    @SerialName("pat")
+    PAT,
 }
 
 @Serializable
@@ -43,16 +53,28 @@ data class PresetDefinition(
     val auth: PresetAuth = PresetAuth.NONE,
     /** 需要用户自己填的凭据名，例如 WEREAD_API_KEY；绝不预置值。 */
     val authField: String? = null,
+    /** 凭据注入位置：请求头名称（如 Authorization）。 */
+    val authHeader: String? = null,
+    /** 请求头值前缀（如 "Bearer "）。 */
+    val authPrefix: String = "",
+    /** 凭据注入位置：查询参数名（如 exaApiKey / tavilyApiKey）。 */
+    val authQueryParam: String? = null,
+    /** 凭据注入位置：URL 模板，`{key}` 会被替换（如 Firecrawl 的路径 Key）。 */
+    val authUrlTemplate: String? = null,
+    /** 无凭据也能用（有额度限制），凭据只是提升额度。 */
+    val authOptional: Boolean = false,
     /** SKILL：用户技能目录下的目录名，必须与 SKILL.md 的 name 一致。 */
     val skillName: String? = null,
-    /** MCP：传输协议与地址（地址已实测，见 docs/PRESETS.md）。 */
+    /** MCP：传输协议与地址（地址已实测，见 docs/PRESETS.md）；native 表示不建 MCP，走内置工具。 */
     val transport: String? = null,
     val url: String? = null,
+    /** 2.1.0 发布过的旧地址；升级时只有仍等于这些值才自动修正，用户改过的一律不动。 */
+    val legacyUrls: List<String> = emptyList(),
     /** 需要额外运行时的条目明确标出；不满足时不得启用。 */
     val dependency: String? = null,
     /** 是否当前真实可用（地址可达 / 接口已核实）。false 的只做说明，不默认启用。 */
     val available: Boolean = true,
-    /** 该条目由哪个原生能力承担（例如时间工具由现有 shell/date 覆盖，不重复建 MCP）。 */
+    /** 该条目由哪个内置能力承担（例如顺序思考由本地工具覆盖，不重复建 MCP）。 */
     val coveredByNative: String? = null,
 )
 
@@ -77,8 +99,10 @@ data class PresetExtensionState(
     val userModified: Boolean = false,
     /** 已安装的清单版本，用于提示“有新版本可更新”。 */
     val installedVersion: Int = 0,
-    /** MCP 条目的实际 server id；Skill 为空。 */
+    /** MCP 条目的实际 server id；Skill 与内置实现为空。 */
     val serverId: String? = null,
+    /** 内置实现是否已经写入助手（只写一次，之后尊重用户在单个助手里的开关）。 */
+    val nativeApplied: Boolean = false,
     val updatedAt: Long = 0L,
 )
 

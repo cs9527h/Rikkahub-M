@@ -47,15 +47,18 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -65,6 +68,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import me.rerere.ai.core.InputSchema
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Add01
@@ -79,7 +83,13 @@ import me.rerere.hugeicons.stroke.ViewOff
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.mcp.McpManager
 import me.rerere.rikkahub.data.ai.mcp.McpServerConfig
+import me.rerere.rikkahub.data.ai.mcp.McpStatus
 import me.rerere.rikkahub.data.ai.mcp.McpTool
+import me.rerere.rikkahub.data.ai.mcp.missingCredential
+import me.rerere.rikkahub.data.presets.PresetAuth
+import me.rerere.rikkahub.data.presets.PresetDefinition
+import me.rerere.rikkahub.data.presets.PresetInstaller
+import me.rerere.rikkahub.data.presets.toPresetAuth
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.PagerTab
 import me.rerere.rikkahub.ui.components.ui.PagerTabs
@@ -119,6 +129,14 @@ fun SettingMcpDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
     val toaster = LocalToaster.current
     val context = LocalContext.current
     val resources = LocalResources.current
+    val installer = koinInject<PresetInstaller>()
+    val mcpManager = koinInject<McpManager>()
+    val scope = rememberCoroutineScope()
+    val runtimeStatus by mcpManager.syncingStatus.collectAsStateWithLifecycle()
+    val status = runtimeStatus[id] ?: McpStatus.Idle
+    val preset = remember(config, settings.presetExtensions) {
+        installer.definitionForServer(id.toString())
+    }
     // 草稿放在页面这一层，切到工具页再切回来不会丢掉没保存的修改
     var draft by remember { mutableStateOf(config) }
 
@@ -141,6 +159,8 @@ fun SettingMcpDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
                 }
             )
         }
+        // 预制项：用户改过地址/请求头后，升级不再覆盖
+        preset?.let { definition -> scope.launch { installer.markUserModified(definition.id) } }
         toaster.show(
             resources.getString(R.string.setting_provider_page_save_success),
             type = ToastType.Success
@@ -217,6 +237,8 @@ fun SettingMcpDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
                     McpDetailTab.BASIC -> {
                         McpBasicSettingsTab(
                             draft = draft,
+                            status = status,
+                            preset = preset,
                             onEdit = { draft = it },
                             onSave = onSave,
                             onDelete = onDelete,
@@ -238,6 +260,8 @@ fun SettingMcpDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
 @Composable
 private fun McpBasicSettingsTab(
     draft: McpServerConfig,
+    status: McpStatus,
+    preset: PresetDefinition?,
     onEdit: (McpServerConfig) -> Unit,
     onSave: () -> Unit,
     onDelete: () -> Unit,
@@ -253,6 +277,8 @@ private fun McpBasicSettingsTab(
     ) {
         McpCommonOptionsConfigure(
             config = draft,
+            status = status,
+            preset = preset,
             update = onEdit,
             modifier = Modifier.floatingToolbarVerticalNestedScroll(
                 expanded = expanded,
@@ -325,6 +351,8 @@ private fun McpBasicSettingsTab(
 @Composable
 private fun McpCommonOptionsConfigure(
     config: McpServerConfig,
+    status: McpStatus,
+    preset: PresetDefinition?,
     update: (McpServerConfig) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -333,9 +361,23 @@ private fun McpCommonOptionsConfigure(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             // 底部留出悬浮工具栏的位置
-            .padding(start = RmSpace.Lg.value, top = RmSpace.Lg.value, end = RmSpace.Lg.value, bottom = RmTheme.sizes.scrollContentBottomInset.dp),
+            .padding(
+                start = RmSpace.Lg.value,
+                top = RmSpace.Lg.value,
+                end = RmSpace.Lg.value,
+                bottom = RmTheme.sizes.scrollContentBottomInset.dp
+            ),
         verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)
     ) {
+        McpStatusBanner(config = config, status = status)
+
+        if (preset != null && preset.auth != PresetAuth.NONE &&
+            config.commonOptions.presetAuth != null
+        ) {
+            McpAuthSection(config = config, preset = preset, status = status)
+            HorizontalDivider()
+        }
+
         // 启用/禁用开关
         FormItem(
             label = {
@@ -404,7 +446,9 @@ private fun McpCommonOptionsConfigure(
                 isError = nameInvalid,
                 supportingText = if (nameInvalid) {
                     { Text(stringResource(R.string.setting_mcp_page_name_invalid)) }
-                } else null
+                } else {
+                    null
+                }
             )
         }
 
@@ -479,7 +523,9 @@ private fun McpCommonOptionsConfigure(
                 Text(
                     when (config) {
                         is McpServerConfig.SseTransportServer -> stringResource(R.string.setting_mcp_page_sse_url_desc)
-                        is McpServerConfig.StreamableHTTPServer -> stringResource(R.string.setting_mcp_page_streamable_http_url_desc)
+                        is McpServerConfig.StreamableHTTPServer -> stringResource(
+                            R.string.setting_mcp_page_streamable_http_url_desc
+                        )
                     }
                 )
             }
@@ -502,8 +548,12 @@ private fun McpCommonOptionsConfigure(
                 placeholder = {
                     Text(
                         when (config) {
-                            is McpServerConfig.SseTransportServer -> stringResource(R.string.setting_mcp_page_sse_url_placeholder)
-                            is McpServerConfig.StreamableHTTPServer -> stringResource(R.string.setting_mcp_page_streamable_http_url_placeholder)
+                            is McpServerConfig.SseTransportServer -> stringResource(
+                                R.string.setting_mcp_page_sse_url_placeholder
+                            )
+                            is McpServerConfig.StreamableHTTPServer -> stringResource(
+                                R.string.setting_mcp_page_streamable_http_url_placeholder
+                            )
                         }
                     )
                 }
@@ -556,7 +606,11 @@ private fun McpCommonOptionsConfigure(
                                 },
                                 label = { Text(stringResource(R.string.setting_mcp_page_header_name)) },
                                 modifier = Modifier.fillMaxWidth(),
-                                placeholder = { Text(stringResource(R.string.setting_mcp_page_header_name_placeholder)) }
+                                placeholder = {
+                                    Text(
+                                        stringResource(R.string.setting_mcp_page_header_name_placeholder)
+                                    )
+                                }
                             )
                             Spacer(Modifier.height(RmSpace.Sm.value))
                             OutlinedTextField(
@@ -589,7 +643,11 @@ private fun McpCommonOptionsConfigure(
                                         )
                                     }
                                 },
-                                placeholder = { Text(stringResource(R.string.setting_mcp_page_header_value_placeholder)) }
+                                placeholder = {
+                                    Text(
+                                        stringResource(R.string.setting_mcp_page_header_value_placeholder)
+                                    )
+                                }
                             )
                         }
                         IconButton(onClick = {
@@ -773,6 +831,180 @@ private fun McpToolCard(
                                     )
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 顶部状态条：开关状态与真实连接状态分开说，错误只给一句可操作提示。 */
+@Composable
+private fun McpStatusBanner(config: McpServerConfig, status: McpStatus) {
+    val effective = if (!config.commonOptions.enable) McpStatus.Disabled else status
+    var showError by remember { mutableStateOf(false) }
+    val color = mcpStatusColor(effective)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(RmTheme.sizes.statusDot.dp)
+                .drawWithContent { drawCircle(color = color) }
+        )
+        Text(
+            text = mcpStatusLabel(config, effective),
+            style = MaterialTheme.typography.bodyMedium,
+            color = color,
+            modifier = Modifier.weight(1f),
+        )
+        if (effective is McpStatus.Error) {
+            TextButton(onClick = { showError = true }) {
+                Text(stringResource(R.string.setting_mcp_error_details))
+            }
+        }
+    }
+    if (showError && effective is McpStatus.Error) {
+        McpErrorDetailDialog(
+            title = config.commonOptions.name.ifBlank { "MCP" },
+            error = effective,
+            onDismiss = { showError = false },
+        )
+    }
+}
+
+/**
+ * 预制项认证入口。
+ *
+ * PAT / API Key 直接写进预制凭据（不要求用户自己拼 Authorization 头）；
+ * OAuth 只给“登录/重新授权/退出登录”，待授权是正常状态，不当作故障。
+ */
+@Composable
+private fun McpAuthSection(
+    config: McpServerConfig,
+    preset: PresetDefinition,
+    status: McpStatus,
+) {
+    val installer = koinInject<PresetInstaller>()
+    val mcpManager = koinInject<McpManager>()
+    val scope = rememberCoroutineScope()
+    val toaster = LocalToaster.current
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val auth = config.commonOptions.presetAuth ?: preset.toPresetAuth(null)
+    var credential by remember(config.id, auth.credential) {
+        mutableStateOf(auth.credential.orEmpty())
+    }
+    var visible by rememberSaveable { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+
+    FormItem(
+        label = { Text(stringResource(R.string.setting_mcp_auth_title)) },
+        description = {
+            Text(
+                preset.authField?.takeIf { it.isNotBlank() }
+                    ?: stringResource(R.string.setting_mcp_auth_default_field)
+            )
+        },
+    ) {
+        if (auth.allowsOAuth) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value)) {
+                Text(
+                    text = stringResource(R.string.setting_mcp_auth_oauth_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value)) {
+                    Button(onClick = { mcpManager.startAuthorization(config, context) }) {
+                        Text(
+                            stringResource(
+                                if (config.commonOptions.oauth?.isAuthorized == true) {
+                                    R.string.setting_mcp_auth_oauth_relogin
+                                } else {
+                                    R.string.setting_mcp_auth_oauth_login
+                                }
+                            )
+                        )
+                    }
+                    if (config.commonOptions.oauth?.isAuthorized == true ||
+                        status == McpStatus.NeedsAuthorization
+                    ) {
+                        TextButton(onClick = {
+                            scope.launch {
+                                mcpManager.clearAuthorization(config)
+                                toaster.show(
+                                    resources.getString(R.string.setting_mcp_auth_cleared),
+                                    type = ToastType.Success,
+                                )
+                            }
+                        }) {
+                            Text(stringResource(R.string.setting_mcp_auth_oauth_clear))
+                        }
+                    }
+                }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value)) {
+                OutlinedTextField(
+                    value = credential,
+                    onValueChange = { credential = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = {
+                        Text(
+                            preset.authField?.takeIf { it.isNotBlank() }
+                                ?: stringResource(R.string.setting_mcp_auth_default_field)
+                        )
+                    },
+                    visualTransformation = if (visible) {
+                        VisualTransformation.None
+                    } else {
+                        PasswordVisualTransformation()
+                    },
+                    trailingIcon = {
+                        IconButton(onClick = { visible = !visible }) {
+                            Icon(
+                                if (visible) HugeIcons.ViewOff else HugeIcons.View,
+                                contentDescription = null,
+                            )
+                        }
+                    },
+                    supportingText = {
+                        Text(
+                            if (preset.authOptional) {
+                                stringResource(R.string.setting_mcp_auth_optional_hint)
+                            } else {
+                                stringResource(R.string.setting_mcp_auth_saved_hint)
+                            }
+                        )
+                    },
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value)) {
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                saving = true
+                                installer.setCredential(preset.id, credential)
+                                saving = false
+                                toaster.show(
+                                    resources.getString(R.string.setting_mcp_auth_saved),
+                                    type = ToastType.Success,
+                                )
+                            }
+                        },
+                        enabled = !saving,
+                    ) {
+                        Text(stringResource(R.string.setting_mcp_auth_save))
+                    }
+                    if (credential.isNotBlank()) {
+                        TextButton(onClick = {
+                            credential = ""
+                            scope.launch { installer.setCredential(preset.id, null) }
+                        }) {
+                            Text(stringResource(R.string.setting_mcp_auth_clear))
                         }
                     }
                 }
