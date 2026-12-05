@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Card
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -152,9 +152,9 @@ internal fun EditedFilesList(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Card(
+                Surface(
                     onClick = {
-                        val p = selectedPath ?: return@Card
+                        val p = selectedPath ?: return@Surface
                         exportLauncher.launch(p.substringAfterLast('/'))
                     },
                     shape = MaterialTheme.shapes.medium,
@@ -177,9 +177,9 @@ internal fun EditedFilesList(
                         )
                     }
                 }
-                Card(
+                Surface(
                     onClick = {
-                        val p = selectedPath ?: return@Card
+                        val p = selectedPath ?: return@Surface
                         selectedPath = null
                         scope.launch {
                             runUiOperation("Workspace.shareEditedFile", { Log.e("EditedFiles", it) }) {

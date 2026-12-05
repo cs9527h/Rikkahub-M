@@ -60,6 +60,8 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.theme.ColorMode
 import me.rerere.rikkahub.ui.theme.RikkahubTheme
+import me.rerere.rikkahub.ui.theme.RmTheme
+import me.rerere.rikkahub.ui.theme.RmTypeScale
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
@@ -227,6 +229,7 @@ private fun WorkspaceTerminalContent(
                                                     contentDescription = closeDescription
                                                 },
                                         ) {
+                                            // 18sp 不在排版标度上（TitleLarge 22、HeadlineSmall 24），无等值层级，保留既有视觉。
                                             Text(text = "×", fontSize = 18.sp)
                                         }
                                     }
@@ -243,7 +246,7 @@ private fun WorkspaceTerminalContent(
                         .size(48.dp)
                         .semantics { contentDescription = newTabDescription },
                 ) {
-                    Text(text = "+", fontSize = 24.sp)
+                    Text(text = "+", fontSize = RmTypeScale.HeadlineSmall.sizeSp.sp)
                 }
             }
             if (selectedTab != null) {
@@ -412,7 +415,7 @@ private fun TerminalExtraKey(
                 } else {
                     MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
                 },
-                shape = RoundedCornerShape(6.dp),
+                shape = RoundedCornerShape(RmTheme.shapes.xs.dp),
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),

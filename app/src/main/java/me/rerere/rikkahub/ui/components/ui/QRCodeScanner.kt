@@ -58,6 +58,7 @@ import kotlinx.coroutines.awaitCancellation
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.theme.RmTheme
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -101,7 +102,7 @@ fun QRCodeScannerDialog(
                 modifier = Modifier
                     .align(Alignment.Center)
                     .size(240.dp)
-                    .border(2.dp, Color.White.copy(alpha = 0.8f), RoundedCornerShape(28.dp))
+                    .border(2.dp, Color.White.copy(alpha = 0.8f), RoundedCornerShape(RmTheme.shapes.xl.dp))
             )
             IconButton(
                 onClick = onDismissRequest,

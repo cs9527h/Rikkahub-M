@@ -156,6 +156,7 @@ fun DefaultToolPreview(
             HighlightCodeBlock(
                 code = JsonInstantPretty.encodeToString(context.arguments),
                 language = "json",
+                // 10sp 不在排版标度上（LabelSmall 11 为最小档），无等值层级，保留既有视觉。
                 style = TextStyle(fontSize = 10.sp, lineHeight = 12.sp)
             )
         }
@@ -175,6 +176,7 @@ fun DefaultToolPreview(
                                     )
                                 }.getOrElse { part.text },
                                 language = "json",
+                                // 10sp 不在排版标度上（LabelSmall 11 为最小档），无等值层级，保留既有视觉。
                                 style = TextStyle(fontSize = 10.sp, lineHeight = 12.sp)
                             )
 

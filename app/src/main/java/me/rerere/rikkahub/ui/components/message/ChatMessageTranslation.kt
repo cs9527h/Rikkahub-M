@@ -22,8 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -85,7 +84,7 @@ fun LanguageSelectionDialog(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 items(TranslationLanguages) { language ->
-                    Card(
+                    Surface(
                         onClick = {
                             onLanguageSelected(language)
                         },
@@ -112,7 +111,7 @@ fun LanguageSelectionDialog(
                 }
 
                 item {
-                    Card(
+                    Surface(
                         onClick = {
                             onClearTranslation()
                         },
@@ -202,13 +201,11 @@ fun CollapsibleTranslationText(
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut()
         ) {
-            Card(
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 8.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                ),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
                 shape = MaterialTheme.shapes.medium
             ) {
                 // Check if it's loading state

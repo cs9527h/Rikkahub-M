@@ -62,6 +62,7 @@ import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.Download01
 import me.rerere.hugeicons.stroke.LinkSquare02
 import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 import me.rerere.rikkahub.data.db.entity.ManagedFileEntity
 import me.rerere.rikkahub.data.files.MANAGED_FILE_MARKDOWN_PREVIEW_BYTES
 import me.rerere.rikkahub.data.files.MANAGED_FILE_TEXT_PREVIEW_BYTES
@@ -186,7 +187,7 @@ private fun ManagedFilePreviewDialogContent(
                 }
                 Surface(
                     modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp),
-                    shape = RoundedCornerShape(28.dp),
+                    shape = RoundedCornerShape(RmTheme.shapes.xl.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                 ) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

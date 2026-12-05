@@ -42,7 +42,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Card
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -688,7 +687,7 @@ private fun ImageGalleryScreen(
                         image?.let {
                             var showPreview by remember { mutableStateOf(false) }
 
-                            Card(
+                            Surface(
                                 modifier = Modifier.fillMaxWidth().combinedClickable(
                                     onClick = {
                                         if (selectionMode) toggleSelection(it) else showPreview = true

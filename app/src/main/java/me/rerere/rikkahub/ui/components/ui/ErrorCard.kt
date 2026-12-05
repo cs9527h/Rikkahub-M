@@ -46,6 +46,7 @@ import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.service.ChatError
 import me.rerere.rikkahub.service.ChatErrorSolution
 import me.rerere.rikkahub.ui.context.LocalNavController
+import me.rerere.rikkahub.ui.theme.RmTheme
 import kotlin.uuid.Uuid
 
 @Composable
@@ -69,6 +70,7 @@ fun ErrorCardsDisplay(
             if (errors.size > 1) {
                 Surface(
                     onClick = onClearAllErrors,
+                    // 8dp 不在形状标度上（xs=6、sm=10），也没有等值语义档；本轮保留既有视觉，不强行对齐标度。
                     shape = RoundedCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.8f),
                 ) {
@@ -129,7 +131,7 @@ fun ErrorCard(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(RmTheme.shapes.bubblePressed.dp),
         color = MaterialTheme.colorScheme.errorContainer,
         shadowElevation = 4.dp,
     ) {

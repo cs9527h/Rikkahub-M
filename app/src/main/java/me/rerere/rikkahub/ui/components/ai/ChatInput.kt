@@ -751,6 +751,7 @@ private fun CompletionPopup(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(max = 280.dp),
+        // RM-011：18dp 不在形状标度上（card=16、lg=20），无等值语义档，保留既有视觉。
         shape = RoundedCornerShape(18.dp),
         tonalElevation = RmSpace.Hairline.value,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),

@@ -13,11 +13,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +30,7 @@ import androidx.compose.ui.window.Dialog
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.AlertCircle
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.theme.RmTheme
 
 /**
  * 权限请求说明对话框
@@ -47,14 +47,13 @@ internal fun PermissionRationaleDialog(
     Dialog(
         onDismissRequest = onCancel,
     ) {
-        Card(
+        // RM-011：Surface 替代裸 Card；圆角走形状标度 card 档（等值 16dp）。
+        Surface(
             modifier = modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            )
+            shape = RoundedCornerShape(RmTheme.shapes.card.dp),
+            color = MaterialTheme.colorScheme.surface
         ) {
             Column(
                 modifier = Modifier
@@ -169,11 +168,10 @@ private fun PermissionItem(
     modifier: Modifier = Modifier,
     isPermanentlyDenied: Boolean = false,
 ) {
-    Card(
+    Surface(
         modifier = modifier,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-        ),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+        // 8dp 不在形状标度上（xs=6、sm=10），无等值语义档，保留既有视觉。
         shape = RoundedCornerShape(8.dp)
     ) {
         Column(
@@ -195,10 +193,9 @@ private fun PermissionItem(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     if (permissionInfo.required) {
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.errorContainer
-                            ),
+                        Surface(
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            // 4dp 不在形状标度上（xs=6 为最小档），无等值语义档，保留既有视觉。
                             shape = RoundedCornerShape(4.dp)
                         ) {
                             Text(
@@ -211,10 +208,9 @@ private fun PermissionItem(
                     }
 
                     if (isPermanentlyDenied) {
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.8f)
-                            ),
+                        Surface(
+                            color = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
+                            // 4dp 不在形状标度上（xs=6 为最小档），无等值语义档，保留既有视觉。
                             shape = RoundedCornerShape(4.dp)
                         ) {
                             Text(

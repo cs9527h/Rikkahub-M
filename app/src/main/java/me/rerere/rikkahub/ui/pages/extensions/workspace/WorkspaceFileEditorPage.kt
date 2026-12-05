@@ -182,6 +182,7 @@ fun WorkspaceFileEditorPage(
                 lineLimits = TextFieldLineLimits.MultiLine(),
                 textStyle = LocalTextStyle.current.copy(
                     fontFamily = JetbrainsMono,
+                    // 13sp 不在排版标度上（BodySmall 12、BodyMedium 14），无等值层级，保留既有视觉。
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
                 ),

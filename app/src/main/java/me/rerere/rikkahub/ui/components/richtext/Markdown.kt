@@ -67,6 +67,7 @@ import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalWorkspaceId
 import me.rerere.rikkahub.ui.modifier.onClick
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
+import me.rerere.rikkahub.ui.theme.RmTypeScale
 import me.rerere.bettertext.latex.LatexInline
 import me.rerere.bettertext.markdown.InlineDecoration
 import me.rerere.bettertext.markdown.MarkdownBlock
@@ -181,6 +182,7 @@ fun MarkdownBlock(
                     model = rememberWorkspaceImageUrl(image.url),
                     contentDescription = image.alt,
                     modifier = Modifier
+                        // RM-011：8dp 不在形状标度上（xs=6、sm=10），无等值语义档，保留既有视觉。
                         .clip(RoundedCornerShape(8.dp))
                         .widthIn(min = 120.dp)
                         .heightIn(min = 120.dp),
@@ -259,6 +261,7 @@ private fun citationWidget(link: MarkdownInline.Link, onClick: (String) -> Unit)
             Text(
                 text = domain,
                 style = TextStyle(
+                    // 10sp 不在排版标度上（LabelSmall 11 为最小档），无等值层级，保留既有视觉。
                     fontSize = 10.sp,
                     lineHeight = 10.sp,
                     fontFamily = JetbrainsMono,
@@ -381,7 +384,7 @@ private fun TableCard(table: MarkdownBlock.Table) {
         ) {
             Text(
                 text = "表格",
-                fontSize = 12.sp,
+                fontSize = RmTypeScale.BodySmall.sizeSp.sp,
                 lineHeight = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -399,6 +402,7 @@ private fun TableCard(table: MarkdownBlock.Table) {
                     contentDescription = "Copy",
                     tint = iconTint,
                     modifier = Modifier
+                        // RM-011：4dp 不在形状标度上（xs=6 为最小档），无等值语义档，保留既有视觉。
                         .clip(RoundedCornerShape(4.dp))
                         .onClick {
                             scope.launch {
@@ -414,6 +418,7 @@ private fun TableCard(table: MarkdownBlock.Table) {
                     contentDescription = "Download",
                     tint = iconTint,
                     modifier = Modifier
+                        // RM-011：4dp 不在形状标度上（xs=6 为最小档），无等值语义档，保留既有视觉。
                         .clip(RoundedCornerShape(4.dp))
                         .onClick {
                             createDocumentLauncher.launch(

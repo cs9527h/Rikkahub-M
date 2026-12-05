@@ -21,8 +21,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -250,11 +249,11 @@ private fun MediaProviderItem(
 ) {
     val name = provider.name.ifEmpty { provider.typeName }
 
-    Card(
+    Surface(
         onClick = onEdit,
         modifier = modifier,
         shape = RoundedCornerShape(RmTheme.shapes.lg.dp),
-        colors = CardDefaults.cardColors(containerColor = CustomColors.listItemColors.containerColor)
+        color = CustomColors.listItemColors.containerColor
     ) {
         Row(
             modifier = Modifier.padding(start = RmSpace.Lg.value, top = RmSpace.Md.value, end = RmSpace.Xs.value, bottom = RmSpace.Md.value),

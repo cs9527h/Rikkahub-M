@@ -81,6 +81,7 @@ fun ShareSheet(
                 QRCode(
                     value = state.currentProvider?.encodeForShare() ?: "",
                     modifier = Modifier
+                        // 8dp 不在形状标度上（xs=6、sm=10），无等值语义档，保留既有视觉。
                         .clip(RoundedCornerShape(8.dp))
                         .fillMaxWidth()
                         .aspectRatio(1f)

@@ -33,6 +33,7 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Add01
 import me.rerere.hugeicons.stroke.Remove01
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.theme.RmTheme
 
 @Composable
 fun CompressContextDialog(
@@ -95,7 +96,7 @@ fun CompressContextDialog(
                                 .width(56.dp)
                                 .background(
                                     color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(RmTheme.shapes.bubblePressed.dp),
                                 )
                                 .padding(vertical = 8.dp),
                         )

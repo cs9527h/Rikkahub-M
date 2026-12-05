@@ -131,6 +131,7 @@ fun Mermaid(
         WebView(
             state = webViewState,
             modifier = Modifier
+                // RM-011：4dp 不在形状标度上（xs=6 为最小档），无等值语义档，保留既有视觉。
                 .clip(RoundedCornerShape(4.dp))
                 .height(200.dp),
         )

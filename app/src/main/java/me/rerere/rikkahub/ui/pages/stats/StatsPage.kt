@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Card
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LoadingIndicator
@@ -185,9 +185,9 @@ fun StatsPage(vm: StatsVM = koinViewModel()) {
 
 @Composable
 private fun HeatmapCard(requestsPerDay: Map<LocalDate, Int>, modifier: Modifier = Modifier) {
-    Card(
+    Surface(
         modifier = modifier.fillMaxWidth(),
-        colors = CustomColors.cardColorsOnSurfaceContainer,
+        color = CustomColors.cardColorsOnSurfaceContainer.containerColor,
     ) {
         Column(
             modifier = Modifier.padding(RmSpace.Lg.value),
@@ -419,7 +419,7 @@ private fun UsageHeader(range: UsageRange, onRangeChange: (UsageRange) -> Unit, 
 
 @Composable
 private fun EmptyUsageCard(modifier: Modifier = Modifier) {
-    Card(modifier = modifier.fillMaxWidth(), colors = CustomColors.cardColorsOnSurfaceContainer) {
+    Surface(modifier = modifier.fillMaxWidth(), color = CustomColors.cardColorsOnSurfaceContainer.containerColor) {
         Text(
             text = stringResource(R.string.stats_page_no_usage),
             style = MaterialTheme.typography.bodyMedium,
@@ -435,9 +435,9 @@ private fun UsageCostCard(
     unpricedModels: Int,
     modifier: Modifier = Modifier,
 ) {
-    Card(
+    Surface(
         modifier = modifier.fillMaxWidth(),
-        colors = CustomColors.cardColorsOnSurfaceContainer,
+        color = CustomColors.cardColorsOnSurfaceContainer.containerColor,
     ) {
         Column(
             modifier = Modifier.padding(RmSpace.Lg.value),
@@ -599,7 +599,7 @@ private fun UsageTrendCard(usage: UsageStats, modifier: Modifier = Modifier) {
         }
     }
 
-    Card(modifier = modifier.fillMaxWidth(), colors = CustomColors.cardColorsOnSurfaceContainer) {
+    Surface(modifier = modifier.fillMaxWidth(), color = CustomColors.cardColorsOnSurfaceContainer.containerColor) {
         Column(
             modifier = Modifier.padding(RmSpace.Lg.value),
             verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
@@ -780,7 +780,7 @@ private fun RankingCard(title: String, items: List<Pair<String, Long>>, modifier
     val total = rows.sumOf { it.second }
     val max = rows.maxOf { it.second }
 
-    Card(modifier = modifier.fillMaxWidth(), colors = CustomColors.cardColorsOnSurfaceContainer) {
+    Surface(modifier = modifier.fillMaxWidth(), color = CustomColors.cardColorsOnSurfaceContainer.containerColor) {
         Column(
             modifier = Modifier.padding(RmSpace.Lg.value),
             verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
@@ -871,7 +871,7 @@ private fun StatCard(
     label: String,
     value: String,
 ) {
-    Card(modifier = modifier, colors = CustomColors.cardColorsOnSurfaceContainer) {
+    Surface(modifier = modifier, color = CustomColors.cardColorsOnSurfaceContainer.containerColor) {
         Column(
             modifier = Modifier.padding(RmSpace.Lg.value),
             verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),

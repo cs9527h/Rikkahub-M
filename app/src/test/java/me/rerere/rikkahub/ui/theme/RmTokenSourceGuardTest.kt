@@ -120,6 +120,32 @@ class RmTokenSourceGuardTest {
         "ui/pages/debug/DebugPage.kt",
     )
 
+    /**
+     * RM-011 第八轮：把裸 Material3 `Card(` 改成现有 `Surface` + `RmTheme.shapes` 组合的文件。
+     *
+     * 这些文件里还留着既有内边距/间距与非等值字号、圆角，本轮未迁移，不能整文件纳入
+     * [guardedFiles]；但容器这一类必须锁住——否则下一轮随手写回裸 `Card(`，库存又涨回去。
+     * 已经在 [guardedFiles] 或 [spacingConvergedFiles] 里的文件不再重复登记。
+     */
+    private val cardConvertedFiles = listOf(
+        "ui/components/ai/AssistantPicker.kt",
+        "ui/components/ai/ModelList.kt",
+        "ui/components/message/ChatMessageTranslation.kt",
+        "ui/components/message/tools/BuiltinToolUIs.kt",
+        "ui/components/ui/BackupReminderCard.kt",
+        "ui/components/ui/ChainOfThought.kt",
+        "ui/components/ui/Emoji.kt",
+        "ui/components/ui/UpdateCard.kt",
+        "ui/components/ui/permission/PermissionRationaleDialog.kt",
+        "ui/pages/assistant/AssistantPage.kt",
+        "ui/pages/chat/ConversationExport.kt",
+        "ui/pages/favorite/FavoritePage.kt",
+        "ui/pages/log/LogPage.kt",
+        "ui/pages/setting/SettingMcpPage.kt",
+        "ui/pages/setting/SettingSearchPage.kt",
+        "ui/pages/setting/SettingSpeechPage.kt",
+    )
+
     /** 本轮锁的是「间距」写法：padding/spacedBy 里直接写 dp。 */
     private val literalSpacing = Regex(
         """(?:padding\(\s*[0-9.]+\s*\.\s*dp|Arrangement\.spacedBy\(\s*[0-9.]+\s*\.\s*dp)"""
@@ -127,6 +153,9 @@ class RmTokenSourceGuardTest {
 
     /** 裸写的 dp/sp 字面量（前面不能紧跟标识符，避免命中 `1.5.dp` 之外的误报）。 */
     private val rawDimension = Regex("""(?<![\w.])\d+(?:\.\d+)?\s*\.\s*(dp|sp)\b""")
+
+    /** 裸 Material3 `Card(` 构造器（前面不能紧跟标识符，排除 `XxxCard(` 这类自定义组件）。 */
+    private val legacyCard = Regex("""(?<![\w.])Card\(""")
 
     @Test
     fun guardedFilesUseTokensInsteadOfRawDimensions() {
@@ -179,6 +208,27 @@ class RmTokenSourceGuardTest {
         }
         assertTrue(
             "RM-011：这些 padding/spacedBy 又写回裸 dp 了，应改用 RmSpace.<档位>.value：\n" +
+                offenders.joinToString("\n"),
+            offenders.isEmpty(),
+        )
+    }
+
+    @Test
+    fun cardConvertedFilesDoNotRegressToLegacyCard() {
+        // 第八轮把裸 Card 换成 Surface + RmTheme.shapes；这些文件不允许再写回裸 Material3 Card。
+        val offenders = mutableListOf<String>()
+        cardConvertedFiles.forEach { relative ->
+            val file = File(moduleRoot, relative)
+            assertTrue("RM-011 卡片收敛文件不存在：${file.absolutePath}", file.isFile)
+            file.readLines().forEachIndexed { index, rawLine ->
+                val line = rawLine.substringBefore("//")
+                if (legacyCard.containsMatchIn(line)) {
+                    offenders += "$relative:${index + 1}  ${rawLine.trim()}"
+                }
+            }
+        }
+        assertTrue(
+            "RM-011：这些文件又写回裸 Material3 Card( 了，应改用 Surface + RmTheme.shapes：\n" +
                 offenders.joinToString("\n"),
             offenders.isEmpty(),
         )

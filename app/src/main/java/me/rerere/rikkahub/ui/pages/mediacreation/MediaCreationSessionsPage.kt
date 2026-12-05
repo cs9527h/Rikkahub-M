@@ -54,6 +54,7 @@ import me.rerere.rikkahub.ui.components.ui.ItemActionMenu
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.hooks.heroContainer
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmShapeTokens
 import me.rerere.rikkahub.utils.plus
 import me.rerere.rikkahub.utils.toMessageTimeString
 import me.rerere.ui.components.RikkaConfirmDialog
@@ -202,7 +203,7 @@ private fun EmptySessionsState(modifier: Modifier = Modifier) {
     }
 }
 
-private val SessionItemShape = RoundedCornerShape(20.dp)
+private val SessionItemShape = RoundedCornerShape(RmShapeTokens().lg.dp)
 private val SessionLeadingSize = 48.dp
 
 // 每个会话按 id 固定分到一个形状，列表看起来不那么整齐划一

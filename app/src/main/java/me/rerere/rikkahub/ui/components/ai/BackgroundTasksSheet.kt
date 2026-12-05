@@ -60,6 +60,7 @@ import me.rerere.rikkahub.service.BackgroundShellTask
 import me.rerere.rikkahub.ui.components.richtext.HighlightCodeBlock
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
+import me.rerere.rikkahub.ui.theme.RmTypeScale
 import org.koin.compose.koinInject
 import java.io.IOException
 
@@ -321,7 +322,7 @@ fun BackgroundTaskLog(
                         Text(
                             text = text,
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
+                            fontSize = RmTypeScale.LabelSmall.sizeSp.sp,
                             lineHeight = 14.sp,
                         )
                     }
