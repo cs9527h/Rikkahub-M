@@ -300,9 +300,14 @@ def is_released_version(connection: sqlite3.Connection, version: str) -> bool:
     ).fetchone() is not None
 
 
-def bump_unreleased_ping(connection: sqlite3.Connection, version: str, day: str) -> None:
-    """记一笔被丢弃的未发布版本上报，只用于观测，不落任何实例信息。"""
-    key = f"unreleased_ping:{day}"
+def bump_unreleased(
+    connection: sqlite3.Connection, version: str, day: str, channel: str = "ping"
+) -> None:
+    """记一笔被丢弃的未发布版本上报，只用于观测，不落任何实例信息。
+
+    channel 只是"这条上报从哪个端点来的"，用来区分 ping 与 diagnostics 的量级。
+    """
+    key = f"unreleased_{channel}:{day}"
     current = get_meta(connection, key, "0")
     try:
         value = int(current)
@@ -310,6 +315,11 @@ def bump_unreleased_ping(connection: sqlite3.Connection, version: str, day: str)
         value = 0
     set_meta(connection, key, str(value + 1))
     _ = version  # 版本只用于日志语义，不落库，避免变成设备画像
+
+
+def bump_unreleased_ping(connection: sqlite3.Connection, version: str, day: str) -> None:
+    """向后兼容的旧名字。"""
+    bump_unreleased(connection, version, day, "ping")
 
 
 def quarantine_pre_release(connection: sqlite3.Connection) -> int:

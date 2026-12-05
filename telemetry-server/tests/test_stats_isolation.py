@@ -157,3 +157,31 @@ def test_admin_endpoints_require_token(client):
     for path in ("/admin/api/releases", "/admin/api/data-quality"):
         assert client.get(path).status_code == 401
     assert client.post("/admin/api/quarantine", json={"action": "pre_release"}).status_code == 401
+
+
+def test_diagnostics_obey_the_same_release_gate(client):
+    """只挡 ping 是不够的：CI 里的包也会发诊断，崩溃数会被同样污染。"""
+    body = {
+        "schema": "rm-diag-1",
+        "app_version": "9.9.9",
+        "sdk_major": 35,
+        "abi": "arm64-v8a",
+        "device_tier": 2,
+        "window_start": "2026-12-05",
+        "window_end": "2026-12-05",
+        "metrics": [{"id": "startup_cold_ms", "count": 1, "sum": 400, "p50": 400, "p95": 400, "max": 400}],
+        "errors": [],
+        "crash": None,
+        "crash_code": None,
+    }
+    assert client.post("/v1/diagnostics", json=body).status_code == 204
+    with db.connect() as connection:
+        assert connection.execute("SELECT COUNT(*) FROM diagnostics_batches").fetchone()[0] == 0
+        keys = [r[0] for r in connection.execute("SELECT key FROM meta WHERE key LIKE 'unreleased_diagnostics:%'")]
+        assert len(keys) == 1 and db.get_meta(connection, keys[0], "0") == "1"
+
+    client.post("/admin/api/releases", json={"version": "2.1.1", "released_at": "2026-12-05T13:09:22Z"}, headers=ADMIN)
+    body["app_version"] = "2.1.1"
+    assert client.post("/v1/diagnostics", json=body).status_code == 204
+    with db.connect() as connection:
+        assert connection.execute("SELECT COUNT(*) FROM diagnostics_batches").fetchone()[0] == 1

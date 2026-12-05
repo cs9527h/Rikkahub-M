@@ -285,6 +285,13 @@ def create_app() -> FastAPI:
             with db.connect() as connection:
                 if db.is_paused(connection):
                     raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "统计已暂停")
+                # 诊断同样只收登记过的正式版本：CI 里跑起来的包也会发诊断，
+                # 只挡 ping 等于把污染从安装数搬到崩溃数。
+                if parsed.get("app_version") and not db.is_released_version(
+                    connection, parsed["app_version"]
+                ):
+                    db.bump_unreleased(connection, parsed["app_version"], _today().isoformat(), "diagnostics")
+                    return Response(status_code=status.HTTP_204_NO_CONTENT)
                 legacy.record_legacy(connection, parsed)
             return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -300,6 +307,9 @@ def create_app() -> FastAPI:
         with db.connect() as connection:
             if db.is_paused(connection):
                 raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "统计已暂停")
+            if not db.is_released_version(connection, payload.app_version):
+                db.bump_unreleased(connection, payload.app_version, _today().isoformat(), "diagnostics")
+                return Response(status_code=status.HTTP_204_NO_CONTENT)
             stored = diag.record_batch(
                 connection,
                 payload,
