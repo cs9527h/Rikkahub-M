@@ -71,6 +71,11 @@ android {
             optimization {
                 enable = true
             }
+            // RM-073：R8 已开，资源侧同步开启裁剪。9 个 locale 与全部 ABI 都保留，
+            // 裁掉的是「代码与 XML 都没引用」的库资源（Compose/AndroidX 的未用图标、
+            // 旧版本布局等）。工程内没有 getIdentifier 这类按名字反射取资源的写法，
+            // 所以 aapt2 的静态引用分析是完整的。
+            isShrinkResources = true
             // RM-073：R8 额外规则。默认只有 proguard-android-optimize.txt，
             // 规则文件里只放"不会改变功能"的优化开关（见文件头的说明）。
             proguardFiles(
@@ -139,6 +144,10 @@ android {
             excludes += "META-INF/com/android/build/gradle/app-metadata.properties"
             excludes += "META-INF/native-image/**"
             excludes += "META-INF/*.version"
+            // Kotlin 的 .kotlin_module 只给编译器/JVM 反射用，Android 运行时不需要；
+            // kotlinx-coroutines 的 DebugProbesKt.bin 是调试探针，release 也用不到。
+            excludes += "META-INF/*.kotlin_module"
+            excludes += "DebugProbesKt.bin"
         }
     }
     tasks.withType<KotlinCompile>().configureEach {
