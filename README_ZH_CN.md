@@ -3,15 +3,15 @@
 简体中文是项目默认语言，完整介绍请看 [项目首页 README.md](README.md)。
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v2.1.0**（2026-12-04，commit `3fa9ec1b`）
+> **最新正式版：v2.1.1**（2026-12-05，commit `master`）
 >
-> 安装包：[Rikkahub-M-2.1.0.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v2.1.0/Rikkahub-M-2.1.0.apk) · 18.5 MB · universal（arm64-v8a + x86_64）
+> 安装包：[Rikkahub-M-2.1.1.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v2.1.1/Rikkahub-M-2.1.1.apk) · 18.7 MB · universal（arm64-v8a + x86_64）
 >
-> SHA-256：`72d5b971e90b617b5ddb42ba3d7e60481e6de22987892510e87c45ead3c31593`
+> SHA-256：`38a3eeda0f6b1b5ad916cf59216f1acc5051cd9e4405b81c4791b6438f9bff50`
 >
-> 本版摘要：85 项优化计划收尾：长期记忆更稳、帮助与反馈上线、备份恢复可验证、界面尺寸统一。
+> 本版摘要：稳定性修复版：反馈中心不再闪退，诊断与崩溃日志上传恢复正常，预制扩展装得上也用得了，界面尺寸进一步统一。
 >
-> 完整说明见 [v2.1.0 更新日志](docs/releases/2.1.0.md)。
+> 完整说明见 [v2.1.1 更新日志](docs/releases/2.1.1.md)。
 <!-- RELEASE-BLOCK:END -->
 
 语言：[简体中文（默认）](README.md) · [English](README_EN.md) · [繁體中文](README_ZH_TW.md)
