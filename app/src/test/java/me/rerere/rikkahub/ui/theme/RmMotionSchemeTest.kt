@@ -2,7 +2,9 @@ package me.rerere.rikkahub.ui.theme
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * RM-011：动效 token 的接线断言。
@@ -14,6 +16,12 @@ import org.junit.Test
 class RmMotionSchemeTest {
 
     private val motion = RmTokens().motion
+
+    private val moduleRoot: File = listOf(
+        File("src/main/java/me/rerere/rikkahub"),
+        File("app/src/main/java/me/rerere/rikkahub"),
+    ).firstOrNull { it.isDirectory }
+        ?: error("找不到 app 模块源码目录（当前目录 ${File(".").absolutePath}）")
 
     @Test
     fun spatialSpecsComeFromTokens() {
@@ -40,6 +48,25 @@ class RmMotionSchemeTest {
         assertNotEquals(
             RmMotionScheme.fastSpatialSpec<Float>(),
             RmMotionScheme.slowSpatialSpec<Float>(),
+        )
+    }
+
+    @Test
+    fun themeDoesNotFallBackToTheStockMotionScheme() {
+        // 接线本身也要守住：token 类写得再对，Theme.kt 里换回库自带那套就全白接了。
+        // 只读代码行——注释里提到 `MotionScheme.expressive()` 是说明文字，不算违规。
+        val theme = File(moduleRoot, "ui/theme/Theme.kt")
+        assertTrue("找不到 ${theme.absolutePath}", theme.isFile)
+        val code = theme.readLines().joinToString("\n") { it.substringBefore("//") }
+        listOf("MotionScheme.expressive(", "MotionScheme.standard(").forEach { call ->
+            assertTrue(
+                "Theme.kt 又用回了 $call，Material 动效应走 RmMotionScheme（RmMotionTokens）",
+                !code.contains(call),
+            )
+        }
+        assertTrue(
+            "Theme.kt 没把 RmMotionScheme 传给 MaterialExpressiveTheme",
+            code.contains("motionScheme = RmMotionScheme"),
         )
     }
 
