@@ -888,6 +888,9 @@ private fun McpAuthSection(
     preset: PresetDefinition,
     status: McpStatus,
 ) {
+    // 提示文案在协程回调里使用，必须在组合期取（Lint: LocalContextGetResourceValueCall）。
+    val msgAuthCleared = stringResource(R.string.setting_mcp_auth_cleared)
+    val msgAuthSaved = stringResource(R.string.setting_mcp_auth_saved)
     val installer = koinInject<PresetInstaller>()
     val mcpManager = koinInject<McpManager>()
     val scope = rememberCoroutineScope()
@@ -935,7 +938,7 @@ private fun McpAuthSection(
                             scope.launch {
                                 mcpManager.clearAuthorization(config)
                                 toaster.show(
-                                    context.getString(R.string.setting_mcp_auth_cleared),
+                                    msgAuthCleared,
                                     type = ToastType.Success,
                                 )
                             }
@@ -989,7 +992,7 @@ private fun McpAuthSection(
                                 installer.setCredential(preset.id, credential)
                                 saving = false
                                 toaster.show(
-                                    context.getString(R.string.setting_mcp_auth_saved),
+                                    msgAuthSaved,
                                     type = ToastType.Success,
                                 )
                             }
