@@ -112,7 +112,8 @@ class ChatDrawerLabelSourceGuardTest {
     }
 
     private fun drawerActionBody(): String {
-        val start = drawerSource.indexOf("private fun DrawerAction(")
+        // 可见性可能被改成 internal（androidTest 要渲染它），这里只认函数名
+        val start = Regex("""fun DrawerAction\(""").find(drawerSource)?.range?.first ?: -1
         require(start >= 0) { "找不到 DrawerAction 定义" }
         val end = drawerSource.indexOf("\n}\n", start)
         require(end > start) { "DrawerAction 定义没有正常结束" }
