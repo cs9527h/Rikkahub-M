@@ -7,6 +7,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import me.rerere.rikkahub.data.model.Conversation
+import me.rerere.rikkahub.data.repository.MemoryRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -521,5 +522,53 @@ class MemoryConsolidationSchedulerTest {
 
         assertEquals(1, worker.calls.size)
         assertEquals("model unavailable", scheduler.statusOf(memoryId).first().lastRun?.error)
+    }
+
+    @Test
+    fun `releasing a store drops its pending turns, cancels the idle timer and resets status`() = runTest {
+        val scheduler = scheduler()
+        scheduler.finishTurn(chat, pendingTurns = 1)
+        runCurrent()
+        assertEquals(1, scheduler.statusOf(memoryId).first().pendingTurns)
+
+        scheduler.releaseMemory(memoryId)
+
+        val status = scheduler.statusOf(memoryId).first()
+        assertEquals(0, status.pendingTurns)
+        assertFalse(status.running)
+        assertNull(status.lastRun)
+
+        // 定时器已被取消：空闲到期后不该再对着已删除的库跑一次整理
+        advanceTimeBy(5.minutes)
+        assertTrue(worker.calls.isEmpty())
+    }
+
+    @Test
+    fun `releasing one store leaves another store's pending timer intact`() = runTest {
+        val scheduler = scheduler()
+        worker.memoryIdOf[otherChat.id] = "other memory"
+        scheduler.finishTurn(chat, pendingTurns = 1)
+        scheduler.finishTurn(otherChat, pendingTurns = 1)
+        runCurrent()
+
+        scheduler.releaseMemory(memoryId)
+        advanceTimeBy(2.minutes + 1.seconds)
+
+        assertEquals(listOf(setOf(otherChat.id)), worker.calls.map { it.conversationIds })
+    }
+
+    @Test
+    fun `the global store is never released`() = runTest {
+        val scheduler = scheduler()
+        val global = MemoryRepository.GLOBAL_MEMORY_ID
+        worker.memoryIdOf[chat.id] = global
+        scheduler.finishTurn(chat, pendingTurns = 1)
+        runCurrent()
+
+        scheduler.releaseMemory(global)
+
+        assertEquals(1, scheduler.statusOf(global).first().pendingTurns)
+        advanceTimeBy(2.minutes + 1.seconds)
+        assertEquals(1, worker.calls.size)
     }
 }

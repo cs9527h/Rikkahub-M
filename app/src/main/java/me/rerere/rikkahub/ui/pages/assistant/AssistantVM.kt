@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import me.rerere.rikkahub.AppScope
+import me.rerere.rikkahub.data.ai.MemoryConsolidationScheduler
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.files.AvatarStorage
@@ -21,6 +22,7 @@ class AssistantVM(
     private val chatService: ChatService,
     private val avatarStorage: AvatarStorage,
     private val appScope: AppScope,
+    private val memoryConsolidationScheduler: MemoryConsolidationScheduler,
 ) : ViewModel() {
     val settings: StateFlow<Settings> = settingsStore.settingsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, Settings.dummy())
@@ -53,6 +55,8 @@ class AssistantVM(
             cleanupAssistantFiles(target)
             memoryRepository.deleteFilesOfAssistant(target.id.toString())
             chatService.deleteConversationsOfAssistant(target.id)
+            // 助手私有库已删：释放整理调度器里为它保留的待整理轮次、定时器和状态记录
+            memoryConsolidationScheduler.releaseMemory(target.id.toString())
         }
     }
 
