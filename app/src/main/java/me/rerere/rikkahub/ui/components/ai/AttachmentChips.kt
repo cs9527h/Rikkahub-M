@@ -55,7 +55,6 @@ import me.rerere.rikkahub.ui.hooks.ChatInputState
 import me.rerere.rikkahub.ui.theme.RmTheme
 import org.koin.compose.koinInject
 import me.rerere.rikkahub.ui.theme.RmSpace
-import me.rerere.rikkahub.ui.theme.RmTheme
 
 @Composable
 internal fun MediaFileInputRow(

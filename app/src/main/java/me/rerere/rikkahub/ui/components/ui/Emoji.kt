@@ -56,7 +56,6 @@ import me.rerere.rikkahub.utils.Emoji
 import me.rerere.rikkahub.utils.EmojiData
 import org.koin.compose.koinInject
 import me.rerere.rikkahub.ui.theme.RmSpace
-import me.rerere.rikkahub.ui.theme.RmTheme
 import me.rerere.rikkahub.ui.theme.RmGlyphSize
 
 @Preview

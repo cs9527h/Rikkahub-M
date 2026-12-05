@@ -62,7 +62,6 @@ import me.rerere.rikkahub.ui.theme.RmTheme
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import me.rerere.rikkahub.ui.theme.RmSpace
-import me.rerere.rikkahub.ui.theme.RmTheme
 
 /**
  * 全屏扫描二维码，识别到内容后回调一次 [onResult]。
