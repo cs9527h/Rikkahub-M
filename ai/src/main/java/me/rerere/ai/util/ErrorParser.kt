@@ -68,7 +68,8 @@ fun JsonElement.parseErrorDetail(): HttpException {
                 // 诊断里也看不出到底哪一步不对。这里只在 message 旁边补上分类码前缀。
                 val code = codeOrType()
                 if (code != null && foundField == "message") {
-                    HttpException("$code: ${detail.message}")
+                    val text = detail.message
+                    if (text.isNullOrBlank()) HttpException(code) else HttpException("$code: $text")
                 } else {
                     detail
                 }
