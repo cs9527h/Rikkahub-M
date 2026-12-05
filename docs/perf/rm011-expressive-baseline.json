@@ -5,10 +5,10 @@
   "commit": "eb831a627",
   "totals": {
     "hardcoded_color": 0,
-    "legacy_card": 54,
+    "legacy_card": 53,
     "legacy_divider": 0,
     "hardcoded_fontsize": 19,
-    "literal_spacing": 360,
+    "literal_spacing": 353,
     "literal_shape": 50
   }
 }

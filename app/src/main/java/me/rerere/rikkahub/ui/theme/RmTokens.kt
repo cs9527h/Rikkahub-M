@@ -295,6 +295,8 @@ data class RmSizeTokens(
     val avatarMedium: Int = 50,
     /** 状态点（「正在生成」指示）。 */
     val dot: Int = 4,
+    /** 列表状态点：开关、连接状态一眼可见的最小尺寸。 */
+    val statusDot: Int = 8,
     /** 抽屉展开宽度。 */
     val drawerWidth: Int = 300,
     /** 低于这个窗口高度时抽屉头部改成可滚动（既有行为）。 */

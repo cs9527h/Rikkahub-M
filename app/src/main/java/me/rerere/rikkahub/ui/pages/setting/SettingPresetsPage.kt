@@ -2,13 +2,14 @@ package me.rerere.rikkahub.ui.pages.setting
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Surface
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,20 +31,33 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Delete01
-import me.rerere.hugeicons.stroke.Refresh
-import me.rerere.hugeicons.stroke.Settings01
+import me.rerere.hugeicons.stroke.Edit02
+import me.rerere.hugeicons.stroke.MoreVertical
+import me.rerere.hugeicons.stroke.Play
+import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
+import me.rerere.rikkahub.data.ai.mcp.McpManager
+import me.rerere.rikkahub.data.ai.mcp.McpStatus
 import me.rerere.rikkahub.data.presets.PresetCatalogLoader
 import me.rerere.rikkahub.data.presets.PresetDefinition
+import me.rerere.rikkahub.data.presets.PresetExtensionState
 import me.rerere.rikkahub.data.presets.PresetInstaller
 import me.rerere.rikkahub.data.presets.PresetKind
+import me.rerere.rikkahub.data.presets.isNative
 import me.rerere.rikkahub.ui.components.nav.BackButton
+import me.rerere.rikkahub.ui.components.ui.CardGroup
+import me.rerere.rikkahub.ui.components.ui.CardGroupScope
+import me.rerere.rikkahub.ui.components.ui.ItemAction
+import me.rerere.rikkahub.ui.components.ui.ItemActionMenu
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.RmSpace
@@ -55,13 +69,15 @@ import org.koin.compose.koinInject
  * 官方预制扩展管理页。
  *
  * 预制项与用户自建项分区展示；删除/禁用写进 Settings，随备份走，
- * 升级和重启都不会把用户删掉的项加回来。
+ * 升级和重启都不会把用户删掉的项加回来。MCP 行同时显示“开关”和“真实连接状态”。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val installer = koinInject<PresetInstaller>()
+    val mcpManager = koinInject<McpManager>()
+    val runtimeStatus by mcpManager.syncingStatus.collectAsStateWithLifecycle()
     val navController = LocalNavController.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -71,21 +87,60 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
     var pendingDelete by remember { mutableStateOf<PresetDefinition?>(null) }
     var pendingRemoveAll by remember { mutableStateOf(false) }
     var configureWeread by remember { mutableStateOf(false) }
+    var showBatchMenu by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
             LargeFlexibleTopAppBar(
-                title = { Text("预制扩展") },
+                title = { Text(stringResource(R.string.setting_presets_page_title)) },
                 navigationIcon = { BackButton() },
                 actions = {
-                    IconButton(onClick = {
-                        scope.launch {
-                            val n = installer.restoreAll()
-                            snackbar.showSnackbar("已恢复 $n 个预制项")
+                    Column {
+                        IconButton(onClick = { showBatchMenu = true }) {
+                            Icon(HugeIcons.MoreVertical, stringResource(R.string.more_options))
                         }
-                    }) { Icon(HugeIcons.Refresh, "恢复全部") }
-                    IconButton(onClick = { pendingRemoveAll = true }) {
-                        Icon(HugeIcons.Delete01, "删除全部预制")
+                        DropdownMenu(
+                            expanded = showBatchMenu,
+                            onDismissRequest = { showBatchMenu = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.setting_presets_action_enable_all)) },
+                                onClick = {
+                                    showBatchMenu = false
+                                    scope.launch {
+                                        definitions.forEach { installer.setEnabled(it.id, true) }
+                                        snackbar.showSnackbar("已启用全部预制项")
+                                    }
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.setting_presets_action_disable_all)) },
+                                onClick = {
+                                    showBatchMenu = false
+                                    scope.launch {
+                                        definitions.forEach { installer.setEnabled(it.id, false) }
+                                        snackbar.showSnackbar("已停用全部预制项")
+                                    }
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("恢复全部预制项") },
+                                onClick = {
+                                    showBatchMenu = false
+                                    scope.launch {
+                                        val n = installer.restoreAll()
+                                        snackbar.showSnackbar("已恢复 $n 个预制项")
+                                    }
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("删除全部预制项") },
+                                onClick = {
+                                    showBatchMenu = false
+                                    pendingRemoveAll = true
+                                },
+                            )
+                        }
                     }
                 },
                 colors = CustomColors.topBarColors,
@@ -97,92 +152,162 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
     ) { padding ->
         LazyColumn(
             modifier = Modifier.padding(padding),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(RmTheme.spacing.screenPadding.value),
-            verticalArrangement = Arrangement.spacedBy(RmSpace.Snug.value),
+            contentPadding = PaddingValues(
+                start = RmTheme.spacing.screenPadding.value,
+                end = RmTheme.spacing.screenPadding.value,
+                top = RmTheme.spacing.screenPadding.value,
+                bottom = RmTheme.spacing.screenPadding.value,
+            ),
+            verticalArrangement = Arrangement.spacedBy(RmTheme.spacing.sectionGap.value),
         ) {
             item {
                 Text(
-                    "开箱可用的官方扩展。每个都可以单独启用、禁用、编辑、删除；删掉的不会在升级后自动回来。",
+                    stringResource(R.string.setting_presets_page_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            item { SectionTitle("Skills · ${definitions.count { it.kind == PresetKind.SKILL }}") }
-            items(definitions.filter { it.kind == PresetKind.SKILL }, key = { it.id }) { item ->
-                val state = states[item.id]
-                PresetRow(
-                    item = item,
-                    removed = state?.removed == true,
-                    disabled = state?.disabled == true,
-                    userModified = state?.userModified == true,
-                    onToggle = { enabled -> scope.launch { installer.setEnabled(item.id, enabled) } },
-                    onConfigure = {
-                        when {
-                            item.id == "skill.weread" -> configureWeread = true
-                            else -> navController.navigate(Screen.Skills)
-                        }
-                    },
-                    onTest = {
-                        scope.launch {
-                            val msg = if (item.id == "skill.weread" && settings.wereadApiKey.isBlank()) {
-                                "微信读书未配置 WEREAD_API_KEY，调用会明确报错"
-                            } else {
-                                "技能文件已就位；模型调用时按需读取正文"
-                            }
-                            snackbar.showSnackbar(msg)
-                        }
-                    },
-                    onDelete = { pendingDelete = item },
-                    onRestore = {
-                        scope.launch {
-                            installer.restore(item.id)
-                            snackbar.showSnackbar("${item.name} 已恢复")
-                        }
-                    },
-                )
+            item {
+                SectionTitle("Skills · ${definitions.count { it.kind == PresetKind.SKILL }}")
+                CardGroup {
+                    definitions.filter { it.kind == PresetKind.SKILL }.forEach { item ->
+                        val state = states[item.id]
+                        presetItem(
+                            definition = item,
+                            state = state,
+                            statusText = {
+                                stringResource(
+                                    when {
+                                        state?.removed == true -> R.string.setting_presets_state_removed
+                                        state?.disabled == true -> R.string.setting_presets_state_disabled
+                                        else -> R.string.setting_presets_state_enabled
+                                    }
+                                )
+                            },
+                            statusColor = {
+                                when {
+                                    state?.removed == true -> MaterialTheme.colorScheme.error
+                                    state?.disabled == true -> MaterialTheme.colorScheme.outline
+                                    else -> MaterialTheme.colorScheme.primary
+                                }
+                            },
+                            onToggle = { enabled -> scope.launch { installer.setEnabled(item.id, enabled) } },
+                            onConfigure = {
+                                when {
+                                    item.id == "skill.weread" -> configureWeread = true
+                                    else -> navController.navigate(Screen.Skills)
+                                }
+                            },
+                            onTest = {
+                                scope.launch {
+                                    val msg = if (item.id == "skill.weread" && settings.wereadApiKey.isBlank()) {
+                                        "微信读书未配置 WEREAD_API_KEY，调用会明确报错"
+                                    } else {
+                                        "技能文件已就位；模型调用时按需读取正文"
+                                    }
+                                    snackbar.showSnackbar(msg)
+                                }
+                            },
+                            onDelete = { pendingDelete = item },
+                            onRestore = {
+                                scope.launch {
+                                    installer.restore(item.id)
+                                    snackbar.showSnackbar("${item.name} 已恢复")
+                                }
+                            },
+                        )
+                    }
+                }
             }
-            item { SectionTitle("MCP · ${definitions.count { it.kind == PresetKind.MCP }}") }
-            items(definitions.filter { it.kind == PresetKind.MCP }, key = { it.id }) { item ->
-                val state = states[item.id]
-                PresetRow(
-                    item = item,
-                    removed = state?.removed == true,
-                    disabled = state?.disabled == true,
-                    userModified = state?.userModified == true,
-                    onToggle = { enabled -> scope.launch { installer.setEnabled(item.id, enabled) } },
-                    onConfigure = {
-                        scope.launch {
-                            installer.sync()
-                            val id = state?.serverId ?: PresetCatalogLoader.stableServerId(item.id)
-                            navController.navigate(Screen.SettingMcpDetail(id))
+            item {
+                SectionTitle("MCP · ${definitions.count { it.kind == PresetKind.MCP }}")
+                CardGroup {
+                    definitions.filter { it.kind == PresetKind.MCP }.forEach { item ->
+                        val state = states[item.id]
+                        val serverId = state?.serverId ?: PresetCatalogLoader.stableServerId(item.id)
+                        val server = settings.mcpServers.firstOrNull { it.id.toString() == serverId }
+                        val status = when {
+                            item.isNative -> McpStatus.NotConfigured(
+                                me.rerere.rikkahub.data.ai.mcp.McpConfigIssue.COVERED_BY_NATIVE
+                            )
+
+                            server == null -> McpStatus.NotConfigured(
+                                me.rerere.rikkahub.data.ai.mcp.McpConfigIssue.MISSING_URL
+                            )
+
+                            !server.commonOptions.enable -> McpStatus.Disabled
+                            else -> runtimeStatus[server.id] ?: McpStatus.Idle
                         }
-                    },
-                    onTest = {
-                        scope.launch {
-                            installer.sync()
-                            val id = state?.serverId ?: PresetCatalogLoader.stableServerId(item.id)
-                            navController.navigate(Screen.SettingMcpDetail(id))
-                        }
-                    },
-                    onDelete = { pendingDelete = item },
-                    onRestore = {
-                        scope.launch {
-                            installer.restore(item.id)
-                            snackbar.showSnackbar("${item.name} 已恢复")
-                        }
-                    },
-                )
+                        presetItem(
+                            definition = item,
+                            state = state,
+                            statusText = {
+                                when {
+                                    state?.removed == true -> stringResource(R.string.setting_presets_state_removed)
+                                    item.isNative -> stringResource(R.string.setting_presets_state_native)
+                                    server == null -> stringResource(R.string.setting_presets_state_not_installed)
+                                    else -> mcpStatusLabel(server, status)
+                                }
+                            },
+                            statusColor = {
+                                when {
+                                    state?.removed == true -> MaterialTheme.colorScheme.error
+                                    item.isNative -> MaterialTheme.colorScheme.primary
+                                    server == null -> MaterialTheme.colorScheme.outline
+                                    else -> mcpStatusColor(status)
+                                }
+                            },
+                            onToggle = { enabled -> scope.launch { installer.setEnabled(item.id, enabled) } },
+                            onConfigure = {
+                                scope.launch {
+                                    installer.sync()
+                                    if (item.isNative) {
+                                        snackbar.showSnackbar(
+                                            "顺序思考已内置：可在助手设置 → 本地工具里单独开关"
+                                        )
+                                    } else {
+                                        navController.navigate(Screen.SettingMcpDetail(serverId))
+                                    }
+                                }
+                            },
+                            onTest = {
+                                scope.launch {
+                                    installer.sync()
+                                    if (item.isNative) {
+                                        snackbar.showSnackbar("内置工具，无需网络与 Node 运行时")
+                                    } else {
+                                        val target = settings.mcpServers.firstOrNull {
+                                            it.id.toString() == serverId
+                                        }
+                                        if (target == null) {
+                                            snackbar.showSnackbar("配置尚未安装，请先启用")
+                                        } else {
+                                            navController.navigate(Screen.SettingMcpDetail(serverId))
+                                        }
+                                    }
+                                }
+                            },
+                            onDelete = { pendingDelete = item },
+                            onRestore = {
+                                scope.launch {
+                                    installer.restore(item.id)
+                                    snackbar.showSnackbar("${item.name} 已恢复")
+                                }
+                            },
+                        )
+                    }
+                }
             }
             item {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = RmTheme.spacing.inlineGap.value),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value),
                 ) {
                     TextButton(onClick = { navController.navigate(Screen.SettingMcp) }) {
-                        Text("导入自己的 MCP")
+                        Text(stringResource(R.string.setting_presets_action_add_mcp))
                     }
                     TextButton(onClick = { navController.navigate(Screen.Skills) }) {
-                        Text("管理自己的 Skills")
+                        Text(stringResource(R.string.setting_presets_action_manage_skills))
                     }
                 }
                 Row(
@@ -207,20 +332,23 @@ fun SettingPresetsPage(vm: SettingVM = koinViewModel()) {
     }
 
     pendingDelete?.let { item ->
+        val deletedMessage = stringResource(R.string.setting_presets_deleted, item.name)
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("删除 ${item.name}？") },
-            text = { Text("会停止加载并移除它的配置与本地文件。之后只能由你手动恢复；其他扩展与聊天记录不受影响。") },
+            title = { Text(stringResource(R.string.setting_presets_delete_title, item.name)) },
+            text = { Text(stringResource(R.string.setting_presets_delete_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     pendingDelete = null
                     scope.launch {
                         installer.remove(item.id)
-                        snackbar.showSnackbar("${item.name} 已删除，升级与重启都不会再自动添加")
+                        snackbar.showSnackbar(deletedMessage)
                     }
-                }) { Text("删除") }
+                }) { Text(stringResource(R.string.delete)) }
             },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("取消") } },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text(stringResource(R.string.cancel)) }
+            },
         )
     }
 
@@ -279,96 +407,90 @@ private fun SectionTitle(text: String) {
         text,
         style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(top = RmTheme.spacing.inlineGap.value),
+        modifier = Modifier.padding(bottom = RmTheme.spacing.inlineGap.value, start = 8.dp),
     )
 }
 
-@Composable
-private fun PresetRow(
-    item: PresetDefinition,
-    removed: Boolean,
-    disabled: Boolean,
-    userModified: Boolean,
+/** 紧凑行：图标 + 名称/状态 + 开关 + 更多操作；不放大段描述与协议标签。 */
+private fun CardGroupScope.presetItem(
+    definition: PresetDefinition,
+    state: PresetExtensionState?,
+    statusText: @Composable () -> String,
+    statusColor: @Composable () -> Color,
     onToggle: (Boolean) -> Unit,
     onConfigure: () -> Unit,
     onTest: () -> Unit,
     onDelete: () -> Unit,
     onRestore: () -> Unit,
 ) {
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(RmSpace.Md.value),
-            verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(item.icon.ifBlank { "•" }, style = MaterialTheme.typography.titleLarge)
-                Column(modifier = Modifier.weight(1f).padding(start = RmTheme.spacing.inlineGap.value)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(item.name, style = MaterialTheme.typography.titleMedium)
-                        if (removed) {
-                            Text(" 已删除", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
-                        } else if (disabled) {
-                            Text(" 已禁用", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        if (userModified) {
-                            Text(" 已自定义", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                    Text(
-                        item.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = !removed && !disabled,
-                    enabled = !removed,
-                    onCheckedChange = onToggle,
-                )
-            }
+    val removed = state?.removed == true
+    val disabled = state?.disabled == true
+    item(
+        onClick = if (removed) null else onConfigure,
+        leadingContent = {
+            Text(definition.icon.ifBlank { "•" }, style = MaterialTheme.typography.titleMedium)
+        },
+        headlineContent = {
             Text(
-                buildString {
-                    append("v${item.version} · ${item.category} · ")
-                    append(
-                        when (item.auth) {
-                            me.rerere.rikkahub.data.presets.PresetAuth.NONE -> "无需授权"
-                            me.rerere.rikkahub.data.presets.PresetAuth.API_KEY -> "需要 ${item.authField ?: "API Key"}"
-                            me.rerere.rikkahub.data.presets.PresetAuth.OAUTH -> "需要 OAuth 登录"
-                            me.rerere.rikkahub.data.presets.PresetAuth.PAT -> "需要个人访问令牌"
-                        }
-                    )
-                    if (!item.available) append(" · 当前不可用")
-                    item.dependency?.let { append(" · 依赖 $it") }
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = definition.name,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            if (item.sourceUrl.isNotBlank()) {
+        },
+        supportingContent = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
+            ) {
                 Text(
-                    item.sourceUrl,
-                    style = MaterialTheme.typography.labelSmall,
+                    text = statusText(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = statusColor(),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.primary,
                 )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)) {
-                if (removed) {
-                    TextButton(onClick = onRestore) { Text("恢复") }
-                } else {
-                    TextButton(onClick = onConfigure, enabled = item.available) {
-                        Icon(HugeIcons.Settings01, null)
-                        Text(" 配置")
-                    }
-                    TextButton(onClick = onTest, enabled = item.available) { Text("测试") }
-                    TextButton(onClick = onDelete) { Text("删除") }
+                if (state?.userModified == true) {
+                    Text(
+                        text = stringResource(R.string.setting_presets_state_modified),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
                 }
             }
-        }
-    }
+        },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (removed) {
+                    TextButton(onClick = onRestore) {
+                        Text(stringResource(R.string.setting_presets_action_restore))
+                    }
+                } else {
+                    Switch(
+                        checked = !disabled,
+                        onCheckedChange = onToggle,
+                    )
+                    ItemActionMenu(
+                        actions = listOf(
+                            ItemAction(
+                                text = stringResource(R.string.setting_mcp_action_configure),
+                                icon = HugeIcons.Edit02,
+                                onClick = onConfigure,
+                            ),
+                            ItemAction(
+                                text = stringResource(R.string.setting_presets_action_test),
+                                icon = HugeIcons.Play,
+                                onClick = onTest,
+                            ),
+                            ItemAction(
+                                text = stringResource(R.string.delete),
+                                icon = HugeIcons.Delete01,
+                                destructive = true,
+                                onClick = onDelete,
+                            ),
+                        )
+                    )
+                }
+            }
+        },
+    )
 }
