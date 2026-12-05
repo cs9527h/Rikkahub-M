@@ -720,6 +720,7 @@
   <string name="setting_page_about">About</string>
   <string name="setting_page_about_desc">Intro, version, license and migration status</string>
   <string name="setting_page_assistant">Assistant</string>
+  <string name="setting_page_assistant_desc">Manage assistants, their personas and models</string>
   <string name="setting_page_built_in_tools">Built-in Tools</string>
   <string name="setting_page_built_in_tools_desc">Select built-in tools supported by the model. These tools are directly provided by the API without requiring app support. Currently, this feature is only supported by the official Gemini API.</string>
   <string name="setting_page_built_in_tools_image_generation">Image Generation</string>
@@ -739,9 +740,14 @@
   <string name="setting_page_config_api_desc">You haven\'t configured API and model yet, please configure first</string>
   <string name="setting_page_config_api_title">Please configure API and model</string>
   <string name="setting_page_data_backup">Data Backup</string>
+  <string name="setting_page_data_backup_desc">Export, import and cloud backup</string>
   <string name="setting_page_data_settings">Data Settings</string>
   <string name="setting_page_default_model">Default Model and Prompt</string>
+  <string name="setting_page_default_model_desc">Model and prompt used when starting a new chat</string>
+  <string name="setting_page_extensions_connections">Extensions &amp; Connections</string>
+  <string name="setting_page_extensions_desc">Memory, prompts and skills</string>
   <string name="setting_page_preferences">Preferences</string>
+  <string name="setting_page_preferences_desc">Theme, notifications and interface</string>
   <string name="setting_page_preferences_theme">Theme</string>
   <string name="setting_page_preferences_theme_desc">Dynamic color, theme, AMOLED dark mode</string>
   <string name="setting_page_preferences_notification">Notifications</string>
@@ -770,6 +776,7 @@
   <string name="setting_page_no_share_app">No sharing app found</string>
   <string name="setting_page_providers">Providers</string>
   <string name="setting_page_providers_desc">Configure AI providers</string>
+  <string name="setting_page_quick_start_desc">A short guide to get started</string>
   <string name="setting_page_search_add_provider">Add Provider</string>
   <string name="setting_page_search_common_options">Common Options</string>
   <string name="setting_page_search_config">Configuration</string>
@@ -784,6 +791,8 @@
   <string name="setting_page_share_desc">Share this app with friends</string>
   <string name="setting_page_theme_setting">Theme</string>
   <string name="setting_page_theme_setting_desc">Customize app color scheme</string>
+  <string name="setting_presets_desc">Official MCP and Skills, each can be enabled, removed or restored</string>
+  <string name="setting_presets_title">Preset Extensions</string>
   <string name="setting_theme_page_preset_themes">Preset Themes</string>
   <string name="setting_theme_page_custom_themes">Custom Themes</string>
   <string name="setting_theme_page_add_theme">New</string>

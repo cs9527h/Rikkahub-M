@@ -710,6 +710,7 @@
   <string name="setting_page_about">เกี่ยวกับ</string>
   <string name="setting_page_about_desc">เกี่ยวกับแอปนี้</string>
   <string name="setting_page_assistant">ผู้ช่วย</string>
+  <string name="setting_page_assistant_desc">จัดการผู้ช่วย บุคลิก และโมเดล</string>
   <string name="setting_page_built_in_tools">เครื่องมือในตัว</string>
   <string name="setting_page_built_in_tools_desc">เลือกเครื่องมือในตัวที่โมเดลรองรับ เครื่องมือเหล่านี้ให้บริการโดยตรงผ่าน API โดยไม่ต้องอาศัยการสนับสนุนจากแอป ปัจจุบันฟีเจอร์นี้รองรับเฉพาะ Gemini API อย่างเป็นทางการเท่านั้น</string>
   <string name="setting_page_built_in_tools_image_generation">การสร้างภาพ</string>
@@ -729,9 +730,14 @@
   <string name="setting_page_config_api_desc">คุณยังไม่ได้กำหนดค่า API และโมเดล โปรดกำหนดค่าก่อน</string>
   <string name="setting_page_config_api_title">โปรดกำหนดค่า API และโมเดล</string>
   <string name="setting_page_data_backup">สำรองข้อมูล</string>
+  <string name="setting_page_data_backup_desc">ส่งออก นำเข้า และสำรองข้อมูลบนคลาวด์</string>
   <string name="setting_page_data_settings">การตั้งค่าข้อมูล</string>
   <string name="setting_page_default_model">โมเดลและพรอมต์เริ่มต้น</string>
+  <string name="setting_page_default_model_desc">โมเดลและพรอมป์ที่ใช้เมื่อเริ่มแชทใหม่</string>
+  <string name="setting_page_extensions_connections">ส่วนขยายและการเชื่อมต่อ</string>
+  <string name="setting_page_extensions_desc">ความจำ พรอมป์ และสกิล</string>
   <string name="setting_page_preferences">ค่ากำหนด</string>
+  <string name="setting_page_preferences_desc">ธีม การแจ้งเตือน และอินเทอร์เฟซ</string>
   <string name="setting_page_preferences_theme">ธีม</string>
   <string name="setting_page_preferences_theme_desc">สีไดนามิก ธีม โหมดมืด AMOLED</string>
   <string name="setting_page_preferences_notification">การแจ้งเตือน</string>
@@ -760,6 +766,7 @@
   <string name="setting_page_no_share_app">ไม่พบแอปสำหรับแชร์</string>
   <string name="setting_page_providers">ผู้ให้บริการ</string>
   <string name="setting_page_providers_desc">กำหนดค่าผู้ให้บริการ AI</string>
+  <string name="setting_page_quick_start_desc">คู่มือสั้น ๆ เพื่อเริ่มใช้งาน</string>
   <string name="setting_page_search_add_provider">เพิ่มผู้ให้บริการ</string>
   <string name="setting_page_search_common_options">ตัวเลือกทั่วไป</string>
   <string name="setting_page_search_config">การกำหนดค่า</string>
@@ -774,6 +781,8 @@
   <string name="setting_page_share_desc">แชร์แอปนี้ให้เพื่อน</string>
   <string name="setting_page_theme_setting">ธีม</string>
   <string name="setting_page_theme_setting_desc">ปรับแต่งชุดสีของแอป</string>
+  <string name="setting_presets_desc">MCP และ Skills สำเร็จรูปจากทางการ เปิด ปิด ลบ หรือกู้คืนได้ทีละรายการ</string>
+  <string name="setting_presets_title">ส่วนขยายสำเร็จรูป</string>
   <string name="setting_theme_page_preset_themes">ธีมสำเร็จรูป</string>
   <string name="setting_theme_page_custom_themes">ธีมกำหนดเอง</string>
   <string name="setting_theme_page_add_theme">สร้างใหม่</string>
