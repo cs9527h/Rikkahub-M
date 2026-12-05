@@ -269,7 +269,7 @@ private fun McpServerRow(
     // 冲突取舍：保留 master 的 Surface 容器（RM-011 收敛要求列表项走 Surface + 形状标度，
     // 裸 Material3 Card 已在基线里清零），内容用分支的「状态色圆点 + 单行状态」布局。
     Surface(
-        onClick = { onEdit(item) },
+        onClick = { onEdit() },
         modifier = modifier,
         color = CustomColors.listItemColors.containerColor,
         shape = RoundedCornerShape(RmTheme.shapes.md.dp),
