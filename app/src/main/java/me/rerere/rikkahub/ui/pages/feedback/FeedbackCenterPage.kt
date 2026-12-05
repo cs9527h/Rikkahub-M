@@ -8,8 +8,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
@@ -25,12 +28,12 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -41,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
@@ -60,11 +65,15 @@ import me.rerere.rikkahub.ui.theme.RmTheme
  */
 internal fun shouldRefreshOnResume(firstResume: Boolean): Boolean = !firstResume
 
+/** 滚动到距底部还有这么多项时提前续页，与点击「加载更多」共用同一套单飞保护。 */
+private const val SCROLL_PREFETCH_DISTANCE = 3
+
 /**
  * #695 反馈中心。
  *
  * 「全部」= 公告 + 服务端公开信息流（只读摘要，没有正文/联系方式/截图）；
  * 「我的」= 本机保存的查询凭证逐条查状态，点进去可以补充说明或删除。
+ * 三个信息流切片（公开流 / 我的 / 公告）各自独立保存，互不串写。
  */
 @Composable
 fun FeedbackCenterPage() {
@@ -75,33 +84,55 @@ fun FeedbackCenterPage() {
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var query by rememberSaveable { mutableStateOf("") }
-    var publicItems by remember { mutableStateOf<List<PublicFeedbackItem>>(emptyList()) }
-    var announcements by remember { mutableStateOf<List<Announcement>>(emptyList()) }
-    var mine by remember { mutableStateOf<List<FeedbackItem>>(emptyList()) }
-    var cursor by remember { mutableLongStateOf(0L) }
-    var loading by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf(false) }
+    var center by remember { mutableStateOf(FeedbackCenterState()) }
+    val listState = rememberLazyListState()
+    var publicJob by remember { mutableStateOf<Job?>(null) }
+    var mineJob by remember { mutableStateOf<Job?>(null) }
 
-    suspend fun loadPublic(reset: Boolean) {
-        if (loading) return
-        loading = true
-        error = false
-        repository.publicFeed(query = query, before = cursor.takeIf { !reset && it > 0 })
-            .onSuccess {
-                publicItems = if (reset) it.items else publicItems + it.items
-                cursor = it.items.lastOrNull()?.cursor ?: 0L
-            }
-            .onFailure { error = true }
-        loading = false
+    fun loadPublic(reset: Boolean) {
+        val next = center.public.begin(reset) ?: return
+        val requestId = next.requestId
+        val before = if (reset) null else next.cursor
+        val beforePinned = if (reset) null else next.cursorPinned
+        val querySnapshot = next.query
+        center = center.copy(public = next)
+        // 刷新会取消尚未回来的「加载更多」，避免两个分页响应抢同一个列表。
+        if (reset) publicJob?.cancel()
+        publicJob = scope.launch {
+            val result = repository.publicFeed(
+                query = querySnapshot,
+                before = before,
+                beforePinned = beforePinned,
+            )
+            center = center.copy(public = center.public.applyResult(result, reset, requestId))
+        }
     }
 
-    suspend fun loadMine() {
-        loading = true
-        error = false
-        runCatching { repository.refreshMine() }
-            .onSuccess { mine = it }
-            .onFailure { error = true }
-        loading = false
+    fun loadMine() {
+        if (center.mineRefreshing) return
+        mineJob?.cancel()
+        center = center.copy(mineRefreshing = true, mineFailed = false)
+        mineJob = scope.launch {
+            runCatching { repository.refreshMine() }
+                .onSuccess { center = center.replaceMine(it) }
+                .onFailure { center = center.copy(mineRefreshing = false, mineFailed = true) }
+        }
+    }
+
+    // 公告只拉一次，公开流刷新/失败都不改动它。
+    LaunchedEffect(Unit) {
+        center = center.setAnnouncements(repository.announcements().getOrDefault(emptyList()))
+    }
+
+    LaunchedEffect(tab, query) {
+        if (tab == 0) {
+            center = center.copy(public = center.public.forQuery(query))
+            loadPublic(reset = true)
+        } else {
+            publicJob?.cancel()
+            center = center.copy(public = center.public.abandonRequest())
+            loadMine()
+        }
     }
 
     // 从提交页 / 详情页返回时重新拉一次当前页签，否则新提交或刚删除的条目要杀进程才出现
@@ -111,9 +142,7 @@ fun FeedbackCenterPage() {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 if (shouldRefreshOnResume(firstResume)) {
-                    scope.launch {
-                        if (tab == 0) loadPublic(reset = true) else loadMine()
-                    }
+                    if (tab == 0) loadPublic(reset = true) else loadMine()
                 } else {
                     firstResume = false
                 }
@@ -121,16 +150,6 @@ fun FeedbackCenterPage() {
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    LaunchedEffect(tab, query) {
-        if (tab == 0) {
-            announcements = repository.announcements().getOrDefault(emptyList())
-            cursor = 0L
-            loadPublic(reset = true)
-        } else {
-            loadMine()
-        }
     }
 
     Scaffold(
@@ -175,82 +194,158 @@ fun FeedbackCenterPage() {
                     label = { Text(stringResource(R.string.feedback_search_hint)) },
                     shape = MaterialTheme.shapes.large,
                 )
+                PublicFeedContent(
+                    state = center.public,
+                    announcements = center.announcements,
+                    listState = listState,
+                    showAnnouncements = query.isBlank(),
+                    onRefresh = { loadPublic(reset = true) },
+                    onLoadMore = { loadPublic(reset = false) },
+                )
+            } else {
+                MineFeedContent(
+                    items = center.mine,
+                    refreshing = center.mineRefreshing,
+                    failed = center.mineFailed,
+                    onRefresh = { loadMine() },
+                    onOpen = { publicId -> navController.navigate(Screen.FeedbackDetail(publicId)) },
+                )
             }
-            when {
-                loading && publicItems.isEmpty() && mine.isEmpty() -> Box(
-                    Modifier.fillMaxSize(),
+        }
+    }
+}
+
+@Composable
+internal fun PublicFeedContent(
+    state: PublicFeedState,
+    announcements: List<Announcement>,
+    listState: LazyListState,
+    showAnnouncements: Boolean,
+    onRefresh: () -> Unit,
+    onLoadMore: () -> Unit,
+) {
+    // 滚到接近底部自动续页；按钮只是可见的兜底，两者共用同一套单飞保护。
+    LaunchedEffect(listState, state.hasMore, state.items.size) {
+        snapshotFlow {
+            val info = listState.layoutInfo
+            (info.visibleItemsInfo.lastOrNull()?.index ?: -1) to info.totalItemsCount
+        }.distinctUntilChanged().collect { (lastVisible, total) ->
+            if (total > 0 && lastVisible >= total - SCROLL_PREFETCH_DISTANCE) onLoadMore()
+        }
+    }
+    if (state.items.isEmpty() && state.refreshing) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Snug.value),
+    ) {
+        if (state.refreshFailed && state.items.isNotEmpty()) {
+            item("refresh-failed") { LoadFailedBanner(onRetry = onRefresh) }
+        }
+        if (showAnnouncements && announcements.isNotEmpty()) {
+            item("announcements") {
+                Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
+                    Text(
+                        text = stringResource(R.string.feedback_announcements),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    announcements.forEach { AnnouncementCard(it) }
+                }
+            }
+        }
+        if (state.items.isEmpty() && state.refreshFailed) {
+            item("error") { LoadErrorBlock(onRetry = onRefresh) }
+        } else if (state.items.isEmpty() && !state.refreshing) {
+            item("empty") {
+                Text(
+                    text = stringResource(R.string.feedback_empty),
+                    modifier = Modifier.padding(vertical = 32.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        items(state.items, key = { it.publicId }) { item ->
+            PublicFeedbackCard(item)
+        }
+        when {
+            state.loadingMore -> item("loading-more") {
+                Box(
+                    Modifier.fillMaxWidth().padding(RmSpace.Md.value),
                     contentAlignment = Alignment.Center,
-                ) { CircularProgressIndicator() }
+                ) { CircularProgressIndicator(Modifier.size(20.dp)) }
+            }
 
-                error -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(stringResource(R.string.feedback_load_failed), color = MaterialTheme.colorScheme.error)
-                        TextButton(onClick = {
-                            scope.launch { if (tab == 0) loadPublic(reset = true) else loadMine() }
-                        }) { Text(stringResource(R.string.feedback_retry)) }
-                    }
-                }
-
-                tab == 0 -> LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(RmSpace.Snug.value),
-                ) {
-                    if (query.isBlank() && announcements.isNotEmpty()) {
-                        item("announcements") {
-                            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
-                                Text(
-                                    text = stringResource(R.string.feedback_announcements),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                announcements.forEach { AnnouncementCard(it) }
-                            }
-                        }
-                    }
-                    if (publicItems.isEmpty()) {
-                        item("empty") {
-                            Text(
-                                text = stringResource(R.string.feedback_empty),
-                                modifier = Modifier.padding(vertical = 32.dp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    items(publicItems, key = { it.publicId }) { item ->
-                        PublicFeedbackCard(item)
-                    }
-                    if (publicItems.isNotEmpty()) {
-                        item("more") {
-                            TextButton(
-                                onClick = { scope.launch { loadPublic(reset = false) } },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) { Text(stringResource(R.string.feedback_load_more)) }
-                        }
-                    }
-                }
-
-                else -> LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(RmSpace.Snug.value),
-                ) {
-                    if (mine.isEmpty()) {
-                        item("empty") {
-                            Text(
-                                text = stringResource(R.string.feedback_mine_empty),
-                                modifier = Modifier.padding(vertical = 32.dp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    items(mine, key = { it.publicId }) { item ->
-                        MyFeedbackCard(item) {
-                            navController.navigate(Screen.FeedbackDetail(item.publicId))
-                        }
-                    }
+            state.loadMoreFailed -> item("more-failed") { LoadFailedBanner(onRetry = onLoadMore) }
+            state.hasMore -> item("more") {
+                TextButton(onClick = onLoadMore, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.feedback_load_more))
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun MineFeedContent(
+    items: List<FeedbackItem>,
+    refreshing: Boolean,
+    failed: Boolean,
+    onRefresh: () -> Unit,
+    onOpen: (String) -> Unit,
+) {
+    if (items.isEmpty() && refreshing) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Snug.value),
+    ) {
+        if (items.isEmpty() && failed) {
+            item("error") { LoadErrorBlock(onRetry = onRefresh) }
+        } else if (items.isEmpty()) {
+            item("empty") {
+                Text(
+                    text = stringResource(R.string.feedback_mine_empty),
+                    modifier = Modifier.padding(vertical = 32.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        items(items, key = { it.publicId }) { item ->
+            MyFeedbackCard(item) { onOpen(item.publicId) }
+        }
+    }
+}
+
+@Composable
+private fun LoadFailedBanner(onRetry: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = RmSpace.Xs.value),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.feedback_load_failed), color = MaterialTheme.colorScheme.error)
+        TextButton(onClick = onRetry) { Text(stringResource(R.string.feedback_retry)) }
+    }
+}
+
+@Composable
+private fun LoadErrorBlock(onRetry: () -> Unit) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(R.string.feedback_load_failed), color = MaterialTheme.colorScheme.error)
+            TextButton(onClick = onRetry) { Text(stringResource(R.string.feedback_retry)) }
         }
     }
 }
@@ -341,7 +436,7 @@ private fun MyFeedbackCard(item: FeedbackItem, onClick: () -> Unit) {
                 Text(
                     text = feedbackCategoryLabel(item.categoryEnum),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.primary,
                 )
                 Text(
                     text = formatFeedbackTime(item.createdAt),
@@ -393,8 +488,8 @@ fun feedbackStatusLabel(status: me.rerere.rikkahub.data.feedback.FeedbackStatus)
 fun feedbackCategoryLabel(category: me.rerere.rikkahub.data.feedback.FeedbackCategory): String = stringResource(
     when (category) {
         me.rerere.rikkahub.data.feedback.FeedbackCategory.BUG -> R.string.feedback_category_bug
-        me.rerere.rikkahub.data.feedback.FeedbackCategory.FEATURE -> R.string.feedback_category_feature
         me.rerere.rikkahub.data.feedback.FeedbackCategory.UI -> R.string.feedback_category_ui
+        me.rerere.rikkahub.data.feedback.FeedbackCategory.FEATURE -> R.string.feedback_category_feature
         me.rerere.rikkahub.data.feedback.FeedbackCategory.PERFORMANCE -> R.string.feedback_category_performance
         me.rerere.rikkahub.data.feedback.FeedbackCategory.OTHER -> R.string.feedback_category_other
     }
@@ -420,7 +515,7 @@ fun FeedbackStatusBadge(status: me.rerere.rikkahub.data.feedback.FeedbackStatus)
         Text(
             text = feedbackStatusLabel(status),
             style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
         )
     }
 }

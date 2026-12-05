@@ -484,29 +484,52 @@ def delete_feedback(connection, feedback_id: int) -> None:
     connection.execute("DELETE FROM feedback WHERE id = ?", (feedback_id,))
 
 
+def _pinned_page_clause(
+    before_id: int | None,
+    before_pinned: bool | None,
+    params: list[Any],
+) -> str:
+    """置顶 + 主键的复合游标。
+
+    旧客户端只传 `before=<id>`：退化为「跳过置顶、只看 id 更小的行」，避免置顶条目
+    在每一页重复。新客户端同时传 `before_pinned`，置顶行按 (pinned, id) 正确翻页，
+    即使置顶数量超过一页也不会丢条目。
+    """
+    if before_id is None:
+        return ""
+    if before_pinned is None:
+        params.append(before_id)
+        return "AND pinned = 0 AND id < ? "
+    pinned_value = 1 if before_pinned else 0
+    params.extend([pinned_value, pinned_value, before_id])
+    return "AND (pinned < ? OR (pinned = ? AND id < ?)) "
+
+
 def list_public(
     connection,
     *,
     limit: int,
     before_id: int | None,
+    before_pinned: bool | None = None,
     query: str | None,
-) -> list[dict[str, Any]]:
+) -> tuple[list[dict[str, Any]], bool]:
     limit = max(1, min(limit, MAX_PAGE))
     sql = (
         "SELECT * FROM feedback WHERE visibility = 'public' "
         "AND status != 'resolved' "
     )
     params: list[Any] = []
-    if before_id:
-        sql += "AND id < ? "
-        params.append(before_id)
+    sql += _pinned_page_clause(before_id, before_pinned, params)
     if query:
         sql += "AND body LIKE ? "
         params.append(f"%{query}%")
     # 置顶只在公开流里生效：管理员用它把公告性反馈顶到最前，不影响「我的」。
+    # 多取一条判断是否还有下一页，客户端不必靠「空页」猜结尾。
     sql += "ORDER BY pinned DESC, id DESC LIMIT ?"
-    params.append(limit)
+    params.append(limit + 1)
     rows = connection.execute(sql, params).fetchall()
+    has_more = len(rows) > limit
+    rows = rows[:limit]
     items = []
     for row in rows:
         replies = connection.execute(
@@ -527,7 +550,7 @@ def list_public(
                 "cursor": row["id"],
             }
         )
-    return items
+    return items, has_more
 
 
 def list_admin(
@@ -538,7 +561,8 @@ def list_admin(
     query: str | None,
     limit: int,
     before_id: int | None,
-) -> list[dict[str, Any]]:
+    before_pinned: bool | None = None,
+) -> tuple[list[dict[str, Any]], bool]:
     limit = max(1, min(limit, MAX_PAGE))
     sql = "SELECT * FROM feedback WHERE 1 = 1 "
     params: list[Any] = []
@@ -551,12 +575,12 @@ def list_admin(
     if query:
         sql += "AND (body LIKE ? OR title LIKE ? OR public_id LIKE ?) "
         params.extend([f"%{query}%", f"%{query}%", f"%{query.upper()}%"])
-    if before_id:
-        sql += "AND id < ? "
-        params.append(before_id)
+    sql += _pinned_page_clause(before_id, before_pinned, params)
     sql += "ORDER BY pinned DESC, id DESC LIMIT ?"
-    params.append(limit)
+    params.append(limit + 1)
     rows = connection.execute(sql, params).fetchall()
+    has_more = len(rows) > limit
+    rows = rows[:limit]
     items = []
     for row in rows:
         items.append(
@@ -573,7 +597,7 @@ def list_admin(
                 "cursor": row["id"],
             }
         )
-    return items
+    return items, has_more
 
 
 def feedback_stats(connection) -> dict[str, Any]:
@@ -740,13 +764,22 @@ def register(
     def public_feed(
         limit: int = Query(default=20),
         before: int | None = Query(default=None),
+        before_pinned: bool | None = Query(default=None),
         q: str | None = Query(default=None, max_length=60),
     ) -> dict[str, Any]:
         with db.connect() as connection:
-            items = list_public(
-                connection, limit=limit, before_id=before, query=clean_text(q) if q else None
+            items, has_more = list_public(
+                connection,
+                limit=limit,
+                before_id=before,
+                before_pinned=before_pinned,
+                query=clean_text(q) if q else None,
             )
-        return {"items": items}
+        return {
+            "items": items,
+            "has_more": has_more,
+            "next_cursor": items[-1]["cursor"] if items else None,
+        }
 
     @app.get("/v1/feedback/announcements")
     def public_announcements() -> dict[str, Any]:
@@ -802,22 +835,27 @@ def register(
         q: str | None = Query(default=None, max_length=60),
         limit: int = Query(default=20),
         before: int | None = Query(default=None),
+        before_pinned: bool | None = Query(default=None),
     ) -> dict[str, Any]:
         if status_filter and status_filter not in STATUSES:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "status 非法")
         if category and category not in CATEGORIES:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "category 非法")
         with db.connect() as connection:
+            items, has_more = list_admin(
+                connection,
+                status_filter=status_filter,
+                category=category,
+                query=clean_text(q) if q else None,
+                limit=limit,
+                before_id=before,
+                before_pinned=before_pinned,
+            )
             return {
-                "items": list_admin(
-                    connection,
-                    status_filter=status_filter,
-                    category=category,
-                    query=clean_text(q) if q else None,
-                    limit=limit,
-                    before_id=before,
-                ),
+                "items": items,
                 "stats": feedback_stats(connection),
+                "has_more": has_more,
+                "next_cursor": items[-1]["cursor"] if items else None,
             }
 
     @app.get("/admin/api/feedback/{feedback_id}", dependencies=[admin_gate()])

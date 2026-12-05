@@ -206,4 +206,25 @@ class FeedbackContractTest {
         assertEquals(8, policy.minBodyChars)
         assertEquals(2_000, policy.maxBodyChars)
     }
+
+    @Test
+    fun `public feed response decodes has_more and next_cursor contract fields`() {
+        val body = """
+            {"items":[{"public_id":"FB-AAA","category":"bug","status":"open",
+             "created_at":"2026-12-05T10:00:00","excerpt":"正文","pinned":false,"replies":0,"cursor":7}],
+             "has_more":true,"next_cursor":7}
+        """.trimIndent()
+        val response = json.decodeFromString(PublicFeedResponse.serializer(), body)
+        assertEquals(1, response.items.size)
+        assertEquals(true, response.hasMore)
+        assertEquals(7L, response.nextCursor)
+    }
+
+    @Test
+    fun `legacy public feed response without has_more stays nullable`() {
+        val body = """{"items":[]}"""
+        val response = json.decodeFromString(PublicFeedResponse.serializer(), body)
+        assertNull(response.hasMore)
+        assertNull(response.nextCursor)
+    }
 }

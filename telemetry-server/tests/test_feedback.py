@@ -141,6 +141,84 @@ def test_public_feed_can_search(tmp_path, monkeypatch):
     assert len(items) == 1
 
 
+def _pin_feedback(client: TestClient, public_id: str) -> None:
+    listing = client.get("/admin/api/feedback", headers=admin_headers()).json()["items"]
+    feedback_id = next(item["id"] for item in listing if item["public_id"] == public_id)
+    resp = client.patch(
+        f"/admin/api/feedback/{feedback_id}", json={"pinned": True}, headers=admin_headers()
+    )
+    assert resp.status_code == 200, resp.text
+
+
+def test_public_feed_paginates_compound_cursor_without_duplicates_or_loss(
+    tmp_path, monkeypatch
+):
+    client = make_client(tmp_path, monkeypatch)
+    # 5 条公开反馈，前 2 条置顶；每页 2 条，跨多页翻完。
+    created = [submit(client, visibility="public", body=f"公开反馈编号 {i}。") for i in range(5)]
+    for record in created[:2]:
+        _pin_feedback(client, record["public_id"])
+
+    seen: list[str] = []
+    next_cursor: object = None
+    next_pinned: object = None
+    pages = 0
+    while True:
+        params: dict[str, object] = {"limit": 2}
+        if next_cursor is not None:
+            params["before"] = next_cursor
+            if next_pinned is not None:
+                params["before_pinned"] = next_pinned
+        body = client.get("/v1/feedback/public", params=params).json()
+        items = body["items"]
+        assert "has_more" in body
+        assert "next_cursor" in body
+        if not items:
+            break
+        seen.extend(item["public_id"] for item in items)
+        last = items[-1]
+        next_cursor = last["cursor"]
+        next_pinned = last["pinned"]
+        pages += 1
+        if not body["has_more"]:
+            break
+        if pages > 10:
+            pytest.fail("游标未收敛，分页死循环")
+
+    assert len(seen) == 5
+    assert len(set(seen)) == 5, "跨页不允许出现重复编号"
+    first_page = client.get("/v1/feedback/public", params={"limit": 2}).json()["items"]
+    assert all(item["pinned"] for item in first_page)
+
+
+def test_public_feed_short_page_hides_more_and_keeps_cursor(tmp_path, monkeypatch):
+    client = make_client(tmp_path, monkeypatch)
+    submit(client, visibility="public", body="只有一条公开反馈。")
+    body = client.get("/v1/feedback/public", params={"limit": 20}).json()
+    assert body["has_more"] is False
+    assert body["next_cursor"] is not None
+
+
+def test_public_feed_empty_result_has_no_more_and_null_cursor(tmp_path, monkeypatch):
+    client = make_client(tmp_path, monkeypatch)
+    empty = client.get("/v1/feedback/public", params={"limit": 20}).json()
+    assert empty["items"] == []
+    assert empty["has_more"] is False
+    assert empty["next_cursor"] is None
+
+
+def test_legacy_before_only_cursor_keeps_pages_disjoint(tmp_path, monkeypatch):
+    client = make_client(tmp_path, monkeypatch)
+    created = [submit(client, visibility="public", body=f"公开反馈 {i}。") for i in range(3)]
+    _pin_feedback(client, created[0]["public_id"])
+    first = client.get("/v1/feedback/public", params={"limit": 2}).json()["items"]
+    second = client.get(
+        "/v1/feedback/public", params={"limit": 2, "before": first[-1]["cursor"]}
+    ).json()["items"]
+    overlap = {i["public_id"] for i in first} & {i["public_id"] for i in second}
+    assert overlap == set()
+
+
 # --------------------------------------------------------------------------- #
 # 输入校验与限流
 # --------------------------------------------------------------------------- #
