@@ -1,0 +1,186 @@
+name: Deploy telemetry server
+
+# 生产服务（https://8.133.167.195/telemetry：匿名技术诊断 + 帮助与反馈）的部署入口。
+#
+# 为什么需要它：服务端修复（#756 的 crash/crash_code、#765 的指标上限口径、#748 的反馈分页）
+# 只用「代码已合入 master」不能证明线上恢复——用户看到的仍然是 400。
+# 这条 workflow 把「备份 → 同步代码 → 重建容器 → 真实请求自检 → 清理合成数据」做成一次
+# 可复核的动作，job log 就是部署证据。
+#
+# 只允许手动触发：每次部署都会重启生产容器，不能因为某个 PR 改了 telemetry-server/ 就自动执行。
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: '本次部署原因（写进 job summary）'
+        required: false
+        default: 'manual'
+        type: string
+      mode:
+        description: 'deploy=备份+同步+重建+自检；cleanup=只清理 9.9.9 合成测试记录'
+        required: false
+        default: deploy
+        type: choice
+        options:
+          - deploy
+          - cleanup
+
+concurrency:
+  group: deploy-telemetry
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  BASE_URL: https://8.133.167.195/telemetry
+
+jobs:
+  deploy:
+    name: Deploy and verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Guard secrets
+        env:
+          KEY: ${{ secrets.MIRROR_SSH_KEY }}
+          HOST: ${{ secrets.MIRROR_HOST }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEY:-}" ]; then
+            echo "::error::缺少 MIRROR_SSH_KEY，无法部署（不跳过，避免静默失败）"
+            exit 1
+          fi
+          echo "host=${HOST:-root@8.133.167.195}" >> "$GITHUB_STEP_SUMMARY"
+          echo "mode=${{ inputs.mode }}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Configure ssh
+        env:
+          KEY: ${{ secrets.MIRROR_SSH_KEY }}
+          HOST: ${{ secrets.MIRROR_HOST }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          H="${HOST:-root@8.133.167.195}"
+          printf 'Host %s\n  IdentityFile ~/.ssh/id_deploy\n  StrictHostKeyChecking accept-new\n  UserKnownHostsFile ~/.ssh/known_hosts_deploy\n  ConnectTimeout 20\n' "${H#*@}" >> ~/.ssh/config
+          ssh -o BatchMode=yes "$H" 'echo ssh-ok; hostname; docker compose version | head -1'
+
+      - name: Locate compose directory
+        id: locate
+        env:
+          HOST: ${{ secrets.MIRROR_HOST }}
+        run: |
+          set -euo pipefail
+          H="${HOST:-root@8.133.167.195}"
+          DIR=$(ssh "$H" 'docker inspect telemetry --format "{{ index .Config.Labels \"com.docker.compose.project.working_dir\" }}" 2>/dev/null || true')
+          if [ -z "$DIR" ]; then
+            DIR=$(ssh "$H" 'for c in /opt/rm-telemetry /opt/telemetry /opt/rikkahub/telemetry-server /root/telemetry-server /srv/telemetry-server; do [ -f "$c/docker-compose.yml" ] && echo "$c" && break; done')
+          fi
+          [ -n "$DIR" ] || { echo "::error::服务器上找不到 telemetry 的 compose 目录"; exit 1; }
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+          echo "compose dir: $DIR" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Cleanup synthetic rows only
+        if: ${{ inputs.mode == 'cleanup' }}
+        env:
+          HOST: ${{ secrets.MIRROR_HOST }}
+          DIR: ${{ steps.locate.outputs.dir }}
+        run: |
+          set -euo pipefail
+          H="${HOST:-root@8.133.167.195}"
+          ssh "$H" "cd '$DIR' && docker compose exec -T telemetry python -m app.deploy_tools cleanup-synthetic --version 9.9.9"
+
+      - name: Preflight and backup
+        if: ${{ inputs.mode == 'deploy' }}
+        env:
+          HOST: ${{ secrets.MIRROR_HOST }}
+          DIR: ${{ steps.locate.outputs.dir }}
+        run: |
+          set -euo pipefail
+          H="${HOST:-root@8.133.167.195}"
+          ssh "$H" "cd '$DIR' && test -f .env && ls -l .env && df -h / | tail -1 && docker compose ps"
+          ssh "$H" "cd '$DIR' && docker images | grep -i telemetry | head -5 || true"
+          set +e
+          PREV=$(ssh "$H" "docker inspect telemetry --format '{{.Image}}'")
+          set -e
+          if [ -n "$PREV" ]; then
+            echo "previous image id: $PREV" >> "$GITHUB_STEP_SUMMARY"
+            ssh "$H" "docker tag '$PREV' telemetry-rollback:$(date -u +%Y%m%dT%H%M%SZ) && docker images | grep telemetry-rollback"
+          fi
+          BK=$(ssh "$H" "cd '$DIR' && docker compose exec -T telemetry python -m app.deploy_tools backup" | sed -n 's/^backup: //p')
+          echo "db backup: $BK"
+          [ -n "$BK" ] || { echo "::error::数据库备份失败，停止部署"; exit 1; }
+          ssh "$H" "cd '$DIR' && mkdir -p backups && docker compose cp 'telemetry:$BK' ./backups/ && ls -lh backups | tail -3"
+          ssh "$H" "cd '$DIR' && docker compose exec -T telemetry python -m app.deploy_tools counts"
+
+      - name: Sync source (keep server-side .env, keys, data)
+        if: ${{ inputs.mode == 'deploy' }}
+        env:
+          HOST: ${{ secrets.MIRROR_HOST }}
+          DIR: ${{ steps.locate.outputs.dir }}
+        run: |
+          set -euo pipefail
+          H="${HOST:-root@8.133.167.195}"
+          # 不用 rsync --delete：compose 目录里还有签名私钥 keys/ 与 .env 这类
+          # 只存在于服务器上的文件，删掉就是生产事故。tar 覆盖同步，不删除多余文件。
+          tar czf - -C telemetry-server \
+            --exclude='.env' --exclude='.git' --exclude='__pycache__' \
+            --exclude='*.pyc' --exclude='*.db' --exclude='*.pem' --exclude='keys' --exclude='backups' \
+            . | ssh "$H" "tar xzf - -C '$DIR'"
+          ssh "$H" "cd '$DIR' && ls -l .env && (test -d keys && echo 'keys/ preserved' || echo 'no keys dir')"
+          ssh "$H" "cd '$DIR' && grep -n 'MAX_COUNT_TOTAL\|crash_code' app/diagnostics.py | head -5"
+
+      - name: Rebuild and restart
+        if: ${{ inputs.mode == 'deploy' }}
+        env:
+          HOST: ${{ secrets.MIRROR_HOST }}
+          DIR: ${{ steps.locate.outputs.dir }}
+        run: |
+          set -euo pipefail
+          H="${HOST:-root@8.133.167.195}"
+          ssh "$H" "cd '$DIR' && docker compose up -d --build && docker compose ps && docker compose images"
+
+      - name: Verify health and real requests
+        if: ${{ inputs.mode == 'deploy' }}
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          code=""
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$BASE_URL/v1/health" || true)
+            [ "$code" = "200" ] && break
+            sleep 5
+          done
+          echo "health: $code"
+          [ "$code" = "200" ] || { echo "::error::health 不是 200"; exit 1; }
+          python3 "$GITHUB_WORKSPACE/scripts/ci/verify_telemetry_deploy.py"
+
+      - name: Record deployed SHA
+        if: ${{ inputs.mode == 'deploy' }}
+        env:
+          HOST: ${{ secrets.MIRROR_HOST }}
+          DIR: ${{ steps.locate.outputs.dir }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          H="${HOST:-root@8.133.167.195}"
+          ssh "$H" "cd '$DIR' && printf '%s\n' '$SHA' > .deployed_sha && cat .deployed_sha"
+          ssh "$H" "cd '$DIR' && docker inspect telemetry --format 'image={{.Image}} started={{.State.StartedAt}}'"
+          ssh "$H" "cd '$DIR' && docker compose exec -T telemetry python -m app.deploy_tools counts"
+
+      - name: Summary
+        run: |
+          {
+            echo "### telemetry ${{ inputs.mode }} 完成"
+            echo "- 触发原因: ${{ inputs.reason }}"
+            echo "- commit: ${{ github.sha }}"
+            echo "- compose dir: ${{ steps.locate.outputs.dir }}"
+            if [ "${{ inputs.mode }}" = "deploy" ]; then
+              echo "- 自检：health 200 / 普通诊断 204 / 崩溃诊断 204 / 重负载指标 204 / 反馈路由 200 / 管理端 401 / 分页无重复 / 私密反馈不进公开流"
+              echo "- 回滚：docker images | grep telemetry-rollback 取部署前镜像，docker tag <id> <原镜像名> 后 docker compose up -d"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
