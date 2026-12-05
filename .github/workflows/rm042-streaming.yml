@@ -1,8 +1,9 @@
 name: RM-042 synthetic streaming backup
 
+# 只保留手动触发：PR #113 关闭后，原来的 `pull_request && number == 113 &&
+# head_ref == 'test/rm042-large-backup-streaming'` 分支已经永远为假，
+# 留着只会让每条 PR 多一条恒为 skipped 的 check-run。
 on:
-  pull_request:
-    branches: [master]
   workflow_dispatch:
     inputs:
       rm042_large_backup:
@@ -14,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: rm042-streaming-${{ github.event.pull_request.number || github.ref }}
+  group: rm042-streaming-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -23,15 +24,11 @@ env:
 jobs:
   rm042-large-backup:
     name: RM-042 large backup (explicit opt-in)
-    # Run automatically only for the same-repository RM-042 evidence PR.
-    # Once that PR closes, only an explicit manual dispatch can select this job.
+    # 手动触发且显式打开 rm042_large_backup 才跑；默认 dispatching 一次不会白起模拟器。
     if: >-
       github.repository == 'cs9527h/Rikkahub-M' &&
-      ((github.event_name == 'pull_request' &&
-        github.event.pull_request.number == 113 &&
-        github.event.pull_request.head.repo.full_name == github.repository &&
-        github.head_ref == 'test/rm042-large-backup-streaming') ||
-       (github.event_name == 'workflow_dispatch' && inputs.rm042_large_backup))
+      github.event_name == 'workflow_dispatch' &&
+      inputs.rm042_large_backup
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
