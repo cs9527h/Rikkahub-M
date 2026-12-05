@@ -1,5 +1,15 @@
 # 质量与需求台账
 
+## 2026-12-05 · RM-011 第十三轮收口：标度外裸值全部具名化，台账 85 / 85
+
+**结论先说**：RM-011 的真缺口不是「数字不够小」，而是「标度上没有对应档位的取值仍然以裸字面量存在」。本轮把最后 35 处（22 处裸圆角、6 处裸字号、7 处亚栅格间距）全部落成具名 token，`rm011_expressive_inventory.py` 六类归零，棘轮基线同步清零。台账 **85 / 85**。
+
+- **token 化方式**：`RmShapeTokens.micro/tiny/composer`（4/8/18dp）、`RmInset.Hairline/Optical/Inset/Tight/Snug`（1/2.5/3/5/14dp，不进 2dp 栅格）、`RmTextScale.Badge/Caption/Editor`（8/10/13sp）；全部为数值等值替换，不改任何视觉。
+- **动效**：`Theme.kt` 已把 `motionScheme` 接到 `RmMotionScheme`，界面 35 处 `MaterialTheme.motionScheme.*` 解析到 `RmMotionTokens`，`RmMotionSchemeTest` 断言 spec 相等——不是「声明过」，是实际生效。
+- **守卫**：基线 `docs/perf/rm011-expressive-baseline.json` 六类归零后，任何新写的裸 `dp`/`sp`/圆角直接让 `Expressive convergence ratchet` 变红；`RmTokensTest.offScaleSlotsAreNamedAndStayOffTheGrid` 断言新档位数值、递增与相邻关系。
+- **仍按政策跟踪**：逐页真机观感、折叠屏物理开合、200% 字号×320dp 手感仍只有模拟器证据，按 `docs/acceptance/device-deferral.md` 转发布后跟踪；不据此声明真机已验收。
+- **校验**：`acceptance_manifest.py import → matrix → check` 与 `check_optimization_plan.py --check-header` 一致（85/85）；证据 `docs/audit/2026-12-05-rm011-round13.md`。
+
 ## 2026-12-05 · 所有者批准体积口径：RM-073 结项，台账 84 / 85
 
 **结论先说**：所有者回复「接受增加吧」，批准 RM-073 采用「通用双 ABI Release APK ≤19.5 MB 且相对上一版涨幅 ≤3%」验收。RM-073 按新口径结项，台账 **84 / 85**，唯一未完成项是 RM-011（真实代码缺口：`legacy_card 54`、`hardcoded_fontsize 19`、`literal_shape 50` 与 material motion 未统一）。
