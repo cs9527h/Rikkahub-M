@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 // sheet 的头部：左侧标题与说明，右侧放操作
 @Composable
@@ -56,11 +57,11 @@ internal fun PickerHeader(
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
     ) {
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         ) {
             Text(
                 text = title,
@@ -97,7 +98,7 @@ internal fun <T : Comparable<T>> PickerValueHeader(
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
     ) {
         Column(modifier = Modifier.weight(1f)) {
             if (title != null) {

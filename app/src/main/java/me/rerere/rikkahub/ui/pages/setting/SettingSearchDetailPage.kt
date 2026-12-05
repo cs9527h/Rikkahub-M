@@ -14,8 +14,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -62,6 +62,7 @@ import me.rerere.search.SearchResult
 import me.rerere.search.SearchService
 import me.rerere.search.SearchServiceOptions
 import me.rerere.ui.components.FormItem
+import me.rerere.rikkahub.ui.theme.RmTheme
 import org.koin.androidx.compose.koinViewModel
 import kotlin.uuid.Uuid
 
@@ -126,10 +127,9 @@ fun SettingSearchDetailPage(
             verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value)
         ) {
             item("config") {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = CustomColors.listItemColors.containerColor
-                    )
+                Surface(
+                    color = CustomColors.listItemColors.containerColor,
+                    shape = RoundedCornerShape(RmTheme.shapes.md.dp),
                 ) {
                     Column(
                         modifier = Modifier
@@ -243,10 +243,9 @@ private fun SearchTestSection(
     var result by remember { mutableStateOf<Result<SearchResult>?>(null) }
     val scope = rememberCoroutineScope()
 
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = CustomColors.listItemColors.containerColor
-        )
+    Surface(
+        color = CustomColors.listItemColors.containerColor,
+        shape = RoundedCornerShape(RmTheme.shapes.md.dp),
     ) {
         Column(
             modifier = Modifier
@@ -319,10 +318,9 @@ private fun SearchTestSection(
                         )
                     }
                     searchResult.items.forEachIndexed { index, item ->
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                            )
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            shape = RoundedCornerShape(RmTheme.shapes.md.dp),
                         ) {
                             Column(
                                 modifier = Modifier

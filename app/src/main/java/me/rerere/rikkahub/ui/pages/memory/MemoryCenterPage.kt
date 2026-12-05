@@ -33,8 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -408,9 +407,10 @@ fun MemoryCenterPage(assistantId: String? = null, path: String? = null) {
             }
 
             error?.let { message ->
-                Card(
+                Surface(
                     modifier = Modifier.align(Alignment.BottomCenter).padding(RmSpace.Lg.value),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    shape = RoundedCornerShape(RmTheme.shapes.md.dp),
                 ) {
                     Row(Modifier.padding(RmSpace.Md.value), verticalAlignment = Alignment.CenterVertically) {
                         Text(message, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.weight(1f))
@@ -1174,7 +1174,7 @@ private fun GroupHeader(label: String, count: Int, collapsed: Boolean, onClick: 
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(RmTheme.shapes.bubblePressed.dp),
+        shape = RoundedCornerShape(RmTheme.shapes.container.dp),
         color = MaterialTheme.colorScheme.surface,
     ) {
         Row(

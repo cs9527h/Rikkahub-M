@@ -37,6 +37,7 @@ import kotlinx.coroutines.launch
 import me.rerere.rikkahub.data.ai.memory.HistoryMemoryManager
 import me.rerere.rikkahub.data.ai.memory.MemoryTaskLogSummary
 import me.rerere.rikkahub.data.db.entity.HistoryMemoryTaskLog
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 /**
  * 任务历史：每一轮整理留下一条记录，回答“上次整理到哪、花了多少、为什么没跑完”。
@@ -67,10 +68,10 @@ internal fun MemoryTaskHistoryScreen(
         state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value)) {
                 Text("每一轮整理都留一条记录。", style = MaterialTheme.typography.titleSmall)
                 Text(
                     "数字都来自这一轮任务本身：处理的会话数、提取出的候选、实际花掉的 Token。",
@@ -138,7 +139,7 @@ internal fun MemoryTaskHistoryScreen(
             text = {
                 Column(
                     Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
                 ) {
                     if (log.rangeLabel.isNotBlank()) {
                         Text("来源：${log.rangeLabel}", style = MaterialTheme.typography.bodySmall)
@@ -239,7 +240,7 @@ internal fun MemoryTaskHistoryScreen(
             text = {
                 Column(
                     Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
                 ) {
                     if (candidates.isEmpty()) {
                         Text("这一轮没有待确认的候选：可能已经保存、被跳过，或者还没提取出来。")

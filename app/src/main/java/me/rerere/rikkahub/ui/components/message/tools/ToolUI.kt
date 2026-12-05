@@ -17,7 +17,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
 import kotlinx.serialization.json.JsonElement
@@ -34,6 +33,7 @@ import me.rerere.rikkahub.utils.JsonInstant
 import me.rerere.rikkahub.utils.JsonInstantPretty
 import me.rerere.rikkahub.utils.jsonPrimitiveOrNull
 import me.rerere.ui.components.FormItem
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 /**
  * 工具调用的渲染上下文, 预解析好工具入参与输出, 避免各渲染器重复解析
@@ -132,9 +132,9 @@ fun DefaultToolPreview(
     Column(
         modifier = Modifier
             .fillMaxHeight(0.8f)
-            .padding(16.dp)
+            .padding(RmSpace.Lg.value)
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -156,6 +156,7 @@ fun DefaultToolPreview(
             HighlightCodeBlock(
                 code = JsonInstantPretty.encodeToString(context.arguments),
                 language = "json",
+                // 10sp 不在排版标度上（LabelSmall 11 为最小档），无等值层级，保留既有视觉。
                 style = TextStyle(fontSize = 10.sp, lineHeight = 12.sp)
             )
         }
@@ -165,7 +166,7 @@ fun DefaultToolPreview(
                     Text(stringResource(R.string.chat_message_tool_call_result))
                 }
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                     context.tool.output.fastForEach { part ->
                         when (part) {
                             is UIMessagePart.Text -> HighlightCodeBlock(
@@ -175,6 +176,7 @@ fun DefaultToolPreview(
                                     )
                                 }.getOrElse { part.text },
                                 language = "json",
+                                // 10sp 不在排版标度上（LabelSmall 11 为最小档），无等值层级，保留既有视觉。
                                 style = TextStyle(fontSize = 10.sp, lineHeight = 12.sp)
                             )
 

@@ -85,6 +85,7 @@ import me.rerere.rikkahub.ui.hooks.ChatInputState
 import me.rerere.rikkahub.utils.formatNumber
 import me.rerere.workspace.WorkspaceShellStatus
 import org.koin.compose.koinInject
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 // 顺序决定切换方向：往后是进入下一级，往前是返回
 private enum class FilesPickerPage {
@@ -205,7 +206,7 @@ internal fun FilesPicker(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value)
             ) {
                 AttachmentGrid(
                     actions = buildList {
@@ -342,7 +343,7 @@ internal fun FilesPicker(
                                 val contextLength = chatModel?.contextLength?.takeIf { it > 0 }
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Snug.value),
                                 ) {
                                     Column(horizontalAlignment = Alignment.End) {
                                         if (conversation.messageNodes.isNotEmpty()) {
@@ -535,12 +536,12 @@ private fun AttachmentGrid(
     val perRow = if (actions.size <= 4) actions.size else (actions.size + 1) / 2
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
     ) {
         actions.chunked(perRow).fastForEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
             ) {
                 row.fastForEach { action ->
                     AttachmentTile(
@@ -570,7 +571,7 @@ private fun AttachmentTile(
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         ) {
             Icon(
                 imageVector = action.icon,
@@ -628,6 +629,6 @@ private fun AttachmentGridPreview() {
             AttachmentAction(HugeIcons.MusicNote03, R.string.audio) {},
             AttachmentAction(HugeIcons.Files02, R.string.upload_file) {},
         ),
-        modifier = Modifier.padding(16.dp),
+        modifier = Modifier.padding(RmSpace.Lg.value),
     )
 }

@@ -48,6 +48,7 @@ import me.rerere.rikkahub.data.db.entity.HistoryMemoryCandidate
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 private enum class CandidateTab(val label: String, val status: String) {
     PENDING("待审核", "pending"),
@@ -158,10 +159,10 @@ internal fun MemoryReviewScreen(
             state = listState,
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
         ) {
             item(key = "summary") {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)) {
                     Text(
                         when (tab) {
                             CandidateTab.PENDING -> "我整理出 ${pending.size} 条可能值得记住的事"
@@ -182,7 +183,7 @@ internal fun MemoryReviewScreen(
             item(key = "tabs") {
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
                 ) {
                     CandidateTab.entries.forEach { item ->
                         FilterChip(
@@ -216,8 +217,8 @@ internal fun MemoryReviewScreen(
             }
             if (tab == CandidateTab.PENDING) {
                 item(key = "tools") {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Tight.value)) {
                             FilterChip(
                                 selected = selected.size == filtered.size && filtered.isNotEmpty(),
                                 onClick = {
@@ -237,7 +238,7 @@ internal fun MemoryReviewScreen(
                         }
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
                         ) {
                             TriFilter.entries.forEach { item ->
                                 FilterChip(

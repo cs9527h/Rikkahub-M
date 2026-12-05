@@ -43,6 +43,7 @@ import me.rerere.rikkahub.data.skills.SkillMetadata
 import me.rerere.rikkahub.data.model.Lorebook
 import me.rerere.rikkahub.data.model.PromptInjection
 import me.rerere.rikkahub.data.model.QuickMessage
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 @Composable
 fun ModeInjectionsContent(
@@ -246,9 +247,9 @@ fun ExtensionEmptyState(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(32.dp),
+            .padding(RmSpace.Xxxl.value),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value, Alignment.CenterVertically),
     ) {
         Box(
             modifier = Modifier
@@ -268,7 +269,7 @@ fun ExtensionEmptyState(
         }
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
         ) {
             Text(
                 text = message,

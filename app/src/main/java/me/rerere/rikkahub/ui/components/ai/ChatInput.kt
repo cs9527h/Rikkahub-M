@@ -751,6 +751,7 @@ private fun CompletionPopup(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(max = 280.dp),
+        // RM-011：18dp 不在形状标度上（card=16、lg=20），无等值语义档，保留既有视觉。
         shape = RoundedCornerShape(18.dp),
         tonalElevation = RmSpace.Hairline.value,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
@@ -958,7 +959,7 @@ private fun QuotedInputRow(state: ChatInputState) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
-        shape = RoundedCornerShape(RmTheme.shapes.bubblePressed.dp),
+        shape = RoundedCornerShape(RmTheme.shapes.container.dp),
     ) {
         Row(
             modifier = Modifier.padding(start = RmSpace.Md.value, top = RmSpace.Sm.value, bottom = RmSpace.Sm.value, end = RmSpace.Xs.value),

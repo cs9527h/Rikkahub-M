@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Add01
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 // 分组上方的小标题，可以带一段说明和右侧的操作
 @Composable
@@ -31,11 +32,11 @@ internal fun SectionHeader(
             .fillMaxWidth()
             .padding(start = 4.dp, top = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
     ) {
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value),
         ) {
             Text(
                 text = title,
