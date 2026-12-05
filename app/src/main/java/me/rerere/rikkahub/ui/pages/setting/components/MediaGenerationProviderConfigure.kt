@@ -30,6 +30,7 @@ import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.CardGroupValue
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceButtons
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceLabel
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 val MediaGenerationProviderSetting.typeName: String
     @Composable get() = when (this) {
@@ -54,7 +55,7 @@ private fun ConfigureColumn(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
@@ -149,7 +150,7 @@ fun MediaGenerationProviderModelsConfigure(
             models.forEach { model ->
                 formItem {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         OutlinedTextField(

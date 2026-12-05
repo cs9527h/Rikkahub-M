@@ -32,6 +32,7 @@ import me.rerere.hugeicons.stroke.ArrowRight01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
 import me.rerere.rikkahub.ui.components.ui.cardGroupItemShape
+import me.rerere.rikkahub.ui.theme.RmSpace
 
 // 新建服务商时先选类型的面板
 @Composable
@@ -54,7 +55,7 @@ internal fun <T> ProviderTypeSheet(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)
         ) {
             Text(
                 text = title,
@@ -73,7 +74,7 @@ internal fun <T> ProviderTypeSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             AutoAIIcon(
@@ -119,7 +120,7 @@ internal fun <T> ProviderEditSheet(
                 .fillMaxHeight(0.8f)
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value)
         ) {
             Text(
                 text = title,
@@ -131,7 +132,7 @@ internal fun <T> ProviderEditSheet(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value, Alignment.End)
             ) {
                 TextButton(onClick = onDismiss) {
                     Text(stringResource(R.string.cancel))

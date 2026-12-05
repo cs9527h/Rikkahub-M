@@ -72,6 +72,7 @@ import me.rerere.rikkahub.ui.components.ui.logoMorphShape
 import me.rerere.rikkahub.ui.components.ui.rememberAppLogoLayers
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.utils.DeveloperOptions
 import me.rerere.rikkahub.utils.SoundEffectPlayer
 import me.rerere.rikkahub.utils.UpdateCheckResult
@@ -179,7 +180,7 @@ fun SettingAboutPage() {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = innerPadding + PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
             ) {
                 item {
                     val interactionSource = remember { MutableInteractionSource() }
@@ -200,7 +201,7 @@ fun SettingAboutPage() {
                             .fillMaxWidth()
                             .padding(start = 8.dp, end = 8.dp, bottom = 16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)
                     ) {
                         Box(
                             modifier = Modifier
@@ -417,7 +418,7 @@ fun SettingAboutPage() {
                     onDismissRequest = { pendingUpdate = null },
                     title = { Text(if (info.prerelease) "发现预览版本 ${info.version}" else "发现新版本 ${info.version}") },
                     text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Snug.value)) {
                             Text(
                                 text = info.summary.ifBlank {
                                     "更新包会先校验 SHA-256、包名、版本号和签名，再交给系统安装。"
@@ -483,7 +484,7 @@ fun SettingAboutPage() {
                                 )
                                 UpdateDownloadState.Idle -> {}
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
                                 TextButton(onClick = { navController.navigate(Screen.MateChangelog) }) {
                                     Text("查看完整更新日志")
                                 }
