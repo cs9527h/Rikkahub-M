@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Duration
 
@@ -42,6 +43,14 @@ fun rateLimitEntitlementMessage(code: Int, body: String?): String? {
 fun JsonElement.parseErrorDetail(): HttpException {
     return when (this) {
         is JsonObject -> {
+            // 结构化错误里的 code/type 要保留：调用方靠它区分「模型不存在」与「响应格式错误」，
+            // 只取 message 会把 model_not_found 这类关键信息丢掉。
+            val code = (this["code"] ?: this["type"]).asTextOrNull()
+            val message = this["message"].asTextOrNull()
+            if (message != null) {
+                return HttpException(listOfNotNull(code, message).joinToString(": "))
+            }
+
             // 尝试获取常见的错误字段
             val errorFields = listOf("error", "detail", "message", "description")
 
@@ -77,3 +86,5 @@ fun JsonElement.parseErrorDetail(): HttpException {
         }
     }
 }
+
+private fun JsonElement?.asTextOrNull(): String? = (this as? JsonPrimitive)?.contentOrNull

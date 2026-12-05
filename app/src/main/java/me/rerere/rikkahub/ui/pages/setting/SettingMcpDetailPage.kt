@@ -68,6 +68,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import me.rerere.ai.core.InputSchema
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Add01
@@ -79,7 +80,6 @@ import me.rerere.hugeicons.stroke.Settings03
 import me.rerere.hugeicons.stroke.Tools
 import me.rerere.hugeicons.stroke.View
 import me.rerere.hugeicons.stroke.ViewOff
-import kotlinx.coroutines.launch
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.mcp.McpManager
 import me.rerere.rikkahub.data.ai.mcp.McpServerConfig
@@ -361,7 +361,12 @@ private fun McpCommonOptionsConfigure(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             // 底部留出悬浮工具栏的位置
-            .padding(start = RmSpace.Lg.value, top = RmSpace.Lg.value, end = RmSpace.Lg.value, bottom = RmTheme.sizes.scrollContentBottomInset.dp),
+            .padding(
+                start = RmSpace.Lg.value,
+                top = RmSpace.Lg.value,
+                end = RmSpace.Lg.value,
+                bottom = RmTheme.sizes.scrollContentBottomInset.dp
+            ),
         verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)
     ) {
         McpStatusBanner(config = config, status = status)
@@ -844,11 +849,11 @@ private fun McpStatusBanner(config: McpServerConfig, status: McpStatus) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value),
     ) {
         Box(
             modifier = Modifier
-                .size(8.dp)
+                .size(RmTheme.sizes.statusDot.dp)
                 .drawWithContent { drawCircle(color = color) }
         )
         Text(
@@ -906,13 +911,13 @@ private fun McpAuthSection(
         },
     ) {
         if (auth.allowsOAuth) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value)) {
                 Text(
                     text = stringResource(R.string.setting_mcp_auth_oauth_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value)) {
                     Button(onClick = { mcpManager.startAuthorization(config, context) }) {
                         Text(
                             stringResource(
@@ -942,7 +947,7 @@ private fun McpAuthSection(
                 }
             }
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value)) {
                 OutlinedTextField(
                     value = credential,
                     onValueChange = { credential = it },
@@ -977,7 +982,7 @@ private fun McpAuthSection(
                         )
                     },
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(RmTheme.spacing.inlineGap.value)) {
                     Button(
                         onClick = {
                             scope.launch {
