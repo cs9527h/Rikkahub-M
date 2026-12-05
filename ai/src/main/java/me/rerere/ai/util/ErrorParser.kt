@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Duration
 
@@ -20,6 +21,13 @@ class HttpException(
     val retryAfter: Duration? = null,
     /** false 表示"再试也没用"（额度为 0、账号没开通），重试策略必须直接放弃 */
     val retryable: Boolean = true,
+    /**
+     * 服务端错误体里的分类码（OpenAI 的 `code`、Google 的 `status`、Anthropic 的 `type`）。
+     *
+     * 单独留字段而不拼进 [message]：消息是给用户看的原文，拼接会改变既有文案与既有断言；
+     * 而「404 是模型不存在还是端点写错」这类判断只需要这个码。
+     */
+    val providerErrorCode: String? = null,
 ) : RuntimeException(message)
 
 /**
@@ -39,6 +47,12 @@ fun rateLimitEntitlementMessage(code: Int, body: String?): String? {
         "请改用对应的 API Key 计费方式，或等待服务方开放该订阅通道；重复重试不会恢复。"
 }
 
+/** 错误体里的分类码：OpenAI 用 `code`、Google 用 `status`、Anthropic 用 `type`，只取标量值。 */
+private fun JsonObject.codeOrType(): String? =
+    listOf("code", "type", "status").firstNotNullOfOrNull { key ->
+        (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+    }
+
 fun JsonElement.parseErrorDetail(): HttpException {
     return when (this) {
         is JsonObject -> {
@@ -50,7 +64,22 @@ fun JsonElement.parseErrorDetail(): HttpException {
 
             if (foundField != null) {
                 // 递归解析找到的字段值
-                this[foundField]!!.parseErrorDetail()
+                val detail = this[foundField]!!.parseErrorDetail()
+                // 分类码常常与消息分开放（{"error":{"code":"model_not_found","message":"..."}}）。
+                // 只取 message 会把它丢掉，上层就再也分不清「模型不存在」与「端点写错」。
+                // 这里只把它带在字段上，消息文本保持原样，既有文案与断言都不受影响。
+                val code = codeOrType()
+                if (code != null && detail.providerErrorCode == null) {
+                    HttpException(
+                        message = detail.message.orEmpty(),
+                        statusCode = detail.statusCode,
+                        retryAfter = detail.retryAfter,
+                        retryable = detail.retryable,
+                        providerErrorCode = code,
+                    )
+                } else {
+                    detail
+                }
             } else {
                 // 如果没有找到任何错误字段，序列化整个对象
                 HttpException(Json.encodeToString(JsonElement.serializer(), this))

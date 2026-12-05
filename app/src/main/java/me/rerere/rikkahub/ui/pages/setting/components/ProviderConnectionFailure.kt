@@ -34,7 +34,14 @@ internal fun classifyConnectionFailure(error: Throwable): ConnectionFailure {
             ConnectionFailureKind.RateLimit
         status != null && status >= 500 -> ConnectionFailureKind.Server
         status == 408 -> ConnectionFailureKind.Network
-        chain.any { MODEL_FAILURE.containsMatchIn(it.message.orEmpty().take(1024)) } -> ConnectionFailureKind.Model
+        chain.any {
+            MODEL_FAILURE.containsMatchIn(it.message.orEmpty().take(1024)) ||
+                // 结构化错误体把分类码单独放在 code/type/status 里，消息里可能根本没有
+                // 「model not found」字样；只靠正则会把「模型不存在」误判成端点/协议错误。
+                (it as? HttpException)?.providerErrorCode?.let { code ->
+                    MODEL_FAILURE.containsMatchIn(code)
+                } == true
+        } -> ConnectionFailureKind.Model
         status != null -> ConnectionFailureKind.Protocol
         chain.any {
             it is EmptyConnectionProbeReply || it is SerializationException || it is ProtocolException ||

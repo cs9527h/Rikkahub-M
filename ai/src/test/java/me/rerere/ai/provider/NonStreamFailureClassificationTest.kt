@@ -8,6 +8,7 @@ import me.rerere.ai.provider.providers.claude.ClaudeProvider
 import me.rerere.ai.provider.providers.google.GoogleProvider
 import me.rerere.ai.provider.providers.openai.OpenAIProvider
 import me.rerere.ai.ui.UIMessage
+import me.rerere.ai.util.HttpException
 import me.rerere.ai.util.httpStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -126,6 +127,26 @@ class NonStreamFailureClassificationTest {
         assertNotNull(failure)
         assertEquals(429, failure!!.httpStatus())
         assertTrue("普通限流应当重试", isRetryableFailure(failure))
+    }
+
+    @Test
+    fun `non stream 404 keeps the provider error code on the failure itself`() {
+        // OpenAI 把分类码和消息分开放：{"error":{"code":"model_not_found","message":"..."}}。
+        // 只保留 message 会让上层再也分不清「模型不存在」与「端点写错」，所以分类码要单独留着；
+        // 但消息文本本身必须保持原文——既有文案与断言都依赖它。
+        val failure = chatFailure(
+            404,
+            """{"error":{"code":"model_not_found","message":"The model does not exist"}}""",
+        )
+        assertNotNull(failure)
+        assertEquals(404, failure!!.httpStatus())
+        val chain = generateSequence(failure) { it.cause }.toList()
+        val codes = chain.filterIsInstance<HttpException>().mapNotNull { it.providerErrorCode }
+        assertTrue("分类码必须留在异常链里，实际：$codes", "model_not_found" in codes)
+        assertTrue(
+            "消息文本不应被改写",
+            chain.any { it.message.orEmpty() == "The model does not exist" },
+        )
     }
 
     @Test
