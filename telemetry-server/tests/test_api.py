@@ -14,6 +14,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from app import db  # noqa: E402
 from app.main import create_app  # noqa: E402
 
 ADMIN = "admin-test-token"
@@ -27,6 +28,11 @@ def make_client(tmp_path, monkeypatch, rate_limit: int = 1000) -> TestClient:
     monkeypatch.setenv("TELEMETRY_DB", str(tmp_path / "t.db"))
     monkeypatch.setenv("TELEMETRY_ADMIN_TOKEN", ADMIN)
     monkeypatch.setenv("TELEMETRY_RATE_LIMIT", str(rate_limit))
+    # #817 之后只有登记过的正式版本才写统计：这些用例测的是聚合与删除语义，
+    # 所以先把它们用到的版本按"已发布"登记，和真实生产一致。
+    with db.connect() as connection:
+        for version in ("1.1.9", "1.2.0", "1.2.22", "2.0.0", "2.1.0", "2.1.1"):
+            db.register_release(connection, version, "2026-01-01T00:00:00Z")
     return TestClient(create_app())
 
 

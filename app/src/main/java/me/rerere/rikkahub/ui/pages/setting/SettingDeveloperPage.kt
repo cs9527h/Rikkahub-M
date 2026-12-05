@@ -85,7 +85,7 @@ fun SettingDeveloperPage() {
                             enabled = it
                             Diagnostics.setStatisticsEnabled(context, it)
                             // 打开就立刻跑一次，不必等到明天；关掉后不再发起任何上报请求
-                            if (it) {
+                            if (it && BuildConfig.TELEMETRY_ALLOWED) {
                                 Telemetry.reportNow(context, BuildConfig.VERSION_NAME, Build.VERSION.SDK_INT)
                             }
                         },

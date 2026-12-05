@@ -30,6 +30,8 @@ from . import db, diagnostics as diag, diagnostics_legacy as legacy, feedback
 INSTALL_ID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 APP_VERSION = re.compile(r"^\d{1,3}\.\d{1,3}\.\d{1,3}(-[0-9A-Za-z.]{1,32})?$")
 DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+# 正式版本登记只接受不带预发布后缀的三段版本号：候选/预发行版永不进统计登记表。
+_VERSION_RE = re.compile(r"^\d{1,3}\.\d{1,3}\.\d{1,3}$")
 
 # 客户端时钟不可信：允许昨天、今天，禁止向未来或更早回填
 ACCEPTED_DAY_SKEW_DAYS = 1
@@ -230,6 +232,12 @@ def create_app() -> FastAPI:
             if db.is_paused(connection):
                 # 停用期间拒写，返回 503 让客户端按退避策略稍后再试而不是狂刷
                 raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "统计已暂停")
+            # 只统计登记过的正式版本：#817 的核心闸门。开发构建、内部候选、CI 里跑起来的
+            # 包都会自报一个"看起来正常"的版本号，只有服务端登记表能区分。
+            # 未登记的版本静默丢弃（204），不给客户端任何重试信号。
+            if not db.is_released_version(connection, payload.app_version):
+                db.bump_unreleased_ping(connection, payload.app_version, _accepted_day(payload.active_date))
+                return Response(status_code=status.HTTP_204_NO_CONTENT)
             db.record_ping(
                 connection,
                 install_id=payload.install_id,
@@ -277,6 +285,13 @@ def create_app() -> FastAPI:
             with db.connect() as connection:
                 if db.is_paused(connection):
                     raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "统计已暂停")
+                # 诊断同样只收登记过的正式版本：CI 里跑起来的包也会发诊断，
+                # 只挡 ping 等于把污染从安装数搬到崩溃数。
+                if parsed.get("app_version") and not db.is_released_version(
+                    connection, parsed["app_version"]
+                ):
+                    db.bump_unreleased(connection, parsed["app_version"], _today().isoformat(), "diagnostics")
+                    return Response(status_code=status.HTTP_204_NO_CONTENT)
                 legacy.record_legacy(connection, parsed)
             return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -292,6 +307,9 @@ def create_app() -> FastAPI:
         with db.connect() as connection:
             if db.is_paused(connection):
                 raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "统计已暂停")
+            if not db.is_released_version(connection, payload.app_version):
+                db.bump_unreleased(connection, payload.app_version, _today().isoformat(), "diagnostics")
+                return Response(status_code=status.HTTP_204_NO_CONTENT)
             stored = diag.record_batch(
                 connection,
                 payload,
@@ -375,6 +393,7 @@ def create_app() -> FastAPI:
                 "series": db.daily_series(connection, today, days),
                 "versions": db.version_distribution(connection, (today - timedelta(days=29)).isoformat()),
                 "sdk": db.sdk_distribution(connection, (today - timedelta(days=29)).isoformat()),
+                "data_quality": db.data_quality(connection),
                 "paused": db.is_paused(connection),
             }
 
@@ -390,6 +409,50 @@ def create_app() -> FastAPI:
                 "to": today.isoformat(),
                 "items": diag.crash_ranking(connection, start, today.isoformat(), limit),
             }
+
+    @app.get("/admin/api/releases", dependencies=[Depends(require_admin)])
+    def releases() -> dict[str, object]:
+        with db.connect() as connection:
+            return {"items": db.released_versions(connection)}
+
+    @app.post("/admin/api/releases", dependencies=[Depends(require_admin)])
+    def register_release(payload: dict[str, str]) -> dict[str, object]:
+        """登记正式版本。发布流水线在 GitHub Release 建好后调用一次。"""
+        version = (payload.get("version") or "").strip()
+        released_at = (payload.get("released_at") or "").strip()
+        if not _VERSION_RE.fullmatch(version):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "版本格式不合法")
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", released_at):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "released_at 需为 UTC ISO 时间")
+        with db.connect() as connection:
+            created = db.register_release(connection, version, released_at)
+            return {"registered": created, "version": version, "released_at": released_at}
+
+    @app.get("/admin/api/data-quality", dependencies=[Depends(require_admin)])
+    def data_quality() -> dict[str, object]:
+        with db.connect() as connection:
+            return db.data_quality(connection)
+
+    @app.post("/admin/api/quarantine", dependencies=[Depends(require_admin)])
+    def quarantine(payload: dict[str, str]) -> dict[str, object]:
+        """隔离有证据的测试数据。只标记 excluded_reason，不删除任何行。"""
+        action = payload.get("action") or "pre_release"
+        with db.connect() as connection:
+            if action == "pre_release":
+                marked = db.quarantine_pre_release(connection)
+            elif action == "release_day_emulator":
+                version = (payload.get("version") or "").strip()
+                if not _VERSION_RE.fullmatch(version):
+                    raise HTTPException(status.HTTP_400_BAD_REQUEST, "版本格式不合法")
+                marked = db.quarantine_release_day_emulator(connection, version)
+            elif action == "clear":
+                reason = (payload.get("reason") or "").strip()
+                if not reason:
+                    raise HTTPException(status.HTTP_400_BAD_REQUEST, "clear 需要 reason")
+                marked = db.clear_quarantine(connection, reason)
+            else:
+                raise HTTPException(status.HTTP_400_BAD_REQUEST, "未知 action")
+            return {"action": action, "affected": marked, "quality": db.data_quality(connection)}
 
     @app.post("/admin/api/pause", dependencies=[Depends(require_admin)])
     def pause(payload: PauseIn) -> dict[str, object]:

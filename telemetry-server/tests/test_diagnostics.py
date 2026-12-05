@@ -46,6 +46,11 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("TELEMETRY_ADMIN_TOKEN", "test-admin-token")
     monkeypatch.setenv("TELEMETRY_RATE_LIMIT", "100")
     monkeypatch.setenv("TELEMETRY_DIAG_RATE_LIMIT", "1000")
+    # #817 之后诊断也按"是否已登记发布"过滤：这份用例集测的是协议与聚合，
+    # 先把用到的版本登记成已发布，和真实生产一致。
+    with db.connect() as connection:
+        for version in ("2.1.0", "2.0.0", "2.1.1"):
+            db.register_release(connection, version, "2026-01-01T00:00:00Z")
     with TestClient(create_app()) as test_client:
         yield test_client
 
@@ -202,6 +207,8 @@ def test_paused_service_rejects(client):
 def test_daily_cap_drops_batch(tmp_path, monkeypatch):
     monkeypatch.setenv("TELEMETRY_DB", str(tmp_path / "cap.db"))
     monkeypatch.setenv("TELEMETRY_DIAG_DAILY_CAP", "1")
+    with db.connect() as connection:
+        db.register_release(connection, "2.1.0", "2026-01-01T00:00:00Z")
     with TestClient(create_app()) as c:
         assert c.post("/v1/diagnostics", json=payload()).status_code == 204
         assert c.post("/v1/diagnostics", json=payload()).status_code == 204  # 超限静默丢弃

@@ -155,8 +155,11 @@ class RikkaHubApp : Application() {
         // 冷启动不多一次线程切换，更不阻塞首屏。
         get<AppScope>().launch(Dispatchers.IO) {
             delay(STARTUP_MAINTENANCE_DELAY_MS)
-            runCatching {
-                Telemetry.initialize(this@RikkaHubApp, BuildConfig.VERSION_NAME, Build.VERSION.SDK_INT)
+            // #817：debug / 非正式渠道构建不参与生产统计，连配置都不拉。
+            if (BuildConfig.TELEMETRY_ALLOWED) {
+                runCatching {
+                    Telemetry.initialize(this@RikkaHubApp, BuildConfig.VERSION_NAME, Build.VERSION.SDK_INT)
+                }
             }
         }
 
