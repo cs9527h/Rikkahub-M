@@ -2206,4 +2206,5 @@
   <string name="setting_model_page_daily_quote_follow_fast">빠른 모델 따르기</string>
   <string name="feedback_user">사용자</string>
   <string name="daily_quote_prompt">%1$s로 채팅 앱 서랍에 넣을 짧은 격려 문장 하나를 써 주세요. 18단어 이내, 따옴표·이모지·해시태그 금지.</string>
+  <string name="stats_page_source_daily_quote">오늘의 한마디</string>
 </resources>

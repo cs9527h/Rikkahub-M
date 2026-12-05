@@ -2206,4 +2206,5 @@
   <string name="setting_model_page_daily_quote_follow_fast">اتباع النموذج السريع</string>
   <string name="feedback_user">مستخدم</string>
   <string name="daily_quote_prompt">اكتب جملة تحفيزية قصيرة باللغة %1$s لدرج تطبيق محادثة. بحد أقصى 18 كلمة، بدون اقتباسات أو رموز تعبيرية أو وسوم.</string>
+  <string name="stats_page_source_daily_quote">عبارة اليوم</string>
 </resources>

@@ -118,7 +118,7 @@ internal val SETTINGS_FIELDS: List<SettingsField<*, *>> = with(SettingsStore) {
             decode = { Uuid.parse(it) },
         ),
         plain(DAILY_QUOTE_TEXT, Settings::dailyQuoteText) { copy(dailyQuoteText = it) },
-        plain(DAILY_QUOTE_DAY, Settings::dailyQuoteDay) { copy(dailyQuoteDay = it) },,
+        plain(DAILY_QUOTE_DAY, Settings::dailyQuoteDay) { copy(dailyQuoteDay = it) },
         uuid(IMAGE_GENERATION_MODEL, Settings::imageGenerationModelId) { copy(imageGenerationModelId = it) },
         plain(ENABLE_AUTO_TITLE, Settings::enableAutoTitle) { copy(enableAutoTitle = it) },
         plain(TITLE_PROMPT, Settings::titlePrompt) { copy(titlePrompt = it) },
