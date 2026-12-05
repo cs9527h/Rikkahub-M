@@ -54,33 +54,45 @@ jobs:
           H="${HOST:-root@8.133.167.195}"
           printf 'Host %s\n  IdentityFile ~/.ssh/id_deploy\n  StrictHostKeyChecking accept-new\n  UserKnownHostsFile ~/.ssh/known_hosts_deploy\n  ConnectTimeout 20\n' "${H#*@}" >> ~/.ssh/config
 
-      - name: Deploy (sync code + rebuild + restart)
+      - name: Locate compose directory
+        id: locate
         env:
           HOST: ${{ secrets.MIRROR_HOST }}
         run: |
           set -euo pipefail
           H="${HOST:-root@8.133.167.195}"
-          ssh "$H" 'bash -s' <<'REMOTE'
-          set -euo pipefail
-          DIR=$(docker inspect telemetry --format '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' 2>/dev/null || true)
+          DIR=$(ssh "$H" 'docker inspect telemetry --format "{{ index .Config.Labels \"com.docker.compose.project.working_dir\" }}" 2>/dev/null || true')
           if [ -z "$DIR" ]; then
-            for c in /opt/telemetry /opt/rikkahub/telemetry-server /root/telemetry-server /srv/telemetry-server; do
-              [ -f "$c/docker-compose.yml" ] && DIR="$c" && break
-            done
+            DIR=$(ssh "$H" 'for c in /opt/telemetry /opt/rikkahub/telemetry-server /root/telemetry-server /srv/telemetry-server; do [ -f "$c/docker-compose.yml" ] && echo "$c" && break; done')
           fi
-          [ -n "$DIR" ] || { echo "定位 compose 目录失败"; exit 1; }
+          [ -n "$DIR" ] || { echo "::error::服务器上找不到 telemetry 的 compose 目录"; exit 1; }
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
           echo "compose dir: $DIR"
-          cd "$DIR"
-          if [ -d .git ]; then
-            git fetch --quiet origin master
-            git reset --quiet --hard origin/master
-            echo "git head: $(git rev-parse HEAD)"
-          else
-            echo "::error::compose 目录不是 git 检出，无法同步代码"; exit 1
-          fi
-          docker compose up -d --build
-          docker compose ps
-          REMOTE
+
+      # 同步本仓库的 telemetry-server/ 而不是在服务器上 git pull：生产机上的目录不一定带 .git，
+      # 而且「拉到了什么提交」必须由本次 workflow 决定，不能取决于机器上的分支状态。
+      # .env 只存在服务器上，rsync 明确排除，并在同步后确认它还在。
+      - name: Sync source (keep server-side .env)
+        env:
+          HOST: ${{ secrets.MIRROR_HOST }}
+          DIR: ${{ steps.locate.outputs.dir }}
+        run: |
+          set -euo pipefail
+          H="${HOST:-root@8.133.167.195}"
+          rsync -az --delete \
+            --exclude '.env' --exclude '.git' --exclude '__pycache__' --exclude '*.pyc' \
+            -e "ssh -o StrictHostKeyChecking=accept-new" \
+            telemetry-server/ "$H:$DIR/"
+          ssh "$H" "ls -l '$DIR/.env' >/dev/null && echo 'server .env intact'"
+
+      - name: Rebuild and restart
+        env:
+          HOST: ${{ secrets.MIRROR_HOST }}
+          DIR: ${{ steps.locate.outputs.dir }}
+        run: |
+          set -euo pipefail
+          H="${HOST:-root@8.133.167.195}"
+          ssh "$H" "cd '$DIR' && docker compose up -d --build && docker compose ps"
 
       - name: Verify health and real requests
         run: |
