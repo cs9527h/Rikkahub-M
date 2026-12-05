@@ -7,7 +7,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.rerere.common.util.formatExceptionForLog
 import me.rerere.rikkahub.data.ai.mcp.McpCommonOptions
+import me.rerere.rikkahub.data.ai.mcp.McpPresetAuth
 import me.rerere.rikkahub.data.ai.mcp.McpServerConfig
+import me.rerere.rikkahub.data.ai.tools.local.LocalToolOption
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import java.io.File
@@ -68,21 +70,62 @@ class PresetInstaller(
 
         settingsStore.update { current ->
             var servers = current.mcpServers
-            plan.mcpToAdd.forEach { item ->
-                val id = PresetCatalogLoader.stableServerId(item.id)
-                if (servers.none { it.id.toString() == id }) {
-                    servers = servers + buildServer(item, id, enabled = !plan.disabledIds.contains(item.id))
+            // 1) 先隔离不可安装的项（如只有 npx/stdio 的 Sequential Thinking）：
+            //    2.1.0 把它建成了空地址的 HTTP 服务，实际会去打 localhost:80。
+            if (plan.mcpRemovals.isNotEmpty()) {
+                servers = servers.filterNot { it.id.toString() in plan.mcpRemovals }
+            }
+            // 2) 升级修正：只改仍等于旧版地址、且没有用户自定义标记的服务
+            plan.mcpUpgrades.forEach { item ->
+                val targetId = stateFor(plan.nextStates, item.id).serverId
+                    ?: PresetCatalogLoader.stableServerId(item.id)
+                servers = servers.map { server ->
+                    if (server.id.toString() == targetId || server.ownsPreset(item.id)) {
+                        upgradePresetServer(server, item)
+                    } else {
+                        server
+                    }
                 }
             }
-            // 禁用状态同步到 MCP 的 enable 位
+            // 3) 补齐缺失项
+            plan.mcpToAdd.forEach { item ->
+                val id = stateFor(plan.nextStates, item.id).serverId
+                    ?: PresetCatalogLoader.stableServerId(item.id)
+                if (servers.none { it.id.toString() == id }) {
+                    buildServer(item, id, enabled = !plan.disabledIds.contains(item.id))?.let {
+                        servers = servers + it
+                    }
+                }
+            }
+            // 4) 禁用状态同步到 MCP 的 enable 位
             val disabled = plan.disabledIds
             servers = servers.map { server ->
                 val owner = plan.serverOwner[server.id.toString()] ?: return@map server
                 if (owner in disabled) server.withEnabled(false) else server
             }
+            // 5) 内置工具交由预制项管理：安装/迁移后第一次同步时写入助手（只做一次，
+            //    之后用户在单个助手里关掉不会被同步再打开）
+            var statesOut = plan.nextStates
+            var assistantsOut = current.assistants
+            catalog.items.filter { it.isNative && it.nativeToolOption != null }.forEach { item ->
+                val st = statesOut.stateFor(item.id)
+                val shouldEnable = !st.removed && !st.disabled && st.installedVersion > 0
+                if (shouldEnable && !st.nativeApplied) {
+                    val option = item.nativeToolOption!!
+                    assistantsOut = assistantsOut.map { assistant ->
+                        if (option in assistant.localTools) {
+                            assistant
+                        } else {
+                            assistant.copy(localTools = (assistant.localTools + option).distinct())
+                        }
+                    }
+                    statesOut = statesOut.upsert(st.copy(nativeApplied = true))
+                }
+            }
             current.copy(
                 mcpServers = servers,
-                presetExtensions = plan.nextStates,
+                presetExtensions = statesOut,
+                assistants = assistantsOut,
             )
         }
         true
@@ -101,7 +144,7 @@ class PresetInstaller(
         var plan = planEnable(settingsStore.settingsFlow.value, item, enabled, installed)
         settingsStore.update { current ->
             plan = planEnable(current, item, enabled, installed)
-            plan.settings
+            applyNativeToolToggle(plan.settings, item, enabled)
         }
         if (plan.reinstallSkill) {
             installSkillFiles(item)
@@ -110,6 +153,79 @@ class PresetInstaller(
         }
         true
     }
+
+    /**
+     * 内置工具跟随预制项开关写入/移出每个助手。
+     *
+     * 只在用户显式启停时执行；首次安装由 sync 的 nativeApplied 一次性写入。
+     */
+    private fun applyNativeToolToggle(
+        settings: Settings,
+        item: PresetDefinition,
+        enabled: Boolean,
+    ): Settings {
+        val option = item.nativeToolOption ?: return settings
+        val previous = settings.presetExtensions.stateOf(item.id)
+        val state = previous.copy(
+            nativeApplied = previous.nativeApplied || enabled,
+            updatedAt = System.currentTimeMillis(),
+        )
+        val assistants = settings.assistants.map { assistant ->
+            val tools = if (enabled) {
+                assistant.localTools + option
+            } else {
+                assistant.localTools - option
+            }.distinct()
+            if (tools == assistant.localTools) assistant else assistant.copy(localTools = tools)
+        }
+        return settings.copy(
+            presetExtensions = settings.presetExtensions.upsert(state),
+            assistants = assistants,
+        )
+    }
+
+    /**
+     * 保存预制项凭据（PAT / API Key）。
+     *
+     * 凭据不写进 headers/url 文本，单独放在 [McpCommonOptions.presetAuth]：
+     * 界面可以区分“预制项要求的凭据”和“用户自己加的头”，也不会在日志/诊断里散落。
+     */
+    suspend fun setCredential(presetId: String, credential: String?): Boolean = withContext(Dispatchers.IO) {
+        val item = catalog.items.firstOrNull { it.id == presetId } ?: return@withContext false
+        val normalized = credential?.trim()?.takeIf { it.isNotBlank() }
+        settingsStore.update { settings ->
+            val state = settings.presetExtensions.stateOf(presetId)
+            val serverId = state.serverId ?: PresetCatalogLoader.stableServerId(item.id)
+            settings.copy(
+                mcpServers = settings.mcpServers.map { server ->
+                    if (server.id.toString() != serverId) {
+                        server
+                    } else {
+                        val auth = server.commonOptions.presetAuth ?: item.toPresetAuth(null)
+                        server.clone(
+                            commonOptions = server.commonOptions.copy(
+                                presetAuth = auth.copy(credential = normalized),
+                                oauth = if (auth.allowsOAuth) server.commonOptions.oauth else null,
+                            )
+                        )
+                    }
+                },
+            )
+        }
+        true
+    }
+
+    /** 按 server id 找到它对应的预制定义；用户自建的服务返回 null。 */
+    fun definitionForServer(serverId: String): PresetDefinition? {
+        val settings = settingsStore.settingsFlow.value
+        val owningState = settings.presetExtensions.firstOrNull { it.serverId == serverId }
+        if (owningState != null) return catalog.items.firstOrNull { it.id == owningState.id }
+        val launchedId = settings.mcpServers.firstOrNull { it.id.toString() == serverId }
+            ?.commonOptions?.presetAuth?.presetId
+        return launchedId?.let { id -> catalog.items.firstOrNull { it.id == id } }
+    }
+
+    fun definition(presetId: String): PresetDefinition? = catalog.items.firstOrNull { it.id == presetId }
 
     /** 用户删除：停止加载、移除配置、删文件、清状态为 removed，之后永不自动恢复。 */
     suspend fun remove(presetId: String): Boolean = withContext(Dispatchers.IO) {
@@ -130,17 +246,36 @@ class PresetInstaller(
             val servers = if (item.kind == PresetKind.MCP) {
                 val serverId = previous.serverId ?: PresetCatalogLoader.stableServerId(item.id)
                 settings.mcpServers.filterNot { it.id.toString() == serverId }
-            } else settings.mcpServers
+            } else {
+                settings.mcpServers
+            }
             settings.copy(
                 mcpServers = servers,
                 presetExtensions = settings.presetExtensions.upsert(state),
-                assistants = if (item.kind == PresetKind.SKILL && item.skillName != null) {
-                    settings.assistants.map { assistant ->
-                        if (item.skillName in assistant.enabledSkills) {
-                            assistant.copy(enabledSkills = assistant.enabledSkills - item.skillName)
-                        } else assistant
+                assistants = when {
+                    item.kind == PresetKind.SKILL && item.skillName != null -> {
+                        settings.assistants.map { assistant ->
+                            if (item.skillName in assistant.enabledSkills) {
+                                assistant.copy(enabledSkills = assistant.enabledSkills - item.skillName)
+                            } else {
+                                assistant
+                            }
+                        }
                     }
-                } else settings.assistants,
+
+                    item.nativeToolOption != null -> {
+                        val option = item.nativeToolOption!!
+                        settings.assistants.map { assistant ->
+                            if (option in assistant.localTools) {
+                                assistant.copy(localTools = assistant.localTools - option)
+                            } else {
+                                assistant
+                            }
+                        }
+                    }
+
+                    else -> settings.assistants
+                },
             )
         }
         true
@@ -153,7 +288,14 @@ class PresetInstaller(
             settings.copy(
                 presetExtensions = settings.presetExtensions.upsert(
                     settings.presetExtensions.stateOf(presetId)
-                        .copy(removed = false, disabled = false, userModified = false, updatedAt = System.currentTimeMillis()),
+                        .copy(
+                            removed = false,
+                            disabled = false,
+                            userModified = false,
+                            // 恢复时允许 sync 再次把内置工具写回助手
+                            nativeApplied = false,
+                            updatedAt = System.currentTimeMillis()
+                        ),
                 ),
             )
         }
@@ -168,6 +310,7 @@ class PresetInstaller(
             .filter { it.kind == PresetKind.SKILL && it.skillName != null }
             .associateBy { it.id }
         val allPresetSkillNames = skillNames.values.mapNotNull { it.skillName }.toSet()
+        val allNativeOptions = catalog.items.mapNotNull { it.nativeToolOption }.toSet()
         settingsStore.update { current ->
             var servers = current.mcpServers
             val nextStates = bulkToggleStates(catalog, current.presetExtensions, enabled).map { state ->
@@ -180,6 +323,10 @@ class PresetInstaller(
                 }
                 state
             }
+            val visibleNativeOptions = nextStates
+                .filter { !it.removed && !it.disabled }
+                .mapNotNull { state -> catalog.items.firstOrNull { it.id == state.id }?.nativeToolOption }
+                .toSet()
             val visibleSkillNames = nextStates
                 .filter { !it.removed && !it.disabled }
                 .mapNotNull { skillNames[it.id]?.skillName }
@@ -190,7 +337,13 @@ class PresetInstaller(
                 assistants = current.assistants.map { assistant ->
                     val kept = assistant.enabledSkills.filterNot { it in allPresetSkillNames }.toSet()
                     val merged: Set<String> = if (enabled) kept + visibleSkillNames else kept
-                    if (merged == assistant.enabledSkills) assistant else assistant.copy(enabledSkills = merged)
+                    val nativeKept = assistant.localTools - allNativeOptions
+                    val nativeMerged = if (enabled) nativeKept + visibleNativeOptions else nativeKept
+                    if (merged == assistant.enabledSkills && nativeMerged == assistant.localTools) {
+                        assistant
+                    } else {
+                        assistant.copy(enabledSkills = merged, localTools = nativeMerged)
+                    }
                 },
             )
         }
@@ -217,7 +370,9 @@ class PresetInstaller(
         settingsStore.update { settings ->
             settings.copy(
                 presetExtensions = settings.presetExtensions.upsert(
-                    settings.presetExtensions.stateOf(presetId).copy(userModified = true, updatedAt = System.currentTimeMillis()),
+                    settings.presetExtensions.stateOf(
+                        presetId
+                    ).copy(userModified = true, updatedAt = System.currentTimeMillis()),
                 ),
             )
         }
@@ -230,13 +385,21 @@ class PresetInstaller(
     internal data class InstallPlan(
         val skillsToInstall: List<PresetDefinition> = emptyList(),
         val mcpToAdd: List<PresetDefinition> = emptyList(),
+        /** 需要就地修正的已装服务（版本升级 / 2.1.0 错误预制配置）。 */
+        val mcpUpgrades: List<PresetDefinition> = emptyList(),
+        /** 必须移除的服务 id：预制项在当前平台根本没有可运行的传输实现。 */
+        val mcpRemovals: Set<String> = emptySet(),
         val nextStates: List<PresetExtensionState> = emptyList(),
         val disabledIds: Set<String> = emptySet(),
         val serverOwner: Map<String, String> = emptyMap(),
         val stateChanged: Boolean = false,
     ) {
         fun isEmpty(): Boolean =
-            skillsToInstall.isEmpty() && mcpToAdd.isEmpty() && !stateChanged
+            skillsToInstall.isEmpty() &&
+                mcpToAdd.isEmpty() &&
+                mcpUpgrades.isEmpty() &&
+                mcpRemovals.isEmpty() &&
+                !stateChanged
     }
 
     /** 单项启停的纯计算结果：要写回的设置、是否需要补文件、以及被操作的 server id。 */
@@ -287,19 +450,33 @@ class PresetInstaller(
         if (target.parentFile?.canonicalFile == root.canonicalFile) target.deleteRecursively()
     }
 
-    private fun buildServer(item: PresetDefinition, id: String, enabled: Boolean): McpServerConfig {
-        val options = McpCommonOptions(enable = enabled, name = item.name)
+    /**
+     * 只为真的有远端传输实现的条目建服务。
+     *
+     * 返回 null 表示“当前平台装不了”：绝不能退化成空地址的 Streamable HTTP
+     * （2.1.0 的 Sequential Thinking 就是这样被连到 localhost:80 的）。
+     */
+    private fun buildServer(item: PresetDefinition, id: String, enabled: Boolean): McpServerConfig? {
+        val url = item.url?.takeIf { it.isNotBlank() } ?: return null
+        val options = McpCommonOptions(
+            enable = enabled,
+            name = item.name,
+            presetAuth = item.toPresetAuth(null),
+        )
         return when (item.transport) {
             "sse" -> McpServerConfig.SseTransportServer(
                 id = Uuid.parse(id),
                 commonOptions = options,
-                url = item.url.orEmpty(),
+                url = url,
             )
-            else -> McpServerConfig.StreamableHTTPServer(
+
+            "streamable_http" -> McpServerConfig.StreamableHTTPServer(
                 id = Uuid.parse(id),
                 commonOptions = options,
-                url = item.url.orEmpty(),
+                url = url,
             )
+
+            else -> null
         }
     }
 
@@ -316,8 +493,37 @@ class PresetInstaller(
             target.mkdirs()
         }
     }
-
 }
+
+internal fun PresetDefinition.toPresetAuth(existing: McpPresetAuth?): McpPresetAuth = McpPresetAuth(
+    presetId = id,
+    mode = when (auth) {
+        PresetAuth.NONE -> McpPresetAuth.MODE_NONE
+        PresetAuth.API_KEY -> McpPresetAuth.MODE_API_KEY
+        PresetAuth.PAT -> McpPresetAuth.MODE_PAT
+        PresetAuth.OAUTH -> McpPresetAuth.MODE_OAUTH
+    },
+    credential = existing?.credential,
+    headerName = authHeader,
+    headerPrefix = authPrefix,
+    queryParam = authQueryParam,
+    urlTemplate = authUrlTemplate,
+    credentialRequired = !authOptional,
+)
+
+/** 预制项是否由内置工具承担，不建 MCP 服务。 */
+internal val PresetDefinition.isNative: Boolean
+    get() = kind == PresetKind.MCP && transport == "native"
+
+/** 内置工具 id → 助手本地工具开关。新增映射必须同时加进这里，否则开启预制项不会生效。 */
+internal val PresetDefinition.nativeToolOption: LocalToolOption?
+    get() = when (coveredByNative) {
+        "sequential_thinking" -> LocalToolOption.SequentialThinking
+        else -> null
+    }
+
+internal fun McpServerConfig.ownsPreset(presetId: String): Boolean =
+    commonOptions.presetAuth?.presetId == presetId
 
 internal fun List<PresetExtensionState>.stateOf(id: String): PresetExtensionState =
     firstOrNull { it.id == id } ?: PresetExtensionState(id = id)
@@ -341,14 +547,29 @@ internal fun computeInstallPlan(
     settings: Settings,
     existingSkills: Set<String>,
 ): PresetInstaller.InstallPlan {
-
     val servers = settings.mcpServers
     val states = settings.presetExtensions
     val nextStates = mutableListOf<PresetExtensionState>()
     val skills = mutableListOf<PresetDefinition>()
     val mcps = mutableListOf<PresetDefinition>()
+    val upgrades = mutableListOf<PresetDefinition>()
+    val removals = mutableSetOf<String>()
     val disabled = mutableSetOf<String>()
     val owner = mutableMapOf<String, String>()
+
+    // 没有可用传输实现的预制 MCP：把 2.1.0 误建出来的服务清掉，而不是留着空地址假装可用
+    catalog.items.filter { it.isNative }.forEach { item ->
+        val stableId = PresetCatalogLoader.stableServerId(item.id)
+        val recordedId = states.firstOrNull { it.id == item.id }?.serverId
+        servers.forEach { server ->
+            if (server.id.toString() == stableId ||
+                server.id.toString() == recordedId ||
+                server.ownsPreset(item.id)
+            ) {
+                removals += server.id.toString()
+            }
+        }
+    }
 
     catalog.items.forEach { item ->
         val state = states.stateOf(item.id)
@@ -362,9 +583,12 @@ internal fun computeInstallPlan(
         val installed = state.serverId != null &&
             servers.any { it.id.toString() == state.serverId }
         val skillPresent = item.skillName != null && item.skillName in existingSkills
-        val needsInstall = when (item.kind) {
-            PresetKind.SKILL -> !skillPresent
-            PresetKind.MCP -> !installed
+        val needsInstall = when {
+            item.kind == PresetKind.SKILL -> !skillPresent
+            item.isNative -> false
+            // 没有远端地址的条目永远不“安装”，否则会变成空地址的假服务
+            item.kind == PresetKind.MCP -> item.url.isNullOrBlank() || !installed
+            else -> false
         }
         // 升级只针对“清单记录过已经装过”的项：没有记录说明东西是用户自己装/删好后残留的，
         // 交给下面的“只补记录、不覆盖”分支，不能被当成旧版本覆盖掉。
@@ -375,15 +599,20 @@ internal fun computeInstallPlan(
         if (needsInstall) {
             when (item.kind) {
                 PresetKind.SKILL -> skills += item
-                PresetKind.MCP -> mcps += item
+                PresetKind.MCP -> if (item.url.isNullOrBlank()) Unit else mcps += item
             }
+        }
+        if (needsUpgrade && item.kind == PresetKind.MCP && installed) {
+            upgrades += item
         }
         if (needsInstall || needsUpgrade) {
             nextStates += state.copy(
                 installedVersion = item.version,
-                serverId = if (item.kind == PresetKind.MCP) {
+                serverId = if (item.kind == PresetKind.MCP && !item.isNative) {
                     state.serverId ?: PresetCatalogLoader.stableServerId(item.id)
-                } else null,
+                } else {
+                    null
+                },
                 updatedAt = System.currentTimeMillis(),
             )
         } else if (state.installedVersion == 0) {
@@ -400,7 +629,16 @@ internal fun computeInstallPlan(
 
     val next = catalog.items.map { item -> nextStates.first { it.id == item.id } }
     val changed = next.associateBy { it.id } != states.associateBy { it.id }
-    return PresetInstaller.InstallPlan(skills, mcps, next, disabled, owner, changed)
+    return PresetInstaller.InstallPlan(
+        skillsToInstall = skills,
+        mcpToAdd = mcps,
+        mcpUpgrades = upgrades,
+        mcpRemovals = removals,
+        nextStates = next,
+        disabledIds = disabled,
+        serverOwner = owner,
+        stateChanged = changed,
+    )
 }
 
 private fun McpServerConfig.withEnabled(enabled: Boolean): McpServerConfig =
@@ -465,3 +703,31 @@ internal fun computeEnablePlan(
         serverId = serverId,
     )
 }
+
+/** 就地修正旧版预制配置；保留用户改过的地址、请求头、工具开关与启停状态。 */
+internal fun upgradePresetServer(server: McpServerConfig, item: PresetDefinition): McpServerConfig {
+    // presetAuth 非空说明已经是新版结构，迁移过一次就不再动，避免反复覆盖
+    if (server.commonOptions.presetAuth != null) return server
+
+    val currentUrl = server.serverUrl
+    val legacy = item.legacyUrls
+    val keepUserUrl = currentUrl.isNotBlank() && currentUrl !in legacy &&
+        currentUrl != item.url.orEmpty()
+    val targetUrl = if (keepUserUrl) currentUrl else item.url ?: currentUrl
+
+    val auth = item.toPresetAuth(null)
+    val oauth = when {
+        item.auth == PresetAuth.OAUTH -> server.commonOptions.oauth
+        // 旧版“点了授权但没拿到令牌”的残留状态会继续触发 OAuth 探测，迁移时清掉
+        server.commonOptions.oauth?.accessToken.isNullOrBlank() -> null
+        else -> server.commonOptions.oauth
+    }
+    val options = server.commonOptions.copy(presetAuth = auth, oauth = oauth)
+    return when (server) {
+        is McpServerConfig.SseTransportServer -> server.copy(url = targetUrl, commonOptions = options)
+        is McpServerConfig.StreamableHTTPServer -> server.copy(url = targetUrl, commonOptions = options)
+    }
+}
+
+internal fun stateFor(states: List<PresetExtensionState>, id: String): PresetExtensionState =
+    states.firstOrNull { it.id == id } ?: PresetExtensionState(id = id)

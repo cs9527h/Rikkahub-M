@@ -7,8 +7,8 @@ import io.ktor.util.StringValues
 import io.modelcontextprotocol.kotlin.sdk.client.Client
 import io.modelcontextprotocol.kotlin.sdk.client.SseClientTransport
 import io.modelcontextprotocol.kotlin.sdk.client.StreamableHttpClientTransport
-import io.modelcontextprotocol.kotlin.sdk.shared.Transport
 import io.modelcontextprotocol.kotlin.sdk.shared.RequestOptions
+import io.modelcontextprotocol.kotlin.sdk.shared.Transport
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequest
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
@@ -81,6 +81,14 @@ internal class McpSessionRegistry(
     private val sessions = ConcurrentHashMap<Uuid, McpSession>()
 
     fun getClient(configId: Uuid): Client? = sessions[configId]?.client
+
+    /**
+     * 是否真的连上了（initialize + tools/list 都成功）。
+     *
+     * 注意：配置里的 enable=true 只代表“用户打开了开关”，不代表可用；
+     * 工具注入必须以此为准，未授权/未配置的服务不能把工具塞进模型上下文。
+     */
+    fun isConnected(configId: Uuid): Boolean = sessions[configId]?.client != null
 
     fun getStatus(configId: Uuid): Flow<McpStatus> = statusStore.get(configId)
 
@@ -158,6 +166,16 @@ internal class McpSessionRegistry(
 
         val session = sessions.computeIfAbsent(desiredConfig.id) { McpSession(desiredConfig) }
         session.config = desiredConfig
+
+        // 配置不完整时根本不发起连接：不能让空地址被解析成 localhost:80 之类的假服务，
+        // 也不能在没凭据时反复打 401。
+        val blockingIssue = desiredConfig.configIssue()
+        if (blockingIssue != null) {
+            statusStore.update(desiredConfig.id, McpStatus.NotConfigured(blockingIssue))
+            closeSession(session)
+            return
+        }
+
         connectSession(
             session = session,
             requestedConfig = desiredConfig,
@@ -291,6 +309,10 @@ internal class McpSessionRegistry(
         connectionConfig: McpServerConfig,
     ): McpServerConfig {
         val serverTools = loadMcpToolCatalog { request -> sdkClient.listTools(request) }
+        // 初始化成功不等于可用：至少要有可调用的工具，否则只是“HTTP 200 的空壳”
+        if (serverTools.isEmpty()) {
+            throw IllegalStateException("MCP 服务未返回任何工具 (no tools exposed)")
+        }
         Log.i(TAG, "Synced ${serverTools.size} tools from ${connectionConfig.id}")
         val expectedKey = connectionConfig.connectionKey()
         var applied: McpServerConfig? = null
@@ -353,7 +375,7 @@ internal class McpSessionRegistry(
                     session.client = null
                     session.connectedConfig = null
                     failedClient?.let { closeClient(it) }
-                    statusStore.update(configId, McpStatus.Error("连接断开，已达最大重连次数"))
+                    statusStore.update(configId, McpStatus.Error("连接断开，已达最大重连次数", code = McpErrorCode.NETWORK))
                     return@withLock
                 }
 
@@ -424,13 +446,13 @@ internal class McpSessionRegistry(
         transportFactory?.let { factory -> return TransportCallbackFanout(factory(config)) }
         val transport = when (config) {
             is McpServerConfig.SseTransportServer -> SseClientTransport(
-                urlString = config.url,
+                urlString = config.resolvedUrl,
                 client = httpClient,
                 requestBuilder = { appendResolvedHeaders(config) },
             )
 
             is McpServerConfig.StreamableHTTPServer -> StreamableHttpClientTransport(
-                url = config.url,
+                url = config.resolvedUrl,
                 client = httpClient,
                 requestBuilder = { appendResolvedHeaders(config) },
             )
@@ -470,24 +492,26 @@ internal fun McpServerConfig.connectionKey(): McpConnectionKey = McpConnectionKe
         is McpServerConfig.SseTransportServer -> "sse"
         is McpServerConfig.StreamableHTTPServer -> "streamable_http"
     },
-    serverUrl = serverUrl,
+    // 凭据可能注入在 query/路径里，用解析后的地址保证“换 Key 会重连”
+    serverUrl = resolvedUrl,
     clientName = commonOptions.name,
     headers = resolvedHeaders(),
 )
+
+/** 连接前三步就能判断的配置缺口；返回 null 才值得发起请求。 */
+internal fun McpServerConfig.configIssue(): McpConfigIssue? = when {
+    serverUrl.isBlank() -> McpConfigIssue.MISSING_URL
+    !serverUrl.startsWith("https://") && !serverUrl.startsWith("http://") ->
+        McpConfigIssue.INVALID_URL
+
+    missingCredential -> McpConfigIssue.MISSING_CREDENTIAL
+    else -> null
+}
 
 private fun hasSameConnectionParameters(
     left: McpServerConfig?,
     right: McpServerConfig?,
 ): Boolean = left != null && right != null && left.connectionKey() == right.connectionKey()
 
-private fun McpServerConfig.resolvedHeaders(): List<Pair<String, String>> {
-    // 设置页“添加请求头”后未填写会留下空名称，OkHttp 会直接抛出 "name is empty"
-    val base = commonOptions.headers.filter { it.first.isNotBlank() }
-    val token = commonOptions.oauth?.takeIf { it.enabled }?.accessToken
-    val hasAuthorization = base.any { it.first.equals("Authorization", ignoreCase = true) }
-    return if (!token.isNullOrBlank() && !hasAuthorization) {
-        base + ("Authorization" to "Bearer $token")
-    } else {
-        base
-    }
-}
+private fun McpServerConfig.resolvedHeaders(): List<Pair<String, String>> =
+    resolvedRequestHeaders()
