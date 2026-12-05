@@ -207,7 +207,11 @@ jobs:
           subprocess.run(["nginx", "-s", "reload"], check=True)
           print("reloaded")
           PY
-          ssh "$H" 'sleep 2; curl -s -o /dev/null -w "localhost crashes: %{http_code}\n" https://127.0.0.1/telemetry/admin/api/crashes'
+          # 用 --resolve 把域名指到本机：证书校验照常按 8.133.167.195 做（不关 TLS 验证），
+          # 又不依赖公网回环。无 token 期望 401；若仍 403 说明白名单没生效，直接失败。
+          ssh "$H" 'sleep 2; code=$(curl -s -o /dev/null --max-time 10 -w "%{http_code}" \
+            --resolve 8.133.167.195:443:127.0.0.1 https://8.133.167.195/telemetry/admin/api/crashes || true); \
+            echo "nginx crashes: $code"; test "$code" != "403"'
 
       - name: Sync source (keep server-side .env, keys, data)
         if: ${{ inputs.mode == 'deploy' }}
