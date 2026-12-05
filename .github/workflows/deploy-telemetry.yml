@@ -1,0 +1,139 @@
+name: Deploy telemetry server
+
+# 生产服务（https://8.133.167.195/telemetry：匿名技术诊断 + 帮助与反馈）的部署入口。
+#
+# 为什么需要它：服务端修复（例如 #756 的 crash/crash_code 字段、#765 的指标上限口径）只用
+# 「代码已合入 master」不能证明线上恢复——用户看到的仍然是 400。这条 workflow 把
+# 「同步代码 → 重建容器 → 真实请求自检」做成一次可复核的动作，日志就是部署证据。
+#
+# 只允许手动触发：每次部署都会重启生产容器，不能因为某个 PR 改了 telemetry-server/ 就自动执行。
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: '本次部署原因（写进 job summary）'
+        required: false
+        default: 'manual'
+        type: string
+
+concurrency:
+  group: deploy-telemetry
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy and verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Guard secrets
+        env:
+          KEY: ${{ secrets.MIRROR_SSH_KEY }}
+          HOST: ${{ secrets.MIRROR_HOST }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEY:-}" ]; then
+            echo "::error::缺少 MIRROR_SSH_KEY，无法部署（不跳过，避免静默失败）"
+            exit 1
+          fi
+          echo "host=${HOST:-root@8.133.167.195}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Configure ssh
+        env:
+          KEY: ${{ secrets.MIRROR_SSH_KEY }}
+          HOST: ${{ secrets.MIRROR_HOST }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          H="${HOST:-root@8.133.167.195}"
+          printf 'Host %s\n  IdentityFile ~/.ssh/id_deploy\n  StrictHostKeyChecking accept-new\n  UserKnownHostsFile ~/.ssh/known_hosts_deploy\n  ConnectTimeout 20\n' "${H#*@}" >> ~/.ssh/config
+
+      - name: Deploy (sync code + rebuild + restart)
+        env:
+          HOST: ${{ secrets.MIRROR_HOST }}
+        run: |
+          set -euo pipefail
+          H="${HOST:-root@8.133.167.195}"
+          ssh "$H" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          DIR=$(docker inspect telemetry --format '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' 2>/dev/null || true)
+          if [ -z "$DIR" ]; then
+            for c in /opt/telemetry /opt/rikkahub/telemetry-server /root/telemetry-server /srv/telemetry-server; do
+              [ -f "$c/docker-compose.yml" ] && DIR="$c" && break
+            done
+          fi
+          [ -n "$DIR" ] || { echo "定位 compose 目录失败"; exit 1; }
+          echo "compose dir: $DIR"
+          cd "$DIR"
+          if [ -d .git ]; then
+            git fetch --quiet origin master
+            git reset --quiet --hard origin/master
+            echo "git head: $(git rev-parse HEAD)"
+          else
+            echo "::error::compose 目录不是 git 检出，无法同步代码"; exit 1
+          fi
+          docker compose up -d --build
+          docker compose ps
+          REMOTE
+
+      - name: Verify health and real requests
+        run: |
+          set -euo pipefail
+          BASE="https://8.133.167.195/telemetry"
+          code=""
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$BASE/v1/health" || true)
+            [ "$code" = "200" ] && break
+            sleep 5
+          done
+          echo "health: $code"
+          [ "$code" = "200" ] || { echo "::error::health 不是 200"; exit 1; }
+          python3 - <<'PY'
+          import json, sys, urllib.error, urllib.request
+          base = "https://8.133.167.195/telemetry/v1/diagnostics"
+          # 隔离测试标记：app_version 9.9.9 不会混进任何真实版本口径（服务端按版本聚合）。
+          p = {"schema": "rm-diag-1", "app_version": "9.9.9", "sdk_major": 34, "abi": "arm64-v8a",
+               "device_tier": 2, "window_start": "2026-12-05", "window_end": "2026-12-05",
+               "metrics": [{"id": "startup_cold_ms", "count": 2, "sum": 3000, "p50": 1600, "p95": 1600, "max": 1600}],
+               "errors": []}
+          crash = dict(p); crash["crash"] = "a" * 16; crash["crash_code"] = "crash_java"
+          # 普通诊断的线上形状：tokens_count 是当天 token 总量，曾被 10 万上限整批拒绝。
+          heavy = dict(p); heavy["metrics"] = [
+              {"id": "tokens_input", "count": 600000, "sum": 600000, "p50": 0, "p95": 0, "max": 0},
+              {"id": "pss_kb", "count": 250, "sum": 105000000, "p50": 0, "p95": 0, "max": 420000},
+          ]
+
+          def post(body):
+              req = urllib.request.Request(base, data=json.dumps(body).encode(),
+                                           headers={"Content-Type": "application/json", "Accept": "application/json"})
+              try:
+                  return urllib.request.urlopen(req, timeout=20).status, b""
+              except urllib.error.HTTPError as e:
+                  return e.code, e.read()[:200]
+
+          ok = True
+          for name, body in (("plain", p), ("crash", crash), ("heavy", heavy)):
+              code, detail = post(body)
+              print(f"{name}: {code} {detail.decode('utf-8', 'replace')}")
+              if code != 204:
+                  ok = False
+          sys.exit(0 if ok else 1)
+          PY
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/admin/api/stats")
+          echo "admin without token: $code (期望 401)"
+          [ "$code" = "401" ] || { echo "::error::管理端未授权访问返回 $code"; exit 1; }
+
+      - name: Summary
+        run: |
+          {
+            echo "### telemetry 部署完成"
+            echo "- 触发原因: ${{ inputs.reason }}"
+            echo "- commit: ${{ github.sha }}"
+            echo "- 自检：health 200 / 普通诊断 204 / 崩溃诊断 204 / 重负载指标 204 / 管理端 401"
+          } >> "$GITHUB_STEP_SUMMARY"
