@@ -59,6 +59,7 @@ import me.rerere.ai.util.encodeBase64
 import me.rerere.ai.util.encodeDocument
 import me.rerere.ai.util.asTextOrNotice
 import me.rerere.ai.util.EncodedDocument
+import me.rerere.ai.util.httpResponseFailure
 import me.rerere.ai.util.json
 import me.rerere.ai.util.logRequestBody
 import me.rerere.ai.util.mergeCustomBody
@@ -146,9 +147,7 @@ class ResponseAPI(
         // await() waits for the response headers; reading the body can still block.
         client.newCall(request).await().use { response ->
             if (!response.isSuccessful) {
-                val bodyText = response.body.string()
-                rateLimitEntitlementException(response.code, bodyText)?.let { throw it }
-                throw Exception("Failed to get response: ${response.code} $bodyText")
+                throw httpResponseFailure("responses.generateText", response)
             }
 
             val bodyStr = response.body.string()

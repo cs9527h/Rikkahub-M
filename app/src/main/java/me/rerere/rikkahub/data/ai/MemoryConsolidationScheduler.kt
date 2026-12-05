@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import me.rerere.rikkahub.data.model.Conversation
+import me.rerere.rikkahub.data.repository.MemoryRepository
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeSource
@@ -302,6 +303,24 @@ class MemoryConsolidationScheduler(
 
     private fun cancelTimer(memoryId: String) {
         synchronized(lock) { timers.remove(memoryId) }?.cancel()
+    }
+
+    /**
+     * 记忆库被删除（助手/项目被移除）后释放调度器里为它保留的内存状态：取消还在等的空闲
+     * 定时器、清掉待整理轮次、整理锁、失败标记和状态记录。否则被删库的条目会一直留在
+     * 进程内，定时器到期还会对着已删除的库跑一次空的数据库扫描。
+     *
+     * 全局库所有助手共用、永远存在，不参与释放。
+     */
+    fun releaseMemory(memoryId: String) {
+        if (memoryId == MemoryRepository.GLOBAL_MEMORY_ID) return
+        synchronized(lock) {
+            timers.remove(memoryId)?.cancel()
+            pending.remove(memoryId)
+            runLocks.remove(memoryId)
+            failed -= memoryId
+        }
+        status.update { it - memoryId }
     }
 
     private fun markPending(item: PendingMemoryConversation) {

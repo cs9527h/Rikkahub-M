@@ -17,6 +17,12 @@ class TimeReminderTransformerTest {
         createdAt = createdAt,
     )
 
+    private fun assistantMessage(createdAt: LocalDateTime) = UIMessage(
+        role = MessageRole.ASSISTANT,
+        parts = listOf(UIMessagePart.Text("reply")),
+        createdAt = createdAt,
+    )
+
     private fun getMessageText(msg: UIMessage): String =
         msg.parts.filterIsInstance<UIMessagePart.Text>().joinToString("") { it.text }
 
@@ -129,6 +135,25 @@ class TimeReminderTransformerTest {
         )
         assertEquals(3, applyTimeReminder(messages, intervalMinutes = 180).size)
         assertEquals(3, applyTimeReminder(messages, intervalMinutes = Int.MAX_VALUE).size)
+    }
+
+    @Test
+    fun `interleaved assistant reply does not shorten the user-to-user gap`() {
+        // 用户 10:00 发问，助手慢到 12:05 才回复，用户 12:10 接着说。
+        // 离开空档应按上一条用户消息（10:00）算，而不是紧邻的助手回复（12:05）。
+        val messages = listOf(
+            userMessage("Hello", LocalDateTime(2026, 2, 22, 10, 0, 0)),
+            assistantMessage(LocalDateTime(2026, 2, 22, 12, 5, 0)),
+            userMessage("World", LocalDateTime(2026, 2, 22, 12, 10, 0)),
+        )
+        val result = applyTimeReminder(messages)
+        // 首条时间提醒 + 两条原始消息 + 第二条用户消息前的间隔提醒
+        assertEquals(5, result.size)
+        val injected = getMessageText(result[3])
+        assertTrue(injected.contains("<time_reminder>"))
+        assertTrue(injected.contains("since last message"))
+        // 10:00 → 12:10 约 2 小时，不是按 12:05 → 12:10 算出的 5 分钟
+        assertTrue(injected.contains("2 h since last message"))
     }
 
     @Test

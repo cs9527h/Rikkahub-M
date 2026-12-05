@@ -41,3 +41,16 @@ internal fun streamFailure(
     // 4xx/5xx 才挂状态码：重试策略靠它区分"限流等一会儿"和"鉴权失败别重试"
     return failure.withHttpHint(response)
 }
+
+/**
+ * 非流式请求收到非 2xx 响应时，复用流式同一套错误分类（状态码、结构化错误体、0/0 额度判定），
+ * 并关闭响应体。
+ *
+ * 此前非流式路径只抛一个把状态码拼进文本的普通 [Exception]：[Throwable.httpStatus] 读不到，
+ * 重试策略既不会把 5xx/429 当网络故障重试，也无法在 4xx 之间区分鉴权失败与模型不存在。
+ */
+internal fun httpResponseFailure(operation: String, response: Response): Throwable {
+    val failure = streamFailure(operation, null, response)
+    response.close()
+    return failure
+}

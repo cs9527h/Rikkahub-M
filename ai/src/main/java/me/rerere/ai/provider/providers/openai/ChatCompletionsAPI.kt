@@ -55,6 +55,7 @@ import me.rerere.ai.util.configureSessionHeaders
 import me.rerere.ai.util.encodeBase64
 import me.rerere.ai.util.encodeDocument
 import me.rerere.ai.util.asTextOrNotice
+import me.rerere.ai.util.httpResponseFailure
 import me.rerere.ai.util.json
 import me.rerere.ai.util.logRequestBody
 import me.rerere.ai.util.mergeCustomBody
@@ -112,7 +113,7 @@ class ChatCompletionsAPI(
 
         val response = client.newCall(request).await()
         if (!response.isSuccessful) {
-            throw Exception("Failed to get response: ${response.code} ${response.body?.string()}")
+            throw httpResponseFailure("openai-chat.generateText", response)
         }
 
         val bodyStr = response.body?.string() ?: ""

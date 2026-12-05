@@ -235,6 +235,13 @@ jobs:
         # RM-074：仓库 Actions 默认权限是 write，缺 permissions 的 workflow 会拿到
         # 可写令牌。这个脚本对每个 workflow 断言最小权限、危险触发器与发布门禁。
         run: python3 scripts/ci/check_workflow_permissions.py
+      - name: Evidence gate hygiene
+        # 一次性证据 workflow 不许把门禁写死在 PR 号 / 分支名上：PR 一合、分支一删，
+        # job 就永远 skipped，check 列表里却还挂着它。退役记录见
+        # docs/audit/2026-12-05-retired-pr-gates.md。
+        run: |
+          python3 scripts/ci/check_evidence_gates.py
+          python3 scripts/test_check_evidence_gates.py
       - name: Diagnostic redaction gate
         # RM-066：异常 message / 完整堆栈不能直接进 logcat。源码层门禁，任何 PR 都跑。
         run: |
