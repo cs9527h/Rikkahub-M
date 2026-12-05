@@ -460,7 +460,7 @@ private fun ChatListNormal(
                     ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     // RM-013：消息之间的间距由 ChatLayoutRhythm 按角色决定，列表本身不再给统一间距
-                    verticalArrangement = Arrangement.spacedBy(0.dp),
+                    verticalArrangement = Arrangement.spacedBy(RmSpace.None.value),
                     modifier = Modifier
                         .widthIn(max = CHAT_CONTENT_MAX_WIDTH)
                         .fillMaxWidth()

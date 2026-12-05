@@ -261,7 +261,8 @@
         "仍不勾选：统计/备份/记忆/助手/图片生成等页未收敛，真机观感未验收"
       ],
       "blockers": [
-        "device"
+        "device",
+        "uiflow"
       ],
       "evidence_gap": false,
       "deferred": [],
