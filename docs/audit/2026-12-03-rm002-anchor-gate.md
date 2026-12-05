@@ -18,6 +18,7 @@
 ## 三个结构性缺口
 
 1. **临时验收 job 按分支名限制**：`rm002-integrated-anchor-evidence.yml` 写死 `github.head_ref == 'fix/rm002-incomplete-anchor-bounds'`，合入即失效；#254 新增的 `rm002-paged-anchor-handshake.yml` 同样按分支名限制。合入后它们都不再跑。
+   （2026-12-05 更新：这两条 YAML 已退役，见 `docs/audit/2026-12-05-retired-pr-gates.md` 与 `scripts/ci/evidence_targets.py` 的 `rm002-send-anchor`；`LongChatSendAnchorTest` 现在带 `@ChatWindowGate`，由 `chat-window-regression.yml` 自动跑。）
 2. **日常 Instrumented job 不含窗口用例**：`daily-build.yml` 只跑 `memory` / `dao` 两批，`ChatWindowScrollRegressionTest` 在 #259 之前没有任何 workflow 引用，等于从未执行。
 3. **master 无分支保护**（`/branches/master/protection` 返回 `Branch not protected`），没有任何必选检查。于是 #201、#289、#310 都是“红 job 照常合并”。是否强制 `Build, test and lint` + `chat-window-regression` 属于流程决策，未擅自修改，记在 #294。
 

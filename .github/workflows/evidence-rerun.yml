@@ -1,0 +1,85 @@
+name: Evidence rerun (retired gates)
+
+# 退役的 13 条一次性证据 workflow 的**统一复跑入口**。
+#
+# 背景（docs/audit/2026-12-05-retired-pr-gates.md）：那 13 条 YAML 的 job `if:` 里写死了
+# PR 号或分支名，PR 一合、分支一删就永远 skipped；每条 PR 还白挂十来个灰色 check-run。
+# 删的是失效触发器，用例本身完好——但只在文档里留一段手敲的 gradle 命令，等于「能力还在、
+# 入口没了」。这条 workflow 就是那个入口：一个 dispatch，选一条退役门禁，跑它当年的
+# 测试类，并像当年一样按 JUnit XML 校验「真的跑过、没有失败」。
+#
+# 与那条 rm042-streaming 的教训不同：这里只用 `workflow_dispatch`，不挂任何 `pull_request`
+# 触发器，所以它不会给每条 PR 增加恒为 skipped 的 check-run；目标清单由
+# scripts/ci/evidence_targets.py 提供，不按 PR 号/分支名写死（check_evidence_gates.py 会拦）。
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: '退役门禁 id 或测试类全限定名（python3 scripts/ci/evidence_targets.py --list）'
+        required: true
+        default: rm002-send-anchor
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evidence-rerun-${{ github.ref }}-${{ inputs.target }}
+  cancel-in-progress: true
+
+jobs:
+  evidence-rerun:
+    name: Evidence rerun
+    # 只需要同仓手动触发；不捡 PR 代码，也不写任何东西。
+    if: github.repository == 'cs9527h/Rikkahub-M'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Show retired gate targets
+        run: |
+          python3 scripts/ci/evidence_targets.py --list
+          python3 scripts/ci/evidence_targets.py --resolve "${{ inputs.target }}"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare web-ui build tools
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.15.0 --activate
+          bash scripts/ci/pnpm-install.sh
+      - name: Install Android SDK packages
+        run: bash scripts/ci/install-android-sdk.sh
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Rerun retired gate
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          script: bash scripts/ci/rerun_evidence_test.sh "${{ inputs.target }}"
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidence-rerun-${{ inputs.target }}
+          path: |
+            app/build/instrumented-evidence/**
+            app/build/reports/androidTests/**
+          if-no-files-found: warn
+          retention-days: 14
