@@ -115,6 +115,12 @@ object Diagnostics {
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /**
+     * 「删除已上报的统计数据」时由 app 层调用：连本地待补报的崩溃计数一起清，
+     * 兑现「删除即清」。telemetry 模块看不到 diagnostics prefs，只能由这一侧提供入口。
+     */
+    internal fun clearPendingCrashes(context: Context) = clearPendingCrashes(prefs(context))
+
     fun isEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ENABLED, true)
 
     @Synchronized
@@ -265,7 +271,14 @@ object Diagnostics {
         appVersion: String,
         versionCode: Int,
         sdk: Int,
+        explicitlyConfirmed: Boolean = true,
     ): String = withContext(Dispatchers.IO) {
+        // 与 uploadNow 同一道门禁：安全模式点按钮算显式确认，但匿名统计主开关关掉后
+        // 仍然不允许上传——否则「关掉即停」只是后台停了，手动入口还在漏版本/ABI/崩溃指纹。
+        if (!canUploadManually(explicitlyConfirmed, Telemetry.isCollectionAllowed(context))) {
+            return@withContext if (!explicitlyConfirmed) "需要明确确认后才能上传诊断日志"
+            else "请先在开发者选项打开匿名统计"
+        }
         runCatching {
             // #638 隐私红线：原始堆栈是自由文本，可能夹带路径/内容，一律不上传。
             // 只留应用内部符号归一化后的指纹 + 固定分类码，足以做聚合去重与排行。

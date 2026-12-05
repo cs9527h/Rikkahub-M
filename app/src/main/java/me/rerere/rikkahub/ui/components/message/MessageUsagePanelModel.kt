@@ -66,9 +66,13 @@ internal fun buildMessageUsagePanelData(
     val cache = lastUsage
         ?.takeIf { it.cachedTokens > 0 || it.cacheWriteTokens > 0 }
         ?.let { CacheUsage.of(it) }
-    val output = lastUsage?.completionTokens
+    // 多步消息在面板上同时显示「本步输出」和「总计输出」；速度必须和它旁边的数字同口径。
+    // 之前输出取 last、速度取 total，两步以上同屏两个数互相对不上。
+    val output = (if (steps > 1) total?.completionTokens else lastUsage?.completionTokens)
+        ?: lastUsage?.completionTokens
+    val speedBase = if (steps > 1) total?.completionTokens ?: output else output
     val speed = if (durationMillis != null && durationMillis > 0) {
-        total?.completionTokens?.toFloat()?.div(durationMillis)?.times(1000)
+        speedBase?.toFloat()?.div(durationMillis)?.times(1000)
     } else {
         null
     }
