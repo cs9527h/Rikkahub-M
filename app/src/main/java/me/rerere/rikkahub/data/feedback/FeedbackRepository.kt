@@ -111,8 +111,12 @@ class FeedbackRepository(
         api.ownerAttachment(publicId, attachmentId, requireToken(publicId))
     }
 
-    suspend fun publicFeed(query: String = "", before: Long? = null): Result<PublicFeedResponse> =
-        runCatching { api.publicFeed(query = query, before = before) }
+    suspend fun publicFeed(
+        query: String = "",
+        before: Long? = null,
+        beforePinned: Boolean? = null,
+    ): Result<PublicFeedResponse> =
+        runCatching { api.publicFeed(query = query, before = before, beforePinned = beforePinned) }
 
     suspend fun announcements(): Result<List<Announcement>> = runCatching { api.announcements().items }
 

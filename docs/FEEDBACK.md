@@ -35,7 +35,7 @@
 | POST | `/v1/feedback/{public_id}/delete` | 本人删除，连同回复与截图物理删除，204 |
 | GET | `/v1/feedback/{public_id}/attachments/{id}` | 凭凭证取自己的截图 |
 | GET | `/v1/feedback/announcements` | 已发布公告，置顶在前 |
-| GET | `/v1/feedback/public` | 公开信息流，支持 `q` / `before` / `limit`；条目含 `title` 与 `pinned`，置顶在前 |
+| GET | `/v1/feedback/public` | 公开信息流，支持 `q` / `before` / `before_pinned` / `limit`；返回 `items`、`has_more`、`next_cursor`，条目含 `title` 与 `pinned`，置顶在前 |
 
 提交体（字段名即契约）：
 
@@ -65,7 +65,7 @@
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/admin/api/feedback` | 列表 + `stats`，支持 `status` / `category` / `q` / `before` / `limit` |
+| GET | `/admin/api/feedback` | 列表 + `stats` + `has_more` / `next_cursor`，支持 `status` / `category` / `q` / `before` / `before_pinned` / `limit` |
 | GET | `/admin/api/feedback/{id}` | 详情，含联系方式、诊断标量与附件列表 |
 | POST | `/admin/api/feedback/{id}/reply` | 回复，状态转 `replied` |
 | PATCH | `/admin/api/feedback/{id}` | 改状态 `open` / `replied` / `resolved`，或改置顶 `pinned`；两者都缺省返回 422 |
@@ -109,6 +109,27 @@
   服务端仍会二次校验魔数并再剥一次元数据。
 - 管理员：列表带 `stats`，状态仅 `open / replied / resolved`，复用同一个
   `TELEMETRY_ADMIN_TOKEN`；普通开发者开关不构成权限。
+
+### 公开信息流分页契约（2.1.1 修复）
+
+2.1.0 的「全部 → 加载更多」闪退是两层缺陷叠加：
+
+1. 服务端按 `ORDER BY pinned DESC, id DESC` 排序，却只用 `id < before` 做游标，
+   置顶条目在每一页都会重新出现，客户端把同一个 `public_id` 追加两次。
+2. 客户端没有 `has_more`：空页返回后把游标重置为 0，按钮仍然可见，
+   再点一次又拉回第一页，同一 `public_id` 第三次进入列表。
+   `LazyColumn(items, key = { it.publicId })` 遇到重复 key 直接抛
+   `IllegalArgumentException`，表现为点「加载更多」必闪退。
+
+修复后的契约：
+
+- 服务端多取一条计算 `has_more`，并返回 `next_cursor`；
+  `before` 与 `before_pinned` 组成 `(pinned, id)` 复合游标。
+- 旧客户端只传 `before` 时，服务端退化为「跳过置顶、只翻非置顶行」，同样不再重复。
+- 客户端 `PublicFeedState` 负责去重、单飞（同一时刻只允许一个分页请求）、
+  游标必须严格前进、失败保留已有条目；`has_more=false` 时「加载更多」整行不渲染。
+- 搜索词变化会清空列表与游标并让旧响应失效；「我的」使用独立状态，互不污染。
+
 
 ### 联调状态
 
