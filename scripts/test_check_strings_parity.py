@@ -122,6 +122,39 @@ class NonLocaleDirectoryTest(unittest.TestCase):
         )
 
 
+class DedicatedResourceFileTest(unittest.TestCase):
+    """`mode_rule_roles.xml` 这类专用资源文件里的 key 也要算「已翻译」。"""
+
+    def _write(self, res_dir: Path, locale: str, filename: str, body: str) -> None:
+        directory = res_dir / ("values" if locale == "values" else f"values-{locale}")
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / filename).write_text(
+            "<?xml version='1.0' encoding='UTF-8'?>\n<resources>\n" + body + "\n</resources>\n",
+            encoding="utf-8",
+        )
+
+    def test_key_in_dedicated_file_counts_as_translated(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            res_dir = Path(tmp) / "res"
+            self._write(res_dir, "values", "strings.xml", BASE)
+            self._write(res_dir, "values", "mode_rule_roles.xml", '  <string name="role">System</string>')
+            self._write(
+                res_dir,
+                "th",
+                "strings.xml",
+                '  <string name="a">ก</string>\n  <string name="b">ทั้งหมด %1$d</string>',
+            )
+            self._write(res_dir, "th", "mode_rule_roles.xml", '  <string name="role">ระบบ</string>')
+            self.assertEqual(set(), {p.code for p in gate.check(res_dir).problems})
+
+    def test_key_duplicated_across_files_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            res_dir = Path(tmp) / "res"
+            self._write(res_dir, "values", "strings.xml", BASE)
+            self._write(res_dir, "values", "mode_rule_roles.xml", '  <string name="a">A</string>')
+            self.assertEqual({"S004"}, {p.code for p in gate.check(res_dir).problems})
+
+
 class CliTest(unittest.TestCase):
     def test_cli_returns_non_zero_and_json_on_failure(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

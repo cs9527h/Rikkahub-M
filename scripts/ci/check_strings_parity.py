@@ -12,6 +12,10 @@
   S001  `values-<locale>/strings.xml` 缺默认语言里有的 key
   S002  `values-<locale>/strings.xml` 有默认语言里没有的 key（代码里引用不到，或忘了加到默认）
   S003  同一个 key 在各语言的格式化占位符不一致（`%1$s` / `%2$d` …），翻译后格式化会崩
+  S004  同一个 locale 里同一个 key 被两个资源文件重复定义（AAPT 会直接 Duplicate resources）
+
+比较单位是「整个 values 目录」而不是单个 `strings.xml`：`mode_rule_roles.xml` 这类专用
+资源文件里的 key 也算已翻译，不再被误判缺失，也不会被人再抄一份进 `strings.xml`。
 
 `values-night` 这类非语言限定目录不参与比较（它和默认目录是同语言的另一套主题资源）。
 
@@ -77,6 +81,34 @@ def parse_strings(path: Path) -> dict[str, str]:
     return {m.group(1): m.group(2) for m in STRING_RE.finditer(text)}
 
 
+def resource_files(directory: Path) -> list[Path]:
+    """一个 values 目录下的全部字符串资源文件，不只 `strings.xml`。
+
+    历史上有 `mode_rule_roles.xml` 这样的「专用资源文件」：key 不在 `strings.xml` 里，
+    如果门禁只读 `strings.xml`，就会把「已经翻译好的 key」误判成缺失，PR 里上次正是因此
+    把同一个 key 又抄进 `strings.xml`，编译期直接 Duplicate resources。
+    """
+    return sorted(p for p in directory.glob("*.xml") if p.is_file())
+
+
+def parse_strings_dir(directory: Path) -> tuple[dict[str, str], list[str]]:
+    """合并目录下所有资源文件，返回 (key → 值, 重复定义的 key)。
+
+    同一个 locale 里同一个 key 出现两次，AAPT 会在资源合并阶段失败，所以这里直接报错，
+    而不是让 CI 跑到 packageResources 才炸。
+    """
+    merged: dict[str, str] = {}
+    duplicates: list[str] = []
+    for path in resource_files(directory):
+        for key, value in parse_strings(path).items():
+            if key in merged:
+                if key not in duplicates:
+                    duplicates.append(key)
+                continue
+            merged[key] = value
+    return merged, sorted(duplicates)
+
+
 def placeholders(value: str) -> list[str]:
     """取出格式化占位符的类型序列（`%s` / `%1$s` / `%d` …），忽略纯 `%%` 与 `%n`。
 
@@ -95,22 +127,26 @@ def locale_dirs(res_dir: Path) -> list[Path]:
         if d.is_dir()
         and d.name.startswith("values")
         and d.name not in NON_LOCALE_DIRS
-        and (d / "strings.xml").exists()
+        and any(parse_strings(p) for p in resource_files(d))
     )
 
 
 def check(res_dir: Path) -> Report:
-    base_path = res_dir / "values" / "strings.xml"
-    if not base_path.exists():
-        raise SystemExit(f"找不到默认语言资源：{base_path}")
-    base = parse_strings(base_path)
+    base_dir = res_dir / "values"
+    if not (base_dir / "strings.xml").exists():
+        raise SystemExit(f"找不到默认语言资源：{base_dir / 'strings.xml'}")
+    base, base_duplicates = parse_strings_dir(base_dir)
     report = Report(base_keys=len(base))
+    for key in base_duplicates:
+        report.problems.append(Problem("S004", "values", f"同一个 key 被重复定义：`{key}`"))
     for directory in locale_dirs(res_dir):
         if directory.name == "values":
             continue
         locale = directory.name.removeprefix("values-")
         report.locales.append(locale)
-        current = parse_strings(directory / "strings.xml")
+        current, duplicates = parse_strings_dir(directory)
+        for key in duplicates:
+            report.problems.append(Problem("S004", locale, f"同一个 key 被重复定义：`{key}`"))
         for key in sorted(set(base) - set(current)):
             report.problems.append(Problem("S001", locale, f"缺少 key `{key}`"))
         for key in sorted(set(current) - set(base)):
@@ -189,7 +225,7 @@ def main(argv: list[str] | None = None) -> int:
         failed = [d for d, r in reports if not r.ok]
         if failed:
             print(
-                "::error::多语言资源不一致（S001/S002/S003）：" + ", ".join(str(d) for d in failed),
+                "::error::多语言资源不一致（S001/S002/S003/S004）：" + ", ".join(str(d) for d in failed),
                 file=sys.stderr,
             )
             return 1
@@ -213,7 +249,7 @@ def main(argv: list[str] | None = None) -> int:
     if not report.ok:
         # 机器可读输出（--format json）走 stdout，提示行走 stderr，避免把 JSON 弄脏。
         print(
-            "::error::多语言资源不一致（S001/S002/S003）：新增文字必须补齐全部现有语言。",
+            "::error::多语言资源不一致（S001/S002/S003/S004）：新增文字必须补齐全部现有语言。",
             file=sys.stderr,
         )
         return 1

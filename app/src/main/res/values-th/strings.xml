@@ -349,7 +349,6 @@
   <string name="mermaid_export">ส่งออก</string>
   <string name="mermaid_export_failed">การส่งออกล้มเหลว</string>
   <string name="mermaid_export_success">ส่งออกสำเร็จ</string>
-  <string name="mode_rule_system_role">ระบบ</string>
   <string name="model_list_favorite">รายการโปรด</string>
   <string name="model_list_no_providers">ไม่มีผู้ให้บริการ AI ที่ใช้ได้ โปรดเพิ่มในการตั้งค่า</string>
   <string name="model_list_search_placeholder">ป้อนชื่อโมเดลเพื่อค้นหา</string>

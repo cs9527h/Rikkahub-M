@@ -357,7 +357,6 @@
   <string name="mermaid_export">Export</string>
   <string name="mermaid_export_failed">Export failed</string>
   <string name="mermaid_export_success">Export successful</string>
-  <string name="mode_rule_system_role">System</string>
   <string name="model_list_favorite">Favorites</string>
   <string name="model_list_no_providers">No available AI providers, please add in settings</string>
   <string name="model_list_search_placeholder">Enter model name to search</string>
