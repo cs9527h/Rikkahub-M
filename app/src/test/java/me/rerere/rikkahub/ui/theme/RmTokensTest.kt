@@ -333,9 +333,12 @@ class RmTokensTest {
         assertEquals("3dp 微内缩", 3f, RmInset.Inset)
         assertEquals("5dp 小头像内衬", 5f, RmInset.Tight)
         assertEquals("14dp 分组留白", 14f, RmInset.Snug)
-        insets.forEach { value ->
+        // 1/2.5/3/5dp 确实在 2dp 栅格之外；14dp 虽然在栅格上，但 RmSpace 里没有 14 这一档
+        // （12 太紧、16 太松），所以它同样只能待在 RmInset 里。
+        listOf(RmInset.Hairline, RmInset.Optical, RmInset.Inset, RmInset.Tight).forEach { value ->
             assertTrue("亚栅格档位不能混进 2dp 栅格：$value", value % RmSpace.GRID_DP != 0f)
         }
+        assertEquals("14dp 在 2dp 栅格上，但 RmSpace 没有这一档", 0f, RmInset.Snug % RmSpace.GRID_DP)
 
         // 标度外小字：必须严格递增，且都在最小排版层级（11sp）以下。
         assertTrue("徽标字号必须小于脚注", RmTextScale.Badge < RmTextScale.Caption)

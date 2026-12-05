@@ -276,7 +276,8 @@ object RmGlyphSize {
  * - [Optical]：2.5dp 光学间隙（ASR 按钮组，2dp 太挤、3dp 又散）；
  * - [Inset]：3dp 微内缩（缩略图角标、输入区图标）；
  * - [Tight]：5dp 小头像内衬；
- * - [Snug]：14dp 分组留白（统计页指标组之间，12 太紧、16 太松）。
+ * - [Snug]：14dp 分组留白（统计页指标组之间，12 太紧、16 太松；它本身在 2dp 栅格上，
+ *   但 [RmSpace] 里没有 14 这一档，所以也只能待在这里）。
  */
 object RmInset {
     const val Hairline = 1f
