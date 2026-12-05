@@ -27,6 +27,9 @@ SCHEMA_NAME = Literal["rm-diag-1"]
 
 APP_VERSION = re.compile(r"^[0-9]+(\.[0-9]+){1,3}(-(alpha|beta|rc)[0-9]+)?$")
 DAY = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+# 崩溃指纹由客户端对「类名.方法名」前 5 帧做 sha256 取前 8 字节；拿不到帧时写 none。
+CRASH_FP = re.compile(r"^([0-9a-f]{16}|none)$")
+CRASH_CODES = ("crash_java", "crash_native", "oom", "anr")
 
 ABIS = ("arm64-v8a", "armeabi-v7a", "x86", "x86_64", "unknown")
 
@@ -172,6 +175,28 @@ class DiagnosticsIn(BaseModel):
     window_end: str = Field(min_length=10, max_length=10)
     metrics: list[MetricIn] = Field(min_length=1, max_length=MAX_METRICS)
     errors: list[ErrorIn] = Field(default_factory=list, max_length=MAX_ERRORS)
+    # 安全模式手动上传崩溃栈时附带：只收归一化指纹与固定分类，不收堆栈原文。
+    # 2.1.0 客户端一直在发这两个字段，服务端缺字段导致整批 400（用户看到「上传失败：HTTP 400」）。
+    crash: str | None = None
+    crash_code: str | None = None
+
+    @field_validator("crash")
+    @classmethod
+    def _crash_fp(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if not CRASH_FP.match(value):
+            raise ValueError("崩溃指纹必须是 16 位十六进制或 none")
+        return value
+
+    @field_validator("crash_code")
+    @classmethod
+    def _crash_code(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if value not in CRASH_CODES:
+            raise ValueError("未知崩溃分类")
+        return value
 
     @field_validator("app_version")
     @classmethod
@@ -275,8 +300,8 @@ def record_batch(
         """
         INSERT INTO diagnostics_batches
             (received_at, day, app_version, sdk_major, abi, device_tier,
-             window_start, window_end, metrics, errors)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             window_start, window_end, metrics, errors, crash, crash_code)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             stamp,
@@ -289,6 +314,8 @@ def record_batch(
             payload.window_end,
             json.dumps([m.model_dump() for m in payload.metrics], ensure_ascii=False, separators=(",", ":")),
             json.dumps([e.model_dump() for e in payload.errors], ensure_ascii=False, separators=(",", ":")),
+            payload.crash,
+            payload.crash_code,
         ),
     )
     return True
@@ -303,6 +330,24 @@ def purge_older_than(connection: sqlite3.Connection, days: int = 30, dry_run: bo
     if count and not dry_run:
         connection.execute("DELETE FROM diagnostics_batches WHERE day < ?", (cutoff,))
     return count
+
+
+def crash_ranking(
+    connection: sqlite3.Connection, start: str, end: str, limit: int = 50
+) -> list[dict[str, object]]:
+    """按崩溃指纹聚合：只给指纹、分类与批次计数，不含任何设备或用户信息。"""
+    rows = connection.execute(
+        """
+        SELECT crash AS fingerprint, crash_code, COUNT(*) AS batches
+        FROM diagnostics_batches
+        WHERE day BETWEEN ? AND ? AND crash IS NOT NULL
+        GROUP BY crash, crash_code
+        ORDER BY batches DESC, fingerprint ASC
+        LIMIT ?
+        """,
+        (start, end, max(1, min(limit, 200))),
+    ).fetchall()
+    return [dict(row) for row in rows]
 
 
 def count_batches(connection: sqlite3.Connection) -> int:
