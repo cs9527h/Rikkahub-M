@@ -80,6 +80,29 @@ class BackupFingerprintTest {
         )
     }
 
+    @Test fun operationalDailyQuoteAndUpdateCheckStateDoNotTriggerAnotherUpload() {
+        val first = """{
+            "assistants":[],
+            "dailyQuoteText":"","dailyQuoteSlot":"","dailyQuoteUpdatedAt":0,
+            "dailyQuoteError":"","dailyQuoteAttemptAt":0,
+            "updateCheckDisabledUntilEpochMillis":0
+        }"""
+        val later = """{
+            "assistants":[],
+            "dailyQuoteText":"a freshly fetched quote","dailyQuoteSlot":"morning",
+            "dailyQuoteUpdatedAt":999,"dailyQuoteError":"rate limited",
+            "dailyQuoteAttemptAt":888,"updateCheckDisabledUntilEpochMillis":123456
+        }"""
+        assertEquals(fingerprint(first), fingerprint(later))
+    }
+
+    @Test fun dailyQuoteConfigChoiceStillChangesIdentity() {
+        assertNotEquals(
+            fingerprint("""{"dailyQuoteEnabled":false}"""),
+            fingerprint("""{"dailyQuoteEnabled":true}""")
+        )
+    }
+
     @Test fun assistantListOrderAndIdentityAreNotDiscarded() {
         assertNotEquals(
             fingerprint("""{"assistants":[{"id":"a"},{"id":"b"}]}"""),
