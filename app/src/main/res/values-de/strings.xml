@@ -2207,4 +2207,7 @@
   <string name="feedback_user">Nutzer</string>
   <string name="daily_quote_prompt">Schreibe einen kurzen ermutigenden Satz auf %1$s für die Seitenleiste einer Chat-App. Max. 18 Wörter, keine Anführungszeichen, Emojis oder Hashtags.</string>
   <string name="stats_page_source_daily_quote">Täglicher Spruch</string>
+  <string name="feedback_admin_tab_archive">Archiviert</string>
+  <string name="feedback_admin_archive_empty">Kein archiviertes Feedback</string>
+  <string name="feedback_admin_restore">Wiederherstellen</string>
 </resources>

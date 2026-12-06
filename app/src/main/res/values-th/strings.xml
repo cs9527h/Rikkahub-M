@@ -2206,4 +2206,7 @@
   <string name="feedback_user">ผู้ใช้</string>
   <string name="daily_quote_prompt">เขียนประโยคให้กำลังใจสั้น ๆ หนึ่งประโยคเป็นภาษา%1$s สำหรับแดรว์เวอร์ของแอปแชท ไม่เกิน 18 คำ ไม่ต้องมีอัญประกาศ อีโมจิ หรือแฮชแท็ก</string>
   <string name="stats_page_source_daily_quote">คำคมประจำวัน</string>
+  <string name="feedback_admin_tab_archive">เก็บถาวร</string>
+  <string name="feedback_admin_archive_empty">ยังไม่มีความคิดเห็นที่เก็บถาวร</string>
+  <string name="feedback_admin_restore">กู้คืน</string>
 </resources>

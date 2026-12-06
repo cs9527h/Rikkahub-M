@@ -2207,4 +2207,7 @@
   <string name="feedback_user">Пользователь</string>
   <string name="daily_quote_prompt">Напиши одно короткое мотивирующее предложение на языке %1$s для панели чат-приложения. Не более 18 слов, без кавычек, эмодзи и хештегов.</string>
   <string name="stats_page_source_daily_quote">Фраза дня</string>
+  <string name="feedback_admin_tab_archive">Архив</string>
+  <string name="feedback_admin_archive_empty">Архивных отзывов нет</string>
+  <string name="feedback_admin_restore">Восстановить</string>
 </resources>

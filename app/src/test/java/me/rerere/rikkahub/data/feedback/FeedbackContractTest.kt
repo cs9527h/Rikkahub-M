@@ -251,4 +251,20 @@ class FeedbackContractTest {
         // 去重发生在 UI 状态机（LazyColumn key 的唯一性由它保证）
         assertEquals(2, page.items.map { it.publicId }.toSet().size)
     }
+
+    @Test
+    fun `archive list parses server payload and keeps owner-independent fields`() {
+        val raw = """
+            {"items":[{"archive_id":7,"public_id":"FB-1N0H5-VRN5G","category":"feature",
+            "title":"预制扩展","excerpt":"已解决建议的摘要","status":"resolved","visibility":"public",
+            "created_at":"2026-06-01T00:00:00Z","archived_at":"2026-11-28T00:00:00Z"}]}
+        """.trimIndent()
+        val parsed = json.decodeFromString(ArchiveListResponse.serializer(), raw)
+        assertEquals(1, parsed.items.size)
+        val item = parsed.items.single()
+        assertEquals(7L, item.archiveId)
+        assertEquals(FeedbackCategory.FEATURE, item.categoryEnum)
+        assertEquals(FeedbackStatus.RESOLVED, item.statusEnum)
+        assertEquals("FB-1N0H5-VRN5G", item.publicId)
+    }
 }

@@ -2206,4 +2206,7 @@
   <string name="feedback_user">使用者</string>
   <string name="daily_quote_prompt">用%1$s寫一句簡短的勵志話，給聊天應用程式抽屜用。不超過 20 個字，不要引號、emoji 和主題標籤。</string>
   <string name="stats_page_source_daily_quote">每日一句</string>
+  <string name="feedback_admin_tab_archive">已封存</string>
+  <string name="feedback_admin_archive_empty">尚無已封存意見</string>
+  <string name="feedback_admin_restore">還原</string>
 </resources>

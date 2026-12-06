@@ -184,6 +184,26 @@ data class AdminFeedbackListResponse(
     @SerialName("next_cursor") val nextCursor: Long? = null,
 )
 
+/** 180 天到期后被清理的反馈快照，管理员可整条恢复。 */
+@Serializable
+data class ArchivedFeedbackItem(
+    @SerialName("archive_id") val archiveId: Long,
+    @SerialName("public_id") val publicId: String = "",
+    val category: String = "other",
+    val title: String? = null,
+    val excerpt: String = "",
+    val status: String = "open",
+    val visibility: String = "private",
+    @SerialName("created_at") val createdAt: String = "",
+    @SerialName("archived_at") val archivedAt: String = "",
+) {
+    val categoryEnum: FeedbackCategory get() = FeedbackCategory.fromWire(category)
+    val statusEnum: FeedbackStatus get() = FeedbackStatus.fromWire(status)
+}
+
+@Serializable
+data class ArchiveListResponse(val items: List<ArchivedFeedbackItem> = emptyList())
+
 @Serializable
 data class StatusPatch(val status: String? = null, val pinned: Boolean? = null)
 
