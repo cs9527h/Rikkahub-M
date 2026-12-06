@@ -170,6 +170,32 @@ fun SettingDailyQuotePage(
 
                 item {
                     CardGroup {
+                        switchItem(
+                            checked = settings.dailyQuoteSearchEnabled,
+                            onCheckedChange = { enabled ->
+                                if (enabled) {
+                                    // 打开后立即换一句，用户能马上看到联网素材带来的变化
+                                    generateNow {
+                                        settingsStore.update {
+                                            it.copy(dailyQuoteSearchEnabled = true)
+                                        }
+                                    }
+                                } else {
+                                    scope.launch {
+                                        settingsStore.update {
+                                            it.copy(dailyQuoteSearchEnabled = false)
+                                        }
+                                    }
+                                }
+                            },
+                            headlineContent = { Text(stringResource(R.string.setting_daily_quote_search)) },
+                            supportingContent = { Text(stringResource(R.string.setting_daily_quote_search_desc)) },
+                        )
+                    }
+                }
+
+                item {
+                    CardGroup {
                         formItem {
                         Column(
                             modifier = Modifier
@@ -236,7 +262,13 @@ fun SettingDailyQuotePage(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
-                                text = stringResource(R.string.setting_daily_quote_privacy),
+                                text = stringResource(
+                                    if (settings.dailyQuoteSearchEnabled) {
+                                        R.string.setting_daily_quote_privacy_search
+                                    } else {
+                                        R.string.setting_daily_quote_privacy
+                                    }
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

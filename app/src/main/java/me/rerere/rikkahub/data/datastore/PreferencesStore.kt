@@ -123,6 +123,7 @@ class SettingsStore internal constructor(
         val TRANSLATE_MODEL = stringPreferencesKey("translate_model")
         val ENABLE_SUGGESTION = booleanPreferencesKey("enable_suggestion")
         val DAILY_QUOTE_ENABLED = booleanPreferencesKey("daily_quote_enabled")
+        val DAILY_QUOTE_SEARCH_ENABLED = booleanPreferencesKey("daily_quote_search_enabled")
         val DAILY_QUOTE_MODEL = stringPreferencesKey("daily_quote_model")
         val DAILY_QUOTE_TEXT = stringPreferencesKey("daily_quote_text")
         val DAILY_QUOTE_SLOT = stringPreferencesKey("daily_quote_slot")

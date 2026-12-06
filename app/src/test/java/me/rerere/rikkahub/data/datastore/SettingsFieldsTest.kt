@@ -62,6 +62,7 @@ class SettingsFieldsTest {
         assertEquals("""[{"id":"00000000-0000-0000-0000-000000000007","name":"tag"}]""", stored["assistant_tags"])
         assertEquals("""{"resultSize":3}""", stored["search_common"])
         assertEquals(true, stored["daily_quote_enabled"])
+        assertEquals(false, stored["daily_quote_search_enabled"])
         assertEquals("00000000-0000-0000-0000-000000000006", stored["daily_quote_model"])
         assertEquals("keep going", stored["daily_quote_text"])
         assertEquals("2026-12-06-AM", stored["daily_quote_slot"])
@@ -83,6 +84,7 @@ class SettingsFieldsTest {
         assertEquals(null, settings.selectedASRProviderId)
         assertEquals(null, settings.memoryModelId)
         assertEquals(true, settings.dynamicColor)
+        assertEquals(true, settings.dailyQuoteSearchEnabled)
         assertEquals(8080, settings.webServerPort)
     }
 
@@ -145,6 +147,7 @@ private val SAMPLE = Settings(
     suggestionPrompt = "suggestion",
     // 每日一句：默认关闭，这里显式打开并写死文案，保证全部字段都参与往返
     dailyQuoteEnabled = true,
+    dailyQuoteSearchEnabled = false,
     dailyQuoteModelId = id(6),
     dailyQuoteText = "keep going",
     dailyQuoteSlot = "2026-12-06-AM",
@@ -209,6 +212,7 @@ private val STORED_KEYS = setOf(
     "translate_model",
     "enable_suggestion",
     "daily_quote_enabled",
+    "daily_quote_search_enabled",
     "daily_quote_model",
     "daily_quote_text",
     "daily_quote_slot",

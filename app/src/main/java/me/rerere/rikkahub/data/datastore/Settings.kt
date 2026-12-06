@@ -62,6 +62,11 @@ data class Settings(
     // 抽屉顶部「每日一句」：默认关闭，只有用户显式开启并选了模型（或留空跟随快速模型）才会请求。
     // 文案与日期一起存，跨天才会重新生成一次；关掉后回到按时段的内置问候。
     val dailyQuoteEnabled: Boolean = false,
+    /**
+     * 每日一句是否先用当前搜索服务找一点当天素材。
+     * 只发送日期、语言和题材词，不发送聊天、记忆或附件；搜索失败会自动退回纯模型生成。
+     */
+    val dailyQuoteSearchEnabled: Boolean = true,
     val dailyQuoteModelId: Uuid? = null,
     val dailyQuoteText: String = "",
     /** 已生成内容对应的时段键：`yyyy-MM-dd-AM/PM`，每天 00:00 与 12:00 各换一次。 */

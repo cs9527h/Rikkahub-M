@@ -109,6 +109,7 @@ internal val SETTINGS_FIELDS: List<SettingsField<*, *>> = with(SettingsStore) {
         uuid(TRANSLATE_MODEL, Settings::translateModeId) { copy(translateModeId = it) },
         plain(ENABLE_SUGGESTION, Settings::enableSuggestion) { copy(enableSuggestion = it) },
         plain(DAILY_QUOTE_ENABLED, Settings::dailyQuoteEnabled) { copy(dailyQuoteEnabled = it) },
+        plain(DAILY_QUOTE_SEARCH_ENABLED, Settings::dailyQuoteSearchEnabled) { copy(dailyQuoteSearchEnabled = it) },
         // 没选模型时不占 key：留空语义就是「跟随快速模型」
         SettingsField(
             DAILY_QUOTE_MODEL,

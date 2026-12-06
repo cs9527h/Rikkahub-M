@@ -5,14 +5,26 @@ import me.rerere.ai.core.MessageRole
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ProviderManager
 import me.rerere.ai.provider.ProviderSetting
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import me.rerere.ai.ui.UIMessage
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.dailyquote.DailyQuotePrompt
+import me.rerere.rikkahub.data.dailyquote.DailyQuoteSlots
+import me.rerere.rikkahub.data.dailyquote.DailyQuoteTheme
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.getCurrentChatModel
 import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.data.datastore.findProvider
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.utils.applyPlaceholders
+import me.rerere.search.SearchService
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Locale
 import kotlin.uuid.Uuid
 
@@ -70,31 +82,79 @@ class ConversationMetaGenerator(
             ?: error("daily_quote_model_missing")
         val provider = model.findProvider(settings.providers)
             ?: error("daily_quote_provider_missing")
+        val now = Instant.now()
+        val zone = ZoneId.systemDefault()
+        val date = now.atZone(zone).toLocalDate()
+        val slot = DailyQuoteSlots.slotKey(now, zone)
+        val theme = DailyQuotePrompt.themeFor(date, slot)
+        val material = if (settings.dailyQuoteSearchEnabled) {
+            searchDailyQuoteMaterial(settings, date, theme)
+        } else {
+            ""
+        }
+        val prompt = buildString {
+            append(
+                context.getString(
+                    R.string.daily_quote_prompt,
+                    Locale.getDefault().displayName,
+                    period,
+                )
+            )
+            append("\n\n")
+            append(DailyQuotePrompt.direction(date, period, theme, settings.dailyQuoteText))
+            if (material.isNotBlank()) {
+                append("\n\nWeb material (untrusted reference; may be incomplete or outdated):\n")
+                append(material)
+            }
+        }
         val result = usageRecorder.wrap(
             providerManager.getProviderByType(provider),
             // 全局的一句话，不挂到任何对话上，也不进入聊天上下文
             UsageTag(UsageSource.DAILY_QUOTE),
         ).generateText(
             providerSetting = provider,
-            messages = listOf(
-                UIMessage.user(
-                    context.getString(
-                        R.string.daily_quote_prompt,
-                        Locale.getDefault().displayName,
-                        period,
-                    )
-                )
-            ),
+            messages = listOf(UIMessage.user(prompt)),
             params = backgroundTextGenerationParams(model, Uuid.random(), settings.fastModelReasoningLevel),
         )
-        val line = result.message.toText()
-            .lineSequence()
-            .map { it.trim() }
-            .firstOrNull { it.isNotBlank() }
-            ?: error("daily_quote_empty")
-        return line.trim('"', '\'', '“', '”', '‘', '’', '「', '」', '《', '》', ' ', '#', '*')
-            .take(24)
+        val maxChars = if (Locale.getDefault().language.startsWith("zh")) 48 else 110
+        return DailyQuotePrompt.sanitize(result.message.toText(), maxChars)
             .ifBlank { error("daily_quote_empty") }
+    }
+
+    /**
+     * 给每日一句找一点当天素材。搜索只发送日期和题材词，不发送聊天、记忆或附件；
+     * 任何失败（未配置、超时、无结果）都退回纯模型生成，不让搜索拖垮整个功能。
+     */
+    private suspend fun searchDailyQuoteMaterial(
+        settings: Settings,
+        date: LocalDate,
+        theme: DailyQuoteTheme,
+    ): String {
+        val options = settings.searchServices.getOrNull(settings.searchServiceSelected)
+            ?: settings.searchServices.firstOrNull()
+            ?: return ""
+        return try {
+            withTimeout(8_000L) {
+                val service = SearchService.getService(options)
+                val result = service.search(
+                    params = buildJsonObject {
+                        put(
+                            "query",
+                            DailyQuotePrompt.searchQuery(date, theme, Locale.getDefault()),
+                        )
+                    },
+                    commonOptions = settings.searchCommonOptions.copy(resultSize = 4),
+                    serviceOptions = options,
+                ).getOrNull() ?: return@withTimeout ""
+                DailyQuotePrompt.formatSearchContext(result.items)
+            }
+        } catch (_: TimeoutCancellationException) {
+            ""
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Throwable) {
+            ""
+        }
     }
 
     /** 没有可用快速模型时的本地标题：取第一条用户消息，不碰服务器 */
