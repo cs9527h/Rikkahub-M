@@ -9,15 +9,15 @@
 [下载安装](https://github.com/cs9527h/Rikkahub-M/releases) · [更新日志](CHANGELOG_MATE.md) · [使用指南](docs/MATE_USER_GUIDE.md) · [问题反馈](https://github.com/cs9527h/Rikkahub-M/issues)
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v2.1.2**（2026-12-05，commit `16596bec`）
+> **最新正式版：v2.2.0**（2026-12-06，commit `4c048228`）
 >
-> 安装包：[Rikkahub-M-2.1.2.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v2.1.2/Rikkahub-M-2.1.2.apk) · 18.7 MB · universal（arm64-v8a + x86_64）
+> 安装包：[Rikkahub-M-2.2.0.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v2.2.0/Rikkahub-M-2.2.0.apk) · 18.7 MB · universal（arm64-v8a + x86_64）
 >
-> SHA-256：`55c7404f74642eaadfc654e4efe53a3ed1015ee1f8cd1361969f5256c6bf3ed2`
+> SHA-256：`6dc274a5cf7a3e5e620e9bf100dedef214a9e0a37024431d3f9ba892a992f0b5`
 >
-> 本版摘要：维护版：统计只收正式版本，CI 与测试构建不再污染安装/崩溃数据；国内备用更新源改为原子发布并做实物校验。
+> 本版摘要：抽屉更好读：会话标题居中、可选的每日一句；公开反馈保留已解决条目并可点开看回复，开发者选项文案精简到一行。
 >
-> 完整说明见 [v2.1.2 更新日志](docs/releases/2.1.2.md)。
+> 完整说明见 [v2.2.0 更新日志](docs/releases/2.2.0.md)。
 <!-- RELEASE-BLOCK:END -->
 
 ## 快速开始
