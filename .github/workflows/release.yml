@@ -18,9 +18,9 @@ on:
   push:
     branches:
       - master
+    # 只让版本号变化触发 push 构建；工作流自身调整不应再排队一次 30 分钟发布门禁。
     paths:
       - app/build.gradle.kts
-      - .github/workflows/release.yml
     tags:
       - 'v*'
 
@@ -405,15 +405,6 @@ jobs:
               raise SystemExit("Release 正文混入了开发者技术章节")
           PY
           cp "$RUNNER_TEMP/release-notes.md" release-notes.md
-      - name: Diagnose release permissions
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          gh auth status || true
-          gh api "/repos/$GH_REPO" -q '.permissions' || true
-          gh api "/repos/$GH_REPO/actions/permissions/workflow" || true
-
       - name: Require domestic mirror credentials for stable release
         env:
           MIRROR_SSH_KEY: ${{ secrets.MIRROR_SSH_KEY }}
