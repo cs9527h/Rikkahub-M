@@ -133,16 +133,16 @@
     ],
     "ci": {
       "pr": 829,
-      "head_sha": "d6890242e57f012a0053030721e1f3ba0cd6d9b2",
-      "ci_build_run": "47682432909",
+      "head_sha": "a8bab2a42765338b45e43aebdae070b8a3f2a644",
+      "ci_build_run": "47684523388",
       "ci_build_conclusion": "success",
       "instrumented_tests_conclusion": "success",
+      "android26_run": "47684523368",
+      "android26_conclusion": "success",
       "new_unit_tests": [
         "AIIconMatcherTest 3 PASSED",
         "SurrogateUtilsTest 3 PASSED"
       ],
-      "android26_run": "47682432939",
-      "android26_conclusion": "pending-at-report-time",
       "dependency_audit_latest_run": "47606792373",
       "dependency_audit_conclusion": "0 findings, 0 unreachable (452 coords)",
       "note": "PR \u672a\u6539 toml/\u6784\u5efa\u811a\u672c\uff0cdependency-audit \u7684 PR \u8def\u5f84\u672a\u89e6\u53d1\uff1b\u6700\u8fd1\u4e00\u6b21\u5e72\u51c0\u626b\u63cf\u89c1 47606792373"
