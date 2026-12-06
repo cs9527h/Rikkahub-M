@@ -369,7 +369,7 @@ jobs:
     # 任何「按 input 开关发布」的条件都恒假。改为：显式 dispatch 一个稳定版且
     # build + upgrade 全绿即发布；内部候选（skip_instrumented=true）会跳过 upgrade，
     # needs.upgrade.result 不是 success，仍然发不出去。
-    if: needs.build.result == 'success' && needs.upgrade.result == 'success' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
+    if: needs.build.result == 'success' && needs.upgrade.result == 'success' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && (inputs.publish_release == true || inputs.publish_release == null)
     runs-on: ubuntu-latest
     permissions:
       contents: write
