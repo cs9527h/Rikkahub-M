@@ -15,6 +15,7 @@ import me.rerere.rikkahub.data.sync.BackupArchiveFormat
 import me.rerere.rikkahub.data.sync.BackupKind
 import me.rerere.rikkahub.data.sync.BackupManager
 import me.rerere.rikkahub.data.sync.BackupRetention
+import me.rerere.rikkahub.data.sync.BackupRestoreTemp
 import me.rerere.rikkahub.data.sync.BackupVersion
 import me.rerere.rikkahub.utils.fileSizeToString
 import java.io.File
@@ -131,8 +132,10 @@ class WebDavSync(
         Dispatchers.IO
     ) {
         val client = getClient(config)
+        val restoreTemp = BackupRestoreTemp.workspace(context.noBackupFilesDir)
+        BackupRestoreTemp.sweepStale(context.noBackupFilesDir)
         withWebDavRestoreDownload(
-            cacheDirectory = context.cacheDir,
+            cacheDirectory = restoreTemp,
             download = { backupFile ->
                 client.downloadToFile(item.displayName, backupFile).getOrThrow()
             },
