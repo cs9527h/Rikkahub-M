@@ -166,6 +166,17 @@ internal class MemoryCenterVM(
         .flatMapLatest { history.state(it) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /**
+     * 连续性卡片里的「本轮召回」：只读最近一条使用记录。
+     *
+     * 跟着当前浏览的记忆库走，切库就换一组数字；记录本身由聊天写入，
+     * 这里既不清理也不回写，所以卡片永远和「使用记录」页里看到的第一行一致。
+     */
+    val lastRecall: StateFlow<RecallSummary?> = scope
+        .flatMapLatest { history.recalls(it) }
+        .map { records -> recallSummary(records.firstOrNull()) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
 

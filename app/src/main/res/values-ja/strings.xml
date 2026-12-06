@@ -2243,4 +2243,19 @@
   <string name="developer_diagnostics_details_title">送信の詳細</string>
   <string name="developer_close">開発者向けオプションを閉じる</string>
   <string name="feedback_admin_archive_search_hint">番号または内容を検索</string>
+  <!-- 2.2.4 連続性カード：会話を変えても自分を覚えているかを読み取り専用で表示 -->
+  <string name="memory_continuity_title">一貫性</string>
+  <string name="memory_continuity_core_title">コアの関係</string>
+  <string name="memory_continuity_core_summary">好み %1$d · プロフィール %2$d · 進行中 %3$d</string>
+  <string name="memory_continuity_core_hint">新しい会話でも、この安定した内容から始まります。履歴を丸ごと送ることはありません。</string>
+  <string name="memory_continuity_recent_title">最近のつながり</string>
+  <string name="memory_continuity_recent_count">最近の会話 %1$d 件</string>
+  <string name="memory_continuity_recent_hint">「続き」「さっき」「進捗」などの依頼のときだけ参照します。会話を丸ごと送ることはありません。</string>
+  <string name="memory_continuity_recall_title">今回の呼び出し</string>
+  <string name="memory_continuity_recall_summary">前回は %1$d 件を渡しました · %2$s</string>
+  <string name="memory_continuity_recall_empty">前回は記憶を渡していません · %1$s</string>
+  <string name="memory_continuity_recall_hint">開くと、今回どの記憶が入ったか確認できます。</string>
+  <string name="memory_continuity_empty_title">まだ引き継げる内容はありません</string>
+  <string name="memory_continuity_empty_desc">数回話して一度整理すると、安定した好み・取り組み中のこと・前回の記憶がここに表示されます。</string>
+  <string name="memory_continuity_memory_off">記憶はオフです。新しい会話にはこれらの内容が入りません。</string>
 </resources>

@@ -2242,4 +2242,19 @@
   <string name="developer_diagnostics_details_title">รายละเอียดการอัปโหลด</string>
   <string name="developer_close">ซ่อนตัวเลือกนักพัฒนา</string>
   <string name="feedback_admin_archive_search_hint">ค้นหารหัสหรือเนื้อหา</string>
+  <!-- 2.2.4 การ์ดความต่อเนื่อง: แสดงแบบอ่านอย่างเดียวว่าอะไรจะติดไปในแชทใหม่ -->
+  <string name="memory_continuity_title">ความต่อเนื่อง</string>
+  <string name="memory_continuity_core_title">ความสัมพันธ์หลัก</string>
+  <string name="memory_continuity_core_summary">ความชอบ %1$d · โปรไฟล์ %2$d · กำลังทำ %3$d</string>
+  <string name="memory_continuity_core_hint">แชทใหม่เริ่มจากบันทึกที่มั่นคงเหล่านี้ และจะไม่ส่งประวัติทั้งหมด</string>
+  <string name="memory_continuity_recent_title">การเชื่อมโยงล่าสุด</string>
+  <string name="memory_continuity_recent_count">แชทล่าสุด %1$d รายการ</string>
+  <string name="memory_continuity_recent_hint">ใช้เฉพาะเมื่อคุณขอว่า “ต่อเลย” “เมื่อกี้” หรือ “ความคืบหน้า” และจะไม่ส่งแชททั้งอัน</string>
+  <string name="memory_continuity_recall_title">การเรียกใช้รอบนี้</string>
+  <string name="memory_continuity_recall_summary">ครั้งก่อนใส่ %1$d รายการ · %2$s</string>
+  <string name="memory_continuity_recall_empty">ครั้งก่อนไม่ได้ใส่ความจำ · %1$s</string>
+  <string name="memory_continuity_recall_hint">เปิดดูว่าครั้งนี้ใส่ความจำอะไรไปบ้าง</string>
+  <string name="memory_continuity_empty_title">ยังไม่มีอะไรให้สานต่อ</string>
+  <string name="memory_continuity_empty_desc">หลังคุยสองสามครั้งและจัดระเบียบหนึ่งครั้ง ที่นี่จะแสดงความชอบที่มั่นคง เรื่องที่กำลังทำ และความจำจากครั้งก่อน</string>
+  <string name="memory_continuity_memory_off">ความจำปิดอยู่ แชทใหม่จะไม่ได้รับเนื้อหาเหล่านี้</string>
 </resources>

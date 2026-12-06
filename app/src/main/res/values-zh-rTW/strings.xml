@@ -2242,4 +2242,19 @@
   <string name="developer_diagnostics_details_title">上傳詳情</string>
   <string name="developer_close">關閉開發者選項</string>
   <string name="feedback_admin_archive_search_hint">搜尋編號或內容</string>
+  <!-- 2.2.4 連續性卡片：唯讀顯示「換個對話還認不認識我」 -->
+  <string name="memory_continuity_title">連續性</string>
+  <string name="memory_continuity_core_title">核心關係</string>
+  <string name="memory_continuity_core_summary">偏好 %1$d · 個人資料 %2$d · 進行中 %3$d</string>
+  <string name="memory_continuity_core_hint">新對話會先帶上這些穩定內容，不會整段傳送聊天記錄。</string>
+  <string name="memory_continuity_recent_title">近期銜接</string>
+  <string name="memory_continuity_recent_count">最近 %1$d 段會話</string>
+  <string name="memory_continuity_recent_hint">只在「繼續」「剛才」「進度」這類請求時參考，不整段傳送。</string>
+  <string name="memory_continuity_recall_title">本輪召回</string>
+  <string name="memory_continuity_recall_summary">上次帶了 %1$d 條 · %2$s</string>
+  <string name="memory_continuity_recall_empty">上次沒有帶上記憶 · %1$s</string>
+  <string name="memory_continuity_recall_hint">點開看這一輪到底帶了哪些記憶。</string>
+  <string name="memory_continuity_empty_title">還沒有可連續的內容</string>
+  <string name="memory_continuity_empty_desc">聊過幾次、整理過一次之後，這裡會出現穩定偏好、你在忙的事和上一輪帶上的記憶。</string>
+  <string name="memory_continuity_memory_off">記憶已關閉，新對話不會帶上這些內容。</string>
 </resources>

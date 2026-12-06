@@ -2243,4 +2243,19 @@
   <string name="developer_diagnostics_details_title">تفاصيل الرفع</string>
   <string name="developer_close">إخفاء خيارات المطور</string>
   <string name="feedback_admin_archive_search_hint">ابحث بالمعرّف أو المحتوى</string>
+  <!-- 2.2.4 بطاقة الاستمرارية: عرض للقراءة فقط لما ينتقل إلى محادثة جديدة -->
+  <string name="memory_continuity_title">الاستمرارية</string>
+  <string name="memory_continuity_core_title">العلاقات الأساسية</string>
+  <string name="memory_continuity_core_summary">التفضيلات %1$d · الملف الشخصي %2$d · قيد العمل %3$d</string>
+  <string name="memory_continuity_core_hint">تبدأ المحادثة الجديدة بهذه الملاحظات الثابتة، ولا تُرسل المحادثات كاملة.</string>
+  <string name="memory_continuity_recent_title">آخر المحادثات</string>
+  <string name="memory_continuity_recent_count">آخر %1$d محادثات</string>
+  <string name="memory_continuity_recent_hint">تُستخدم فقط عند طلبات مثل «أكمل» أو «الآن» أو «التقدم». لا تُرسل المحادثات كاملة.</string>
+  <string name="memory_continuity_recall_title">استدعاء هذه الجولة</string>
+  <string name="memory_continuity_recall_summary">آخر مرة تم تمرير %1$d ملاحظات · %2$s</string>
+  <string name="memory_continuity_recall_empty">آخر مرة لم تُمرَّر أي ملاحظات · %1$s</string>
+  <string name="memory_continuity_recall_hint">افتحه لترى أي ملاحظات دخلت في الطلب.</string>
+  <string name="memory_continuity_empty_title">لا يوجد ما يمكن متابعته بعد</string>
+  <string name="memory_continuity_empty_desc">بعد بضع محادثات ومرة تنظيم، ستظهر هنا التفضيلات الثابتة وأمورك الجارية والملاحظات التي مرّرت آخر مرة.</string>
+  <string name="memory_continuity_memory_off">الذاكرة مغلقة، لذا لن تحمل المحادثات الجديدة هذه الملاحظات.</string>
 </resources>

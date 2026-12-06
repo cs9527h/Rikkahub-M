@@ -2243,4 +2243,19 @@
   <string name="developer_diagnostics_details_title">Детали отправки</string>
   <string name="developer_close">Скрыть параметры разработчика</string>
   <string name="feedback_admin_archive_search_hint">Поиск по номеру или тексту</string>
+  <!-- 2.2.4 карточка преемственности: только чтение, что именно переносится в новый чат -->
+  <string name="memory_continuity_title">Преемственность</string>
+  <string name="memory_continuity_core_title">Основные связи</string>
+  <string name="memory_continuity_core_summary">Предпочтения %1$d · Профиль %2$d · В работе %3$d</string>
+  <string name="memory_continuity_core_hint">Новый чат начинается с этих устойчивых заметок. История целиком не отправляется.</string>
+  <string name="memory_continuity_recent_title">Недавнее</string>
+  <string name="memory_continuity_recent_count">Недавних чатов: %1$d</string>
+  <string name="memory_continuity_recent_hint">Используется только при просьбах вроде «продолжим», «только что» или «как прогресс». Чаты не отправляются целиком.</string>
+  <string name="memory_continuity_recall_title">Текущий запрос</string>
+  <string name="memory_continuity_recall_summary">В прошлый раз передано заметок: %1$d · %2$s</string>
+  <string name="memory_continuity_recall_empty">В прошлый раз заметки не передавались · %1$s</string>
+  <string name="memory_continuity_recall_hint">Откройте, чтобы увидеть, какие заметки вошли в запрос.</string>
+  <string name="memory_continuity_empty_title">Пока нечего переносить</string>
+  <string name="memory_continuity_empty_desc">После нескольких чатов и одной сортировки здесь появятся устойчивые предпочтения, текущие дела и заметки из прошлого запроса.</string>
+  <string name="memory_continuity_memory_off">Память выключена, поэтому новые чаты не получат эти заметки.</string>
 </resources>
