@@ -15,7 +15,7 @@ Connect your preferred models, build personal assistants, and bring conversation
 >
 > SHA-256: `163fe5c9eb9ea1d4a11104d77dd391332d1bcfdfeacdcd7d60ebd70ceb0202a2`
 >
-> Summary: Conversation titles are left-aligned and vertically centered in the selected capsule; the daily quote refreshes at 12:00 and 00:00; the message menu is now a 2×3 grid; presets keep only WeRead and Data Analysis.
+> Summary: see the release notes for this version.
 >
 > Details: [v2.2.2 release notes](docs/releases/2.2.2.md).
 <!-- RELEASE-BLOCK:END -->
