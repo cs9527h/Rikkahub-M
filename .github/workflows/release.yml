@@ -372,7 +372,10 @@ jobs:
     # 2026-12-06 2.2.4 实测：REST/CLI 派发的布尔 input 在 if 里恒为 false（#822 的同一类问题），
     # 曾导致 build+upgrade 全绿但 publish 被跳过。发布与否只由「dispatch + 两个门禁全绿」决定：
     # 内部候选（skip_instrumented=true）会跳过 upgrade，needs.upgrade.result 不是 success，仍然发不出去。
-    if: needs.build.result == 'success' && needs.upgrade.result == 'success' && github.event_name == 'workflow_dispatch'
+    # 2026-12-06 2.2.4 实测：REST/CLI 派发的 inputs 若以布尔发送，GitHub 会静默丢弃整个 inputs 对象，
+    # 此时 `github.event.inputs.publish_release != 'false'` 里 null 与 'false' 都转成 0，反而判假，
+    # 于是 build + upgrade 全绿却跳过发布。改为显式接收字符串 'true'（dispatcher 传 "true"）。
+    if: needs.build.result == 'success' && needs.upgrade.result == 'success' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && (inputs.publish_release == true || github.event.inputs.publish_release == 'true')
     runs-on: ubuntu-latest
     permissions:
       contents: write
