@@ -35,7 +35,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  VERSION: '2.2.3'
+  VERSION: '2.2.4'
   EXPECTED_CERT_SHA256: 'e4b90a5f274074e2d8dbfa4d68226c0941635b6792716b89fd805a2318f2c94a'
 
 jobs:
@@ -202,7 +202,7 @@ jobs:
           [ "$size" -le 25000000 ] || { echo "::error::Universal APK exceeds 25 MB"; exit 1; }
           test -x "$APKANALYZER"
           test "$("$APKANALYZER" manifest version-name "$apk")" = "$VERSION"
-          test "$("$APKANALYZER" manifest version-code "$apk")" -gt 96
+          test "$("$APKANALYZER" manifest version-code "$apk")" -gt 97
           base=$(basename "$apk")
           abis=$(unzip -l "$apk" | awk '{print $4}' | grep -o 'lib/[^/]*/' | cut -d/ -f2 | sort -u | tr '\n' ' ')
           echo "--- $base abis: $abis"
