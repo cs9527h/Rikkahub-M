@@ -10,3 +10,6 @@
 7407f5c05	2026-12-05	#768 把 BackupPage 的中文提示搬进 9 个 locale 的 strings.xml（纯文案搬迁、无分支），覆盖由同分支随后引入的 BackupPageI18nGuardTest（禁止可见中文字面量回退 + 校验 9 语言键齐全）承担
 572e9cd5f	2026-12-05	#768 把 BackupList 的文本改成 stringResource 并删掉未用的 resources 变量，等价取值；覆盖同上，由 BackupPageI18nGuardTest 的键存在性断言与 check_strings_parity 九语言一致性门禁承担
 cd036fc32	2026-12-05	#787 把 applyNativePresetState 从成员方法提为文件级 internal 纯函数（逻辑搬运，无行为变化），供测试直接调用；覆盖由同分支上一提交引入的 PresetNativeToolAuthorizationTest 承担
+19cb1e879	2026-12-06	fix(memory) 只调换 memoryGroupOf 的判断顺序（把 /preferences.md 提到「单段 = 关于我」之前），无新增分支；行为由同分支 MemoryContinuitySummaryTest 的「core counts only preferences profile and ongoing items」断言偏好计数为 1，修复前该用例正是失败的那条
+d5bd3499d	2026-12-06	fix(daily-quote) 截断改为「只保留放得下的完整句子」，自然语言启发式无独立分支可 mock；由 DailyQuotePromptTest 的 sentence boundary 与 caps very long output 两条用例覆盖（后者断言硬截长度仍等于 maxChars），用例由 9a789fc25 同步修正
+4a69da6ba	2026-12-06	fix(daily-quote) 给截断补句末标点，实测会超出 maxChars，已被 d5bd3499d 的整句截断整体取代；最终行为由 DailyQuotePromptTest 两条截断用例锁定，不为被取代的中间实现单独补测试
