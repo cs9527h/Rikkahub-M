@@ -371,6 +371,8 @@
   <string name="extension_selector_tab_skills">Skills</string>
   <string name="extensions_page_agent_skills">Agent-Skills</string>
   <string name="extensions_page_agent_skills_desc">Verwalte Skill-Pakete, die die KI bei Bedarf lädt</string>
+  <string name="extensions_page_memory">Erinnerungen</string>
+  <string name="extensions_page_memory_desc">Langzeitgedächtnis aktivieren und verwalten</string>
   <string name="history_page_delete">Löschen</string>
   <string name="history_page_delete_all">Alle löschen</string>
   <string name="history_page_delete_all_confirmation">Bist du sicher, dass du alle Unterhaltungen löschen möchtest? Diese Aktion kann nicht rückgängig gemacht werden.</string>
