@@ -23,7 +23,9 @@ fun createSkillTools(
     enabledSkills: Set<String>,
     allSkills: List<SkillMetadata>,
 ): List<Tool> {
-    val available = allSkills.filter { it.name in enabledSkills }
+    // 排序按技能名确定：目录扫描顺序在不同挂载/重命名/重启间不保证稳定，而这份清单会进系统提示，
+    // 顺序一变前缀就变，提示缓存命中被打断（与 MCP 工具的 stableOrder 同一原则）。
+    val available = allSkills.filter { it.name in enabledSkills }.sortedBy { it.name }
     if (available.isEmpty()) return emptyList()
 
     return listOf(
