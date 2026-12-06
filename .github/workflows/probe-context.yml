@@ -2,17 +2,13 @@ name: probe context
 on:
   workflow_dispatch:
 jobs:
-  probe:
+  a:
     runs-on: ubuntu-latest
-    if: always()
     steps:
-      - name: dump
-        run: |
-          echo "event=${{ github.event_name }}"
-          echo "ref=${{ github.ref }}"
-          echo "inputs=${{ toJSON(inputs) }}"
-          echo "event_inputs=${{ toJSON(github.event.inputs) }}"
-          echo "vars=${{ toJSON(vars) }}"
-          echo "publish_expr=${{ inputs.publish_release == true }}"
-          echo "event_expr=${{ github.event.inputs.publish_release == 'true' }}"
-          echo "vars_expr=${{ vars.RM_PUBLISH_NOW == 'true' }}"
+      - run: echo a
+  b:
+    needs: [a]
+    runs-on: ubuntu-latest
+    if: needs.a.result == 'success' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && (inputs.publish_release == true || github.event.inputs.publish_release == 'true' || vars.RM_PUBLISH_NOW == 'true')
+    steps:
+      - run: echo "b ran -> publish condition TRUE"
