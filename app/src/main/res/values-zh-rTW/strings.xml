@@ -1019,6 +1019,7 @@
   <string name="settings">設定</string>
   <string name="share">分享</string>
   <string name="share_handler_page_title">選擇一個助手處理分享</string>
+  <string name="share_provider_title">共享你的 LLM 模型</string>
   <string name="shortcut_take_picture">拍照提問</string>
   <string name="skill_detail_page_content">內容</string>
   <string name="skill_detail_page_create">建立</string>
@@ -1104,6 +1105,9 @@
   <string name="update_card_check_failed">檢查更新失敗</string>
   <string name="update_card_close">關閉</string>
   <string name="update_card_downloading">正在下載，請查看狀態列以瞭解進度</string>
+  <string name="update_card_install">安裝更新 %s</string>
+  <string name="update_card_skip_version">略過此版本</string>
+  <string name="update_card_summary_fallback">點擊檢視本次更新內容</string>
   <string name="update_card_new_version_found">發現新版本 %s</string>
   <string name="update_card_unknown_error">未知錯誤</string>
   <string name="upload_file">上傳檔案</string>

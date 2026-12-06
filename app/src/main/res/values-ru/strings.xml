@@ -1006,6 +1006,7 @@
   <string name="settings">Настройки</string>
   <string name="share">Поделиться</string>
   <string name="share_handler_page_title">Выбрать ассистента</string>
+  <string name="share_provider_title">Поделиться вашей LLM-моделью</string>
   <string name="shortcut_take_picture">Сделать фото и спросить</string>
   <string name="skill_detail_page_content">Контент</string>
   <string name="skill_detail_page_create">Создать</string>
@@ -1091,6 +1092,9 @@
   <string name="update_card_check_failed">Проверка обновления не удалась</string>
   <string name="update_card_close">Закрыть</string>
   <string name="update_card_downloading">Идёт загрузка, следите за прогрессом в строке состояния</string>
+  <string name="update_card_install">Установить обновление %s</string>
+  <string name="update_card_skip_version">Пропустить эту версию</string>
+  <string name="update_card_summary_fallback">Нажмите, чтобы увидеть изменения</string>
   <string name="update_card_new_version_found">Найдена новая версия %s</string>
   <string name="update_card_unknown_error">Неизвестная ошибка</string>
   <string name="upload_file">Загрузить файл</string>

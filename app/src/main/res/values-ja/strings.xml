@@ -1006,6 +1006,7 @@
   <string name="settings">設定</string>
   <string name="share">共有</string>
   <string name="share_handler_page_title">共有を処理するアシスタントを選択</string>
+  <string name="share_provider_title">LLM モデルを共有</string>
   <string name="shortcut_take_picture">写真で質問</string>
   <string name="skill_detail_page_content">コンテンツ</string>
   <string name="skill_detail_page_create">作成</string>
@@ -1091,6 +1092,9 @@
   <string name="update_card_check_failed">更新チェックに失敗しました</string>
   <string name="update_card_close">閉じる</string>
   <string name="update_card_downloading">ダウンロード中です。進捗はステータスバーでご確認ください</string>
+  <string name="update_card_install">更新 %s をインストール</string>
+  <string name="update_card_skip_version">このバージョンをスキップ</string>
+  <string name="update_card_summary_fallback">タップして更新内容を確認</string>
   <string name="update_card_new_version_found">新しいバージョンが見つかりました %s</string>
   <string name="update_card_unknown_error">不明なエラー</string>
   <string name="upload_file">ファイルをアップロード</string>
