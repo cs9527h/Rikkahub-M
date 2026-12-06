@@ -86,6 +86,8 @@ jobs:
           persist-credentials: false
       - name: Verify release guard contracts
         run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+      - name: Check version consistency across artifacts
+        run: python3 scripts/check_version_consistency.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -371,6 +373,12 @@ jobs:
     permissions:
       contents: write
     steps:
+      # 门禁需要读 app/build.gradle.kts 核对目标版本，必须先有源码；不能等 gate 放行再 checkout。
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          # RM-074：发布 job 只用 GH_TOKEN 环境变量调用 gh，git 不需要写凭据
+          persist-credentials: false
       - name: Evaluate publish gate
         id: gate
         env:
@@ -378,6 +386,7 @@ jobs:
           UPGRADE_RESULT: ${{ needs.upgrade.result }}
           EVENT_NAME: ${{ github.event_name }}
           REF: ${{ github.ref }}
+          VERSION: ${{ env.VERSION }}
         run: |
           set -euo pipefail
           publish=false
@@ -385,15 +394,21 @@ jobs:
              && [ "$EVENT_NAME" = workflow_dispatch ] && [ "$REF" = refs/heads/master ]; then
             publish=true
           fi
-          echo "build=$BUILD_RESULT upgrade=$UPGRADE_RESULT event=$EVENT_NAME ref=$REF -> publish=$publish"
+          # 授权绑定目标版本：门禁时刻源码 versionName 必须与待发布 VERSION 一致，
+          # 避免 env 写死而源码已经换版本号时把错版本打成 Release。
+          SOURCE_VERSION="$(grep -oE 'versionName = "[^"]+"' app/build.gradle.kts | head -1 | sed -E 's/.*"([^"]+)"/\1/')"
+          if [ -z "$SOURCE_VERSION" ] || [ "$SOURCE_VERSION" != "$VERSION" ]; then
+            echo "::error::源码 versionName=${SOURCE_VERSION:-缺失} 与发布 VERSION=$VERSION 不一致，拒绝发布"
+            if [ "$publish" = true ]; then exit 1; fi
+            publish=false
+          fi
+          # 授权同时绑定候选 SHA：发布产物来自哪个提交在 gate 输出里留痕，
+          # create --target 也必须指向同一个 SHA。
+          : "${GITHUB_SHA:?GITHUB_SHA 缺失，拒绝发布}"
+          echo "build=$BUILD_RESULT upgrade=$UPGRADE_RESULT event=$EVENT_NAME ref=$REF source=$SOURCE_VERSION target=$VERSION sha=$GITHUB_SHA -> publish=$publish"
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
-      # gh CLI 在没有 .git 的目录里无法推断仓库，必须 checkout（或显式 --repo）
-      - uses: actions/checkout@v4
-        if: steps.gate.outputs.publish == 'true'
-        with:
-          fetch-depth: 0
-          # RM-074：发布 job 只用 GH_TOKEN 环境变量调用 gh，git 不需要写凭据
-          persist-credentials: false
+          echo "candidate_sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          echo "target_version=$SOURCE_VERSION" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         if: steps.gate.outputs.publish == 'true'
         with:
@@ -502,16 +517,24 @@ jobs:
                 --title "Rikkahub-M ${VERSION}" --notes-file "$RUNNER_TEMP/release-notes.md" --prerelease=true
             fi
           else
-            # 偶发 403（Resource not accessible by integration）时重试，最多 3 次
+            # 偶发 403（Resource not accessible by integration）时重试，最多 3 次。
+            # 三次都失败必须明确把步骤判红：不能带着未发布的状态继续走到镜像同步，
+            # 也不能让 job 在日志里显示成功。
+            created=false
             for attempt in 1 2 3; do
               if gh release create "$TAG" dist/*.apk dist/mapping-*.zip dist/SHA256SUMS.txt dist/APK_SIGNING.txt \
               --repo "$GH_REPO" --target "$GITHUB_SHA" "${flags[@]}" \
               --title "Rikkahub-M ${VERSION}" --notes-file "$RUNNER_TEMP/release-notes.md"; then
+                created=true
                 break
               fi
               echo "::warning::release create 第 $attempt 次失败，5 秒后重试"
               sleep 5
             done
+            if [ "$created" != true ]; then
+              echo "::error::release create 三次重试均失败，$TAG 未发布；中止后续镜像步骤"
+              exit 1
+            fi
           fi
       - name: Publish and verify domestic update mirror
         # Stable releases require both sources; never publish an internal candidate to the mirror.

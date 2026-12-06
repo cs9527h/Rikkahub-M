@@ -324,6 +324,39 @@ class WorkflowContractsTest(unittest.TestCase):
 
 
 
+    def test_release_create_retry_failure_marks_step_red(self):
+        """2.3.0 修复：gh release create 重试耗尽后必须明确失败，不能带着未发布
+        的状态继续走到镜像同步、也不能让 job 显示成功。"""
+        publish = job(RELEASE, "publish")
+        self.assertIn("created=false", publish)
+        self.assertIn('if [ "$created" != true ]', publish)
+        self.assertIn("exit 1", publish)
+        self.assertIn("for attempt in 1 2 3", publish)
+        # 失败中止后不能再继续上传镜像产物
+        self.assertIn("三次重试均失败", publish)
+
+    def test_publish_gate_binds_target_version_and_candidate_sha(self):
+        """发布授权必须绑定目标版本与候选 SHA：gate 前先 checkout 读源码，
+        核对 versionName == VERSION，并把 candidate SHA / 目标版本写出门禁输出。"""
+        publish = job(RELEASE, "publish")
+        self.assertLess(
+            publish.index("actions/checkout@v4"),
+            publish.index("Evaluate publish gate"),
+            "门禁必须在 checkout 之后执行，才能核对源码版本",
+        )
+        self.assertIn('grep -oE \'versionName = "[^"]+"\'', publish)
+        self.assertIn("SOURCE_VERSION", publish)
+        self.assertIn('"$SOURCE_VERSION" != "$VERSION"', publish)
+        self.assertIn("candidate_sha=$GITHUB_SHA", publish)
+        self.assertIn("target_version=$SOURCE_VERSION", publish)
+        self.assertIn('--target "$GITHUB_SHA"', publish)
+
+    def test_version_consistency_checker_is_a_build_gate(self):
+        """跨产物版本一致性（gradle / release.yml / updates.json / docs/releases）
+        必须作为构建门禁自动核对，不能再靠人肉同步。"""
+        build = job(RELEASE, "build")
+        self.assertIn("scripts/check_version_consistency.py", build)
+
     def test_every_emulator_workflow_declares_concurrency(self):
         """没写 concurrency 的模拟器工作流，连点几次 push 就会排出多个 45 分钟的 emulator job；
         队列被打满之后 master 门禁也要排队十几分钟（实测 17 个排队 / 1 个在跑）。"""
