@@ -157,6 +157,34 @@ class SkillsToolsTest {
     }
 
     @Test
+    fun `available skill list order is stable regardless of filesystem listing order`() = runBlocking {
+        val dirB = tempFolder.newFolder("beta-dir")
+        dirB.resolve("SKILL.md").writeText("---\nname: Beta Skill\ndescription: B\n---\nbody B")
+        val dirA = tempFolder.newFolder("alpha-dir")
+        dirA.resolve("SKILL.md").writeText("---\nname: Alpha Skill\ndescription: A\n---\nbody A")
+
+        // 两种相反的输入顺序（模拟目录扫描顺序不稳定），系统提示里的清单必须一致且按名字排序
+        val first = createSkillTools(
+            enabledSkills = setOf("Alpha Skill", "Beta Skill"),
+            allSkills = listOf(
+                SkillMetadata(name = "Beta Skill", description = "B", skillDir = dirB),
+                SkillMetadata(name = "Alpha Skill", description = "A", skillDir = dirA),
+            ),
+        ).single().systemPrompt(Model(), emptyList())
+
+        val second = createSkillTools(
+            enabledSkills = setOf("Alpha Skill", "Beta Skill"),
+            allSkills = listOf(
+                SkillMetadata(name = "Alpha Skill", description = "A", skillDir = dirA),
+                SkillMetadata(name = "Beta Skill", description = "B", skillDir = dirB),
+            ),
+        ).single().systemPrompt(Model(), emptyList())
+
+        assertEquals(first, second)
+        assertTrue(first.indexOf("<name>Alpha Skill</name>") < first.indexOf("<name>Beta Skill</name>"))
+    }
+
+    @Test
     fun `oversized referenced skill file is rejected before reading`() = runBlocking {
         val skillDir = tempFolder.newFolder("big")
         skillDir.resolve("SKILL.md").writeText("---\nname: Big\ndescription: On\n---\nmain body")
