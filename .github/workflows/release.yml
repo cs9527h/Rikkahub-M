@@ -200,7 +200,7 @@ jobs:
           [ "$size" -le 25000000 ] || { echo "::error::Universal APK exceeds 25 MB"; exit 1; }
           test -x "$APKANALYZER"
           test "$("$APKANALYZER" manifest version-name "$apk")" = "$VERSION"
-          test "$("$APKANALYZER" manifest version-code "$apk")" -gt 97
+          test "$("$APKANALYZER" manifest version-code "$apk")" -gt 98
           base=$(basename "$apk")
           abis=$(unzip -l "$apk" | awk '{print $4}' | grep -o 'lib/[^/]*/' | cut -d/ -f2 | sort -u | tr '\n' ' ')
           echo "--- $base abis: $abis"
