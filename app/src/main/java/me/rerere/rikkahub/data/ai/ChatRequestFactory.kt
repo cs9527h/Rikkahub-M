@@ -106,7 +106,7 @@ internal class TurnRecall(
 )
 
 /** 把会话变成发给模型的请求：系统提示词、上下文裁剪、输入输出转换都在这里 */
-class ChatRequestFactory(
+class ChatRequestFactory internal constructor(
     private val context: Context,
     private val providerManager: ProviderManager,
     private val usageRecorder: UsageRecorder,

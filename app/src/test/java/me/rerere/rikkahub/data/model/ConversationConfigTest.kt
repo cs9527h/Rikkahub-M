@@ -220,4 +220,31 @@ class ConversationConfigTest {
         assertEquals(setOf(conversationInjection), bound.modeInjectionIds)
         assertEquals(setOf(lorebook), bound.lorebookIds)
     }
+
+    @Test
+    fun `a new conversation and an old one keep the same persona and model for the same assistant`() {
+        val persona = Assistant(
+            name = "Mate",
+            systemPrompt = "你是 Mate，回答先给结论，保持稳定的人格。",
+            chatModelId = modelA.id,
+            reasoningLevel = ReasoningLevel.HIGH,
+        )
+        val steady = settings(persona)
+        val old = conversation(persona).bindConfig(steady)
+        val fresh = conversation(persona)
+
+        // 同一个助手：新旧会话的人格提示词与模型必须一致
+        assertEquals(persona.systemPrompt, steady.getAssistantOf(old).systemPrompt)
+        assertEquals(persona.systemPrompt, steady.getAssistantOf(fresh).systemPrompt)
+        assertEquals(modelA, steady.getChatModelOf(old))
+        assertEquals(modelA, steady.getChatModelOf(fresh))
+
+        // 用户主动改模型后，旧会话保持开始时的快照，新会话跟随助手；这是既有的固定语义，不是人格漂移
+        val changed = steady.copy(
+            assistants = listOf(persona.copy(chatModelId = modelB.id)),
+        )
+        assertEquals(modelA, changed.getChatModelOf(old))
+        assertEquals(modelB, changed.getChatModelOf(fresh))
+        assertEquals("人格提示词不随模型切换变化", persona.systemPrompt, changed.getAssistantOf(fresh).systemPrompt)
+    }
 }
