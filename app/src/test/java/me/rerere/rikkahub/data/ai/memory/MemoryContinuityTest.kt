@@ -342,8 +342,8 @@ class MemoryContinuityTest {
         assertEquals("系统消息不能因记忆变化而改写", firstBody.first(), secondBody.first())
         assertEquals(first[1], firstBody[1])
         assertEquals(second[1], secondBody[1])
-        assertTrue(firstBody.last().toText().contains("core-a"))
-        assertTrue(secondBody.last().toText().contains("core-b"))
+        assertTrue(firstBody.first { it.isSynthetic }.toText().contains("core-a"))
+        assertTrue(secondBody.first { it.isSynthetic }.toText().contains("core-b"))
     }
 
 
