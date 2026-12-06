@@ -38,10 +38,8 @@ class SettingsFieldsTest {
     fun `settings survive a round trip through preferences`() {
         // 样本里和默认值相同的字段测不出读写是否对得上
         val defaults = emptyPreferences().toSettings()
-        assertEquals(
-            emptyList<String>(),
-            SETTINGS_FIELDS.filterNot { it.changed(defaults, SAMPLE) }.map { it.property.name },
-        )
+        val unchanged = SETTINGS_FIELDS.filterNot { it.changed(defaults, SAMPLE) }.map { it.property.name }
+        assertEquals("样本里这些字段与默认值相同，测不出往返：$unchanged", emptyList<String>(), unchanged)
 
         val preferences = mutablePreferencesOf().apply { putSettings(SAMPLE) }
 
@@ -68,7 +66,7 @@ class SettingsFieldsTest {
         assertEquals("keep going", stored["daily_quote_text"])
         assertEquals("2026-12-06-AM", stored["daily_quote_slot"])
         assertEquals(1_781_000_000_000L, stored["daily_quote_updated_at"])
-        assertEquals("", stored["daily_quote_error"])
+        assertEquals("network", stored["daily_quote_error"])
         assertEquals(1_781_000_100_000L, stored["daily_quote_attempt_at"])
     }
 
@@ -151,7 +149,7 @@ private val SAMPLE = Settings(
     dailyQuoteText = "keep going",
     dailyQuoteSlot = "2026-12-06-AM",
     dailyQuoteUpdatedAt = 1_781_000_000_000L,
-    dailyQuoteError = "",
+    dailyQuoteError = "network",
     dailyQuoteAttemptAt = 1_781_000_100_000L,
     ocrModelId = id(5),
     ocrPrompt = "ocr",

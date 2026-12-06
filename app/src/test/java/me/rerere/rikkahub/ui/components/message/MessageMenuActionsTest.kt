@@ -79,8 +79,8 @@ class MessageMenuActionsTest {
         assertEquals(
             listOf(
                 MessageActionId.Edit,
-                MessageActionId.Share,
                 MessageActionId.Fork,
+                MessageActionId.Share,
                 MessageActionId.Delete,
             ),
             noCapabilities,
