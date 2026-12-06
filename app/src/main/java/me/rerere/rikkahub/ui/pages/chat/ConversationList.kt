@@ -302,6 +302,7 @@ internal fun ConversationItem(
                 role = Role.Button
             }
             .background(backgroundColor),
+        contentAlignment = Alignment.Center,
     ) {
         // #825：用户要的是「选中胶囊内文字上下垂直居中」，不是水平居中。
         // 用单行 Row + 对称竖向 padding 保证基线居中；标题左对齐、尾部图标实际占位，
