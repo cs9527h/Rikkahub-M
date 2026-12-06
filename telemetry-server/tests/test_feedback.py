@@ -119,6 +119,59 @@ def test_public_feed_never_exposes_contact(tmp_path, monkeypatch):
     assert "me@example.com" not in raw
 
 
+def test_static_routes_are_registered_before_parameterized_routes(tmp_path, monkeypatch):
+    """静态路径（policy/public/announcements/archive）必须注册在同名前缀的动态路径之前，
+    否则会被 `{public_id}` / `{feedback_id}` 遮蔽：archive 列表会被当成不存在的编号 404/422。
+    这是路由顺序契约，后续新增同类静态路由时一并受此约束。"""
+    client = make_client(tmp_path, monkeypatch)
+    paths = [getattr(route, "path", "") for route in client.app.routes]
+
+    def index(path: str) -> int:
+        assert path in paths, f"路由缺失: {path}"
+        return paths.index(path)
+
+    for static in ("/admin/api/feedback/archive", "/admin/api/feedback/archive/{archive_id}/restore"):
+        assert index(static) < index("/admin/api/feedback/{feedback_id}"), static
+    for static in ("/v1/feedback/policy", "/v1/feedback/public", "/v1/feedback/announcements"):
+        assert index(static) < index("/v1/feedback/{public_id}"), static
+
+
+def test_feedback_diagnostics_strip_identifiers_secrets_and_private_content(tmp_path, monkeypatch):
+    """反馈附带的诊断快照必须在服务端剥掉标识/凭据/联系方式与私人内容键。
+
+    客户端虽然只发白名单快照，服务端仍是最后一道防线：与 /v1/diagnostics 同一口径，
+    不能因为反馈通道的校验较宽松就把 install_id、api_key、聊天正文或记忆写进库里。
+    """
+    client = make_client(tmp_path, monkeypatch)
+    created = submit(
+        client,
+        diagnostics={
+            "app_version": "2.1.0",
+            "device_tier": 2,
+            "install_id": "00000000-0000-4000-8000-000000000000",
+            "api_key": "sk-leak-123",
+            "chat_message": "用户原话，不该入库",
+            "memory": "记住用户住址",
+            "personality": "人格设定",
+            "attachment_name": "screenshot.png",
+            "user_contact": "me@example.com",
+            "device_model": "Pixel 8",
+        },
+    )
+    listing = client.get("/admin/api/feedback", headers=admin_headers()).json()
+    item = next(i for i in listing["items"] if i["public_id"] == created["public_id"])
+    detail = client.get(f"/admin/api/feedback/{item['id']}", headers=admin_headers()).json()
+    stored = json.loads(detail["diagnostics"])
+    # 白名单标量保留
+    assert stored["app_version"] == "2.1.0"
+    assert stored["device_tier"] == 2
+    for banned in (
+        "install_id", "api_key", "chat_message", "memory", "personality",
+        "attachment_name", "user_contact", "device_model",
+    ):
+        assert banned not in stored, f"敏感键 {banned} 泄漏进反馈诊断: {stored}"
+
+
 def test_public_feed_respects_opt_in_and_resolution(tmp_path, monkeypatch):
     client = make_client(tmp_path, monkeypatch)
     public = submit(client, visibility="public", body="希望增加导出为 Markdown 的选项。")

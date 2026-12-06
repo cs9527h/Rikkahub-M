@@ -312,6 +312,29 @@ class AnnouncementIn(BaseModel):
 # 存储
 # --------------------------------------------------------------------------- #
 
+# 反馈附带的诊断快照同样是服务端最后一道防线：标识、凭据、联系方式与任何
+# 可能夹带聊天/记忆/人格/附件内容的键名一律拒收，与 /v1/diagnostics 的口径对齐。
+_DIAGNOSTICS_FORBIDDEN_EXACT = {
+    "install_id", "device_id", "deviceid", "ip", "ip_address", "ua", "user_agent",
+    "idfa", "oaid", "android_id", "imei", "serial", "mac", "udid",
+    "api_key", "apikey", "token", "secret", "password", "passwd", "credential",
+    "private_key", "access_key", "auth", "contact", "email", "phone",
+    "device_model", "model", "manufacturer", "brand",
+}
+_DIAGNOSTICS_FORBIDDEN_SUBSTRINGS = (
+    "key", "token", "secret", "password", "credential", "memory", "persona",
+    "chat", "message", "attachment", "contact", "email", "phone", "install",
+    "history", "prompt",
+)
+
+
+def _diagnostics_key_allowed(key: str) -> bool:
+    normalized = key.lower().strip()
+    if normalized in _DIAGNOSTICS_FORBIDDEN_EXACT:
+        return False
+    return not any(part in normalized for part in _DIAGNOSTICS_FORBIDDEN_SUBSTRINGS)
+
+
 def _diagnostics_json(payload: dict[str, Any] | None) -> str | None:
     """只接受扁平的白名单标量，防止客户端把聊天内容塞进来。"""
     if not payload:
@@ -319,6 +342,8 @@ def _diagnostics_json(payload: dict[str, Any] | None) -> str | None:
     allowed: dict[str, Any] = {}
     for key, value in payload.items():
         if not isinstance(key, str) or len(key) > 40:
+            continue
+        if not _diagnostics_key_allowed(key):
             continue
         if isinstance(value, bool) or isinstance(value, (int, float, str)):
             if isinstance(value, str) and len(value) > 120:
