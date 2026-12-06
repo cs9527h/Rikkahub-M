@@ -133,11 +133,11 @@
     ],
     "ci": {
       "pr": 829,
-      "head_sha": "a8bab2a42765338b45e43aebdae070b8a3f2a644",
-      "ci_build_run": "47684523388",
+      "head_sha": "5884c43b2f08a1188cf19f3d9d29fa33bf0fb979",
+      "ci_build_run": "47685979509",
       "ci_build_conclusion": "success",
       "instrumented_tests_conclusion": "success",
-      "android26_run": "47684523368",
+      "android26_run": "47685979457",
       "android26_conclusion": "success",
       "new_unit_tests": [
         "AIIconMatcherTest 3 PASSED",
