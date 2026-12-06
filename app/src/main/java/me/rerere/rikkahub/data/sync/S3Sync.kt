@@ -143,7 +143,9 @@ class S3Sync(
         Dispatchers.IO
     ) {
         val client = getS3Client(config)
-        val backupFile = File.createTempFile("restore-", ".zip", context.cacheDir)
+        val restoreTemp = BackupRestoreTemp.workspace(context.noBackupFilesDir)
+        BackupRestoreTemp.sweepStale(context.noBackupFilesDir)
+        val backupFile = File.createTempFile("restore-", ".zip", restoreTemp)
 
         try {
             // Download backup file directly to file to avoid OOM
