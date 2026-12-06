@@ -95,11 +95,13 @@ internal object DailyQuotePrompt {
         maxTotalChars: Int = 1_200,
     ): String {
         val builder = StringBuilder()
-        for ((index, item) in items.take(maxItems).withIndex()) {
+        var number = 0
+        for (item in items.take(maxItems)) {
             val text = item.text.replace(Regex("\\s+"), " ").trim().take(maxCharsPerItem)
             if (text.isBlank()) continue
+            number += 1
             val published = item.publishedDate?.takeIf { it.isNotBlank() }?.let { " | published: $it" }.orEmpty()
-            builder.append(index + 1)
+            builder.append(number)
                 .append(". ")
                 .append(item.title.replace(Regex("\\s+"), " ").trim())
                 .append(published)
