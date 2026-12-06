@@ -52,7 +52,22 @@
 - 行动项：本轮**无可升级的高危依赖**，不自动抬版本。PR 未触及 toml/构建脚本/wrapper，dependency-audit 的 PR 触发路径不会因本分支重跑；下一次周一定期扫描或 dispatch 会在同一份解析树上复查。
 - 供应链备注（非阻断）：9 个第三方 action 仍按 tag 钉住而非 commit SHA（`actions/checkout@v4` 等），`actions-audit.md` 已逐项列出；换 SHA 属单独维护决策，本轮不动 CI 引用。
 
-## 五、未验证 / 受限项
+## 五、CI 证据（PR #829，head `d6890242e57f012a0053030721e1f3ba0cd6d9b2`）
+
+| 门禁 / 工作流 | Run | 结论 |
+|---|---|---|
+| CI build — Build, test and lint | [47682432909](https://github.com/cs9527h/Rikkahub-M/actions/runs/47682432909) | ✓ 15m41s；单元测试 `BUILD SUCCESSFUL in 4m 42s`，248 actionable tasks |
+| CI build — Instrumented tests | [47682432909](https://github.com/cs9527h/Rikkahub-M/actions/runs/47682432909) | ✓ 7m3s |
+| Regression evidence (RM-072) | [47682432821](https://github.com/cs9527h/Rikkahub-M/actions/runs/47682432821) | ✓ |
+| Chat window scope / regression gate | [47682432825](https://github.com/cs9527h/Rikkahub-M/actions/runs/47682432825) | ✓ |
+| Unreferenced top-level declarations（死代码） | [47682432890](https://github.com/cs9527h/Rikkahub-M/actions/runs/47682432890) | ✓ |
+| RM Android 8 兼容证据 | [47682432939](https://github.com/cs9527h/Rikkahub-M/actions/runs/47682432939) | 报告时点仍 pending（模拟器作业），结论未回填 |
+
+新增用例在 CI 单元测试中全部 PASSED：`AIIconMatcherTest` 3 例（thinking machines 匹配、ling/ring 正例、子串反例）、`SurrogateUtilsTest` 3 例（SQLite 往返 JSON 完好、干净串同实例、孤立代理替换）。
+
+本地 Python 门禁：`test_upstream_review` 22 例 OK；`test_check_strings_parity` / `test_source_inventory` / `test_dead_code_scan` 33 例 OK。
+
+## 六、未验证 / 受限项
 
 - 本地 4 核 7 GB，按纪律未跑 Gradle；Kotlin 编译、JVM/Room/仪器测试一律走 GitHub Actions，本报告不含本地编译结果。
 - 无真实 API Key：未验证服务商侧缓存命中率与真实模型行为。
