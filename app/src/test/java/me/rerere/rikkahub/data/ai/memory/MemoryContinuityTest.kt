@@ -335,7 +335,7 @@ class MemoryContinuityTest {
         )
         val secondBody = second.withContinuityInjection(
             ContinuityInjection("s", ContinuityBlock("core-b", emptyList(), emptyList()), null, null),
-            second.last().id,
+            second.first { it.role == MessageRole.USER }.id,
         )
         assertEquals("系统消息不能因记忆变化而改写", firstBody.first(), secondBody.first())
         assertEquals(first[1], firstBody[1])
