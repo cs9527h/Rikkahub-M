@@ -27,10 +27,10 @@ class MessageMenuActionsTest {
                 MessageActionId.SelectAndCopy,
                 MessageActionId.Quote,
                 MessageActionId.Edit,
-                // canRegenerate = true 时重新生成也在菜单里，位置由 CANONICAL_ORDER 决定（Edit 之后）
+                // 2.2.2：重新生成 / 创建分支上移到高频宫格，第二行正好三个
                 MessageActionId.Regenerate,
-                MessageActionId.Share,
                 MessageActionId.Fork,
+                MessageActionId.Share,
                 MessageActionId.Favorite,
                 MessageActionId.Speak,
                 MessageActionId.Translate,

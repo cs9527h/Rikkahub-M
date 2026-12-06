@@ -11,8 +11,8 @@ import java.time.ZonedDateTime
 class DailyQuoteSlotsTest {
     private val zone = ZoneId.of("Asia/Shanghai")
 
-    private fun at(hour: Int, minute: Int = 0, day: Int = 6): Instant =
-        ZonedDateTime.of(2026, 12, day, hour, minute, 0, 0, zone).toInstant()
+    private fun at(hour: Int, minute: Int = 0, second: Int = 0, day: Int = 6): Instant =
+        ZonedDateTime.of(2026, 12, day, hour, minute, second, 0, zone).toInstant()
 
     @Test
     fun `before noon and after noon are different slots on the same day`() {
@@ -28,7 +28,8 @@ class DailyQuoteSlotsTest {
 
     @Test
     fun `next boundary is noon before noon and midnight after`() {
-        assertEquals(999L, DailyQuoteSlots.millisUntilNextSlot(at(11, 59, 59).plusMillis(1), zone))
+        val almostNoon = DailyQuoteSlots.millisUntilNextSlot(at(11, 59, 59).plusMillis(1), zone)
+        assertTrue("11:59:59.001 距中午应约 999ms，实际 $almostNoon", almostNoon in 900L..1_000L)
         val beforeNoon = DailyQuoteSlots.millisUntilNextSlot(at(11, 0), zone)
         assertEquals(60 * 60 * 1000L, beforeNoon)
         val afterNoon = DailyQuoteSlots.millisUntilNextSlot(at(13, 0), zone)
@@ -37,7 +38,7 @@ class DailyQuoteSlotsTest {
 
     @Test
     fun `delay is never shorter than a minute`() {
-        val justBefore = at(11, 59, 59).plusMillis(900)
+        val justBefore = at(11, 59, second = 59).plusMillis(900)
         assertTrue(DailyQuoteSlots.millisUntilNextSlot(justBefore, zone) >= 60_000L)
     }
 

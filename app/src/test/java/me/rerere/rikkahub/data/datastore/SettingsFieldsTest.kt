@@ -66,7 +66,10 @@ class SettingsFieldsTest {
         assertEquals(true, stored["daily_quote_enabled"])
         assertEquals("00000000-0000-0000-0000-000000000006", stored["daily_quote_model"])
         assertEquals("keep going", stored["daily_quote_text"])
-        assertEquals("2026-12-06", stored["daily_quote_day"])
+        assertEquals("2026-12-06-AM", stored["daily_quote_slot"])
+        assertEquals(1_781_000_000_000L, stored["daily_quote_updated_at"])
+        assertEquals("", stored["daily_quote_error"])
+        assertEquals(1_781_000_100_000L, stored["daily_quote_attempt_at"])
     }
 
     @Test
@@ -210,7 +213,10 @@ private val STORED_KEYS = setOf(
     "daily_quote_enabled",
     "daily_quote_model",
     "daily_quote_text",
-    "daily_quote_day",
+    "daily_quote_slot",
+    "daily_quote_updated_at",
+    "daily_quote_error",
+    "daily_quote_attempt_at",
     "enable_auto_title",
     "image_generation_model",
     "title_prompt",
