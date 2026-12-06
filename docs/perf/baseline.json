@@ -1,8 +1,8 @@
 {
-  "version": "2.2.4",
+  "version": "2.3.0",
   "measured": "partial",
   "physicalDeviceStatus": "single_sample_inherited",
-  "source": "2.2.4 只增加会话首轮的本地有界记忆读取与尾部合成消息，未改启动/渲染主路径；沿用 1.2.6 单次真机样本，未复测，不宣称性能达标",
+  "source": "2.3.0 只改记忆召回判据、注入截断、备份指纹与几处界面文案/对齐，未新增启动或渲染主路径；沿用 1.2.6 单次真机样本，未复测，不宣称性能达标",
   "device": "Xiaomi 24129PN74C · Android API 37 · arm64-v8a · 8 核 · 120Hz · RAM 15113MB",
   "buildType": "release",
   "thresholdPercent": 10,
@@ -12,8 +12,13 @@
     "nativeHeapMb": 28,
     "ramAvailMb": 5453
   },
-  "note": "2.1.2 发布前未取得新的真机样本：metrics 里的数值是历史单次样本，只用于数量级对比，不能当作 2.1.2 的性能结论。真机帧率/启动/耗电验收按用户 2026-12-05 批准的验收政策延期，按 docs/acceptance/device-deferral.md 的跟踪表执行。",
+  "note": "2.3.0 发布前未取得新的真机样本：metrics 里的数值是历史单次样本，只用于数量级对比，不能当作 2.3.0 的性能结论。真机帧率/启动/耗电验收按用户 2026-12-05 批准的验收政策延期，按 docs/acceptance/device-deferral.md 的跟踪表执行。",
   "versionHistory": [
+    {
+      "version": "2.3.0",
+      "measured": "partial",
+      "source": "记忆连续性与数据可靠性修复版：无新增启动/渲染主路径，只多一条「动态层为空时」的本地会话读取；沿用继承样本，未复测"
+    },
     {
       "version": "2.2.4",
       "measured": "partial",
