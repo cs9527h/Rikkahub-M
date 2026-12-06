@@ -4,6 +4,7 @@ import kotlinx.coroutines.test.runTest
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.estimateTokenCount
+import me.rerere.rikkahub.data.ai.buildSystemPrompt
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.repository.FakeMemoryDAO
 import me.rerere.rikkahub.data.repository.MemoryRepository
@@ -341,6 +342,45 @@ class MemoryContinuityTest {
         assertEquals(second[1], secondBody[1])
         assertTrue(firstBody.last().toText().contains("core-a"))
         assertTrue(secondBody.last().toText().contains("core-b"))
+    }
+
+
+    @Test
+    fun `core card stays bounded with ten thousand memories`() = runTest {
+        val many = (0 until 10_000).associate { index ->
+            "/topics/topic-$index.md" to me.rerere.rikkahub.data.model.MemoryFile(
+                "/topics/topic-$index.md",
+                "- [stated] 条目 $index",
+                System.currentTimeMillis() - index,
+            )
+        }
+        var reads = 0
+        var lists = 0
+        val store = object : MemoryRecallStore {
+            override suspend fun search(scope: String, query: String) =
+                RecallResult(emptyList(), 0, 0, query, broad = false, filterReasons = emptyMap())
+
+            override suspend fun file(scope: String, path: String): me.rerere.rikkahub.data.model.MemoryFile? {
+                reads++
+                return many[path] ?: when (path) {
+                    "/preferences.md" -> me.rerere.rikkahub.data.model.MemoryFile(path, "- [stated] 短回答", 1)
+                    "/profile.md" -> me.rerere.rikkahub.data.model.MemoryFile(path, "- [stated] 在杭州", 1)
+                    else -> null
+                }
+            }
+
+            override suspend fun list(scope: String, prefix: String, limit: Int): List<me.rerere.rikkahub.data.model.MemoryFile> {
+                lists++
+                return emptyList()
+            }
+        }
+        val started = System.nanoTime()
+        val card = checkNotNull(buildCoreMemoryCard(scope, store, 800))
+        val elapsedMs = (System.nanoTime() - started) / 1_000_000
+        assertTrue(card.prompt.contains("短回答"))
+        assertTrue("核心层只读固定几个文件，实际 $reads", reads <= 4)
+        assertEquals("目录只查一次", 1, lists)
+        assertTrue("不该随着记忆总量线性变慢，实际 ${elapsedMs}ms", elapsedMs < 100)
     }
 
     @Test

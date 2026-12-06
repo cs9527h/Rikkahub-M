@@ -554,6 +554,7 @@ internal suspend fun buildContinuityInjection(
             projectAvailable = projectAvailable,
             tokenBudgetOverride = dynamicBudget,
             includePreferences = core?.includesPreferences != true,
+            excludePaths = core?.paths?.toSet().orEmpty(),
         )
     } else {
         null
