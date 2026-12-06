@@ -129,8 +129,9 @@ internal object DailyQuotePrompt {
         line = line.trim('"', '\'', '“', '”', '‘', '’', '「', '」', '《', '》', ' ', '#', '*', '-', '—')
         if (line.length > maxChars) {
             val head = line.take(maxChars)
-            val end = head.indexOfLast { it in "。！？!?；;" }
-            line = if (end >= 0) head.take(end + 1) else head.trimEnd('，', ',', '、', '：', ':', ' ', '—', '-')
+            val end = listOf('。', '！', '？', '.', '!', '?').maxOf { head.lastIndexOf(it) }
+            line = if (end >= 0) head.take(end + 1).trim() else head.trimEnd('，', ',', '、', '：', ':', ' ', '—', '-')
+            if (line.isNotEmpty() && line.last() !in "。！？!?") line += "。"
         }
         return line.trim()
     }
