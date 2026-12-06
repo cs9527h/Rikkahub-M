@@ -20,6 +20,9 @@ internal interface MemoryRecallStore {
     suspend fun search(scope: String, query: String): RecallResult
 
     suspend fun file(scope: String, path: String): MemoryFile?
+
+    /** 核心关系层只读少量目录（如进行中的事项）；默认实现让纯检索用例不必关心它。 */
+    suspend fun list(scope: String, prefix: String, limit: Int): List<MemoryFile> = emptyList()
 }
 
 /** 一轮聊天最终会注入请求的记忆上下文；[prompt] 是追加到最新用户消息末尾的那段文本。 */
@@ -54,6 +57,10 @@ internal suspend fun buildRecallInjection(
     store: MemoryRecallStore,
     conversationId: Uuid? = null,
     projectAvailable: Boolean = true,
+    /** 连续性四层共用一个总预算时，动态层只能拿剩下的额度；null 表示沿用助手配置。 */
+    tokenBudgetOverride: Int? = null,
+    /** 核心关系层已经带过偏好文件时置 false，避免同一段文本在请求里出现两次。 */
+    includePreferences: Boolean = true,
 ): RecallInjection? {
     if (!assistant.enableMemory) return null
     val entries = MemoryScopes.visibleScopes(assistant, conversationId, projectAvailable)
@@ -68,17 +75,26 @@ internal suspend fun buildRecallInjection(
     // 字符上限沿用 #239 的候选准入规则（约两个字符一个 Token），保证超长/转义后放不下的
     // 高排名条目不占后续条目的机会；中文/日文/韩文另受 Token 上限约束——它们在估算里
     // 接近 1 字 1 Token，只靠字符口径会让注入最多超出配置预算一倍。
-    val tokenBudget = assistant.memoryRecallTokenBudget.coerceIn(500, 4_000)
+    val configuredBudget = assistant.memoryRecallTokenBudget.coerceIn(500, 4_000)
+    val tokenBudget = tokenBudgetOverride?.coerceIn(0, configuredBudget) ?: configuredBudget
+    if (tokenBudget <= 0) return null
     val maxChars = 2 * tokenBudget
-    // 偏好每轮都算相关，优先用注入预算。
-    val preferences = store.file(primaryScope, MemoryFile.PREFERENCES_PATH)?.takeUnless { it.isOutdated }
+    // 偏好每轮都算相关，优先用注入预算；核心层已经带过时不再重复。
+    val preferences = if (includePreferences) {
+        store.file(primaryScope, MemoryFile.PREFERENCES_PATH)?.takeUnless { it.isOutdated }
+    } else {
+        null
+    }
     // The renderer owns the aggregate allowance. An earlier candidate may not fit
     // once its path/text is escaped; it must not consume a later candidate's opportunity.
     // 偏好文件整段注入（每轮都算相关，不该被这一轮的问题筛掉）；召回到的记忆按本轮问题挑条目，
     // 避免一个领域文件里无关的事实占掉预算，也避免答案条目排在 1 250 字符之后被整段截掉。
     // 焦点只算一次：同一轮注入里所有候选文件用同一份查询词面。
     val focus = RecallEntryFocus.of(query)
-    val excerpts = (listOfNotNull(preferences) + merged.files.filter { it.path != preferences?.path })
+    val excerpts = (listOfNotNull(preferences) + merged.files.filter {
+        it.path != preferences?.path &&
+            (includePreferences || it.path != MemoryFile.PREFERENCES_PATH)
+    })
         .mapNotNull { file ->
             val fileFocus = if (file.path == preferences?.path) null else focus
             recallExcerpts(listOf(file), maxChars, fileFocus).singleOrNull()

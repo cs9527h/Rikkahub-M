@@ -1,6 +1,5 @@
 package me.rerere.rikkahub.data.ai
 
-import me.rerere.ai.ui.estimateTokenCount
 import android.content.Context
 import android.util.Log
 import androidx.room.withTransaction
@@ -36,11 +35,13 @@ import me.rerere.rikkahub.data.ai.memory.MemoryRecallStore
 import me.rerere.rikkahub.data.ai.memory.RecallResult
 import me.rerere.rikkahub.utils.DiagnosticsMetrics
 import me.rerere.rikkahub.data.ai.memory.MemoryScopes
-import me.rerere.rikkahub.data.ai.memory.RecallInjection
-import me.rerere.rikkahub.data.ai.memory.buildRecallInjection
+import me.rerere.rikkahub.data.ai.memory.ContinuityInjection
+import me.rerere.rikkahub.data.ai.memory.RecentThreadSource
+import me.rerere.rikkahub.data.ai.memory.RoomRecentThreadSource
+import me.rerere.rikkahub.data.ai.memory.buildContinuityInjection
 import me.rerere.rikkahub.data.ai.memory.isRecallUser
 import me.rerere.rikkahub.data.ai.memory.recalledFiles
-import me.rerere.rikkahub.data.ai.memory.withRecallInjection
+import me.rerere.rikkahub.data.ai.memory.withContinuityInjection
 import me.rerere.rikkahub.data.ai.prompts.buildMemoryToolRules
 import me.rerere.rikkahub.data.ai.transformers.Base64ImageToLocalFileTransformer
 import me.rerere.rikkahub.data.ai.transformers.DocumentAsPromptTransformer
@@ -94,14 +95,14 @@ class ChatTurnContext(
 }
 
 /**
- * 这一轮给哪条用户消息做过召回。[injection] 为 null 表示这轮没有可注入的内容，
- * 记下来是为了同一轮的多步工具调用不必重复扫描记忆库。
+ * 这一轮给哪条用户消息做过召回。[continuity] 为 null 表示这轮没有可注入的内容，
+ * 记下来是为了同一轮的多步工具调用不必重复扫描记忆库和最近会话。
  */
 internal class TurnRecall(
     val userId: Uuid,
     val projectWorkspaceId: Uuid?,
     val sharedMemoryScopeIds: List<String>,
-    val injection: RecallInjection?,
+    val continuity: ContinuityInjection?,
 )
 
 /** 把会话变成发给模型的请求：系统提示词、上下文裁剪、输入输出转换都在这里 */
@@ -122,6 +123,8 @@ class ChatRequestFactory(
     ) -> List<Tool>,
     private val memoryRepository: MemoryRepository,
     private val historyDatabase: AppDatabase,
+    /** 近期连续性只读本地有界页；默认实现走 Room，用例可以换成固定数据。 */
+    private val recentThreadSource: RecentThreadSource? = RoomRecentThreadSource(historyDatabase),
     /**
      * 决定发出去正文的输入转换链，按顺序执行。默认链见 [defaultInputTransformers]；
      * 请求前缀用例可以用同一实现的一个子集直接驱动装配路径。
@@ -152,6 +155,9 @@ class ChatRequestFactory(
         }
 
         override suspend fun file(scope: String, path: String) = memoryRepository.getFile(scope, path)
+
+        override suspend fun list(scope: String, prefix: String, limit: Int) =
+            memoryRepository.listForChat(scope, prefix, limit)
     }
 
     private suspend fun recallForTurn(turn: ChatTurnContext, user: UIMessage, hasTools: Boolean): TurnRecall {
@@ -193,22 +199,25 @@ class ChatRequestFactory(
             workspaceId = projectWorkspaceId,
             sharedMemoryScopeIds = sharedMemoryScopeIds,
         )
-        val injection = buildRecallInjection(
+        // 固定人格由系统提示词保证；这里只算核心关系、近期衔接与动态长期记忆三层，
+        // 三者共用 assistant.memoryRecallTokenBudget，不额外增加模型调用。
+        val continuity = buildContinuityInjection(
             assistant = recallAssistant,
             query = user.toText(),
             hasTools = hasTools,
             store = memoryRecallStore,
             conversationId = turn.conversationId,
             projectAvailable = projectWorkspaceId != null,
+            recentSource = recentThreadSource,
         )
         // #638：按实际发出的注入正文估算 Token，超预算时注入器已经截断，这里记录的就是真实注入量。
-        injection?.let {
+        continuity?.let {
             DiagnosticsMetrics.increment(
                 DiagnosticsMetrics.MetricId.MEMORY_RECALL_INJECTED_TOKENS,
-                estimateTokenCount(it.prompt).toLong(),
+                it.tokens.toLong(),
             )
         }
-        return TurnRecall(user.id, projectWorkspaceId, sharedMemoryScopeIds, injection).also { turn.recall = it }
+        return TurnRecall(user.id, projectWorkspaceId, sharedMemoryScopeIds, continuity).also { turn.recall = it }
     }
 
     /** 解析本轮的助手、模型、记忆和工具；MCP 服务名不合法时抛出 InvalidMcpServerNamesException */
@@ -396,29 +405,30 @@ class ChatRequestFactory(
         } else {
             null
         }
-        val injection = recall?.injection
-        if (injection != null && latestUser != null && recordRecall && assistant.recordMemoryUsage) {
+        val continuity = recall?.continuity
+        if (continuity != null && latestUser != null && recordRecall && assistant.recordMemoryUsage) {
             val reads = baseMessages.dropWhile { it.id != latestUser.id }.flatMap { message ->
                 message.getTools().flatMap { it.recalledFiles() }
             }.distinctBy { it.path }
+            val dynamic = continuity.dynamic
             try {
                 val database = historyDatabase
                 database.withTransaction {
                     val dao = database.historyMemoryDao()
                     dao.recordRecall(MemoryRecallRecord(
-                        "${turn.conversationId}:${latestUser.id}", injection.scope,
+                        "${turn.conversationId}:${latestUser.id}", continuity.scope,
                         turn.conversationId.toString(), System.currentTimeMillis(),
-                        Json.encodeToString(injection.matches), Json.encodeToString(injection.excerpts),
+                        Json.encodeToString(continuity.paths), Json.encodeToString(continuity.excerpts),
                         Json.encodeToString(reads.map { it.path }),
-                        (injection.prompt.length + reads.sumOf { it.content.length } + 1) / 2,
-                        injection.elapsedMillis,
-                        query = injection.query,
-                        considered = injection.considered,
-                        filtered = injection.filtered,
-                        broad = injection.broad,
-                        filterReasons = Json.encodeToString(injection.filterReasons),
+                        (continuity.prompt.length + reads.sumOf { it.content.length } + 1) / 2,
+                        dynamic?.elapsedMillis ?: 0L,
+                        query = dynamic?.query ?: latestUser.toText().take(200),
+                        considered = dynamic?.considered ?: 0,
+                        filtered = dynamic?.filtered ?: 0,
+                        broad = dynamic?.broad ?: false,
+                        filterReasons = Json.encodeToString(dynamic?.filterReasons ?: emptyMap()),
                     ))
-                    dao.trimRecalls(injection.scope)
+                    dao.trimRecalls(continuity.scope)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -426,9 +436,9 @@ class ChatRequestFactory(
                 Log.w(TAG, formatExceptionForLog("memory.save-recall-diagnostics", error))
             }
         }
-        // 召回单独成一条合成消息，紧跟本轮问题之后：问题本身保持逐字不变（下一轮它仍是可复用前缀），
+        // 三层连续性内容合并成一条合成消息，紧跟本轮问题之后：问题本身保持逐字不变（下一轮它仍是可复用前缀），
         // 随问题变化的内容全部落在尾巴上；多步工具调用之间位置固定，不会前后漂移。
-        val requestMessages = baseMessages.withRecallInjection(injection, latestUser?.id)
+        val requestMessages = baseMessages.withContinuityInjection(continuity, latestUser?.id)
         if (BuildConfig.DEBUG) {
             // 只记录条数、角色/长度结构和哈希；不落正文、工具参数或密钥。
             PromptPrefixAudit.observe(turn.conversationId, requestMessages)?.let { report ->

@@ -97,6 +97,17 @@ private val MEMORY_CONSOLIDATION_WORKFLOW = """
     When done, output a one-line summary (what you wrote, or "none") and nothing else.
 """.trimIndent()
 
+private val MEMORY_CONTINUITY_RULES = """
+    ## Relationship and continuity
+
+    - /preferences.md is the long-lived relationship card: how the user wants you to respond (language, length, tone, format, what to avoid). Keep it short (roughly under 150 words). Update it only when the user states a stable preference explicitly or corrects an old one. Interests, hobbies and one-off requests do not belong here.
+    - /profile.md holds stable identity facts (name, role, location, long-term goals). Keep it compact and merge duplicates instead of appending.
+    - /areas/<name>.md holds ongoing work. When a new turn shows progress, update the current status, mark finished items as done, and keep unfinished items. Do not delete an unfinished item just because it was not mentioned again.
+    - When the user corrects a fact, replace the outdated line instead of keeping both. The user's newest explicit statement wins over older records.
+    - Never restore a file or a line the user deleted. Never turn the assistant's own suggestion into a user fact.
+    - Do not record temporary moods, one-off requests, or inferred personality traits.
+""".trimIndent()
+
 // 用户手动触发时才做：全库重写没有新证据支撑，也没有历史版本可以回退
 private val MEMORY_FULL_REVIEW_PROMPT = """
     ## Full review
@@ -115,6 +126,8 @@ internal fun buildMemoryConsolidationPrompt(fullReview: Boolean): String = build
     appendLine(MEMORY_CONSOLIDATION_INTRO)
     appendLine()
     appendLine(MEMORY_FORMAT_PROMPT)
+    appendLine()
+    appendLine(MEMORY_CONTINUITY_RULES)
     appendLine()
     append(MEMORY_CONSOLIDATION_WORKFLOW)
     if (fullReview) {
