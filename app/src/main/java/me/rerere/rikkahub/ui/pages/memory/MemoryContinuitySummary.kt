@@ -25,8 +25,9 @@ internal enum class MemoryGroup(val label: String) {
 internal fun memoryGroupOf(file: MemoryFile): MemoryGroup {
     val path = file.path
     return when {
-        path == MemoryFile.PROFILE_PATH || path.count { it == '/' } == 1 -> MemoryGroup.ABOUT
+        // 偏好文件必须先判：它也是单段路径，放后面会被归成「关于我」
         path == MemoryFile.PREFERENCES_PATH -> MemoryGroup.PREFERENCE
+        path == MemoryFile.PROFILE_PATH || path.count { it == '/' } == 1 -> MemoryGroup.ABOUT
         path.startsWith("/people") -> MemoryGroup.PEOPLE
         path.startsWith("/areas") -> {
             val text = file.title + " " + file.description
