@@ -9,15 +9,15 @@
 [下載安裝](https://github.com/cs9527h/Rikkahub-M/releases) · [更新日誌](CHANGELOG_MATE.md) · [使用指南](docs/MATE_USER_GUIDE.md) · [回報問題](https://github.com/cs9527h/Rikkahub-M/issues)
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v2.2.2**（2026-12-06，commit `320c4b23`）
+> **最新正式版：v2.2.3**（2026-12-06，commit `773252a14`）
 >
-> 安裝包：[Rikkahub-M-2.2.2.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v2.2.2/Rikkahub-M-2.2.2.apk) · 18.7 MB · universal（arm64-v8a + x86_64）
+> 安裝包：[Rikkahub-M-2.2.3.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v2.2.3/Rikkahub-M-2.2.3.apk) · 18.7 MB · universal（arm64-v8a + x86_64）
 >
-> SHA-256：`163fe5c9eb9ea1d4a11104d77dd391332d1bcfdfeacdcd7d60ebd70ceb0202a2`
+> SHA-256：建置完成後回填
 >
-> 本版摘要：会话标题恢复左对齐并在胶囊内垂直居中；每日一句每天 12:00/00:00 刷新；消息菜单 2×3；预制扩展只留真正实用的两项。
+> 本版摘要：每日一句改為先聯網找當天素材再生成，六類題材輪換；拒絕空泛口號，搜尋失敗自動離線。
 >
-> 完整說明見 [v2.2.2 更新日誌](docs/releases/2.2.2.md)。
+> 完整說明見 [v2.2.3 更新日誌](docs/releases/2.2.3.md)。
 <!-- RELEASE-BLOCK:END -->
 
 ## 快速開始
