@@ -156,11 +156,13 @@ fun SettingDailyQuotePage(
                             },
                         )
                         if (!modelReady) {
-                            Text(
-                                text = stringResource(R.string.setting_daily_quote_error_model),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            item(
+                                headlineContent = {
+                                    Text(
+                                        text = stringResource(R.string.setting_daily_quote_error_model),
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                },
                             )
                         }
                     }
@@ -168,6 +170,7 @@ fun SettingDailyQuotePage(
 
                 item {
                     CardGroup {
+                        formItem {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -211,6 +214,7 @@ fun SettingDailyQuotePage(
                                 )
                             }
                         }
+                        }
                         generateNowItem(
                             generating = generating,
                             enabled = modelReady,
@@ -221,6 +225,7 @@ fun SettingDailyQuotePage(
 
                 item {
                     CardGroup {
+                        formItem {
                         Column(
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -235,6 +240,7 @@ fun SettingDailyQuotePage(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                        }
                         }
                     }
                 }
@@ -259,7 +265,6 @@ private fun dailyQuoteErrorRes(code: String): Int = when (code) {
 }
 
 /** 在 CardGroupScope 里放「立即生成」行，避免与外层 LazyListScope.item 重名歧义。 */
-@Composable
 private fun CardGroupScope.generateNowItem(
     generating: Boolean,
     enabled: Boolean,

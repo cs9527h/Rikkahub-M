@@ -28,7 +28,7 @@ class DailyQuoteSlotsTest {
 
     @Test
     fun `next boundary is noon before noon and midnight after`() {
-        assertEquals(1_000L, DailyQuoteSlots.millisUntilNextSlot(at(11, 59, 59).plusMillis(1), zone))
+        assertEquals(999L, DailyQuoteSlots.millisUntilNextSlot(at(11, 59, 59).plusMillis(1), zone))
         val beforeNoon = DailyQuoteSlots.millisUntilNextSlot(at(11, 0), zone)
         assertEquals(60 * 60 * 1000L, beforeNoon)
         val afterNoon = DailyQuoteSlots.millisUntilNextSlot(at(13, 0), zone)
