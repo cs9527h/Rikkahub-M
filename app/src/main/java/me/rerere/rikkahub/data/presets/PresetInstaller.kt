@@ -32,6 +32,31 @@ class PresetInstaller(
 ) {
     companion object {
         private const val TAG = "PresetInstaller"
+
+        /**
+         * 2.2.2 起从官方目录淘汰的预制项：id 到已安装 Skill 目录名。
+         *
+         * 保留这张表只用于升级迁移，不再有对应的 assets 文件；新安装、恢复默认都不会重建。
+         * 依据见 docs/releases/2.2.2.md：依赖境外网络、与内置能力重复或只是提示词包装。
+         */
+        internal val RETIRED_PRESETS: Map<String, String?> = mapOf(
+            "skill.web-reader" to "web-reader",
+            "skill.study-coach" to "study-coach",
+            "skill.deep-research" to "deep-research",
+            "skill.doc-tools" to "doc-tools",
+            "skill.code-review" to "code-review",
+            "skill.github-helper" to "github-helper",
+            "skill.memory-curator" to "memory-curator",
+            "skill.writer" to "writer",
+            "mcp.github" to null,
+            "mcp.context7" to null,
+            "mcp.microsoft-learn" to null,
+            "mcp.exa" to null,
+            "mcp.tavily" to null,
+            "mcp.firecrawl" to null,
+            "mcp.notion" to null,
+            "mcp.sequential-thinking" to null,
+        )
         private const val ASSET_ROOT = "presets"
         private const val CATALOG_ASSET = "$ASSET_ROOT/catalog.json"
 
@@ -62,9 +87,10 @@ class PresetInstaller(
 
     /** 启动/进入设置时调用：补齐缺失项，跳过用户删过的。返回是否有变更。 */
     suspend fun sync(): Boolean = withContext(Dispatchers.IO) {
+        val retired = retireObsoletePresets()
         val settings = settingsStore.settingsFlow.value
         val plan = planInstall(settings, existingSkillNames())
-        if (plan.isEmpty()) return@withContext false
+        if (!retired && plan.isEmpty()) return@withContext false
 
         // 先落文件：文件失败就不写状态，避免“标记已装但目录缺失”
         plan.skillsToInstall.forEach { installSkillFiles(it) }
@@ -110,6 +136,48 @@ class PresetInstaller(
             current.copy(
                 mcpServers = servers,
                 presetExtensions = plan.nextStates,
+            )
+        }
+        true
+    }
+
+    /**
+     * 把已从官方目录淘汰、且用户没有改过的预制项从本机清掉。
+     *
+     * - 只处理 [RETIRED_PRESETS] 里列出的 id，不碰用户自建 MCP / Skill；
+     * - `userModified` 的项保留文件、配置和凭据（用户已经把它当成自己的扩展）；
+     * - 同时移除助手的 `enabledSkills` 名字，避免留下读不到正文的幽灵技能；
+     * - 文件删除失败只记日志，状态仍然清理，下一次启动会重试，不会把设置写坏。
+     */
+    private suspend fun retireObsoletePresets(): Boolean = withContext(Dispatchers.IO) {
+        val settings = settingsStore.settingsFlow.value
+        val targets = settings.presetExtensions.filter { state ->
+            state.id in RETIRED_PRESETS && !state.userModified
+        }
+        if (targets.isEmpty()) return@withContext false
+        val targetIds = targets.map { it.id }.toSet()
+        val skillNames = targets.mapNotNull { RETIRED_PRESETS[it.id] }.toSet()
+
+        skillNames.forEach { name ->
+            runCatching { deleteSkillFiles(name) }
+                .onFailure { Log.w(TAG, formatExceptionForLog("presets.retire.$name", it)) }
+        }
+
+        settingsStore.update { current ->
+            val serverIds = current.presetExtensions
+                .filter { it.id in targetIds }
+                .mapNotNull { it.serverId }
+                .toSet()
+            current.copy(
+                mcpServers = current.mcpServers.filterNot { server ->
+                    server.id.toString() in serverIds || server.commonOptions.presetAuth?.presetId in targetIds
+                },
+                presetExtensions = current.presetExtensions.filterNot { it.id in targetIds },
+                assistants = current.assistants.map { assistant ->
+                    val kept = assistant.enabledSkills - skillNames
+                    if (kept.size == assistant.enabledSkills.size) assistant
+                    else assistant.copy(enabledSkills = kept)
+                },
             )
         }
         true

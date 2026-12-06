@@ -82,6 +82,7 @@ fun FeedbackAdminPage() {
     var stats by remember { mutableStateOf(FeedbackStats()) }
     var announcements by remember { mutableStateOf<List<Announcement>>(emptyList()) }
     var archiveItems by remember { mutableStateOf<List<ArchivedFeedbackItem>>(emptyList()) }
+    var archiveQuery by remember { mutableStateOf("") }
     var restoringId by remember { mutableStateOf<Long?>(null) }
     var loading by remember { mutableStateOf(false) }
     var showAnnouncementEditor by remember { mutableStateOf<Announcement?>(null) }
@@ -104,15 +105,18 @@ fun FeedbackAdminPage() {
                 .onFailure { authFailed = true }
         } else {
             // 180 天到期归档的反馈：默认不展示，需要时手动恢复
-            repository.adminArchive()
+            repository.adminArchive(query = archiveQuery)
                 .onSuccess { archiveItems = it; authFailed = false }
                 .onFailure { authFailed = true }
         }
         loading = false
     }
 
-    LaunchedEffect(token, tab, statusFilter) {
-        if (token.isNotBlank()) loadRest()
+    LaunchedEffect(token, tab, statusFilter, archiveQuery) {
+        if (token.isBlank()) return@LaunchedEffect
+        // 归档搜索按输入防抖，避免每敲一个字都打一次管理接口
+        if (tab == 2 && archiveQuery.isNotBlank()) kotlinx.coroutines.delay(350)
+        loadRest()
     }
 
     Scaffold(
@@ -195,6 +199,16 @@ fun FeedbackAdminPage() {
                         selected = tab == 2,
                         onClick = { tab = 2 },
                         text = { Text(stringResource(R.string.feedback_admin_tab_archive)) },
+                    )
+                }
+                if (tab == 2) {
+                    OutlinedTextField(
+                        value = archiveQuery,
+                        onValueChange = { archiveQuery = it.take(60) },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.feedback_admin_archive_search_hint)) },
+                        shape = MaterialTheme.shapes.large,
                     )
                 }
                 if (tab == 0) {

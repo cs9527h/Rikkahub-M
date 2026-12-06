@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -302,30 +303,32 @@ internal fun ConversationItem(
             }
             .background(backgroundColor),
     ) {
-        // 标题居中：之前是"左对齐 + 右侧图标把标题挤窄"，短标题贴着左边、长标题和图标挤在一起，
-        // 一列看下来参差。改成整行宽度内居中，右侧状态图标叠在行尾，标题用等宽内边距避让，
-        // 视觉重心落在胶囊中间，和上下日期头/底部纯图标栏同一条中轴。
-        Box(
+        // #825：用户要的是「选中胶囊内文字上下垂直居中」，不是水平居中。
+        // 用单行 Row + 对称竖向 padding 保证基线居中；标题左对齐、尾部图标实际占位，
+        // 长标题在到达图标前就被 ellipsis 截断，不再靠叠加避让。
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
                     horizontal = RmSpace.Md.value,
                     vertical = RmSpace.Tight.value,
                 ),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = conversation.title.ifBlank { stringResource(id = R.string.chat_page_new_message) },
                 maxLines = titleMaxLines,
                 overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
+                textAlign = TextAlign.Start,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    // 两侧各留一个图标的宽度：置顶/生成中图标叠在行尾，标题既不跑过去也不会偏。
-                    .padding(horizontal = RmTheme.sizes.iconSmall.dp)
+                    .weight(1f)
+                    .semantics { testTag = "conversation_title" }
             )
 
             Row(
-                modifier = Modifier.align(Alignment.CenterEnd),
+                modifier = Modifier
+                    .padding(start = RmSpace.Sm.value)
+                    .semantics { testTag = "conversation_tail" },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // 置顶图标
@@ -349,8 +352,9 @@ internal fun ConversationItem(
                     )
                 }
             }
-            DropdownMenu(
-                expanded = showDropdownMenu,
+        }
+        DropdownMenu(
+            expanded = showDropdownMenu,
                 onDismissRequest = { showDropdownMenu = false },
             ) {
                 DropdownMenuItem(

@@ -89,8 +89,9 @@ class MessageMenuPlanTest {
                 MessageActionId.Regenerate,
             )
         )
-        assertEquals(listOf(MessageActionId.Edit), plan.quickActions)
-        assertEquals(listOf(MessageActionId.Regenerate), plan.moreActions)
+        // 重新生成已经上移到高频宫格，不再落在「更多」里
+        assertEquals(listOf(MessageActionId.Edit, MessageActionId.Regenerate), plan.quickActions)
+        assertEquals(emptyList<MessageActionId>(), plan.moreActions)
         assertEquals(listOf(MessageActionId.Delete), plan.destructive)
         assertEquals(listOf(MessageActionId.Edit, MessageActionId.Regenerate, MessageActionId.Delete), plan.allActions)
     }
@@ -105,6 +106,8 @@ class MessageMenuPlanTest {
                 MessageActionId.SelectAndCopy,
                 MessageActionId.Quote,
                 MessageActionId.Edit,
+                MessageActionId.Regenerate,
+                MessageActionId.Fork,
             ),
             plan.quickActions,
         )
@@ -115,9 +118,7 @@ class MessageMenuPlanTest {
         val plan = planMessageMenu(messageMenuActions(availability(retryStep = true)))
         assertEquals(
             listOf(
-                MessageActionId.Regenerate,
                 MessageActionId.Share,
-                MessageActionId.Fork,
                 MessageActionId.Favorite,
                 MessageActionId.Speak,
                 MessageActionId.Translate,
@@ -153,7 +154,7 @@ class MessageMenuPlanTest {
                 availability(hasText = false, quote = false)
             )
         )
-        assertEquals(listOf(MessageActionId.Edit), plan.quickActions)
+        assertEquals(listOf(MessageActionId.Edit, MessageActionId.Regenerate, MessageActionId.Fork), plan.quickActions)
         assertTrue(MessageActionId.CopyText !in plan.allActions)
         assertTrue(MessageActionId.WebPreview !in plan.allActions)
         assertEquals(listOf(MessageActionId.Delete), plan.destructive)
@@ -172,5 +173,22 @@ class MessageMenuPlanTest {
         assertTrue(MessageActionId.Regenerate.requiresConfirmation(MessageRole.USER))
         assertTrue(!MessageActionId.Regenerate.requiresConfirmation(MessageRole.ASSISTANT))
         assertTrue(MessageActionId.Delete.requiresConfirmation(MessageRole.ASSISTANT))
+    }
+
+    @Test
+    fun `quick grid balances rows instead of leaving gaps`() {
+        val full = listOf(
+            MessageActionId.CopyText, MessageActionId.SelectAndCopy, MessageActionId.Quote,
+            MessageActionId.Edit, MessageActionId.Regenerate, MessageActionId.Fork,
+        )
+        assertEquals(listOf(full.take(3), full.drop(3)), balancedRows(full, 3))
+        assertEquals(
+            listOf(full.take(2), full.subList(2, 4), full.takeLast(2)),
+            balancedRows(full, 2),
+        )
+        assertEquals(listOf(full.take(2), full.subList(2, 4)), balancedRows(full.take(4), 3))
+        assertEquals(listOf(full.take(3), full.subList(3, 5)), balancedRows(full.take(5), 3))
+        assertEquals(listOf(full.take(1)), balancedRows(full.take(1), 3))
+        assertEquals(emptyList<List<MessageActionId>>(), balancedRows(emptyList(), 3))
     }
 }

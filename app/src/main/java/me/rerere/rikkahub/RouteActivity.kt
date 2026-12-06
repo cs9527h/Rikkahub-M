@@ -125,6 +125,7 @@ import me.rerere.rikkahub.ui.pages.feedback.FeedbackCenterPage
 import me.rerere.rikkahub.ui.pages.feedback.FeedbackComposePage
 import me.rerere.rikkahub.ui.pages.feedback.FeedbackDetailPage
 import me.rerere.rikkahub.ui.pages.setting.SettingAboutPage
+import me.rerere.rikkahub.ui.pages.setting.SettingDailyQuotePage
 import me.rerere.rikkahub.ui.pages.setting.SettingDeveloperPage
 import me.rerere.rikkahub.ui.pages.setting.SettingTelemetryStatsPage
 import me.rerere.rikkahub.ui.pages.setting.SettingPreferencesPage
@@ -584,6 +585,10 @@ class RouteActivity : ComponentActivity() {
                                 SettingModelPage()
                             }
 
+                            entry<Screen.SettingDailyQuote> {
+                                SettingDailyQuotePage()
+                            }
+
                             entry<Screen.SettingAbout> {
                                 SettingAboutPage()
                             }
@@ -893,6 +898,9 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object SettingModels : Screen
+
+    @Serializable
+    data object SettingDailyQuote : Screen
 
     @Serializable
     data object SettingAbout : Screen

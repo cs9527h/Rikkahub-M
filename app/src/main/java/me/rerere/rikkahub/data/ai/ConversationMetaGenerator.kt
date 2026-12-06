@@ -61,20 +61,28 @@ class ConversationMetaGenerator(
 
     /**
      * 抽屉顶部的「每日一句」：按用户选定的模型（留空跟随快速模型）生成一句短句。
-     * 只生成文本，缓存与跨天判断由调用方负责；任何失败都返回 null，界面回落到内置问候。
+     *
+     * 只生成文本；缓存、跨时段判断、错误落盘都由 [me.rerere.rikkahub.service.ChatService] 负责。
+     * 失败直接抛出，让调用方把脱敏后的原因写进设置，界面才能告诉用户为什么没有生效。
      */
-    suspend fun generateDailyQuote(settings: Settings, modelId: Uuid?): String? {
-        val model = settings.findModelById(modelId ?: settings.fastModelId) ?: return null
-        val provider = model.findProvider(settings.providers) ?: return null
+    suspend fun generateDailyQuote(settings: Settings, modelId: Uuid?, period: String): String {
+        val model = settings.findModelById(modelId ?: settings.fastModelId)
+            ?: error("daily_quote_model_missing")
+        val provider = model.findProvider(settings.providers)
+            ?: error("daily_quote_provider_missing")
         val result = usageRecorder.wrap(
             providerManager.getProviderByType(provider),
-            // 没有会话归属：这是全局的一句话，不挂到任何对话上
+            // 全局的一句话，不挂到任何对话上，也不进入聊天上下文
             UsageTag(UsageSource.DAILY_QUOTE),
         ).generateText(
             providerSetting = provider,
             messages = listOf(
                 UIMessage.user(
-                    context.getString(R.string.daily_quote_prompt, Locale.getDefault().displayName)
+                    context.getString(
+                        R.string.daily_quote_prompt,
+                        Locale.getDefault().displayName,
+                        period,
+                    )
                 )
             ),
             params = backgroundTextGenerationParams(model, Uuid.random(), settings.fastModelReasoningLevel),
@@ -83,11 +91,10 @@ class ConversationMetaGenerator(
             .lineSequence()
             .map { it.trim() }
             .firstOrNull { it.isNotBlank() }
-            ?: return null
-        // 模型常自带引号或书名号，去掉再取前 40 字，避免抽屉里出现「“……”」
-        return line.trim('"', '\'', '“', '”', '‘', '’', '「', '」', '《', '》', ' ')
-            .take(40)
-            .ifBlank { null }
+            ?: error("daily_quote_empty")
+        return line.trim('"', '\'', '“', '”', '‘', '’', '「', '」', '《', '》', ' ', '#', '*')
+            .take(24)
+            .ifBlank { error("daily_quote_empty") }
     }
 
     /** 没有可用快速模型时的本地标题：取第一条用户消息，不碰服务器 */

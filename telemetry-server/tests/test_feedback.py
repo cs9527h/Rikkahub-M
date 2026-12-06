@@ -659,7 +659,9 @@ def test_retention_purge_removes_old_feedback(tmp_path, monkeypatch):
     submit(client)
     old = (datetime.now(timezone.utc) - timedelta(days=400)).isoformat(timespec="seconds")
     with db.connect() as connection:
-        connection.execute("UPDATE feedback SET created_at = ?", (old,))
+        connection.execute(
+            "UPDATE feedback SET status = 'resolved', resolved_at = ?", (old,)
+        )
         assert feedback.purge_older_than(connection, 180, dry_run=True) == 1
         assert feedback.purge_older_than(connection, 180) == 1
         assert connection.execute("SELECT COUNT(*) AS n FROM feedback").fetchone()["n"] == 0
@@ -805,6 +807,11 @@ def test_purge_archives_before_delete_and_restore(tmp_path, monkeypatch):
         json={"body": "开发者回复：下个版本修。"},
         headers=admin_headers(),
     )
+    client.patch(
+        f"/admin/api/feedback/{feedback_id}",
+        json={"status": "resolved"},
+        headers=admin_headers(),
+    )
 
     from app import db, feedback
 
@@ -830,3 +837,72 @@ def test_purge_archives_before_delete_and_restore(tmp_path, monkeypatch):
     )
     assert own.status_code == 200
     assert own.json()["body"].startswith("归档前的正文")
+
+
+def test_unresolved_feedback_is_not_purged(tmp_path, monkeypatch):
+    """未解决反馈不归档：只有已解决才进入 180 天保留期。"""
+    client = make_client(tmp_path, monkeypatch)
+    created = submit(client)
+    old = (datetime.now(timezone.utc) - timedelta(days=400)).isoformat(timespec="seconds")
+    with db.connect() as connection:
+        connection.execute("UPDATE feedback SET created_at = ?", (old,))
+        assert feedback.purge_older_than(connection, 180) == 0
+    own = client.get(
+        f"/v1/feedback/{created['public_id']}",
+        headers={"X-Feedback-Token": created["query_token"]},
+    )
+    assert own.status_code == 200
+
+
+def test_restored_feedback_gets_a_fresh_retention_window(tmp_path, monkeypatch):
+    """恢复后不能在下一次清理时被立刻再次归档。"""
+    client = make_client(tmp_path, monkeypatch)
+    created = submit(client, visibility="public", body="恢复后不要立刻又消失。")
+    feedback_id = next(
+        item["id"]
+        for item in client.get("/admin/api/feedback", headers=admin_headers()).json()["items"]
+    )
+    client.patch(
+        f"/admin/api/feedback/{feedback_id}",
+        json={"status": "resolved"},
+        headers=admin_headers(),
+    )
+    with db.connect() as connection:
+        assert feedback.purge_older_than(connection, days=-1) == 1
+        archived = feedback.list_archive(connection)
+        assert len(archived) == 1
+        row = feedback.restore_archive(connection, archived[0]["archive_id"])
+        assert row["retention_started_at"] is not None
+        # 刚恢复，180 天内不应再次归档
+        assert feedback.purge_older_than(connection, 180) == 0
+        assert feedback.get_by_public_id(connection, created["public_id"]) is not None
+
+
+def test_admin_archive_search_by_id_and_text(tmp_path, monkeypatch):
+    client = make_client(tmp_path, monkeypatch)
+    created = submit(client, visibility="public", title="设置页闪退", body="打开设置就闪退")
+    feedback_id = next(
+        item["id"]
+        for item in client.get("/admin/api/feedback", headers=admin_headers()).json()["items"]
+    )
+    client.patch(
+        f"/admin/api/feedback/{feedback_id}",
+        json={"status": "resolved"},
+        headers=admin_headers(),
+    )
+    with db.connect() as connection:
+        feedback.purge_older_than(connection, days=-1)
+    response = client.get(
+        "/admin/api/feedback/archive",
+        params={"q": created["public_id"]},
+        headers=admin_headers(),
+    )
+    assert response.status_code == 200, response.text
+    by_id = response.json()["items"]
+    assert [item["public_id"] for item in by_id] == [created["public_id"]]
+    by_text = client.get(
+        "/admin/api/feedback/archive",
+        params={"q": "闪退"},
+        headers=admin_headers(),
+    ).json()["items"]
+    assert [item["public_id"] for item in by_text] == [created["public_id"]]

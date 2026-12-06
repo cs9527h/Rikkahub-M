@@ -34,6 +34,8 @@ import me.rerere.hugeicons.stroke.ScanText
 import me.rerere.hugeicons.stroke.Translate
 import me.rerere.hugeicons.stroke.Zap
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.RouteActivity.Screen
+import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.ui.components.ai.ModelField
 import me.rerere.rikkahub.ui.components.ai.ModelListSheet
@@ -65,6 +67,7 @@ private enum class ModelSettingTab(
 @Composable
 fun SettingModelPage(vm: SettingVM = koinViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val navController = LocalNavController.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val pagerState = rememberPagerState { ModelSettingTab.entries.size }
 
@@ -141,11 +144,6 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingVM, contentPadding:
         providers = settings.providers,
         type = ModelType.CHAT,
     )
-    val dailyQuoteModel = rememberModelListState(
-        modelId = settings.dailyQuoteModelId,
-        providers = settings.providers,
-        type = ModelType.CHAT,
-    )
     val translateModel = rememberModelListState(
         modelId = settings.translateModeId,
         providers = settings.providers,
@@ -217,32 +215,22 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingVM, contentPadding:
             }
         }
         item {
-            // 抽屉顶部的每日一句：默认关闭；开启后才显示模型选择，避免默认多打一次请求
-            val containerColor = MaterialTheme.colorScheme.primaryContainer
-            val contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            // 只留一行入口，开关、模型、状态和隐私说明都在独立页面里，默认模型列表保持简洁
             CardGroup {
-                switchItem(
-                    checked = settings.dailyQuoteEnabled,
-                    onCheckedChange = {
-                        vm.updateSettings { latest -> latest.copy(dailyQuoteEnabled = it) }
+                item(
+                    onClick = { navController.navigate(Screen.SettingDailyQuote) },
+                    leadingContent = {
+                        CardGroupIcon(
+                            HugeIcons.BubbleChat,
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    },
+                    supportingContent = {
+                        Text(stringResource(R.string.setting_daily_quote_entry_desc))
                     },
                     headlineContent = { Text(stringResource(R.string.setting_model_page_daily_quote)) },
-                    supportingContent = {
-                        Text(stringResource(R.string.setting_model_page_daily_quote_desc))
-                    },
                 )
-                if (settings.dailyQuoteEnabled) {
-                    modelItem(
-                        icon = HugeIcons.BubbleChat,
-                        title = R.string.setting_model_page_daily_quote_model,
-                        description = R.string.setting_model_page_daily_quote_model_desc,
-                        state = dailyQuoteModel,
-                        iconContainerColor = containerColor,
-                        iconContentColor = contentColor,
-                        placeholder = R.string.setting_model_page_daily_quote_follow_fast,
-                        onClear = { vm.updateSettings { latest -> latest.copy(dailyQuoteModelId = null) } },
-                    )
-                }
             }
         }
         item {
@@ -310,9 +298,6 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingVM, contentPadding:
     ModelListSheet(state = memoryModel) {
         vm.updateSettings { latest -> latest.copy(memoryModelId = it.id) }
     }
-    ModelListSheet(state = dailyQuoteModel) {
-        vm.updateSettings { latest -> latest.copy(dailyQuoteModelId = it.id) }
-    }
     ModelListSheet(state = translateModel) {
         vm.updateSettings { latest -> latest.copy(translateModeId = it.id) }
     }
@@ -322,7 +307,7 @@ private fun ModelSettingsPage(settings: Settings, vm: SettingVM, contentPadding:
 }
 
 // 一项默认模型：图标、用途说明，下面是显示当前模型的选择按钮
-private fun CardGroupScope.modelItem(
+internal fun CardGroupScope.modelItem(
     icon: ImageVector,
     @StringRes title: Int,
     @StringRes description: Int,

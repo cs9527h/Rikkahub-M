@@ -74,10 +74,14 @@ private val CANONICAL_ORDER = listOf(
 
 internal val MessageActionId.group: MessageActionGroup
     get() = when (this) {
+        // 第一行：复制全部 / 选择复制 / 引用；第二行：编辑 / 重新生成 / 创建分支。
+        // 重新生成与分支从「更多」上移，避免下方重复出现同一入口。
         MessageActionId.CopyText,
         MessageActionId.SelectAndCopy,
         MessageActionId.Quote,
-        MessageActionId.Edit -> MessageActionGroup.Common
+        MessageActionId.Edit,
+        MessageActionId.Regenerate,
+        MessageActionId.Fork -> MessageActionGroup.Common
 
         MessageActionId.Delete -> MessageActionGroup.Dangerous
 

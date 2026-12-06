@@ -480,8 +480,10 @@ def add_message(connection, row, *, role: str, body: str) -> None:
     if role == "admin":
         next_status = "replied" if row["status"] == "open" else row["status"]
     connection.execute(
-        "UPDATE feedback SET status = ?, updated_at = ? WHERE id = ?",
-        (next_status, now, row["id"]),
+        "UPDATE feedback SET status = ?, updated_at = ?, "
+        "resolved_at = CASE WHEN ? = 'resolved' THEN COALESCE(resolved_at, ?) ELSE NULL END "
+        "WHERE id = ?",
+        (next_status, now, next_status, now, row["id"]),
     )
 
 
@@ -705,13 +707,22 @@ def archive_feedback(connection, row, *, reason: str = "retention") -> None:
     )
 
 
-def list_archive(connection, *, limit: int = 50) -> list[dict[str, Any]]:
+def list_archive(connection, *, limit: int = 50, query: str | None = None) -> list[dict[str, Any]]:
     limit = max(1, min(limit, MAX_PAGE))
-    rows = connection.execute(
+    sql = (
         "SELECT id, public_id, reason, created_at, archived_at, payload "
-        "FROM feedback_archive ORDER BY id DESC LIMIT ?",
-        (limit,),
-    ).fetchall()
+        "FROM feedback_archive"
+    )
+    params: list[Any] = []
+    keyword = (query or "").strip()
+    if keyword:
+        # 编号或标题/正文片段；payload 是 JSON，LIKE 足够做后台检索
+        sql += " WHERE public_id LIKE ? OR payload LIKE ?"
+        like = f"%{keyword}%"
+        params.extend([like, like])
+    sql += " ORDER BY id DESC LIMIT ?"
+    params.append(limit)
+    rows = connection.execute(sql, params).fetchall()
     items = []
     for row in rows:
         try:
@@ -753,9 +764,15 @@ def restore_archive(connection, archive_id: int):
     columns = [
         "public_id", "token_hash", "category", "title", "body", "contact",
         "app_version", "sdk_major", "locale", "diagnostics", "visibility",
-        "status", "pinned", "created_at", "updated_at",
+        "status", "pinned", "created_at", "updated_at", "resolved_at",
+        "retention_started_at",
     ]
+    now = _now()
     values = [feedback.get(column) for column in columns]
+    # 恢复后重新给 180 天，否则旧的 resolved_at 会让下一次清理立刻再次归档
+    values[columns.index("retention_started_at")] = now
+    if values[columns.index("resolved_at")] is None and feedback.get("status") == "resolved":
+        values[columns.index("resolved_at")] = now
     # NOT NULL 列给回退值，避免旧快照字段缺失时 500
     for index, column in enumerate(columns):
         if values[index] is None and column in {"token_hash", "category", "body", "app_version", "sdk_major"}:
@@ -792,9 +809,16 @@ def restore_archive(connection, archive_id: int):
 
 
 def purge_older_than(connection, days: int, *, dry_run: bool = False) -> int:
+    """把已解决且超过保留期的反馈归档（不是删除），公开流不再展示，后台可恢复。
+
+    保留期只从「解决时间」或「上次恢复时间」起算：开发者回复、普通访问只改 updated_at，
+    不会延长期限；未解决的反馈不归档。
+    """
     cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat(timespec="seconds")
     rows = connection.execute(
-        "SELECT * FROM feedback WHERE created_at < ?", (cutoff,)
+        "SELECT * FROM feedback WHERE status = 'resolved' "
+        "AND COALESCE(retention_started_at, resolved_at, created_at) < ?",
+        (cutoff,),
     ).fetchall()
     if dry_run:
         return len(rows)
@@ -1005,6 +1029,22 @@ def register(
                 "next_cursor": items[-1]["cursor"] if items else None,
             }
 
+    @app.get("/admin/api/feedback/archive", dependencies=[admin_gate()])
+    def admin_archive_list(
+        limit: int = Query(default=50),
+        q: str | None = Query(default=None, max_length=80),
+    ) -> dict[str, Any]:
+        with db.connect() as connection:
+            return {"items": list_archive(connection, limit=limit, query=q)}
+
+    @app.post("/admin/api/feedback/archive/{archive_id}/restore", dependencies=[admin_gate()])
+    def admin_archive_restore(archive_id: int) -> dict[str, Any]:
+        with db.connect() as connection:
+            row = restore_archive(connection, archive_id)
+            detail = feedback_detail(connection, row)
+            detail["id"] = row["id"]
+            return detail
+
     @app.get("/admin/api/feedback/{feedback_id}", dependencies=[admin_gate()])
     def admin_detail(feedback_id: int) -> dict[str, Any]:
         with db.connect() as connection:
@@ -1029,19 +1069,6 @@ def register(
             add_message(connection, row, role="admin", body=payload.body)
             return feedback_detail(connection, get_by_public_id(connection, row["public_id"]))
 
-    @app.get("/admin/api/feedback/archive", dependencies=[admin_gate()])
-    def admin_archive_list(limit: int = Query(default=50)) -> dict[str, Any]:
-        with db.connect() as connection:
-            return {"items": list_archive(connection, limit=limit)}
-
-    @app.post("/admin/api/feedback/archive/{archive_id}/restore", dependencies=[admin_gate()])
-    def admin_archive_restore(archive_id: int) -> dict[str, Any]:
-        with db.connect() as connection:
-            row = restore_archive(connection, archive_id)
-            detail = feedback_detail(connection, row)
-            detail["id"] = row["id"]
-            return detail
-
     @app.patch("/admin/api/feedback/{feedback_id}", dependencies=[admin_gate()])
     def admin_update(feedback_id: int, payload: StatusIn) -> dict[str, Any]:
         with db.connect() as connection:
@@ -1055,9 +1082,12 @@ def register(
             ).fetchone()
             next_status = payload.status or current["status"]
             next_pinned = current["pinned"] if payload.pinned is None else int(payload.pinned)
+            now = _now()
             connection.execute(
-                "UPDATE feedback SET status = ?, pinned = ?, updated_at = ? WHERE id = ?",
-                (next_status, next_pinned, _now(), feedback_id),
+                "UPDATE feedback SET status = ?, pinned = ?, updated_at = ?, "
+                "resolved_at = CASE WHEN ? = 'resolved' THEN COALESCE(resolved_at, ?) ELSE NULL END "
+                "WHERE id = ?",
+                (next_status, next_pinned, now, next_status, now, feedback_id),
             )
             return {"id": feedback_id, "status": next_status, "pinned": bool(next_pinned)}
 

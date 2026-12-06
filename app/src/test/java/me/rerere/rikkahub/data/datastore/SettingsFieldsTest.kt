@@ -142,11 +142,14 @@ private val SAMPLE = Settings(
     translateTargetLanguage = "ja",
     enableSuggestion = false,
     suggestionPrompt = "suggestion",
-    // 每日一句：默认关闭，这里显式打开并写死文案，保证四个字段都参与往返
+    // 每日一句：默认关闭，这里显式打开并写死文案，保证全部字段都参与往返
     dailyQuoteEnabled = true,
     dailyQuoteModelId = id(6),
     dailyQuoteText = "keep going",
-    dailyQuoteDay = "2026-12-06",
+    dailyQuoteSlot = "2026-12-06-AM",
+    dailyQuoteUpdatedAt = 1_781_000_000_000L,
+    dailyQuoteError = "",
+    dailyQuoteAttemptAt = 1_781_000_100_000L,
     ocrModelId = id(5),
     ocrPrompt = "ocr",
     enableAutoCompress = false,

@@ -29,6 +29,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
@@ -256,6 +257,18 @@ object Diagnostics {
     }
 
     /** 开发者页展示用：上次尝试 / 上次成功 / 已有首帧采样数，三件事分开说。 */
+    /** 上次成功上传的短时间戳；从未成功返回 null。用于开发者选项的一行摘要。 */
+    fun lastSuccessStamp(context: Context): String? {
+        val at = prefs(context).getLong(KEY_LAST_OK_AT, 0L)
+        return if (at > 0L) formatStamp(at) else null
+    }
+
+    /** 上次尝试的时间戳（无论成功失败），用于详情弹窗。 */
+    fun lastAttemptStamp(context: Context): String? {
+        val at = prefs(context).getLong(KEY_LAST_AT, 0L)
+        return if (at > 0L) formatStamp(at) else null
+    }
+
     fun summary(context: Context): String {
         val store = prefs(context)
         val lastAt = store.getLong(KEY_LAST_AT, 0L)
@@ -273,8 +286,15 @@ object Diagnostics {
         return "$attempt · $success · 待上报 $samples 次首帧采样"
     }
 
-    private fun formatStamp(millis: Long): String =
-        SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(millis))
+    private fun formatStamp(millis: Long): String {
+        // 当天只显示时分（例如 10:49），跨天补月日，避免「上次成功」看起来像今天
+        val now = Calendar.getInstance()
+        val then = Calendar.getInstance().apply { timeInMillis = millis }
+        val sameDay = now.get(Calendar.YEAR) == then.get(Calendar.YEAR) &&
+            now.get(Calendar.DAY_OF_YEAR) == then.get(Calendar.DAY_OF_YEAR)
+        val pattern = if (sameDay) "HH:mm" else "MM-dd HH:mm"
+        return SimpleDateFormat(pattern, Locale.getDefault()).format(Date(millis))
+    }
 
     /** 安全模式里手动上传崩溃栈：和诊断日志同一条通道，payload 多一个 crash 字段。 */
     suspend fun uploadCrash(

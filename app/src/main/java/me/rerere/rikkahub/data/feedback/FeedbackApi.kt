@@ -114,11 +114,16 @@ class FeedbackApi(
 
     // ---- 管理员 ----
 
-    suspend fun adminArchive(adminToken: String, limit: Int = 50): ArchiveListResponse = execute(
+    suspend fun adminArchive(
+        adminToken: String,
+        limit: Int = 50,
+        query: String = "",
+    ): ArchiveListResponse = execute(
         Request.Builder()
             .url(
                 url("admin/api/feedback/archive").apply {
                     addQueryParameter("limit", limit.coerceIn(1, 100).toString())
+                    if (query.isNotBlank()) addQueryParameter("q", query.trim().take(80))
                 }.build()
             )
             .header("Authorization", "Bearer $adminToken")

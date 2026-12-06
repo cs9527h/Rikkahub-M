@@ -30,6 +30,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import me.rerere.rikkahub.data.dailyquote.DailyQuoteSlots
+import java.time.Instant
 import kotlinx.coroutines.withContext
 import me.rerere.ai.agent.AgentEvent
 import me.rerere.ai.agent.AgentFinishReason
@@ -1228,18 +1232,77 @@ class ChatService(
 
     // ---- 每日一句 ----
 
+    /** 每日一句的调用结果；界面据此决定显示短句、普通问候还是配置提示。 */
+    enum class DailyQuoteOutcome { DISABLED, NEEDS_MODEL, CACHED, UPDATED, FAILED }
+
+    private val dailyQuoteMutex = Mutex()
+
     /**
-     * 按用户设置生成今天的抽屉短句。失败、没配模型或开关关着都返回 null，
-     * 由界面决定显示什么；这里不写设置，避免把 UI 状态混进服务层。
+     * 生成/刷新抽屉短句。
+     *
+     * - 只在开关打开时工作；没有可用模型时不发任何请求，并把 `model_missing` 写进设置；
+     * - 同一时段已有文案且不是强制刷新时直接命中缓存，重启、重开抽屉都不会重复计费；
+     * - 并发调用被 [dailyQuoteMutex] 串行化，后到的一次在锁内重新检查时段，不会重复请求；
+     * - 失败保留上一句，只更新脱敏后的错误码，不阻塞聊天与启动。
      */
-    suspend fun generateDailyQuote(): String? = withContext(Dispatchers.IO) {
-        val settings = settingsStore.awaitLoaded()
-        if (!settings.dailyQuoteEnabled) return@withContext null
-        runCatchingCancellable {
-            metaGenerator.generateDailyQuote(settings, settings.dailyQuoteModelId)
-        }.onFailure {
-            Log.w(TAG, formatExceptionForLog("daily.quote", it))
-        }.getOrNull()
+    suspend fun refreshDailyQuote(force: Boolean = false): DailyQuoteOutcome = withContext(Dispatchers.IO) {
+        val initial = settingsStore.awaitLoaded()
+        if (!initial.dailyQuoteEnabled) return@withContext DailyQuoteOutcome.DISABLED
+        val slot = DailyQuoteSlots.slotKey(Instant.now())
+        if (!force && initial.dailyQuoteSlot == slot && initial.dailyQuoteText.isNotBlank()) {
+            return@withContext DailyQuoteOutcome.CACHED
+        }
+        dailyQuoteMutex.withLock {
+            val current = settingsStore.awaitLoaded()
+            if (!current.dailyQuoteEnabled) return@withLock DailyQuoteOutcome.DISABLED
+            val nowSlot = DailyQuoteSlots.slotKey(Instant.now())
+            if (!force && current.dailyQuoteSlot == nowSlot && current.dailyQuoteText.isNotBlank()) {
+                return@withLock DailyQuoteOutcome.CACHED
+            }
+            val modelId = current.dailyQuoteModelId ?: current.fastModelId
+            if (current.findModelById(modelId) == null) {
+                recordDailyQuoteFailure("model_missing")
+                return@withLock DailyQuoteOutcome.NEEDS_MODEL
+            }
+            val attemptAt = System.currentTimeMillis()
+            settingsStore.update { it.copy(dailyQuoteAttemptAt = attemptAt) }
+            val period = DailyQuoteSlots.periodLabel(Instant.now())
+            val text = try {
+                metaGenerator.generateDailyQuote(current, modelId, period)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                Log.w(TAG, formatExceptionForLog("daily.quote", error))
+                recordDailyQuoteFailure(dailyQuoteErrorCode(error))
+                return@withLock DailyQuoteOutcome.FAILED
+            }
+            settingsStore.update { latest ->
+                if (!latest.dailyQuoteEnabled) latest else latest.copy(
+                    dailyQuoteText = text,
+                    dailyQuoteSlot = nowSlot,
+                    dailyQuoteUpdatedAt = System.currentTimeMillis(),
+                    dailyQuoteError = "",
+                )
+            }
+            DailyQuoteOutcome.UPDATED
+        }
+    }
+
+    private suspend fun recordDailyQuoteFailure(code: String) {
+        settingsStore.update { it.copy(dailyQuoteError = code) }
+    }
+
+    /** 只落脱敏后的分类码，绝不把服务商地址、Key 或原始异常写进设置与日志。 */
+    private fun dailyQuoteErrorCode(error: Throwable): String {
+        val name = error::class.java.simpleName.lowercase()
+        return when {
+            name.contains("timeout") -> "timeout"
+            name.contains("unknownhost") || name.contains("connect") -> "network"
+            error.message?.contains("daily_quote_model_missing") == true -> "model_missing"
+            error.message?.contains("daily_quote_provider_missing") == true -> "provider_missing"
+            error.message?.contains("daily_quote_empty") == true -> "empty"
+            else -> "request_failed"
+        }
     }
 
     // ---- 生成标题 ----

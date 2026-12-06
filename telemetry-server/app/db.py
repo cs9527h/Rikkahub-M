@@ -100,7 +100,11 @@ CREATE TABLE IF NOT EXISTS feedback (
     status      TEXT NOT NULL DEFAULT 'open',
     pinned      INTEGER NOT NULL DEFAULT 0,
     created_at  TEXT NOT NULL,
-    updated_at  TEXT NOT NULL
+    updated_at  TEXT NOT NULL,
+    -- 进入已解决的时间：180 天保留期从这里起算，回复/访问都不改它
+    resolved_at TEXT,
+    -- 后台恢复后重新起算的保留期起点；优先级高于 resolved_at
+    retention_started_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_feedback_created ON feedback(created_at);
 CREATE INDEX IF NOT EXISTS idx_feedback_status ON feedback(status, created_at);
@@ -163,6 +167,8 @@ def connect(path: str | None = None) -> Iterator[sqlite3.Connection]:
         if target not in _PREPARED:
             connection.executescript(SCHEMA)
             # 迁移必须跟着建表一起跑：测试与容器冷启动都可能只有 connect() 没有 init_db()。
+            _migrate_feedback(connection)
+            _migrate_diagnostics(connection)
             _migrate_installs(connection)
             _PREPARED.add(target)
         yield connection
@@ -187,6 +193,8 @@ def init_db(path: str | None = None) -> None:
 _FEEDBACK_COLUMNS = (
     ("title", "TEXT"),
     ("pinned", "INTEGER NOT NULL DEFAULT 0"),
+    ("resolved_at", "TEXT"),
+    ("retention_started_at", "TEXT"),
 )
 
 

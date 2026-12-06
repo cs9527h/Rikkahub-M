@@ -209,8 +209,13 @@ fun ChatDrawerContent(
                 onClick = { navController.navigate(Screen.Backup) },
             )
 
-            LaunchedEffect(settings.dailyQuoteEnabled, settings.dailyQuoteModelId, settings.dailyQuoteDay) {
-                vm.refreshDailyQuoteIfNeeded()
+            // 开关、模型、时段任一变化都重新检查；服务层会命中缓存，不会重复请求
+            LaunchedEffect(
+                settings.dailyQuoteEnabled,
+                settings.dailyQuoteModelId,
+                settings.dailyQuoteSlot,
+            ) {
+                if (settings.dailyQuoteEnabled) vm.refreshDailyQuoteIfNeeded()
             }
 
             // 用户头像和昵称自定义区域
@@ -264,7 +269,7 @@ fun ChatDrawerContent(
                                 .size(LocalTextStyle.current.fontSize.toDp())
                         )
                     }
-                    // 每日一句：开启且有当天文案时替代时段问候；没开/没生成/失败都保持原来的「早上好👋」
+                    // 每日一句：开启且有当前时段文案时替代时段问候；失败保留上一句，从未成功则提示去配置
                     val dailyQuote = settings.dailyQuoteText
                     if (settings.dailyQuoteEnabled && dailyQuote.isNotBlank()) {
                         Text(
@@ -272,6 +277,18 @@ fun ChatDrawerContent(
                             style = MaterialTheme.typography.labelMedium,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.clickable {
+                                navController.navigate(Screen.SettingDailyQuote)
+                            },
+                        )
+                    } else if (settings.dailyQuoteEnabled) {
+                        Text(
+                            text = stringResource(R.string.chat_drawer_daily_quote_setup),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.clickable {
+                                navController.navigate(Screen.SettingDailyQuote)
+                            },
                         )
                     } else {
                         Greeting(

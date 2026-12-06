@@ -33,6 +33,8 @@ import me.rerere.common.util.formatExceptionForLog
 import me.rerere.common.util.runCatchingCancellable
 import me.rerere.rikkahub.startup.StartupMaintenanceGate
 import me.rerere.rikkahub.data.ai.MemoryConsolidationScheduler
+import me.rerere.rikkahub.data.dailyquote.DailyQuoteWorker
+import me.rerere.rikkahub.service.ChatService
 import me.rerere.rikkahub.data.ai.memory.HistoryMemoryManager
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.files.AvatarStorage
@@ -214,9 +216,33 @@ class RikkaHubApp : Application() {
             }
         }
         observeMateAutoBackup()
+        observeDailyQuote()
 
         // Composer.setDiagnosticStackTraceMode(ComposeStackTraceMode.Auto)
         TraceCompat.endAsyncSection("RM.AppOnCreate", 0)
+    }
+
+    /**
+     * 每日一句：后台任务可能被系统延后，回到前台时补一次检查。
+     * 服务层按「时段 + 已缓存文案」判断，命中缓存时不会发请求，也不会阻塞启动。
+     */
+    private fun observeDailyQuote() {
+        ProcessLifecycleOwner.get().lifecycle.addObserver(
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_START) {
+                    get<AppScope>().launch(Dispatchers.IO) {
+                        val settings = get<SettingsStore>().awaitLoaded()
+                        if (!settings.dailyQuoteEnabled) return@launch
+                        DailyQuoteWorker.schedule(this@RikkaHubApp)
+                        runCatchingCancellable {
+                            get<ChatService>().refreshDailyQuote(force = false)
+                        }.onFailure {
+                            Log.w(TAG, formatExceptionForLog("Startup.dailyQuote", it))
+                        }
+                    }
+                }
+            }
+        )
     }
 
     private fun resumeMediaCreations() {

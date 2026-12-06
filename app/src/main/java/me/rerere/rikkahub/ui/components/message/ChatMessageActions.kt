@@ -67,7 +67,6 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.a11y.AccessibilityPolicy
 import me.rerere.rikkahub.data.model.MessageNode
 import me.rerere.rikkahub.service.canResumeFailedStep
-import me.rerere.rikkahub.ui.components.ui.PanelAdaptivePolicy
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalTTSState
 import me.rerere.rikkahub.ui.theme.RmSpace
@@ -408,10 +407,11 @@ private fun MessageMenuMeta(message: UIMessage, model: Model?) {
 }
 
 /**
- * 高频动作宫格。
+ * 高频动作宫格：固定最多三列，完整能力下正好 2×3。
  *
- * 列数由 [PanelAdaptivePolicy.gridColumns] 按「可用宽度 ÷ 字体缩放」算出来：
- * 360dp / 100% 字号是四列，200% 字号自动变两列，不会把四个字的标签挤成三行。
+ * 不按宽度算列数：360dp 下曾被算成 4 列，第一行三个、第二行只剩「编辑」，
+ * 视觉上明显不对称。现在按动作数量做均衡分行（4 项→2+2，5 项→3+2，6 项→3+3），
+ * 每种消息类型缺项时也不会出现空洞或单个孤立图标。
  */
 @Composable
 private fun QuickActionGrid(
@@ -421,31 +421,38 @@ private fun QuickActionGrid(
 ) {
     if (actions.isEmpty()) return
     val listTokens = RmTheme.list
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val columns = PanelAdaptivePolicy.gridColumns(
-            availableWidthDp = maxWidth.value,
-            fontScale = LocalDensity.current.fontScale,
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(listTokens.quickActionGap.dp)) {
-            actions.chunked(columns).forEach { rowActions ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(listTokens.quickActionGap.dp),
-                ) {
-                    rowActions.forEach { actionId ->
-                        QuickActionTile(
-                            spec = checkNotNull(specs[actionId]),
-                            onClick = { onAction(actionId) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    // 最后一行不足一列时补空位，避免单元被拉宽成不等宽
-                    repeat(columns - rowActions.size) {
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
+    val rows = balancedRows(actions, maxColumns = 3)
+    Column(verticalArrangement = Arrangement.spacedBy(listTokens.quickActionGap.dp)) {
+        rows.forEach { rowActions ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(listTokens.quickActionGap.dp),
+            ) {
+                rowActions.forEach { actionId ->
+                    QuickActionTile(
+                        spec = checkNotNull(specs[actionId]),
+                        onClick = { onAction(actionId) },
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
         }
+    }
+}
+
+/** 把动作按最多 [maxColumns] 列尽量均分到若干行，行数取最少。 */
+internal fun balancedRows(
+    actions: List<MessageActionId>,
+    maxColumns: Int,
+): List<List<MessageActionId>> {
+    if (actions.isEmpty() || maxColumns <= 0) return emptyList()
+    val rowCount = (actions.size + maxColumns - 1) / maxColumns
+    val base = actions.size / rowCount
+    val extra = actions.size % rowCount
+    var index = 0
+    return List(rowCount) { row ->
+        val size = base + if (row < extra) 1 else 0
+        actions.subList(index, index + size).also { index += size }
     }
 }
 

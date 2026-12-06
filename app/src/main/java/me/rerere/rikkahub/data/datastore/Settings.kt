@@ -64,7 +64,12 @@ data class Settings(
     val dailyQuoteEnabled: Boolean = false,
     val dailyQuoteModelId: Uuid? = null,
     val dailyQuoteText: String = "",
-    val dailyQuoteDay: String = "",
+    /** 已生成内容对应的时段键：`yyyy-MM-dd-AM/PM`，每天 00:00 与 12:00 各换一次。 */
+    val dailyQuoteSlot: String = "",
+    val dailyQuoteUpdatedAt: Long = 0L,
+    /** 最近一次失败的简短原因（已脱敏），用于设置页展示；成功时清空。 */
+    val dailyQuoteError: String = "",
+    val dailyQuoteAttemptAt: Long = 0L,
     // 回复结束后上下文占用达到聊天模型上下文窗口的 autoCompressThreshold 时自动压缩历史
     val enableAutoCompress: Boolean = true,
     val autoCompressThreshold: Float = 0.8f,

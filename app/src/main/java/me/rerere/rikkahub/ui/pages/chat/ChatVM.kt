@@ -397,21 +397,11 @@ class ChatVM(
     }
 
     /**
-     * 抽屉顶部「每日一句」：开启且今天还没生成过才请求一次。
-     * 失败静默保留旧句子或内置问候，不打断任何聊天操作。
+     * 抽屉顶部「每日一句」：只在真正需要时（换时段/没有文案）请求一次。
+     * 缓存、并发与错误落盘都在 [ChatService.refreshDailyQuote] 内完成，这里不重复判断。
      */
     fun refreshDailyQuoteIfNeeded() {
-        viewModelScope.launch {
-            val settings = settingsStore.settingsFlow.first()
-            if (!settings.dailyQuoteEnabled) return@launch
-            val today = LocalDate.now(ZoneId.systemDefault()).toString()
-            if (settings.dailyQuoteDay == today && settings.dailyQuoteText.isNotBlank()) return@launch
-            val quote = chatService.generateDailyQuote() ?: return@launch
-            settingsStore.update { latest ->
-                if (!latest.dailyQuoteEnabled) latest
-                else latest.copy(dailyQuoteText = quote, dailyQuoteDay = today)
-            }
-        }
+        viewModelScope.launch { chatService.refreshDailyQuote(force = false) }
     }
 
     fun generateTitle(conversation: Conversation, force: Boolean = false) {

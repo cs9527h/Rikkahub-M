@@ -62,6 +62,8 @@ fun SettingDeveloperPage() {
     var confirmDelete by remember { mutableStateOf(false) }
     var showPrivacy by remember { mutableStateOf(false) }
     var confirmUpload by remember { mutableStateOf(false) }
+    var showDiagDetails by remember { mutableStateOf(false) }
+    val lastSuccess = remember(diagnosticsStatus) { Diagnostics.lastSuccessStamp(context) }
     val scope = rememberCoroutineScope()
 
     Scaffold(
@@ -120,17 +122,27 @@ fun SettingDeveloperPage() {
                             diagnosticsEnabled = it
                             Diagnostics.setEnabled(context, it)
                         },
-                        headlineContent = { Text("上传诊断日志") },
-                        supportingContent = {
-                            Text("机型、内存与首帧耗时，不含聊天")
-                        },
+                        headlineContent = { Text(stringResource(R.string.developer_diagnostics_title)) },
+                        supportingContent = { Text(stringResource(R.string.developer_diagnostics_desc)) },
                     )
                     item(
                         onClick = {
                             if (!uploading) confirmUpload = true
                         },
-                        headlineContent = { Text("立即上传诊断日志") },
-                        supportingContent = { Text(if (uploading) "上传中…" else diagnosticsStatus) },
+                        headlineContent = { Text(stringResource(R.string.developer_diagnostics_upload_now)) },
+                        supportingContent = {
+                            Text(
+                                text = when {
+                                    uploading -> stringResource(R.string.developer_diagnostics_uploading)
+                                    lastSuccess != null -> stringResource(
+                                        R.string.developer_diagnostics_upload_ok,
+                                        lastSuccess,
+                                    )
+                                    else -> stringResource(R.string.developer_diagnostics_never)
+                                },
+                                modifier = Modifier.clickable { showDiagDetails = true },
+                            )
+                        },
                     )
                 }
             }
@@ -140,7 +152,7 @@ fun SettingDeveloperPage() {
                     item(
                         onClick = { navController.navigate(Screen.SettingTelemetryStats) },
                         headlineContent = { Text(stringResource(R.string.setting_telemetry_console)) },
-                        supportingContent = { Text("安装、活跃与版本分布") },
+                        supportingContent = { Text(stringResource(R.string.developer_diagnostics_stats_desc)) },
                     )
                     item(
                         onClick = { navController.navigate(Screen.FeedbackAdmin) },
@@ -158,7 +170,7 @@ fun SettingDeveloperPage() {
                             DeveloperOptions.setVisible(context, false)
                             navController.popBackStack()
                         },
-                        headlineContent = { Text("关闭开发者选项") },
+                        headlineContent = { Text(stringResource(R.string.developer_close)) },
                     )
                 }
             }
@@ -168,6 +180,19 @@ fun SettingDeveloperPage() {
     val telemetryDeletedText = stringResource(R.string.setting_telemetry_delete_deleted)
     val telemetryNothingText = stringResource(R.string.setting_telemetry_delete_nothing)
     val telemetryFailedTemplate = stringResource(R.string.setting_telemetry_delete_failed)
+
+    if (showDiagDetails) {
+        AlertDialog(
+            onDismissRequest = { showDiagDetails = false },
+            title = { Text(stringResource(R.string.developer_diagnostics_details_title)) },
+            text = { Text(Diagnostics.summary(context)) },
+            confirmButton = {
+                TextButton(onClick = { showDiagDetails = false }) {
+                    Text(stringResource(R.string.confirm))
+                }
+            },
+        )
+    }
 
     if (confirmUpload) {
         AlertDialog(
