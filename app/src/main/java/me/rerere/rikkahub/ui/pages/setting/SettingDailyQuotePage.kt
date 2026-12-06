@@ -23,11 +23,11 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import me.rerere.ai.provider.ModelType
 import me.rerere.hugeicons.HugeIcons
+import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.hugeicons.stroke.BubbleChat
 import me.rerere.hugeicons.stroke.Refresh01
 import me.rerere.rikkahub.R
@@ -98,12 +98,12 @@ fun SettingDailyQuotePage(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                top = innerPadding.calculateTopPadding() + 12.dp,
-                bottom = innerPadding.calculateBottomPadding() + 24.dp,
-                start = 16.dp,
-                end = 16.dp,
+                top = innerPadding.calculateTopPadding() + RmSpace.Md.value,
+                bottom = innerPadding.calculateBottomPadding() + RmSpace.Xxl.value,
+                start = RmSpace.Lg.value,
+                end = RmSpace.Lg.value,
             ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
         ) {
             item {
                 CardGroup {
@@ -174,8 +174,8 @@ fun SettingDailyQuotePage(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                                .padding(horizontal = RmSpace.Lg.value, vertical = RmSpace.Md.value),
+                            verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
                         ) {
                             Text(
                                 text = stringResource(R.string.setting_daily_quote_preview),
@@ -227,8 +227,8 @@ fun SettingDailyQuotePage(
                     CardGroup {
                         formItem {
                         Column(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(horizontal = RmSpace.Lg.value, vertical = RmSpace.Md.value),
+                            verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
                         ) {
                             Text(
                                 text = stringResource(R.string.setting_daily_quote_schedule_note),
