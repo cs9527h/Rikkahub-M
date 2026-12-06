@@ -327,8 +327,10 @@ class MemoryContinuityTest {
             model = me.rerere.ai.provider.Model(modelId = "test", displayName = "test"),
             messages = emptyList(),
         )
-        val first = listOf(UIMessage.system(system), UIMessage.user("你好"))
-        val second = listOf(UIMessage.system(system), UIMessage.user("你好"), UIMessage.assistant("你好"))
+        // 同一个系统消息实例，避免把随机 id 差异误判成提示词被改写
+        val systemMessage = UIMessage.system(system)
+        val first = listOf(systemMessage, UIMessage.user("你好"))
+        val second = listOf(systemMessage, UIMessage.user("你好"), UIMessage.assistant("你好"))
         val firstBody = first.withContinuityInjection(
             ContinuityInjection("s", ContinuityBlock("core-a", emptyList(), emptyList()), null, null),
             first.last().id,

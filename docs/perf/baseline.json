@@ -1,8 +1,8 @@
 {
-  "version": "2.2.3",
+  "version": "2.2.4",
   "measured": "partial",
   "physicalDeviceStatus": "single_sample_inherited",
-  "source": "2.2.3 只改每日一句的搜索取材与提示词，未新增启动/渲染主路径；沿用 1.2.6 单次真机样本，未复测，不宣称性能达标",
+  "source": "2.2.4 只增加会话首轮的本地有界记忆读取与尾部合成消息，未改启动/渲染主路径；沿用 1.2.6 单次真机样本，未复测，不宣称性能达标",
   "device": "Xiaomi 24129PN74C · Android API 37 · arm64-v8a · 8 核 · 120Hz · RAM 15113MB",
   "buildType": "release",
   "thresholdPercent": 10,
@@ -14,6 +14,11 @@
   },
   "note": "2.1.2 发布前未取得新的真机样本：metrics 里的数值是历史单次样本，只用于数量级对比，不能当作 2.1.2 的性能结论。真机帧率/启动/耗电验收按用户 2026-12-05 批准的验收政策延期，按 docs/acceptance/device-deferral.md 的跟踪表执行。",
   "versionHistory": [
+    {
+      "version": "2.2.4",
+      "measured": "partial",
+      "source": "连续性记忆版：只新增首轮有界的本地文件/最近会话读取，未新增启动或渲染主路径；沿用继承样本，未复测"
+    },
     {
       "version": "2.2.3",
       "measured": "partial",
