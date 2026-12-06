@@ -61,8 +61,8 @@ fun ExtensionsPage() {
                     item(
                         onClick = { navController.navigate(Screen.MemoryCenter()) },
                         leadingContent = { CardGroupIcon(HugeIcons.Brain02, containerColor = containerColor, contentColor = contentColor) },
-                        headlineContent = { Text("记忆") },
-                        supportingContent = { Text("开启与管理记忆") },
+                        headlineContent = { Text(stringResource(R.string.extensions_page_memory)) },
+                        supportingContent = { Text(stringResource(R.string.extensions_page_memory_desc)) },
                     )
                     item(
                         onClick = { navController.navigate(Screen.QuickMessages) },

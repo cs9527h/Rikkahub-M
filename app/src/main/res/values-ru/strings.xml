@@ -398,6 +398,8 @@
   <string name="extension_selector_tab_skills">Навыки</string>
   <string name="extensions_page_agent_skills">Навыки агента</string>
   <string name="extensions_page_agent_skills_desc">Управление пакетами навыков для загрузки ИИ по требованию</string>
+  <string name="extensions_page_memory">Память</string>
+  <string name="extensions_page_memory_desc">Включение и управление долгосрочной памятью</string>
   <string name="extensions_page_prompts">Подсказки</string>
   <string name="extensions_page_prompts_desc">Управление и использование пользовательских подсказок</string>
   <string name="extensions_page_quick_messages_desc">Управление общими шаблонами быстрых сообщений</string>

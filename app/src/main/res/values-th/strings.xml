@@ -394,6 +394,8 @@
   <string name="extension_selector_tab_skills">ทักษะ</string>
   <string name="extensions_page_agent_skills">ทักษะเอเจนต์</string>
   <string name="extensions_page_agent_skills_desc">จัดการแพ็กเกจทักษะสำหรับให้ AI โหลดตามต้องการ</string>
+  <string name="extensions_page_memory">ความจำ</string>
+  <string name="extensions_page_memory_desc">เปิดและจัดการความจำระยะยาว</string>
   <string name="extensions_page_prompts">พรอมต์</string>
   <string name="extensions_page_prompts_desc">จัดการและใช้พรอมต์ที่กำหนดเอง</string>
   <string name="extensions_page_quick_messages_desc">จัดการเทมเพลตข้อความด่วนที่แชร์</string>
