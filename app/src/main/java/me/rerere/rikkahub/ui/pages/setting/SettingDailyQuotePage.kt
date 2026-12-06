@@ -32,12 +32,15 @@ import me.rerere.hugeicons.stroke.BubbleChat
 import me.rerere.hugeicons.stroke.Refresh01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.dailyquote.DailyQuoteWorker
+import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.service.ChatService
 import me.rerere.rikkahub.ui.components.ai.ModelListSheet
 import me.rerere.rikkahub.ui.components.ai.rememberModelListState
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
+import me.rerere.rikkahub.ui.components.ui.CardGroupScope
+import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.theme.CustomColors
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -53,6 +56,7 @@ import java.util.Date
 fun SettingDailyQuotePage(
     vm: SettingVM = koinViewModel(),
     chatService: ChatService = koinInject(),
+    settingsStore: SettingsStore = koinInject(),
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -67,10 +71,13 @@ fun SettingDailyQuotePage(
 
     val modelReady = settings.findModelById(settings.dailyQuoteModelId ?: settings.fastModelId) != null
 
-    fun generateNow() {
+    fun generateNow(afterUpdate: (suspend () -> Unit)? = null) {
         if (generating) return
         generating = true
         scope.launch {
+            // 先落设置再生成：SettingsStore.update 返回时内存里已经是新值，
+            // 不会出现「刚打开开关却被当成关闭」而不发请求的竞态
+            afterUpdate?.invoke()
             chatService.refreshDailyQuote(force = true)
             generating = false
         }
@@ -104,18 +111,21 @@ fun SettingDailyQuotePage(
                         checked = settings.dailyQuoteEnabled,
                         onCheckedChange = { enabled ->
                             if (enabled) {
-                                vm.updateSettings { it.copy(dailyQuoteEnabled = true) }
                                 DailyQuoteWorker.schedule(context)
-                                generateNow()
+                                generateNow {
+                                    settingsStore.update { it.copy(dailyQuoteEnabled = true) }
+                                }
                             } else {
                                 // 关闭时清掉已生成文案，避免留在磁盘上继续展示
-                                vm.updateSettings {
-                                    it.copy(
-                                        dailyQuoteEnabled = false,
-                                        dailyQuoteText = "",
-                                        dailyQuoteSlot = "",
-                                        dailyQuoteError = "",
-                                    )
+                                scope.launch {
+                                    settingsStore.update {
+                                        it.copy(
+                                            dailyQuoteEnabled = false,
+                                            dailyQuoteText = "",
+                                            dailyQuoteSlot = "",
+                                            dailyQuoteError = "",
+                                        )
+                                    }
                                 }
                                 DailyQuoteWorker.cancel(context)
                             }
@@ -140,8 +150,9 @@ fun SettingDailyQuotePage(
                             iconContentColor = contentColor,
                             placeholder = R.string.setting_daily_quote_follow_fast,
                             onClear = {
-                                vm.updateSettings { it.copy(dailyQuoteModelId = null) }
-                                generateNow()
+                                generateNow {
+                                    settingsStore.update { it.copy(dailyQuoteModelId = null) }
+                                }
                             },
                         )
                         if (!modelReady) {
@@ -200,19 +211,10 @@ fun SettingDailyQuotePage(
                                 )
                             }
                         }
-                        item(
-                            headlineContent = {
-                                Text(
-                                    if (generating) {
-                                        stringResource(R.string.setting_daily_quote_generating)
-                                    } else {
-                                        stringResource(R.string.setting_daily_quote_generate_now)
-                                    }
-                                )
-                            },
-                            leadingContent = { androidx.compose.material3.Icon(HugeIcons.Refresh01, null) },
-                            onClick = { if (!generating && modelReady) generateNow() },
-                            enabled = !generating && modelReady,
+                        generateNowItem(
+                            generating = generating,
+                            enabled = modelReady,
+                            onClick = { generateNow() },
                         )
                     }
                 }
@@ -241,8 +243,10 @@ fun SettingDailyQuotePage(
     }
 
     ModelListSheet(state = modelState) {
-        vm.updateSettings { it.copy(dailyQuoteModelId = it.id) }
-        generateNow()
+        val selected = it.id
+        generateNow {
+            settingsStore.update { it.copy(dailyQuoteModelId = selected) }
+        }
     }
 }
 
@@ -253,3 +257,22 @@ private fun dailyQuoteErrorRes(code: String): Int = when (code) {
     "empty" -> R.string.setting_daily_quote_error_empty
     else -> R.string.setting_daily_quote_error_request
 }
+
+/** 在 CardGroupScope 里放「立即生成」行，避免与外层 LazyListScope.item 重名歧义。 */
+@Composable
+private fun CardGroupScope.generateNowItem(
+    generating: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) = item(
+    headlineContent = {
+        Text(
+            stringResource(
+                if (generating) R.string.setting_daily_quote_generating
+                else R.string.setting_daily_quote_generate_now
+            )
+        )
+    },
+    leadingContent = { androidx.compose.material3.Icon(HugeIcons.Refresh01, null) },
+    onClick = if (enabled && !generating) onClick else null,
+)

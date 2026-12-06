@@ -44,10 +44,10 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -322,13 +322,13 @@ internal fun ConversationItem(
                 textAlign = TextAlign.Start,
                 modifier = Modifier
                     .weight(1f)
-                    .semantics { testTag = "conversation_title" }
+                    .testTag("conversation_title")
             )
 
             Row(
                 modifier = Modifier
                     .padding(start = RmSpace.Sm.value)
-                    .semantics { testTag = "conversation_tail" },
+                    .testTag("conversation_tail"),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // 置顶图标
@@ -429,4 +429,3 @@ internal fun ConversationItem(
             }
         }
     }
-}
