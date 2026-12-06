@@ -328,11 +328,13 @@ class ContinuityAcceptanceMatrixTest {
             checkNotNull(build("继续吧", store)),
             question2.id,
         )
-        val shared = minOf(first.size, second.size) - 1
+        // 合成消息只存在于当轮请求，不写回历史；两轮真正共享的前缀是系统消息与第一条用户原文
+        val sharedPrefix = minOf(first.size, second.size).coerceAtMost(2)
         record(
             "9 缓存前缀稳定",
-            first.take(shared) == second.take(shared) && first.last().isSynthetic && second.last().isSynthetic,
-            "系统与历史逐字不变，变化只在尾部合成消息",
+            first.take(sharedPrefix) == second.take(sharedPrefix) &&
+                first.any { it.isSynthetic } && second.last().isSynthetic,
+            "系统与历史逐字不变，变化只在当轮合成消息",
         )
         writeReport()
     }

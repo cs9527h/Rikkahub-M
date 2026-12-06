@@ -216,6 +216,11 @@ class ContinuityProtocolTest {
                 )
             )
         }
+        assertTrue("近期层没有生成，后续断言无意义", continuity.recent != null)
+        assertTrue(
+            "近期层正文里没有标题：${continuity.recent?.prompt}",
+            continuity.recent?.prompt?.contains("记忆连续性") == true,
+        )
         val base = buildBaseMessages(system, conversation, assistant.contextMessageLimit)
         val messages = base.withContinuityInjection(continuity, question.id)
 
@@ -227,7 +232,7 @@ class ContinuityProtocolTest {
             val recentAt = body.indexOf("Rikkahub-M 2.2.4 记忆连续性")
             assertTrue("$protocol 缺少当前问题", questionAt >= 0)
             assertTrue("$protocol 缺少核心关系记忆", coreAt > questionAt)
-            assertTrue("$protocol 缺少近期衔接", recentAt > questionAt)
+            assertTrue("$protocol 缺少近期衔接（question=$questionAt core=$coreAt recent=$recentAt）：${body.take(3000)}", recentAt > questionAt)
         }
     }
 
