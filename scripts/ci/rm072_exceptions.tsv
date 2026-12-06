@@ -13,3 +13,4 @@ cd036fc32	2026-12-05	#787 把 applyNativePresetState 从成员方法提为文件
 19cb1e879	2026-12-06	fix(memory) 只调换 memoryGroupOf 的判断顺序（把 /preferences.md 提到「单段 = 关于我」之前），无新增分支；行为由同分支 MemoryContinuitySummaryTest 的「core counts only preferences profile and ongoing items」断言偏好计数为 1，修复前该用例正是失败的那条
 d5bd3499d	2026-12-06	fix(daily-quote) 截断改为「只保留放得下的完整句子」，自然语言启发式无独立分支可 mock；由 DailyQuotePromptTest 的 sentence boundary 与 caps very long output 两条用例覆盖（后者断言硬截长度仍等于 maxChars），用例由 9a789fc25 同步修正
 4a69da6ba	2026-12-06	fix(daily-quote) 给截断补句末标点，实测会超出 maxChars，已被 d5bd3499d 的整句截断整体取代；最终行为由 DailyQuotePromptTest 两条截断用例锁定，不为被取代的中间实现单独补测试
+e93023114	2026-12-07	上游 3f9d0d1a 本身无测试；该提交只把 Google 三处响应体/检索元数据日志换成 DEBUG 门控的 logResponseContent，门控关闭时不构造日志文本的性质由同 PR 的 RequestLogTest 两条用例锁定，生产分支仍跟随 BuildConfig.DEBUG
