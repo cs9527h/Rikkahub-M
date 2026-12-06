@@ -16,7 +16,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
@@ -240,7 +240,7 @@ class LongChatSendAnchorTest {
         dragTowardOlderMessages()
         compose.runOnIdle { fixture.list.requestScrollToItem(0) }
         compose.waitForIdle()
-        compose.onNodeWithText("加载更早的消息").performClick()
+        compose.onNodeWithTag("chat_load_older").performClick()
         compose.waitForIdle()
 
         compose.runOnIdle {

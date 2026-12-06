@@ -49,6 +49,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalScrollCaptureInProgress
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -60,6 +62,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import me.rerere.ai.ui.UIMessage
+import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.getAssistantById
 import me.rerere.rikkahub.data.model.Conversation
@@ -532,9 +535,11 @@ private fun ChatListNormal(
                                         }
                                     }
                                 },
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("chat_load_older"),
                             ) {
-                                Text(if (loadingOlderHistory) "正在加载更早的消息…" else "加载更早的消息")
+                                Text(if (loadingOlderHistory) stringResource(R.string.chat_page_load_older_loading) else stringResource(R.string.chat_page_load_older))
                             }
                         }
                     }
@@ -646,9 +651,11 @@ private fun ChatListNormal(
                                     scrollAnchor.onUserScroll()
                                     messageWindow.loadNewer(conversation.messageNodes.size)
                                 },
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("chat_load_newer"),
                             ) {
-                                Text("加载较新的消息")
+                                Text(stringResource(R.string.chat_page_load_newer))
                             }
                         }
                     }

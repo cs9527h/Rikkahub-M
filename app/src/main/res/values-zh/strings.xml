@@ -328,6 +328,9 @@
   <string name="chat_page_history">聊天历史</string>
   <string name="chat_page_menu_ai_translator">AI翻译</string>
   <string name="chat_page_message_count">%d 条消息</string>
+  <string name="chat_page_load_older">加载更早的消息</string>
+  <string name="chat_page_load_older_loading">正在加载更早的消息…</string>
+  <string name="chat_page_load_newer">加载较新的消息</string>
   <string name="chat_page_move_to_assistant">移至助手</string>
   <string name="chat_page_new_chat">新聊天</string>
   <string name="chat_page_new_message">新消息</string>

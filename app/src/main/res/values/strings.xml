@@ -328,6 +328,9 @@
   <string name="chat_page_history">Chat History</string>
   <string name="chat_page_menu_ai_translator">AI Translator</string>
   <string name="chat_page_message_count">%d messages</string>
+  <string name="chat_page_load_older">Load earlier messages</string>
+  <string name="chat_page_load_older_loading">Loading earlier messages…</string>
+  <string name="chat_page_load_newer">Load newer messages</string>
   <string name="chat_page_move_to_assistant">Move to Assistant</string>
   <string name="chat_page_new_chat">New Chat</string>
   <string name="chat_page_new_message">New message</string>

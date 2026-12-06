@@ -325,6 +325,9 @@
   <string name="chat_page_history">チャット履歴</string>
   <string name="chat_page_menu_ai_translator">AI翻訳</string>
   <string name="chat_page_message_count">%d件のメッセージ</string>
+  <string name="chat_page_load_older">以前のメッセージを読み込む</string>
+  <string name="chat_page_load_older_loading">以前のメッセージを読み込み中…</string>
+  <string name="chat_page_load_newer">新しいメッセージを読み込む</string>
   <string name="chat_page_move_to_assistant">アシスタントに移動</string>
   <string name="chat_page_new_chat">新しいチャット</string>
   <string name="chat_page_new_message">新しいメッセージ</string>
