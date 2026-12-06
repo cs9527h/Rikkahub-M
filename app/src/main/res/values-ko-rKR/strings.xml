@@ -325,6 +325,9 @@
   <string name="chat_page_history">채팅 기록</string>
   <string name="chat_page_menu_ai_translator">AI 번역기</string>
   <string name="chat_page_message_count">%d개 메시지</string>
+  <string name="chat_page_load_older">이전 메시지 불러오기</string>
+  <string name="chat_page_load_older_loading">이전 메시지를 불러오는 중…</string>
+  <string name="chat_page_load_newer">새 메시지 불러오기</string>
   <string name="chat_page_move_to_assistant">어시스턴트로 이동</string>
   <string name="chat_page_new_chat">새 채팅</string>
   <string name="chat_page_new_message">새 메시지</string>

@@ -312,6 +312,9 @@
   <string name="chat_page_history">Chat-Verlauf</string>
   <string name="chat_page_menu_ai_translator">KI-Übersetzer</string>
   <string name="chat_page_message_count">%d Nachrichten</string>
+  <string name="chat_page_load_older">Ältere Nachrichten laden</string>
+  <string name="chat_page_load_older_loading">Ältere Nachrichten werden geladen…</string>
+  <string name="chat_page_load_newer">Neuere Nachrichten laden</string>
   <string name="chat_page_move_to_assistant">Zum Assistenten verschieben</string>
   <string name="chat_page_conversation_system_prompt_save">Speichern</string>
   <string name="chat_page_delete">Löschen</string>
