@@ -2212,7 +2212,7 @@
   <string name="setting_daily_quote_entry_desc">A fresh line each half-day: solar terms, facts, poems or daily observations</string>
   <string name="setting_daily_quote_switch">Show a daily quote</string>
   <string name="setting_daily_quote_switch_desc">Replaces the greeting in the chat drawer</string>
-  <string name="setting_daily_quote_search">Find today's material online</string>
+  <string name="setting_daily_quote_search">Find material for today online</string>
   <string name="setting_daily_quote_search_desc">Sends the date and topic keywords to the selected search service. Chat, memories and attachments are never included; falls back to offline generation if search fails.</string>
   <string name="setting_daily_quote_privacy_search">When online lookup is on, only the date, language and topic keywords are sent to the selected search service. Chats, memories and attachments are never included.</string>
   <string name="setting_daily_quote_model">Generation model</string>
