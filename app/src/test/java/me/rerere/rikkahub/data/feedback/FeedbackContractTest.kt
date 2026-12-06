@@ -251,7 +251,6 @@ class FeedbackContractTest {
         // 去重发生在 UI 状态机（LazyColumn key 的唯一性由它保证）
         assertEquals(2, page.items.map { it.publicId }.toSet().size)
     }
-}
 
     @Test
     fun `archive list parses server payload and keeps owner-independent fields`() {
@@ -268,3 +267,4 @@ class FeedbackContractTest {
         assertEquals(FeedbackStatus.RESOLVED, item.statusEnum)
         assertEquals("FB-1N0H5-VRN5G", item.publicId)
     }
+}
