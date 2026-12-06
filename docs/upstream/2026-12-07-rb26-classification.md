@@ -52,16 +52,16 @@
 - 行动项：本轮**无可升级的高危依赖**，不自动抬版本。PR 未触及 toml/构建脚本/wrapper，dependency-audit 的 PR 触发路径不会因本分支重跑；下一次周一定期扫描或 dispatch 会在同一份解析树上复查。
 - 供应链备注（非阻断）：9 个第三方 action 仍按 tag 钉住而非 commit SHA（`actions/checkout@v4` 等），`actions-audit.md` 已逐项列出；换 SHA 属单独维护决策，本轮不动 CI 引用。
 
-## 五、CI 证据（PR #829，head `5884c43b2f08a1188cf19f3d9d29fa33bf0fb979`）
+## 五、CI 证据（PR #829，head `d6c155d739d8ab4a2395e674c6ecee98bba71b8e`）
 
 | 门禁 / 工作流 | Run | 结论 |
 |---|---|---|
-| CI build — Build, test and lint | [47685979509](https://github.com/cs9527h/Rikkahub-M/actions/runs/47685979509) | ✓ 13m49s；单元测试 `BUILD SUCCESSFUL in 3m 53s`，Assemble debug APK ✓，Android lint ✓ |
-| CI build — Instrumented tests | [47685979509](https://github.com/cs9527h/Rikkahub-M/actions/runs/47685979509) | ✓ 8m19s |
-| RM Android 8 兼容证据 | [47685979457](https://github.com/cs9527h/Rikkahub-M/actions/runs/47685979457) | ✓ 10m5s |
-| Regression evidence (RM-072) | [47685979626](https://github.com/cs9527h/Rikkahub-M/actions/runs/47685979626) | ✓ |
-| Chat window scope / regression gate | [47685979399](https://github.com/cs9527h/Rikkahub-M/actions/runs/47685979399) | ✓ |
-| Unreferenced top-level declarations（死代码） | [47685979483](https://github.com/cs9527h/Rikkahub-M/actions/runs/47685979483) | ✓ |
+| CI build — Build, test and lint | [47687779045](https://github.com/cs9527h/Rikkahub-M/actions/runs/47687779045) | ✓ 16m7s；单元测试 `BUILD SUCCESSFUL in 4m 50s`，Assemble debug APK ✓，Android lint ✓ |
+| CI build — Instrumented tests | [47687779045](https://github.com/cs9527h/Rikkahub-M/actions/runs/47687779045) | ✓ 9m20s |
+| RM Android 8 兼容证据 | [47687778918](https://github.com/cs9527h/Rikkahub-M/actions/runs/47687778918) | ✓ 10m47s |
+| Regression evidence (RM-072) | [47687778936](https://github.com/cs9527h/Rikkahub-M/actions/runs/47687778936) | ✓ |
+| Chat window scope / regression gate | [47687778894](https://github.com/cs9527h/Rikkahub-M/actions/runs/47687778894) | ✓ |
+| Unreferenced top-level declarations（死代码） | [47687779045](https://github.com/cs9527h/Rikkahub-M/actions/runs/47687779045) 同轮 ✓ | ✓ |
 
 新增用例在 head 提交的 CI 单元测试中全部 PASSED：`AIIconMatcherTest` 3 例（thinking machines 匹配、ling/ring 正例、子串反例）、`SurrogateUtilsTest` 3 例（SQLite 往返 JSON 完好、干净串同实例、孤立代理替换）。
 
