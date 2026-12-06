@@ -197,6 +197,8 @@ class ContinuityProtocolTest {
             model = model(Protocol.OPENAI_CHAT),
             messages = conversation,
         )
+        // 先造好会话再取 now：真实库里 updateAt 不会晚于读取时刻
+        val thread = recentThread()
         val continuity = runBlocking {
             checkNotNull(
                 buildContinuityInjection(
@@ -211,7 +213,7 @@ class ContinuityProtocolTest {
                             excludeConversationId: Uuid,
                             since: Long,
                             limit: Int,
-                        ) = listOf(recentThread())
+                        ) = listOf(thread)
                     },
                 )
             )
