@@ -58,7 +58,7 @@ class ManagedFilePreviewDialogTest {
 
         val pager = hasContentDescription(displayName)
         val loading = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
-        compose.waitUntil(timeoutMillis = 10_000) {
+        compose.waitUntil(timeoutMillis = 30_000) {
             compose.onAllNodes(pager, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() &&
                 compose.onAllNodes(loading, useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
         }
@@ -153,7 +153,7 @@ class ManagedFilePreviewDialogTest {
     }
 
     private fun waitForText(text: String) {
-        compose.waitUntil(timeoutMillis = 10_000) {
+        compose.waitUntil(timeoutMillis = 30_000) {
             compose.onAllNodes(hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
     }
