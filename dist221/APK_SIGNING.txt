@@ -1,0 +1,8 @@
+== Rikkahub-M-2.2.1.apk
+package: com.rikkahub.mate
+abis: arm64-v8a x86_64 
+V2 Signer: certificate DN: CN=Rikkahub-M, OU=Mate, O=Rikkahub-M, L=Beijing, C=CN
+V2 Signer: certificate SHA-256 digest: e4b90a5f274074e2d8dbfa4d68226c0941635b6792716b89fd805a2318f2c94a
+V2 Signer: certificate SHA-1 digest: 304a574b9a0b971a2ae00d427419b7c8f6b5303a
+V2 Signer: certificate MD5 digest: d186af8881dbd54ef785dfb5b75d49b5
+

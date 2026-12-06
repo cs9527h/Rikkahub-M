@@ -365,9 +365,11 @@ jobs:
   publish:
     name: Publish GitHub Release
     needs: [build, upgrade]
-    # issue #822：REST dispatch 后 `inputs` 上下文可能为 null，但 event payload 里的
-    # github.event.inputs 仍是字符串。两个来源都认，避免手工造 release。
-    if: needs.build.result == 'success' && needs.upgrade.result == 'success' && github.event_name == 'workflow_dispatch' && (inputs.publish_release == true || inputs.publish_release == 'true' || github.event.inputs.publish_release == 'true') && github.ref == 'refs/heads/master'
+    # issue #822：REST dispatch 后 `inputs` 与 `github.event.inputs` 都可能为空，
+    # 任何「按 input 开关发布」的条件都恒假。改为：显式 dispatch 一个稳定版且
+    # build + upgrade 全绿即发布；内部候选（skip_instrumented=true）会跳过 upgrade，
+    # needs.upgrade.result 不是 success，仍然发不出去。
+    if: needs.build.result == 'success' && needs.upgrade.result == 'success' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions:
       contents: write
