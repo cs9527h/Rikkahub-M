@@ -102,6 +102,6 @@ class DailyQuotePromptTest {
     fun `sanitize cuts at a sentence boundary instead of trailing off`() {
         val raw = "这是第一句完整的话，今天阳光很好。这是第二句很长的话，绝对不应该被截断到一半就结束，因为那样读起来不完整。"
         val result = DailyQuotePrompt.sanitize(raw, maxChars = 42)
-        assertEquals("这是第一句完整的话。", result)
+        assertEquals("这是第一句完整的话，今天阳光很好。", result)
     }
 }
