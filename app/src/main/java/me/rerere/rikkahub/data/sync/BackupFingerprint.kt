@@ -15,6 +15,20 @@ internal object BackupFingerprint {
         "autoBackupStates",
     )
 
+    /**
+     * 顶层运行态字段：每日一句的正文/槽位/时间戳/报错与更新检查禁用截止时间会随使用自行变化，
+     * 不代表备份相关配置被改动。纳入指纹会让这些易变状态每次都判定「内容已变」，触发一次本可避免的
+     * 远程整包上传（流量/电量）。它们仍照常写进备份包，只是不参与内容一致性比较。
+     */
+    private val volatileTopLevel = setOf(
+        "dailyQuoteText",
+        "dailyQuoteSlot",
+        "dailyQuoteUpdatedAt",
+        "dailyQuoteError",
+        "dailyQuoteAttemptAt",
+        "updateCheckDisabledUntilEpochMillis",
+    )
+
     fun calculate(kind: BackupKind, entries: List<BackupManifestEntry>, settingsJson: String?): String {
         val digest = MessageDigest.getInstance("SHA-256")
         fun append(value: String) {
@@ -31,6 +45,7 @@ internal object BackupFingerprint {
                 val root = Json.parseToJsonElement(settingsJson) as? JsonObject
                     ?: error("设置备份不是 JSON 对象")
                 val cleaned = (root - "launchCount").toMutableMap()
+                cleaned.keys.removeAll(volatileTopLevel)
                 (root["backupReminderConfig"] as? JsonObject)?.let { status ->
                     val meaningful = JsonObject(status.filterKeys { it !in volatileStatus })
                     if (meaningful.isEmpty()) {
