@@ -193,7 +193,7 @@ def render(status: dict, master: tuple[str, str], prs: list[dict], release: dict
     else:
         lines.append("- 最新公开 Release：无（或 API 不可用）")
     lines.append("- 2.1.0 未获用户批准前不得建 tag / 建 Release / 改更新源；publish 只能由 "
-                 "workflow_dispatch + publish_release=true 触发")
+                 "master 上的 workflow_dispatch 且 build/upgrade 全绿触发")
     return "\n".join(lines)
 
 

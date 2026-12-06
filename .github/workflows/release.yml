@@ -322,7 +322,7 @@ jobs:
     needs: build
     # A verified candidate can be tested even if lint is red; publish still requires build SUCCESS.
     # 升级截图只有一个用途：publish 的最终门禁。push（或内部候选 dispatch 且跳过模拟器）
-    # 都走不到 publish（publish 要求 workflow_dispatch + publish_release=true 且 build/upgrade 成功），
+    # 都走不到 publish（publish 的 shell gate 要求 workflow_dispatch + master + build/upgrade 全绿），
     # 再起第二台模拟器纯属浪费（成功运行的实测 2.2~2.7 分钟，且要占一个 KVM 名额）。
     if: always() && needs.build.outputs.signed_apk_ready == 'true' && inputs.skip_instrumented != true && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest

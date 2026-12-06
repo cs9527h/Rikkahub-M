@@ -30,4 +30,4 @@
 1. `app/build.gradle.kts`：`versionCode` +1、`versionName` 按规则 +1；
 2. `.github/workflows/release.yml`：`env.VERSION` 与 `version-code -gt <上一版 code>`；
 3. `CHANGELOG_MATE.md`、`app/src/main/assets/updates.json`、`docs/releases/<version>.md`、`docs/perf/baseline.json`；
-4. 打 tag `v<version>` 并推送，再 `gh workflow run release.yml --ref master -f publish_release=true`。
+4. 打 tag `v<version>` 并推送（tag 构建只校验，不发布）；再从 `master` 手动触发 `release.yml`，build 与 upgrade 全绿即自动创建 Release 并同步国内镜像，无额外布尔开关。

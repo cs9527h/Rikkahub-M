@@ -54,7 +54,7 @@ PULL_REQUEST_WRITE_EXEMPT = frozenset({"labeler.yml"})
 ALLOWED_WRITES: dict[str, dict[str, dict[str, str]]] = {
     "release.yml": {
         "publish": {
-            "contents": "创建 / 编辑 GitHub Release 并上传已签名 APK，仅手动触发且需 publish_release=true",
+            "contents": "创建 / 编辑 GitHub Release 并上传已签名 APK，仅 master 手动触发且 build/upgrade 全绿",
         },
     },
     "sync-readme.yml": {
