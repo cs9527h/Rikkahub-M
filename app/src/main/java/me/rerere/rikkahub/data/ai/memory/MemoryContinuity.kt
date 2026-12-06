@@ -111,7 +111,7 @@ internal suspend fun buildCoreMemoryCard(
             path = it.path,
             title = null,
             updatedAt = it.updatedAt,
-            body = it.recallBody.trim().take(MAX_CORE_SECTION_CHARS),
+            body = truncateAtBoundary(it.recallBody.trim(), MAX_CORE_SECTION_CHARS),
         )
     }
     store.file(scope, MemoryFile.PROFILE_PATH)
@@ -122,7 +122,7 @@ internal suspend fun buildCoreMemoryCard(
                 path = it.path,
                 title = null,
                 updatedAt = it.updatedAt,
-                body = it.recallBody.trim().take(MAX_CORE_SECTION_CHARS),
+                body = truncateAtBoundary(it.recallBody.trim(), MAX_CORE_SECTION_CHARS),
             )
         }
     // 进行中的事项：只取最近更新的一两个 /areas/*.md，且只保留条目行，避免整段项目文档占满预算。
@@ -179,7 +179,24 @@ private fun areaStatusBody(file: MemoryFile): String = file.recallBody
     .take(MAX_AREA_LINES)
     .joinToString("\n")
     .trim()
-    .take(MAX_CORE_SECTION_CHARS)
+    .let { truncateAtBoundary(it, MAX_CORE_SECTION_CHARS) }
+
+/**
+ * 把注入文本截到 [limit] 以内，并尽量停在完整的一行或一句上。
+ *
+ * 记忆条目按行存（`- [stated] ...`）。从字符中间切开会把「不吃花生」切成「不吃花」，
+ * 而这段文字是模型当作事实读的，截断点本身就可能改变语义。宁可少带半句，也不带半句。
+ */
+internal fun truncateAtBoundary(text: String, limit: Int): String {
+    if (limit <= 0) return ""
+    if (text.length <= limit) return text
+    val window = text.take(limit)
+    val lineBreak = window.lastIndexOf('\n')
+    if (lineBreak > 0) return window.take(lineBreak).trimEnd()
+    val sentenceBreak = window.indexOfLast { it in "。！？!?；;." }
+    if (sentenceBreak > 0) return window.take(sentenceBreak + 1).trimEnd()
+    return window.trimEnd()
+}
 
 private fun fitCoreSections(sections: List<CoreSection>, maxTokens: Int): List<CoreSection>? {
     val fitted = mutableListOf<CoreSection>()
@@ -195,7 +212,7 @@ private fun fitCoreSections(sections: List<CoreSection>, maxTokens: Int): List<C
         var best: CoreSection? = null
         while (low <= high) {
             val mid = low + (high - low) / 2
-            val shortened = section.copy(body = section.body.take(mid).trimEnd())
+            val shortened = section.copy(body = truncateAtBoundary(section.body, mid))
             val rendered = buildCorePrompt(fitted + shortened)
             if (estimateTokenCount(rendered) <= maxTokens) {
                 best = shortened
@@ -265,6 +282,10 @@ internal suspend fun buildRecentContinuity(
     source: RecentThreadSource,
     budgetTokens: Int,
     now: Long = System.currentTimeMillis(),
+    /** 只在动态层什么都没召回、且用户明确说「继续」时打开：用已整理的会话补一条定位线索。 */
+    includeConsolidated: Boolean = false,
+    /** 补位时只带最后两条，不再把整段四轮原文重复一遍。 */
+    maxMessages: Int = RECENT_MAX_MESSAGES,
 ): ContinuityBlock? {
     if (budgetTokens < 100) return null
     val threads = runCatching {
@@ -279,11 +300,11 @@ internal suspend fun buildRecentContinuity(
         thread.updatedAt in (now - RECENT_WINDOW_MS)..(now + CLOCK_SKEW_MS) &&
             thread.messages.isNotEmpty() &&
             thread.matchesWorkspaceOf(assistant) &&
-            !thread.consolidated
+            (includeConsolidated || !thread.consolidated)
     }
     val selected = selectRecentThreads(query, eligible, now)
     if (selected.isEmpty()) return null
-    val rendered = fitRecentThreads(selected, budgetTokens) ?: return null
+    val rendered = fitRecentThreads(selected, budgetTokens, maxMessages) ?: return null
     val prompt = buildRecentPrompt(rendered, ambiguous = rendered.size > 1)
     return ContinuityBlock(
         prompt = prompt,
@@ -302,6 +323,7 @@ internal const val RECENT_PATH_PREFIX = "recent:"
 private const val RECENT_THREAD_LIMIT = 6
 private const val RECENT_MAX_THREADS = 2
 private const val RECENT_MAX_MESSAGES = 4
+private const val BRIDGE_MAX_MESSAGES = 2
 private const val RECENT_MESSAGE_CHARS = 420
 private const val RECENT_WINDOW_MS = 14L * 24 * 60 * 60 * 1_000
 private const val CLOCK_SKEW_MS = 5_000L
@@ -318,6 +340,17 @@ private val GREETING_ONLY = Regex(
     """^(你好|您好|嗨|哈喽|在吗|在么|早|早上好|中午好|下午好|晚上好|晚安|hi|hello|hey|yo)[\s!！?？。.,，~～…]*$""",
     RegexOption.IGNORE_CASE,
 )
+
+/**
+ * 用户这句话是不是在明确要求接着之前的活干。
+ *
+ * 和 [selectRecentThreads] 用同一份线索词；纯问候不算——问候带旧任务进去会显得没话找话。
+ */
+internal fun isContinuationQuery(query: String): Boolean {
+    val normalized = query.normalizedRecallText().trim()
+    if (normalized.isEmpty() || GREETING_ONLY.matches(normalized)) return false
+    return CONTINUATION_CUES.any { it in normalized }
+}
 
 private fun selectRecentThreads(query: String, threads: List<RecentThread>, now: Long): List<RecentThread> {
     val normalized = query.normalizedRecallText().trim()
@@ -356,13 +389,17 @@ private data class RenderedThread(
     val messages: List<RecentThreadMessage>,
 )
 
-private fun fitRecentThreads(threads: List<RecentThread>, maxTokens: Int): List<RenderedThread>? {
+private fun fitRecentThreads(
+    threads: List<RecentThread>,
+    maxTokens: Int,
+    maxMessages: Int = RECENT_MAX_MESSAGES,
+): List<RenderedThread>? {
     var rendered = threads.map { thread ->
         RenderedThread(
             conversationId = thread.conversationId,
             title = thread.title,
             updatedAt = thread.updatedAt,
-            messages = thread.messages.takeLast(RECENT_MAX_MESSAGES),
+            messages = thread.messages.takeLast(maxMessages),
         )
     }
     if (estimateTokenCount(buildRecentPrompt(rendered, ambiguous = rendered.size > 1)) <= maxTokens) {
@@ -494,7 +531,8 @@ internal class RoomRecentThreadSource(
                     if (text.isEmpty()) return@mapNotNull null
                     RecentThreadMessage(
                         role = if (message.role == MessageRole.USER) "user" else "assistant",
-                        text = text.take(RECENT_MESSAGE_CHARS),
+                        text = truncateAtBoundary(text, RECENT_MESSAGE_CHARS)
+                            .let { kept -> if (kept.length < text.length) "$kept…" else kept },
                     )
                 }.takeLast(RECENT_MAX_MESSAGES)
                 if (messages.isEmpty()) return@runCatching null
@@ -560,8 +598,29 @@ internal suspend fun buildContinuityInjection(
     } else {
         null
     }
-    if (core == null && recent == null && dynamic == null) return null
-    return ContinuityInjection(scope, core, recent, dynamic)
+    // 刚刚整理完的会话不再带原文，交给动态层；可「继续」「进度」这类问题没有实词，
+    // 动态层常常什么都召回不到，连续层就会在最该接上的时刻整段消失（而且要看自动整理
+    // 有没有跑完，行为还不稳定）。这里只在这种「明确要继续 + 动态层确实空」的情况下，
+    // 用同一条会话补最后两条定位线索，内容一旦被长期记忆覆盖就不再重复。
+    val dynamicHasContent = dynamic != null && dynamic.excerpts.isNotEmpty()
+    val bridged = recent ?: if (!dynamicHasContent && recentSource != null && isContinuationQuery(query)) {
+        val dynamicTokens = dynamic?.let { estimateTokenCount(it.prompt) } ?: 0
+        val remaining = budget.total - (core?.tokens ?: 0) - dynamicTokens
+        buildRecentContinuity(
+            assistant = assistant,
+            query = query,
+            conversationId = conversationId,
+            source = recentSource,
+            budgetTokens = minOf(budget.recent, remaining),
+            now = now,
+            includeConsolidated = true,
+            maxMessages = BRIDGE_MAX_MESSAGES,
+        )
+    } else {
+        null
+    }
+    if (core == null && bridged == null && dynamic == null) return null
+    return ContinuityInjection(scope, core, bridged, dynamic)
 }
 
 /**

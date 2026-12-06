@@ -191,15 +191,87 @@ class MemoryContinuityTest {
     fun `a consolidated conversation is not duplicated as raw recent text`() = runTest {
         val repo = repository()
         seed(repo)
+        // 整理已经把这轮工作写进长期记忆，动态层能召回时不该再把原文带一遍
+        val memory = me.rerere.rikkahub.data.model.MemoryFile(
+            "/topics/rikkahub.md",
+            "---\ntitle: Rikkahub-M\n---\n\n- [stated] 2.2.4 在做跨会话人格连续性，四层记忆架构还没写完\n",
+            System.currentTimeMillis(),
+        )
+        val continuity = checkNotNull(
+            buildContinuityInjection(
+                assistant = assistant,
+                query = "继续吧",
+                hasTools = false,
+                store = Store(repo, listOf(memory)),
+                conversationId = Uuid.random(),
+                recentSource = Recent(listOf(thread(consolidated = true))),
+            )
+        )
+        assertNull("已整理的内容交给长期记忆，不重复带原文", continuity.recent)
+        assertTrue("长期记忆层要顶上", continuity.prompt.contains("四层记忆架构"))
+    }
+
+    @Test
+    fun `a bare continue still bridges after consolidation when recall finds nothing`() = runTest {
+        val repo = repository()
+        seed(repo)
+        // 「继续吧」没有实词，动态层通常一条都召回不到；这时不能让连续性随整理完成而消失
+        val continuity = checkNotNull(
+            buildContinuityInjection(
+                assistant = assistant,
+                query = "继续吧",
+                hasTools = false,
+                store = Store(repo),
+                conversationId = Uuid.random(),
+                recentSource = Recent(
+                    listOf(
+                        thread(
+                            consolidated = true,
+                            messages = listOf(
+                                RecentThreadMessage("user", "帮我把记忆召回改成四层"),
+                                RecentThreadMessage("assistant", "先做核心关系层"),
+                                RecentThreadMessage("user", "核心层先接偏好和进行中的项目"),
+                                RecentThreadMessage("assistant", "好，下一步接近期衔接"),
+                            ),
+                        )
+                    )
+                ),
+            )
+        )
+        val recent = checkNotNull(continuity.recent) { "整理完成后「继续」仍要能接上" }
+        assertTrue(recent.prompt.contains("Rikkahub-M 2.2.4 记忆连续性"))
+        assertEquals("补位只带最后两条，不把整段原文重复一遍", 2, recent.excerpts.single().content.lines().size)
+    }
+
+    @Test
+    fun `a greeting after consolidation does not drag old work in`() = runTest {
+        val repo = repository()
+        seed(repo)
         val continuity = buildContinuityInjection(
             assistant = assistant,
-            query = "继续吧",
+            query = "你好",
             hasTools = false,
             store = Store(repo),
             conversationId = Uuid.random(),
             recentSource = Recent(listOf(thread(consolidated = true))),
         )
-        assertNull("已整理的内容交给长期记忆，不重复带原文", continuity?.recent)
+        assertNull("问候不补位", continuity?.recent)
+        assertNotNull("固定人格与核心关系仍然在", continuity?.core)
+    }
+
+    @Test
+    fun `truncation stops at a line boundary instead of cutting a fact in half`() {
+        val text = "- [stated] 我对花生严重过敏\n- [stated] 不喝咖啡"
+        val cut = truncateAtBoundary(text, 25)
+        assertEquals("- [stated] 我对花生严重过敏", cut)
+        assertFalse("不能把下一条事实切一半带进来", cut.contains("咖啡"))
+    }
+
+    @Test
+    fun `a single long line is cut at a sentence end`() {
+        val text = "回答要短。不要用列表。可以用表格。"
+        assertEquals("回答要短。", truncateAtBoundary(text, 10))
+        assertEquals("回答要短。不要用列表。", truncateAtBoundary(text, 14))
     }
 
     @Test
