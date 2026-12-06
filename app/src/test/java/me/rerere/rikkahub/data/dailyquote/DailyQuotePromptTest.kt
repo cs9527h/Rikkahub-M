@@ -38,7 +38,7 @@ class DailyQuotePromptTest {
             Locale.US,
         )
         assertTrue(english.contains("December 6"))
-        assertTrue(english.contains("history"))
+        assertTrue(english.contains("science culture history"))
     }
 
     @Test

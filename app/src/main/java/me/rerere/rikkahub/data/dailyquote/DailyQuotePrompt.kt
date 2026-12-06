@@ -13,7 +13,7 @@ import java.util.Locale
  */
 internal enum class DailyQuoteTheme(val label: String) {
     SEASONAL("solar term, festival or season"),
-    HISTORY("this day in history"),
+    HISTORY("this day in science, technology or culture"),
     SCIENCE("science or nature fact"),
     LITERATURE("poem, book line or literary image"),
     LIFE("city life, food or everyday observation"),
@@ -44,8 +44,8 @@ internal object DailyQuotePrompt {
                 if (zh) "${date.format(ZH_DATE)} 节气 节日 时令"
                 else "${date.format(EN_DATE)} seasonal festival"
             DailyQuoteTheme.HISTORY ->
-                if (zh) "${date.format(ZH_DATE)} 历史上的今天"
-                else "on this day ${date.format(EN_DATE)} history"
+                if (zh) "${date.format(ZH_DATE)} 科学史 文化史 发明发现"
+                else "on this day ${date.format(EN_DATE)} science culture history"
             DailyQuoteTheme.SCIENCE ->
                 if (zh) "有趣的科学 自然 冷知识"
                 else "interesting science nature facts"
