@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # Preserve the Gradle result while collecting only the synthetic database-query benchmark tag.
 set -uo pipefail
+# CI 模拟器绝不能污染生产统计：起飞前断网，应用启动时的 ping 会自然失败。
+adb shell svc wifi disable >/dev/null 2>&1 || true
+adb shell svc data disable >/dev/null 2>&1 || true
+adb shell settings put global airplane_mode_on 1 >/dev/null 2>&1 || true
+adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true >/dev/null 2>&1 || true
 status=0
 bash "$(dirname "${BASH_SOURCE[0]}")/ci/gradle-retry.sh" ./gradlew :app:connectedGithubDebugAndroidTest --stacktrace --no-daemon || status=$?
 mkdir -p evidence

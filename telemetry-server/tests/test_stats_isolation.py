@@ -185,3 +185,83 @@ def test_diagnostics_obey_the_same_release_gate(client):
     assert client.post("/v1/diagnostics", json=body).status_code == 204
     with db.connect() as connection:
         assert connection.execute("SELECT COUNT(*) FROM diagnostics_batches").fetchone()[0] == 1
+
+
+def test_version_distribution_always_shows_latest_release_even_with_zero(client):
+    """刚发版时还没有安装，也必须能看板里看到这个版本（0 台），否则会被当成统计没刷新。"""
+    client.post(
+        "/admin/api/releases",
+        json={"version": "2.2.2", "released_at": "2026-12-06T06:30:32Z"},
+        headers=ADMIN,
+    )
+    client.post(
+        "/admin/api/releases",
+        json={"version": "2.1.1", "released_at": "2026-12-05T13:09:22Z"},
+        headers=ADMIN,
+    )
+    with db.connect() as connection:
+        db.record_ping(
+            connection,
+            install_id=str(uuid.uuid4()),
+            token_hash="h",
+            day=date.today().isoformat(),
+            app_version="2.1.1",
+            sdk_major=33,
+        )
+
+    stats = client.get("/admin/api/stats", headers=ADMIN)
+    assert stats.status_code == 200
+    assert stats.headers["cache-control"].startswith("no-store")
+    versions = stats.json()["versions"]
+    assert versions["2.2.2"] == 0
+    assert versions["2.1.1"] == 1
+    # 按版本号从旧到新返回，客户端再按需倒序展示
+    assert list(versions) == ["2.1.1", "2.2.2"]
+
+
+def test_synthetic_batches_are_marked_reversibly(client):
+    """同一版本/同一天/同一 API 级别 >=3 台且只活跃一天：标记为疑似 CI 批次，不删除。"""
+    client.post(
+        "/admin/api/releases",
+        json={"version": "2.1.1", "released_at": "2026-12-05T13:09:22Z"},
+        headers=ADMIN,
+    )
+    with db.connect() as connection:
+        for _ in range(3):
+            db.record_ping(
+                connection,
+                install_id=str(uuid.uuid4()),
+                token_hash="h",
+                day="2026-12-05",
+                app_version="2.1.1",
+                sdk_major=35,
+            )
+        real = str(uuid.uuid4())
+        db.record_ping(
+            connection,
+            install_id=real,
+            token_hash="h",
+            day="2026-12-05",
+            app_version="2.1.1",
+            sdk_major=33,
+        )
+        connection.execute(
+            "INSERT INTO active_days (install_id, day) VALUES (?, '2026-12-06')",
+            (real,),
+        )
+
+    result = client.post(
+        "/admin/api/quarantine", json={"action": "synthetic_batch"}, headers=ADMIN
+    ).json()
+    assert result["affected"] == 3
+    assert _install_count() == 4
+    with db.connect() as connection:
+        assert db.count_installs(connection) == 1
+    # 可回滚
+    client.post(
+        "/admin/api/quarantine",
+        json={"action": "clear", "reason": "synthetic_batch_suspected"},
+        headers=ADMIN,
+    )
+    with db.connect() as connection:
+        assert db.count_installs(connection) == 4

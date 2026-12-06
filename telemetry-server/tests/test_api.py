@@ -198,7 +198,9 @@ def test_version_and_sdk_distribution(tmp_path, monkeypatch):
     client.post("/v1/ping", json=ping_body(app_version="1.1.9", sdk_major=33))
     client.post("/v1/ping", json=ping_body(app_version="1.2.0", sdk_major=34))
     stats = admin(client, "/admin/api/stats").json()
-    assert stats["versions"] == {"1.1.9": 2, "1.2.0": 1}
+    # 新契约：登记过的最新版本即使 0 台也会补进分布，所以只断言实际安装的计数。
+    assert stats["versions"]["1.1.9"] == 2
+    assert stats["versions"]["1.2.0"] == 1
     assert stats["sdk"] == {"33": 1, "34": 2}
 
 

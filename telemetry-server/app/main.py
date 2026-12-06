@@ -380,10 +380,15 @@ def create_app() -> FastAPI:
         return ADMIN_HTML
 
     @app.get("/admin/api/stats", dependencies=[Depends(require_admin)])
-    def stats(days: int = 30) -> dict[str, object]:
+    def stats(response: Response, days: int = 30) -> dict[str, object]:
         days = max(1, min(days, 365))
+        # 看板必须实时：禁止浏览器/中间代理缓存聚合结果。
+        response.headers["Cache-Control"] = "no-store, max-age=0"
         with db.connect() as connection:
             today = _today()
+            # 最新发布的版本即使还没有安装，也要出现在版本分布里（0 台），
+            # 否则刚发版时看板看不到新版本，会被误判成统计没刷新。
+            latest = [item["version"] for item in db.released_versions(connection)[-5:]]
             return {
                 "installs_total": db.count_installs(connection),
                 "new_installs_30d": db.new_installs_since(connection, (today - timedelta(days=29)).isoformat()),
@@ -391,7 +396,9 @@ def create_app() -> FastAPI:
                 "wau": db.active_between(connection, (today - timedelta(days=6)).isoformat(), today.isoformat()),
                 "mau": db.active_between(connection, (today - timedelta(days=29)).isoformat(), today.isoformat()),
                 "series": db.daily_series(connection, today, days),
-                "versions": db.version_distribution(connection, (today - timedelta(days=29)).isoformat()),
+                "versions": db.version_distribution(
+                    connection, (today - timedelta(days=29)).isoformat(), latest
+                ),
                 "sdk": db.sdk_distribution(connection, (today - timedelta(days=29)).isoformat()),
                 "data_quality": db.data_quality(connection),
                 "paused": db.is_paused(connection),
@@ -434,19 +441,25 @@ def create_app() -> FastAPI:
             return db.data_quality(connection)
 
     @app.post("/admin/api/quarantine", dependencies=[Depends(require_admin)])
-    def quarantine(payload: dict[str, str]) -> dict[str, object]:
+    def quarantine(payload: dict[str, object]) -> dict[str, object]:
         """隔离有证据的测试数据。只标记 excluded_reason，不删除任何行。"""
-        action = payload.get("action") or "pre_release"
+        action = str(payload.get("action") or "pre_release")
         with db.connect() as connection:
             if action == "pre_release":
                 marked = db.quarantine_pre_release(connection)
             elif action == "release_day_emulator":
-                version = (payload.get("version") or "").strip()
+                version = str(payload.get("version") or "").strip()
                 if not _VERSION_RE.fullmatch(version):
                     raise HTTPException(status.HTTP_400_BAD_REQUEST, "版本格式不合法")
                 marked = db.quarantine_release_day_emulator(connection, version)
+            elif action == "synthetic_batch":
+                try:
+                    min_batch = int(payload.get("min_batch") or 3)
+                except (TypeError, ValueError):
+                    raise HTTPException(status.HTTP_400_BAD_REQUEST, "min_batch 需为整数")
+                marked = db.quarantine_synthetic_batches(connection, min_batch)
             elif action == "clear":
-                reason = (payload.get("reason") or "").strip()
+                reason = str(payload.get("reason") or "").strip()
                 if not reason:
                     raise HTTPException(status.HTTP_400_BAD_REQUEST, "clear 需要 reason")
                 marked = db.clear_quarantine(connection, reason)

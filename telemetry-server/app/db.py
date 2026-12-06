@@ -390,6 +390,37 @@ def clear_quarantine(connection: sqlite3.Connection, reason: str) -> int:
     return cursor.rowcount or 0
 
 
+
+def quarantine_synthetic_batches(connection: sqlite3.Connection, min_batch: int = 3) -> int:
+    """隔离同一版本、同一天、同一 API 级别成批出现的单日安装。
+
+    CI 的版本矩阵/覆盖升级会在模拟器里批量装旧包，每台只活一天；这类记录
+    会把版本分布和安装量整体带偏。只标记 excluded_reason，不删除行，可回滚。
+    """
+    min_batch = max(3, min(int(min_batch), 100))
+    groups = connection.execute(
+        """SELECT app_version, first_seen, sdk_major, COUNT(*) AS n
+           FROM installs i
+           WHERE excluded_reason IS NULL
+             AND (SELECT COUNT(*) FROM active_days a WHERE a.install_id = i.install_id) = 1
+           GROUP BY app_version, first_seen, sdk_major
+           HAVING COUNT(*) >= ?""",
+        (min_batch,),
+    ).fetchall()
+    marked = 0
+    for group in groups:
+        cursor = connection.execute(
+            """UPDATE installs SET excluded_reason = 'synthetic_batch_suspected'
+               WHERE app_version = ? AND first_seen = ? AND sdk_major = ?
+                 AND excluded_reason IS NULL
+                 AND install_id IN (
+                   SELECT install_id FROM active_days GROUP BY install_id HAVING COUNT(*) = 1
+                 )""",
+            (group["app_version"], group["first_seen"], group["sdk_major"]),
+        )
+        marked += cursor.rowcount or 0
+    return marked
+
 def data_quality(connection: sqlite3.Connection) -> dict[str, object]:
     """统计质量面板：多少被隔离、多少是 API 35、多少未发布版本被丢。"""
     excluded = {
@@ -445,14 +476,28 @@ def active_between(connection: sqlite3.Connection, start: str, end: str) -> int:
     ).fetchone()["n"]
 
 
-def version_distribution(connection: sqlite3.Connection, since: str) -> dict[str, int]:
+def version_distribution(
+    connection: sqlite3.Connection, since: str, ensure_versions: list[str] | None = None
+) -> dict[str, int]:
+    """按最近活跃版本统计安装数。
+
+    ensure_versions 里的版本即使 0 台也返回：刚发布的版本必须在看板上可见，
+    否则用户会以为「版本分布没更新」。只补登记过的正式版本，不补乱码。
+    """
     rows = connection.execute(
         """SELECT app_version AS k, COUNT(*) AS n FROM installs
            WHERE last_seen >= ? AND excluded_reason IS NULL
            GROUP BY app_version ORDER BY n DESC""",
         (since,),
     ).fetchall()
-    return {row["k"]: row["n"] for row in rows}
+    counts = {row["k"]: row["n"] for row in rows}
+    for version in ensure_versions or []:
+        counts.setdefault(version, 0)
+
+    def key(value: str):
+        return tuple(int(part) if part.isdigit() else -1 for part in value.split("."))
+
+    return {version: counts[version] for version in sorted(counts, key=key)}
 
 
 def sdk_distribution(connection: sqlite3.Connection, since: str) -> dict[str, int]:

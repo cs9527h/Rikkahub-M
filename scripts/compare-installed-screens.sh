@@ -3,6 +3,11 @@
 # captures both app windows plus cold-start timings, and leaves evidence for review.
 # Signed mode additionally verifies same-package data preservation; preview is comparison only.
 set -euo pipefail
+# CI 模拟器绝不能污染生产统计：起飞前断网，应用启动时的 ping 会自然失败。
+adb shell svc wifi disable >/dev/null 2>&1 || true
+adb shell svc data disable >/dev/null 2>&1 || true
+adb shell settings put global airplane_mode_on 1 >/dev/null 2>&1 || true
+adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true >/dev/null 2>&1 || true
 mode=${1:-preview}
 case "$mode" in
   preview) candidate_dir=candidate; candidate_package=com.rikkahub.mate.debug ;;
