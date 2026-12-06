@@ -331,6 +331,8 @@ internal fun ConversationItem(
                     .padding(start = RmSpace.Sm.value)
                     .testTag("conversation_tail"),
                 verticalAlignment = Alignment.CenterVertically,
+                // 置顶图标与生成中状态点同时出现时，按间距标度留一档空隙，避免两个状态贴在一起。
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
             ) {
                 // 置顶图标
                 AnimatedVisibility(conversation.isPinned) {
