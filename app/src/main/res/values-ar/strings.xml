@@ -1210,6 +1210,7 @@
   <string name="settings">الإعدادات</string>
   <string name="share">مشاركة</string>
   <string name="share_handler_page_title">اختر مساعدًا</string>
+  <string name="share_provider_title">مشاركة نموذج LLM الخاص بك</string>
   <string name="shortcut_take_picture">التقط صورة واسأل</string>
   <string name="skill_detail_page_content">المحتوى</string>
   <string name="skill_detail_page_create">إنشاء</string>
@@ -1312,6 +1313,9 @@
   <string name="update_card_check_failed">فشل التحقق من التحديث</string>
   <string name="update_card_close">إغلاق</string>
   <string name="update_card_downloading">جارٍ التنزيل، يرجى التحقق من شريط الحالة لمتابعة التقدم</string>
+  <string name="update_card_install">تثبيت التحديث %s</string>
+  <string name="update_card_skip_version">تخطي هذا الإصدار</string>
+  <string name="update_card_summary_fallback">اضغط لعرض ما الجديد</string>
   <string name="update_card_new_version_found">تم العثور على إصدار جديد %s</string>
   <string name="update_card_unknown_error">خطأ غير معروف</string>
   <string name="upload_file">رفع ملف</string>

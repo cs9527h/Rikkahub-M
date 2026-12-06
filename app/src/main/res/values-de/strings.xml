@@ -1040,6 +1040,7 @@
   <string name="settings">Einstellungen</string>
   <string name="share">Teilen</string>
   <string name="share_handler_page_title">Assistenten auswählen</string>
+  <string name="share_provider_title">Dein LLM-Modell teilen</string>
   <string name="setting_tts_page_stability">Stabilität</string>
   <string name="setting_tts_page_stability_description">Stabilität 0.0 – 1.0, niedriger = lebhafter</string>
   <string name="setting_tts_page_temperature">Temperatur</string>
@@ -1134,6 +1135,9 @@
   <string name="update_card_check_failed">Updateprüfung fehlgeschlagen</string>
   <string name="update_card_close">Schließen</string>
   <string name="update_card_downloading">Wird heruntergeladen, den Fortschritt findest du in der Statusleiste</string>
+  <string name="update_card_install">Update %s installieren</string>
+  <string name="update_card_skip_version">Diese Version überspringen</string>
+  <string name="update_card_summary_fallback">Tippen, um Neuerungen zu sehen</string>
   <string name="update_card_new_version_found">Neue Version gefunden: %s</string>
   <string name="update_card_unknown_error">Unbekannter Fehler</string>
   <string name="upload_file">Datei hochladen</string>

@@ -126,7 +126,7 @@ fun UpdateCard(vm: ChatVM) {
                             dismissed = true
                             vm.updateChecker.ignoreVersion(info.version)
                         }) {
-                            Text("跳过此版本", style = MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.update_card_skip_version), style = MaterialTheme.typography.labelMedium)
                         }
                         IconButton(onClick = {
                             dismissed = true
@@ -141,7 +141,7 @@ fun UpdateCard(vm: ChatVM) {
                     }
                     // 卡片只放两三行摘要；完整分类日志在独立页面查看
                     Text(
-                        text = info.summary.ifBlank { "点击查看本次更新内容" },
+                        text = info.summary.ifBlank { stringResource(R.string.update_card_summary_fallback) },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 3,
@@ -204,7 +204,7 @@ fun UpdateCard(vm: ChatVM) {
                             },
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text("安装更新 ${ready.version}")
+                            Text(stringResource(R.string.update_card_install, ready.version))
                         }
                     } else info.downloads.fastForEach { downloadItem ->
                         OutlinedCard(

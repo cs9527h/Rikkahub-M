@@ -1068,6 +1068,7 @@
   <string name="settings">การตั้งค่า</string>
   <string name="share">แชร์</string>
   <string name="share_handler_page_title">เลือกผู้ช่วย</string>
+  <string name="share_provider_title">แชร์โมเดล LLM ของคุณ</string>
   <string name="shortcut_take_picture">ถ่ายรูป &amp; ถาม</string>
   <string name="skill_detail_page_content">เนื้อหา</string>
   <string name="skill_detail_page_create">สร้าง</string>
@@ -1152,6 +1153,9 @@
   <string name="update_card_check_failed">ตรวจสอบการอัปเดตไม่สำเร็จ</string>
   <string name="update_card_close">ปิด</string>
   <string name="update_card_downloading">กำลังดาวน์โหลด โปรดดูความคืบหน้าที่แถบสถานะ</string>
+  <string name="update_card_install">ติดตั้งอัปเดต %s</string>
+  <string name="update_card_skip_version">ข้ามเวอร์ชันนี้</string>
+  <string name="update_card_summary_fallback">แตะเพื่อดูสิ่งที่เปลี่ยนแปลง</string>
   <string name="update_card_new_version_found">พบเวอร์ชันใหม่ %s</string>
   <string name="update_card_unknown_error">เกิดข้อผิดพลาดที่ไม่ทราบสาเหตุ</string>
   <string name="upload_file">อัปโหลดไฟล์</string>
