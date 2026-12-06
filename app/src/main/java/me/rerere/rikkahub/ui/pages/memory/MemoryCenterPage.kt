@@ -106,6 +106,7 @@ import me.rerere.rikkahub.data.db.entity.HistoryMemoryCandidate
 import me.rerere.rikkahub.data.db.entity.HistoryMemoryJob
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.MemoryFile
+import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.repository.memoryId
 import me.rerere.rikkahub.ui.a11y.AccessibilityPolicy
 import me.rerere.rikkahub.ui.components.ai.ExtensionEmptyState
@@ -132,15 +133,6 @@ import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.ui.theme.RmTheme
 
 private enum class CenterSection { HOME, REVIEW, USAGE, TASK_HISTORY, PROJECT }
-
-private enum class MemoryGroup(val label: String) {
-    ABOUT("关于我"),
-    PREFERENCE("喜好与习惯"),
-    PEOPLE("重要的人"),
-    GOAL("长期目标"),
-    ONGOING("持续事项"),
-    OTHER("其他"),
-}
 
 /**
  * 记忆中心：长期记忆的一级页面。一个页面回答“记住了什么、要不要确认、怎么整理”。
@@ -180,6 +172,7 @@ fun MemoryCenterPage(assistantId: String? = null, path: String? = null) {
     val pendingCount by vm.pendingCount.collectAsStateWithLifecycle()
     val skippedCount by vm.skippedCount.collectAsStateWithLifecycle()
     val savedCount by vm.savedCount.collectAsStateWithLifecycle()
+    val lastRecall by vm.lastRecall.collectAsStateWithLifecycle()
     val lastState by vm.lastState.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val error by vm.error.collectAsStateWithLifecycle()
@@ -316,6 +309,7 @@ fun MemoryCenterPage(assistantId: String? = null, path: String? = null) {
                         pendingCount = pendingCount,
                         skippedCount = skippedCount,
                         savedCount = savedCount,
+                        lastRecall = lastRecall,
                         lastOrganizedAt = lastState?.lastOrganizedAt ?: 0,
                         lastResult = lastState?.lastResult.orEmpty(),
                         memoryEnabled = assistant.enableMemory,
@@ -511,6 +505,7 @@ private fun MemoryCenterHome(
     pendingCount: Int,
     skippedCount: Int,
     savedCount: Int,
+    lastRecall: RecallSummary?,
     lastOrganizedAt: Long,
     lastResult: String,
     memoryEnabled: Boolean,
@@ -586,6 +581,32 @@ private fun MemoryCenterHome(
             .map { (group, files) -> group to files.sortedByDescending { it.updatedAt } }
     }
 
+    // 连续性卡片的三个数字全部来自页面已经拿到的记忆文件，不额外查库
+    val continuity = remember(memories) { continuityCounts(memories) }
+    // 近期衔接只读标题和最后活动时间：取一小页会话摘要，按时间排序后只留最近几段。
+    // 这是只读的旁路数据，失败就当没有，不影响整页。
+    val conversationRepository: ConversationRepository = koinInject()
+    val recentSessionItems by produceState(
+        initialValue = emptyList<RecentSession>(),
+        key1 = assistant.id,
+    ) {
+        value = withContext(Dispatchers.IO) {
+            runCatchingCancellable {
+                conversationRepository.getConversationsOfAssistantPage(
+                    assistantId = assistant.id,
+                    offset = 0,
+                    limit = RECENT_SESSION_LIMIT * 8,
+                ).items.map { conversation ->
+                    RecentSession(
+                        conversationId = conversation.id.toString(),
+                        title = conversation.title,
+                        updatedAt = conversation.updateAt.toEpochMilli(),
+                    )
+                }.let(::recentSessions)
+            }.getOrDefault(emptyList())
+        }
+    }
+
     // 浏览记忆库只是换个视角看记忆，和聊天实际用哪一份是两件事，这里把差异写清楚
     val actuallyGlobal = assistant.useGlobalMemory
     val browsingElsewhere = scopeKey != assistant.memoryId
@@ -646,7 +667,18 @@ private fun MemoryCenterHome(
                 MemoryStatusSwitches(assistant = assistant, onUpdateAssistant = onUpdateAssistant)
             }
 
-            // 2) 记忆库浏览：只换视角，不动聊天配置
+            // 2) 连续性：新对话会带上什么，一眼能对上；全部只读，不放开关
+            item(key = "continuity") {
+                ContinuityCard(
+                    counts = continuity,
+                    sessions = recentSessionItems,
+                    recall = lastRecall,
+                    memoryEnabled = memoryEnabled,
+                    onOpenUsage = onOpenUsage,
+                )
+            }
+
+            // 3) 记忆库浏览：只换视角，不动聊天配置
             item(key = "scope") {
                 Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value)) {
                     SectionTitle("浏览记忆库")
@@ -684,7 +716,7 @@ private fun MemoryCenterHome(
                 }
             }
 
-            // 3) 统计：一行读完，不占一张大卡
+            // 4) 统计：一行读完，不占一张大卡
             item(key = "stats") {
                 StatsStrip(
                     files = memories.size,
@@ -710,7 +742,7 @@ private fun MemoryCenterHome(
                 }
             }
 
-            // 4) 功能分组：整理 / 审阅 / 内容，全部平铺，不进右上角 ⋮
+            // 5) 功能分组：整理 / 审阅 / 内容，全部平铺，不进右上角 ⋮
             item(key = "actions") {
                 ActionChips(
                     pendingCount = pendingCount,
@@ -740,7 +772,7 @@ private fun MemoryCenterHome(
                 }
             }
 
-            // 5) 记忆列表：搜索时换成召回预览，平时按分组折叠
+            // 6) 记忆列表：搜索时换成召回预览，平时按分组折叠
             item(key = "list-title") {
                 SectionTitle(
                     when {
@@ -834,7 +866,7 @@ private fun MemoryCenterHome(
                 }
             }
 
-            // 6) 高级设置：预算、模型、时间提醒这些低频项折叠在最后，展开有过渡
+            // 7) 高级设置：预算、模型、时间提醒这些低频项折叠在最后，展开有过渡
             item(key = "advanced") {
                 MemoryAdvancedSettings(
                     assistant = assistant,
@@ -877,6 +909,156 @@ private fun MemoryCenterHome(
         onDismiss = { purgeTarget = null },
         text = { Text("永久删除后无法恢复。") },
     )
+}
+
+/**
+ * 「连续性」卡片：回答“换个对话我还会不会是你熟悉的那个”。
+ *
+ * 三行都是只读的事实，不是开关：核心关系有几条、最近聊过哪几段、上一轮带了什么。
+ * 点「本轮召回」才进现有的使用记录页，卡片自己不改任何记忆和设置。
+ */
+@Composable
+private fun ContinuityCard(
+    counts: ContinuityCounts,
+    sessions: List<RecentSession>,
+    recall: RecallSummary?,
+    memoryEnabled: Boolean,
+    onOpenUsage: () -> Unit,
+) {
+    val empty = !counts.hasAny && sessions.isEmpty() && recall == null
+    Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value)) {
+        SectionTitle(stringResource(R.string.memory_continuity_title))
+        CardGroup {
+            if (empty) {
+                item(
+                    leadingContent = {
+                        Icon(
+                            HugeIcons.Brain02,
+                            contentDescription = null,
+                            modifier = Modifier.size(RmSpace.Lg.value),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    headlineContent = { Text(stringResource(R.string.memory_continuity_empty_title)) },
+                    supportingContent = { Text(stringResource(R.string.memory_continuity_empty_desc)) },
+                )
+            } else {
+                if (counts.hasAny) {
+                    item(
+                        leadingContent = {
+                            Icon(
+                                HugeIcons.Brain02,
+                                contentDescription = null,
+                                modifier = Modifier.size(RmSpace.Lg.value),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        },
+                        overlineContent = { Text(stringResource(R.string.memory_continuity_core_title)) },
+                        headlineContent = {
+                            Text(
+                                stringResource(
+                                    R.string.memory_continuity_core_summary,
+                                    counts.preferences,
+                                    counts.profile,
+                                    counts.ongoing,
+                                )
+                            )
+                        },
+                        supportingContent = { Text(stringResource(R.string.memory_continuity_core_hint)) },
+                    )
+                }
+                if (sessions.isNotEmpty()) {
+                    item(
+                        leadingContent = {
+                            Icon(
+                                HugeIcons.Time02,
+                                contentDescription = null,
+                                modifier = Modifier.size(RmSpace.Lg.value),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        },
+                        overlineContent = { Text(stringResource(R.string.memory_continuity_recent_title)) },
+                        headlineContent = {
+                            Text(stringResource(R.string.memory_continuity_recent_count, sessions.size))
+                        },
+                        supportingContent = {
+                            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value)) {
+                                sessions.forEach { session ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = session.title,
+                                            modifier = Modifier.weight(1f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = compactRelativeTime(session.updatedAt),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = stringResource(R.string.memory_continuity_recent_hint),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        },
+                    )
+                }
+                recall?.let { summary ->
+                    item(
+                        onClick = onOpenUsage,
+                        leadingContent = {
+                            Icon(
+                                HugeIcons.ChartColumn,
+                                contentDescription = null,
+                                modifier = Modifier.size(RmSpace.Lg.value),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        },
+                        overlineContent = { Text(stringResource(R.string.memory_continuity_recall_title)) },
+                        headlineContent = {
+                            Text(
+                                if (summary.injected > 0) {
+                                    stringResource(
+                                        R.string.memory_continuity_recall_summary,
+                                        summary.injected,
+                                        compactRelativeTime(summary.recordedAt),
+                                    )
+                                } else {
+                                    stringResource(
+                                        R.string.memory_continuity_recall_empty,
+                                        compactRelativeTime(summary.recordedAt),
+                                    )
+                                }
+                            )
+                        },
+                        supportingContent = { Text(stringResource(R.string.memory_continuity_recall_hint)) },
+                    )
+                }
+            }
+            if (!memoryEnabled) {
+                item(
+                    leadingContent = {
+                        Icon(
+                            HugeIcons.AlertCircle,
+                            contentDescription = null,
+                            modifier = Modifier.size(RmSpace.Lg.value),
+                            tint = MaterialTheme.colorScheme.error,
+                        )
+                    },
+                    headlineContent = { Text(stringResource(R.string.memory_continuity_memory_off)) },
+                )
+            }
+        }
+    }
 }
 
 /** 分区标题：和 CardGroup 的分组标题同字号同色，几个分区看起来是一个层级。 */
@@ -1398,24 +1580,6 @@ private fun BulkResultDialog(
             }
         },
     )
-}
-
-private fun memoryGroupOf(file: MemoryFile): MemoryGroup {
-    val path = file.path
-    return when {
-        path == MemoryFile.PROFILE_PATH || path.count { it == '/' } == 1 -> MemoryGroup.ABOUT
-        path == MemoryFile.PREFERENCES_PATH -> MemoryGroup.PREFERENCE
-        path.startsWith("/people") -> MemoryGroup.PEOPLE
-        path.startsWith("/areas") -> {
-            val text = file.title + " " + file.description
-            if (listOf("目标", "计划", "规划", "goal", "plan").any { it in text.lowercase() }) {
-                MemoryGroup.GOAL
-            } else {
-                MemoryGroup.ONGOING
-            }
-        }
-        else -> MemoryGroup.OTHER
-    }
 }
 
 /** 统计行里的相对时间：去掉空格，挤出四列也不换行。 */

@@ -2241,4 +2241,19 @@
   <string name="developer_diagnostics_details_title">Upload details</string>
   <string name="developer_close">Hide developer options</string>
   <string name="feedback_admin_archive_search_hint">Search ID or content</string>
+  <!-- 2.2.4 连续性卡片：只读展示“换个对话还会不会认识我” -->
+  <string name="memory_continuity_title">Continuity</string>
+  <string name="memory_continuity_core_title">Core memory</string>
+  <string name="memory_continuity_core_summary">Preferences %1$d · Profile %2$d · Ongoing %3$d</string>
+  <string name="memory_continuity_core_hint">New chats start with these stable notes. Chats are never sent whole.</string>
+  <string name="memory_continuity_recent_title">Recent chats</string>
+  <string name="memory_continuity_recent_count">%1$d recent chats</string>
+  <string name="memory_continuity_recent_hint">Used only for requests like "continue", "just now" or "progress". Chats are not sent whole.</string>
+  <string name="memory_continuity_recall_title">This request</string>
+  <string name="memory_continuity_recall_summary">Last time: %1$d notes · %2$s</string>
+  <string name="memory_continuity_recall_empty">Last time: no notes carried · %1$s</string>
+  <string name="memory_continuity_recall_hint">Open to see exactly which notes were included.</string>
+  <string name="memory_continuity_empty_title">Nothing to carry over yet</string>
+  <string name="memory_continuity_empty_desc">After a few chats and one organize pass, stable preferences, what you are working on and the last recalled notes appear here.</string>
+  <string name="memory_continuity_memory_off">Memory is off, so new chats will not carry these notes.</string>
 </resources>

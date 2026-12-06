@@ -2243,4 +2243,19 @@
   <string name="developer_diagnostics_details_title">Upload-Details</string>
   <string name="developer_close">Entwickleroptionen ausblenden</string>
   <string name="feedback_admin_archive_search_hint">ID oder Inhalt suchen</string>
+  <!-- 2.2.4 Kontinuitätskarte: schreibgeschützt zeigen, was in einen neuen Chat mitgeht -->
+  <string name="memory_continuity_title">Kontinuität</string>
+  <string name="memory_continuity_core_title">Kernbeziehungen</string>
+  <string name="memory_continuity_core_summary">Vorlieben %1$d · Profil %2$d · Laufend %3$d</string>
+  <string name="memory_continuity_core_hint">Ein neuer Chat startet mit diesen stabilen Notizen. Der Verlauf wird nie komplett gesendet.</string>
+  <string name="memory_continuity_recent_title">Letzte Chats</string>
+  <string name="memory_continuity_recent_count">Letzte Chats: %1$d</string>
+  <string name="memory_continuity_recent_hint">Wird nur bei Anfragen wie „weiter“, „gerade eben“ oder „Fortschritt“ genutzt. Chats werden nicht komplett gesendet.</string>
+  <string name="memory_continuity_recall_title">Letzte Erinnerung</string>
+  <string name="memory_continuity_recall_summary">Zuletzt %1$d Notizen mitgegeben · %2$s</string>
+  <string name="memory_continuity_recall_empty">Zuletzt keine Notizen mitgegeben · %1$s</string>
+  <string name="memory_continuity_recall_hint">Öffnen, um zu sehen, welche Notizen im Request waren.</string>
+  <string name="memory_continuity_empty_title">Noch nichts zum Fortsetzen</string>
+  <string name="memory_continuity_empty_desc">Nach ein paar Chats und einem Aufräumen erscheinen hier stabile Vorlieben, laufende Dinge und die zuletzt mitgegebenen Notizen.</string>
+  <string name="memory_continuity_memory_off">Erinnerung ist aus; neue Chats bekommen diese Notizen nicht.</string>
 </resources>
