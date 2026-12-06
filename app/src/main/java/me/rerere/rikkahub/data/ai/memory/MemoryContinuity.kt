@@ -284,7 +284,7 @@ internal suspend fun buildRecentContinuity(
     val selected = selectRecentThreads(query, eligible, now)
     if (selected.isEmpty()) return null
     val rendered = fitRecentThreads(selected, budgetTokens) ?: return null
-    val prompt = buildRecentPrompt(rendered)
+    val prompt = buildRecentPrompt(rendered, ambiguous = rendered.size > 1)
     return ContinuityBlock(
         prompt = prompt,
         paths = rendered.map { RECENT_PATH_PREFIX + it.conversationId },
@@ -475,41 +475,42 @@ internal class RoomRecentThreadSource(
     ): List<RecentThread> {
         val rows = database.conversationDao()
             .getRecentConversationsOfAssistant(assistantId.toString(), limit * 3)
-        return rows.asSequence()
-            .filter { it.id != excludeConversationId.toString() && it.updateAt >= since }
-            .take(limit)
-            .mapNotNull { row ->
-                runCatching {
-                    val nodes = database.messageNodeDao()
-                        .getLatestNodesOfConversation(row.id, MESSAGE_PAGE)
-                        .asReversed()
-                    val messages = nodes.flatMap { node ->
-                        val parsed = JsonInstant.decodeFromString<List<UIMessage>>(node.messages)
-                        listOfNotNull(parsed.getOrNull(node.selectIndex))
-                    }.mapNotNull { message ->
-                        if (message.role != MessageRole.USER && message.role != MessageRole.ASSISTANT) return@mapNotNull null
-                        if (message.isSynthetic || message.isNoticeOnly || message.isContextCheckpoint) return@mapNotNull null
-                        val text = message.toText().trim()
-                        if (text.isEmpty()) return@mapNotNull null
-                        RecentThreadMessage(
-                            role = if (message.role == MessageRole.USER) "user" else "assistant",
-                            text = text.take(RECENT_MESSAGE_CHARS),
-                        )
-                    }.takeLast(RECENT_MAX_MESSAGES)
-                    if (messages.isEmpty()) return@mapNotNull null
-                    val consolidatedAt = database.memoryConsolidationDao().getConsolidatedAt(row.id) ?: 0L
-                    RecentThread(
-                        assistantId = Uuid.parse(row.assistantId),
-                        conversationId = Uuid.parse(row.id),
-                        title = row.title.ifBlank { "Untitled" },
-                        updatedAt = row.updateAt,
-                        workspaceId = row.workspaceId.takeIf { it.isNotBlank() },
-                        consolidated = consolidatedAt >= row.updateAt,
-                        messages = messages,
+        val threads = mutableListOf<RecentThread>()
+        for (row in rows) {
+            if (row.id == excludeConversationId.toString() || row.updateAt < since) continue
+            if (threads.size >= limit) break
+            val thread = runCatching {
+                val nodes = database.messageNodeDao()
+                    .getLatestNodesOfConversation(row.id, MESSAGE_PAGE)
+                    .asReversed()
+                val messages = nodes.flatMap { node ->
+                    val parsed = JsonInstant.decodeFromString<List<UIMessage>>(node.messages)
+                    listOfNotNull(parsed.getOrNull(node.selectIndex))
+                }.mapNotNull { message ->
+                    if (message.role != MessageRole.USER && message.role != MessageRole.ASSISTANT) return@mapNotNull null
+                    if (message.isSynthetic || message.isNoticeOnly || message.isContextCheckpoint) return@mapNotNull null
+                    val text = message.toText().trim()
+                    if (text.isEmpty()) return@mapNotNull null
+                    RecentThreadMessage(
+                        role = if (message.role == MessageRole.USER) "user" else "assistant",
+                        text = text.take(RECENT_MESSAGE_CHARS),
                     )
-                }.getOrNull()
-            }
-            .toList()
+                }.takeLast(RECENT_MAX_MESSAGES)
+                if (messages.isEmpty()) return@runCatching null
+                val consolidatedAt = database.memoryConsolidationDao().getConsolidatedAt(row.id) ?: 0L
+                RecentThread(
+                    assistantId = Uuid.parse(row.assistantId),
+                    conversationId = Uuid.parse(row.id),
+                    title = row.title.ifBlank { "Untitled" },
+                    updatedAt = row.updateAt,
+                    workspaceId = row.workspaceId.takeIf { it.isNotBlank() },
+                    consolidated = consolidatedAt >= row.updateAt,
+                    messages = messages,
+                )
+            }.getOrNull()
+            if (thread != null) threads += thread
+        }
+        return threads
     }
 
     private companion object {
