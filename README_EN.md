@@ -9,13 +9,13 @@ Connect your preferred models, build personal assistants, and bring conversation
 [Download](https://github.com/cs9527h/Rikkahub-M/releases) · [Changelog](CHANGELOG_MATE.md) · [User guide](docs/MATE_USER_GUIDE.md) · [Issues](https://github.com/cs9527h/Rikkahub-M/issues)
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **Latest stable release: v2.2.3** (2026-12-06, commit `f906b0be4`)
+> **Latest stable release: v2.2.3** (2026-12-06, commit `f906b0be`)
 >
 > APK: [Rikkahub-M-2.2.3.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v2.2.3/Rikkahub-M-2.2.3.apk) · 18.7 MB · universal (arm64-v8a + x86_64)
 >
 > SHA-256: `19da1aadafabb3d05e5a8557d47a834e1d64bc860e2367f29be4291cdaeb62bd`
 >
-> Summary: the daily quote now looks up timely material before writing, rotates across six themes, avoids generic slogans, and falls back offline when search fails.
+> Summary: see the release notes for this version.
 >
 > Details: [v2.2.3 release notes](docs/releases/2.2.3.md).
 <!-- RELEASE-BLOCK:END -->
