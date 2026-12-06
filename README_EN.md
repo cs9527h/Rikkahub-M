@@ -9,15 +9,15 @@ Connect your preferred models, build personal assistants, and bring conversation
 [Download](https://github.com/cs9527h/Rikkahub-M/releases) · [Changelog](CHANGELOG_MATE.md) · [User guide](docs/MATE_USER_GUIDE.md) · [Issues](https://github.com/cs9527h/Rikkahub-M/issues)
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **Latest stable release: v2.2.3** (2026-12-06, commit `f906b0be`)
+> **Latest stable release: v2.2.4** (2026-12-06, commit `5f3391d`)
 >
-> APK: [Rikkahub-M-2.2.3.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v2.2.3/Rikkahub-M-2.2.3.apk) · 18.7 MB · universal (arm64-v8a + x86_64)
+> APK: [Rikkahub-M-2.2.4.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v2.2.4/Rikkahub-M-2.2.4.apk) · 18.8 MB · universal (arm64-v8a + x86_64)
 >
-> SHA-256: `19da1aadafabb3d05e5a8557d47a834e1d64bc860e2367f29be4291cdaeb62bd`
+> SHA-256: `479897098e72d730ff415a18f07e353ff24dc85db6bb39c7b78c870c07b8ab1d`
 >
-> Summary: see the release notes for this version.
+> Summary: The same persona and relationship memory carry over, so a new chat no longer feels like a stranger; “continue” or “where are we?” picks up the recent task.
 >
-> Details: [v2.2.3 release notes](docs/releases/2.2.3.md).
+> Details: [v2.2.4 release notes](docs/releases/2.2.4.md).
 <!-- RELEASE-BLOCK:END -->
 
 ## Getting started

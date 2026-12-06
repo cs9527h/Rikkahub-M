@@ -3,10 +3,6 @@ name: Rikkahub-M release
 on:
   workflow_dispatch:
     inputs:
-      publish_release:
-        description: 'Publish a GitHub Release with the signed APKs'
-        type: boolean
-        default: false
       prerelease:
         description: 'Publish as pre-release (default is stable after all automated checks pass)'
         type: boolean
@@ -365,32 +361,46 @@ jobs:
   publish:
     name: Publish GitHub Release
     needs: [build, upgrade]
-    # issue #822：REST dispatch 后 `inputs` 与 `github.event.inputs` 都可能为空，
-    # 任何「按 input 开关发布」的条件都恒假。改为：显式 dispatch 一个稳定版且
-    # build + upgrade 全绿即发布；内部候选（skip_instrumented=true）会跳过 upgrade，
-    # needs.upgrade.result 不是 success，仍然发不出去。
-    # 2026-12-06 2.2.4 实测：REST/CLI 派发的布尔 input 在 if 里恒为 false（#822 的同一类问题），
-    # 曾导致 build+upgrade 全绿但 publish 被跳过。发布与否只由「dispatch + 两个门禁全绿」决定：
-    # 内部候选（skip_instrumented=true）会跳过 upgrade，needs.upgrade.result 不是 success，仍然发不出去。
-    # 2026-12-06 2.2.4 实测：REST/CLI 派发的 inputs 若以布尔发送，GitHub 会静默丢弃整个 inputs 对象，
-    # 此时 `github.event.inputs.publish_release != 'false'` 里 null 与 'false' 都转成 0，反而判假，
-    # 于是 build + upgrade 全绿却跳过发布。改为显式接收字符串 'true'（dispatcher 传 "true"）。
-    if: needs.build.result == 'success' && needs.upgrade.result == 'success' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && (inputs.publish_release == true || github.event.inputs.publish_release == 'true' || vars.RM_PUBLISH_NOW == 'true')
+    # 2026-12-06 2.2.4 反复出现 build + upgrade 全绿但 job 级 if 仍把 publish 判成 skipped。
+    # 不再依赖 job 级表达式聚合 needs/inputs/vars：job 永远进入，第一步用 shell 显式求值并打印
+    # 全部输入，后续每个步骤只在 gate=true 时执行。内部候选（skip_instrumented=true）会让
+    # upgrade=skipped，gate 自然为 false；push 构建同理，不会发布。
+    # job 级只保留 push / dispatch-on-master 两道入口；是否真正发布仍由 shell gate 判断。
+    if: always() && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - name: Evaluate publish gate
+        id: gate
+        env:
+          BUILD_RESULT: ${{ needs.build.result }}
+          UPGRADE_RESULT: ${{ needs.upgrade.result }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          publish=false
+          if [ "$BUILD_RESULT" = success ] && [ "$UPGRADE_RESULT" = success ] \
+             && [ "$EVENT_NAME" = workflow_dispatch ] && [ "$REF" = refs/heads/master ]; then
+            publish=true
+          fi
+          echo "build=$BUILD_RESULT upgrade=$UPGRADE_RESULT event=$EVENT_NAME ref=$REF -> publish=$publish"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
       # gh CLI 在没有 .git 的目录里无法推断仓库，必须 checkout（或显式 --repo）
       - uses: actions/checkout@v4
+        if: steps.gate.outputs.publish == 'true'
         with:
           fetch-depth: 0
           # RM-074：发布 job 只用 GH_TOKEN 环境变量调用 gh，git 不需要写凭据
           persist-credentials: false
       - uses: actions/download-artifact@v4
+        if: steps.gate.outputs.publish == 'true'
         with:
           name: Rikkahub-M-signed-apk
           path: dist
       - name: Render user-facing release notes
+        if: steps.gate.outputs.publish == 'true'
         run: |
           set -euo pipefail
           python3 scripts/user_release_notes.py "$VERSION" > "$RUNNER_TEMP/release-notes.md"
@@ -406,6 +416,7 @@ jobs:
           PY
           cp "$RUNNER_TEMP/release-notes.md" release-notes.md
       - name: Require domestic mirror credentials for stable release
+        if: steps.gate.outputs.publish == 'true'
         env:
           MIRROR_SSH_KEY: ${{ secrets.MIRROR_SSH_KEY }}
           PRERELEASE: ${{ inputs.prerelease }}
@@ -418,7 +429,7 @@ jobs:
       - name: Register release version before it is downloadable
         # APK 一旦能从 GitHub 下载，用户就可能立刻打开并上报；必须先把版本写进服务端
         # released_versions，否则这次上报会被当成未登记版本丢弃，当天也不会重试。
-        if: ${{ !contains(env.VERSION, '-') }}
+        if: steps.gate.outputs.publish == 'true' && !contains(env.VERSION, '-')
         env:
           MIRROR_SSH_KEY: ${{ secrets.MIRROR_SSH_KEY }}
           MIRROR_HOST: ${{ secrets.MIRROR_HOST }}
@@ -447,6 +458,7 @@ jobs:
           PY
 
       - name: Publish verified release
+        if: steps.gate.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -503,7 +515,7 @@ jobs:
           fi
       - name: Publish and verify domestic update mirror
         # Stable releases require both sources; never publish an internal candidate to the mirror.
-        if: ${{ inputs.prerelease != true }}
+        if: steps.gate.outputs.publish == 'true' && inputs.prerelease != true
         env:
           MIRROR_SSH_KEY: ${{ secrets.MIRROR_SSH_KEY }}
           MIRROR_HOST: ${{ secrets.MIRROR_HOST }}

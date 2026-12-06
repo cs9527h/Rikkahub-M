@@ -9,15 +9,15 @@
 [下載安裝](https://github.com/cs9527h/Rikkahub-M/releases) · [更新日誌](CHANGELOG_MATE.md) · [使用指南](docs/MATE_USER_GUIDE.md) · [回報問題](https://github.com/cs9527h/Rikkahub-M/issues)
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v2.2.3**（2026-12-06，commit `f906b0be`）
+> **最新正式版：v2.2.4**（2026-12-06，commit `5f3391d`）
 >
-> 安裝包：[Rikkahub-M-2.2.3.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v2.2.3/Rikkahub-M-2.2.3.apk) · 18.7 MB · universal（arm64-v8a + x86_64）
+> 安裝包：[Rikkahub-M-2.2.4.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v2.2.4/Rikkahub-M-2.2.4.apk) · 18.8 MB · universal（arm64-v8a + x86_64）
 >
-> SHA-256：`19da1aadafabb3d05e5a8557d47a834e1d64bc860e2367f29be4291cdaeb62bd`
+> SHA-256：`479897098e72d730ff415a18f07e353ff24dc85db6bb39c7b78c870c07b8ab1d`
 >
-> 本版摘要：每日一句会先联网找当天素材，再交给 AI 写；节气、冷知识、诗句、生活观察等六类轮换，不再每天重复励志句。
+> 本版摘要：同一個人格、同一份關係認知，接著上一段活繼續。新對話只說一句「你好」也不再像陌生人；「繼續吧」「目前進度怎麼樣」能接上最近的任務。
 >
-> 完整說明見 [v2.2.3 更新日誌](docs/releases/2.2.3.md)。
+> 完整說明見 [v2.2.4 更新日誌](docs/releases/2.2.4.md)。
 <!-- RELEASE-BLOCK:END -->
 
 ## 快速開始

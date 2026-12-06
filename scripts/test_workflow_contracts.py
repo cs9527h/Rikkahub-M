@@ -34,12 +34,14 @@ class WorkflowContractsTest(unittest.TestCase):
         self.assertIsNotNone(needs)
         self.assertEqual({"build", "upgrade"}, {value.strip() for value in needs[1].split(",")})
         self.assertNotIn("continue-on-error:", RELEASE)
-        self.assertIn("needs.build.result == 'success'", publish)
-        self.assertIn("needs.upgrade.result == 'success'", publish)
-        self.assertNotIn("always()", publish)
+        self.assertIn('[ "$BUILD_RESULT" = success ]', publish)
+        self.assertIn('[ "$UPGRADE_RESULT" = success ]', publish)
+        self.assertIn("steps.gate.outputs.publish == 'true'", publish)
         self.assertIn("github.ref == 'refs/heads/master'", publish)
-        self.assertIn("inputs.publish_release == true", publish)
-        self.assertIn("github.event_name == 'workflow_dispatch'", publish)
+        self.assertIn('[ "$EVENT_NAME" = workflow_dispatch ]', publish)
+        self.assertIn('[ "$REF" = refs/heads/master ]', publish)
+        # job 级表达式不再直接决定发布；发布由 gate 步骤统一求值，避免整 job 被 skipped
+        self.assertNotIn("inputs.publish_release", publish)
 
     def test_candidate_build_may_skip_emulator_but_can_never_publish(self):
         """内部测试候选允许跳过模拟器，但跳过模拟器后必须不可能发布正式版。"""
@@ -51,8 +53,9 @@ class WorkflowContractsTest(unittest.TestCase):
         self.assertIn("inputs.skip_instrumented != true", upgrade)
         # 发布链依赖 upgrade 成功，而 upgrade 被同一开关关掉 -> 跳过模拟器的候选永远发不了版
         publish = job(RELEASE, "publish")
-        self.assertIn("needs.upgrade.result == 'success'", publish)
-        self.assertIn("inputs.publish_release == true", publish)
+        self.assertIn('[ "$UPGRADE_RESULT" = success ]', publish)
+        self.assertIn("steps.gate.outputs.publish == 'true'", publish)
+        self.assertNotIn("inputs.publish_release", publish)
 
     def test_release_push_runs_skip_when_the_commit_is_already_superseded(self):
         """过期的主线提交不该再花 30 分钟签名构建（47127435358 排队 18 分钟后已过期）。"""
@@ -82,7 +85,7 @@ class WorkflowContractsTest(unittest.TestCase):
         self.assertIn("github.event_name == 'workflow_dispatch'", upgrade)
         # 门禁本身不能因此放松：publish 仍然要求 build 与 upgrade 都成功。
         publish = job(RELEASE, "publish")
-        self.assertIn("needs.upgrade.result == 'success'", publish)
+        self.assertIn('[ "$UPGRADE_RESULT" = success ]', publish)
 
     def test_stable_release_uses_automated_gates_and_keeps_pinned_source(self):
         publish = job(RELEASE, "publish")
