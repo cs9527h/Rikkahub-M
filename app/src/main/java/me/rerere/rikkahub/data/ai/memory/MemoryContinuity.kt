@@ -276,7 +276,7 @@ internal suspend fun buildRecentContinuity(
         )
     }.getOrNull().orEmpty()
     val eligible = threads.filter { thread ->
-        thread.updatedAt in (now - RECENT_WINDOW_MS)..now &&
+        thread.updatedAt in (now - RECENT_WINDOW_MS)..(now + CLOCK_SKEW_MS) &&
             thread.messages.isNotEmpty() &&
             thread.matchesWorkspaceOf(assistant) &&
             !thread.consolidated
@@ -304,6 +304,7 @@ private const val RECENT_MAX_THREADS = 2
 private const val RECENT_MAX_MESSAGES = 4
 private const val RECENT_MESSAGE_CHARS = 420
 private const val RECENT_WINDOW_MS = 14L * 24 * 60 * 60 * 1_000
+private const val CLOCK_SKEW_MS = 5_000L
 private const val RECENT_CUE_WINDOW_MS = 3L * 24 * 60 * 60 * 1_000
 
 /** 一句话表示“接着刚才的活干”，不点名主题时也允许带出最近任务，但只带最近三天内的。 */
