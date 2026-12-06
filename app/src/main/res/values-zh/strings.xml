@@ -2203,7 +2203,7 @@
   <string name="setting_model_page_daily_quote_model">生成模型</string>
   <string name="setting_model_page_daily_quote_model_desc">每天只请求一次，用于生成这句短话</string>
   <string name="setting_model_page_daily_quote_follow_fast">跟随快速模型</string>
-  <string name="daily_quote_prompt">用%1$s写一句适合%2$s的新鲜短句，给聊天应用抽屉用。控制在两行以内；不要引号、emoji、话题标签和解释。</string>
+  <string name="daily_quote_prompt">用%1$s写一句适合聊天应用抽屉的新鲜短句。控制在三行以内；不要引号、emoji、话题标签和解释，也不要写深夜、白天、清晨、中午等时段。</string>
   <string name="feedback_user">用户</string>
   <string name="stats_page_source_daily_quote">每日一句</string>
   <string name="feedback_admin_tab_archive">已归档</string>

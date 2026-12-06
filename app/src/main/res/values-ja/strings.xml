@@ -2205,7 +2205,7 @@
   <string name="setting_model_page_daily_quote_model_desc">1日1回だけ生成に使用</string>
   <string name="setting_model_page_daily_quote_follow_fast">高速モデルに従う</string>
   <string name="feedback_user">ユーザー</string>
-  <string name="daily_quote_prompt">チャットアプリのドロワー用に、%2$sに合う新鮮で具体的な一文を%1$sで書いてください。2行以内。引用符、絵文字、ハッシュタグ、説明は不要です。</string>
+  <string name="daily_quote_prompt">チャットアプリのドロワー用に、新鮮で具体的な一文を%1$sで書いてください。3行以内。引用符、絵文字、ハッシュタグ、説明、時間帯の表現は不要です。</string>
   <string name="stats_page_source_daily_quote">今日のひとこと</string>
   <string name="feedback_admin_tab_archive">アーカイブ</string>
   <string name="feedback_admin_archive_empty">アーカイブされたフィードバックはありません</string>

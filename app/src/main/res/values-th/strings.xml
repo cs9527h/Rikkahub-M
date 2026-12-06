@@ -2204,7 +2204,7 @@
   <string name="setting_model_page_daily_quote_model_desc">ใช้วันละครั้งเท่านั้น</string>
   <string name="setting_model_page_daily_quote_follow_fast">ตามโมเดลเร็ว</string>
   <string name="feedback_user">ผู้ใช้</string>
-  <string name="daily_quote_prompt">เขียนประโยคใหม่ที่เจาะจงเป็น%1$sสำหรับแผงแชต ให้เหมาะกับ%2$s ภายในสองบรรทัด ไม่ต้องมีเครื่องหมายคำพูด อีโมจิ แฮชแท็ก หรือคำอธิบาย</string>
+  <string name="daily_quote_prompt">เขียนประโยคใหม่ที่เจาะจงเป็น%1$sสำหรับแผงแชต ภายในสามบรรทัดสั้น ไม่ต้องมีเครื่องหมายคำพูด อีโมจิ แฮชแท็ก คำอธิบาย หรือการเอ่ยถึงช่วงเวลา</string>
   <string name="stats_page_source_daily_quote">คำคมประจำวัน</string>
   <string name="feedback_admin_tab_archive">เก็บถาวร</string>
   <string name="feedback_admin_archive_empty">ยังไม่มีความคิดเห็นที่เก็บถาวร</string>

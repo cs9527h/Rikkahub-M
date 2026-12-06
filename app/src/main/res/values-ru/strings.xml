@@ -2205,7 +2205,7 @@
   <string name="setting_model_page_daily_quote_model_desc">Используется раз в день</string>
   <string name="setting_model_page_daily_quote_follow_fast">Как быстрая модель</string>
   <string name="feedback_user">Пользователь</string>
-  <string name="daily_quote_prompt">Напишите свежее конкретное предложение на %1$s для боковой панели чата, подходящее для %2$s. Не более двух строк; без кавычек, эмодзи, хештегов и пояснений.</string>
+  <string name="daily_quote_prompt">Напишите свежее конкретное предложение на %1$s для боковой панели чата. Не более трёх коротких строк; без кавычек, эмодзи, хештегов, пояснений и упоминаний времени суток.</string>
   <string name="stats_page_source_daily_quote">Фраза дня</string>
   <string name="feedback_admin_tab_archive">Архив</string>
   <string name="feedback_admin_archive_empty">Архивных отзывов нет</string>

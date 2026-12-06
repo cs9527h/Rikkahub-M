@@ -86,7 +86,6 @@ class DailyQuotePromptTest {
     fun `direction includes previous line and overrides old tone`() {
         val direction = DailyQuotePrompt.direction(
             date = date,
-            period = "中午",
             theme = DailyQuoteTheme.SCIENCE,
             previousText = "相信自己，你可以的",
         )
@@ -95,5 +94,14 @@ class DailyQuotePromptTest {
         assertTrue(direction.contains("Do not reuse"))
         assertTrue(direction.contains("相信自己，你可以的"))
         assertTrue(direction.contains("science or nature fact"))
+        assertTrue(direction.contains("Never mention the time of day"))
+        assertTrue(direction.contains("three short lines"))
+    }
+
+    @Test
+    fun `sanitize cuts at a sentence boundary instead of trailing off`() {
+        val raw = "这是第一句完整的话。这是第二句很长的话，不应该被截断到一半才结束。"
+        val result = DailyQuotePrompt.sanitize(raw, maxChars = 42)
+        assertEquals("这是第一句完整的话。", result)
     }
 }

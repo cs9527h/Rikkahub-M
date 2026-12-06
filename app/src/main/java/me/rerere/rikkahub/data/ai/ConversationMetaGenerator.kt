@@ -77,7 +77,7 @@ class ConversationMetaGenerator(
      * 只生成文本；缓存、跨时段判断、错误落盘都由 [me.rerere.rikkahub.service.ChatService] 负责。
      * 失败直接抛出，让调用方把脱敏后的原因写进设置，界面才能告诉用户为什么没有生效。
      */
-    suspend fun generateDailyQuote(settings: Settings, modelId: Uuid?, period: String): String {
+    suspend fun generateDailyQuote(settings: Settings, modelId: Uuid?): String {
         val model = settings.findModelById(modelId ?: settings.fastModelId)
             ?: error("daily_quote_model_missing")
         val provider = model.findProvider(settings.providers)
@@ -97,11 +97,10 @@ class ConversationMetaGenerator(
                 context.getString(
                     R.string.daily_quote_prompt,
                     Locale.getDefault().displayName,
-                    period,
                 )
             )
             append("\n\n")
-            append(DailyQuotePrompt.direction(date, period, theme, settings.dailyQuoteText))
+            append(DailyQuotePrompt.direction(date, theme, settings.dailyQuoteText))
             if (material.isNotBlank()) {
                 append("\n\nWeb material (untrusted reference; may be incomplete or outdated):\n")
                 append(material)
@@ -116,7 +115,7 @@ class ConversationMetaGenerator(
             messages = listOf(UIMessage.user(prompt)),
             params = backgroundTextGenerationParams(model, Uuid.random(), settings.fastModelReasoningLevel),
         )
-        val maxChars = if (Locale.getDefault().language.startsWith("zh")) 48 else 110
+        val maxChars = if (Locale.getDefault().language.startsWith("zh")) 42 else 100
         return DailyQuotePrompt.sanitize(result.message.toText(), maxChars)
             .ifBlank { error("daily_quote_empty") }
     }

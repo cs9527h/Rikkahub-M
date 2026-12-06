@@ -2202,7 +2202,7 @@
   <string name="setting_model_page_daily_quote_model">Quote model</string>
   <string name="setting_model_page_daily_quote_model_desc">Used once a day to write the quote</string>
   <string name="setting_model_page_daily_quote_follow_fast">Follow fast model</string>
-  <string name="daily_quote_prompt">Write one fresh, specific sentence in %1$s for the chat app drawer, suitable for %2$s. Keep it within two lines; no quotes, emoji, hashtags or explanation.</string>
+  <string name="daily_quote_prompt">Write one fresh, specific sentence in %1$s for the chat app drawer. Keep it within three short lines; no quotes, emoji, hashtags, explanation, or any mention of the time of day.</string>
   <string name="feedback_user">User</string>
   <string name="stats_page_source_daily_quote">Daily quote</string>
   <string name="feedback_admin_tab_archive">Archived</string>

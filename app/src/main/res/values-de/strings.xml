@@ -2205,7 +2205,7 @@
   <string name="setting_model_page_daily_quote_model_desc">Wird einmal täglich genutzt</string>
   <string name="setting_model_page_daily_quote_follow_fast">Schnellem Modell folgen</string>
   <string name="feedback_user">Nutzer</string>
-  <string name="daily_quote_prompt">Schreibe einen frischen, konkreten Satz in %1$s für die Seitenleiste einer Chat-App, passend für %2$s. Höchstens zwei Zeilen; ohne Anführungszeichen, Emoji, Hashtags oder Erklärung.</string>
+  <string name="daily_quote_prompt">Schreibe einen frischen, konkreten Satz in %1$s für die Seitenleiste einer Chat-App. Höchstens drei kurze Zeilen; ohne Anführungszeichen, Emoji, Hashtags, Erklärung oder Tageszeitangaben.</string>
   <string name="stats_page_source_daily_quote">Täglicher Spruch</string>
   <string name="feedback_admin_tab_archive">Archiviert</string>
   <string name="feedback_admin_archive_empty">Kein archiviertes Feedback</string>

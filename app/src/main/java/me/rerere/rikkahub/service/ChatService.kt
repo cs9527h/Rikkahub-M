@@ -1267,9 +1267,8 @@ class ChatService(
             }
             val attemptAt = System.currentTimeMillis()
             settingsStore.update { it.copy(dailyQuoteAttemptAt = attemptAt) }
-            val period = DailyQuoteSlots.periodLabel(Instant.now())
             val text = try {
-                metaGenerator.generateDailyQuote(current, modelId, period)
+                metaGenerator.generateDailyQuote(current, modelId)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Throwable) {

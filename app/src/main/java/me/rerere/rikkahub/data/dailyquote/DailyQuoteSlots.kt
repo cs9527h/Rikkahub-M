@@ -14,16 +14,15 @@ import java.time.format.DateTimeFormatter
 object DailyQuoteSlots {
     private val DAY = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
-    /** 当前时段的稳定键：日期 + AM/PM，换日或过中午都会变。 */
+    /** 提示词改版时递增，让旧缓存自然失效并重新生成一次。 */
+    private const val CACHE_REVISION = "p2"
+
+    /** 当前时段的稳定键：日期 + AM/PM + 提示词版本，换日或过中午都会变。 */
     fun slotKey(instant: Instant, zone: ZoneId = ZoneId.systemDefault()): String {
         val time = instant.atZone(zone)
         val half = if (time.hour < 12) "AM" else "PM"
-        return "${time.format(DAY)}-$half"
+        return "${time.format(DAY)}-$half-$CACHE_REVISION"
     }
-
-    /** 中文提示词里的时段描述，不参与键计算。 */
-    fun periodLabel(instant: Instant, zone: ZoneId = ZoneId.systemDefault()): String =
-        if (instant.atZone(zone).hour < 12) "中午" else "深夜"
 
     /** 距离下一个时段边界（下一个 00:00 或 12:00）还有多少毫秒，至少 1 分钟。 */
     fun millisUntilNextSlot(instant: Instant, zone: ZoneId = ZoneId.systemDefault()): Long {

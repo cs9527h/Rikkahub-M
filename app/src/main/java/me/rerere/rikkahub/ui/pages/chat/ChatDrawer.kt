@@ -275,7 +275,7 @@ fun ChatDrawerContent(
                         Text(
                             text = dailyQuote,
                             style = MaterialTheme.typography.labelMedium,
-                            maxLines = 2,
+                            maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.clickable {
                                 navController.navigate(Screen.SettingDailyQuote)

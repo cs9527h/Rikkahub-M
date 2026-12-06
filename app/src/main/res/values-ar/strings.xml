@@ -2205,7 +2205,7 @@
   <string name="setting_model_page_daily_quote_model_desc">يُستخدم مرة واحدة يوميًا</string>
   <string name="setting_model_page_daily_quote_follow_fast">اتباع النموذج السريع</string>
   <string name="feedback_user">مستخدم</string>
-  <string name="daily_quote_prompt">اكتب جملة جديدة ومحددة بـ%1$s لتطبيق محادثة، مناسبة لـ%2$s. اجعلها في سطرين كحد أقصى؛ دون اقتباسات أو رموز أو وسوم أو شرح.</string>
+  <string name="daily_quote_prompt">اكتب جملة جديدة ومحددة بـ%1$s لتطبيق محادثة. اجعلها في ثلاثة أسطر قصيرة كحد أقصى؛ دون اقتباسات أو رموز أو وسوم أو شرح، ودون ذكر وقت اليوم.</string>
   <string name="stats_page_source_daily_quote">عبارة اليوم</string>
   <string name="feedback_admin_tab_archive">المؤرشفة</string>
   <string name="feedback_admin_archive_empty">لا توجد ملاحظات مؤرشفة</string>

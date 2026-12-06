@@ -2204,7 +2204,7 @@
   <string name="setting_model_page_daily_quote_model_desc">每天只請求一次</string>
   <string name="setting_model_page_daily_quote_follow_fast">跟隨快速模型</string>
   <string name="feedback_user">使用者</string>
-  <string name="daily_quote_prompt">用%1$s寫一句適合%2$s的新鮮短句，給聊天應用抽屜用。控制在兩行以內；不要引號、emoji、話題標籤與解釋。</string>
+  <string name="daily_quote_prompt">用%1$s寫一句適合聊天應用抽屜的新鮮短句。控制在三行以內；不要引號、emoji、話題標籤與解釋，也不要寫深夜、白天、清晨、中午等時段。</string>
   <string name="stats_page_source_daily_quote">每日一句</string>
   <string name="feedback_admin_tab_archive">已封存</string>
   <string name="feedback_admin_archive_empty">尚無已封存意見</string>

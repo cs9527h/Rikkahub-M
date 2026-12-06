@@ -16,14 +16,14 @@ class DailyQuoteSlotsTest {
 
     @Test
     fun `before noon and after noon are different slots on the same day`() {
-        assertEquals("2026-12-06-AM", DailyQuoteSlots.slotKey(at(11, 59), zone))
-        assertEquals("2026-12-06-PM", DailyQuoteSlots.slotKey(at(12, 0), zone))
-        assertEquals("2026-12-06-PM", DailyQuoteSlots.slotKey(at(23, 59), zone))
+        assertEquals("2026-12-06-AM-p2", DailyQuoteSlots.slotKey(at(11, 59), zone))
+        assertEquals("2026-12-06-PM-p2", DailyQuoteSlots.slotKey(at(12, 0), zone))
+        assertEquals("2026-12-06-PM-p2", DailyQuoteSlots.slotKey(at(23, 59), zone))
     }
 
     @Test
     fun `midnight starts the next day slot`() {
-        assertEquals("2026-12-07-AM", DailyQuoteSlots.slotKey(at(0, 0, day = 7), zone))
+        assertEquals("2026-12-07-AM-p2", DailyQuoteSlots.slotKey(at(0, 0, day = 7), zone))
     }
 
     @Test
@@ -39,11 +39,5 @@ class DailyQuoteSlotsTest {
     fun `delay is never shorter than a minute`() {
         val justBefore = at(11, 59, second = 59).plusMillis(900)
         assertTrue(DailyQuoteSlots.millisUntilNextSlot(justBefore, zone) >= 60_000L)
-    }
-
-    @Test
-    fun `period label follows local hour`() {
-        assertEquals("中午", DailyQuoteSlots.periodLabel(at(11), zone))
-        assertEquals("深夜", DailyQuoteSlots.periodLabel(at(12), zone))
     }
 }
