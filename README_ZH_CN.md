@@ -3,15 +3,15 @@
 简体中文是项目默认语言，完整介绍请看 [项目首页 README.md](README.md)。
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v2.2.1**（2026-12-06，commit `ef7acc1e`）
+> **最新正式版：v2.2.2**（2026-12-06，commit `320c4b23`）
 >
-> 安装包：[Rikkahub-M-2.2.1.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v2.2.1/Rikkahub-M-2.2.1.apk) · 18.7 MB · universal（arm64-v8a + x86_64）
+> 安装包：[Rikkahub-M-2.2.2.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v2.2.2/Rikkahub-M-2.2.2.apk) · 18.7 MB · universal（arm64-v8a + x86_64）
 >
-> SHA-256：`fb4a7ceb6c7db5ea214d0545022935cd7a1688f18e76fef9c8d854b72a9d9e70`
+> SHA-256：`163fe5c9eb9ea1d4a11104d77dd391332d1bcfdfeacdcd7d60ebd70ceb0202a2`
 >
-> 本版摘要：补上反馈归档的后台恢复入口，其余与 2.2.0 一致。
+> 本版摘要：会话标题恢复左对齐并在选中胶囊内垂直居中；每日一句每天 12:00/00:00 两次刷新；消息菜单改为 2×3；预制扩展只保留微信读书与数据分析。
 >
-> 完整说明见 [v2.2.1 更新日志](docs/releases/2.2.1.md)。
+> 完整说明见 [v2.2.2 更新日志](docs/releases/2.2.2.md)。
 <!-- RELEASE-BLOCK:END -->
 
 语言：[简体中文（默认）](README.md) · [English](README_EN.md) · [繁體中文](README_ZH_TW.md)
