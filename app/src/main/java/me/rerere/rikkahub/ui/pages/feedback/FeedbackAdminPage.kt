@@ -46,6 +46,7 @@ import kotlinx.coroutines.launch
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.feedback.Announcement
+import me.rerere.rikkahub.data.feedback.ArchivedFeedbackItem
 import me.rerere.rikkahub.data.feedback.AdminFeedbackItem
 import me.rerere.rikkahub.data.feedback.FeedbackItem
 import me.rerere.rikkahub.data.feedback.FeedbackRepository
@@ -80,6 +81,8 @@ fun FeedbackAdminPage() {
     var feedbackItems by remember { mutableStateOf<List<AdminFeedbackItem>>(emptyList()) }
     var stats by remember { mutableStateOf(FeedbackStats()) }
     var announcements by remember { mutableStateOf<List<Announcement>>(emptyList()) }
+    var archiveItems by remember { mutableStateOf<List<ArchivedFeedbackItem>>(emptyList()) }
+    var restoringId by remember { mutableStateOf<Long?>(null) }
     var loading by remember { mutableStateOf(false) }
     var showAnnouncementEditor by remember { mutableStateOf<Announcement?>(null) }
     var showNewAnnouncement by remember { mutableStateOf(false) }
@@ -95,9 +98,14 @@ fun FeedbackAdminPage() {
                     authFailed = false
                 }
                 .onFailure { authFailed = true }
-        } else {
+        } else if (tab == 1) {
             repository.adminAnnouncements()
                 .onSuccess { announcements = it; authFailed = false }
+                .onFailure { authFailed = true }
+        } else {
+            // 180 天到期归档的反馈：默认不展示，需要时手动恢复
+            repository.adminArchive()
+                .onSuccess { archiveItems = it; authFailed = false }
                 .onFailure { authFailed = true }
         }
         loading = false
@@ -183,6 +191,11 @@ fun FeedbackAdminPage() {
                         onClick = { tab = 1 },
                         text = { Text(stringResource(R.string.feedback_announcements)) },
                     )
+                    Tab(
+                        selected = tab == 2,
+                        onClick = { tab = 2 },
+                        text = { Text(stringResource(R.string.feedback_admin_tab_archive)) },
+                    )
                 }
                 if (tab == 0) {
                     OutlinedTextField(
@@ -247,7 +260,7 @@ fun FeedbackAdminPage() {
                         }
                     }
 
-                    else -> LazyColumn(
+                    tab == 1 -> LazyColumn(
                         Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
@@ -276,6 +289,36 @@ fun FeedbackAdminPage() {
                                 onDelete = {
                                     scope.launch {
                                         repository.adminDeleteAnnouncement(announcement.id).onSuccess { loadRest() }
+                                    }
+                                },
+                            )
+                        }
+                    }
+
+                    else -> LazyColumn(
+                        Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value),
+                    ) {
+                        if (archiveItems.isEmpty()) {
+                            item("archive-empty") {
+                                Text(
+                                    text = stringResource(R.string.feedback_admin_archive_empty),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        items(archiveItems, key = { it.archiveId }) { item ->
+                            ArchivedFeedbackCard(
+                                item = item,
+                                restoring = restoringId == item.archiveId,
+                                onRestore = {
+                                    scope.launch {
+                                        restoringId = item.archiveId
+                                        repository.adminRestoreArchive(item.archiveId)
+                                            .onSuccess { loadRest() }
+                                            .onFailure { authFailed = true }
+                                        restoringId = null
                                     }
                                 },
                             )
@@ -732,6 +775,47 @@ private fun AdminAttachmentImage(repository: FeedbackRepository, feedbackId: Lon
                 contentDescription = null,
                 modifier = Modifier.padding(horizontal = 16.dp).size(200.dp),
             )
+        }
+    }
+}
+
+
+@Composable
+private fun ArchivedFeedbackCard(
+    item: ArchivedFeedbackItem,
+    restoring: Boolean,
+    onRestore: () -> Unit,
+) {
+    FeedbackBlock(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.padding(RmSpace.Lg.value),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
+                FeedbackStatusBadge(item.statusEnum)
+                Text(
+                    text = feedbackCategoryLabel(item.categoryEnum),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = formatFeedbackTime(item.archivedAt),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            item.title?.takeIf { it.isNotBlank() }?.let {
+                Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Text(item.excerpt, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = stringResource(R.string.feedback_number, item.publicId),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextButton(enabled = !restoring, onClick = onRestore) {
+                Text(stringResource(R.string.feedback_admin_restore))
+            }
         }
     }
 }

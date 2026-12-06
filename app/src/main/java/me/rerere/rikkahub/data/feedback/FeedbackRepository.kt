@@ -135,6 +135,12 @@ class FeedbackRepository(
         before: Long? = null,
     ): Result<AdminFeedbackListResponse> = withAdmin { api.adminList(it, status, category, query, before = before) }
 
+    suspend fun adminArchive(): Result<List<ArchivedFeedbackItem>> =
+        withAdmin { api.adminArchive(it).items }
+
+    suspend fun adminRestoreArchive(archiveId: Long): Result<FeedbackItem> =
+        withAdmin { api.adminRestoreArchive(it, archiveId) }
+
     suspend fun adminDetail(feedbackId: Long): Result<FeedbackItem> = withAdmin { api.adminDetail(it, feedbackId) }
 
     suspend fun adminReply(feedbackId: Long, body: String): Result<FeedbackItem> =

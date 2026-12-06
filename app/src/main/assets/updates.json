@@ -1,7 +1,18 @@
 {
   "format": 1,
-  "updatedAt": "2026-12-06T12:00:00Z",
+  "updatedAt": "2026-12-06T02:00:00Z",
   "releases": [
+    {
+      "version": "2.2.1",
+      "tag": "v2.2.1",
+      "title": "Rikkahub-M 2.2.1：补上归档反馈的后台恢复入口。",
+      "summary": "补上反馈归档的后台恢复入口，其余与 2.2.0 一致。",
+      "body": "### 优化\n\n- 反馈管理新增「已归档」标签页：180 天到期归档的反馈可整条恢复，恢复后编号、查询凭证、开发者回复与截图都保留\n- 会话标题居中、每日一句、公开反馈可点开看回复等 2.2.0 改动全部保留\n\n### 其他\n\n- 版本 2.2.1 / versionCode 95；包名 com.rikkahub.mate、签名与 2.2.0 一致，可直接覆盖安装",
+      "publishedAt": "2026-12-06T02:00:00Z",
+      "prerelease": false,
+      "source": "bundled",
+      "featured": true
+    },
     {
       "version": "2.2.0",
       "tag": "v2.2.0",
@@ -11,7 +22,7 @@
       "publishedAt": "2026-12-06T12:00:00Z",
       "prerelease": false,
       "source": "bundled",
-      "featured": true
+      "featured": false
     },
     {
       "version": "2.1.2",

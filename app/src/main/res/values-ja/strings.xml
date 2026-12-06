@@ -2207,4 +2207,7 @@
   <string name="feedback_user">ユーザー</string>
   <string name="daily_quote_prompt">%1$sで短い励ましの一文を書いてください。チャットアプリのドロワー用です。18語以内、引用符・絵文字・ハッシュタグなし。</string>
   <string name="stats_page_source_daily_quote">今日のひとこと</string>
+  <string name="feedback_admin_tab_archive">アーカイブ</string>
+  <string name="feedback_admin_archive_empty">アーカイブされたフィードバックはありません</string>
+  <string name="feedback_admin_restore">復元</string>
 </resources>

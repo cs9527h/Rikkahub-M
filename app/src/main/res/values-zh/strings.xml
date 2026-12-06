@@ -2206,4 +2206,7 @@
   <string name="daily_quote_prompt">用%1$s写一句简短的励志话，给聊天应用抽屉用。不超过 20 个字，不要引号、emoji 和话题标签。</string>
   <string name="feedback_user">用户</string>
   <string name="stats_page_source_daily_quote">每日一句</string>
+  <string name="feedback_admin_tab_archive">已归档</string>
+  <string name="feedback_admin_archive_empty">暂无已归档反馈</string>
+  <string name="feedback_admin_restore">恢复</string>
 </resources>

@@ -114,6 +114,26 @@ class FeedbackApi(
 
     // ---- 管理员 ----
 
+    suspend fun adminArchive(adminToken: String, limit: Int = 50): ArchiveListResponse = execute(
+        Request.Builder()
+            .url(
+                url("admin/api/feedback/archive").apply {
+                    addQueryParameter("limit", limit.coerceIn(1, 100).toString())
+                }.build()
+            )
+            .header("Authorization", "Bearer $adminToken")
+            .get()
+            .build(),
+    ) { body -> json.decodeFromString(ArchiveListResponse.serializer(), body) }
+
+    suspend fun adminRestoreArchive(adminToken: String, archiveId: Long): FeedbackItem = execute(
+        Request.Builder()
+            .url(url("admin/api/feedback/archive/$archiveId/restore").build())
+            .header("Authorization", "Bearer $adminToken")
+            .post("{}".toRequestBody(JSON))
+            .build(),
+    ) { body -> json.decodeFromString(FeedbackItem.serializer(), body) }
+
     suspend fun adminList(
         adminToken: String,
         status: String? = null,
