@@ -128,10 +128,17 @@ internal object DailyQuotePrompt {
         line = line.replace(Regex("""\s+"""), " ").trim()
         line = line.trim('"', '\'', '“', '”', '‘', '’', '「', '」', '《', '》', ' ', '#', '*', '-', '—')
         if (line.length > maxChars) {
-            val head = line.take(maxChars)
-            val end = listOf('。', '！', '？', '.', '!', '?').maxOf { head.lastIndexOf(it) }
-            line = if (end >= 0) head.take(end + 1).trim() else head.trimEnd('，', ',', '、', '：', ':', ' ', '—', '-')
-            if (line.isNotEmpty() && line.last() !in "。！？!?") line += "。"
+            val complete = buildString {
+                for (sentence in line.split(Regex("(?<=[。！？.!?])"))) {
+                    if (length + sentence.length > maxChars) break
+                    append(sentence)
+                }
+            }
+            line = if (complete.isNotBlank()) {
+                complete.trim()
+            } else {
+                line.take(maxChars).trimEnd('，', ',', '、', '：', ':', ' ', '—', '-')
+            }
         }
         return line.trim()
     }
