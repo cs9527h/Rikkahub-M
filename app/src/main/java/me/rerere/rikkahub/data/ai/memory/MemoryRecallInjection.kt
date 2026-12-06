@@ -61,6 +61,8 @@ internal suspend fun buildRecallInjection(
     tokenBudgetOverride: Int? = null,
     /** 核心关系层已经带过偏好文件时置 false，避免同一段文本在请求里出现两次。 */
     includePreferences: Boolean = true,
+    /** 核心层已经注入过的文件路径；动态层不再重复召回同一份内容。 */
+    excludePaths: Set<String> = emptySet(),
 ): RecallInjection? {
     if (!assistant.enableMemory) return null
     val entries = MemoryScopes.visibleScopes(assistant, conversationId, projectAvailable)
@@ -93,6 +95,7 @@ internal suspend fun buildRecallInjection(
     val focus = RecallEntryFocus.of(query)
     val excerpts = (listOfNotNull(preferences) + merged.files.filter {
         it.path != preferences?.path &&
+            it.path !in excludePaths &&
             (includePreferences || it.path != MemoryFile.PREFERENCES_PATH)
     })
         .mapNotNull { file ->
