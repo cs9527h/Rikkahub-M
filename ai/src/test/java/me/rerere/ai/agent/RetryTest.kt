@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import me.rerere.ai.util.HttpException
 import me.rerere.ai.util.HttpFailureException
+import me.rerere.ai.util.httpStatus
 import me.rerere.ai.util.rateLimitEntitlementException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -147,6 +148,29 @@ class RetryTest {
 
         assertEquals(1, calls)
         assertTrue(error is HttpException)
+    }
+
+    @Test
+    fun `non-retryable 429 entitlement error is not retried`() = runTest {
+        // 账号在这条通道额度为 0：即便被流式路径补上了 429 状态码，retryable=false 也必须
+        // 压过「429 就该重试」的通用规则，不能白等三次退避。
+        var calls = 0
+        val attempts = mutableListOf<RetryAttempt>()
+        val error = runCatching {
+            withRetry(RetryPolicy.NETWORK, onRetry = { attempts += it }) {
+                calls++
+                throw HttpException(
+                    "该账号在此接口的请求额度为 0",
+                    statusCode = 429,
+                    retryable = false,
+                )
+            }
+        }.exceptionOrNull()
+
+        assertEquals(1, calls)
+        assertTrue(attempts.isEmpty())
+        assertTrue(error is HttpException)
+        assertEquals(429, error!!.httpStatus())
     }
 
     @Test

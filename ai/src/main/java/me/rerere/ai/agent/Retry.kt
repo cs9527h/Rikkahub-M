@@ -7,6 +7,7 @@ import kotlinx.coroutines.ensureActive
 import me.rerere.ai.util.httpStatus
 import me.rerere.ai.util.isRetryableHttpStatus
 import me.rerere.ai.util.retryAfterHint
+import me.rerere.ai.util.retryableAllowed
 import java.io.IOException
 import kotlin.math.pow
 import kotlin.random.Random
@@ -79,6 +80,8 @@ data class RetryAttempt(
  */
 fun isRetryableFailure(error: Throwable): Boolean {
     if (error is CancellationException) return false
+    // 显式标记不可重试（额度为 0、账号未开通等）优先于状态码规则：429 也不能再拉起
+    if (!error.retryableAllowed()) return false
     val status = error.httpStatus()
     if (status != null) return isRetryableHttpStatus(status)
     return error is IOException

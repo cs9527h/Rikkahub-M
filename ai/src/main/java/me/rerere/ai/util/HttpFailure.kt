@@ -35,6 +35,23 @@ fun Throwable.httpStatus(): Int? {
     return null
 }
 
+/**
+ * 沿 cause 链判断是否存在被显式标记为「不可重试」的 [HttpException]。
+ *
+ * [HttpException.retryable] 为 false 表示账号没开通/额度为 0 这类再试也不会好的错误；
+ * 即便它带 429/5xx 状态码，重试策略也必须直接放弃，不能按通用状态码规则重新拉起。
+ */
+internal fun Throwable.retryableAllowed(): Boolean {
+    var cursor: Throwable? = this
+    var depth = 0
+    while (cursor != null && depth < MAX_CHAIN_DEPTH) {
+        if (cursor is HttpException && !cursor.retryable) return false
+        cursor = cursor.cause
+        depth++
+    }
+    return true
+}
+
 /** 沿 cause 链找服务端给出的 `Retry-After` */
 internal fun Throwable.retryAfterHint(): Duration? {
     var cursor: Throwable? = this
