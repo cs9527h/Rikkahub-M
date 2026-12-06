@@ -55,7 +55,8 @@ class ConversationItemAlignmentTest {
         }
 
         val item = compose.onNodeWithTag(itemTag).getUnclippedBoundsInRoot()
-        val title = compose.onNodeWithTag("conversation_title").getUnclippedBoundsInRoot()
+        val title = compose.onNodeWithTag("conversation_title", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
         val leftInset = title.left - item.left
         assertTrue("标题必须左对齐（左内边距 ${leftInset}）", leftInset >= 8.dp)
         assertTrue("标题不能水平居中到整行中间", title.left < item.left + (item.right - item.left) / 2)
