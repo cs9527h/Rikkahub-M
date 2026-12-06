@@ -255,6 +255,11 @@ jobs:
         run: |
           python3 scripts/ci/check_strings_parity.py
           python3 scripts/test_check_strings_parity.py
+      - name: Release guard contracts
+        # 发布 workflow 的契约（版本门槛、签名/校验和/升级自检、发布门禁）历史上只在
+        # release.yml 里跑：2.3.0 首次派发就因为 versionCode 门槛没跟着抬而白跑一轮
+        # 签名构建。这里用同一组用例在 PR / master 构建前置，成本不到 1 秒。
+        run: python3 -m unittest scripts.test_workflow_contracts -v
       - name: Docs-only contract checks
         # 只改文档/计划书的 PR 跳过 Gradle，但不能跳过计划书与工作流契约本身。
         if: needs.scope.outputs.docs_only == 'true'
