@@ -83,7 +83,10 @@ internal suspend fun buildRecallInjection(
     val maxChars = 2 * tokenBudget
     // 偏好每轮都算相关，优先用注入预算；核心层已经带过时不再重复。
     val preferences = if (includePreferences) {
-        store.file(primaryScope, MemoryFile.PREFERENCES_PATH)?.takeUnless { it.isOutdated }
+        // 与核心层同一口径：移入「最近删除」的偏好不能再每轮注入。
+        // 只判断 isOutdated 时，用户删掉的偏好仍会从这条直读路径回到请求里，删除等于没生效。
+        store.file(primaryScope, MemoryFile.PREFERENCES_PATH)
+            ?.takeUnless { it.isOutdated || it.isDeleted }
     } else {
         null
     }

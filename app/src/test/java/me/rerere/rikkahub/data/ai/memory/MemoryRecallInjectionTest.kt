@@ -187,6 +187,25 @@ class MemoryRecallInjectionTest {
     }
 
     @Test
+    fun `a deleted preference is not injected even when other memories match`() = runTest {
+        val repository = memoryRepository()
+        repository.writeFile(scopeA, "/topics/food.md", foodMemory, MemoryRepository.NEW_FILE_VERSION)
+        repository.writeFile(
+            scopeA,
+            MemoryFile.PREFERENCES_PATH,
+            "---\nname: preferences\ndescription: 沟通偏好\n---\n\n- [stated] 回答时先给结论，再给理由\n",
+            MemoryRepository.NEW_FILE_VERSION,
+        )
+        val store = RecordingStore(repository)
+        val current = checkNotNull(repository.getFile(scopeA, MemoryFile.PREFERENCES_PATH))
+        repository.deleteFile(scopeA, MemoryFile.PREFERENCES_PATH, current.version)
+
+        val injection = checkNotNull(buildRecallInjection(assistantA, "花生过敏还能吃什么", false, store))
+        assertFalse("用户删掉的偏好不能每轮又从直读路径回来", injection.prompt.contains("先给结论"))
+        assertTrue("其他记忆照常召回", injection.prompt.contains("花生"))
+    }
+
+    @Test
     fun `a match on the second page of the store is still injected`() = runTest {
         val repository = memoryRepository()
         // 20 条记忆：检索按 path 每页 16 条分页，命中的那条排在第二页
