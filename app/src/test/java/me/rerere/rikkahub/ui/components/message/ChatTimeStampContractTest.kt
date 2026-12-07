@@ -20,19 +20,27 @@ class ChatTimeStampContractTest {
     private val actions by lazy { File("$sourcesRoot/ChatMessageActions.kt").readText() }
     private val hierarchy by lazy { File("$sourcesRoot/ChatMessageVisualHierarchy.kt").readText() }
 
+    /** 只截时间戳组件本体：同一个文件里别处的按钮文案允许两行，不在守卫范围。 */
+    private val timestampBody: String by lazy {
+        val start = actions.indexOf("private fun ChatMessageTimeStamp(")
+        val end = actions.indexOf("fun pickTimeLabel(")
+        require(start in 0 until end) { "找不到 ChatMessageTimeStamp 组件本体" }
+        actions.substring(start, end)
+    }
+
     @Test
     fun timestampIsPinnedToOneLineWithoutWrapping() {
         assertTrue(
             "时间戳必须 maxLines = 1",
-            actions.contains("maxLines = 1,"),
+            timestampBody.contains("maxLines = 1,"),
         )
         assertTrue(
             "时间戳必须 softWrap = false",
-            actions.contains("softWrap = false,"),
+            timestampBody.contains("softWrap = false,"),
         )
         assertFalse(
             "时间戳不允许再出现 maxLines = 2（2.3.2 的两行就是这次回归的成因）",
-            actions.contains("maxLines = 2"),
+            timestampBody.contains("maxLines = 2"),
         )
     }
 

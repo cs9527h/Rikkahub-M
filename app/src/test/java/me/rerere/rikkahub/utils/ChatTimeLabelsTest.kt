@@ -70,7 +70,8 @@ class ChatTimeLabelsTest {
 
     @Test
     fun crossYearKeepsTheYearButDropsItFirstWhenTooWide() {
-        val now = LocalDate.of(2026, 1, 1)
+        // 用年中做「现在」，让去年 12-31 既不是今天也不是昨天 → 必须走带年份那一档
+        val now = LocalDate.of(2026, 6, 15)
         assertEquals(
             listOf("2025-12-31 23:59", "12-31 23:59", "23:59"),
             labels(LocalDateTime.of(2025, 12, 31, 23, 59, 0), now),
@@ -88,12 +89,12 @@ class ChatTimeLabelsTest {
 
     @Test
     fun leapDayIsFormattedWithoutSurprise() {
-        val now = LocalDate.of(2024, 3, 1)
+        // 闰日同年更早：3-05 的「现在」看 2-29，既不是今天也不是昨天
         assertEquals(
             listOf("02-29 14:56", "14:56"),
-            labels(LocalDateTime.of(2024, 2, 29, 14, 56, 7), now),
+            labels(LocalDateTime.of(2024, 2, 29, 14, 56, 7), LocalDate.of(2024, 3, 5)),
         )
-        // 闰日作为「昨天」也要走相对词
+        // 闰日作为「昨天」也要走相对词（3-01 的昨天就是 2-29）
         assertEquals(
             listOf("昨天 14:56", "14:56"),
             labels(LocalDateTime.of(2024, 2, 29, 14, 56, 7), LocalDate.of(2024, 3, 1)),

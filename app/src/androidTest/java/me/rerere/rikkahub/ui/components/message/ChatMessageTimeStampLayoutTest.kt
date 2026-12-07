@@ -41,12 +41,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalDateTime
 import kotlin.math.abs
-import kotlin.time.Clock
-import kotlinx.datetime.DatePeriod
-import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.toKotlinLocalDateTime
 
 /**
  * 时间戳单行的排版回归（2.3.4）。
@@ -154,9 +152,10 @@ class ChatMessageTimeStampLayoutTest {
         assertEquals("$label: 时间必须是单行（fontScale=$fontScale）", 1, layout.lineCount)
         // 文本布局高（px）换算成 dp，与控件边界同口径比较：控件高必须等于单行文本高
         val textHeightDp = with(compose.density) { layout.size.height.toDp() }
+        val boxHeightDp = bounds.bottom - bounds.top
         assertTrue(
-            "$label: 控件高 ${bounds.height} 应等于单行文本高 $textHeightDp",
-            abs((bounds.height - textHeightDp).value) <= 1f,
+            "$label: 控件高 $boxHeightDp 应等于单行文本高 $textHeightDp",
+            abs((boxHeightDp - textHeightDp).value) <= 1f,
         )
 
 
@@ -195,19 +194,17 @@ class ChatMessageTimeStampLayoutTest {
         }
     }
 
-    private val baseDay = Clock.System.now()
-        .toLocalDateTime(TimeZone.currentSystemDefault())
-        .date
-    private val yesterdayDay = baseDay.plus(DatePeriod(days = -1))
+    // 边界值用 java.time 算再转 kotlinx 类型（kotlinx-datetime 0.8 的日期运算 API 变了，别在测试里赌）
+    private val baseDay: LocalDate = LocalDate.now()
 
     /** 今天 14:56（只显示时刻那一档） */
-    private val today = baseDay.atTime(14, 56, 7)
+    private val today = baseDay.atTime(14, 56, 7).toKotlinLocalDateTime()
 
     /** 昨天 23:59:07（「昨天 23:59」那一档） */
-    private val yesterday = yesterdayDay.atTime(23, 59, 7)
+    private val yesterday = baseDay.minusDays(1).atTime(23, 59, 7).toKotlinLocalDateTime()
 
     /** 去年同一天 14:56:07（必须降级、不能折行的那一档） */
-    private val previousYear = baseDay.plus(DatePeriod(years = -1)).atTime(14, 56, 7)
+    private val previousYear = baseDay.minusYears(1).atTime(14, 56, 7).toKotlinLocalDateTime()
 
     @Test
     fun todayMessageStaysOnOneLine() {
