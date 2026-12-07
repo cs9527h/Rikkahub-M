@@ -2,6 +2,7 @@ package me.rerere.rikkahub.ui.components.message
 
 import androidx.compose.ui.Alignment
 import me.rerere.ai.core.MessageRole
+import me.rerere.rikkahub.ui.a11y.AccessibilityPolicy
 import me.rerere.rikkahub.ui.theme.RmChatTokens
 import me.rerere.rikkahub.ui.theme.RmSpace
 
@@ -55,6 +56,28 @@ data class ChatMessageVisualSpec(
     val layerOrder: List<ChatMessageLayer>,
     /** 时间戳放在操作行的外侧端还是内侧端。 */
     val metaPlacement: ChatMetaPlacement,
+    /**
+     * 正文→操作行、操作行→用量行共用的结构间距（2.3.2）。
+     *
+     * 两段同值，用户消息与助手消息也同值：同一条消息下面那两行的节奏要么一致，
+     * 要么就是一处「看起来断开」的排版缺陷。
+     */
+    val metaGap: RmSpace,
+    /**
+     * 操作行每枚图标按钮的命中框边长（2.3.2 从 40dp 提到 48dp，见 AccessibilityPolicy）。
+     *
+     * 图标本身仍是 18dp，所以 48dp 框内有 (48 - 18) / 2 = 15dp 的对称内缩；
+     * 这段内缩就是「正文底 → 图标顶」那 15dp 的视觉留白，不靠额外的 padding 撑。
+     */
+    val metaActionTargetDp: Int,
+    /**
+     * 用量行的命中框最小高度（2.3.2）。
+     *
+     * 48dp 的方框套在 16dp 的小字上，会让文字上下各多出 16dp 空白——那正是实机里
+     * 「操作行到用量行」看着比上一条空一截的来源。这里把命中框改成「文字顶对齐、
+     * 富余留白全部落在文字下方」的 40dp：上沿不再产生额外空白，两段结构间距因此相等。
+     */
+    val metaUsageTargetDp: Int,
 ) {
     /** Compose 侧的对齐值；放在这里是为了让「对齐」只有一份判断。 */
     val horizontalAlignment: Alignment.Horizontal
@@ -77,6 +100,9 @@ data class ChatMessageVisualSpec(
         get() = metaPlacement == ChatMetaPlacement.InlineWithActionsAtOutwardEdge &&
             contentAlignment == ChatContentAlignment.End
 }
+
+/** 用量行命中框的最小高度：比 48dp 少一档，避免在 16dp 小字上下各撑出 16dp 空白。 */
+internal const val META_USAGE_TARGET_DP = 40
 
 object ChatMessageVisualHierarchy {
 
@@ -107,6 +133,9 @@ object ChatMessageVisualHierarchy {
         paragraphGap = chat.bubbleParagraphGap,
         layerOrder = layerOrder,
         metaPlacement = ChatMetaPlacement.InlineWithActionsAtOutwardEdge,
+        metaGap = chat.messageMetaGap,
+        metaActionTargetDp = AccessibilityPolicy.MIN_TOUCH_TARGET_DP.toInt(),
+        metaUsageTargetDp = META_USAGE_TARGET_DP,
     )
 
     /** 某一层的下标，供断言与「谁在谁上面」的判断使用。 */

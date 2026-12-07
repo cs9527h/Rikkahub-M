@@ -14,7 +14,9 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -268,23 +270,25 @@ fun ChatMessage(
             LocalTextStyle provides textStyle,
             LocalWorkspaceId provides assistant?.workspaceId?.toString(),
         ) {
-            MessagePartsBlock(
-                visual = visual,
-                messageId = message.id,
-                assistant = assistant,
-                role = message.role,
-                parts = message.parts,
-                annotations = message.annotations,
-                loading = loading,
-                model = model,
-                onToolApproval = onToolApproval,
-                onToolAnswer = onToolAnswer,
-                onUserMessageClick = if (message.role == MessageRole.USER) onEdit else null,
-                onMessageLongPress = { pressedText ->
-                    longPressQuote = pressedText
-                    showActionsSheet = true
-                },
-            )
+            Box(modifier = Modifier.testTag(MESSAGE_CONTENT_TAG)) {
+                MessagePartsBlock(
+                    visual = visual,
+                    messageId = message.id,
+                    assistant = assistant,
+                    role = message.role,
+                    parts = message.parts,
+                    annotations = message.annotations,
+                    loading = loading,
+                    model = model,
+                    onToolApproval = onToolApproval,
+                    onToolAnswer = onToolAnswer,
+                    onUserMessageClick = if (message.role == MessageRole.USER) onEdit else null,
+                    onMessageLongPress = { pressedText ->
+                        longPressQuote = pressedText
+                        showActionsSheet = true
+                    },
+                )
+            }
 
             message.translation?.let { translation ->
                 CollapsibleTranslationText(
@@ -301,29 +305,41 @@ fun ChatMessage(
         }
 
         val motionScheme = MaterialTheme.motionScheme
-        AnimatedVisibility(
-            visible = showActions,
-            enter = slideInVertically(motionScheme.defaultSpatialSpec()) { it / 2 } +
-                fadeIn(motionScheme.defaultEffectsSpec()),
-            exit = slideOutVertically(motionScheme.fastSpatialSpec()) { it / 2 } +
-                fadeOut(motionScheme.fastEffectsSpec())
-        ) {
-            Column(
-                modifier = Modifier.animateContentSize(),
-                // 用户消息的操作区/时间戳跟内容一样靠右对齐，不再各自贴着整行左边
-                horizontalAlignment = if (visual.actionsFollowContentEdge) Alignment.End else Alignment.Start,
+        // 2.3.2：操作行与用量行合成一个元信息块。两段间距只由规格里的 metaGap 决定，
+        // 「正文 → 操作行」走外层间距，「操作行 → 用量行」走这里显式给出的同一档，
+        // 不再各写各的 padding，也不会出现一边紧一边松。
+        ChatMessageMetaBlock(visual = visual) {
+            AnimatedVisibility(
+                visible = showActions,
+                enter = slideInVertically(motionScheme.defaultSpatialSpec()) { it / 2 } +
+                    fadeIn(motionScheme.defaultEffectsSpec()),
+                exit = slideOutVertically(motionScheme.fastSpatialSpec()) { it / 2 } +
+                    fadeOut(motionScheme.fastEffectsSpec())
             ) {
-                ChatMessageActionButtons(
-                    message = message,
-                    onRegenerate = requestRegenerate,
-                    node = node,
-                    onUpdate = onUpdate,
-                    onOpenActionSheet = {
-                        // 从「更多」进来没有按下某一段，引用整条消息
-                        longPressQuote = null
-                        showActionsSheet = true
-                    },
-                )
+                Column(
+                    modifier = Modifier.animateContentSize(),
+                    // 用户消息的操作区/时间戳跟内容一样靠右对齐，不再各自贴着整行左边
+                    horizontalAlignment = if (visual.actionsFollowContentEdge) Alignment.End else Alignment.Start,
+                ) {
+                    ChatMessageActionButtons(
+                        message = message,
+                        onRegenerate = requestRegenerate,
+                        node = node,
+                        onUpdate = onUpdate,
+                        onOpenActionSheet = {
+                            // 从「更多」进来没有按下某一段，引用整条消息
+                            longPressQuote = null
+                            showActionsSheet = true
+                        },
+                    )
+                }
+            }
+            // AnimatedVisibility 收起时仍是一个零高子节点，间距显式给出，避免多算一段
+            if (showActions) {
+                Spacer(Modifier.height(visual.metaGap.value))
+            }
+            ProvideTextStyle(textStyle) {
+                ChatMessageNerdLine(message = message)
             }
         }
 
@@ -331,10 +347,6 @@ fun ChatMessage(
             parts = message.parts,
             assistant = assistant,
         )
-
-        ProvideTextStyle(textStyle) {
-            ChatMessageNerdLine(message = message)
-        }
 
     }
     if (showActionsSheet) {
@@ -418,6 +430,35 @@ fun ChatMessage(
 private const val COLLAPSED_VISIBLE_STEPS = 2
 
 @OptIn(FlowPreview::class)
+/** 正文块的 testTag：2.3.2 的元信息间距回归按它量「正文底」。 */
+internal const val MESSAGE_CONTENT_TAG = "message_content"
+
+/** 元信息块的 testTag：操作行与用量行都在里面。 */
+internal const val MESSAGE_META_BLOCK_TAG = "message_meta_block"
+
+/**
+ * 消息下方的元信息块（2.3.2）：操作行与用量行装在同一个 Column 里。
+ *
+ * 两行之间的间距不由这个 Column 的 Arrangement 自动算，而是调用方显式 Spacer(metaGap)，
+ * 这样「操作行收起」时不会凭空多出一段，间距永远等于规格里登记的那一档。
+ */
+@Composable
+internal fun ChatMessageMetaBlock(
+    visual: ChatMessageVisualSpec,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag(MESSAGE_META_BLOCK_TAG),
+        // 操作区/时间戳跟内容的对齐边一致：用户消息靠右，助手消息靠左
+        horizontalAlignment = if (visual.actionsFollowContentEdge) Alignment.End else Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(RmSpace.None.value),
+        content = content,
+    )
+}
+
 @Composable
 private fun MessagePartsBlock(
     /** RM-013：气泡缩进与段间距来自同一个视觉规格，不在这个子组件里重新判断角色。 */

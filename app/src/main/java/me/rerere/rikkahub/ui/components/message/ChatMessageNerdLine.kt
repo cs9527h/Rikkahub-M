@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -25,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -41,9 +43,9 @@ import me.rerere.hugeicons.stroke.Repeat
 import me.rerere.hugeicons.stroke.Zap
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.findModelById
-import me.rerere.rikkahub.ui.a11y.minimumTouchTarget
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.a11y.AccessibilityPolicy
 import me.rerere.rikkahub.ui.theme.RmTheme
 import me.rerere.rikkahub.utils.formatNumber
 import me.rerere.rikkahub.utils.toFixed
@@ -59,6 +61,34 @@ import java.time.Duration
  * Provider 一次都没回报 usage 时，行内改显示本地估算并带 ≈ 标记（见
  * [me.rerere.ai.ui.resolveUsageSource]）；估算不出来才说未上报，两者不会混在一起。
  */
+/** 用量行的 testTag：2.3.2 的元信息间距回归按它量「操作行底 → 用量行顶」。 */
+internal const val MESSAGE_USAGE_LINE_TAG = "message_usage_line"
+
+/**
+ * 用量行的命中框（2.3.2）：宽 48dp、高 40dp、内容顶对齐。
+ *
+ * 以前是 48×48 且内容居中，16dp 的小字上下各多出 16dp 空白：操作行下面那一段看起来
+ * 就比正文下面那一段空一截。改成 40dp + 顶对齐后，上沿不再产生额外空白，
+ * 两段结构间距由 [ChatMessageVisualSpec.metaGap] 一处决定。
+ */
+@Composable
+private fun MessageUsageLineShell(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier = modifier.messageUsageTouchTarget(),
+        contentAlignment = Alignment.TopStart,
+    ) {
+        content()
+    }
+}
+
+private fun Modifier.messageUsageTouchTarget(): Modifier = sizeIn(
+    minWidth = AccessibilityPolicy.MIN_TOUCH_TARGET_DP.dp,
+    minHeight = META_USAGE_TARGET_DP.dp,
+)
+
 @Composable
 fun ChatMessageNerdLine(
     message: UIMessage,
@@ -84,12 +114,13 @@ fun ChatMessageNerdLine(
             val durationLabel = stringResource(R.string.chat_message_usage_duration)
             "$label · $durationLabel ${(duration / 1000f).toFixed(1)}s"
         }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            color = color,
-            modifier = modifier,
-        )
+        MessageUsageLineShell(modifier = modifier) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelSmall,
+                color = color,
+            )
+        }
         return
     }
 
@@ -115,16 +146,18 @@ fun ChatMessageNerdLine(
 
     ProvideTextStyle(MaterialTheme.typography.labelSmall.copy(color = color)) {
         CompositionLocalProvider(LocalContentColor provides color) {
-            // 文字只有 16sp 高，但这是打开面板的唯一入口：命中区撑到 48dp，
-            // 视觉上仍然是同一行小字（内容居中，不放大字号）。
+            // 文字只有 16sp 高，但这是打开面板的唯一入口：命中区仍然给足（宽 48dp、高 40dp），
+            // 但内容顶对齐——多出来的空白全部落在文字下方，不会在「操作行 → 用量行」之间
+            // 再撑出 16dp 的额外空隙（2.3.2 的实机反馈）。
             Box(
                 modifier = modifier
-                    .minimumTouchTarget()
+                    .messageUsageTouchTarget()
                     .clip(RoundedCornerShape(RmTheme.shapes.sm.dp))
                     .clickable(enabled = hasVisibleStats, role = Role.Button) { showUsageSheet = true }
                     .semantics { contentDescription = panelTitle }
-                    .padding(horizontal = RmSpace.Xs.value),
-                contentAlignment = Alignment.CenterStart,
+                    .padding(horizontal = RmSpace.Xs.value)
+                    .testTag(MESSAGE_USAGE_LINE_TAG),
+                contentAlignment = Alignment.TopStart,
             ) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(RmSpace.Tight.value),

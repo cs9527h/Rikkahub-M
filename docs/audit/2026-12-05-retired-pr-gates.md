@@ -112,3 +112,14 @@ bash scripts/ci/rerun_evidence_test.sh rm002-send-anchor
 对删前的 38 个 workflow 实跑：**45 处命中、14 个文件**（E001×10、E002×32、E003×3）；
 对当前 master 实跑：**0 处命中**。`scripts/test_check_evidence_gates.py` 9 条用例锁住这三条规则各自会红、
 并断言这 13 个文件不许再加回来。
+
+## 2026-12-07 追加：rm013-message-meta-rhythm
+
+不是退役门禁，而是 2.3.2 新增的一条按需复跑入口——它的用例只在全量 connected 运行里跑，
+PR 的 tiered instrumented 不会选中 `ui/components/message` 的排版用例，所以这里登记一条
+`evidence-rerun.yml` 可直接派发的目标：
+
+- `（2.3.2 新增：元信息垂直节奏，等价的自动入口是 daily-build / release 的全量 connected 运行）`
+  → `me.rerere.rikkahub.ui.components.message.ChatMessageMetaSpacingLayoutTest`
+- 触发：`gh workflow run evidence-rerun.yml -f target=rm013-message-meta-rhythm`
+- 2.3.2 首次实测：6 例全过（用户/助手 × 100%/200% × LTR/RTL），CONNECTED_TEST_EVIDENCE cases=6 failed=0。

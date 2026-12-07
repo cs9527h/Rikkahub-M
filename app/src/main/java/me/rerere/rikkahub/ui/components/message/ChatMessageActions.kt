@@ -131,6 +131,9 @@ fun ColumnScope.ChatMessageActionButtons(
 /** 时间戳的 testTag：排版回归按它量位置与行数。 */
 internal const val MESSAGE_TIME_STAMP_TAG = "message_time_stamp"
 
+/** 操作行的 testTag：2.3.2 的元信息间距回归按它量「正文底 → 操作行顶」。 */
+internal const val MESSAGE_ACTION_ROW_TAG = "message_action_row"
+
 /** 时间戳最多占整行的三分之一（权重 0.5 : 1），长日期也不会把图标挤成一列。 */
 private const val META_ROW_WEIGHT = 0.5f
 
@@ -154,7 +157,9 @@ internal fun ChatMessageActionRow(
 ) {
     val spacing = RmTheme.spacing
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag(MESSAGE_ACTION_ROW_TAG),
         horizontalArrangement = if (metaTrailsActions) Arrangement.End else Arrangement.Start,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -209,12 +214,13 @@ internal fun ChatMessageActionButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    // 按钮排得密，不让 48dp 的最小触控尺寸把间距撑开
+    // 2.3.2：命中框给足 48dp（此前 40dp 不达标），图标仍是 18dp，
+    // 框内 15dp 的对称内缩就是元信息区的视觉留白，不再另加 padding 撑开。
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
         IconButton(
             onClick = onClick,
             shapes = IconButtonDefaults.shapes(),
-            modifier = modifier.size(IconButtonDefaults.extraSmallContainerSize()),
+            modifier = modifier.size(AccessibilityPolicy.MIN_TOUCH_TARGET_DP.dp),
             enabled = enabled,
             colors = IconButtonDefaults.iconButtonColors(
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
