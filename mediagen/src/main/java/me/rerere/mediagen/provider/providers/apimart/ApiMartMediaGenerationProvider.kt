@@ -50,7 +50,7 @@ class ApiMartMediaGenerationProvider(
         taskId: String,
     ): Result<MediaGenerationTask> = runCatchingCancellable {
         val httpRequest = setting.request("/tasks/$taskId").get().build()
-        parseTask(client.executeJson(httpRequest, id), model.modelId)
+        parseTask(client.executeJson(httpRequest, setting, id), model.modelId)
     }
 
     internal companion object {
