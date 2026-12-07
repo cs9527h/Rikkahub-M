@@ -154,7 +154,7 @@
   <string name="backup_page_backup_success">백업 성공</string>
   <string name="backup_page_busy_backing_up">백업 중…</string>
   <string name="backup_page_busy_downloading">백업 다운로드 및 검증 중…</string>
-  <string name="backup_page_busy_note">대용량 백업(수백 MB)은 수십 초에서 몇 분이 걸립니다. 이 페이지를 나가지 마세요.</string>
+  <string name="backup_page_busy_note">몇 분 걸립니다. 이 화면에 머물러 주세요.</string>
   <string name="backup_page_busy_packing">백업 패키징 중…</string>
   <string name="backup_page_busy_restoring">백업 압축 해제 및 검증 중…</string>
   <string name="backup_page_busy_writing">파일 기록 중…</string>

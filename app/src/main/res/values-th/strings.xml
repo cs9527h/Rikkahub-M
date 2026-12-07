@@ -151,7 +151,7 @@
   <string name="backup_page_backup_success">สำรองข้อมูลสำเร็จ</string>
   <string name="backup_page_busy_backing_up">กำลังสำรองข้อมูล…</string>
   <string name="backup_page_busy_downloading">กำลังดาวน์โหลดและตรวจสอบข้อมูลสำรอง…</string>
-  <string name="backup_page_busy_note">ไฟล์สำรองขนาดใหญ่ (หลายร้อย MB) ใช้เวลาตั้งแต่สิบกว่าวินาทีถึงสองสามนาที โปรดอยู่ในหน้านี้</string>
+  <string name="backup_page_busy_note">อาจใช้เวลาหลายนาที โปรดอยู่ในหน้านี้</string>
   <string name="backup_page_busy_packing">กำลังแพ็กเกจไฟล์สำรอง…</string>
   <string name="backup_page_busy_restoring">กำลังแตกไฟล์และตรวจสอบข้อมูลสำรอง…</string>
   <string name="backup_page_busy_writing">กำลังเขียนไฟล์…</string>

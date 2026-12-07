@@ -154,7 +154,7 @@
   <string name="backup_page_backup_success">Backup successful</string>
   <string name="backup_page_busy_backing_up">Backing up…</string>
   <string name="backup_page_busy_downloading">Downloading and verifying backup…</string>
-  <string name="backup_page_busy_note">Large backups (hundreds of MB) take tens of seconds to a few minutes. Please stay on this page.</string>
+  <string name="backup_page_busy_note">A few minutes, stay on this page.</string>
   <string name="backup_page_busy_packing">Packing backup…</string>
   <string name="backup_page_busy_restoring">Extracting and verifying backup…</string>
   <string name="backup_page_busy_writing">Writing file…</string>
