@@ -26,13 +26,20 @@ class ChatMessageMetaSpacingContractTest {
     private val chat = RmChatTokens()
 
     @Test
-    fun metaGapIsTheSameScaleStepAsContentGap() {
+    fun metaGapIsZeroBecauseTheHitBoxesCarryTheWhitespace() {
+        // 视觉留白来自命中框内缩（48dp 框里的 18dp 图标 / 40dp 框里顶对齐的小字），
+        // 结构间距再叠一层就会变成「框内留白 + padding」，并把最后一条消息的操作行撑高。
+        assertEquals(RmSpace.None, chat.messageMetaGap)
         assertEquals(
-            "正文→操作行 与 操作行→用量行 必须是同一档间距，否则同一条消息会一边紧一边松",
-            spacing.messageVertical,
+            "两段间距必须是同一档，否则同一条消息会一边紧一边松",
             chat.messageMetaGap,
+            ChatMessageVisualHierarchy.specFor(MessageRole.ASSISTANT).metaGap,
         )
-        assertEquals(RmSpace.Xs, chat.messageMetaGap)
+        assertEquals(
+            "用户消息与助手消息共用同一档",
+            ChatMessageVisualHierarchy.specFor(MessageRole.ASSISTANT).metaGap,
+            ChatMessageVisualHierarchy.specFor(MessageRole.USER).metaGap,
+        )
     }
 
     @Test

@@ -123,3 +123,12 @@ PR 的 tiered instrumented 不会选中 `ui/components/message` 的排版用例�
   → `me.rerere.rikkahub.ui.components.message.ChatMessageMetaSpacingLayoutTest`
 - 触发：`gh workflow run evidence-rerun.yml -f target=rm013-message-meta-rhythm`
 - 2.3.2 首次实测：6 例全过（用户/助手 × 100%/200% × LTR/RTL），CONNECTED_TEST_EVIDENCE cases=6 failed=0。
+
+## 2026-12-07 追加：rm002-peek-anchor
+
+同样是按需入口：`LongMessagePeekAnchorTest` 平时只在 full connected 运行里出现，
+但 2.3.2 调整了消息元信息块的高度，需要单独复跑它验证「流式增长期间锚点重算 ≤48px」。
+
+- `chat-window-regression.yml（仅改动 ui/pages/chat 窗口文件时才自动跑，此处提供按需复跑）`
+  → `me.rerere.rikkahub.ui.pages.chat.LongMessagePeekAnchorTest`
+- 触发：`gh workflow run evidence-rerun.yml -f target=rm002-peek-anchor`
