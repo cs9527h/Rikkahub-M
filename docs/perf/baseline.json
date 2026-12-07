@@ -2,7 +2,7 @@
   "version": "2.3.1",
   "measured": "partial",
   "physicalDeviceStatus": "single_sample_inherited",
-  "source": "2.3.1 只改每日一句的提示词、清洗、去重与抽屉头部排版，未新增启动或渲染主路径；沿用 1.2.6 单次真机样本，未复测，不宣称性能达标",
+  "source": "2.3.1 改每日一句的提示词/清洗/去重/抽屉头部排版、备份弹窗文案、消息时间排版，并同步上游三条改动（助手页滚动内边距、媒体自定义请求头、Kimi 搜索）；都没有新增启动或渲染主路径，沿用 1.2.6 单次真机样本，未复测，不宣称性能达标",
   "device": "Xiaomi 24129PN74C · Android API 37 · arm64-v8a · 8 核 · 120Hz · RAM 15113MB",
   "buildType": "release",
   "thresholdPercent": 10,
