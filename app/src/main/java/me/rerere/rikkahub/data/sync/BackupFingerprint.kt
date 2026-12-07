@@ -26,6 +26,8 @@ internal object BackupFingerprint {
         "dailyQuoteUpdatedAt",
         "dailyQuoteError",
         "dailyQuoteAttemptAt",
+        // 每日一句的去重历史同样每次生成都会变；它不是用户配置，纳入指纹会误触发远程整包上传。
+        "dailyQuoteHistory",
         "updateCheckDisabledUntilEpochMillis",
     )
 

@@ -84,14 +84,15 @@ class BackupFingerprintTest {
         val first = """{
             "assistants":[],
             "dailyQuoteText":"","dailyQuoteSlot":"","dailyQuoteUpdatedAt":0,
-            "dailyQuoteError":"","dailyQuoteAttemptAt":0,
+            "dailyQuoteError":"","dailyQuoteAttemptAt":0,"dailyQuoteHistory":[],
             "updateCheckDisabledUntilEpochMillis":0
         }"""
         val later = """{
             "assistants":[],
             "dailyQuoteText":"a freshly fetched quote","dailyQuoteSlot":"morning",
             "dailyQuoteUpdatedAt":999,"dailyQuoteError":"rate limited",
-            "dailyQuoteAttemptAt":888,"updateCheckDisabledUntilEpochMillis":123456
+            "dailyQuoteAttemptAt":888,"dailyQuoteHistory":["a freshly fetched quote"],
+            "updateCheckDisabledUntilEpochMillis":123456
         }"""
         assertEquals(fingerprint(first), fingerprint(later))
     }

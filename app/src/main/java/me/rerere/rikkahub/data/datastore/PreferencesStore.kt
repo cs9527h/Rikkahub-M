@@ -130,6 +130,7 @@ class SettingsStore internal constructor(
         val DAILY_QUOTE_UPDATED_AT = longPreferencesKey("daily_quote_updated_at")
         val DAILY_QUOTE_ERROR = stringPreferencesKey("daily_quote_error")
         val DAILY_QUOTE_ATTEMPT_AT = longPreferencesKey("daily_quote_attempt_at")
+        val DAILY_QUOTE_HISTORY = stringPreferencesKey("daily_quote_history")
         val IMAGE_GENERATION_MODEL = stringPreferencesKey("image_generation_model")
         val ENABLE_AUTO_TITLE = booleanPreferencesKey("enable_auto_title")
         val TITLE_PROMPT = stringPreferencesKey("title_prompt")

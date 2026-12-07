@@ -2213,7 +2213,7 @@
   <string name="setting_model_page_daily_quote_model_desc">每天只請求一次</string>
   <string name="setting_model_page_daily_quote_follow_fast">跟隨快速模型</string>
   <string name="feedback_user">使用者</string>
-  <string name="daily_quote_prompt">用%1$s寫一句適合聊天應用抽屜的新鮮短句。控制在三行以內；不要引號、emoji、話題標籤與解釋，也不要寫深夜、白天、清晨、中午等時段。</string>
+  <string name="daily_quote_prompt">用%1$s寫一句適合聊天應用抽屜的短句：一句完整的意思，24 個漢字以內，正常字級兩行內放得下。請直接按這個長度寫，不要先寫一大段再刪。要有文學性、溫度、趣味或值得一想的地方，具體自然，不空泛。不要寫成新聞摘要，不要堆地名、生僻術語，不要講道理、喊口號。引用詩句或陳述事實必須確認出處，不確定就自己寫一句。不要引號、emoji、話題標籤和解釋，也不要寫深夜、白天、清晨、中午等時段。</string>
   <string name="stats_page_source_daily_quote">每日一句</string>
   <string name="feedback_admin_tab_archive">已封存</string>
   <string name="feedback_admin_archive_empty">尚無已封存意見</string>
@@ -2223,7 +2223,7 @@
   <string name="setting_daily_quote_switch">顯示每日一句</string>
   <string name="setting_daily_quote_switch_desc">取代抽屜頂端的時段問候</string>
   <string name="setting_daily_quote_search">聯網找當日素材</string>
-  <string name="setting_daily_quote_search_desc">把日期和主題詞發給目前搜尋服務，不傳送聊天、記憶或附件；搜尋失敗會自動退回離線生成</string>
+  <string name="setting_daily_quote_search_desc">開啟後只有需要事實或時效的題材（趣味知識、節氣自然、詩詞出處）才連網取材；生活感悟、哲學思考、溫暖鼓勵直接生成。不傳送聊天、記憶或附件；取材失敗自動退回離線生成。</string>
   <string name="setting_daily_quote_privacy_search">開啟聯網時只把日期、語言和主題詞發給目前搜尋服務，不包含聊天記錄、記憶或附件。</string>
   <string name="setting_daily_quote_model">生成模型</string>
   <string name="setting_daily_quote_model_desc">用於生成每日短句</string>
@@ -2236,9 +2236,10 @@
   <string name="setting_daily_quote_error_network">網路不可用，繼續顯示上一句</string>
   <string name="setting_daily_quote_error_request">生成失敗，繼續顯示上一句</string>
   <string name="setting_daily_quote_error_empty">模型沒有回傳可用文字</string>
+  <string name="setting_daily_quote_error_duplicate">新句子和最近幾句太像，已保留上一句；可以再點一次生成換個角度。</string>
   <string name="setting_daily_quote_generate_now">立即生成</string>
   <string name="setting_daily_quote_generating">正在生成…</string>
-  <string name="setting_daily_quote_schedule_note">每天 12:00 與 00:00 各更新一次；系統可能延後背景工作，開啟應用時也會補檢查。</string>
+  <string name="setting_daily_quote_schedule_note">每天 12:00 和 00:00 各刷新一次，每次最多一次模型請求；失敗後 30 分鐘內不自動重試，手動生成不受限制。系統可能延後背景任務，開啟應用時也會補一次檢查。</string>
   <string name="setting_daily_quote_privacy">只傳送生成提示詞，不會包含聊天記錄、記憶或附件。</string>
   <string name="chat_drawer_daily_quote_setup">點此設定每日一句</string>
   <string name="developer_diagnostics_title">上傳診斷記錄</string>

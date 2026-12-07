@@ -293,6 +293,7 @@ private fun dailyQuoteErrorRes(code: String): Int = when (code) {
     "provider_missing" -> R.string.setting_daily_quote_error_provider
     "network", "timeout" -> R.string.setting_daily_quote_error_network
     "empty" -> R.string.setting_daily_quote_error_empty
+    "duplicate" -> R.string.setting_daily_quote_error_duplicate
     else -> R.string.setting_daily_quote_error_request
 }
 

@@ -123,6 +123,7 @@ internal val SETTINGS_FIELDS: List<SettingsField<*, *>> = with(SettingsStore) {
         plain(DAILY_QUOTE_UPDATED_AT, Settings::dailyQuoteUpdatedAt) { copy(dailyQuoteUpdatedAt = it) },
         plain(DAILY_QUOTE_ERROR, Settings::dailyQuoteError) { copy(dailyQuoteError = it) },
         plain(DAILY_QUOTE_ATTEMPT_AT, Settings::dailyQuoteAttemptAt) { copy(dailyQuoteAttemptAt = it) },
+        json(DAILY_QUOTE_HISTORY, Settings::dailyQuoteHistory) { copy(dailyQuoteHistory = it) },
         uuid(IMAGE_GENERATION_MODEL, Settings::imageGenerationModelId) { copy(imageGenerationModelId = it) },
         plain(ENABLE_AUTO_TITLE, Settings::enableAutoTitle) { copy(enableAutoTitle = it) },
         plain(TITLE_PROMPT, Settings::titlePrompt) { copy(titlePrompt = it) },

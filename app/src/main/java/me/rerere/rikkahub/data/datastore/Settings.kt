@@ -75,6 +75,11 @@ data class Settings(
     /** 最近一次失败的简短原因（已脱敏），用于设置页展示；成功时清空。 */
     val dailyQuoteError: String = "",
     val dailyQuoteAttemptAt: Long = 0L,
+    /**
+     * 最近 30 条已展示过的句子（按时间先后排列，新句在末尾），用于去重：既不重复原句，
+     * 也不让高度相似的改写反复出现。只存这一句话本身，不含聊天、记忆或模型输出原文。
+     */
+    val dailyQuoteHistory: List<String> = emptyList(),
     // 回复结束后上下文占用达到聊天模型上下文窗口的 autoCompressThreshold 时自动压缩历史
     val enableAutoCompress: Boolean = true,
     val autoCompressThreshold: Float = 0.8f,

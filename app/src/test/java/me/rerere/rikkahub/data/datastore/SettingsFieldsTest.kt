@@ -69,6 +69,10 @@ class SettingsFieldsTest {
         assertEquals(1_781_000_000_000L, stored["daily_quote_updated_at"])
         assertEquals("network", stored["daily_quote_error"])
         assertEquals(1_781_000_100_000L, stored["daily_quote_attempt_at"])
+        assertEquals(
+            """["雪落下来的声音比你想象的更轻。","海上的雾散得比想象慢。"]""",
+            stored["daily_quote_history"],
+        )
     }
 
     @Test
@@ -154,6 +158,7 @@ private val SAMPLE = Settings(
     dailyQuoteUpdatedAt = 1_781_000_000_000L,
     dailyQuoteError = "network",
     dailyQuoteAttemptAt = 1_781_000_100_000L,
+    dailyQuoteHistory = listOf("雪落下来的声音比你想象的更轻。", "海上的雾散得比想象慢。"),
     ocrModelId = id(5),
     ocrPrompt = "ocr",
     enableAutoCompress = false,
@@ -219,6 +224,7 @@ private val STORED_KEYS = setOf(
     "daily_quote_updated_at",
     "daily_quote_error",
     "daily_quote_attempt_at",
+    "daily_quote_history",
     "enable_auto_title",
     "image_generation_model",
     "title_prompt",

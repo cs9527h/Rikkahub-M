@@ -32,6 +32,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import me.rerere.rikkahub.data.dailyquote.DailyQuoteDedup
+import me.rerere.rikkahub.data.dailyquote.DailyQuoteGeneration
 import me.rerere.rikkahub.data.dailyquote.DailyQuoteSlots
 import java.time.Instant
 import kotlinx.coroutines.withContext
@@ -63,6 +65,7 @@ import me.rerere.rikkahub.data.ai.memory.MemoryScopes
 import me.rerere.rikkahub.data.ai.prompts.buildCompressPrompt
 import me.rerere.rikkahub.data.ai.tools.InvalidMcpServerNamesException
 import me.rerere.rikkahub.data.ai.tools.shouldUseExternalWebSearch
+import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.data.datastore.getCurrentAssistant
@@ -130,8 +133,10 @@ enum class ChatErrorSolution {
     CheckFastModelSettings,
 }
 
-// 去重用的身份：会话、标题和错误消息都相同就算同一个问题。
-// 没有消息的异常（比如直接 new 出来的）退回用异常类型，免得不同的无消息错误被当成同一条
+/** 每日一句失败后的静默期：这段时间内不自动重试，只有手动刷新（force）会立刻再请求。 */
+private const val DAILY_QUOTE_RETRY_BACKOFF_MS = 30 * 60 * 1000L
+
+// 去重用的身份：会话、标题和错误消息都相同就算同一个问题。// 没有消息的异常（比如直接 new 出来的）退回用异常类型，免得不同的无消息错误被当成同一条
 private fun ChatError.isSameProblemAs(other: ChatError): Boolean =
     conversationId == other.conversationId &&
         title == other.title &&
@@ -1234,7 +1239,7 @@ class ChatService(
     // ---- 每日一句 ----
 
     /** 每日一句的调用结果；界面据此决定显示短句、普通问候还是配置提示。 */
-    enum class DailyQuoteOutcome { DISABLED, NEEDS_MODEL, CACHED, UPDATED, FAILED }
+    enum class DailyQuoteOutcome { DISABLED, NEEDS_MODEL, CACHED, UPDATED, FAILED, THROTTLED }
 
     private val dailyQuoteMutex = Mutex()
 
@@ -1243,6 +1248,10 @@ class ChatService(
      *
      * - 只在开关打开时工作；没有可用模型时不发任何请求，并把 `model_missing` 写进设置；
      * - 同一时段已有文案且不是强制刷新时直接命中缓存，重启、重开抽屉都不会重复计费；
+     * - 上一次失败后 [DAILY_QUOTE_RETRY_BACKOFF_MS] 内不再自动重试，手动刷新（`force`）不受限制，
+     *   避免「打开一次抽屉就再发一次请求」；
+     * - 生成走 [DailyQuoteGeneration]：最多两次，只在命中近重复或只剩半句时才重来一次，
+     *   通过的句子同时写进 [Settings.dailyQuoteHistory] 供后续去重；
      * - 并发调用被 [dailyQuoteMutex] 串行化，后到的一次在锁内重新检查时段，不会重复请求；
      * - 失败保留上一句，只更新脱敏后的错误码，不阻塞聊天与启动。
      */
@@ -1253,12 +1262,18 @@ class ChatService(
         if (!force && initial.dailyQuoteSlot == slot && initial.dailyQuoteText.isNotBlank()) {
             return@withContext DailyQuoteOutcome.CACHED
         }
+        if (!force && isDailyQuoteRetryTooSoon(initial)) {
+            return@withContext DailyQuoteOutcome.THROTTLED
+        }
         dailyQuoteMutex.withLock {
             val current = settingsStore.awaitLoaded()
             if (!current.dailyQuoteEnabled) return@withLock DailyQuoteOutcome.DISABLED
             val nowSlot = DailyQuoteSlots.slotKey(Instant.now())
             if (!force && current.dailyQuoteSlot == nowSlot && current.dailyQuoteText.isNotBlank()) {
                 return@withLock DailyQuoteOutcome.CACHED
+            }
+            if (!force && isDailyQuoteRetryTooSoon(current)) {
+                return@withLock DailyQuoteOutcome.THROTTLED
             }
             val modelId = current.dailyQuoteModelId ?: current.fastModelId
             if (current.findModelById(modelId) == null) {
@@ -1267,13 +1282,24 @@ class ChatService(
             }
             val attemptAt = System.currentTimeMillis()
             settingsStore.update { it.copy(dailyQuoteAttemptAt = attemptAt) }
-            val text = try {
-                metaGenerator.generateDailyQuote(current, modelId)
+            // 用当前句之外的历史判重：当前句属于「上一次展示」，也要避开。
+            val history = current.dailyQuoteHistory.filter { it.isNotBlank() }
+            val result = try {
+                DailyQuoteGeneration.generateAcceptedQuote(history) { avoid, retryFor ->
+                    metaGenerator.generateDailyQuote(current, modelId, avoid, retryFor)
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Throwable) {
                 Log.w(TAG, formatExceptionForLog("daily.quote", error))
                 recordDailyQuoteFailure(dailyQuoteErrorCode(error))
+                return@withLock DailyQuoteOutcome.FAILED
+            }
+            val text = result.text
+            if (text == null) {
+                // 两次都被判为与历史重复：宁可继续显示上一句，也不硬塞一句几乎相同的话。
+                Log.w(TAG, "daily.quote rejected duplicates attempts=${result.attempts}")
+                recordDailyQuoteFailure("duplicate")
                 return@withLock DailyQuoteOutcome.FAILED
             }
             settingsStore.update { latest ->
@@ -1282,10 +1308,19 @@ class ChatService(
                     dailyQuoteSlot = nowSlot,
                     dailyQuoteUpdatedAt = System.currentTimeMillis(),
                     dailyQuoteError = "",
+                    dailyQuoteHistory = DailyQuoteDedup.record(history, text),
                 )
             }
             DailyQuoteOutcome.UPDATED
         }
+    }
+
+    /** 失败后的静默期：只有「有错误码且距上次尝试不足冷却时长」才算太频繁。 */
+    private fun isDailyQuoteRetryTooSoon(settings: Settings): Boolean {
+        if (settings.dailyQuoteError.isBlank()) return false
+        val last = settings.dailyQuoteAttemptAt
+        if (last <= 0L) return false
+        return System.currentTimeMillis() - last < DAILY_QUOTE_RETRY_BACKOFF_MS
     }
 
     private suspend fun recordDailyQuoteFailure(code: String) {
