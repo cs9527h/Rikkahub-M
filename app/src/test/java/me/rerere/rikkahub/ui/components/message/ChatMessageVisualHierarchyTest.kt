@@ -60,7 +60,7 @@ class ChatMessageVisualHierarchyTest {
         val order = ChatMessageVisualHierarchy.layerOrder
         // 内容必须在最前面（第一眼看到的是正文，不是按钮也不是时间）
         assertEquals(ChatMessageLayer.Content, order.first())
-        // 元信息必须最后：它是参考信息，不能抢在操作前面
+        // 元信息必须最后（强度上）：它是参考信息，不能抢在操作前面；位置已并进操作行
         assertEquals(ChatMessageLayer.Meta, order.last())
         assertTrue(
             "操作层要排在元信息之前：${order.indexOf(ChatMessageLayer.Actions)} < ${order.indexOf(ChatMessageLayer.Meta)}",
@@ -69,6 +69,23 @@ class ChatMessageVisualHierarchyTest {
         )
         // 下标必须连续且唯一，避免出现「同一层两票」
         assertEquals(listOf(0, 1, 2), order.map { ChatMessageVisualHierarchy.indexOf(it) }.sorted())
+    }
+
+    @Test
+    fun metaSharesTheActionRowAndSitsOnTheOutwardEdge() {
+        // 2.3.1：时间戳不再独占一层，改成操作行里的外侧端。用户在最右、助手在最左，互为镜像。
+        MessageRole.entries.forEach { role ->
+            assertEquals(
+                "$role 的时间戳必须并进操作行",
+                ChatMetaPlacement.InlineWithActionsAtOutwardEdge,
+                ChatMessageVisualHierarchy.specFor(role, chat).metaPlacement,
+            )
+        }
+        val user = ChatMessageVisualHierarchy.specFor(MessageRole.USER, chat)
+        val assistant = ChatMessageVisualHierarchy.specFor(MessageRole.ASSISTANT, chat)
+        assertTrue("用户消息：图标在左，时间贴最右", user.metaTrailsActions)
+        assertFalse("助手消息：时间贴最左，图标在右", assistant.metaTrailsActions)
+        assertTrue("两侧互为镜像", user.metaTrailsActions != assistant.metaTrailsActions)
     }
 
     @Test
