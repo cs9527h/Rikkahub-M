@@ -145,6 +145,7 @@ class ChatMessageTimeStampLayoutTest {
 
     private fun assertSingleLineRow(
         label: String,
+        role: MessageRole,
         layoutDirection: LayoutDirection,
         fontScale: Float,
     ) {
@@ -184,13 +185,17 @@ class ChatMessageTimeStampLayoutTest {
         assertTrue("$label: 时间越出可视区", bounds.left >= (-1).dp && bounds.right <= narrowWidth + 1.dp)
 
         // 外侧端贴边：助手/用户在同一行里的方向是镜像的
+        // 外侧端贴边：助手（Start 对齐）时间在图标之前；用户（End 对齐）时间在图标之后；RTL 整体镜像。
+        // 期望值从规格推导，而不是写死某个角色，免得两边对称性被只验一侧。
+        val trails = ChatMessageVisualHierarchy.specFor(role).metaTrailsActions
+        val timeAfterIcons = if (layoutDirection == LayoutDirection.Ltr) trails else !trails
         val firstIcon = icons.first()
         val iconCenterX = (firstIcon.left + firstIcon.right) / 2
         val timeCenterX = (bounds.left + bounds.right) / 2
-        if (layoutDirection == LayoutDirection.Ltr) {
-            assertTrue("$label: LTR 下时间应在图标之前", (timeCenterX - iconCenterX).value < 0f)
+        if (timeAfterIcons) {
+            assertTrue("$label: 时间应贴在图标外端之后", (timeCenterX - iconCenterX).value > 0f)
         } else {
-            assertTrue("$label: RTL 下时间应镜像到图标之后", (timeCenterX - iconCenterX).value > 0f)
+            assertTrue("$label: 时间应贴在图标外端之前", (timeCenterX - iconCenterX).value < 0f)
         }
     }
 
@@ -209,42 +214,42 @@ class ChatMessageTimeStampLayoutTest {
     @Test
     fun todayMessageStaysOnOneLine() {
         show(assistantAt(today))
-        assertSingleLineRow("今天", LayoutDirection.Ltr, 1f)
+        assertSingleLineRow("今天", MessageRole.ASSISTANT, LayoutDirection.Ltr, 1f)
     }
 
     @Test
     fun yesterdayMessageStaysOnOneLine() {
         show(assistantAt(yesterday))
-        assertSingleLineRow("昨天", LayoutDirection.Ltr, 1f)
+        assertSingleLineRow("昨天", MessageRole.ASSISTANT, LayoutDirection.Ltr, 1f)
     }
 
     @Test
     fun crossYearMessageFallsBackInsteadOfWrapping() {
         show(assistantAt(previousYear))
-        assertSingleLineRow("跨年", LayoutDirection.Ltr, 1f)
+        assertSingleLineRow("跨年", MessageRole.ASSISTANT, LayoutDirection.Ltr, 1f)
     }
 
     @Test
     fun crossYearMessageHoldsAt200PercentFontScale() {
         show(assistantAt(previousYear), fontScale = 2f)
-        assertSingleLineRow("跨年 200%", LayoutDirection.Ltr, 2f)
+        assertSingleLineRow("跨年 200%", MessageRole.ASSISTANT, LayoutDirection.Ltr, 2f)
     }
 
     @Test
     fun crossYearMessageHoldsInRtl() {
         show(assistantAt(previousYear), layoutDirection = LayoutDirection.Rtl)
-        assertSingleLineRow("跨年 RTL", LayoutDirection.Rtl, 1f)
+        assertSingleLineRow("跨年 RTL", MessageRole.ASSISTANT, LayoutDirection.Rtl, 1f)
     }
 
     @Test
     fun userMessageTimestampHoldsAt200PercentFontScale() {
         show(userAt(yesterday), fontScale = 2f)
-        assertSingleLineRow("用户 200%", LayoutDirection.Ltr, 2f)
+        assertSingleLineRow("用户 200%", MessageRole.USER, LayoutDirection.Ltr, 2f)
     }
 
     @Test
     fun userMessageTimestampHoldsInRtl() {
         show(userAt(yesterday), layoutDirection = LayoutDirection.Rtl)
-        assertSingleLineRow("用户 RTL", LayoutDirection.Rtl, 1f)
+        assertSingleLineRow("用户 RTL", MessageRole.USER, LayoutDirection.Rtl, 1f)
     }
 }
