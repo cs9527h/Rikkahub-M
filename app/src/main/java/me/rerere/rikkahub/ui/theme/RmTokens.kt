@@ -418,11 +418,13 @@ data class RmChatTokens(
     /**
      * 元信息区的结构间距（2.3.2）：正文→操作行、操作行→用量行都用这一档。
      *
-     * 值刻意与 `RmSpacingTokens.messageVertical` 相同（Xs = 4dp）：两段不同值就会出现
-     * 「上紧下松」的断开感（2.3.1 的实机反馈）。视觉留白还包含操作行 48dp 命中框里的
-     * 对称内缩，见 `ChatMessageVisualSpec.metaActionTargetDp` / `metaUsageTargetDp`。
+     * 取 None（0dp）：这两行的视觉留白已经由命中框内部的对称内缩给出——操作行 48dp 框套
+     * 18dp 图标（上下各 15dp）、用量行 40dp 框里文字顶对齐（上方 0、下方 16dp）。
+     * 结构间距再给 4dp 就成了「框内留白 + 额外 padding」的叠加，而且会把「最后一条消息
+     * 专属的操作行」撑高，让流式增长时的锚点重算变大（LongMessagePeekAnchorTest 的 48px 上限）。
+     * 两段都用同一档 None，因此仍然完全相等。
      */
-    val messageMetaGap: RmSpace = RmSpace.Xs,
+    val messageMetaGap: RmSpace = RmSpace.None,
     /** 同一角色被拆成多个气泡时的段间距（既有视觉 4dp）。 */
     val bubbleParagraphGap: RmSpace = RmSpace.Xs,
     /** 引用/注释块内部的逐行间距。 */
