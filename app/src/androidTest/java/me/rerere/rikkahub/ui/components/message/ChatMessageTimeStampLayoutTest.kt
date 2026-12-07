@@ -80,13 +80,13 @@ class ChatMessageTimeStampLayoutTest {
         override fun cleanup() = Unit
     }
 
-    private fun assistantAt(createdAt: LocalDateTime): UIMessage = UIMessage(
+    private fun assistantAt(createdAt: kotlinx.datetime.LocalDateTime): UIMessage = UIMessage(
         role = MessageRole.ASSISTANT,
         parts = listOf(UIMessagePart.Text("累就对了，都快一点半了。")),
         createdAt = createdAt,
     )
 
-    private fun userAt(createdAt: LocalDateTime): UIMessage = UIMessage(
+    private fun userAt(createdAt: kotlinx.datetime.LocalDateTime): UIMessage = UIMessage(
         role = MessageRole.USER,
         parts = listOf(UIMessagePart.Text("睡觉")),
         createdAt = createdAt,
