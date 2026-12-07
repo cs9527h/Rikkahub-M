@@ -31,6 +31,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,9 +43,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.LocalDate
 import kotlinx.datetime.toJavaLocalDateTime
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.provider.Model
@@ -76,9 +82,9 @@ import me.rerere.rikkahub.ui.theme.RmTheme
 import me.rerere.rikkahub.ui.theme.rounded
 import me.rerere.rikkahub.utils.copyMessageToClipboard
 import me.rerere.rikkahub.utils.extractQuotedContentAsText
+import me.rerere.rikkahub.utils.chatTimeLabels
 import me.rerere.rikkahub.utils.removeBracketedContent
 import me.rerere.rikkahub.utils.toLocalString
-import me.rerere.rikkahub.utils.toMessageTimeString
 
 @Composable
 fun ColumnScope.ChatMessageActionButtons(
@@ -93,14 +99,20 @@ fun ColumnScope.ChatMessageActionButtons(
     val settings = LocalSettings.current
     // RM-013 / 2.3.1：时间戳不再独占一行悬在按钮下方，而是和图标按钮同一行、贴在那一行的外侧端
     val visual = ChatMessageVisualHierarchy.specFor(message.role)
-    val timeText = if (settings.displaySetting.showDateTimeInMessage) {
-        message.createdAt.toJavaLocalDateTime().toMessageTimeString()
+    // 2.3.4：时间改成「有序候选表」，由 UI 按可用宽度从宽到窄挑一条，永不换行。
+    val timeLabels = if (settings.displaySetting.showDateTimeInMessage) {
+        chatTimeLabels(
+            time = message.createdAt.toJavaLocalDateTime(),
+            now = LocalDate.now(),
+            yesterdayWord = stringResource(R.string.chat_page_yesterday),
+            relativeFormat = stringResource(R.string.chat_time_relative_format),
+        )
     } else {
         null
     }
 
     ChatMessageActionRow(
-        timeText = timeText,
+        timeLabels = timeLabels,
         metaTrailsActions = visual.metaTrailsActions,
     ) {
         ChatMessageActionButton(
@@ -150,7 +162,7 @@ private const val META_ROW_WEIGHT = 0.5f
  */
 @Composable
 internal fun ChatMessageActionRow(
-    timeText: String?,
+    timeLabels: List<String>?,
     metaTrailsActions: Boolean,
     modifier: Modifier = Modifier,
     actions: @Composable FlowRowScope.() -> Unit,
@@ -163,9 +175,9 @@ internal fun ChatMessageActionRow(
         horizontalArrangement = if (metaTrailsActions) Arrangement.End else Arrangement.Start,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (timeText != null && !metaTrailsActions) {
+        if (timeLabels != null && !metaTrailsActions) {
             ChatMessageTimeStamp(
-                text = timeText,
+                labels = timeLabels,
                 modifier = Modifier.weight(META_ROW_WEIGHT, fill = false),
             )
         }
@@ -175,34 +187,69 @@ internal fun ChatMessageActionRow(
             itemVerticalAlignment = Alignment.CenterVertically,
             content = actions,
         )
-        if (timeText != null && metaTrailsActions) {
+        if (timeLabels != null && metaTrailsActions) {
             ChatMessageTimeStamp(
-                text = timeText,
+                labels = timeLabels,
                 modifier = Modifier.weight(META_ROW_WEIGHT, fill = false),
             )
         }
     }
 }
 
-/** 元信息：labelSmall + onSurfaceVariant，弱化靠字级和颜色，不靠把它推到另一层。 */
+/**
+ * 元信息：labelSmall + onSurfaceVariant，弱化靠字级和颜色，不靠把它推到另一层。
+ *
+ * 2.3.4：**永远单行**（`maxLines = 1`、`softWrap = false`）。2.3.2 为了照顾 200% 字号下的长日期
+ * 给了两行，结果实机上「2026年12月7日 / 14:56:07」把操作行撑成两行高，三个 48dp 图标上下不齐。
+ * 现在宽度不够时不是换行，而是按 [labels] 的顺序降级：跨年日期 → 同年月日 → 只留 `HH:mm`。
+ */
 @Composable
 private fun ChatMessageTimeStamp(
-    text: String,
+    labels: List<String>,
     modifier: Modifier = Modifier,
 ) {
     val spacing = RmTheme.spacing
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = RmTheme.chat.metaTextAlpha),
-        // 今天只显示时间（短），更早的消息是本地化日期；给到两行是为了 200% 字号下的长日期，
-        // 常规情况仍然一行，不会再出现「时间自己占一层」
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier
-            .padding(horizontal = spacing.messageActionRowPadding.value)
-            .testTag(MESSAGE_TIME_STAMP_TAG),
-    )
+    val style = MaterialTheme.typography.labelSmall
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+
+    BoxWithConstraints(
+        modifier = modifier.padding(horizontal = spacing.messageActionRowPadding.value),
+    ) {
+        // 只在宽度/字号/候选表变化时重算，避免每帧测量
+        val text = remember(labels, constraints.maxWidth, style, density) {
+            pickTimeLabel(labels, constraints.maxWidth, measurer, style, density)
+        }
+        Text(
+            text = text,
+            style = style,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = RmTheme.chat.metaTextAlpha),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Clip,
+            modifier = Modifier.testTag(MESSAGE_TIME_STAMP_TAG),
+        )
+    }
+}
+
+/** 按可用宽度从宽到窄挑一条；全都放不下时退回最后一条（只有时间，`HH:mm` 必然放得下）。 */
+private fun pickTimeLabel(
+    labels: List<String>,
+    maxWidthPx: Int,
+    measurer: TextMeasurer,
+    style: TextStyle,
+    density: Density,
+): String {
+    if (maxWidthPx == Int.MAX_VALUE || maxWidthPx <= 0) return labels.last()
+    return labels.firstOrNull { candidate ->
+        measurer.measure(
+            text = candidate,
+            style = style,
+            maxLines = 1,
+            softWrap = false,
+            density = density,
+        ).size.width <= maxWidthPx
+    } ?: labels.last()
 }
 
 // 消息下方的小号图标按钮，按下时圆形收成方角

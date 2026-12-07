@@ -340,6 +340,8 @@
   <string name="chat_page_save">保存</string>
   <string name="chat_page_scroll_to_bottom">滚动到底部</string>
   <string name="chat_page_search_chats">搜索聊天</string>
+  <!-- 2.3.4 消息时间：相对日期词 + 时刻，例如「昨天 14:56」。词条复用 chat_page_today/yesterday。 -->
+  <string name="chat_time_relative_format">%1$s %2$s</string>
   <string name="chat_page_today">今天</string>
   <string name="chat_page_yesterday">昨天</string>
   <string name="citations_count">%1$d 条引用</string>

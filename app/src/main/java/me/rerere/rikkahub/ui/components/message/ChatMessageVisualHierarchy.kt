@@ -88,6 +88,17 @@ data class ChatMessageVisualSpec(
     val contentBlockGap: RmSpace,
     /** 正文块是否按顺序竖排（false 表示被当成单槽容器叠放，属于缺陷）。 */
     val contentBlocksFlowVertically: Boolean,
+    /**
+     * 时间戳的行数上限（2.3.4）：**永远 1**。
+     *
+     * 2.3.2 允许两行，实机上跨天的完整年月日直接折成「2026年12月7日 / 14:56:07」，
+     * 操作行从单行高变成两行高，三个 48dp 图标被挤得上下不齐。宽度不足时的正确做法是
+     * 降级文案（跨年 → 同年月日 → 只留 HH:mm），不是换行；这条写进规格，免得下次再为了
+     * 「更完整」把 maxLines 调回 2。
+     */
+    val timeStampMaxLines: Int,
+    /** 时间戳的降级顺序：年份 → 日期 → 只留时刻，最后一步必须能放下（`HH:mm`）。 */
+    val timeStampTruncationOrder: List<String>,
 ) {
     /** Compose 侧的对齐值；放在这里是为了让「对齐」只有一份判断。 */
     val horizontalAlignment: Alignment.Horizontal
@@ -146,6 +157,8 @@ object ChatMessageVisualHierarchy {
         metaGap = chat.messageMetaGap,
         contentBlockGap = chat.contentBlockGap,
         contentBlocksFlowVertically = true,
+        timeStampMaxLines = 1,
+        timeStampTruncationOrder = listOf("year", "date", "time"),
         metaActionTargetDp = AccessibilityPolicy.MIN_TOUCH_TARGET_DP.toInt(),
         metaUsageTargetDp = META_USAGE_TARGET_DP,
     )

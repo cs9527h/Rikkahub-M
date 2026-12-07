@@ -302,6 +302,8 @@
   <string name="chat_page_save">Speichern</string>
   <string name="chat_page_scroll_to_bottom">Nach unten scrollen</string>
   <string name="chat_page_search_chats">Chats durchsuchen</string>
+  <!-- 2.3.4 消息时间：相对日期词 + 时刻，例如「昨天 14:56」。词条复用 chat_page_today/yesterday。 -->
+  <string name="chat_time_relative_format">%1$s %2$s</string>
   <string name="chat_page_today">Heute</string>
   <string name="chat_page_yesterday">Gestern</string>
   <string name="chat_page_export_image_expand_reasoning">Reasoning erweitern</string>

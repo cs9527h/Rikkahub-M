@@ -65,6 +65,15 @@ GATES: tuple[RetiredGate, ...] = (
         automated="chat-window-regression.yml（paths 命中 ui/pages/chat 或 ChatService 时跑）",
     ),
     RetiredGate(
+        key="rm015-message-time-single-line",
+        workflow="（2.3.4 新增：消息时间必须单行，等价的自动入口是 daily-build / release 的全量 connected 运行）",
+        summary="时间戳单行（今天/昨天/跨年 × 100%/200% × LTR/RTL × 用户/助手，行数=1、图标中线对齐、命中框 48dp）",
+        classes=(
+            "me.rerere.rikkahub.ui.components.message.ChatMessageTimeStampLayoutTest",
+        ),
+        automated="daily-build.yml / release.yml 全量 connectedGithubDebugAndroidTest（改 ui/components/message 时跑）",
+    ),
+    RetiredGate(
         key="rm014-message-reasoning-overlap",
         workflow="（2.3.3 新增：思考条不得压住正文，等价的自动入口是 daily-build / release 的全量 connected 运行）",
         summary="思考条与正文不相交（用户/助手 × 100%/200% × LTR/RTL × 折叠/展开，含流式追加）",
