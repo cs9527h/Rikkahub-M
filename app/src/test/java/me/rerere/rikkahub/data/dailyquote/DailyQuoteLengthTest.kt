@@ -125,7 +125,7 @@ class DailyQuoteLengthTest {
 
     @Test
     fun `content char count ignores punctuation and spaces`() {
-        assertEquals(6, DailyQuoteLength.contentCharCount("你好，世界！"))
+        assertEquals(4, DailyQuoteLength.contentCharCount("你好，世界！"))
         assertEquals(3, DailyQuoteLength.contentCharCount("a b, c."))
         assertEquals(0, DailyQuoteLength.contentCharCount("，。"))
         assertTrue(DailyQuoteLength.isCjkLanguage(Locale.SIMPLIFIED_CHINESE.language))

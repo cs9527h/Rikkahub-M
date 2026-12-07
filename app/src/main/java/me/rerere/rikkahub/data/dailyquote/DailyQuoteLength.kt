@@ -170,6 +170,8 @@ internal object DailyQuoteLength {
         // 平假名、片假名、谚文
         codePoint in 0x3040..0x30FF -> true
         codePoint in 0xAC00..0xD7A3 -> true
+        // emoji：屏幕上占一个大字宽，按 2 个单位计，避免「30 个表情算 30 单位」的误判
+        codePoint in 0x1F300..0x1FAFF -> true
         else -> false
     }
 }
