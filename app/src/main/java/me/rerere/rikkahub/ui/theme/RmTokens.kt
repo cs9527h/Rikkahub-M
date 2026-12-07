@@ -415,6 +415,14 @@ data class RmChatTokens(
      * 对齐依据；现在由 [ChatMessageVisualHierarchy] 统一给出，内容和操作区共用同一条边。
      */
     val userContentStartInset: RmSpace = RmSpace.Xxl,
+    /**
+     * 元信息区的结构间距（2.3.2）：正文→操作行、操作行→用量行都用这一档。
+     *
+     * 值刻意与 `RmSpacingTokens.messageVertical` 相同（Xs = 4dp）：两段不同值就会出现
+     * 「上紧下松」的断开感（2.3.1 的实机反馈）。视觉留白还包含操作行 48dp 命中框里的
+     * 对称内缩，见 `ChatMessageVisualSpec.metaActionTargetDp` / `metaUsageTargetDp`。
+     */
+    val messageMetaGap: RmSpace = RmSpace.Xs,
     /** 同一角色被拆成多个气泡时的段间距（既有视觉 4dp）。 */
     val bubbleParagraphGap: RmSpace = RmSpace.Xs,
     /** 引用/注释块内部的逐行间距。 */
