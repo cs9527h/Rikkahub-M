@@ -9,15 +9,15 @@
 [下载安装](https://github.com/cs9527h/Rikkahub-M/releases) · [更新日志](CHANGELOG_MATE.md) · [使用指南](docs/MATE_USER_GUIDE.md) · [问题反馈](https://github.com/cs9527h/Rikkahub-M/issues)
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v2.3.1**（2026-12-07，commit `24bb79f7`）
+> **最新正式版：v2.3.2**（2026-12-07，commit `7852827f`）
 >
-> 安装包：[Rikkahub-M-2.3.1.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v2.3.1/Rikkahub-M-2.3.1.apk) · 18.8 MB · universal（arm64-v8a + x86_64）
+> 安装包：[Rikkahub-M-2.3.2.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v2.3.2/Rikkahub-M-2.3.2.apk) · 18.8 MB · universal（arm64-v8a + x86_64）
 >
-> SHA-256：`e7666312b758c269cb3f07a7bf21ee20265b7c72c309da5786362fb44b81e0f3`
+> SHA-256：`cc0605f34457c4989aedb484fd1f70f8775f9101fef5ea7afdefa67fac5c2e94`
 >
-> 本版摘要：侧栏顶部那句每日一句按两行重新设计：中文 12～24 字、正常字号最多两行；题材换成生活感悟、诗词文学、趣味知识、哲学思考、温暖鼓励和节气自然，最近 30 条自动去重，只有需要事实或时效的题材才联网取材，其余直接生成。同一版还精简了备份中的弹窗文案、把消息时间并进操作行，并同步了上游一批修复与两项新能力。
+> 本版摘要：助手消息的正文、操作行、用量行原来各留一大段空白，而且上下两段宽窄不一；这一版把两段空隙收到同一档，操作行图标点击区同时补到 48dp，用户消息与助手消息的节奏完全一致。
 >
-> 完整说明见 [v2.3.1 更新日志](docs/releases/2.3.1.md)。
+> 完整说明见 [v2.3.2 更新日志](docs/releases/2.3.2.md)。
 <!-- RELEASE-BLOCK:END -->
 
 ## 快速开始
