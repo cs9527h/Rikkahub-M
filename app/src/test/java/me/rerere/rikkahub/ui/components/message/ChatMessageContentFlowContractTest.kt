@@ -54,7 +54,7 @@ class ChatMessageContentFlowContractTest {
 
     @Test
     fun contentGapIsNonZeroBecauseOverlapBeatsCompactness() {
-        assertTrue("RmTokens 里 contentBlockGap 应为 RmSpace 且非 None", RmChatTokens.contentBlockGap.value.value > 0f)
+        assertTrue("RmTokens 里 contentBlockGap 应为 RmSpace 且非 None", RmChatTokens().contentBlockGap.value.value > 0f)
         val gapLine = tokens.lines().firstOrNull { it.contains("val contentBlockGap: RmSpace =") }
         assertTrue("RmTokens.kt 里应有 contentBlockGap 的登记值", gapLine != null)
         assertFalse(
