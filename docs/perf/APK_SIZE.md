@@ -121,3 +121,15 @@ gh workflow run apk-size.yml -R cs9527h/Rikkahub-M --ref master -f note="baselin
 ```
 
 门禁单元测试：`python3 -m unittest scripts.test_apk_size_report -v`（11 例）。
+
+## 2.3.1 正式版实测（2026-12-07 记录）
+
+| 项目 | 值 |
+| --- | --- |
+| 产物 | `Rikkahub-M-2.3.1.apk`（universal，arm64-v8a + x86_64） |
+| 字节数 | 19,715,989 B |
+| SHA-256 | `e7666312b758c269cb3f07a7bf21ee20265b7c72c309da5786362fb44b81e0f3` |
+| 来源 | release.yml run https://github.com/cs9527h/Rikkahub-M/actions/runs/47761088548 的签名产物 |
+| 相对基线 | `docs/perf/apk-size-baseline.json`（2.1.0：19,438,521 B）+1.43%，仍在 2% 容忍度内 |
+
+本轮没有新增依赖或资产，体积变化只来自每日一句的量表/去重代码、媒体自定义请求头、Kimi 搜索服务与上游三处移植（合计约 +1.4%），没有触发 25 MB 上限。基线仍未指到最新正式版：下次发版前应把 `apk-size-baseline.json` 重新指向 2.3.1，否则门禁比较的又是两代之前的构建管线。
