@@ -242,7 +242,8 @@ fun ChatMessage(
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = visual.horizontalAlignment,
-        verticalArrangement = Arrangement.spacedBy(spacing.messageVertical.value)
+        // 2.3.2：间距全部显式给出，让元信息块的顶边能取到 0（与块内那一段同值）
+        verticalArrangement = Arrangement.spacedBy(RmSpace.None.value)
     ) {
         if (!message.parts.isEmptyUIMessage()) {
             Row(
@@ -265,6 +266,7 @@ fun ChatMessage(
                     modifier = Modifier.weight(1f)
                 )
             }
+            Spacer(Modifier.height(spacing.messageVertical.value))
         }
         CompositionLocalProvider(
             LocalTextStyle provides textStyle,
@@ -291,6 +293,7 @@ fun ChatMessage(
             }
 
             message.translation?.let { translation ->
+                Spacer(Modifier.height(spacing.messageVertical.value))
                 CollapsibleTranslationText(
                     content = translation,
                     onClickCitation = {}
@@ -305,8 +308,8 @@ fun ChatMessage(
         }
 
         val motionScheme = MaterialTheme.motionScheme
-        // 2.3.2：操作行与用量行合成一个元信息块。两段间距只由规格里的 metaGap 决定，
-        // 「正文 → 操作行」走外层间距，「操作行 → 用量行」走这里显式给出的同一档，
+        // 2.3.2：操作行与用量行合成一个元信息块，顶边紧贴正文（0dp），块内那一段也是 0dp：
+        // 两段的视觉留白由命中框内部的对称内缩给出（48dp 框里 18dp 图标 / 40dp 框里顶对齐的小字），
         // 不再各写各的 padding，也不会出现一边紧一边松。
         ChatMessageMetaBlock(visual = visual) {
             AnimatedVisibility(
@@ -343,6 +346,8 @@ fun ChatMessage(
             }
         }
 
+        // 文件列表不属于元信息块：它是内容的一部分，仍按内容间距分隔
+        Spacer(Modifier.height(spacing.messageVertical.value))
         EditedFilesList(
             parts = message.parts,
             assistant = assistant,

@@ -56,6 +56,15 @@ GATES: tuple[RetiredGate, ...] = (
         ),
     ),
     RetiredGate(
+        key="rm002-peek-anchor",
+        workflow="chat-window-regression.yml（仅改动 ui/pages/chat 窗口文件时才自动跑，此处提供按需复跑）",
+        summary="RM-002 流式增长期间的 Peek 锚点（偏移重算 ≤48px、仍是同一条消息）",
+        classes=(
+            "me.rerere.rikkahub.ui.pages.chat.LongMessagePeekAnchorTest",
+        ),
+        automated="chat-window-regression.yml（paths 命中 ui/pages/chat 或 ChatService 时跑）",
+    ),
+    RetiredGate(
         key="rm013-message-meta-rhythm",
         workflow="（2.3.2 新增：元信息垂直节奏，等价的自动入口是 daily-build / release 的全量 connected 运行）",
         summary="元信息垂直节奏（正文→操作行、操作行→用量行 同档，用户/助手 × 100%/200% × LTR/RTL）",
