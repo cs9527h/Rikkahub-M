@@ -39,7 +39,7 @@ class ChatTimeLabelsTest {
         val now = LocalDate.of(2026, 12, 8)
         assertEquals(
             listOf("昨天 23:59", "23:59"),
-            labels(LocalDateTime.of(2026, 12, 8).minusDays(1).withHour(23).withMinute(59).withSecond(59), now),
+            labels(LocalDate.of(2026, 12, 7).atTime(23, 59, 59), now),
         )
     }
 

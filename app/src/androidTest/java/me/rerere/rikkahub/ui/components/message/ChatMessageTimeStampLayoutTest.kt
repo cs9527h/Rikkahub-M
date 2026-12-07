@@ -41,9 +41,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import java.time.LocalDate
-import java.time.LocalDateTime
 import kotlin.math.abs
+import kotlin.time.Clock
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 /**
  * 时间戳单行的排版回归（2.3.4）。
@@ -130,14 +133,16 @@ class ChatMessageTimeStampLayoutTest {
         }
     }
 
-    private fun timeLayout(label: String): Pair<TextLayoutResult, androidx.compose.ui.geometry.Rect> {
+    private fun timeLayout(label: String): Pair<TextLayoutResult, androidx.compose.ui.unit.DpRect> {
         val node = compose.onNodeWithTag(MESSAGE_TIME_STAMP_TAG, useUnmergedTree = true).fetchSemanticsNode()
         val results = mutableListOf<TextLayoutResult>()
         val action = runCatching { node.config[SemanticsActions.GetTextLayoutResult].action }.getOrNull()
         assertTrue("$label: 时间控件没有文本布局信息，无法断言行数", action != null)
         action!!.invoke(results)
         assertTrue("$label: 取不到文本布局结果", results.isNotEmpty())
-        return results.first() to node.boundsInRoot
+        return results.first() to compose
+            .onNodeWithTag(MESSAGE_TIME_STAMP_TAG, useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
     }
 
     private fun assertSingleLineRow(
@@ -147,9 +152,11 @@ class ChatMessageTimeStampLayoutTest {
     ) {
         val (layout, bounds) = timeLayout(label)
         assertEquals("$label: 时间必须是单行（fontScale=$fontScale）", 1, layout.lineCount)
+        // 文本布局高（px）换算成 dp，与控件边界同口径比较：控件高必须等于单行文本高
+        val textHeightDp = with(compose.density) { layout.size.height.toDp() }
         assertTrue(
-            "$label: 控件高 ${bounds.height}px 应等于单行文本高 ${layout.size.height}px",
-            abs(bounds.height - layout.size.height.toFloat()) <= 2f,
+            "$label: 控件高 ${bounds.height} 应等于单行文本高 $textHeightDp",
+            abs((bounds.height - textHeightDp).value) <= 1f,
         )
 
 
@@ -166,12 +173,11 @@ class ChatMessageTimeStampLayoutTest {
                     h >= AccessibilityPolicy.MIN_TOUCH_TARGET_DP - slack,
             )
             // 图标中线与时间中线重合：证明整行是单行高、上下对称内缩，而不是被两行文字顶歪
-            val iconCenterY = (icon.top + icon.bottom) / 2f
-            val timeCenterY = (bounds.top + bounds.bottom) / 2f
-            val oneDpPx = with(compose.density) { 1.dp.toPx() }
+            val iconCenterY = (icon.top + icon.bottom) / 2
+            val timeCenterY = (bounds.top + bounds.bottom) / 2
             assertTrue(
-                "$label: 图标中线 $iconCenterY 与时间中线 $timeCenterY 不齐（px）",
-                abs(iconCenterY - timeCenterY) <= oneDpPx,
+                "$label: 图标中线 $iconCenterY 与时间中线 $timeCenterY 不齐",
+                abs((iconCenterY - timeCenterY).value) <= 1f,
             )
         }
         // 整行不超过窄屏，图标不会被挤出可视区
@@ -180,18 +186,28 @@ class ChatMessageTimeStampLayoutTest {
 
         // 外侧端贴边：助手/用户在同一行里的方向是镜像的
         val firstIcon = icons.first()
-        val iconCenterX = (firstIcon.left + firstIcon.right) / 2f
-        val timeCenterX = (bounds.left + bounds.right) / 2f
+        val iconCenterX = (firstIcon.left + firstIcon.right) / 2
+        val timeCenterX = (bounds.left + bounds.right) / 2
         if (layoutDirection == LayoutDirection.Ltr) {
-            assertTrue("$label: LTR 下时间应在图标之前", timeCenterX < iconCenterX)
+            assertTrue("$label: LTR 下时间应在图标之前", (timeCenterX - iconCenterX).value < 0f)
         } else {
-            assertTrue("$label: RTL 下时间应镜像到图标之后", timeCenterX > iconCenterX)
+            assertTrue("$label: RTL 下时间应镜像到图标之后", (timeCenterX - iconCenterX).value > 0f)
         }
     }
 
-    private val today = LocalDateTime.now().withNano(0)
-    private val yesterday = LocalDate.now().minusDays(1).atTime(23, 59, 7)
-    private val previousYear = LocalDate.of(LocalDate.now().year - 1, 12, 7).atTime(14, 56, 7)
+    private val baseDay = Clock.System.now()
+        .toLocalDateTime(TimeZone.currentSystemDefault())
+        .date
+    private val yesterdayDay = baseDay.plus(DatePeriod(days = -1))
+
+    /** 今天 14:56（只显示时刻那一档） */
+    private val today = baseDay.atTime(14, 56, 7)
+
+    /** 昨天 23:59:07（「昨天 23:59」那一档） */
+    private val yesterday = yesterdayDay.atTime(23, 59, 7)
+
+    /** 去年同一天 14:56:07（必须降级、不能折行的那一档） */
+    private val previousYear = baseDay.plus(DatePeriod(years = -1)).atTime(14, 56, 7)
 
     @Test
     fun todayMessageStaysOnOneLine() {
