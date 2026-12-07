@@ -3,15 +3,15 @@
 简体中文是项目默认语言，完整介绍请看 [项目首页 README.md](README.md)。
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v2.3.2**（2026-12-07，commit `7852827f`）
+> **最新正式版：v2.3.3**（2026-12-07，commit `0044990b`）
 >
-> 安装包：[Rikkahub-M-2.3.2.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v2.3.2/Rikkahub-M-2.3.2.apk) · 18.8 MB · universal（arm64-v8a + x86_64）
+> 安装包：[Rikkahub-M-2.3.3.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v2.3.3/Rikkahub-M-2.3.3.apk) · 18.8 MB · universal（arm64-v8a + x86_64）
 >
-> SHA-256：`cc0605f34457c4989aedb484fd1f70f8775f9101fef5ea7afdefa67fac5c2e94`
+> SHA-256：`b1b3e8ecb216e220d2868f5208daa9a5f1de7cc55c8ce558f368427b6140e969`
 >
-> 本版摘要：助手消息的正文、操作行、用量行原来各留一大段空白，而且上下两段宽窄不一；这一版把两段空隙收到同一档，操作行图标点击区同时补到 48dp，用户消息与助手消息的节奏完全一致。
+> 本版摘要：上一版收紧消息间距时，思考条（「思考了 x 秒」）和正文被放进了同一个叠放容器，两行字画在同一高度上互相压字。这一版把思考条、正文、操作行、用量行恢复成一条竖排顺序，谁都不会再盖住谁。
 >
-> 完整说明见 [v2.3.2 更新日志](docs/releases/2.3.2.md)。
+> 完整说明见 [v2.3.3 更新日志](docs/releases/2.3.3.md)。
 <!-- RELEASE-BLOCK:END -->
 
 语言：[简体中文（默认）](README.md) · [English](README_EN.md) · [繁體中文](README_ZH_TW.md)
