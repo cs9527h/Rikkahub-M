@@ -78,6 +78,16 @@ data class ChatMessageVisualSpec(
      * 富余留白全部落在文字下方」的 40dp：上沿不再产生额外空白，两段结构间距因此相等。
      */
     val metaUsageTargetDp: Int,
+    /**
+     * 正文块内部的段间距（2.3.3）：思考条 / 正文 / 工具卡片 / 附件这些兄弟节点之间。
+     *
+     * 这条比 [metaGap] 重要得多：正文块必须是**按顺序竖排的 Column**，兄弟节点不能叠在同一个
+     * Box 槽里——2.3.2 就是这么被压出「思考条盖住正文第一行」的。间距可以调到 0（[metaGap]），
+     * 但这里的「先保证不重叠」不可协商：宁可多一段 4dp，也不让两段文字同 y 起画。
+     */
+    val contentBlockGap: RmSpace,
+    /** 正文块是否按顺序竖排（false 表示被当成单槽容器叠放，属于缺陷）。 */
+    val contentBlocksFlowVertically: Boolean,
 ) {
     /** Compose 侧的对齐值；放在这里是为了让「对齐」只有一份判断。 */
     val horizontalAlignment: Alignment.Horizontal
@@ -134,6 +144,8 @@ object ChatMessageVisualHierarchy {
         layerOrder = layerOrder,
         metaPlacement = ChatMetaPlacement.InlineWithActionsAtOutwardEdge,
         metaGap = chat.messageMetaGap,
+        contentBlockGap = chat.contentBlockGap,
+        contentBlocksFlowVertically = true,
         metaActionTargetDp = AccessibilityPolicy.MIN_TOUCH_TARGET_DP.toInt(),
         metaUsageTargetDp = META_USAGE_TARGET_DP,
     )

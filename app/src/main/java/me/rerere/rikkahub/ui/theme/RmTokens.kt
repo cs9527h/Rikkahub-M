@@ -425,6 +425,13 @@ data class RmChatTokens(
      * 两段都用同一档 None，因此仍然完全相等。
      */
     val messageMetaGap: RmSpace = RmSpace.None,
+    /**
+     * 正文块内部（思考条 / 正文 / 工具卡片之间）的段间距（2.3.3）。
+     *
+     * 与 `RmSpacingTokens.messageVertical` 同档：这里量的是「同一段内容里两块之间」，
+     * 和消息之间的节奏不是一回事，但值一致才能让整段读起来是连着的。
+     */
+    val contentBlockGap: RmSpace = RmSpace.Xs,
     /** 同一角色被拆成多个气泡时的段间距（既有视觉 4dp）。 */
     val bubbleParagraphGap: RmSpace = RmSpace.Xs,
     /** 引用/注释块内部的逐行间距。 */

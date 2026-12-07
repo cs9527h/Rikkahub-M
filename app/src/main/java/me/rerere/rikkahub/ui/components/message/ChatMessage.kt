@@ -272,7 +272,13 @@ fun ChatMessage(
             LocalTextStyle provides textStyle,
             LocalWorkspaceId provides assistant?.workspaceId?.toString(),
         ) {
-            Box(modifier = Modifier.testTag(MESSAGE_CONTENT_TAG)) {
+            // 2.3.3：正文块必须按顺序竖排。2.3.2 为量间距把它裹进 Box，而 MessagePartsBlock
+            // 会把「思考条 / 正文 / 工具卡片」作为多个兄弟节点发到这个槽位——Box 只有一个槽，
+            // 兄弟节点全部叠在左上角，于是「思考了 0.4 秒」压在正文第一行上（实机截图）。
+            Column(
+                modifier = Modifier.testTag(MESSAGE_CONTENT_TAG),
+                verticalArrangement = Arrangement.spacedBy(visual.contentBlockGap.value),
+            ) {
                 MessagePartsBlock(
                     visual = visual,
                     messageId = message.id,
@@ -437,6 +443,7 @@ private const val COLLAPSED_VISIBLE_STEPS = 2
 @OptIn(FlowPreview::class)
 /** 正文块的 testTag：2.3.2 的元信息间距回归按它量「正文底」。 */
 internal const val MESSAGE_CONTENT_TAG = "message_content"
+internal const val MESSAGE_REASONING_LABEL_TAG = "message_reasoning_label"
 
 /** 元信息块的 testTag：操作行与用量行都在里面。 */
 internal const val MESSAGE_META_BLOCK_TAG = "message_meta_block"

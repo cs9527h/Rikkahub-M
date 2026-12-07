@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -240,7 +241,8 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
                     ),
                     style = MaterialTheme.typography.titleSmall.copy(fontFamily = chatFontFamily),
                     color = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.shimmer(isLoading = loading),
+                    // 2.3.3：给思考条标签打点，仪器回归用它量矩形，断言它不压正文首行。
+                    modifier = Modifier.testTag(MESSAGE_REASONING_LABEL_TAG).shimmer(isLoading = loading),
                 )
             }
         },
