@@ -29,6 +29,16 @@ class StandaloneDefaultsTest {
         assertEquals(1, normalized.backupReminderConfig.autoChatsIntervalHours)
     }
 
+    @Test fun importedQuoteHistoryIsTrimmedToTheDedupWindow() {
+        // 旧备份恢复可能带来超长历史；去重只需要最近 30 条，不能让它无限增长
+        val normalized = Settings(
+            dailyQuoteHistory = (1..45).map { if (it % 10 == 0) "" else "第${it}句" },
+        ).normalized()
+        assertEquals(30, normalized.dailyQuoteHistory.size)
+        assertEquals("第45句", normalized.dailyQuoteHistory.last())
+        assertFalse(normalized.dailyQuoteHistory.any { it.isBlank() })
+    }
+
     @Test fun upgradingRemovesGatewayNotPersonality() {
         val gateway = ProviderSetting.OpenAI(
             id = LEGACY_MATE_PROVIDER_ID,

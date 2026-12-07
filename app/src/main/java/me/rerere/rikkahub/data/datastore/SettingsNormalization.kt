@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.data.datastore
 
 import me.rerere.ai.provider.ProviderSetting
+import me.rerere.rikkahub.data.dailyquote.DailyQuoteDedup
 import me.rerere.rikkahub.data.model.Assistant
 import kotlin.uuid.Uuid
 
@@ -172,6 +173,9 @@ internal fun Settings.withoutInvalidReferences(): Settings {
 // 把取值收回合法范围，比如删掉搜索服务后选中的下标可能越界
 private fun Settings.withValuesInRange(): Settings = copy(
     searchServiceSelected = searchServiceSelected.coerceIn(0, (searchServices.size - 1).coerceAtLeast(0)),
+    // 每日一句的去重历史只保留最近 30 条：从旧备份恢复或异常写入的长列表不该无限增长
+    dailyQuoteHistory = dailyQuoteHistory.filter { it.isNotBlank() }
+        .takeLast(DailyQuoteDedup.HISTORY_LIMIT),
     defaultTTSPlaybackSpeed = defaultTTSPlaybackSpeed.coerceIn(0.5f, 2.0f),
     autoCompressThreshold = autoCompressThreshold.coerceIn(AUTO_COMPRESS_THRESHOLD_RANGE),
     // A bad imported value must not make every automatic backup attempt throw.
