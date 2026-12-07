@@ -1,5 +1,5 @@
 {
-  "version": "2.3.3",
+  "version": "2.3.4",
   "measured": "partial",
   "physicalDeviceStatus": "single_sample_inherited",
   "source": "2.3.2 只改消息元信息块的垂直间距与两行命中框几何（无新增启动/渲染路径、无新增依赖），沿用 1.2.6 单次真机样本，未复测，不宣称性能达标",

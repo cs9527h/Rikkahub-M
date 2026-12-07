@@ -146,3 +146,15 @@ PR 的 tiered instrumented 不会选中 `ui/components/message` 的排版用例�
 - 按需复跑：`gh workflow run evidence-rerun.yml --ref <branch> -f target=rm014-message-reasoning-overlap`
 
 其 workflow 标记串：`（2.3.3 新增：思考条不得压住正文，等价的自动入口是 daily-build / release 的全量 connected 运行）`。
+
+## rm015-message-time-single-line（2.3.4）
+
+消息时间必须单行的排版回归。2.3.2 为了让 200% 字号下的长日期有地方放，把 `maxLines` 给到 2，
+跨天的完整年月日在实机上折成「2026年12月7日 / 14:56:07」两行，操作行被撑高、三个 48dp 图标上下不齐。
+2.3.4 改成「有序候选表 + 按可用宽度降级」（跨年 → 同年月日 → `HH:mm`），并登记
+`ChatMessageVisualSpec.timeStampMaxLines = 1` / `timeStampTruncationOrder`。
+
+- 测试类：`me.rerere.rikkahub.ui.components.message.ChatMessageTimeStampLayoutTest`
+  与 JVM 侧 `ChatTimeStampContractTest`、`ChatTimeLabelsTest`
+- workflow 标记串：`（2.3.4 新增：消息时间必须单行，等价的自动入口是 daily-build / release 的全量 connected 运行）`
+- 按需复跑：`gh workflow run evidence-rerun.yml --ref <branch> -f target=rm015-message-time-single-line`

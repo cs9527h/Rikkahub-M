@@ -337,6 +337,8 @@
   <string name="chat_page_save">บันทึก</string>
   <string name="chat_page_scroll_to_bottom">เลื่อนไปด้านล่าง</string>
   <string name="chat_page_search_chats">ค้นหาแชท</string>
+  <!-- 2.3.4 消息时间：相对日期词 + 时刻，例如「昨天 14:56」。词条复用 chat_page_today/yesterday。 -->
+  <string name="chat_time_relative_format">%1$s %2$s</string>
   <string name="chat_page_today">วันนี้</string>
   <string name="chat_page_yesterday">เมื่อวาน</string>
   <string name="citations_count">การอ้างอิง %1$d รายการ</string>

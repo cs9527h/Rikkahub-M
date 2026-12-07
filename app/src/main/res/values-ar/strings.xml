@@ -393,6 +393,8 @@
   <string name="chat_page_save">حفظ</string>
   <string name="chat_page_scroll_to_bottom">التمرير إلى الأسفل</string>
   <string name="chat_page_search_chats">البحث في الدردشات</string>
+  <!-- 2.3.4 消息时间：相对日期词 + 时刻，例如「昨天 14:56」。词条复用 chat_page_today/yesterday。 -->
+  <string name="chat_time_relative_format">%1$s %2$s</string>
   <string name="chat_page_today">اليوم</string>
   <string name="chat_page_voice_configure_asr">قم بضبط ASR في إعدادات الكلام أولاً</string>
   <string name="chat_page_voice_configure_key">قم بضبط مفتاح API الخاص بـ ASR أولاً</string>

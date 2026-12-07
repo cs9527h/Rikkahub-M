@@ -337,6 +337,8 @@
   <string name="chat_page_save">保存</string>
   <string name="chat_page_scroll_to_bottom">一番下へスクロール</string>
   <string name="chat_page_search_chats">チャットを検索</string>
+  <!-- 2.3.4 消息时间：相对日期词 + 时刻，例如「昨天 14:56」。词条复用 chat_page_today/yesterday。 -->
+  <string name="chat_time_relative_format">%1$s %2$s</string>
   <string name="chat_page_today">今日</string>
   <string name="chat_page_yesterday">昨日</string>
   <string name="citations_count">%1$d 件の引用</string>
