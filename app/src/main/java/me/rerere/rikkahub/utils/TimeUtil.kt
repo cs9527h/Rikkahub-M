@@ -110,7 +110,7 @@ fun chatTimeLabels(
     time: LocalDateTime,
     now: LocalDate,
     yesterdayWord: String,
-    relativeFormat: String = "%1$s %2$s",
+    relativeFormat: String = "%1\$s %2\$s",
     locale: Locale = Locale.getDefault(),
 ): List<String> {
     val clock = time.format(DateTimeFormatter.ofPattern("HH:mm", locale))
