@@ -133,3 +133,15 @@ gh workflow run apk-size.yml -R cs9527h/Rikkahub-M --ref master -f note="baselin
 | 相对基线 | `docs/perf/apk-size-baseline.json`（2.1.0：19,438,521 B）+1.43%，仍在 2% 容忍度内 |
 
 本轮没有新增依赖或资产，体积变化只来自每日一句的量表/去重代码、媒体自定义请求头、Kimi 搜索服务与上游三处移植（合计约 +1.4%），没有触发 25 MB 上限。基线仍未指到最新正式版：下次发版前应把 `apk-size-baseline.json` 重新指向 2.3.1，否则门禁比较的又是两代之前的构建管线。
+
+## 2.3.2 正式版实测（2026-12-07 记录）
+
+| 项目 | 值 |
+| --- | --- |
+| 产物 | `Rikkahub-M-2.3.2.apk`（universal，arm64-v8a + x86_64） |
+| 字节数 | 19,717,577 B（较 2.3.1 的 19,715,989 B +1,588 B） |
+| SHA-256 | `cc0605f34457c4989aedb484fd1f70f8775f9101fef5ea7afdefa67fac5c2e94` |
+| 来源 | release.yml run https://github.com/cs9527h/Rikkahub-M/actions/runs/47794057165 的签名产物 |
+| 相对基线 | `docs/perf/apk-size-baseline.json`（2.1.0：19,438,521 B）+1.44%，仍在 2% 容忍度内 |
+
+本轮没有新增依赖或资产，+1,588 B 来自元信息块的重排与新增测试资源。基线仍未指到最新正式版：下次发版前应把 `apk-size-baseline.json` 指向 2.3.1 或 2.3.2。
