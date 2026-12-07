@@ -1,56 +1,56 @@
 {
   "schema": 1,
-  "note": "RM-073 体积基线。数字来自真实构建产物，由 scripts/ci/apk_size_report.py 统计。基线必须指向「上一个正式发布的 APK」，否则门禁比较的是两个不一致的构建管线。2026-12-07 重指到 2.3.3（tag `v2.3.3` → `0044990b0`）的签名 Release APK：19,720,037 B。此前指向 2.1.0（19,438,521 B），2.3.1/2.3.2 两版都没跟着更新，导致 2.3.3 只是小幅增长也要按 2.1.0 的口径算 +1.45%。",
-  "measured_at": "2026-12-07",
+  "note": "RM-073 体积基线。数字来自真实构建产物，由 scripts/ci/apk_size_report.py 统计。基线必须指向「上一个正式发布的 APK」，否则门禁比较的是两个不一致的构建管线。2026-12-08 重指到 2.3.4（`v2.3.4` → `5b96f05eb`）的签名 Release APK：19721225 B。",
+  "measured_at": "2026-12-08",
   "source": {
     "repository": "cs9527h/Rikkahub-M",
-    "commit": "0044990b0",
-    "workflow": "release.yml（v2.3.3 正式签名的 Release APK）",
-    "ci_run": "https://github.com/cs9527h/Rikkahub-M/actions/runs/47817453581",
+    "commit": "5b96f05eb",
+    "workflow": "release.yml（v2.3.4 正式签名的 Release APK）",
+    "ci_run": "https://github.com/cs9527h/Rikkahub-M/actions/runs/47887021707",
     "device_kind": "n/a",
     "build_flavor": "github",
     "abis": [
       "arm64-v8a",
       "x86_64"
     ],
-    "measurement": "从 GitHub Release 下载 Rikkahub-M-2.3.3.apk 后本地跑 scripts/ci/apk_size_report.py"
+    "measurement": "从 GitHub Release 下载 Rikkahub-M-2.3.4.apk 后本地跑 scripts/ci/apk_size_report.py"
   },
   "variants": {
     "release": {
       "file": "app-github-release.apk",
-      "size": 19720037,
-      "entries_uncompressed": 45721228,
-      "entries_compressed": 19658912,
+      "size": 19721225,
+      "entries_uncompressed": 45724276,
+      "entries_compressed": 19660104,
       "dex_count": 3,
-      "dex_uncompressed": 20706692,
-      "class_count": 17317,
+      "dex_uncompressed": 20708276,
+      "class_count": 17318,
       "categories": {
         "META-INF": {
           "uncompressed": 109586,
           "compressed": 40113
         },
         "assets": {
-          "uncompressed": 6424639,
-          "compressed": 1452457
+          "uncompressed": 6425867,
+          "compressed": 1452787
         },
         "dex": {
-          "uncompressed": 20706692,
-          "compressed": 9264424
+          "uncompressed": 20708276,
+          "compressed": 9265051
         },
         "so": {
           "uncompressed": 13108864,
           "compressed": 5559705
         },
         "other": {
-          "uncompressed": 4254519,
-          "compressed": 2620046
+          "uncompressed": 4254755,
+          "compressed": 2620282
         },
         "res": {
           "uncompressed": 1116928,
-          "compressed": 722167
+          "compressed": 722166
         }
       },
-      "version": "2.3.3"
+      "version": "2.3.4"
     },
     "debug": {
       "file": "app-github-debug.apk",
