@@ -27,6 +27,9 @@ internal object DailyQuoteDedup {
      */
     const val SIMILARITY_THRESHOLD = 0.55
 
+    /** 少于这么多个 bigram 时相似度不可靠，只做完全相同判断。 */
+    private const val MIN_SHINGLES = 3
+
     /** 包含判定的最短长度：太短的句子互相包含没有意义（「早安」会命中一切）。 */
     private const val MIN_CONTAINS_CHARS = 6
 
