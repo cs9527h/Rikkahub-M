@@ -9,15 +9,15 @@
 [下载安装](https://github.com/cs9527h/Rikkahub-M/releases) · [更新日志](CHANGELOG_MATE.md) · [使用指南](docs/MATE_USER_GUIDE.md) · [问题反馈](https://github.com/cs9527h/Rikkahub-M/issues)
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v2.3.3**（2026-12-07，commit `0044990b`）
+> **最新正式版：v2.3.4**（2026-12-07，commit `5b96f05e`）
 >
-> 安装包：[Rikkahub-M-2.3.3.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v2.3.3/Rikkahub-M-2.3.3.apk) · 18.8 MB · universal（arm64-v8a + x86_64）
+> 安装包：[Rikkahub-M-2.3.4.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v2.3.4/Rikkahub-M-2.3.4.apk) · 18.8 MB · universal（arm64-v8a + x86_64）
 >
-> SHA-256：`b1b3e8ecb216e220d2868f5208daa9a5f1de7cc55c8ce558f368427b6140e969`
+> SHA-256：`315b2e8d2af1d16508b8e1c7807dcaa99501eea9cea8ba637adfc76228473c57`
 >
-> 本版摘要：上一版收紧消息间距时，思考条（「思考了 x 秒」）和正文被放进了同一个叠放容器，两行字画在同一高度上互相压字。这一版把思考条、正文、操作行、用量行恢复成一条竖排顺序，谁都不会再盖住谁。
+> 本版摘要：跨天的消息把完整年月日和时间一起塞进操作行，被折成两行，图标跟着上下不齐。这一版时间永远单行：今天只显示「14:56」，昨天显示「昨天 14:56」，更早显示「12-07 14:56」，跨年才带年份，秒不再出现；宽度不够就从「年份 → 日期 → 只留时间」逐级收起，不再换行。
 >
-> 完整说明见 [v2.3.3 更新日志](docs/releases/2.3.3.md)。
+> 完整说明见 [v2.3.4 更新日志](docs/releases/2.3.4.md)。
 <!-- RELEASE-BLOCK:END -->
 
 ## 快速开始
