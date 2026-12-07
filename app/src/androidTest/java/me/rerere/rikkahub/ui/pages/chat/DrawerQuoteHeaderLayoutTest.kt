@@ -140,6 +140,19 @@ class DrawerQuoteHeaderLayoutTest {
     }
 
     @Test
+    fun wideScreenKeepsTheQuoteWithinTwoLinesAndInBounds() {
+        // 411dp 是主流直板机宽度：同一句 24 字可能只占一行，但绝不能超过两行或越界
+        content(quote = longestChineseQuote, width = 411)
+
+        val container = compose.onNodeWithTag("drawer_container").getUnclippedBoundsInRoot()
+        val quote = compose.onNodeWithTag("drawer_daily_quote").getUnclippedBoundsInRoot()
+        val oneLine = quoteLineHeight()
+
+        assertTrue("宽屏也不能超过两行", quote.height.value <= oneLine * 2.15f)
+        assertTrue("宽屏下右侧不出界", quote.right <= container.right + 0.5.dp)
+    }
+
+    @Test
     fun avatarAndTextColumnDoNotOverlapAndShareLeftEdge() {
         content(quote = longestChineseQuote)
 
