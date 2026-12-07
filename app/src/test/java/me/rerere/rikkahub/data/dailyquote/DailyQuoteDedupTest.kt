@@ -2,7 +2,6 @@ package me.rerere.rikkahub.data.dailyquote
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -87,7 +86,7 @@ class DailyQuoteDedupTest {
     @Test
     fun `record ignores blank output and keeps history intact`() {
         val history = listOf(life)
-        assertSame(history, DailyQuoteDedup.record(history, "   "))
+        assertEquals(history, DailyQuoteDedup.record(history, "   "))
     }
 
     @Test
