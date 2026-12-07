@@ -145,3 +145,20 @@ gh workflow run apk-size.yml -R cs9527h/Rikkahub-M --ref master -f note="baselin
 | 相对基线 | `docs/perf/apk-size-baseline.json`（2.1.0：19,438,521 B）+1.44%，仍在 2% 容忍度内 |
 
 本轮没有新增依赖或资产，+1,588 B 来自元信息块的重排与新增测试资源。基线仍未指到最新正式版：下次发版前应把 `apk-size-baseline.json` 指向 2.3.1 或 2.3.2。
+
+## 2.3.3 正式版实测（2026-12-07 记录）
+
+| 项目 | 值 |
+| --- | --- |
+| 产物 | `Rikkahub-M-2.3.3.apk`（universal，arm64-v8a + x86_64） |
+| 字节数 | 19,720,037 B（较 2.3.2 的 19,717,577 B **+2,460 B，+0.012%**） |
+| SHA-256 | `b1b3e8ecb216e220d2868f5208daa9a5f1de7cc55c8ce558f368427b6140e969` |
+| 来源 | release.yml run https://github.com/cs9527h/Rikkahub-M/actions/runs/47817453581 的签名产物（tag `v2.3.3` → `0044990b0`） |
+| 相对 2.1.0 基线 | 19,438,521 B → **+281,516 B，+1.45%**，仍在 2% 容忍度内 |
+
+本轮只把正文块从单槽 `Box` 换回竖排 `Column`，并新增一处规格字段与两个测试类；+2,460 B 主要是新增的
+`ChatMessageReasoningOverlapTest` / `ChatMessageContentFlowContractTest` 方法数与常量，未新增依赖或资产。
+
+同时把 `docs/perf/apk-size-baseline.json` 重指到 2.3.3（`0044990b0` 的签名产物），
+自校验输出 `release：19,720,037 B → 19,720,037 B（+0 B，+0.00%，上限 20,114,437 B，容忍 2.0%）` ✅。
+2.3.1 / 2.3.2 两版漏掉了这次重指，导致 2.3.3 的增长一直被按 2.1.0 的口径计算。
