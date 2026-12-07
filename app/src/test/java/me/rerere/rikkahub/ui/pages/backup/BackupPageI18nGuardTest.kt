@@ -100,6 +100,89 @@ class BackupPageI18nGuardTest {
         return found
     }
 
+
+    /**
+     * 各语言的字符预算，按「200% 字号、320dp 屏幕、对话框内容宽约 224dp」实测的每字宽度换算：
+     * 汉字/假名约 1 em（24dp），谚文 + 词间空格约 0.86 em，拉丁/西里尔/泰文约 0.5 em。
+     * 224dp ÷ 24dp ≈ 9.3 字/行，两行上限：CJK 18、谚文 24、拉丁 40 —— 各留 10% 余量后再取整。
+     */
+    private fun noteCharBudget(locale: String): Int = when {
+        locale == "values-zh" || locale == "values-zh-rTW" || locale == "values-ja" -> 22
+        locale == "values-ko-rKR" -> 26
+        else -> 40
+    }
+
+    /** 从某个 locale 的 strings.xml 里取一条字符串；找不到就直接失败，不静默返回空串。 */
+    private fun stringValue(locale: String, key: String): String {
+        val file = File(resRoot, "$locale/strings.xml")
+        assertTrue("缺少 ${file.path}", file.isFile)
+        val match = Regex("<string name=\"$key\">(.*?)</string>", RegexOption.DOT_MATCHES_ALL)
+            .find(file.readText())
+            ?: error("$locale 缺少字符串 $key")
+        return match.groupValues[1]
+    }
+
+
+    /**
+     * 2.3.1 备份文案精简：`backup_page_busy_note` 只剩一句「可能几分钟 + 留在本页」。
+     *
+     * 实机反馈的原句是「大备份（几百 MB）需要几十秒到几分钟，请不要退出本页面。」——括号补充体积、
+     * 精确到秒的时长、外加一句命令式叮嘱，在对话框里占三行还显得凶。收紧后不允许再回潮：
+     * 1. 不许出现括号补充（体积 / 时长区间都是「知道了也没用」的信息）；
+     * 2. 不许再写「MB」「几十秒 / tens of seconds」这类具体量；
+     * 3. 长度按各语言行宽卡住（见 [noteCharBudget]），超了 200% 字号就会三行。
+     */
+    @Test
+    fun busyNoteIsOneShortSentenceWithoutParentheticals() {
+        val offenders = mutableListOf<String>()
+        locales.forEach { locale ->
+            val note = stringValue(locale, "backup_page_busy_note")
+            val limit = noteCharBudget(locale)
+            if (note.length > limit) {
+                offenders += "$locale 过长（${note.length} > $limit）：$note"
+            }
+            if (note.any { it == '(' || it == ')' || it == '（' || it == '）' }) {
+                offenders += "$locale 仍有括号补充：$note"
+            }
+            listOf("MB", "МБ", "мв", "ميجابايت", "秒", "seconds", "Sekunden", "الثواني", "초")
+                .firstOrNull { note.contains(it, ignoreCase = true) }
+                ?.let { offenders += "$locale 仍写具体量 \"$it\"：$note" }
+            if (note.endsWith(" ") || note.startsWith(" ") || note.contains("  ")) {
+                offenders += "$locale 有多余空白：\"$note\""
+            }
+        }
+        assertTrue("备份对话框正文文案不合契约：\n${offenders.joinToString("\n")}", offenders.isEmpty())
+    }
+
+    /**
+     * 同一个对话框里标题已经在说「正在备份 / 正在打包 / 正在下载校验」，正文再写一遍就是冗余。
+     * 正文允许复述「留在本页」，但不许把阶段词抄进去。
+     */
+    @Test
+    fun busyNoteDoesNotRepeatTheDialogTitle() {
+        val stages = listOf(
+            "backup_page_busy_backing_up",
+            "backup_page_busy_packing",
+            "backup_page_busy_writing",
+            "backup_page_busy_restoring",
+            "backup_page_busy_downloading",
+        )
+        val offenders = mutableListOf<String>()
+        locales.forEach { locale ->
+            val note = stringValue(locale, "backup_page_busy_note")
+            stages.forEach { key ->
+                val title = stringValue(locale, key)
+                    .removeSuffix("…")
+                    .removeSuffix("...")
+                    .trim()
+                if (title.isNotBlank() && note.contains(title)) {
+                    offenders += "$locale：正文复述了标题 $key（\"$title\"）：$note"
+                }
+            }
+        }
+        assertTrue("备份对话框正文与标题重复：\n${offenders.joinToString("\n")}", offenders.isEmpty())
+    }
+
     @Test
     fun noHardcodedChinesePromptLiteralRemains() {
         val code = cleanedSource()

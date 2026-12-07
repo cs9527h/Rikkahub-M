@@ -154,7 +154,7 @@
   <string name="backup_page_backup_success">バックアップ成功</string>
   <string name="backup_page_busy_backing_up">バックアップ中…</string>
   <string name="backup_page_busy_downloading">バックアップをダウンロード・検証中…</string>
-  <string name="backup_page_busy_note">大きなバックアップ（数百 MB）は数十秒から数分かかります。このページを離れないでください。</string>
+  <string name="backup_page_busy_note">数分かかります。画面は開いたままで。</string>
   <string name="backup_page_busy_packing">バックアップを打包中…</string>
   <string name="backup_page_busy_restoring">バックアップを展開・検証中…</string>
   <string name="backup_page_busy_writing">ファイルを書き込み中…</string>

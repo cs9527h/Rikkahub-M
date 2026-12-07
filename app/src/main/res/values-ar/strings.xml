@@ -173,7 +173,7 @@
   <string name="backup_page_backup_success">تم النسخ الاحتياطي بنجاح</string>
   <string name="backup_page_busy_backing_up">جارٍ النسخ الاحتياطي…</string>
   <string name="backup_page_busy_downloading">جارٍ تنزيل النسخة الاحتياطية والتحقق منها…</string>
-  <string name="backup_page_busy_note">تستغرق النسخ الاحتياطية الكبيرة (مئات الميجابايت) من عشرات الثواني إلى بضع دقائق. يرجى البقاء في هذه الصفحة.</string>
+  <string name="backup_page_busy_note">بضع دقائق، ابقَ في هذه الصفحة.</string>
   <string name="backup_page_busy_packing">جارٍ حزم النسخة الاحتياطية…</string>
   <string name="backup_page_busy_restoring">جارٍ فكّ النسخة الاحتياطية والتحقق منها…</string>
   <string name="backup_page_busy_writing">جارٍ كتابة الملف…</string>

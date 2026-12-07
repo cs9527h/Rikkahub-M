@@ -154,7 +154,7 @@
   <string name="backup_page_backup_success">Резервное копирование выполнено успешно</string>
   <string name="backup_page_busy_backing_up">Резервное копирование…</string>
   <string name="backup_page_busy_downloading">Загрузка и проверка копии…</string>
-  <string name="backup_page_busy_note">Большие копии (сотни МБ) занимают от десятков секунд до нескольких минут. Не покидайте эту страницу.</string>
+  <string name="backup_page_busy_note">Несколько минут, не уходите.</string>
   <string name="backup_page_busy_packing">Упаковка резервной копии…</string>
   <string name="backup_page_busy_restoring">Распаковка и проверка копии…</string>
   <string name="backup_page_busy_writing">Запись файла…</string>

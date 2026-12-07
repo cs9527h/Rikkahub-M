@@ -30,7 +30,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -344,31 +343,8 @@ fun BackupPage(vm: BackupVM = koinViewModel()) {
     }
 
     if (busy) {
-        // 不用整屏铺色：一个带百分比的小对话框，背景页面保持可见
-        AlertDialog(
-            onDismissRequest = { /* 进行中不可点掉，避免半成品 */ },
-            title = { Text(busyLabel) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
-                    val fraction = restoreFraction
-                    if (fraction != null) {
-                        LinearProgressIndicator(
-                            progress = { fraction },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Text("${(fraction * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium)
-                    } else {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    }
-                    Text(
-                        stringResource(R.string.backup_page_busy_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            },
-            confirmButton = {},
-        )
+        // 不用整屏铺色：一个带百分比的小对话框，背景页面保持可见（文案与行数契约见 BackupBusyDialog）
+        BackupBusyDialog(label = busyLabel, fraction = restoreFraction)
     }
 
     if (showRecords) {

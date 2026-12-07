@@ -99,7 +99,7 @@
   <string name="backup_page_backup_now">Jetzt sichern</string>
   <string name="backup_page_busy_backing_up">Sicherung läuft…</string>
   <string name="backup_page_busy_downloading">Backup wird heruntergeladen und geprüft…</string>
-  <string name="backup_page_busy_note">Große Backups (Hunderte MB) dauern einige Sekunden bis Minuten. Bitte auf dieser Seite bleiben.</string>
+  <string name="backup_page_busy_note">Ein paar Minuten, bitte hier bleiben.</string>
   <string name="backup_page_busy_packing">Backup wird gepackt…</string>
   <string name="backup_page_busy_restoring">Backup wird entpackt und geprüft…</string>
   <string name="backup_page_busy_writing">Datei wird geschrieben…</string>

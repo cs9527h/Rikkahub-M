@@ -154,7 +154,7 @@
   <string name="backup_page_backup_success">备份成功</string>
   <string name="backup_page_busy_backing_up">备份中…</string>
   <string name="backup_page_busy_downloading">正在下载并校验备份…</string>
-  <string name="backup_page_busy_note">大备份（几百 MB）需要几十秒到几分钟，请不要退出本页面。</string>
+  <string name="backup_page_busy_note">可能要几分钟，请留在本页。</string>
   <string name="backup_page_busy_packing">正在打包备份…</string>
   <string name="backup_page_busy_restoring">正在解压并校验备份…</string>
   <string name="backup_page_busy_writing">正在写入文件…</string>
