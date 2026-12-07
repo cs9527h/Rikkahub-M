@@ -2214,7 +2214,7 @@
   <string name="setting_model_page_daily_quote_model_desc">1日1回だけ生成に使用</string>
   <string name="setting_model_page_daily_quote_follow_fast">高速モデルに従う</string>
   <string name="feedback_user">ユーザー</string>
-  <string name="daily_quote_prompt">チャットアプリのドロワー用に、新鮮で具体的な一文を%1$sで書いてください。3行以内。引用符、絵文字、ハッシュタグ、説明、時間帯の表現は不要です。</string>
+  <string name="daily_quote_prompt">チャットアプリのドロワー用に、%1$sで短い一文を書いてください。ひとつの完結した内容で、26 文字以内、通常の文字サイズで 2 行に収まる長さです。最初からその長さで書き、長い文章を後から削らないでください。文学性、温かさ、意外さ、考えさせられる要素のいずれかがあり、具体的で自然な表現にしてください。ニュースの要約、地名の羅列、専門用語、説教、決まり文句は避けます。詩句や事実は出典が確かな場合のみ用い、不明ならご自身で書いてください。引用符、絵文字、ハッシュタグ、説明、出典、時間帯の表現は不要です。</string>
   <string name="stats_page_source_daily_quote">今日のひとこと</string>
   <string name="feedback_admin_tab_archive">アーカイブ</string>
   <string name="feedback_admin_archive_empty">アーカイブされたフィードバックはありません</string>
@@ -2224,7 +2224,7 @@
   <string name="setting_daily_quote_switch">今日のひとことを表示</string>
   <string name="setting_daily_quote_switch_desc">ドロワー上部の挨拶に代えて表示</string>
   <string name="setting_daily_quote_search">今日の素材をネットで探す</string>
-  <string name="setting_daily_quote_search_desc">日付とテーマ語だけを選択中の検索サービスに送信します。チャット・記憶・添付は送信しません。検索に失敗した場合はオフライン生成に戻ります。</string>
+  <string name="setting_daily_quote_search_desc">オンにすると、事実や時事性が必要な題材（豆知識、節気や天気、詩の出典）だけネットで取材します。日常の気づき、哲学的な考え、励ましは直接生成します。チャット、記憶、添付ファイルは送信せず、取材に失敗した場合はオフライン生成に戻ります。</string>
   <string name="setting_daily_quote_privacy_search">オンライン検索がオンの場合、日付・言語・テーマ語だけを選択中の検索サービスに送信します。チャット・記憶・添付は含まれません。</string>
   <string name="setting_daily_quote_model">生成モデル</string>
   <string name="setting_daily_quote_model_desc">今日のひとことだけに使用</string>
@@ -2237,9 +2237,10 @@
   <string name="setting_daily_quote_error_network">ネットワークが利用できません。前のひとことを表示します</string>
   <string name="setting_daily_quote_error_request">生成に失敗しました。前のひとことを表示します</string>
   <string name="setting_daily_quote_error_empty">モデルが利用可能なテキストを返しませんでした</string>
+  <string name="setting_daily_quote_error_duplicate">新しい一文が最近のものと似すぎていたため、前の一文を残しました。もう一度生成すると別の角度を試します。</string>
   <string name="setting_daily_quote_generate_now">今すぐ生成</string>
   <string name="setting_daily_quote_generating">生成中…</string>
-  <string name="setting_daily_quote_schedule_note">現地時間の12:00と00:00に更新します。Androidはバックグラウンド処理を遅らせる場合があるため、アプリを開いたときにも確認します。</string>
+  <string name="setting_daily_quote_schedule_note">毎日 12:00 と 00:00 に更新し、1 回につきモデル要求は最大 1 回です。失敗後 30 分は自動再試行せず、手動生成は制限されません。Android がバックグラウンド処理を遅らせることがあるため、アプリを開いたときにも確認します。</string>
   <string name="setting_daily_quote_privacy">送信するのはプロンプトのみです。チャット、記憶、添付ファイルは含まれません。</string>
   <string name="chat_drawer_daily_quote_setup">タップして今日のひとことを設定</string>
   <string name="developer_diagnostics_title">診断ログをアップロード</string>

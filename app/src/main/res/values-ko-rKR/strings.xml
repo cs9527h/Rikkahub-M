@@ -2214,7 +2214,7 @@
   <string name="setting_model_page_daily_quote_model_desc">하루 한 번만 사용</string>
   <string name="setting_model_page_daily_quote_follow_fast">빠른 모델 따르기</string>
   <string name="feedback_user">사용자</string>
-  <string name="daily_quote_prompt">채팅 앱 서랍에 표시할 신선하고 구체적인 문장을 %1$s로 써 주세요. 세 줄 이내. 따옴표, 이모지, 해시태그, 설명, 시간대 표현은 넣지 마세요.</string>
+  <string name="daily_quote_prompt">채팅 앱 서랍에 넣을 짧은 문장을 %1$s로 써 주세요. 하나의 완결된 내용, 26자 이내로, 보통 글자 크기에서 두 줄에 들어가는 길이입니다. 처음부터 그 길이로 쓰고, 긴 글을 쓴 뒤에 줄이지 마세요. 문학성, 온기, 흥미, 생각할 거리 중 하나는 있어야 하고 구체적이며 자연스러워야 합니다. 뉴스 요약, 지명 나열, 전문 용어, 훈계, 구호는 피하세요. 시구나 사실은 출처가 확실할 때만 쓰고, 확실하지 않으면 직접 쓰세요. 따옴표, 이모지, 해시태그, 설명, 출처, 시간대 표현은 넣지 마세요.</string>
   <string name="stats_page_source_daily_quote">오늘의 한마디</string>
   <string name="feedback_admin_tab_archive">보관됨</string>
   <string name="feedback_admin_archive_empty">보관된 피드백이 없습니다</string>
@@ -2224,7 +2224,7 @@
   <string name="setting_daily_quote_switch">오늘의 한마디 표시</string>
   <string name="setting_daily_quote_switch_desc">서랍 상단 인사말을 대체합니다</string>
   <string name="setting_daily_quote_search">오늘의 소재를 인터넷에서 찾기</string>
-  <string name="setting_daily_quote_search_desc">날짜와 주제어만 선택한 검색 서비스로 전송합니다. 채팅, 기억, 첨부 파일은 전송하지 않으며 검색 실패 시 오프라인 생성으로 돌아갑니다.</string>
+  <string name="setting_daily_quote_search_desc">켜면 사실이나 시의성이 필요한 주제(상식, 절기와 날씨, 시구 출처)만 인터넷에서 자료를 찾습니다. 일상의 발견, 철학적 생각, 따뜻한 격려는 바로 생성합니다. 채팅, 기억, 첨부 파일은 보내지 않으며, 자료 찾기에 실패하면 오프라인 생성으로 돌아갑니다.</string>
   <string name="setting_daily_quote_privacy_search">온라인 검색이 켜져 있으면 날짜, 언어, 주제어만 선택한 검색 서비스로 전송합니다. 채팅, 기억, 첨부 파일은 포함되지 않습니다.</string>
   <string name="setting_daily_quote_model">생성 모델</string>
   <string name="setting_daily_quote_model_desc">오늘의 한마디에만 사용됩니다</string>
@@ -2237,9 +2237,10 @@
   <string name="setting_daily_quote_error_network">네트워크를 사용할 수 없어 이전 문장을 유지합니다</string>
   <string name="setting_daily_quote_error_request">생성에 실패해 이전 문장을 유지합니다</string>
   <string name="setting_daily_quote_error_empty">모델이 사용할 수 있는 텍스트를 반환하지 않았습니다</string>
+  <string name="setting_daily_quote_error_duplicate">새 문장이 최근 문장과 너무 비슷해 이전 문장을 그대로 두었습니다. 다시 생성하면 다른 각도를 시도합니다.</string>
   <string name="setting_daily_quote_generate_now">지금 생성</string>
   <string name="setting_daily_quote_generating">생성 중…</string>
-  <string name="setting_daily_quote_schedule_note">현지 시간 12:00과 00:00에 새로 고칩니다. Android가 백그라운드 작업을 지연할 수 있어 앱을 열 때도 확인합니다.</string>
+  <string name="setting_daily_quote_schedule_note">매일 12:00 과 00:00 에 갱신하며 한 번에 모델 요청은 최대 한 번입니다. 실패 후 30 분 동안은 자동 재시도하지 않고 수동 생성은 제한이 없습니다. Android 가 백그라운드 작업을 늦출 수 있어 앱을 열 때도 한 번 확인합니다.</string>
   <string name="setting_daily_quote_privacy">프롬프트만 전송됩니다. 채팅, 기억, 첨부 파일은 포함되지 않습니다.</string>
   <string name="chat_drawer_daily_quote_setup">탭하여 오늘의 한마디 설정</string>
   <string name="developer_diagnostics_title">진단 로그 업로드</string>

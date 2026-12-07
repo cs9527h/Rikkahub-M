@@ -2214,7 +2214,7 @@
   <string name="setting_model_page_daily_quote_model_desc">Используется раз в день</string>
   <string name="setting_model_page_daily_quote_follow_fast">Как быстрая модель</string>
   <string name="feedback_user">Пользователь</string>
-  <string name="daily_quote_prompt">Напишите свежее конкретное предложение на %1$s для боковой панели чата. Не более трёх коротких строк; без кавычек, эмодзи, хештегов, пояснений и упоминаний времени суток.</string>
+  <string name="daily_quote_prompt">Напишите одно короткое предложение на %1$s для боковой панели чата: законченная мысль не длиннее 56 знаков, чтобы поместиться в две строки при обычном размере шрифта. Пишите сразу такой длины, не создавайте длинный текст, чтобы потом его обрезать. Пусть в нём будет образность, тепло, любопытный факт или пища для размышления; конкретно и естественно, без общих слов. Избегайте новостных сводок, перечисления географических названий, терминов, нравоучений и лозунгов. Стихотворную строку или факт приводите только при уверенном источнике, иначе напишите своё. Без кавычек, эмодзи, хештегов, пояснений, ссылок на источник и упоминаний времени суток.</string>
   <string name="stats_page_source_daily_quote">Фраза дня</string>
   <string name="feedback_admin_tab_archive">Архив</string>
   <string name="feedback_admin_archive_empty">Архивных отзывов нет</string>
@@ -2224,7 +2224,7 @@
   <string name="setting_daily_quote_switch">Показывать цитату дня</string>
   <string name="setting_daily_quote_switch_desc">Заменяет приветствие в боковой панели</string>
   <string name="setting_daily_quote_search">Искать материал дня в интернете</string>
-  <string name="setting_daily_quote_search_desc">Отправляет дату и ключевые слова темы выбранному поисковому сервису. Чаты, воспоминания и вложения не передаются; при ошибке поиска используется офлайн-генерация.</string>
+  <string name="setting_daily_quote_search_desc">Если включено, в сети ищутся только темы, где нужны факты или актуальность (интересные факты, солнечные термины и погода, источники стихов). Наблюдения из жизни, философия и поддержка пишутся сразу. Чаты, память и вложения не отправляются; при неудачном поиске генерация идёт офлайн.</string>
   <string name="setting_daily_quote_privacy_search">При включённом онлайн-поиске выбранному сервису отправляются только дата, язык и ключевые слова темы. Чаты, воспоминания и вложения не передаются.</string>
   <string name="setting_daily_quote_model">Модель генерации</string>
   <string name="setting_daily_quote_model_desc">Используется только для цитаты дня</string>
@@ -2237,9 +2237,10 @@
   <string name="setting_daily_quote_error_network">Нет сети; остаётся прошлая строка</string>
   <string name="setting_daily_quote_error_request">Не удалось сгенерировать; остаётся прошлая строка</string>
   <string name="setting_daily_quote_error_empty">Модель не вернула пригодный текст</string>
+  <string name="setting_daily_quote_error_duplicate">Новая строка оказалась слишком похожа на недавнюю, поэтому осталась предыдущая. Запустите генерацию снова, чтобы попробовать другой ракурс.</string>
   <string name="setting_daily_quote_generate_now">Сгенерировать сейчас</string>
   <string name="setting_daily_quote_generating">Генерация…</string>
-  <string name="setting_daily_quote_schedule_note">Обновляется в 12:00 и 00:00 по местному времени. Android может откладывать фоновые задачи, поэтому при открытии приложение проверяет снова.</string>
+  <string name="setting_daily_quote_schedule_note">Обновление в 12:00 и 00:00 по местному времени, не более одного запроса к модели за раз. После ошибки автоповтор ждёт 30 минут, ручная генерация не ограничена. Android может задержать фоновую работу, поэтому при открытии приложение проверяет ещё раз.</string>
   <string name="setting_daily_quote_privacy">Отправляется только запрос. Чаты, воспоминания и вложения не включаются.</string>
   <string name="chat_drawer_daily_quote_setup">Нажмите, чтобы настроить цитату дня</string>
   <string name="developer_diagnostics_title">Отправить диагностику</string>

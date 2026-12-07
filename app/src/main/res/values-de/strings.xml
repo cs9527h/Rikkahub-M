@@ -2214,7 +2214,7 @@
   <string name="setting_model_page_daily_quote_model_desc">Wird einmal täglich genutzt</string>
   <string name="setting_model_page_daily_quote_follow_fast">Schnellem Modell folgen</string>
   <string name="feedback_user">Nutzer</string>
-  <string name="daily_quote_prompt">Schreibe einen frischen, konkreten Satz in %1$s für die Seitenleiste einer Chat-App. Höchstens drei kurze Zeilen; ohne Anführungszeichen, Emoji, Hashtags, Erklärung oder Tageszeitangaben.</string>
+  <string name="daily_quote_prompt">Schreibe einen kurzen Satz auf %1$s für die Seitenleiste der Chat-App: ein vollständiger Gedanke, höchstens 56 Zeichen, sodass er bei normaler Schriftgröße in zwei Zeilen passt. Schreibe von Anfang an in dieser Länge und nicht erst lang, um es später zu kürzen. Etwas Literarisches, Wärmendes, Neugieriges oder Nachdenkliches, konkret und natürlich statt allgemein. Vermeide Nachrichtenzusammenfassungen, aneinandergereihte Ortsnamen, Fachjargon, Belehrungen und Werbeslogans. Zitiere ein Gedicht oder nenne eine Tatsache nur bei gesicherter Quelle, sonst schreibe etwas Eigenes. Ohne Anführungszeichen, Emoji, Hashtags, Erklärung, Quellenangabe oder Tageszeitangaben.</string>
   <string name="stats_page_source_daily_quote">Täglicher Spruch</string>
   <string name="feedback_admin_tab_archive">Archiviert</string>
   <string name="feedback_admin_archive_empty">Kein archiviertes Feedback</string>
@@ -2224,7 +2224,7 @@
   <string name="setting_daily_quote_switch">Tageszitat anzeigen</string>
   <string name="setting_daily_quote_switch_desc">Ersetzt die Begrüßung in der Seitenleiste</string>
   <string name="setting_daily_quote_search">Material für heute online suchen</string>
-  <string name="setting_daily_quote_search_desc">Sendet Datum und Themenstichwörter an den gewählten Suchdienst. Chats, Erinnerungen und Anhänge werden nie übertragen; bei einem Suchfehler wird offline generiert.</string>
+  <string name="setting_daily_quote_search_desc">Wenn aktiv, werden nur Themen mit Fakten- oder Aktualitätsbedarf (Naturwissen, Jahreszeiten und Wetter, Gedichtquellen) online recherchiert; Alltagsbeobachtungen, Philosophie und Ermutigung entstehen direkt. Chats, Erinnerungen und Anhänge werden nie gesendet, und eine fehlgeschlagene Suche fällt auf Offline-Generierung zurück.</string>
   <string name="setting_daily_quote_privacy_search">Bei aktivierter Onlinesuche werden nur Datum, Sprache und Themenstichwörter an den gewählten Suchdienst gesendet. Chats, Erinnerungen und Anhänge werden nie übertragen.</string>
   <string name="setting_daily_quote_model">Generierungsmodell</string>
   <string name="setting_daily_quote_model_desc">Nur für das Tageszitat verwendet</string>
@@ -2237,9 +2237,10 @@
   <string name="setting_daily_quote_error_network">Kein Netz; die letzte Zeile bleibt</string>
   <string name="setting_daily_quote_error_request">Generierung fehlgeschlagen; die letzte Zeile bleibt</string>
   <string name="setting_daily_quote_error_empty">Das Modell lieferte keinen brauchbaren Text</string>
+  <string name="setting_daily_quote_error_duplicate">Der neue Satz war einem früheren zu ähnlich, daher bleibt der vorherige Satz stehen. Erneut generieren versucht einen anderen Blickwinkel.</string>
   <string name="setting_daily_quote_generate_now">Jetzt generieren</string>
   <string name="setting_daily_quote_generating">Wird generiert…</string>
-  <string name="setting_daily_quote_schedule_note">Aktualisiert um 12:00 und 00:00 Ortszeit. Android kann Hintergrundarbeit verzögern; die App prüft beim Öffnen erneut.</string>
+  <string name="setting_daily_quote_schedule_note">Aktualisierung um 12:00 und 00:00 Ortszeit, höchstens eine Modellanfrage pro Durchlauf. Nach einem Fehler wird 30 Minuten nicht automatisch wiederholt; manuelles Generieren ist nicht begrenzt. Android kann Hintergrundarbeit verzögern, daher prüft die App beim Öffnen erneut.</string>
   <string name="setting_daily_quote_privacy">Nur der Prompt wird gesendet. Chats, Erinnerungen und Anhänge sind nie enthalten.</string>
   <string name="chat_drawer_daily_quote_setup">Tippen, um das Tageszitat einzurichten</string>
   <string name="developer_diagnostics_title">Diagnoseprotokoll senden</string>

@@ -2214,7 +2214,7 @@
   <string name="setting_model_page_daily_quote_model_desc">يُستخدم مرة واحدة يوميًا</string>
   <string name="setting_model_page_daily_quote_follow_fast">اتباع النموذج السريع</string>
   <string name="feedback_user">مستخدم</string>
-  <string name="daily_quote_prompt">اكتب جملة جديدة ومحددة بـ%1$s لتطبيق محادثة. اجعلها في ثلاثة أسطر قصيرة كحد أقصى؛ دون اقتباسات أو رموز أو وسوم أو شرح، ودون ذكر وقت اليوم.</string>
+  <string name="daily_quote_prompt">اكتب جملة قصيرة بـ%1$s للوحة الجانبية في تطبيق المحادثة: فكرة واحدة مكتملة، بما لا يزيد عن 56 حرفًا، لتناسب سطرين بحجم الخط العادي. اكتبها بهذا الطول من البداية، ولا تكتب نصًا طويلًا ثم تقتطعه. اجعل فيها مسحة أدبية أو دفئًا أو طرفة أو ما يستحق التفكير، ملموسة وطبيعية لا عامة. تجنّب ملخصات الأخبار وتكديس أسماء الأماكن والمصطلحات التقنية والوعظ والشعارات. لا تنقل بيتًا شعريًا أو حقيقة إلا إذا تأكدت من مصدرها، وإلا فاكتب شيئًا من عندك. دون اقتباسات أو رموز تعبيرية أو وسوم أو شرح أو ذكر للمصدر أو وقت اليوم.</string>
   <string name="stats_page_source_daily_quote">عبارة اليوم</string>
   <string name="feedback_admin_tab_archive">المؤرشفة</string>
   <string name="feedback_admin_archive_empty">لا توجد ملاحظات مؤرشفة</string>
@@ -2224,7 +2224,7 @@
   <string name="setting_daily_quote_switch">إظهار عبارة اليوم</string>
   <string name="setting_daily_quote_switch_desc">يحل محل التحية أعلى الدرج</string>
   <string name="setting_daily_quote_search">ابحث عن مادة اليوم عبر الإنترنت</string>
-  <string name="setting_daily_quote_search_desc">يرسل التاريخ وكلمات الموضوع فقط إلى خدمة البحث المحددة. لا يُرسل أي محادثة أو ذاكرة أو مرفق؛ ويتراجع إلى التوليد دون اتصال عند فشل البحث.</string>
+  <string name="setting_daily_quote_search_desc">عند التشغيل، تُبحث الموضوعات التي تحتاج إلى حقائق أو حداثة فقط (معارف طبيعية، فصول وأجواء، مصادر الأبيات) عبر الإنترنت؛ أما خواطر الحياة والفلسفة والتشجيع فتُكتب مباشرة. لا تُرسل المحادثات أو الذاكرة أو المرفقات، وإذا فشل البحث تعود التوليد دون اتصال.</string>
   <string name="setting_daily_quote_privacy_search">عند تفعيل البحث عبر الإنترنت، يُرسل التاريخ واللغة وكلمات الموضوع فقط إلى خدمة البحث المحددة. لا تُرسل المحادثات أو الذكريات أو المرفقات.</string>
   <string name="setting_daily_quote_model">نموذج التوليد</string>
   <string name="setting_daily_quote_model_desc">يُستخدم لعبارة اليوم فقط</string>
@@ -2237,9 +2237,10 @@
   <string name="setting_daily_quote_error_network">الشبكة غير متاحة، يتم الاحتفاظ بالعبارة السابقة</string>
   <string name="setting_daily_quote_error_request">فشل التوليد، يتم الاحتفاظ بالعبارة السابقة</string>
   <string name="setting_daily_quote_error_empty">لم يُرجع النموذج نصًا صالحًا</string>
+  <string name="setting_daily_quote_error_duplicate">الجملة الجديدة قريبة جدًا من جملة حديثة، لذلك بقيت الجملة السابقة. أنشئ مرة أخرى لتجربة زاوية مختلفة.</string>
   <string name="setting_daily_quote_generate_now">توليد الآن</string>
   <string name="setting_daily_quote_generating">جارٍ التوليد…</string>
-  <string name="setting_daily_quote_schedule_note">يتم التحديث عند 12:00 و00:00 بالتوقيت المحلي. قد يؤخر أندرويد المهام الخلفية، لذا يتحقق التطبيق عند فتحه.</string>
+  <string name="setting_daily_quote_schedule_note">يتحدث في 12:00 و00:00 بالتوقيت المحلي، بطلب نموذج واحد على الأكثر في كل مرة. بعد الفشل ينتظر 30 دقيقة قبل إعادة المحاولة تلقائيًا، والتوليد اليدوي غير محدود. قد يؤخر أندرويد العمل في الخلفية، لذا يتحقق التطبيق عند فتحه.</string>
   <string name="setting_daily_quote_privacy">تُرسل المطالبة فقط. لا تُضمَّن المحادثات أو الذكريات أو المرفقات.</string>
   <string name="chat_drawer_daily_quote_setup">اضغط لإعداد عبارة اليوم</string>
   <string name="developer_diagnostics_title">رفع سجل التشخيص</string>

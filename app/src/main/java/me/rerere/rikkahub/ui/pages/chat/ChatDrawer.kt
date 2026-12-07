@@ -43,8 +43,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -109,6 +111,14 @@ import me.rerere.ui.components.Tooltip
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import kotlin.uuid.Uuid
+
+/** 正常字号下每日一句最多两行；生成端已按两行宽度写短，这里只是排版兜底。 */
+private const val DAILY_QUOTE_MAX_LINES = 2
+
+/** 系统字号被放大到这个比例以上（无障碍大字号）时才允许三行。 */
+private const val DAILY_QUOTE_LARGE_TEXT_SCALE = 1.3f
+
+private const val DAILY_QUOTE_MAX_LINES_LARGE_TEXT = 3
 
 @Composable
 fun ChatDrawerContent(
@@ -218,85 +228,32 @@ fun ChatDrawerContent(
                 if (settings.dailyQuoteEnabled) vm.refreshDailyQuoteIfNeeded()
             }
 
-            // 用户头像和昵称自定义区域
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = RmSpace.Sm.value, vertical = RmSpace.Sm.value),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
-            ) {
-                UIAvatar(
-                    name = settings.displaySetting.userNickname.ifBlank { stringResource(R.string.user_default_name) },
-                    value = settings.displaySetting.userAvatar,
-                    onUpdate = { newAvatar ->
-                        vm.updateSettings {
-                            it.copy(
-                                displaySetting = it.displaySetting.copy(
-                                    userAvatar = newAvatar
+            // 用户头像、昵称与每日一句：抽成独立 composable，几何关系由仪器测试在 320dp / 200% 字号下钉住
+            DrawerQuoteHeader(
+                nickname = settings.displaySetting.userNickname,
+                quote = settings.dailyQuoteText,
+                quoteEnabled = settings.dailyQuoteEnabled,
+                onEditNickname = { nicknameEditState.open(settings.displaySetting.userNickname) },
+                onOpenQuoteSettings = { navController.navigate(Screen.SettingDailyQuote) },
+                avatar = {
+                    UIAvatar(
+                        name = settings.displaySetting.userNickname.ifBlank {
+                            stringResource(R.string.user_default_name)
+                        },
+                        value = settings.displaySetting.userAvatar,
+                        onUpdate = { newAvatar ->
+                            vm.updateSettings {
+                                it.copy(
+                                    displaySetting = it.displaySetting.copy(
+                                        userAvatar = newAvatar
+                                    )
                                 )
-                            )
-                        }
-                    },
-                    modifier = Modifier.size(RmTheme.sizes.avatarMedium.dp),
-                )
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(RmSpace.Hairline.value),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
-                    ) {
-                        Text(
-                            text = settings.displaySetting.userNickname.ifBlank { stringResource(R.string.user_default_name) },
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.clickable {
-                                nicknameEditState.open(settings.displaySetting.userNickname)
                             }
-                        )
-
-                        Icon(
-                            imageVector = HugeIcons.PencilEdit01,
-                            contentDescription = stringResource(R.string.chat_drawer_edit_nickname),
-                            modifier = Modifier
-                                .onClick {
-                                    nicknameEditState.open(settings.displaySetting.userNickname)
-                                }
-                                .size(LocalTextStyle.current.fontSize.toDp())
-                        )
-                    }
-                    // 每日一句：开启且有当前时段文案时替代时段问候；失败保留上一句，从未成功则提示去配置
-                    val dailyQuote = settings.dailyQuoteText
-                    if (settings.dailyQuoteEnabled && dailyQuote.isNotBlank()) {
-                        Text(
-                            text = dailyQuote,
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.clickable {
-                                navController.navigate(Screen.SettingDailyQuote)
-                            },
-                        )
-                    } else if (settings.dailyQuoteEnabled) {
-                        Text(
-                            text = stringResource(R.string.chat_drawer_daily_quote_setup),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.clickable {
-                                navController.navigate(Screen.SettingDailyQuote)
-                            },
-                        )
-                    } else {
-                        Greeting(
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    }
-                }
-            }
+                        },
+                        modifier = Modifier.size(RmTheme.sizes.avatarMedium.dp),
+                    )
+                },
+            )
 
             DrawerActions(navController = navController)
 
@@ -1086,6 +1043,102 @@ private fun AssistantItem(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            }
+        }
+    }
+}
+
+
+/**
+ * 抽屉顶部的头像 / 昵称 / 每日一句。
+ *
+ * 排版契约（2.3.1 每日一句专项）：
+ * 1. 每日一句与时段问候都是辅助文字，统一用次级文本色 `onSurfaceVariant`，不与昵称抢视线；
+ * 2. 正常字号最多两行；只有系统字号被放大到 [DAILY_QUOTE_LARGE_TEXT_SCALE] 倍以上才放宽到三行，
+ *    绝不通过缩小字号把长文塞进侧栏；
+ * 3. 昵称与短句左对齐到同一条基线，头像居中对齐，三者的间距用统一的 [RmSpace] 标度；
+ * 4. 昵称过长时自己截断，不把右侧的编辑图标挤出屏幕。
+ *
+ * 头像用插槽传入：生产环境是 [UIAvatar]（需要 Koin），仪器测试用同尺寸占位，
+ * 这样布局回归不必启动完整依赖注入容器。
+ */
+@Composable
+internal fun DrawerQuoteHeader(
+    nickname: String,
+    quote: String,
+    quoteEnabled: Boolean,
+    onEditNickname: () -> Unit,
+    onOpenQuoteSettings: () -> Unit,
+    avatar: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val displayName = nickname.ifBlank { stringResource(R.string.user_default_name) }
+    val largeText = LocalDensity.current.fontScale >= DAILY_QUOTE_LARGE_TEXT_SCALE
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = RmSpace.Sm.value, vertical = RmSpace.Sm.value),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
+    ) {
+        avatar()
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
+            ) {
+                Text(
+                    text = displayName,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .testTag("drawer_nickname")
+                        .clickable { onEditNickname() },
+                )
+
+                Icon(
+                    imageVector = HugeIcons.PencilEdit01,
+                    contentDescription = stringResource(R.string.chat_drawer_edit_nickname),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .onClick { onEditNickname() }
+                        .size(LocalTextStyle.current.fontSize.toDp()),
+                )
+            }
+
+            when {
+                quoteEnabled && quote.isNotBlank() -> Text(
+                    text = quote,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = if (largeText) DAILY_QUOTE_MAX_LINES_LARGE_TEXT else DAILY_QUOTE_MAX_LINES,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .testTag("drawer_daily_quote")
+                        .clickable { onOpenQuoteSettings() },
+                )
+
+                quoteEnabled -> Text(
+                    text = stringResource(R.string.chat_drawer_daily_quote_setup),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .testTag("drawer_daily_quote")
+                        .clickable { onOpenQuoteSettings() },
+                )
+
+                else -> Greeting(
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("drawer_greeting"),
+                )
             }
         }
     }

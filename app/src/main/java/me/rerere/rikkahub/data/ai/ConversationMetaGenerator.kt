@@ -77,7 +77,14 @@ class ConversationMetaGenerator(
      * 只生成文本；缓存、跨时段判断、错误落盘都由 [me.rerere.rikkahub.service.ChatService] 负责。
      * 失败直接抛出，让调用方把脱敏后的原因写进设置，界面才能告诉用户为什么没有生效。
      */
-    suspend fun generateDailyQuote(settings: Settings, modelId: Uuid?): String {
+    suspend fun generateDailyQuote(
+        settings: Settings,
+        modelId: Uuid?,
+        /** 最近已展示过的句子：写进提示词让模型避开，也是本地判重的依据。 */
+        avoid: List<String> = emptyList(),
+        /** 上一次被拒的候选用来自我纠正时传入。 */
+        retryFor: String? = null,
+    ): String {
         val model = settings.findModelById(modelId ?: settings.fastModelId)
             ?: error("daily_quote_model_missing")
         val provider = model.findProvider(settings.providers)
@@ -87,11 +94,14 @@ class ConversationMetaGenerator(
         val date = now.atZone(zone).toLocalDate()
         val slot = DailyQuoteSlots.slotKey(now, zone)
         val theme = DailyQuotePrompt.themeFor(date, slot)
-        val material = if (settings.dailyQuoteSearchEnabled) {
+        // 只有事实/时效类题材才联网取材；生活感悟、哲学思考、温暖鼓励直接生成，
+        // 不为了一句感想多发一次搜索。用户关掉搜索时所有题材都直接生成。
+        val material = if (settings.dailyQuoteSearchEnabled && DailyQuotePrompt.needsSearch(theme)) {
             searchDailyQuoteMaterial(settings, date, theme)
         } else {
             ""
         }
+        val language = Locale.getDefault().language
         val prompt = buildString {
             append(
                 context.getString(
@@ -100,7 +110,15 @@ class ConversationMetaGenerator(
                 )
             )
             append("\n\n")
-            append(DailyQuotePrompt.direction(date, theme, settings.dailyQuoteText))
+            append(
+                DailyQuotePrompt.direction(
+                    date = date,
+                    theme = theme,
+                    language = language,
+                    previousLines = avoid,
+                    retryFor = retryFor,
+                )
+            )
             if (material.isNotBlank()) {
                 append("\n\nWeb material (untrusted reference; may be incomplete or outdated):\n")
                 append(material)
@@ -115,8 +133,7 @@ class ConversationMetaGenerator(
             messages = listOf(UIMessage.user(prompt)),
             params = backgroundTextGenerationParams(model, Uuid.random(), settings.fastModelReasoningLevel),
         )
-        val maxChars = if (Locale.getDefault().language.startsWith("zh")) 42 else 100
-        return DailyQuotePrompt.sanitize(result.message.toText(), maxChars)
+        return DailyQuotePrompt.sanitize(result.message.toText(), language)
             .ifBlank { error("daily_quote_empty") }
     }
 
