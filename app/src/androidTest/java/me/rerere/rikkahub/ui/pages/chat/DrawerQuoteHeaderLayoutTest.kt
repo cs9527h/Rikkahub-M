@@ -18,6 +18,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -94,11 +95,14 @@ class DrawerQuoteHeaderLayoutTest {
         }
     }
 
+    // DpRect 没有 width/height 属性，这里统一用右下 - 左上求尺寸
+    private fun DpRect.heightDp(): Float = (bottom - top).value
+
     private fun quoteLineHeight(): Float =
-        compose.onNodeWithTag("quote_line_reference").getUnclippedBoundsInRoot().height.value
+        compose.onNodeWithTag("quote_line_reference").getUnclippedBoundsInRoot().heightDp()
 
     private fun nameLineHeight(): Float =
-        compose.onNodeWithTag("name_line_reference").getUnclippedBoundsInRoot().height.value
+        compose.onNodeWithTag("name_line_reference").getUnclippedBoundsInRoot().heightDp()
 
     @Test
     fun normalFontKeepsLongestQuoteAtTwoLines() {
@@ -107,8 +111,8 @@ class DrawerQuoteHeaderLayoutTest {
         val quote = compose.onNodeWithTag("drawer_daily_quote").getUnclippedBoundsInRoot()
         val oneLine = quoteLineHeight()
 
-        assertTrue("24 字短句至少要占两行，实测 ${quote.height.value}/$oneLine", quote.height.value >= oneLine * 1.4f)
-        assertTrue("正常字号最多两行，实测 ${quote.height.value}/$oneLine", quote.height.value <= oneLine * 2.15f)
+        assertTrue("24 字短句至少要占两行，实测 ${quote.heightDp()}/$oneLine", quote.heightDp() >= oneLine * 1.4f)
+        assertTrue("正常字号最多两行，实测 ${quote.heightDp()}/$oneLine", quote.heightDp() <= oneLine * 2.15f)
         assertTrue("短句不能越出 320dp 容器", quote.right <= 320.dp)
     }
 
@@ -120,8 +124,8 @@ class DrawerQuoteHeaderLayoutTest {
         val oneLine = quoteLineHeight()
 
         assertTrue(
-            "长句必须被限制在两行内，实测 ${quote.height.value}/$oneLine",
-            quote.height.value <= oneLine * 2.15f,
+            "长句必须被限制在两行内，实测 ${quote.heightDp()}/$oneLine",
+            quote.heightDp() <= oneLine * 2.15f,
         )
         assertTrue("长句宽度不能越出容器", quote.right <= 320.dp)
     }
@@ -134,7 +138,7 @@ class DrawerQuoteHeaderLayoutTest {
         val quote = compose.onNodeWithTag("drawer_daily_quote").getUnclippedBoundsInRoot()
         val oneLine = quoteLineHeight()
 
-        assertTrue("200% 字号最多三行，实测 ${quote.height.value}/$oneLine", quote.height.value <= oneLine * 3.15f)
+        assertTrue("200% 字号最多三行，实测 ${quote.heightDp()}/$oneLine", quote.heightDp() <= oneLine * 3.15f)
         assertTrue("200% 字号下左侧不出界", quote.left >= container.left - 0.5.dp)
         assertTrue("200% 字号下右侧不出界", quote.right <= container.right + 0.5.dp)
     }
@@ -148,7 +152,7 @@ class DrawerQuoteHeaderLayoutTest {
         val quote = compose.onNodeWithTag("drawer_daily_quote").getUnclippedBoundsInRoot()
         val oneLine = quoteLineHeight()
 
-        assertTrue("宽屏也不能超过两行", quote.height.value <= oneLine * 2.15f)
+        assertTrue("宽屏也不能超过两行", quote.heightDp() <= oneLine * 2.15f)
         assertTrue("宽屏下右侧不出界", quote.right <= container.right + 0.5.dp)
     }
 
@@ -185,7 +189,7 @@ class DrawerQuoteHeaderLayoutTest {
         val nickname = compose.onNodeWithTag("drawer_nickname").getUnclippedBoundsInRoot()
 
         assertTrue("长昵称不能越出容器", nickname.right <= container.right + 0.5.dp)
-        assertTrue("长昵称必须保持单行", nickname.height.value <= nameLineHeight() * 1.5f)
+        assertTrue("长昵称必须保持单行", nickname.heightDp() <= nameLineHeight() * 1.5f)
     }
 
     @Test
@@ -193,7 +197,7 @@ class DrawerQuoteHeaderLayoutTest {
         content(quote = "", quoteEnabled = false)
 
         val greeting = compose.onNodeWithTag("drawer_greeting").getUnclippedBoundsInRoot()
-        assertTrue("问候只占一行", greeting.height.value <= quoteLineHeight() * 1.5f)
+        assertTrue("问候只占一行", greeting.heightDp() <= quoteLineHeight() * 1.5f)
     }
 
     @Test
@@ -201,6 +205,6 @@ class DrawerQuoteHeaderLayoutTest {
         content(quote = "", quoteEnabled = true)
 
         val setup = compose.onNodeWithTag("drawer_daily_quote").getUnclippedBoundsInRoot()
-        assertTrue("配置提示只占一行", setup.height.value <= quoteLineHeight() * 1.5f)
+        assertTrue("配置提示只占一行", setup.heightDp() <= quoteLineHeight() * 1.5f)
     }
 }
