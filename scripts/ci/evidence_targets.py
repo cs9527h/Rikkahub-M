@@ -65,6 +65,15 @@ GATES: tuple[RetiredGate, ...] = (
         automated="chat-window-regression.yml（paths 命中 ui/pages/chat 或 ChatService 时跑）",
     ),
     RetiredGate(
+        key="rm014-message-reasoning-overlap",
+        workflow="（2.3.3 新增：思考条不得压住正文，等价的自动入口是 daily-build / release 的全量 connected 运行）",
+        summary="思考条与正文不相交（用户/助手 × 100%/200% × LTR/RTL × 折叠/展开，含流式追加）",
+        classes=(
+            "me.rerere.rikkahub.ui.components.message.ChatMessageReasoningOverlapTest",
+        ),
+        automated="daily-build.yml / release.yml 全量 connectedGithubDebugAndroidTest（改 ui/components/message 时跑）",
+    ),
+    RetiredGate(
         key="rm013-message-meta-rhythm",
         workflow="（2.3.2 新增：元信息垂直节奏，等价的自动入口是 daily-build / release 的全量 connected 运行）",
         summary="元信息垂直节奏（正文→操作行、操作行→用量行 同档，用户/助手 × 100%/200% × LTR/RTL）",

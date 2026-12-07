@@ -132,3 +132,17 @@ PR 的 tiered instrumented 不会选中 `ui/components/message` 的排版用例�
 - `chat-window-regression.yml（仅改动 ui/pages/chat 窗口文件时才自动跑，此处提供按需复跑）`
   → `me.rerere.rikkahub.ui.pages.chat.LongMessagePeekAnchorTest`
 - 触发：`gh workflow run evidence-rerun.yml -f target=rm002-peek-anchor`
+
+## rm014-message-reasoning-overlap（2.3.3）
+
+思考条不得压住正文的排版回归。2.3.2 为给正文块挂测试标记把它裹进单槽 `Box`，
+`MessagePartsBlock` 的兄弟节点（思考条 / 正文 / 工具卡片）因此全叠在左上角，实机出现叠字。
+2.3.3 恢复为带 `contentBlockGap` 的竖排 `Column`，并由 `ChatMessageVisualSpec.contentBlocksFlowVertically`
+把「正文块必须竖排」登记成规格不变量。
+
+- 测试类：`me.rerere.rikkahub.ui.components.message.ChatMessageReasoningOverlapTest`
+  与 JVM 侧 `ChatMessageContentFlowContractTest`
+- 自动入口：`daily-build.yml` / `release.yml` 的全量 `connectedGithubDebugAndroidTest`
+- 按需复跑：`gh workflow run evidence-rerun.yml --ref <branch> -f target=rm014-message-reasoning-overlap`
+
+其 workflow 标记串：`（2.3.3 新增：思考条不得压住正文，等价的自动入口是 daily-build / release 的全量 connected 运行）`。
