@@ -61,9 +61,19 @@ internal object DailyQuoteLength {
     }
 
     /** 去掉标点与空白后的「有意义字数」：中文的 12～24 字按这个口径计数。 */
-    fun contentCharCount(text: String): Int = text.count { char ->
-        !char.isWhitespace() && char !in SENTENCE_ENDINGS && char !in CLAUSE_ENDINGS
+    fun contentCharCount(text: String): Int {
+        var count = 0
+        var index = 0
+        while (index < text.length) {
+            val codePoint = Character.codePointAt(text, index)
+            if (isCounted(codePoint)) count += 1
+            index += Character.charCount(codePoint)
+        }
+        return count
     }
+
+    /** 只有字母、数字（含汉字）才计入字数；标点、空白、emoji 都不算。 */
+    private fun isCounted(codePoint: Int): Boolean = Character.isLetterOrDigit(codePoint)
 
     /**
      * 估算显示宽度：CJK / 假名 / 谚文 / 全角符号按 2 个单位，其余按 1。
@@ -141,9 +151,7 @@ internal object DailyQuoteLength {
             val codePoint = Character.codePointAt(text, index)
             val width = if (isWide(codePoint)) 2 else 1
             if (units + width > MAX_UNITS) break
-            val counted = Character.isBmpCodePoint(codePoint) &&
-                !Character.isWhitespace(codePoint) &&
-                !codePoint.toChar().isPunctuation()
+            val counted = isCounted(codePoint)
             if (counted && chars + 1 > maxChars) break
             index += Character.charCount(codePoint)
             units += width
