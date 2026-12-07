@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,6 +38,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -89,11 +91,17 @@ fun ColumnScope.ChatMessageActionButtons(
 ) {
     val context = LocalContext.current
     val settings = LocalSettings.current
-    val spacing = RmTheme.spacing
+    // RM-013 / 2.3.1：时间戳不再独占一行悬在按钮下方，而是和图标按钮同一行、贴在那一行的外侧端
+    val visual = ChatMessageVisualHierarchy.specFor(message.role)
+    val timeText = if (settings.displaySetting.showDateTimeInMessage) {
+        message.createdAt.toJavaLocalDateTime().toMessageTimeString()
+    } else {
+        null
+    }
 
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(spacing.messageActionGap.value),
-        itemVerticalAlignment = Alignment.CenterVertically,
+    ChatMessageActionRow(
+        timeText = timeText,
+        metaTrailsActions = visual.metaTrailsActions,
     ) {
         ChatMessageActionButton(
             icon = HugeIcons.Copy01,
@@ -118,22 +126,78 @@ fun ColumnScope.ChatMessageActionButtons(
             onUpdate = onUpdate,
         )
     }
+}
 
-    if (settings.displaySetting.showDateTimeInMessage) {
-        // RM-013：时间戳单独一层（[ChatMessageLayer.Meta]）——不再和图标按钮挤同一条 FlowRow：
-        // 一是层级：操作是「可做」，时间是「参考」，放在按钮行里两者抢同一视觉带；
-        // 二是稳定：有没有时间戳都会让右侧操作区宽度跳变。
-        // 弱化方式仍然是 labelSmall + onSurfaceVariant，不靠把正文压暗（对比度由 RmMetadataContrastTest 守着）。
-        Text(
-            text = message.createdAt.toJavaLocalDateTime().toMessageTimeString(),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                alpha = RmTheme.chat.metaTextAlpha,
-            ),
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = spacing.messageActionRowPadding.value),
+/** 时间戳的 testTag：排版回归按它量位置与行数。 */
+internal const val MESSAGE_TIME_STAMP_TAG = "message_time_stamp"
+
+/** 时间戳最多占整行的三分之一（权重 0.5 : 1），长日期也不会把图标挤成一列。 */
+private const val META_ROW_WEIGHT = 0.5f
+
+/**
+ * 消息下方的操作行：图标按钮 + （可选的）时间戳，两者共用同一行。
+ *
+ * 之前时间戳是按钮下面单独一层：图标行、时间行、下一条消息叠成三层，一条短消息下面悬着一个
+ * 孤零零的 `01:25`，既碎又拖高行高。现在时间贴在这一行的外侧端——用户消息在最右、助手消息在最左，
+ * 与外层内容对齐边同一条线；左右对称由 [ChatMessageVisualHierarchy] 的规格决定，[Row] 在 RTL
+ * 下自动镜像，不需要另写一套坐标。
+ *
+ * 两段都是 `weight(fill = false)`：时间先按自身宽度量，剩下的才给图标；320dp + 200% 字号时图标会在
+ * 自己那段里换行，不会压到时间，也不会把时间挤成 0 宽。
+ */
+@Composable
+internal fun ChatMessageActionRow(
+    timeText: String?,
+    metaTrailsActions: Boolean,
+    modifier: Modifier = Modifier,
+    actions: @Composable FlowRowScope.() -> Unit,
+) {
+    val spacing = RmTheme.spacing
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = if (metaTrailsActions) Arrangement.End else Arrangement.Start,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (timeText != null && !metaTrailsActions) {
+            ChatMessageTimeStamp(
+                text = timeText,
+                modifier = Modifier.weight(META_ROW_WEIGHT, fill = false),
+            )
+        }
+        FlowRow(
+            modifier = Modifier.weight(1f, fill = false),
+            horizontalArrangement = Arrangement.spacedBy(spacing.messageActionGap.value),
+            itemVerticalAlignment = Alignment.CenterVertically,
+            content = actions,
         )
+        if (timeText != null && metaTrailsActions) {
+            ChatMessageTimeStamp(
+                text = timeText,
+                modifier = Modifier.weight(META_ROW_WEIGHT, fill = false),
+            )
+        }
     }
+}
+
+/** 元信息：labelSmall + onSurfaceVariant，弱化靠字级和颜色，不靠把它推到另一层。 */
+@Composable
+private fun ChatMessageTimeStamp(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    val spacing = RmTheme.spacing
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = RmTheme.chat.metaTextAlpha),
+        // 今天只显示时间（短），更早的消息是本地化日期；给到两行是为了 200% 字号下的长日期，
+        // 常规情况仍然一行，不会再出现「时间自己占一层」
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+            .padding(horizontal = spacing.messageActionRowPadding.value)
+            .testTag(MESSAGE_TIME_STAMP_TAG),
+    )
 }
 
 // 消息下方的小号图标按钮，按下时圆形收成方角

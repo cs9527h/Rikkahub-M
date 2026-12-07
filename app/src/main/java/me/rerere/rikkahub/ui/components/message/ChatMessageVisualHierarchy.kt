@@ -17,7 +17,10 @@ import me.rerere.rikkahub.ui.theme.RmSpace
  */
 enum class ChatContentAlignment { Start, End }
 
-/** 消息区里从强到弱的三个层。列表顺序就是渲染顺序。 */
+/**
+ * 消息区里从强到弱的三个层。列表顺序是强度顺序，不再等于垂直堆叠顺序：
+ * 元信息（时间戳）已经并进操作行，见 [ChatMetaPlacement]。
+ */
 enum class ChatMessageLayer {
     /** 正文、气泡、代码块、引用——消息的主体。 */
     Content,
@@ -25,8 +28,20 @@ enum class ChatMessageLayer {
     /** 可点击的操作按钮（复制/重新生成/更多/分支）。 */
     Actions,
 
-    /** 时间戳这类只读元信息。 */
+    /** 时间戳这类只读元信息：仍是最弱的一层，但和操作行同排。 */
     Meta,
+}
+
+/**
+ * 时间戳相对操作行的位置。
+ *
+ * 2.3.1 之前它单独占一层：图标行下面再挂一行小字，一条短消息下面是「图标 + 时间」两层，
+ * 视觉上很碎。现在并到操作行里，只保留「外侧端」一种排法，不再提供第二种可选项——
+ * 左右两侧消息的对称由 [ChatMessageVisualSpec.contentAlignment] 推出。
+ */
+enum class ChatMetaPlacement {
+    /** 与操作按钮同一行，贴在该行的外侧端：用户消息在右、助手消息在左（RTL 自动镜像）。 */
+    InlineWithActionsAtOutwardEdge,
 }
 
 data class ChatMessageVisualSpec(
@@ -36,8 +51,10 @@ data class ChatMessageVisualSpec(
     val contentStartInset: RmSpace,
     /** 同一角色被拆成多个气泡时的段间距。 */
     val paragraphGap: RmSpace,
-    /** 渲染顺序（强 → 弱）。 */
+    /** 强度顺序（强 → 弱）；元信息并进操作行后，这里不再是垂直堆叠顺序。 */
     val layerOrder: List<ChatMessageLayer>,
+    /** 时间戳放在操作行的外侧端还是内侧端。 */
+    val metaPlacement: ChatMetaPlacement,
 ) {
     /** Compose 侧的对齐值；放在这里是为了让「对齐」只有一份判断。 */
     val horizontalAlignment: Alignment.Horizontal
@@ -49,15 +66,25 @@ data class ChatMessageVisualSpec(
     /** 操作区是否跟随内容的对齐边（用户消息的操作区也靠右）。 */
     val actionsFollowContentEdge: Boolean
         get() = contentAlignment == ChatContentAlignment.End
+
+    /**
+     * 时间戳是否排在图标按钮之后。
+     *
+     * 用户消息（内容靠右）时间贴最右，所以排在按钮后面；助手消息（内容靠左）时间贴最左，
+     * 排在按钮前面。两条规则合起来就是「时间永远在操作行的外侧端」，左右两边互为镜像。
+     */
+    val metaTrailsActions: Boolean
+        get() = metaPlacement == ChatMetaPlacement.InlineWithActionsAtOutwardEdge &&
+            contentAlignment == ChatContentAlignment.End
 }
 
 object ChatMessageVisualHierarchy {
 
     /**
-     * 三层信息的固定顺序：正文 → 操作 → 元信息。
+     * 强度顺序：正文 → 操作 → 元信息。
      *
-     * 时间戳从操作行里拿出来单独一层，是因为它和按钮抢同一行时既看不出层级、
-     * 又会让右侧操作区在有无时间戳时宽度跳变。元信息放最后：它是「参考」，不是「可做」。
+     * 元信息排在最后是因为它只是「参考」，不是「可做」，弱化手段是 labelSmall + onSurfaceVariant
+     * 的低对比色，而不是把它推到另一层；物理位置上它和操作行同一行（见 [ChatMetaPlacement]）。
      */
     val layerOrder: List<ChatMessageLayer> = listOf(
         ChatMessageLayer.Content,
@@ -79,6 +106,7 @@ object ChatMessageVisualHierarchy {
         },
         paragraphGap = chat.bubbleParagraphGap,
         layerOrder = layerOrder,
+        metaPlacement = ChatMetaPlacement.InlineWithActionsAtOutwardEdge,
     )
 
     /** 某一层的下标，供断言与「谁在谁上面」的判断使用。 */
