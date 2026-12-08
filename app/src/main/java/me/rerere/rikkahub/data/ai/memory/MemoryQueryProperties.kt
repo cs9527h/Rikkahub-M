@@ -38,6 +38,14 @@ internal enum class MemoryProperty(val label: String) {
     CONSUMPTION("消耗量"),
 
     /**
+     * 「赚了多少 / 收益 / 利润」问的是这笔钱**产生了什么**，不是投入了多少。
+     *
+     * 与价格分开的原因：基金定投的「每月一千块」是投入，不是收益。把它当成价格证据，
+     * 「基金去年赚了多少钱」就会命中那条只写了定投金额的笔记，答案正好答非所问。
+     */
+    RETURN("收益"),
+
+    /**
      * 「哪家/哪款/哪个牌子」问的是一个**具体实体**（店、型号、平台）。
      * 个人记忆里答得上的前提是它真的写过某个实体名，只写偏好不算答案。
      */
@@ -90,6 +98,11 @@ internal object MemoryQueryProperties {
         MemoryProperty.COLOR to listOf("颜色", "色号", "强调色", "配色", "色板", "color", "theme color"),
         MemoryProperty.QUANTITY to listOf("数量", "多少个", "几瓶", "几盒", "quantity"),
         MemoryProperty.CONSUMPTION to listOf("油耗", "耗油", "百公里几个油", "耗电", "电耗", "能耗", "续航"),
+        // 只收「收益/利润」这类名词与完整的「赚了/挣了」说法：单字「赚」会跟上「赚到了经验」
+        // 这种非金钱语境撞车，宁可漏也别把投入金额当成收益。
+        MemoryProperty.RETURN to listOf(
+            "收益", "收益率", "赚了多少", "赚了多少了", "赚了", "挣了多少", "盈利", "利润", "分红", "利息", "回报",
+        ),
         MemoryProperty.PASSWORD to listOf("密码", "口令", "passcode"),
         MemoryProperty.BIOMETRIC to listOf(
             "指纹解锁", "面容解锁", "人脸解锁", "虹膜解锁", "指纹识别", "面容识别", "生物识别",
@@ -107,7 +120,10 @@ internal object MemoryQueryProperties {
         // 只认阿拉伯数字会把绝大多数中文个人笔记判成「没记价格」，进而把正确答案整条丢掉。
         MemoryProperty.PRICE to Regex(
             """(?:¥|￥|\d+(?:\.\d+)?\s*(?:元|块|角|美元|欧元|日元|港币))|免费|打折|折扣|""" +
-                """[零一二三四五六七八九十百千万]{2,}\s*(?:元|块|角)|[零一二三四五六七八九十百千万两]{3,}""",
+                """[零一二三四五六七八九十百千万]{2,}\s*(?:元|块|角)|[零一二三四五六七八九十百千万两]{3,}|""" +
+                // 「工本费二十」「押金三百」「服务费 15」：钱先说名目、数额在后，中间没有单位词。
+                // 只认「费/价」紧跟数字或中文数字，避免把「免费」「费用明细」这种没有数额的说法算成价格。
+                """(?:费|价)\s*(?:\d{1,}|[零一二三四五六七八九十百千万两]{2,})""",
         ),
         MemoryProperty.POWER to Regex("""\d+(?:\.\d+)?\s*(?:w|瓦)""", RegexOption.IGNORE_CASE),
         MemoryProperty.CAPACITY to Regex("""\d+(?:\.\d+)?\s*(?:l|ml|升|毫升)""", RegexOption.IGNORE_CASE),
@@ -122,8 +138,12 @@ internal object MemoryQueryProperties {
         // 编号形态本身就是型号证据：玄关灯泡「E27 螺口」没有「型号」两个字，但答的就是规格。
         // 只认「字母+数字」或「数字+字母」的短编号，避免把普通数字当成型号。
         MemoryProperty.MODEL to Regex("""(?:[a-z]{1,4}[-_]?\d{2,4}\b|\b\d{2,4}[a-z]{1,3}\b)""", RegexOption.IGNORE_CASE),
-        // 具体对象：实体名本身就是证据（社区医院、招商银行、官方渠道…）
-        MemoryProperty.ENTITY to Regex("""医院|银行|超市|药店|诊所|学校|大学|车站|机场|商场|门店|平台|渠道|品牌|官网|公司|影院|餐厅|酒店"""),
+        // 具体对象：实体名本身就是证据（社区医院、招商银行、官方渠道…）。
+        // 「店/馆/院/楼」单字也要收：「轮胎店」「游泳馆」「万达三楼」都只写去处，不写「门店」「商场」。
+        // 这几个字单独出现时是场所名词的一部分，不会被当成「店铺这个词」本身误判。
+        MemoryProperty.ENTITY to Regex(
+            """医院|银行|超市|药店|诊所|学校|大学|车站|机场|商场|门店|平台|渠道|品牌|官网|公司|影院|餐厅|酒店|店|馆|院|楼""",
+        ),
         MemoryProperty.QUANTITY to Regex("""\d+\s*(?:个|只|瓶|盒|件|张|份)|[零一二三四五六七八九十百千万两]{2,}\s*(?:个|只|瓶|盒|件|张|份|节|次)"""),
         MemoryProperty.CONSUMPTION to Regex("""\d+(?:\.\d+)?\s*(?:l/100km|l|升|度|千瓦时)""", RegexOption.IGNORE_CASE),
         MemoryProperty.CONTACT to Regex("""[\w.+-]+@[\w-]+\.[\w.-]+"""),
@@ -152,7 +172,17 @@ internal object MemoryQueryProperties {
         MemoryProperty.DIMENSION,
         MemoryProperty.WEIGHT,
         MemoryProperty.CONSUMPTION,
+        MemoryProperty.RETURN,
     )
+
+    /**
+     * 连「标题命中」也不放行的属性。
+     *
+     * [NUMERIC_VALUE_PROPERTIES] 之外再加品牌：答案必然是一个专名，而个人记忆里写品牌的方式
+     * 极其固定（正文里真的出现那个牌子）。标题只说「路由器」并不能回答「什么牌子」，
+     * 拿标题做豁免等于把「记得这台路由器」当成「记得它的品牌」。
+     */
+    val STRICT_PROOF_PROPERTIES: Set<MemoryProperty> = NUMERIC_VALUE_PROPERTIES + MemoryProperty.BRAND
 
     /** 查询里出现的属性；同一类属性只记一次。 */
     fun of(normalizedQuery: String): Set<MemoryProperty> {

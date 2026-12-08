@@ -533,10 +533,11 @@ internal object MemoryRecallEngine {
         // 这是精度约束，不是猜答案：留下的记忆仍可让模型回答「记得这件事，但没记过价格」。
         if (!query.broad && !headingPhraseHit && query.properties.isNotEmpty()) {
             val missing = MemoryQueryProperties.missing(file, query)
-            // 数值型属性（价格/数量/型号…）没有「标题命中即保留」的豁免：记忆里一个数都没有就答不了。
+            // 严格属性（价格/数量/型号/收益…与品牌）没有「标题命中即保留」的豁免：
+            // 记忆里既没有那个数、也没有那个专名，标题再像也答不了。
             if (missing.isNotEmpty() &&
                 (headingHits < PROPERTY_HEADING_PROOF ||
-                    missing.any { it in MemoryQueryProperties.NUMERIC_VALUE_PROPERTIES })
+                    missing.any { it in MemoryQueryProperties.STRICT_PROOF_PROPERTIES })
             ) {
                 return null
             }
@@ -659,7 +660,7 @@ internal object MemoryRecallEngine {
             val missing = MemoryQueryProperties.missing(file, query)
             if (missing.isNotEmpty() &&
                 (headingHits < PROPERTY_HEADING_PROOF ||
-                    missing.any { it in MemoryQueryProperties.NUMERIC_VALUE_PROPERTIES })
+                    missing.any { it in MemoryQueryProperties.STRICT_PROOF_PROPERTIES })
             ) {
                 return null
             }
