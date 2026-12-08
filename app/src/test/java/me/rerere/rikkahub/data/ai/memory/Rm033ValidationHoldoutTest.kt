@@ -38,7 +38,7 @@ class Rm033ValidationHoldoutTest {
         const val SCOPE = "rm033-validation"
 
         /** 写标签时（2026-12-04）资源文件的字节哈希；改了语料就必须同时改这里，评审能看到 diff。 */
-        const val FROZEN_SHA256 = "747d0255e694e2d7f6d4ac47a9a069a657d6ac63c32e7c9d8e03d13b4765283c"
+        const val FROZEN_SHA256 = "eb1d656f05fd44262a68f1026db67977102ef5fab9f081f5fdf3fbd40455282a"
 
         /** 原计划口径：Recall@5 建议 85%。 */
         const val MIN_RECALL_AT_5 = 0.80

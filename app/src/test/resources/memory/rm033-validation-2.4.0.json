@@ -342,6 +342,36 @@
       "tag": "NO_ANSWER",
       "query": "居住证编号是多少",
       "answer": null
+    },
+    {
+      "tag": "DISTRACTOR",
+      "query": "奶粉一罐多少克",
+      "answer": "baby-formula"
+    },
+    {
+      "tag": "DISTRACTOR",
+      "query": "磨豆机意式刻度用几格",
+      "answer": "coffee-grinder"
+    },
+    {
+      "tag": "DISTRACTOR",
+      "query": "卖相机时盒子和发票一起给吗",
+      "answer": "resale-box"
+    },
+    {
+      "tag": "DISTRACTOR",
+      "query": "私教课找哪个教练约",
+      "answer": "gym-class"
+    },
+    {
+      "tag": "DISTRACTOR",
+      "query": "居住证续期去哪办",
+      "answer": "doc-residence"
+    },
+    {
+      "tag": "DISTRACTOR",
+      "query": "健身卡晚上人多不多",
+      "answer": "gym-card"
     }
   ]
 }

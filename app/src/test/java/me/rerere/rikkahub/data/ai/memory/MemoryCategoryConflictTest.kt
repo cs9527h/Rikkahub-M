@@ -32,7 +32,7 @@ class MemoryCategoryConflictTest {
     private val carInsurance = memory(
         "/topics/car-insurance.md",
         "车险",
-        "车险每年四千二，第三者买的一百万，明年三月到期",
+        "车险每年四千二，明年三月到期，续保找业务员李姐",
     )
     private val overtime = memory(
         "/topics/work-overtime.md",
