@@ -44,6 +44,20 @@ class MemoryEntityScopeTest {
     }
 
     @Test
+    fun verbBeforeHeadIsNotASubtype() {
+        val export = memory("/topics/export-pdf.md", "PDF 导出", "会话可以导出为 PDF，保留图片排版。")
+        val query = MemoryRecallEngine.analyze("支持导出 PDF 吗")
+        assertNull(MemoryEntityScope.conflictReason(query, export))
+    }
+
+    @Test
+    fun headingPrefixThatIsAlsoInQueryIsNotAConflict() {
+        val project = memory("/topics/project.md", "工程约定", "工程整体约定：提交前跑单测，接口变更要同步文档。")
+        val query = MemoryRecallEngine.analyze("工程整体约定有哪些")
+        assertNull(MemoryEntityScope.conflictReason(query, project))
+    }
+
+    @Test
     fun headNounAtHeadingStartIsNotAConflict() {
         val insurance = memory("/topics/car-insurance.md", "车险", "车险每年四千二，明年三月到期")
         val query = MemoryRecallEngine.analyze("车险保费多少钱")

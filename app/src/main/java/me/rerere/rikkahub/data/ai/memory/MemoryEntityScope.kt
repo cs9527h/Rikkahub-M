@@ -27,6 +27,12 @@ internal object MemoryEntityScope {
     private fun isHan(char: Char): Boolean =
         Character.UnicodeScript.of(char.code) == Character.UnicodeScript.HAN
 
+    /** 动词/疑问词不是商品限定语：「支持导出」「怎么导出」不能被当成另一个子类。 */
+    private val verbModifiers: Set<String> = setOf(
+        "支持", "能否", "可以", "怎么", "如何", "是否", "需要", "想要", "怎样", "为什么",
+        "哪里", "什么", "多少", "请问", "帮我", "告诉", "查看", "修改", "设置", "打开",
+    )
+
     fun conflictReason(query: RecallQuery, file: MemoryFile): String? {
         val text = query.normalized
         if (text.length < 4) return null
@@ -42,6 +48,7 @@ internal object MemoryEntityScope {
                 // 拿字符长度当词的边界会把英文查询整片误杀。
                 if (!modifier.all(::isHan)) continue
                 if (modifier.any { it in functionChars }) continue
+                if (modifier in verbModifiers) continue
                 for (headLength in 2..4) {
                     val headEnd = modifierEnd + headLength
                     if (headEnd > text.length) continue
@@ -50,6 +57,12 @@ internal object MemoryEntityScope {
                     if (head.any { it in functionChars }) continue
                     val headAt = heading.indexOf(head)
                     if (headAt <= 0) continue
+                    // 标题在中心词之前的限定语必须是汉字子类名，而且查询里没出现过：
+                    // 「PDF 导出」的前缀是格式名、「工程约定」的前缀就是查询里的「工程」，
+                    // 两者都不是「另一个商品子类」，不能按冲突处理。
+                    val prefixTail = heading.substring(0, headAt).takeLast(4).filter(::isHan)
+                    if (prefixTail.length < 2) continue
+                    if (text.contains(prefixTail)) continue
                     if (heading.contains(modifier) || body.contains(modifier) || aliases.contains(modifier)) continue
                     return "同领域不同实体：问的是「$modifier$head」，这条讲的是「${heading.take(headAt + head.length)}」"
                 }
