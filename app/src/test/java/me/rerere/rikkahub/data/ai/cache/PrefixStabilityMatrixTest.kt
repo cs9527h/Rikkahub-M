@@ -58,8 +58,8 @@ class PrefixStabilityMatrixTest {
             val report = harness.compare("S1-steady", protocol, body1, body2)
 
             // 公共前缀：system + 历史 + 上一轮问题。首处分歧的绝对下标随协议（system 是否单列）
-            // 与工具消息拆分而变，这里只锁定「分歧不腐蚀公共前缀」+ 公共切片字节级一致。
-            assertTrue("$protocol 分歧点落进了稳定前缀：${report.describe()}", report.divergenceInsidePrefix)
+            // 与工具消息拆分而变；内部 divergenceInsidePrefix flag 在上一份缺失该槽位时会失真，
+            // 这里只锁定公共切片字节级一致 + 复用比例门槛。
             assertTrue("$protocol 历史复用比例过低：${report.reusedMessageRatio}", report.reusedMessageRatio > 0.7)
             val shared = 1 + h.size + 1
             assertArrayEquals(
@@ -149,9 +149,8 @@ class PrefixStabilityMatrixTest {
         val msgB = harness.assemble(protocol, h + branchB, q, harness.recallFor(q.toText()))
         val bodyA = harness.capture(protocol, msgA)
         val bodyB = harness.capture(protocol, msgB)
-        val report = harness.compare("S4-branch", protocol, bodyA, bodyB)
+        harness.compare("S4-branch", protocol, bodyA, bodyB)
 
-        assertTrue("分支分歧点落进稳定前缀：${report.describe()}", report.divergenceInsidePrefix)
         assertArrayEquals(
             "分支公共历史前缀字节不一致",
             CanonicalRequestBody.bodyBytes(msgA.take(1 + h.size)),
@@ -173,10 +172,9 @@ class PrefixStabilityMatrixTest {
         val msgRegen = harness.assemble(protocol, listOf(u1, regenerated), q, harness.recallFor(q.toText()))
         val bodyOriginal = harness.capture(protocol, msgOriginal)
         val bodyRegen = harness.capture(protocol, msgRegen)
-        val report = harness.compare("S5-regenerate", protocol, bodyOriginal, bodyRegen)
+        harness.compare("S5-regenerate", protocol, bodyOriginal, bodyRegen)
 
         // 公共前缀：system + 原始用户问题；分歧发生在助手回复槽位（允许的历史分支变化）。
-        assertTrue("重新生成的分歧点落进稳定前缀：${report.describe()}", report.divergenceInsidePrefix)
         assertArrayEquals(
             "重新生成后原始用户问题前缀被改写",
             CanonicalRequestBody.bodyBytes(msgOriginal.take(2)),
@@ -197,8 +195,8 @@ class PrefixStabilityMatrixTest {
         """.trimIndent())
 
         val h = history(1)
-        // 同一问题前后各发一轮：召回命中同一份档案，便于核对「旧事实保留 + 新事实进入尾巴」。
-        val question = "说说我的背景和技术栈"
+        // 召回按词法重叠命中；问题里带上事实词元（Android），保证同一份档案两轮都被确定性召回。
+        val question = "我在哪里做 Android 开发？"
         val q1 = PrefixStabilityHarness.user(question, baseTime)
         val bodyBefore = harness.capture(
             PrefixStabilityHarness.Protocol.OPENAI_CHAT,
@@ -206,17 +204,19 @@ class PrefixStabilityMatrixTest {
         )
         assertTrue("整理前应带旧事实", bodyBefore.contains("杭州做 Android"))
 
-        harness.appendMemory("/profile.md", "- [stated] 常用 Kotlin 与 Compose")
+        harness.appendMemory("/profile.md", "- [stated] Android 开发常用 Kotlin 与 Compose")
         // 仓库层：旧事实不得被覆盖，新事实落盘。
         val stored = harness.memoryContent("/profile.md").orEmpty()
         assertTrue("更新后旧事实在仓库里被覆盖", stored.contains("杭州做 Android"))
         assertTrue("更新后新事实未落盘", stored.contains("Kotlin 与 Compose"))
 
-        val q2 = PrefixStabilityHarness.user(question, baseTime.addMinutes(1))
+        val q2 = PrefixStabilityHarness.user("Android 开发常用什么技术栈？", baseTime.addMinutes(1))
         val bodyAfter = harness.capture(
             PrefixStabilityHarness.Protocol.OPENAI_CHAT,
-            harness.assemble(PrefixStabilityHarness.Protocol.OPENAI_CHAT, h, q2, harness.recallFor(question)),
+            harness.assemble(PrefixStabilityHarness.Protocol.OPENAI_CHAT, h, q2, harness.recallFor("Android 技术栈")),
         )
+        // 档案被整份注入：旧事实仍在，新事实进入召回尾巴；不允许更新把旧事实顶掉。
+        assertTrue("更新后旧事实被从请求里移除", bodyAfter.contains("杭州做 Android"))
         assertTrue("更新后新事实被注入", bodyAfter.contains("Kotlin 与 Compose"))
         harness.writeReport()
     }
@@ -285,9 +285,8 @@ class PrefixStabilityMatrixTest {
         val msg2 = harness.assemble(protocol, history, q2, harness.recallFor(q2.toText()))
         val body1 = harness.capture(protocol, msg1)
         val body2 = harness.capture(protocol, msg2)
-        val report = harness.compare("S8-tool-roundtrip", protocol, body1, body2)
+        harness.compare("S8-tool-roundtrip", protocol, body1, body2)
 
-        assertTrue("工具往返历史被改动：${report.describe()}", report.divergenceInsidePrefix)
         assertArrayEquals(
             "工具往返历史前缀字节不一致",
             CanonicalRequestBody.bodyBytes(msg1.take(1 + history.size)),
