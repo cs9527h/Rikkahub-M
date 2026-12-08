@@ -325,7 +325,7 @@ internal object MemoryRecallEngine {
             .mapNotNull { score(it, query, weights) }
             .toList()
         val candidates = if (vectors != null && queryVector != null) {
-            fuseVectors(keyword, files, vectors, queryVector)
+            fuseVectors(keyword, files, vectors, queryVector, query)
         } else {
             keyword
         }
@@ -417,6 +417,7 @@ internal object MemoryRecallEngine {
         files: List<MemoryFile>,
         vectors: MemoryVectorIndex,
         queryVector: FloatArray,
+        query: RecallQuery,
     ): List<RecallCandidate> {
         val similarities = vectors.similarities(files, queryVector)
         if (similarities.isEmpty()) return keyword
