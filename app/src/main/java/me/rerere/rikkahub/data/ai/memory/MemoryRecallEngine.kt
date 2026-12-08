@@ -532,13 +532,17 @@ internal object MemoryRecallEngine {
         // 属性约束：问题问的是价格/品牌/版权…，而这条记忆完全没提该类信息时，
         // 只有标题命中（标题本身讲的就是这个主题）才保留；仅正文顺带提到实体的一律丢弃。
         // 这是精度约束，不是猜答案：留下的记忆仍可让模型回答「记得这件事，但没记过价格」。
+        val missingProperties = if (query.properties.isEmpty()) {
+            emptyList()
+        } else {
+            MemoryQueryProperties.missing(file, query)
+        }
         if (!query.broad && !headingPhraseHit && query.properties.isNotEmpty()) {
-            val missing = MemoryQueryProperties.missing(file, query)
             // 严格属性（价格/数量/型号/收益…与品牌）没有「标题命中即保留」的豁免：
             // 记忆里既没有那个数、也没有那个专名，标题再像也答不了。
-            if (missing.isNotEmpty() &&
+            if (missingProperties.isNotEmpty() &&
                 (headingHits < PROPERTY_HEADING_PROOF ||
-                    missing.any { it in MemoryQueryProperties.STRICT_PROOF_PROPERTIES })
+                    missingProperties.any { it in MemoryQueryProperties.STRICT_PROOF_PROPERTIES })
             ) {
                 return null
             }
@@ -600,7 +604,11 @@ internal object MemoryRecallEngine {
             headingHits >= 1 && headingHits + bodyHits >= 2 ||
             bodyHits >= 2 ||
             fuzzy >= 0.35 ||
-            conceptHits.isNotEmpty()
+            conceptHits.isNotEmpty() ||
+            // 问的是属性、这条记忆又确实写了该属性（如「调休三个月内用掉」答的就是期限），
+            // 标题也点名了同一个主题时，不该因为正文没再重复属性词就整条丢掉。
+            // 只在「属性证据齐全 + 标题命中」同时成立时放行，正文顺带提到实体的记忆仍按原门槛处理。
+            (query.properties.isNotEmpty() && missingProperties.isEmpty() && headingHits >= 1)
         if (!relevant || score < if (sparse) SPARSE_MIN_SCORE else MIN_SCORE) return null
         // 关键词强命中也要看实词覆盖：二元组会跨词边界误命中（「狗几个月大」→「下个月房租」）。
         // 只拦「分数本来就低」的命中：标题/正文多处命中（score 高）不受影响，避免短问法被整条丢掉。
