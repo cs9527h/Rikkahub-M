@@ -278,7 +278,7 @@ internal object MemoryLexicon {
         MemoryConcept(
             "childcare",
             listOf("娃", "孩子", "儿子", "女儿", "宝宝", "幼儿园", "兴趣班"),
-            listOf("幼儿园", "疫苗", "绘本", "画室", "接送", "中班", "兴趣班", "画画"),
+            listOf("幼儿园", "绘本", "画室", "接送", "中班", "兴趣班", "画画"),
         ),
         MemoryConcept(
             "dairy",

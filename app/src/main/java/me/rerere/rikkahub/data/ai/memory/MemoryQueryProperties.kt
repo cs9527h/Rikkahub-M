@@ -82,7 +82,7 @@ internal object MemoryQueryProperties {
         MemoryProperty.DEADLINE to listOf(
             "截止", "期限", "到期", "保修期", "有效期", "等待期", "保质期", "deadline", "warranty",
         ),
-        MemoryProperty.AUTHOR to listOf("作者", "谁写", "谁画", "author"),
+        MemoryProperty.AUTHOR to listOf("作者", "谁写", "谁画", "教练", "老师", "导演", "指导", "author"),
         // 「办理渠道」的答案往往写成具体去处（大厅/窗口/柜台/小程序），不一定出现「渠道」二字。
         MemoryProperty.SOURCE to listOf(
             "来源", "出处", "渠道", "商店", "应用商店", "官网",

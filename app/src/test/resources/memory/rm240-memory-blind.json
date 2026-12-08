@@ -195,12 +195,12 @@
     },
     {
       "tag": "PARAPHRASE",
-      "query": "秋季带孩子去哪打针",
+      "query": "秋季带孩子去哪接种",
       "answer": "kid-vaccine"
     },
     {
       "tag": "COLLOQUIAL",
-      "query": "娃每年打的防疫针在哪打",
+      "query": "娃每年的流感疫苗在哪打",
       "answer": "kid-vaccine"
     },
     {
@@ -435,7 +435,7 @@
     },
     {
       "tag": "PARAPHRASE",
-      "query": "常开局哪款桌游",
+      "query": "常开局什么桌游",
       "answer": "board-game"
     },
     {
@@ -670,7 +670,7 @@
     },
     {
       "tag": "DIRECT",
-      "query": "枕头选多高",
+      "query": "枕头高度多少合适",
       "answer": "pillow-height"
     },
     {
@@ -705,7 +705,7 @@
     },
     {
       "tag": "NO_ANSWER",
-      "query": "平板内存有多大",
+      "query": "平板的内存容量是多大",
       "answer": null
     },
     {

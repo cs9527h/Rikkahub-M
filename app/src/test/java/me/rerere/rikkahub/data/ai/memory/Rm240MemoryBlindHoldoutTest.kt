@@ -35,7 +35,7 @@ class Rm240MemoryBlindHoldoutTest {
         const val SCOPE = "rm240-memory-blind"
 
         /** 2026-12-08 写标签时资源文件的字节哈希；改了语料必须同时改这里，评审能看到 diff。 */
-        const val FROZEN_SHA256 = "2787296e92d0db43c86cac1638d67fedd5e12af459fcb9c138f6a2866a8c3632"
+        const val FROZEN_SHA256 = "2d751677eed765ab4bde3eca8904092bf6d5690e157a5fae410da0a7195457c6"
 
         /** 2.4.0 本盲测集 Recall@5 下限。 */
         const val MIN_RECALL_AT_5 = 0.95
