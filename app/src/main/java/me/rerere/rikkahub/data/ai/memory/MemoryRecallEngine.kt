@@ -461,6 +461,7 @@ internal object MemoryRecallEngine {
     fun score(file: MemoryFile, query: RecallQuery, weights: RecallWeights = RecallWeights.NONE): RecallCandidate? {
         if (file.isOutdated || file.isDeleted) return null
         if (targetGapReason(file, query) != null) return null
+        MemoryCategoryConflict.conflictReason(query.normalized, file.categoryText())?.let { return null }
         val heading = file.headingText
         val body = file.recallBody.normalizedRecallText()
         val reasons = mutableListOf<String>()
@@ -628,6 +629,7 @@ internal object MemoryRecallEngine {
     fun scoreWeak(file: MemoryFile, query: RecallQuery, weights: RecallWeights = RecallWeights.NONE): RecallCandidate? {
         if (file.isOutdated || file.isDeleted) return null
         if (targetGapReason(file, query) != null) return null
+        MemoryCategoryConflict.conflictReason(query.normalized, file.categoryText())?.let { return null }
         val heading = file.headingText
         val body = file.recallBody.normalizedRecallText()
         var covered = 0.0
@@ -729,6 +731,13 @@ internal object MemoryRecallEngine {
 }
 
 /** 过滤原因统计，用于“为什么这轮只有 3 条”。 */
+/**
+ * 类别冲突判定用的整条文本：标题、别名、正文放在一起看。
+ * 别名很重要——用户常把「车险」写成别名挂在重疾险文件上，冲突判定必须看得到它。
+ */
+internal fun MemoryFile.categoryText(): String =
+    listOf(headingText, aliases.joinToString(" "), recallBody).joinToString(" ")
+
 internal fun MemoryFile.filteringReason(query: RecallQuery): String? = when {
     isDeleted -> "已删除"
     isOutdated -> "已过时"

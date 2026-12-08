@@ -144,6 +144,11 @@ internal object MemoryQueryProperties {
         MemoryProperty.ENTITY to Regex(
             """医院|银行|超市|药店|诊所|学校|大学|车站|机场|商场|门店|平台|渠道|品牌|官网|公司|影院|餐厅|酒店|店|馆|院|楼""",
         ),
+        // 「调休要在三个月内用掉」没有「期限/到期」四个字，但它答的就是期限。
+        // 只认「数 + 月/天/周/年 + 内」这种时长写法：周期（每两周一次）不算期限证据。
+        MemoryProperty.DEADLINE to Regex(
+            """(?:\d+|[零一二三四五六七八九十两]{1,3})\s*个?\s*(?:月|天|周|年)\s*(?:内|之内|以内)""",
+        ),
         MemoryProperty.QUANTITY to Regex("""\d+\s*(?:个|只|瓶|盒|件|张|份)|[零一二三四五六七八九十百千万两]{2,}\s*(?:个|只|瓶|盒|件|张|份|节|次)"""),
         MemoryProperty.CONSUMPTION to Regex("""\d+(?:\.\d+)?\s*(?:l/100km|l|升|度|千瓦时)""", RegexOption.IGNORE_CASE),
         MemoryProperty.CONTACT to Regex("""[\w.+-]+@[\w-]+\.[\w.-]+"""),
