@@ -335,6 +335,7 @@ internal object MemoryRecallEngine {
             keyword
         }
         val strong = candidates
+            .filterNot { propertyTopicGap(it.file, query) }
             .sortedWith(
                 compareByDescending<RecallCandidate> { it.score }
                     .thenByDescending { it.file.importance * 3 + recencyBonus(it.file.updatedAt) }
@@ -348,6 +349,7 @@ internal object MemoryRecallEngine {
         // （「换机油」↔「该换油了」、「暑期班」↔「暑假班」），二元组切分对不上，但字面覆盖仍然成立。
         // 只有覆盖足够高、且至少两个实词对得上才补，避免把泛相关笔记顶进来。
         val semantic = semanticCandidates(files, query, weights)
+            .filterNot { propertyTopicGap(it.file, query) }
         if (semantic.isNotEmpty()) return semantic.take(limit).toList()
         // 最后才是弱命中兜底，最多两条；宁可给模型两条「可能相关」的笔记，也不要整段记忆为空
         return files.asSequence()
@@ -579,11 +581,7 @@ internal object MemoryRecallEngine {
         // 主体约束：问的是属性，但整条记忆连问题的主体词都没出现（问「空调是什么牌子」却命中
         // 一篇讲猫粮牌子的笔记），属性证据再齐也是另一件事。主体词来自查询实词，排除属性词本身；
         // 查询没有主体词（如只说「什么牌子」）时不做这条约束。
-        if (query.properties.isNotEmpty() && query.anchorTerms.isNotEmpty() &&
-            query.anchorTerms.none { heading.containsRecallLexeme(it) || body.containsRecallLexeme(it) }
-        ) {
-            return null
-        }
+        if (propertyTopicGap(file, query)) return null
 
         // 第三阶段：语义近似（中文二元组包含度）与主题扩展
         val fuzzy = if (query.bigrams.isEmpty()) 0.0 else {
@@ -677,9 +675,23 @@ internal object MemoryRecallEngine {
      * 弱命中：够不上相关性门槛，但查询词确实被覆盖了一部分。
      * 只在一份都没命中时兜底，最多给两条，避免「记忆库里明明有相关笔记却一条都召回不到」。
      */
+    /**
+     * 品牌/价格这类「答在另一个东西上」最容易误召回：查询的主体词（空调、猫粮）必须真的出现在
+     * 记忆里。只对 BRAND/PRICE 启用，且查询本身没有主体词时直接放行；「牙是不是该去洗了，哪家来着」
+     * 这种口语问法问的是 ENTITY，不在此列。
+     */
+    private fun propertyTopicGap(file: MemoryFile, query: RecallQuery): Boolean {
+        if (query.anchorTerms.isEmpty()) return false
+        if (query.properties.none { it == MemoryProperty.BRAND || it == MemoryProperty.PRICE }) return false
+        val heading = file.headingText
+        val body = file.recallBody.normalizedRecallText()
+        return query.anchorTerms.none { heading.containsRecallLexeme(it) || body.containsRecallLexeme(it) }
+    }
+
     fun scoreWeak(file: MemoryFile, query: RecallQuery, weights: RecallWeights = RecallWeights.NONE): RecallCandidate? {
         if (file.isOutdated || file.isDeleted) return null
         if (targetGapReason(file, query) != null) return null
+        if (propertyTopicGap(file, query)) return null
         MemoryCategoryConflict.conflictReason(query.normalized, file.categoryText())?.let { return null }
         MemoryEntityScope.conflictReason(query, file)?.let { return null }
         val heading = file.headingText
