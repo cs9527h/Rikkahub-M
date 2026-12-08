@@ -163,7 +163,10 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          disable-animations: false
+          # 与 daily-build 的仪器化门禁保持同一口径：动画关闭。发布门禁此前显式开着动画，
+          # 同一批 Compose 用例在 20/30s 看门狗上偶发超时（两次失败的还不是同一条），
+          # 而 daily-build 全量仪器化一直稳定通过。这里对齐环境，不改任何断言与超时。
+          disable-animations: true
           script: bash scripts/run-connected-verification.sh
       - name: Upload instrumented verification reports
         if: always()

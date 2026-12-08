@@ -215,9 +215,28 @@ internal object MemoryQueryProperties {
      * 没有该形态就不放行，避免把「喝的是热水」当成回答了品牌。
      */
     private val PROPER_NOUN = Regex(
-        """(?:是|叫|用的?|喝|吃|买|穿|戴|选|装|换|配|办)(?:的)?(?:是)?\s*""" +
-            """[\u4e00-\u9fa5A-Za-z0-9]{2,8}(?:牌|系列|段|代|型|号|款)"""
+        """(?:是|叫|用|喝|吃|买|穿|戴|选|装|换|配|办)(?:的)?(?:是)?\s*""" +
+            """([\u4e00-\u9fa5]{2,10})(?:牌|系列|段|代)"""
     )
+
+    /** 专名首字/正文里出现这些字时是描述或指代（「第三代」「北区三号」「的时候」），不是牌子。 */
+    private val PROPER_NOUN_STOP: Set<Char> = setOf(
+        '的', '了', '是', '第', '成', '加', '北', '南', '东', '西', '上', '下', '前', '后', '左', '右',
+        '零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '百', '千', '万',
+    )
+
+    /**
+     * 品牌专名形态：`喝的是爱他美卓萃二段`、`换的是海露系列`。
+     *
+     * 只收 `牌/系列/段/代` 四个段位标记，且名字里不能出现指代/序数字；`款/型/号` 太容易
+     * 命中「加长款」「北区三号」「第三代」这类描述，不能当品牌证据。末尾的二/三段位数
+     * 先剥掉再判断，避免把「爱他美卓萃二」里的「二」当成名字的一部分。
+     */
+    private fun hasBrandProperNoun(text: String): Boolean =
+        PROPER_NOUN.findAll(text).any { match ->
+            val name = match.groupValues[1].trimEnd('一', '二', '三', '四', '五', '六', '七', '八', '九', '十')
+            name.length >= 3 && name.none { it in PROPER_NOUN_STOP }
+        }
 
     private val index: List<Pair<MemoryProperty, String>> =
         terms.flatMap { (property, words) -> words.map { property to it.lowercase(Locale.ROOT) } }
@@ -272,9 +291,9 @@ internal object MemoryQueryProperties {
     fun evidenced(file: MemoryFile, property: MemoryProperty): Boolean {
         val text = (file.headingText + " " + file.recallBody).lowercase(Locale.ROOT)
         if (terms[property].orEmpty().any { text.containsRecallLexeme(it) }) return true
-        if (property == MemoryProperty.BRAND && PROPER_NOUN.containsMatchIn(text)) return true
+        if (property == MemoryProperty.BRAND && hasBrandProperNoun(text)) return true
         // 「哪家店」问的也是具体实体，专名形态同样是证据（爱他美卓萃这种写法没有「店」字）。
-        if (property == MemoryProperty.ENTITY && PROPER_NOUN.containsMatchIn(text)) return true
+        if (property == MemoryProperty.ENTITY && hasBrandProperNoun(text)) return true
         return valuePatterns[property]?.containsMatchIn(text) == true
     }
 

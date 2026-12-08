@@ -102,6 +102,20 @@ class MemoryPropertyEvidenceTest {
     }
 
     @Test
+    fun descriptorsAndOrdinalsAreNotBrands() {
+        val router = file("router", "路由器", "路由器放在客厅电视柜上，管理地址是 192.168.1.1")
+        val curtain = file("curtain", "窗帘", "买的时候要选加长款，颜色跟沙发接近")
+        val social = file("social", "社保", "换成了第三代社保卡，药店能直接刷")
+        for ((note, query) in listOf(
+            router to "路由器是什么牌子",
+            curtain to "窗帘是什么牌子",
+            social to "社保卡是什么牌子",
+        )) {
+            assertTrue("${note.path} 没有品牌专名", MemoryQueryProperties.missing(note, MemoryRecallEngine.analyze(query)).contains(MemoryProperty.BRAND))
+        }
+    }
+
+    @Test
     fun waterIsNotABrand() {
         val water = file("water", "饮水", "平时喝的是热水，杯子放在桌上")
         val query = MemoryRecallEngine.analyze("喝什么牌子的水")
