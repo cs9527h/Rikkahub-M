@@ -44,6 +44,11 @@ class DbHotQueryPlanContractTest {
                 "$method 缺少 conversation_id 过滤，长会话下会退化为全表扫描：$sql",
                 sql.contains("conversation_id", ignoreCase = true),
             )
+        }
+
+        // 列表/键集翻页查询必须按 node_index 走复合索引前缀；计数/估算查询不排序，不要求该列。
+        for (method in listOf("getLatestNodesOfConversation", "getNodesBefore")) {
+            val sql = byName[method] ?: error("未找到 $method 的 @Query")
             assertTrue(
                 "$method 未按 node_index 排序，无法命中复合索引前缀：$sql",
                 sql.contains("node_index", ignoreCase = true),

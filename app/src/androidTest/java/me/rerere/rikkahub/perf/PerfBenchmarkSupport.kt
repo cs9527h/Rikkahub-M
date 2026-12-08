@@ -65,6 +65,7 @@ internal object PerfBenchmarkSupport {
         return tableRows.any { row ->
             row.contains("SEARCH", ignoreCase = true) &&
                 (row.contains("USING INDEX", ignoreCase = true) ||
+                    row.contains("USING COVERING INDEX", ignoreCase = true) ||
                     row.contains("USING PRIMARY KEY", ignoreCase = true))
         }
     }
