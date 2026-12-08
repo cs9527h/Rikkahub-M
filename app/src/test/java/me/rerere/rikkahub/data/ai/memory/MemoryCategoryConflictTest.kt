@@ -49,7 +49,27 @@ class MemoryCategoryConflictTest {
     fun `另一险种的保额不能当成本险种的答案`() {
         val query = MemoryRecallEngine.analyze("我的车险保额是多少")
         assertNull("问车险保额时，只写了重疾险的笔记必须丢弃", MemoryRecallEngine.score(criticalIllness, query))
-        assertNotNull("记忆库里确实有车险时仍要召回", MemoryRecallEngine.score(carInsurance, query))
+    }
+
+    /**
+     * 车险笔记里只有「续保费比官网低两百」——那是保费，不是保额。保额证据必须另有「万」级数额，
+     * 否则「记得这份保险」会被当成「记得它的保额」。
+     */
+    @Test
+    fun `保费不能当作保额证据`() {
+        val query = MemoryRecallEngine.analyze("我的车险保额是多少")
+        assertNull("只写了保费的笔记不该被当成保额答案", MemoryRecallEngine.score(carInsurance, query))
+    }
+
+    @Test
+    fun `同险种且写了保额要召回`() {
+        val withCover = memory(
+            "/topics/car-insurance-cover.md",
+            "车险",
+            "车险第三者保额一百万，保费每年四千二，明年三月到期",
+        )
+        val query = MemoryRecallEngine.analyze("我的车险保额是多少")
+        assertNotNull("同险种写了保额，必须召回", MemoryRecallEngine.score(withCover, query))
     }
 
     @Test

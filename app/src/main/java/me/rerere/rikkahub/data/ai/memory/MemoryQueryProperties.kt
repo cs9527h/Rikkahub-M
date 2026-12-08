@@ -46,6 +46,14 @@ internal enum class MemoryProperty(val label: String) {
     RETURN("收益"),
 
     /**
+     * 保额：与「价格」分开。
+     *
+     * 车险笔记里写着「续保费比官网低两百」，那是保费；用户问「我的车险保额是多少」时，
+     * 保费证据满足不了保额。两者都由数字表达、都落在保险语境里，只有拆成两个属性才分得开。
+     */
+    SUM_INSURED("保额"),
+
+    /**
      * 「哪家/哪款/哪个牌子」问的是一个**具体实体**（店、型号、平台）。
      * 个人记忆里答得上的前提是它真的写过某个实体名，只写偏好不算答案。
      */
@@ -68,7 +76,7 @@ internal object MemoryQueryProperties {
      */
     private val terms: Map<MemoryProperty, List<String>> = mapOf(
         MemoryProperty.PRICE to listOf(
-            "价格", "价钱", "票价", "费用", "收费", "成本", "多少钱", "贵不贵", "金额", "余额", "保额", "报价",
+            "价格", "价钱", "票价", "费用", "收费", "成本", "多少钱", "贵不贵", "金额", "余额", "报价",
             "花了多少", "price", "cost", "fare", "fee",
         ),
         MemoryProperty.BRAND to listOf("品牌", "牌子", "厂商", "厂家", "brand", "manufacturer"),
@@ -103,6 +111,7 @@ internal object MemoryQueryProperties {
         MemoryProperty.RETURN to listOf(
             "收益", "收益率", "赚了多少", "赚了多少了", "赚了", "挣了多少", "盈利", "利润", "分红", "利息", "回报",
         ),
+        MemoryProperty.SUM_INSURED to listOf("保额", "理赔额度", "赔付上限", "身故保额", "医疗保额"),
         MemoryProperty.PASSWORD to listOf("密码", "口令", "passcode"),
         MemoryProperty.BIOMETRIC to listOf(
             "指纹解锁", "面容解锁", "人脸解锁", "虹膜解锁", "指纹识别", "面容识别", "生物识别",
@@ -149,6 +158,10 @@ internal object MemoryQueryProperties {
         MemoryProperty.DEADLINE to Regex(
             """(?:\d+|[零一二三四五六七八九十两]{1,3})\s*个?\s*(?:月|天|周|年)\s*(?:内|之内|以内)""",
         ),
+        // 保额证据：写了「三十万」「一百万」这种以万为单位的数额，就是记过保额。
+        MemoryProperty.SUM_INSURED to Regex(
+            """(?:\d+(?:\.\d+)?\s*万|[零一二三四五六七八九十百千万两]{1,}\s*万)""",
+        ),
         MemoryProperty.QUANTITY to Regex("""\d+\s*(?:个|只|瓶|盒|件|张|份)|[零一二三四五六七八九十百千万两]{2,}\s*(?:个|只|瓶|盒|件|张|份|节|次)"""),
         MemoryProperty.CONSUMPTION to Regex("""\d+(?:\.\d+)?\s*(?:l/100km|l|升|度|千瓦时)""", RegexOption.IGNORE_CASE),
         MemoryProperty.CONTACT to Regex("""[\w.+-]+@[\w-]+\.[\w.-]+"""),
@@ -178,6 +191,7 @@ internal object MemoryQueryProperties {
         MemoryProperty.WEIGHT,
         MemoryProperty.CONSUMPTION,
         MemoryProperty.RETURN,
+        MemoryProperty.SUM_INSURED,
     )
 
     /**
