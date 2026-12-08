@@ -336,7 +336,7 @@ internal object MemoryRecallEngine {
             .mapNotNull { score(it, query, weights) }
             .toList()
         val candidates = if (vectors != null && queryVector != null) {
-            fuseVectors(keyword, files, vectors, queryVector)
+            fuseVectors(keyword, files, query, vectors, queryVector)
         } else {
             keyword
         }
@@ -426,6 +426,7 @@ internal object MemoryRecallEngine {
     private fun fuseVectors(
         keyword: List<RecallCandidate>,
         files: List<MemoryFile>,
+        query: RecallQuery,
         vectors: MemoryVectorIndex,
         queryVector: FloatArray,
     ): List<RecallCandidate> {
@@ -447,6 +448,17 @@ internal object MemoryRecallEngine {
         for ((path, similarity) in similarities) {
             if (merged.containsKey(path)) continue
             val file = filesByPath[path] ?: continue
+            // 向量补进的候选同样要过属性缺口约束：问了人物/价格/型号…而记忆里没有该类说法时，
+            // 不能仅凭语义相近把它顶进来（与强命中、弱命中兜底同一条规则）。
+            if (!query.broad && query.properties.isNotEmpty()) {
+                val missing = MemoryQueryProperties.missing(file, query)
+                if (missing.isNotEmpty()) {
+                    val headingHits = query.allTerms.count { file.headingText.containsRecallLexeme(it) }
+                    if (headingHits < PROPERTY_HEADING_PROOF ||
+                        missing.any { it in MemoryQueryProperties.NUMERIC_VALUE_PROPERTIES }
+                    ) continue
+                }
+            }
             merged[path] = RecallCandidate(
                 file = file,
                 score = (similarity * MemoryVectorIndex.VECTOR_ONLY_SCALE).toInt(),

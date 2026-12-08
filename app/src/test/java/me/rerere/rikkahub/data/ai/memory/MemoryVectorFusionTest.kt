@@ -81,6 +81,27 @@ class MemoryVectorFusionTest {
     }
 
     @Test
+    fun `vector-only candidate still drops when the asked property is missing`() {
+        val hobby = file("/topics/dance.md", "每周去跳一次舞，出汗后再拉伸")
+        val files = listOf(hobby)
+        val queryVector = floatArrayOf(1f, 0f)
+        val index = MemoryVectorIndex(
+            mapOf(hobby.path to MemoryVector(hobby.version, floatArrayOf(0.95f, 0.1f))),
+        )
+        val ranked = MemoryRecallEngine.rank(
+            files,
+            MemoryRecallEngine.analyze("舞蹈老师是谁"),
+            limit = 5,
+            vectors = index,
+            queryVector = queryVector,
+        )
+        assertTrue(
+            "问人物而记忆里没写老师/教练/导演，向量补招也不得把它顶进来",
+            ranked.none { it.file.path == hobby.path },
+        )
+    }
+
+    @Test
     fun `null vectors keep keyword-only ranking unchanged`() {
         val files = listOf(
             file("/topics/a.md", "露营炉具气罐竖直放置"),
