@@ -45,8 +45,11 @@ class WorkspaceReminderTransformer(
                 // shell 探测需要连接, 失败时不再读发行版, 以免再等一次超时
                 RemoteEnvironment(shell = workspaceRepository.shell(workspaceId), distro = readDistroName(workspaceId))
             }.getOrElse { e ->
+                // 原始异常只落本地日志；模型可见的系统提示词不带上一轮探测的 error.message，
+                // 否则一次 SSH/超时重试的报错文本（含重试序号、时间戳、异常类名）会写进前缀，
+                // 切后台超过失败缓存 TTL 后重新探测，前缀字节就变，提示词缓存整段失效。
                 Log.w("WorkspaceReminder", "Workspace unreachable: $workspaceId", e)
-                return messages.withPrompt(buildUnreachablePrompt(workspace, layout, e))
+                return messages.withPrompt(buildUnreachablePrompt(workspace, layout))
             }
             buildSshWorkspacePrompt(workspace, layout, environment.shell, environment.distro, ctx.workspaceCwd)
         } else {
@@ -295,20 +298,34 @@ private fun buildSshWorkspacePrompt(
     append("</workspace>")
 }
 
-private fun buildUnreachablePrompt(workspace: WorkspaceEntity, layout: WorkspaceLayout, error: Throwable): String =
-    buildString {
-        val address = workspace.sshSettings()?.let { "${it.username}@${it.host}" }
-        appendLine("<workspace>")
-        appendLine(
-            "You are bound to a workspace named \"${workspace.name}\"" +
-                (address?.let { " on `$it`" } ?: "") +
-                " with directory `${layout.workspaceDir}`, but it is currently unreachable: ${error.message}"
-        )
-        appendLine(
-            "- Workspace tools will fail until the connection is restored. If the user asks you to work in the workspace, tell them it is unreachable."
-        )
-        append("</workspace>")
-    }
+private fun buildUnreachablePrompt(workspace: WorkspaceEntity, layout: WorkspaceLayout): String {
+    val address = workspace.sshSettings()?.let { "${it.username}@${it.host}" }
+    return unreachableWorkspacePrompt(workspace.name, address, layout.workspaceDir)
+}
+
+/**
+ * 远程工作区连不上时的稳定占位提示。
+ *
+ * 刻意不插值当次探测的 [Throwable.message]：报错文本每次重试都可能变（超时、重试计数、
+ * 异常类名、时间戳），而这段在系统提示词里，前缀一变整段缓存就失效。稳定的事实只有
+ * 「工作区不可达、工具暂不可用」；原始异常留在调用处的本地日志里排查。
+ */
+internal fun unreachableWorkspacePrompt(
+    name: String,
+    address: String?,
+    dir: String,
+): String = buildString {
+    appendLine("<workspace>")
+    appendLine(
+        "You are bound to a workspace named \"$name\"" +
+            (address?.let { " on `$it`" } ?: "") +
+            " with directory `$dir`, but it is currently unreachable."
+    )
+    appendLine(
+        "- Workspace tools will fail until the connection is restored. If the user asks you to work in the workspace, tell them it is unreachable."
+    )
+    append("</workspace>")
+}
 
 private fun StringBuilder.appendShellLine(shell: String) {
     if (shell.substringAfterLast('/') == "bash") {
