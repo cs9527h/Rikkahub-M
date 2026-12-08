@@ -443,6 +443,7 @@ internal object MemoryRecallEngine {
             // 「健身卡还剩多少次」会命中只写了年卡价格的笔记——关键词通道躲开了，向量通道又把它们捞回来。
             if (targetGapReason(file, query) != null) continue
             if (MemoryCategoryConflict.conflictReason(query.normalized, file.categoryText()) != null) continue
+            if (MemoryEntityScope.conflictReason(query, file) != null) continue
             if (missingStrictProperty(file, query)) continue
             merged[path] = RecallCandidate(
                 file = file,
@@ -478,6 +479,7 @@ internal object MemoryRecallEngine {
         if (file.isOutdated || file.isDeleted) return null
         if (targetGapReason(file, query) != null) return null
         MemoryCategoryConflict.conflictReason(query.normalized, file.categoryText())?.let { return null }
+        MemoryEntityScope.conflictReason(query, file)?.let { return null }
         val heading = file.headingText
         val body = file.recallBody.normalizedRecallText()
         val reasons = mutableListOf<String>()
@@ -630,7 +632,12 @@ internal object MemoryRecallEngine {
             // 标题也点名了同一个主题时，不该因为正文没再重复属性词就整条丢掉。
             // 只在「属性证据齐全 + 标题命中」同时成立时放行，正文顺带提到实体的记忆仍按原门槛处理。
             (query.properties.isNotEmpty() && missingProperties.isEmpty() &&
-                headingHits >= 1 && headingEchoedInBody)
+                headingHits >= 1 && headingEchoedInBody) ||
+            // 属性就是答案本身：问「深蹲从多少重量开始」，记忆只写「从空杆练起」，
+            // 没有数字、也没有「重量」二字，但重量问题已经被回答。这里要求查询的实词
+            // 真的落在记忆里（bodyHits ≥ 1）且该属性证据齐全，覆盖率不参与，
+            // 避免把只有主题词的泛相关笔记放进来。
+            (query.properties.isNotEmpty() && missingProperties.isEmpty() && bodyHits >= 1)
         if (!relevant || score < if (sparse) SPARSE_MIN_SCORE else MIN_SCORE) return null
         // 关键词强命中也要看实词覆盖：二元组会跨词边界误命中（「狗几个月大」→「下个月房租」）。
         // 只拦「分数本来就低」的命中：标题/正文多处命中（score 高）不受影响，避免短问法被整条丢掉。
@@ -660,6 +667,7 @@ internal object MemoryRecallEngine {
         if (file.isOutdated || file.isDeleted) return null
         if (targetGapReason(file, query) != null) return null
         MemoryCategoryConflict.conflictReason(query.normalized, file.categoryText())?.let { return null }
+        MemoryEntityScope.conflictReason(query, file)?.let { return null }
         val heading = file.headingText
         val body = file.recallBody.normalizedRecallText()
         var covered = 0.0
