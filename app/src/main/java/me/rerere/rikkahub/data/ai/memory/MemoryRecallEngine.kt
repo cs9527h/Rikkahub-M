@@ -244,6 +244,17 @@ internal object MemoryRecallEngine {
         setOf("清库", "丢数据", "数据丢", "丢失"),
         setOf("更换", "换新", "迁移到", "搬过"),
         setOf("发布", "发版"),
+        // 2.4.0：生活场景通用同义说法，只在同一语义组内互换，不跨主题挂钩。
+        setOf("打针", "接种", "防疫针", "疫苗"),
+        setOf("绘本", "图画书", "故事书"),
+        setOf("徒步", "爬山", "登山"),
+        setOf("垂钓", "钓鱼"),
+        setOf("桌游", "卡牌游戏"),
+        setOf("画画", "绘画", "画室"),
+        setOf("归档", "存档", "存放"),
+        setOf("评审", "review", "代码审查"),
+        setOf("晾晒", "晾衣服"),
+        setOf("冰箱", "冷藏室"),
     )
 
     private val synonymIndex: Map<String, Set<String>> = buildMap {
@@ -325,7 +336,7 @@ internal object MemoryRecallEngine {
             .mapNotNull { score(it, query, weights) }
             .toList()
         val candidates = if (vectors != null && queryVector != null) {
-            fuseVectors(keyword, files, vectors, queryVector)
+            fuseVectors(keyword, files, query, vectors, queryVector)
         } else {
             keyword
         }
@@ -415,6 +426,7 @@ internal object MemoryRecallEngine {
     private fun fuseVectors(
         keyword: List<RecallCandidate>,
         files: List<MemoryFile>,
+        query: RecallQuery,
         vectors: MemoryVectorIndex,
         queryVector: FloatArray,
     ): List<RecallCandidate> {
@@ -436,6 +448,17 @@ internal object MemoryRecallEngine {
         for ((path, similarity) in similarities) {
             if (merged.containsKey(path)) continue
             val file = filesByPath[path] ?: continue
+            // 向量补进的候选同样要过属性缺口约束：问了人物/价格/型号…而记忆里没有该类说法时，
+            // 不能仅凭语义相近把它顶进来（与强命中、弱命中兜底同一条规则）。
+            if (!query.broad && query.properties.isNotEmpty()) {
+                val missing = MemoryQueryProperties.missing(file, query)
+                if (missing.isNotEmpty()) {
+                    val headingHits = query.allTerms.count { file.headingText.containsRecallLexeme(it) }
+                    if (headingHits < PROPERTY_HEADING_PROOF ||
+                        missing.any { it in MemoryQueryProperties.NUMERIC_VALUE_PROPERTIES }
+                    ) continue
+                }
+            }
             merged[path] = RecallCandidate(
                 file = file,
                 score = (similarity * MemoryVectorIndex.VECTOR_ONLY_SCALE).toInt(),
