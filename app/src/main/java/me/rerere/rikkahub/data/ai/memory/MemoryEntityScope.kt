@@ -24,6 +24,9 @@ internal object MemoryEntityScope {
         '只', '才', '请', '帮', '问', '下', '上', '里', '中', '外', '前', '后', '时', '候',
     )
 
+    private fun isHan(char: Char): Boolean =
+        Character.UnicodeScript.of(char.code) == Character.UnicodeScript.HAN
+
     fun conflictReason(query: RecallQuery, file: MemoryFile): String? {
         val text = query.normalized
         if (text.length < 4) return null
@@ -35,11 +38,15 @@ internal object MemoryEntityScope {
                 val modifierEnd = start + modifierLength
                 if (modifierEnd > text.length - 2) continue
                 val modifier = text.substring(start, modifierEnd)
+                // 只处理中文：英文标题里的子串重合（cart return / return）不是「同领域不同实体」，
+                // 拿字符长度当词的边界会把英文查询整片误杀。
+                if (!modifier.all(::isHan)) continue
                 if (modifier.any { it in functionChars }) continue
                 for (headLength in 2..4) {
                     val headEnd = modifierEnd + headLength
                     if (headEnd > text.length) continue
                     val head = text.substring(modifierEnd, headEnd)
+                    if (!head.all(::isHan)) continue
                     if (head.any { it in functionChars }) continue
                     val headAt = heading.indexOf(head)
                     if (headAt <= 0) continue
