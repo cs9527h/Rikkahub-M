@@ -32,6 +32,8 @@ internal data class RecallQuery(
     val targets: Set<String> = emptySet(),
     /** 查询问到的通用主题（乐器、棋类、外语…）；记忆必须给出该主题下的具体说法才命中 */
     val concepts: Set<String> = emptySet(),
+    /** 查询点名的主体词（空调/猫粮/车险…），去掉「牌子/型号/多少钱」这类属性词；属性问题必须落到主体上 */
+    val anchorTerms: Set<String> = emptySet(),
 ) {
     val normalized = raw.normalizedRecallText()
     /** 参与打分的全部查询词（原词 + 同义扩展），用于统计文档频率 */
@@ -298,6 +300,9 @@ internal object MemoryRecallEngine {
             properties = MemoryQueryProperties.of(normalized),
             targets = MemoryQueryTargets.of(normalized),
             concepts = concepts,
+            anchorTerms = terms.filter { term ->
+                term.length >= 2 && !MemoryQueryProperties.isPropertyTerm(term) && term.any { it !in functionChars }
+            }.toSet(),
         )
     }
 
@@ -330,6 +335,7 @@ internal object MemoryRecallEngine {
             keyword
         }
         val strong = candidates
+            .filterNot { propertyTopicGap(it.file, query) }
             .sortedWith(
                 compareByDescending<RecallCandidate> { it.score }
                     .thenByDescending { it.file.importance * 3 + recencyBonus(it.file.updatedAt) }
@@ -343,6 +349,7 @@ internal object MemoryRecallEngine {
         // （「换机油」↔「该换油了」、「暑期班」↔「暑假班」），二元组切分对不上，但字面覆盖仍然成立。
         // 只有覆盖足够高、且至少两个实词对得上才补，避免把泛相关笔记顶进来。
         val semantic = semanticCandidates(files, query, weights)
+            .filterNot { propertyTopicGap(it.file, query) }
         if (semantic.isNotEmpty()) return semantic.take(limit).toList()
         // 最后才是弱命中兜底，最多两条；宁可给模型两条「可能相关」的笔记，也不要整段记忆为空
         return files.asSequence()
@@ -443,6 +450,7 @@ internal object MemoryRecallEngine {
             // 「健身卡还剩多少次」会命中只写了年卡价格的笔记——关键词通道躲开了，向量通道又把它们捞回来。
             if (targetGapReason(file, query) != null) continue
             if (MemoryCategoryConflict.conflictReason(query.normalized, file.categoryText()) != null) continue
+            if (MemoryEntityScope.conflictReason(query, file) != null) continue
             if (missingStrictProperty(file, query)) continue
             merged[path] = RecallCandidate(
                 file = file,
@@ -478,6 +486,7 @@ internal object MemoryRecallEngine {
         if (file.isOutdated || file.isDeleted) return null
         if (targetGapReason(file, query) != null) return null
         MemoryCategoryConflict.conflictReason(query.normalized, file.categoryText())?.let { return null }
+        MemoryEntityScope.conflictReason(query, file)?.let { return null }
         val heading = file.headingText
         val body = file.recallBody.normalizedRecallText()
         val reasons = mutableListOf<String>()
@@ -569,6 +578,11 @@ internal object MemoryRecallEngine {
             }
         }
 
+        // 主体约束：问的是属性，但整条记忆连问题的主体词都没出现（问「空调是什么牌子」却命中
+        // 一篇讲猫粮牌子的笔记），属性证据再齐也是另一件事。主体词来自查询实词，排除属性词本身；
+        // 查询没有主体词（如只说「什么牌子」）时不做这条约束。
+        if (propertyTopicGap(file, query)) return null
+
         // 第三阶段：语义近似（中文二元组包含度）与主题扩展
         val fuzzy = if (query.bigrams.isEmpty()) 0.0 else {
             val hits = if (query.bigrams.size <= 64) {
@@ -630,7 +644,12 @@ internal object MemoryRecallEngine {
             // 标题也点名了同一个主题时，不该因为正文没再重复属性词就整条丢掉。
             // 只在「属性证据齐全 + 标题命中」同时成立时放行，正文顺带提到实体的记忆仍按原门槛处理。
             (query.properties.isNotEmpty() && missingProperties.isEmpty() &&
-                headingHits >= 1 && headingEchoedInBody)
+                headingHits >= 1 && headingEchoedInBody) ||
+            // 属性就是答案本身：问「深蹲从多少重量开始」，记忆只写「从空杆练起」，
+            // 没有数字、也没有「重量」二字，但重量问题已经被回答。这里要求查询的实词
+            // 真的落在记忆里（bodyHits ≥ 1）且该属性证据齐全，覆盖率不参与，
+            // 避免把只有主题词的泛相关笔记放进来。
+            (query.properties.isNotEmpty() && missingProperties.isEmpty() && bodyHits >= 1)
         if (!relevant || score < if (sparse) SPARSE_MIN_SCORE else MIN_SCORE) return null
         // 关键词强命中也要看实词覆盖：二元组会跨词边界误命中（「狗几个月大」→「下个月房租」）。
         // 只拦「分数本来就低」的命中：标题/正文多处命中（score 高）不受影响，避免短问法被整条丢掉。
@@ -656,10 +675,25 @@ internal object MemoryRecallEngine {
      * 弱命中：够不上相关性门槛，但查询词确实被覆盖了一部分。
      * 只在一份都没命中时兜底，最多给两条，避免「记忆库里明明有相关笔记却一条都召回不到」。
      */
+    /**
+     * 品牌/价格这类「答在另一个东西上」最容易误召回：查询的主体词（空调、猫粮）必须真的出现在
+     * 记忆里。只对 BRAND/PRICE 启用，且查询本身没有主体词时直接放行；「牙是不是该去洗了，哪家来着」
+     * 这种口语问法问的是 ENTITY，不在此列。
+     */
+    private fun propertyTopicGap(file: MemoryFile, query: RecallQuery): Boolean {
+        if (query.anchorTerms.isEmpty()) return false
+        if (query.properties.none { it == MemoryProperty.BRAND || it == MemoryProperty.PRICE }) return false
+        val heading = file.headingText
+        val body = file.recallBody.normalizedRecallText()
+        return query.anchorTerms.none { heading.containsRecallLexeme(it) || body.containsRecallLexeme(it) }
+    }
+
     fun scoreWeak(file: MemoryFile, query: RecallQuery, weights: RecallWeights = RecallWeights.NONE): RecallCandidate? {
         if (file.isOutdated || file.isDeleted) return null
         if (targetGapReason(file, query) != null) return null
+        if (propertyTopicGap(file, query)) return null
         MemoryCategoryConflict.conflictReason(query.normalized, file.categoryText())?.let { return null }
+        MemoryEntityScope.conflictReason(query, file)?.let { return null }
         val heading = file.headingText
         val body = file.recallBody.normalizedRecallText()
         var covered = 0.0

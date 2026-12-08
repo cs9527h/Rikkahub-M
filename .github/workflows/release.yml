@@ -31,7 +31,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  VERSION: '2.4.0'
+  VERSION: '2.5.0'
   EXPECTED_CERT_SHA256: 'e4b90a5f274074e2d8dbfa4d68226c0941635b6792716b89fd805a2318f2c94a'
 
 jobs:
@@ -163,7 +163,10 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          disable-animations: false
+          # 与 daily-build 的仪器化门禁保持同一口径：动画关闭。发布门禁此前显式开着动画，
+          # 同一批 Compose 用例在 20/30s 看门狗上偶发超时（两次失败的还不是同一条），
+          # 而 daily-build 全量仪器化一直稳定通过。这里对齐环境，不改任何断言与超时。
+          disable-animations: true
           script: bash scripts/run-connected-verification.sh
       - name: Upload instrumented verification reports
         if: always()
@@ -200,7 +203,7 @@ jobs:
           [ "$size" -le 25000000 ] || { echo "::error::Universal APK exceeds 25 MB"; exit 1; }
           test -x "$APKANALYZER"
           test "$("$APKANALYZER" manifest version-name "$apk")" = "$VERSION"
-          test "$("$APKANALYZER" manifest version-code "$apk")" -gt 103
+          test "$("$APKANALYZER" manifest version-code "$apk")" -gt 104
           base=$(basename "$apk")
           abis=$(unzip -l "$apk" | awk '{print $4}' | grep -o 'lib/[^/]*/' | cut -d/ -f2 | sort -u | tr '\n' ' ')
           echo "--- $base abis: $abis"

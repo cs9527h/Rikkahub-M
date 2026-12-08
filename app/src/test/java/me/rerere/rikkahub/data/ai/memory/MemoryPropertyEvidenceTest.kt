@@ -69,4 +69,65 @@ class MemoryPropertyEvidenceTest {
         )
         assertTrue("没有型号证据就不该返回", ranked.isEmpty())
     }
+
+    @Test
+    fun recipeQuantitiesAreNotPriceEvidence() {
+        val beans = file("coffee-bean", "咖啡豆", "手冲用浅烘耶加雪菲，一次十五克粉配二百五十克水，水温九十二度")
+        assertFalse("配方里的克数与温度不是价格", price(beans))
+    }
+
+    @Test
+    fun issuedCountsAnswerRemainingQuantity() {
+        val hk = file("doc-hk", "港澳通行证", "港澳通行证签注一次，去香港要在口岸自助机续签")
+        val query = MemoryRecallEngine.analyze("港澳通行证签注还剩几次")
+        assertTrue(MemoryProperty.REMAINING in query.properties)
+        assertTrue(MemoryQueryProperties.missing(hk, query).isEmpty())
+    }
+
+    @Test
+    fun qualitativeWeightAnswersCount() {
+        val gym = file("gym-plan", "训练计划", "一周练三次，推拉腿分化，深蹲从空杆练起")
+        val query = MemoryRecallEngine.analyze("深蹲从多少重量开始")
+        assertTrue(MemoryProperty.WEIGHT in query.properties)
+        assertTrue("「空杆」就是重量答案", MemoryQueryProperties.missing(gym, query).isEmpty())
+    }
+
+    @Test
+    fun brandWrittenAsProperNounCounts() {
+        val formula = file("baby-formula", "奶粉", "宝宝喝的是爱他美卓萃二段，一箱六罐，每罐八百克")
+        val query = MemoryRecallEngine.analyze("宝宝喝哪个牌子的奶粉")
+        assertTrue(MemoryProperty.BRAND in query.properties)
+        assertTrue("专名形态回答了品牌", MemoryQueryProperties.missing(formula, query).isEmpty())
+        assertTrue("品牌问题不再额外要求「具体对象」", MemoryProperty.ENTITY !in query.properties)
+    }
+
+    @Test
+    fun descriptorsAndOrdinalsAreNotBrands() {
+        val router = file("router", "路由器", "路由器放在客厅电视柜上，管理地址是 192.168.1.1")
+        val curtain = file("curtain", "窗帘", "买的时候要选加长款，颜色跟沙发接近")
+        val social = file("social", "社保", "换成了第三代社保卡，药店能直接刷")
+        for ((note, query) in listOf(
+            router to "路由器是什么牌子",
+            curtain to "窗帘是什么牌子",
+            social to "社保卡是什么牌子",
+        )) {
+            assertTrue("${note.path} 没有品牌专名", MemoryQueryProperties.missing(note, MemoryRecallEngine.analyze(query)).contains(MemoryProperty.BRAND))
+        }
+    }
+
+    @Test
+    fun brandEvidenceOnAnotherProductDoesNotAnswerTheQuestion() {
+        val petFood = file("pet-food", "猫粮牌子", "家里猫吃的是渴望六种鱼，五公斤装能吃一个半月")
+        for (question in listOf("空调是什么牌子的", "路由器是什么牌子")) {
+            val ranked = MemoryRecallEngine.rank(listOf(petFood), MemoryRecallEngine.analyze(question), limit = 5)
+            assertTrue("「$question」不该命中猫粮笔记", ranked.isEmpty())
+        }
+    }
+
+    @Test
+    fun waterIsNotABrand() {
+        val water = file("water", "饮水", "平时喝的是热水，杯子放在桌上")
+        val query = MemoryRecallEngine.analyze("喝什么牌子的水")
+        assertTrue(MemoryQueryProperties.missing(water, query).contains(MemoryProperty.BRAND))
+    }
 }

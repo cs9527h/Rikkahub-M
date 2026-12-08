@@ -1,0 +1,237 @@
+{
+  "note": "2.5.0 独立盲测集：标签先写、算法未针对它调参。",
+  "facts": [
+    {
+      "id": "pothos",
+      "title": "绿萝",
+      "body": "绿萝一周浇一次水，夏天放北阳台，冬天搬进室内"
+    },
+    {
+      "id": "cat-vaccine",
+      "title": "猫疫苗",
+      "body": "橘猫叫团子，今年三月打了三联疫苗，明年三月补打"
+    },
+    {
+      "id": "bike-tube",
+      "title": "自行车内胎",
+      "body": "通勤车后胎漏气，换内胎连工带料四十五，车行在菜市场对面"
+    },
+    {
+      "id": "tax-refund",
+      "title": "个税汇算",
+      "body": "年度汇算退了八百六，专项附加填的租房，六月到账"
+    },
+    {
+      "id": "jp-class",
+      "title": "日语课",
+      "body": "日语课报了 N3 班，每周六上午十点，还剩十二节"
+    },
+    {
+      "id": "water-filter",
+      "title": "净水器",
+      "body": "净水器滤芯三到六个月换一次，上次换是九月，型号 RO-500G"
+    },
+    {
+      "id": "rent-deposit",
+      "title": "房租押金",
+      "body": "房租押一付三，押金四千五，退租要提前一个月说"
+    },
+    {
+      "id": "phone-plan",
+      "title": "手机套餐",
+      "body": "手机套餐每月五十九，含三十 G 流量，合约到 2027 年八月"
+    },
+    {
+      "id": "tent",
+      "title": "露营帐篷",
+      "body": "帐篷是双人自动款，收起来六十厘米，重两公斤"
+    },
+    {
+      "id": "glasses",
+      "title": "眼镜",
+      "body": "近视四百度，散光一百五，眼镜店在万达三楼，配镜一千二"
+    },
+    {
+      "id": "car-insurance-2026",
+      "title": "车险今年",
+      "body": "今年车险换了人保，保费四千八，十一月扣款"
+    },
+    {
+      "id": "car-insurance-2024",
+      "title": "车险去年",
+      "body": "去年车险是平安，保费四千二，走电话续保"
+    },
+    {
+      "id": "dishwasher-no",
+      "title": "洗碗机",
+      "body": "没有买洗碗机，厨房太小放不下，暂时手洗"
+    },
+    {
+      "id": "sunscreen",
+      "title": "防晒霜",
+      "body": "防晒霜 SPF50 在屈臣氏买的，一百二一支"
+    }
+  ],
+  "probes": [
+    {
+      "tag": "COLLOQUIAL",
+      "query": "绿萝多久浇一次水",
+      "answer": "pothos"
+    },
+    {
+      "tag": "CROSS_SESSION",
+      "query": "绿萝冬天放哪儿",
+      "answer": "pothos"
+    },
+    {
+      "tag": "TIME",
+      "query": "猫三联疫苗下次什么时候打",
+      "answer": "cat-vaccine"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "猫什么时候补打疫苗",
+      "answer": "cat-vaccine"
+    },
+    {
+      "tag": "PRICE",
+      "query": "自行车换内胎多少钱",
+      "answer": "bike-tube"
+    },
+    {
+      "tag": "ADDRESS",
+      "query": "修车行在哪里",
+      "answer": "bike-tube"
+    },
+    {
+      "tag": "PRICE",
+      "query": "去年个税退了多少钱",
+      "answer": "tax-refund"
+    },
+    {
+      "tag": "CROSS_SESSION",
+      "query": "个税专项附加填的什么",
+      "answer": "tax-refund"
+    },
+    {
+      "tag": "REMAINING",
+      "query": "日语课还剩几节",
+      "answer": "jp-class"
+    },
+    {
+      "tag": "TIME",
+      "query": "日语课什么时候上课",
+      "answer": "jp-class"
+    },
+    {
+      "tag": "DEADLINE",
+      "query": "净水器滤芯多久换一次",
+      "answer": "water-filter"
+    },
+    {
+      "tag": "MODEL",
+      "query": "净水器什么型号",
+      "answer": "water-filter"
+    },
+    {
+      "tag": "PRICE",
+      "query": "房租押金多少",
+      "answer": "rent-deposit"
+    },
+    {
+      "tag": "DEADLINE",
+      "query": "退租要提前多久说",
+      "answer": "rent-deposit"
+    },
+    {
+      "tag": "PRICE",
+      "query": "手机套餐多少钱",
+      "answer": "phone-plan"
+    },
+    {
+      "tag": "TIME",
+      "query": "手机合约什么时候到期",
+      "answer": "phone-plan"
+    },
+    {
+      "tag": "DIMENSION",
+      "query": "帐篷收起来多长",
+      "answer": "tent"
+    },
+    {
+      "tag": "WEIGHT",
+      "query": "帐篷多重",
+      "answer": "tent"
+    },
+    {
+      "tag": "BRAND",
+      "query": "眼镜多少度",
+      "answer": "glasses"
+    },
+    {
+      "tag": "PRICE",
+      "query": "配眼镜多少钱",
+      "answer": "glasses"
+    },
+    {
+      "tag": "UPDATED",
+      "query": "车险今年保费多少",
+      "answer": "car-insurance-2026"
+    },
+    {
+      "tag": "TIME",
+      "query": "车险去年是哪家",
+      "answer": "car-insurance-2024"
+    },
+    {
+      "tag": "NEGATION",
+      "query": "洗碗机为什么没买",
+      "answer": "dishwasher-no"
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "洗碗机多少钱",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "太阳镜多少钱",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "帐篷多少钱",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "猫粮买什么牌子",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "绿萝施什么肥",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "日语课多少钱",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "净水器多少钱",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "房租一个月多少钱",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "防晒霜多少钱",
+      "answer": null
+    }
+  ]
+}

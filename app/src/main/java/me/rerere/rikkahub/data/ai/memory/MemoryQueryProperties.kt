@@ -97,7 +97,11 @@ internal object MemoryQueryProperties {
         MemoryProperty.SPEED to listOf("风速", "时速", "转速", "速度", "speed"),
         // 「多长」既问尺寸也问时长（「等待期有多长」「保修期多长」），不收；只留明确的尺寸说法。
         MemoryProperty.DIMENSION to listOf("尺寸", "直径", "长宽", "多宽", "多高", "长几厘米", "size", "diameter"),
-        MemoryProperty.WEIGHT to listOf("重量", "多重", "克重", "weight"),
+        MemoryProperty.WEIGHT to listOf(
+            "重量", "多重", "克重", "weight",
+            // 重量答案不一定带数字：健身房笔记写「深蹲从空杆练起」「徒手」「自重」都在回答重量问题。
+            "空杆", "空杠", "徒手", "自重", "杠铃", "哑铃", "壶铃", "配重", "片重",
+        ),
         MemoryProperty.MODEL to listOf("型号", "规格", "model"),
         MemoryProperty.CONTACT to listOf("电话", "手机号", "联系方式", "邮箱", "phone", "email"),
         MemoryProperty.ADDRESS to listOf("地址", "门牌", "哪个区", "在哪个区", "在哪儿", "什么地方", "address"),
@@ -147,10 +151,13 @@ internal object MemoryQueryProperties {
         // 只认阿拉伯数字会把绝大多数中文个人笔记判成「没记价格」，进而把正确答案整条丢掉。
         MemoryProperty.PRICE to Regex(
             """(?:¥|￥|\d+(?:\.\d+)?\s*(?:元|块|角|美元|欧元|日元|港币))|免费|打折|折扣|""" +
-                """[零一二三四五六七八九十百千万]{2,}\s*(?:元|块|角)|[零一二三四五六七八九十百千万两]{3,}|""" +
+                """[零一二三四五六七八九十百千万两]{2,}\s*(?:元|块|角)|""" +
+                // 「月卡三百二」「剪发三十」：中文数额写在分句末尾时就是价格；而「二百五十克水」
+                // 「九十二度」的数额后面紧跟单位，不是钱。只认分句边界，避免把配方/温度当价格。
+                """[零一二三四五六七八九十百千万两]{3,}(?=\s*(?:[，。；、！？\n]|$|左右|出头|整|多|块|元))|""" +
                 // 「工本费二十」「押金三百」「服务费 15」：钱先说名目、数额在后，中间没有单位词。
                 // 只认「费/价」紧跟数字或中文数字，避免把「免费」「费用明细」这种没有数额的说法算成价格。
-                """(?:费|价)\s*(?:\d{1,}|[零一二三四五六七八九十百千万两]{2,})|""" +
+                """(?:费|价|押金|标价|票价|售价|月卡|年卡|会员卡|卡费|成本|收费|租金|学费)\s*(?:\d{1,}|[零一二三四五六七八九十百千万两]{2,})|""" +
                 // 「私教课一节两百」「剪发一次三十」：量词后直接跟中文数额，就是单价。
                 // 不收没有量词的裸数字，避免把「二十天」「三小时」当成价格。
                 """(?:一|每)\s*(?:节|次|个|杯|份|小时|晚|斤)\s*(?:\d{1,}|[零一二三四五六七八九十百千万两]{2,})""" +
@@ -188,7 +195,10 @@ internal object MemoryQueryProperties {
         // 门槛放在 6 位是为了避开年份：护照笔记里的「2029 年到期」是日期，不是证件号。
         // 剩余证据：必须出现「还剩/剩余/剩下」+ 数额，只写总数不算。
         MemoryProperty.REMAINING to Regex(
-            """(?:还剩|剩余|剩下|剩)\s*(?:\d+|\s*[零一二三四五六七八九十百两]{1,})\s*(?:次|节|个|张|瓶|盒|份|桶|升|天|个月|年)?""",
+            """(?:还剩|剩余|剩下|剩)\s*(?:\d+|\s*[零一二三四五六七八九十百两]{1,})\s*(?:次|节|个|张|瓶|盒|份|桶|升|天|个月|年)?""" +
+                // 「签注一次」「充值三次」：不是「还剩」，但发放的次数本身就是可用的剩余次数。
+                // 只认发放类动词，避免把「洗牙一次三十」这种单价当成剩余次数。
+                """|(?:签注|签|办|充值|充|赠|送|含|限|领)\s*[，。；]?\s*(?:一|二|两|三|四|五|六|七|八|九|十|\d+)\s*次""",
         ),
         MemoryProperty.ID_NUMBER to Regex("""\d{6,}|[a-z]{1,3}\d{5,}""", RegexOption.IGNORE_CASE),
         MemoryProperty.QUANTITY to Regex("""\d+\s*(?:个|只|瓶|盒|件|张|份)|[零一二三四五六七八九十百千万两]{2,}\s*(?:个|只|瓶|盒|件|张|份|节|次)"""),
@@ -197,6 +207,36 @@ internal object MemoryQueryProperties {
         // 地址证据：行政区划与门牌写法本身就是答案（「成都龙泉驿区」「二号楼一层」「E27 螺口」不算地址）。
         MemoryProperty.ADDRESS to Regex("""[\u4e00-\u9fa5]{2,}(?:省|市|区|县|镇|乡|街|路|巷|弄|号|村|大道)"""),
     )
+
+    /**
+     * 品牌专名的通用形态：个人笔记写牌子极少写「品牌」两个字，通常是
+     * 「喝的是爱他美卓萃二段」「用的是海露滴眼液」——专名紧跟在「是/用/喝/买」后面，
+     * 后面跟段位/型号/系列标记。这条不依赖任何品牌词表，问「什么牌子」时先看这个形态；
+     * 没有该形态就不放行，避免把「喝的是热水」当成回答了品牌。
+     */
+    private val PROPER_NOUN = Regex(
+        """(?:是|叫|用|喝|吃|买|穿|戴|选|装|换|配|办)(?:的)?(?:是)?\s*""" +
+            """([\u4e00-\u9fa5]{2,10})(?:牌|系列|段|代)"""
+    )
+
+    /** 专名首字/正文里出现这些字时是描述或指代（「第三代」「北区三号」「的时候」），不是牌子。 */
+    private val PROPER_NOUN_STOP: Set<Char> = setOf(
+        '的', '了', '是', '第', '成', '加', '北', '南', '东', '西', '上', '下', '前', '后', '左', '右',
+        '零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '百', '千', '万',
+    )
+
+    /**
+     * 品牌专名形态：`喝的是爱他美卓萃二段`、`换的是海露系列`。
+     *
+     * 只收 `牌/系列/段/代` 四个段位标记，且名字里不能出现指代/序数字；`款/型/号` 太容易
+     * 命中「加长款」「北区三号」「第三代」这类描述，不能当品牌证据。末尾的二/三段位数
+     * 先剥掉再判断，避免把「爱他美卓萃二」里的「二」当成名字的一部分。
+     */
+    private fun hasBrandProperNoun(text: String): Boolean =
+        PROPER_NOUN.findAll(text).any { match ->
+            val name = match.groupValues[1].trimEnd('一', '二', '三', '四', '五', '六', '七', '八', '九', '十')
+            name.length >= 3 && name.none { it in PROPER_NOUN_STOP }
+        }
 
     private val index: List<Pair<MemoryProperty, String>> =
         terms.flatMap { (property, words) -> words.map { property to it.lowercase(Locale.ROOT) } }
@@ -241,6 +281,9 @@ internal object MemoryQueryProperties {
         for ((property, term) in index) {
             if (normalizedQuery.containsRecallLexeme(term)) out += property
         }
+        // 「哪个牌子」同时命中 BRAND 与 ENTITY，但答案只可能是一个专名：品牌证据成立即已
+        // 回答了「具体对象」，再单独要求 ENTITY 会让同一句话判两次、把答得上的记忆丢掉。
+        if (MemoryProperty.BRAND in out) out.remove(MemoryProperty.ENTITY)
         return out
     }
 
@@ -248,10 +291,20 @@ internal object MemoryQueryProperties {
     fun evidenced(file: MemoryFile, property: MemoryProperty): Boolean {
         val text = (file.headingText + " " + file.recallBody).lowercase(Locale.ROOT)
         if (terms[property].orEmpty().any { text.containsRecallLexeme(it) }) return true
+        if (property == MemoryProperty.BRAND && hasBrandProperNoun(text)) return true
+        // 「哪家店」问的也是具体实体，专名形态同样是证据（爱他美卓萃这种写法没有「店」字）。
+        if (property == MemoryProperty.ENTITY && hasBrandProperNoun(text)) return true
         return valuePatterns[property]?.containsMatchIn(text) == true
     }
 
     /** 查询问了、但这条记忆完全没提的属性。 */
+    /** 查询词是不是「问属性」的词本身（价格/牌子/型号…），主体锚点要把它们排除。 */
+    fun isPropertyTerm(term: String): Boolean {
+        val lower = term.lowercase()
+        return terms.values.any { list -> list.any { it.lowercase() == lower } } ||
+            terms.values.any { list -> list.any { it.length >= 2 && (it.contains(term) || term.contains(it)) } }
+    }
+
     fun missing(
         file: MemoryFile,
         query: RecallQuery,
