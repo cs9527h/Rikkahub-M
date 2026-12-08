@@ -9,15 +9,15 @@
 [下载安装](https://github.com/cs9527h/Rikkahub-M/releases) · [更新日志](CHANGELOG_MATE.md) · [使用指南](docs/MATE_USER_GUIDE.md) · [问题反馈](https://github.com/cs9527h/Rikkahub-M/issues)
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v2.3.4**（2026-12-07，commit `5b96f05e`）
+> **最新正式版：v2.4.0**（2026-12-08，commit `98973118`）
 >
-> 安装包：[Rikkahub-M-2.3.4.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v2.3.4/Rikkahub-M-2.3.4.apk) · 18.8 MB · universal（arm64-v8a + x86_64）
+> 安装包：[Rikkahub-M-2.4.0.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v2.4.0/Rikkahub-M-2.4.0.apk) · 18.8 MB · universal（arm64-v8a + x86_64）
 >
-> SHA-256：`315b2e8d2af1d16508b8e1c7807dcaa99501eea9cea8ba637adfc76228473c57`
+> SHA-256：`a6b42fd2c7c8c1ea38c1c15a2b5c3e5bbc56ef8deb599997bf879322f9e70a4c`
 >
-> 本版摘要：跨天的消息把完整年月日和时间一起塞进操作行，被折成两行，图标跟着上下不齐。这一版时间永远单行：今天只显示「14:56」，昨天显示「昨天 14:56」，更早显示「12-07 14:56」，跨年才带年份，秒不再出现；宽度不够就从「年份 → 日期 → 只留时间」逐级收起，不再换行。
+> 本版摘要：质量轮：召回规则按真实失败逐条修，记忆变更不再动历史前缀。
 >
-> 完整说明见 [v2.3.4 更新日志](docs/releases/2.3.4.md)。
+> 完整说明见 [v2.4.0 更新日志](docs/releases/2.4.0.md)。
 <!-- RELEASE-BLOCK:END -->
 
 ## 快速开始
