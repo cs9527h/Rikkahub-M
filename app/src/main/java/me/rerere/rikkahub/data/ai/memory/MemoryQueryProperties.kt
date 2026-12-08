@@ -124,7 +124,8 @@ internal object MemoryQueryProperties {
         ),
         MemoryProperty.SUM_INSURED to listOf("保额", "理赔额度", "赔付上限", "身故保额", "医疗保额"),
         MemoryProperty.REMAINING to listOf(
-            "还剩", "剩余", "剩下", "剩几次", "剩几节", "剩多少", "还能用几次",
+            // 不收裸「剩下」：「厨房里剩下的垃圾怎么处理」是「其余的」，不是剩余数量。
+            "还剩", "剩余", "剩几次", "剩几节", "剩多少", "还能用几次",
         ),
         MemoryProperty.ID_NUMBER to listOf(
             "编号", "号码", "证件号", "卡号", "账号", "护照号", "社保号", "流水号",
