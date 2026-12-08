@@ -3,6 +3,7 @@ package me.rerere.rikkahub.data.sync.importer
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.charset.Charset
 
 /**
  * 第三方导出包导入侧的统一大小闸门。
