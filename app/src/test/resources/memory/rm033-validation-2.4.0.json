@@ -1,0 +1,347 @@
+{
+  "note": "RM-033 2.4.0 独立验收集：母婴/摄影/咖啡/二手交易/证件/健身，与前五份语料零重叠；标签写完即冻结。",
+  "facts": [
+    {
+      "id": "baby-formula",
+      "title": "奶粉",
+      "body": "宝宝喝的是爱他美卓萃二段，一箱六罐，每罐八百克，喝完一箱大约二十天"
+    },
+    {
+      "id": "baby-diaper",
+      "title": "纸尿裤",
+      "body": "纸尿裤用帮宝适一级帮 L 码，白天三小时换一次，夜里不换"
+    },
+    {
+      "id": "baby-vaccine",
+      "title": "疫苗本",
+      "body": "疫苗本放在蓝色文件袋里，下次打针是六个月体检那天"
+    },
+    {
+      "id": "photo-lens",
+      "title": "镜头",
+      "body": "适马 18-50 F2.8 挂机头，拍人像用 56 定，滤镜口径 55mm"
+    },
+    {
+      "id": "photo-card",
+      "title": "存储卡",
+      "body": "相机用两张 128G V30 卡，卡一存 RAW，卡二备份 JPEG"
+    },
+    {
+      "id": "photo-edit",
+      "title": "修图",
+      "body": "修图在 Lightroom 里做，导出用 sRGB，长边 2048"
+    },
+    {
+      "id": "coffee-bean",
+      "title": "咖啡豆",
+      "body": "手冲用浅烘耶加雪菲，一次十五克粉配二百五十克水，水温九十二度"
+    },
+    {
+      "id": "coffee-grinder",
+      "title": "磨豆机",
+      "body": "磨豆机是 C40，手冲刻度二十二格，意式用十二格"
+    },
+    {
+      "id": "coffee-filter",
+      "title": "滤纸",
+      "body": "滤纸用 V60 01 号，一次一张，冲之前先用热水润湿"
+    },
+    {
+      "id": "resale-camera",
+      "title": "二手相机",
+      "body": "旧富士 XT20 挂闲鱼卖，标价三千二，面交在地铁站"
+    },
+    {
+      "id": "resale-box",
+      "title": "包装",
+      "body": "相机盒子、发票、原装充电器都留着，卖的时候一起给"
+    },
+    {
+      "id": "resale-fee",
+      "title": "验机费",
+      "body": "闲鱼走验机宝收三十九块服务费，面交不走平台"
+    },
+    {
+      "id": "doc-passport",
+      "title": "护照",
+      "body": "护照在书房抽屉的证件盒里，2029 年 5 月到期"
+    },
+    {
+      "id": "doc-hk",
+      "title": "港澳通行证",
+      "body": "港澳通行证签注一次，去香港要在口岸自助机续签"
+    },
+    {
+      "id": "doc-residence",
+      "title": "居住证",
+      "body": "居住证每年要去社区服务中心续期，带租房合同"
+    },
+    {
+      "id": "gym-card",
+      "title": "健身卡",
+      "body": "健身卡年卡两千四，在楼下那家 24 小时店，晚上十点后人少"
+    },
+    {
+      "id": "gym-class",
+      "title": "私教课",
+      "body": "私教课买了十节，一节两百，教练姓陈，约课在小程序"
+    },
+    {
+      "id": "gym-plan",
+      "title": "训练计划",
+      "body": "一周练三次，推拉腿分化，深蹲从空杆练起"
+    }
+  ],
+  "probes": [
+    {
+      "tag": "PARAPHRASE",
+      "query": "宝宝喝哪个牌子的奶粉",
+      "answer": "baby-formula"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "奶粉一箱能喝多久",
+      "answer": "baby-formula"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "纸尿裤用的什么码",
+      "answer": "baby-diaper"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "白天多久给娃换一次尿布",
+      "answer": "baby-diaper"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "疫苗本放在哪儿",
+      "answer": "baby-vaccine"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "下次打针是什么时候",
+      "answer": "baby-vaccine"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "挂机头的滤镜口径多大",
+      "answer": "photo-lens"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "拍人像用哪个镜头",
+      "answer": "photo-lens"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "相机用的是什么存储卡",
+      "answer": "photo-card"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "RAW 存在哪张卡上",
+      "answer": "photo-card"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "修图导出用什么色彩空间",
+      "answer": "photo-edit"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "照片导出的长边设的多少",
+      "answer": "photo-edit"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "手冲咖啡用什么豆子",
+      "answer": "coffee-bean"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "冲一杯要放多少克粉",
+      "answer": "coffee-bean"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "磨豆机手冲用几格",
+      "answer": "coffee-grinder"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "意式咖啡的研磨刻度是多少",
+      "answer": "coffee-grinder"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "滤纸用哪个型号",
+      "answer": "coffee-filter"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "冲之前滤纸要不要打湿",
+      "answer": "coffee-filter"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "旧相机挂哪儿卖",
+      "answer": "resale-camera"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "那台富士标价多少",
+      "answer": "resale-camera"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "卖相机时盒子和发票还在吗",
+      "answer": "resale-box"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "原装充电器要不要一起给",
+      "answer": "resale-box"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "闲鱼验机要收多少服务费",
+      "answer": "resale-fee"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "面交要不要走平台",
+      "answer": "resale-fee"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "护照放在哪里",
+      "answer": "doc-passport"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "护照什么时候到期",
+      "answer": "doc-passport"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "去香港怎么续签",
+      "answer": "doc-hk"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "港澳通行证签注还剩几次",
+      "answer": "doc-hk"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "居住证多久续一次",
+      "answer": "doc-residence"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "续居住证要带什么",
+      "answer": "doc-residence"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "健身卡多少钱一年",
+      "answer": "gym-card"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "楼下健身房几点人少",
+      "answer": "gym-card"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "私教课一节多少钱",
+      "answer": "gym-class"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "私教教练姓什么",
+      "answer": "gym-class"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "一周练几次",
+      "answer": "gym-plan"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "深蹲从多少重量开始",
+      "answer": "gym-plan"
+    },
+    {
+      "tag": "CROSS_SESSION",
+      "query": "上次说的那个镜头口径是多少",
+      "answer": "photo-lens"
+    },
+    {
+      "tag": "CROSS_SESSION",
+      "query": "之前提过的那台二手相机卖多少钱",
+      "answer": "resale-camera"
+    },
+    {
+      "tag": "CROSS_SESSION",
+      "query": "之前聊过的护照什么时候过期",
+      "answer": "doc-passport"
+    },
+    {
+      "tag": "CROSS_SESSION",
+      "query": "上次说的磨豆机手冲几格",
+      "answer": "coffee-grinder"
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "奶粉一个月花多少钱",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "尿布一包多少片",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "运动相机的价格是多少",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "存储卡多少钱一张",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "咖啡豆一公斤多少钱",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "护照号码是多少",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "健身卡还剩多少次",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "私教课还剩几节",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "训练喝的蛋白粉什么牌子",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "居住证编号是多少",
+      "answer": null
+    }
+  ]
+}
