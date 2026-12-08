@@ -15,3 +15,9 @@ d5bd3499d	2026-12-06	fix(daily-quote) 截断改为「只保留放得下的完整
 4a69da6ba	2026-12-06	fix(daily-quote) 给截断补句末标点，实测会超出 maxChars，已被 d5bd3499d 的整句截断整体取代；最终行为由 DailyQuotePromptTest 两条截断用例锁定，不为被取代的中间实现单独补测试
 e93023114	2026-12-07	上游 3f9d0d1a 本身无测试；该提交只把 Google 三处响应体/检索元数据日志换成 DEBUG 门控的 logResponseContent，门控关闭时不构造日志文本的性质由同 PR 的 RequestLogTest 两条用例锁定，生产分支仍跟随 BuildConfig.DEBUG
 5ba090506	2026-12-07	#836 本提交只修同一 PR 内首次 CI 编译失败：补回被脚本误删的 MIN_SHINGLES 常量、把不存在的 Char.isPunctuation 换成码点判定；对外行为由同 PR 的 DailyQuoteDedupTest 与 DailyQuoteLengthTest 覆盖，语义未变
+96dcf32ac	2026-12-08	剩余属性不收裸「剩下」、放行改判「标题词在正文再出现」；两条都由冻结验收集 Rm033ValidationHoldoutTest 的具体探针约束（「调休期限」修复前是漏召回、裸「剩下」会误伤「厨房里剩下的垃圾」），语料 sha256 写死在用例里，本提交不允许改题，故无同提交测试文件
+97a466609	2026-12-08	数量词表扩写被 0b4411c64 整组撤回（标注集从 88.9% 掉到 84.3%），该提交的行为已不存在于当前代码；现存行为由 MemoryRecallLabeledBenchmarkTest 与 Rm033ValidationHoldoutTest 的门槛回应
+07387eab2	2026-12-08	只补齐 0c747814d 漏传的 query 参数让编译通过，无新行为；弃答规则本身由 0c747814d 引入、由 Rm033ValidationHoldoutTest 的无答案探针（10 条）覆盖
+0c747814d	2026-12-08	向量通道纳入弃答规则、「一节两百」量词由冻结验收集 Rm033ValidationHoldoutTest 的 10 条无答案探针与单价探针覆盖（修复前误召回 6/10），语料 sha256 冻结不可改
+ed38a022a	2026-12-08	放行规则（属性齐全但正文覆盖率不足时不再整条丢弃）由 Rm033BlindHoldoutTest 与 Rm033ValidationHoldoutTest 的 R@5/R@1 门槛锁定，冻结语料禁止在本提交内改题
+15dc263dc	2026-12-08	价格「名目在前数额在后」、具体对象认店/馆/院/楼、收益与品牌撤出标题豁免，四类判定均由冻结盲测集 Rm033BlindHoldoutTest（sha256 写死）与验收集的对应探针覆盖，测试文件本身在更早提交已冻结
