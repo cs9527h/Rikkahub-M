@@ -37,14 +37,21 @@ class PromptPrefixStabilityTest {
     private fun u3() = UIMessage.user("回来再问：今天有什么安排")
     private fun partialA() = UIMessage.assistant("被打断到一半的回复")
 
-    /** 与 `buildStep` 相同的装配顺序：系统提示词 → 基础消息 → 召回注入。 */
-    private fun assemble(messages: List<UIMessage>): List<UIMessage> {
+    /**
+     * 与 `buildStep` 相同的装配顺序：系统提示词 → 基础消息 → 召回注入。
+     *
+     * [recallText] 为 null 表示这一轮没有召回（关掉记忆、或记忆库空、或预算用尽），
+     * 此时请求里不该多出任何合成消息。给了文本就按生产路径插在本轮问题之后。
+     */
+    private fun assemble(messages: List<UIMessage>, recallText: String? = ""): List<UIMessage> {
         val system = buildSystemPrompt(assistant, null, tools, model, messages)
         val base = buildBaseMessages(system, messages, assistant.contextMessageLimit)
+        if (recallText == null) return base
         val latest = messages.lastOrNull { it.isRecallUser }
+        val text = recallText.ifEmpty { "recall:${latest?.toText().orEmpty()}" }
         val injection = RecallInjection(
             scope = "assistant",
-            prompt = "recall:${latest?.toText().orEmpty()}",
+            prompt = text,
             matches = emptyList(),
             excerpts = emptyList(),
             elapsedMillis = 0,
@@ -114,5 +121,81 @@ class PromptPrefixStabilityTest {
         assertEquals(first[1].toText(), continued[1].toText())
         assertTrue(continued[2].isSynthetic)
         assertEquals(me.rerere.ai.core.MessageRole.ASSISTANT, continued[3].role)
+    }
+
+    /**
+     * 记忆在后台被整理/更新后，下一轮只允许尾部那条合成消息变化。
+     * 这是「开启记忆后命中率下降」最需要排除的一条：整理改了记忆库，但历史前缀不能跟着改。
+     */
+    @Test
+    fun `memory updated between turns only changes the injected tail`() {
+        val history = listOf(u1(), a1(), u2())
+        val before = assemble(history, "recall-before-consolidation: 旧内容")
+        val after = assemble(history, "recall-after-consolidation: 整理后的内容")
+
+        val report = PromptPrefixAudit.compare(
+            PromptPrefixAudit.fingerprint(before),
+            PromptPrefixAudit.fingerprint(after),
+        )
+
+        // 系统 + u1 + a1 + u2 = 4 条不动，分叉只能发生在紧随本轮问题的合成消息上。
+        assertEquals(4, report.commonPrefix)
+        assertEquals(4, report.firstDivergence)
+        assertEquals(before[1].toText(), after[1].toText())
+        assertEquals(before[3].toText(), after[3].toText())
+    }
+
+    /** 删除记忆（或关掉记忆）后请求里不再有合成消息：前缀仍应完整保留到最后一条真实用户消息。 */
+    @Test
+    fun `deleting memory only shortens the tail`() {
+        val history = listOf(u1(), a1(), u2())
+        val withMemory = assemble(history, "recall: 待删除的记忆")
+        val withoutMemory = assemble(history, recallText = null)
+
+        val report = PromptPrefixAudit.compare(
+            PromptPrefixAudit.fingerprint(withMemory),
+            PromptPrefixAudit.fingerprint(withoutMemory),
+        )
+
+        assertEquals(4, report.commonPrefix)
+        assertEquals(4, report.firstDivergence)
+        assertEquals(4, withoutMemory.size)
+    }
+
+    /** 第一次打开记忆：只多出尾部一条，历史一条都不能动。 */
+    @Test
+    fun `turning memory on for the first time keeps the history prefix`() {
+        val history = listOf(u1(), a1(), u2())
+        val off = assemble(history, recallText = null)
+        val on = assemble(history, "recall: 第一次召回")
+
+        val report = PromptPrefixAudit.compare(
+            PromptPrefixAudit.fingerprint(off),
+            PromptPrefixAudit.fingerprint(on),
+        )
+
+        assertEquals(4, report.commonPrefix)
+        assertEquals(4, report.firstDivergence)
+        assertEquals(5, on.size)
+    }
+
+    /**
+     * 进程重启后重建请求：合成消息从不写回会话历史，所以重启前后发出的请求必须逐条相同。
+     * 这一条挡住「重启后前缀莫名多出一条旧召回」这类回归。
+     */
+    @Test
+    fun `process restart rebuilds a byte-identical request`() {
+        val history = listOf(u1(), a1(), u2(), a2(), u3())
+        val first = assemble(history)
+        // 重启 = 用同一段持久化历史重新装配；没有任何内存态参与。
+        val afterRestart = assemble(listOf(u1(), a1(), u2(), a2(), u3()))
+
+        val report = PromptPrefixAudit.compare(
+            PromptPrefixAudit.fingerprint(first),
+            PromptPrefixAudit.fingerprint(afterRestart),
+        )
+
+        assertEquals(first.size, report.commonPrefix)
+        assertEquals(null, report.firstDivergence)
     }
 }
