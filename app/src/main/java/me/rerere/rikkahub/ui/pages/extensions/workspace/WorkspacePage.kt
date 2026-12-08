@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,6 +52,7 @@ import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
 import me.rerere.rikkahub.ui.components.ui.ItemAction
 import me.rerere.rikkahub.ui.components.ui.ItemActionMenu
 import me.rerere.rikkahub.ui.context.LocalNavController
+import me.rerere.rikkahub.ui.a11y.AccessibilityPolicy
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.ui.theme.RmTheme
@@ -211,7 +213,8 @@ private fun WorkspaceItem(
                 Text(
                     text = workspace.name,
                     style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
+                    // 大字号下工作区名称不再被单行省略号截断。
+                    maxLines = AccessibilityPolicy.titleMaxLines(LocalDensity.current.fontScale),
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(

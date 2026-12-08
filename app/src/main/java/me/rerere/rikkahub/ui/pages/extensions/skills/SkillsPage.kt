@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -70,6 +71,7 @@ import me.rerere.rikkahub.data.skills.SkillValidationError
 import me.rerere.rikkahub.data.skills.SkillValidationException
 import me.rerere.rikkahub.data.skills.SkillValidator
 import me.rerere.rikkahub.Screen
+import me.rerere.rikkahub.ui.a11y.AccessibilityPolicy
 import me.rerere.rikkahub.ui.components.ai.ExtensionEmptyState
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
@@ -353,7 +355,11 @@ private fun InvalidSkillDirsGroup(
                     )
                 },
                 headlineContent = {
-                    Text(dir.dirName, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        dir.dirName,
+                        maxLines = AccessibilityPolicy.titleMaxLines(LocalDensity.current.fontScale),
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 },
                 supportingContent = { Text(invalidSkillReasonText(dir.reason)) },
                 trailingContent = {
@@ -406,7 +412,8 @@ private fun SkillCard(
                         text = skill.name,
                         modifier = Modifier.weight(1f, fill = false),
                         style = MaterialTheme.typography.bodyLarge,
-                        maxLines = 1,
+                        // 大字号下技能名不再被单行省略号截断。
+                        maxLines = AccessibilityPolicy.titleMaxLines(LocalDensity.current.fontScale),
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (skill.builtin) {
