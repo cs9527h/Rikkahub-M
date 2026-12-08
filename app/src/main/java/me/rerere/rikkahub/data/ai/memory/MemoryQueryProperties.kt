@@ -107,10 +107,7 @@ internal object MemoryQueryProperties {
         ),
         MemoryProperty.ENTITY to listOf("哪家", "哪一家", "哪一间", "哪款", "哪个牌子", "什么牌子", "哪个平台", "哪一家店"),
         MemoryProperty.COLOR to listOf("颜色", "色号", "强调色", "配色", "色板", "color", "theme color"),
-        MemoryProperty.QUANTITY to listOf(
-            "数量", "多少个", "几瓶", "几盒", "几次", "多少次", "几节", "几节了", "还剩几次", "还剩几节",
-            "剩几次", "剩几节", "quantity",
-        ),
+        MemoryProperty.QUANTITY to listOf("数量", "多少个", "几瓶", "几盒", "quantity"),
         MemoryProperty.CONSUMPTION to listOf("油耗", "耗油", "百公里几个油", "耗电", "电耗", "能耗", "续航"),
         // 只收「收益/利润」这类名词与完整的「赚了/挣了」说法：单字「赚」会跟上「赚到了经验」
         // 这种非金钱语境撞车，宁可漏也别把投入金额当成收益。
