@@ -39,7 +39,9 @@ internal object MemoryEntityScope {
         val heading = file.headingText
         val body = file.recallBody
         val aliases = file.aliases.joinToString(" ")
-        for (start in 0..text.length - 4) {
+        // 只看查询开头的名词短语：「运动相机多少钱」是商品名开头；「召回内容放哪里不影响缓存」
+        // 里的「影响 + 缓存」是动宾结构，不是另一个商品子类。收窄到开头，避免误杀整片语料。
+        for (start in 0..0) {
             for (modifierLength in 2..3) {
                 val modifierEnd = start + modifierLength
                 if (modifierEnd > text.length - 2) continue
