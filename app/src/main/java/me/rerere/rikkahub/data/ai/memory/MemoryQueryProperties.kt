@@ -53,6 +53,9 @@ internal enum class MemoryProperty(val label: String) {
      */
     SUM_INSURED("保额"),
 
+    /** 证件/账户编号：答案一定是一串数字或字母，笔记里只有「护照放在抽屉」不算记了号码。 */
+    ID_NUMBER("编号"),
+
     /**
      * 「哪家/哪款/哪个牌子」问的是一个**具体实体**（店、型号、平台）。
      * 个人记忆里答得上的前提是它真的写过某个实体名，只写偏好不算答案。
@@ -104,7 +107,10 @@ internal object MemoryQueryProperties {
         ),
         MemoryProperty.ENTITY to listOf("哪家", "哪一家", "哪一间", "哪款", "哪个牌子", "什么牌子", "哪个平台", "哪一家店"),
         MemoryProperty.COLOR to listOf("颜色", "色号", "强调色", "配色", "色板", "color", "theme color"),
-        MemoryProperty.QUANTITY to listOf("数量", "多少个", "几瓶", "几盒", "quantity"),
+        MemoryProperty.QUANTITY to listOf(
+            "数量", "多少个", "几瓶", "几盒", "几次", "多少次", "几节", "几节了", "还剩几次", "还剩几节",
+            "剩几次", "剩几节", "quantity",
+        ),
         MemoryProperty.CONSUMPTION to listOf("油耗", "耗油", "百公里几个油", "耗电", "电耗", "能耗", "续航"),
         // 只收「收益/利润」这类名词与完整的「赚了/挣了」说法：单字「赚」会跟上「赚到了经验」
         // 这种非金钱语境撞车，宁可漏也别把投入金额当成收益。
@@ -112,6 +118,9 @@ internal object MemoryQueryProperties {
             "收益", "收益率", "赚了多少", "赚了多少了", "赚了", "挣了多少", "盈利", "利润", "分红", "利息", "回报",
         ),
         MemoryProperty.SUM_INSURED to listOf("保额", "理赔额度", "赔付上限", "身故保额", "医疗保额"),
+        MemoryProperty.ID_NUMBER to listOf(
+            "编号", "号码", "证件号", "卡号", "账号", "护照号", "社保号", "流水号",
+        ),
         MemoryProperty.PASSWORD to listOf("密码", "口令", "passcode"),
         MemoryProperty.BIOMETRIC to listOf(
             "指纹解锁", "面容解锁", "人脸解锁", "虹膜解锁", "指纹识别", "面容识别", "生物识别",
@@ -135,7 +144,8 @@ internal object MemoryQueryProperties {
                 """(?:费|价)\s*(?:\d{1,}|[零一二三四五六七八九十百千万两]{2,})|""" +
                 // 「私教课一节两百」「剪发一次三十」：量词后直接跟中文数额，就是单价。
                 // 不收没有量词的裸数字，避免把「二十天」「三小时」当成价格。
-                """(?:一|每)\s*(?:节|次|个|杯|份|小时|晚|斤)\s*(?:\d{1,}|[零一二三四五六七八九十百千万两]{2,})""",
+                """(?:一|每)\s*(?:节|次|个|杯|份|小时|晚|斤)\s*(?:\d{1,}|[零一二三四五六七八九十百千万两]{2,})""" +
+                """(?!\s*(?:克|度|天|人|次|年|月|周|秒|分|升|毫升|公里|斤))""",
         ),
         MemoryProperty.POWER to Regex("""\d+(?:\.\d+)?\s*(?:w|瓦)""", RegexOption.IGNORE_CASE),
         MemoryProperty.CAPACITY to Regex("""\d+(?:\.\d+)?\s*(?:l|ml|升|毫升)""", RegexOption.IGNORE_CASE),
@@ -165,6 +175,9 @@ internal object MemoryQueryProperties {
         MemoryProperty.SUM_INSURED to Regex(
             """(?:\d+(?:\.\d+)?\s*万|[零一二三四五六七八九十百千万两]{1,}\s*万)""",
         ),
+        // 编号证据：6 位以上连续数字（护照/卡号/流水号），或字母+数字的证件号写法。
+        // 门槛放在 6 位是为了避开年份：护照笔记里的「2029 年到期」是日期，不是证件号。
+        MemoryProperty.ID_NUMBER to Regex("""\d{6,}|[a-z]{1,3}\d{5,}""", RegexOption.IGNORE_CASE),
         MemoryProperty.QUANTITY to Regex("""\d+\s*(?:个|只|瓶|盒|件|张|份)|[零一二三四五六七八九十百千万两]{2,}\s*(?:个|只|瓶|盒|件|张|份|节|次)"""),
         MemoryProperty.CONSUMPTION to Regex("""\d+(?:\.\d+)?\s*(?:l/100km|l|升|度|千瓦时)""", RegexOption.IGNORE_CASE),
         MemoryProperty.CONTACT to Regex("""[\w.+-]+@[\w-]+\.[\w.-]+"""),
@@ -195,6 +208,7 @@ internal object MemoryQueryProperties {
         MemoryProperty.CONSUMPTION,
         MemoryProperty.RETURN,
         MemoryProperty.SUM_INSURED,
+        MemoryProperty.ID_NUMBER,
     )
 
     /**
