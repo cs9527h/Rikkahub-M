@@ -33,9 +33,15 @@ class MigrationChainSchemaTest {
     }
 
     private val sourceRoot: File by lazy {
-        // schemaDir = <app>/schemas/<AppDatabase>，上两级即 app 模块目录
-        val appModuleDir = schemaDir.parentFile!!.parentFile!!
-        File(appModuleDir, "src/main/java/me/rerere/rikkahub/data/db")
+        // schemaDir = <app>/schemas/<AppDatabase>；向上找到含 src/main/java 的模块目录，
+        // 不依赖相对路径的 parentFile 链（单段相对路径 parentFile 会是 null）。
+        var dir: File? = schemaDir.canonicalFile
+        while (dir != null) {
+            val candidate = File(dir, "src/main/java/me/rerere/rikkahub/data/db")
+            if (candidate.isDirectory) return@lazy candidate
+            dir = dir.parentFile
+        }
+        error("找不到 db 源码目录（schema：${schemaDir.absolutePath}）")
     }
 
     @Test fun `schemas exist consecutively from 1 to latest and record matching versions`() {
