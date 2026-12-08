@@ -1,8 +1,8 @@
 {
-  "version": "2.3.4",
-  "measured": "partial",
+  "version": "2.4.0",
+  "measured": false,
   "physicalDeviceStatus": "single_sample_inherited",
-  "source": "2.3.2 只改消息元信息块的垂直间距与两行命中框几何（无新增启动/渲染路径、无新增依赖），沿用 1.2.6 单次真机样本，未复测，不宣称性能达标",
+  "source": "云端模拟器证据沿用 2.3.4；真机 P50 未测",
   "device": "Xiaomi 24129PN74C · Android API 37 · arm64-v8a · 8 核 · 120Hz · RAM 15113MB",
   "buildType": "release",
   "thresholdPercent": 10,
