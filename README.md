@@ -9,15 +9,15 @@
 [下载安装](https://github.com/cs9527h/Rikkahub-M/releases) · [更新日志](CHANGELOG_MATE.md) · [使用指南](docs/MATE_USER_GUIDE.md) · [问题反馈](https://github.com/cs9527h/Rikkahub-M/issues)
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v2.4.0**（2026-12-08，commit `98973118`）
+> **最新正式版：v2.5.0**（2026-12-08，commit `82fbe30e`）
 >
-> 安装包：[Rikkahub-M-2.4.0.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v2.4.0/Rikkahub-M-2.4.0.apk) · 18.8 MB · universal（arm64-v8a + x86_64）
+> 安装包：[Rikkahub-M-2.5.0.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v2.5.0/Rikkahub-M-2.5.0.apk) · 18.8 MB · universal（arm64-v8a + x86_64）
 >
-> SHA-256：`a6b42fd2c7c8c1ea38c1c15a2b5c3e5bbc56ef8deb599997bf879322f9e70a4c`
+> SHA-256：`25260c355db25721485f07ab34504c2974b80d2847437fbaa77d1673905cf712`
 >
-> 本版摘要：质量轮：召回规则按真实失败逐条修，记忆变更不再动历史前缀。
+> 本版摘要：质量收口：把「答在别的东西上」的误召回清掉，补齐独立盲测与缓存探测工具；不新增功能。
 >
-> 完整说明见 [v2.4.0 更新日志](docs/releases/2.4.0.md)。
+> 完整说明见 [v2.5.0 更新日志](docs/releases/2.5.0.md)。
 <!-- RELEASE-BLOCK:END -->
 
 ## 快速开始
