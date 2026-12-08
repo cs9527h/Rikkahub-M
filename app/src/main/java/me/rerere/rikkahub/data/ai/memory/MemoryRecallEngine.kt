@@ -436,6 +436,13 @@ internal object MemoryRecallEngine {
         for ((path, similarity) in similarities) {
             if (merged.containsKey(path)) continue
             val file = filesByPath[path] ?: continue
+            // 向量通道也必须守同一套弃答规则：只按「语义相近」补进来的记忆，如果正文根本没有
+            // 所问的属性/对象，或属于互斥类别里的另一类，就仍然是答非所问。
+            // 以前这里只看相似度，于是「咖啡豆一公斤多少钱」会命中只写了冲煮参数的笔记，
+            // 「健身卡还剩多少次」会命中只写了年卡价格的笔记——关键词通道躲开了，向量通道又把它们捞回来。
+            if (targetGapReason(file, query) != null) continue
+            if (MemoryCategoryConflict.conflictReason(query.normalized, file.categoryText()) != null) continue
+            if (missingStrictProperty(file, query)) continue
             merged[path] = RecallCandidate(
                 file = file,
                 score = (similarity * MemoryVectorIndex.VECTOR_ONLY_SCALE).toInt(),
@@ -444,6 +451,14 @@ internal object MemoryRecallEngine {
             )
         }
         return merged.values.toList()
+    }
+
+    /** 严格属性（价格/数量/型号/收益/保额/品牌…）在正文里完全没有证据。 */
+    private fun missingStrictProperty(file: MemoryFile, query: RecallQuery): Boolean {
+        if (query.properties.isEmpty()) return false
+        if (query.broad) return false
+        return MemoryQueryProperties.missing(file, query)
+            .any { it in MemoryQueryProperties.STRICT_PROOF_PROPERTIES }
     }
 
     /**
