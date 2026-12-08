@@ -90,6 +90,21 @@ class MemoryCategoryConflictTest {
         assertNotNull("「三个月内用掉」答的就是期限，不能按缺属性丢弃", hit)
     }
 
+    /** 「买了十节」是总数，不是「还剩几节」。 */
+    @Test
+    fun `总数不能回答剩余数量`() {
+        val totalOnly = memory("/topics/gym-class.md", "私教课", "私教课买了十节，一节两百，教练姓陈")
+        val query = MemoryRecallEngine.analyze("私教课还剩几节")
+        assertNull("只写了总数，不能当成剩余数量", MemoryRecallEngine.score(totalOnly, query))
+    }
+
+    @Test
+    fun `写了还剩几次才能回答剩余数量`() {
+        val card = memory("/topics/car-wash.md", "洗车卡", "公司楼下洗车店办了十次卡，还剩三次，单次算下来十八块")
+        val query = MemoryRecallEngine.analyze("洗车卡还剩几次")
+        assertNotNull("笔记写了还剩三次，必须答得上", MemoryRecallEngine.score(card, query))
+    }
+
     @Test
     fun `口语洗牙能对上牙科笔记`() {
         val query = MemoryRecallEngine.analyze("牙是不是该去洗了，哪家来着")

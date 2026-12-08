@@ -57,6 +57,14 @@ internal enum class MemoryProperty(val label: String) {
     ID_NUMBER("编号"),
 
     /**
+     * 剩余数量：与「数量」分开。
+     *
+     * 「私教课买了十节」回答的是总数，不是「还剩几节」。数量词表混在一起时，
+     * 只要笔记写过一个数字就被当成答得上，误召回和漏召回会同时出现。
+     */
+    REMAINING("剩余数量"),
+
+    /**
      * 「哪家/哪款/哪个牌子」问的是一个**具体实体**（店、型号、平台）。
      * 个人记忆里答得上的前提是它真的写过某个实体名，只写偏好不算答案。
      */
@@ -115,6 +123,9 @@ internal object MemoryQueryProperties {
             "收益", "收益率", "赚了多少", "赚了多少了", "赚了", "挣了多少", "盈利", "利润", "分红", "利息", "回报",
         ),
         MemoryProperty.SUM_INSURED to listOf("保额", "理赔额度", "赔付上限", "身故保额", "医疗保额"),
+        MemoryProperty.REMAINING to listOf(
+            "还剩", "剩余", "剩下", "剩几次", "剩几节", "剩多少", "还能用几次",
+        ),
         MemoryProperty.ID_NUMBER to listOf(
             "编号", "号码", "证件号", "卡号", "账号", "护照号", "社保号", "流水号",
         ),
@@ -174,6 +185,10 @@ internal object MemoryQueryProperties {
         ),
         // 编号证据：6 位以上连续数字（护照/卡号/流水号），或字母+数字的证件号写法。
         // 门槛放在 6 位是为了避开年份：护照笔记里的「2029 年到期」是日期，不是证件号。
+        // 剩余证据：必须出现「还剩/剩余/剩下」+ 数额，只写总数不算。
+        MemoryProperty.REMAINING to Regex(
+            """(?:还剩|剩余|剩下|剩)\s*(?:\d+|\s*[零一二三四五六七八九十百两]{1,})\s*(?:次|节|个|张|瓶|盒|份|桶|升|天|个月|年)?""",
+        ),
         MemoryProperty.ID_NUMBER to Regex("""\d{6,}|[a-z]{1,3}\d{5,}""", RegexOption.IGNORE_CASE),
         MemoryProperty.QUANTITY to Regex("""\d+\s*(?:个|只|瓶|盒|件|张|份)|[零一二三四五六七八九十百千万两]{2,}\s*(?:个|只|瓶|盒|件|张|份|节|次)"""),
         MemoryProperty.CONSUMPTION to Regex("""\d+(?:\.\d+)?\s*(?:l/100km|l|升|度|千瓦时)""", RegexOption.IGNORE_CASE),
@@ -206,6 +221,7 @@ internal object MemoryQueryProperties {
         MemoryProperty.RETURN,
         MemoryProperty.SUM_INSURED,
         MemoryProperty.ID_NUMBER,
+        MemoryProperty.REMAINING,
     )
 
     /**

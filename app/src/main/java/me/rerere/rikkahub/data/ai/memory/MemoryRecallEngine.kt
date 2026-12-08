@@ -624,7 +624,7 @@ internal object MemoryRecallEngine {
             // 问的是属性、这条记忆又确实写了该属性（如「调休三个月内用掉」答的就是期限），
             // 标题也点名了同一个主题时，不该因为正文没再重复属性词就整条丢掉。
             // 只在「属性证据齐全 + 标题命中」同时成立时放行，正文顺带提到实体的记忆仍按原门槛处理。
-            (query.properties.isNotEmpty() && missingProperties.isEmpty() && headingHits >= 1)
+            (query.properties.isNotEmpty() && missingProperties.isEmpty() && headingHits >= 1 && bodyHits >= 1)
         if (!relevant || score < if (sparse) SPARSE_MIN_SCORE else MIN_SCORE) return null
         // 关键词强命中也要看实词覆盖：二元组会跨词边界误命中（「狗几个月大」→「下个月房租」）。
         // 只拦「分数本来就低」的命中：标题/正文多处命中（score 高）不受影响，避免短问法被整条丢掉。
