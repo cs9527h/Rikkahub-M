@@ -46,7 +46,7 @@ class LongChatScrollPerfTest {
     private fun ids(total: Int): List<String> = List(total) { "m$it" }
 
     @Test
-    fun `ten thousand node list composes and scrolls within bounded window`() {
+    fun tenThousandNodeListComposesAndScrollsWithinBoundedWindow() {
         val total = 10_000
         val nodes = ids(total)
         val window = ChatMessageWindowState(initialCount = total)

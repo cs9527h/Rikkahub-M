@@ -39,7 +39,7 @@ class LongChatDbPerfBenchmark {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
-    fun `hot queries stay indexed and bounded at ten and twenty thousand nodes`() = runBlocking {
+    fun hotQueriesStayIndexedAndBoundedAtTenAndTwentyThousandNodes() = runBlocking {
         for (total in listOf(10_000, 20_000)) {
             val dbName = "rm-perf-db-$total-${System.nanoTime()}"
             val db = AppDatabaseFactory.create(context, dbName)
