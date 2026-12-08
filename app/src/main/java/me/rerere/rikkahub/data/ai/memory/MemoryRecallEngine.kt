@@ -244,6 +244,17 @@ internal object MemoryRecallEngine {
         setOf("清库", "丢数据", "数据丢", "丢失"),
         setOf("更换", "换新", "迁移到", "搬过"),
         setOf("发布", "发版"),
+        // 2.4.0：生活场景通用同义说法，只在同一语义组内互换，不跨主题挂钩。
+        setOf("打针", "接种", "防疫针", "疫苗"),
+        setOf("绘本", "图画书", "故事书"),
+        setOf("徒步", "爬山", "登山"),
+        setOf("垂钓", "钓鱼"),
+        setOf("桌游", "卡牌游戏"),
+        setOf("画画", "绘画", "画室"),
+        setOf("归档", "存档", "存放"),
+        setOf("评审", "review", "代码审查"),
+        setOf("晾晒", "晾衣服"),
+        setOf("冰箱", "冷藏室"),
     )
 
     private val synonymIndex: Map<String, Set<String>> = buildMap {

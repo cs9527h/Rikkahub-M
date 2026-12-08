@@ -25,6 +25,7 @@ internal enum class MemoryProperty(val label: String) {
     SPEED("速度"),
     DIMENSION("尺寸"),
     WEIGHT("重量"),
+    AGE("年龄"),
     MODEL("型号"),
     CONTACT("联系方式"),
     ADDRESS("地址"),
@@ -71,6 +72,8 @@ internal object MemoryQueryProperties {
         // 「多长」既问尺寸也问时长（「等待期有多长」「保修期多长」），不收；只留明确的尺寸说法。
         MemoryProperty.DIMENSION to listOf("尺寸", "直径", "长宽", "多宽", "多高", "长几厘米", "size", "diameter"),
         MemoryProperty.WEIGHT to listOf("重量", "多重", "克重", "weight"),
+        // 「多大」既问尺寸也问年龄，不收；只留明确问年纪的说法，避免把容量/尺寸题误杀。
+        MemoryProperty.AGE to listOf("几岁", "年龄", "年纪"),
         MemoryProperty.MODEL to listOf("型号", "规格", "model"),
         MemoryProperty.CONTACT to listOf("电话", "手机号", "联系方式", "邮箱", "phone", "email"),
         MemoryProperty.ADDRESS to listOf("地址", "门牌", "哪个区", "在哪个区", "在哪儿", "什么地方", "address"),
@@ -121,6 +124,9 @@ internal object MemoryQueryProperties {
         ),
         // 编号形态本身就是型号证据：玄关灯泡「E27 螺口」没有「型号」两个字，但答的就是规格。
         // 只认「字母+数字」或「数字+字母」的短编号，避免把普通数字当成型号。
+        MemoryProperty.AGE to Regex(
+            """(?:\d|[零一二两三四五六七八九十])[零一二两三四五六七八九十半\d]*\s*(?:岁|周岁|个月)""",
+        ),
         MemoryProperty.MODEL to Regex("""(?:[a-z]{1,4}[-_]?\d{2,4}\b|\b\d{2,4}[a-z]{1,3}\b)""", RegexOption.IGNORE_CASE),
         // 具体对象：实体名本身就是证据（社区医院、招商银行、官方渠道…）
         MemoryProperty.ENTITY to Regex("""医院|银行|超市|药店|诊所|学校|大学|车站|机场|商场|门店|平台|渠道|品牌|官网|公司|影院|餐厅|酒店"""),
@@ -151,6 +157,7 @@ internal object MemoryQueryProperties {
         MemoryProperty.SPEED,
         MemoryProperty.DIMENSION,
         MemoryProperty.WEIGHT,
+        MemoryProperty.AGE,
         MemoryProperty.CONSUMPTION,
     )
 

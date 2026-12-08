@@ -274,6 +274,102 @@ internal object MemoryLexicon {
             listOf("出差", "旅行", "出门"),
             listOf("出差", "旅行", "住", "游客"),
         ),
+        // 2.4.0 新增：生活场景通用主题（双栏都必须是具体说法，不做「泛泛相关」通道）。
+        MemoryConcept(
+            "childcare",
+            listOf("娃", "孩子", "儿子", "女儿", "宝宝", "幼儿园", "兴趣班"),
+            listOf("幼儿园", "疫苗", "绘本", "画室", "接送", "中班", "兴趣班", "画画"),
+        ),
+        MemoryConcept(
+            "dairy",
+            listOf("牛奶", "酸奶", "乳糖", "补钙", "乳制品"),
+            listOf("牛奶", "酸奶", "乳糖", "乳制品"),
+        ),
+        MemoryConcept(
+            "fruit",
+            listOf("水果", "果子", "鲜果"),
+            listOf("蓝莓", "猕猴桃", "榴莲", "水果"),
+        ),
+        MemoryConcept(
+            "staple-food",
+            listOf("主食", "米饭", "面条", "吃饭"),
+            listOf("米饭", "面条", "主食"),
+        ),
+        MemoryConcept(
+            "outdoor-walk",
+            listOf("徒步", "爬山", "登山", "山路"),
+            listOf("徒步", "山路", "登山杖", "登山"),
+        ),
+        MemoryConcept(
+            "cinema",
+            listOf("电影", "影片", "追剧", "题材", "恐怖片"),
+            listOf("电影", "悬疑", "推理片", "恐怖片"),
+        ),
+        MemoryConcept(
+            "boardgame-casual",
+            listOf("桌游", "卡牌", "聚会游戏"),
+            listOf("桌游", "狼人杀", "卡牌"),
+        ),
+        MemoryConcept(
+            "archive-doc",
+            listOf("归档", "存放", "文件夹"),
+            listOf("归档", "共享盘", "文件夹"),
+        ),
+        MemoryConcept(
+            "mail-sign",
+            listOf("邮件", "落款", "签名"),
+            listOf("邮件", "签名", "工位"),
+        ),
+        MemoryConcept(
+            "code-review",
+            listOf("评审", "review", "代码审查"),
+            listOf("评审", "测试用例", "实现"),
+        ),
+        MemoryConcept(
+            "sleep-bed",
+            listOf("床垫", "床褥", "睡软床"),
+            listOf("床垫", "软床", "腰酸"),
+        ),
+        MemoryConcept(
+            "water-appliance",
+            listOf("净水器", "过滤", "滤芯"),
+            listOf("净水器", "滤芯", "过滤"),
+        ),
+        MemoryConcept(
+            "laundry-hang",
+            listOf("晾晒", "内衣", "外套"),
+            listOf("晾晒", "内衣", "外套"),
+        ),
+        MemoryConcept(
+            "fridge",
+            listOf("冰箱", "冷藏", "生熟"),
+            listOf("冰箱", "冷藏", "乳制品", "生熟"),
+        ),
+        MemoryConcept(
+            "hotel-stay",
+            listOf("住宿", "酒店", "连锁"),
+            listOf("酒店", "连锁", "楼层"),
+        ),
+        MemoryConcept(
+            "stretch",
+            listOf("拉伸", "久坐", "活动"),
+            listOf("拉伸", "久坐", "站起来"),
+        ),
+        MemoryConcept(
+            "eye-care",
+            listOf("护眼", "远眺", "滴眼液"),
+            listOf("屏幕", "远眺", "滴眼液"),
+        ),
+        MemoryConcept(
+            "pillow",
+            listOf("枕头", "脖子酸", "睡姿"),
+            listOf("枕头", "脖子酸", "一拳高"),
+        ),
+        MemoryConcept(
+            "seat-preference",
+            listOf("选座", "走道", "座位"),
+            listOf("走道", "座位"),
+        ),
     )
 
     private val byId: Map<String, MemoryConcept> = concepts.associateBy { it.id }

@@ -1,0 +1,787 @@
+{
+  "note": "RM 2.4.0 第五份冻结盲测集（childcare/饮食/居家/爱好/数码/工作/人物/健康/出行）。标签先写定、sha256 冻结在测试常量里；语料与探针均不从前四份既有集合派生，也不针对题目写死分支。",
+  "facts": [
+    {
+      "id": "kid-nickname",
+      "title": "孩子小名",
+      "body": "儿子小名叫橙子，四岁半，在幼儿园上中班"
+    },
+    {
+      "id": "kid-vaccine",
+      "title": "儿童流感疫苗",
+      "body": "孩子每年秋天接种一次流感疫苗，去社区卫生服务中心"
+    },
+    {
+      "id": "kid-picturebook",
+      "title": "睡前绘本",
+      "body": "睡前给孩子读绘本，他偏爱恐龙故事，纸质书不放床头"
+    },
+    {
+      "id": "kid-art-class",
+      "title": "绘画兴趣班",
+      "body": "周六上午送孩子去少年宫三楼画室学画画"
+    },
+    {
+      "id": "kid-pickup",
+      "title": "幼儿园接送",
+      "body": "早上送到幼儿园东门，下午四点半接孩子放学"
+    },
+    {
+      "id": "staple-rice",
+      "title": "主食偏好",
+      "body": "主食以米饭为主，面条只在中午那顿吃"
+    },
+    {
+      "id": "dairy-yogurt",
+      "title": "乳糖不耐",
+      "body": "喝牛奶肚子不舒服，换成无糖酸奶补钙"
+    },
+    {
+      "id": "fruit-blueberry",
+      "title": "常备水果",
+      "body": "家里常备蓝莓和猕猴桃，从来不买榴莲"
+    },
+    {
+      "id": "cooking-salt",
+      "title": "做菜放盐",
+      "body": "炒菜少放盐，出锅前才撒盐"
+    },
+    {
+      "id": "storage-seasonal",
+      "title": "换季收纳",
+      "body": "换季衣物收进阳台吊柜，用真空压缩袋装好"
+    },
+    {
+      "id": "mattress-firm",
+      "title": "床垫软硬",
+      "body": "床垫偏硬才睡得舒服，睡软床睡醒会腰酸"
+    },
+    {
+      "id": "water-filter",
+      "title": "净水器",
+      "body": "厨房装了净水器，滤芯每半年更换一次"
+    },
+    {
+      "id": "knife-block",
+      "title": "菜刀摆放",
+      "body": "中式菜刀放刀架最左边，用完擦干再收"
+    },
+    {
+      "id": "calligraphy",
+      "title": "硬笔书法",
+      "body": "每周日上午练硬笔书法，临的是楷书字帖"
+    },
+    {
+      "id": "hiking",
+      "title": "徒步路线",
+      "body": "周末徒步走缓坡山路，随身带登山杖和水壶"
+    },
+    {
+      "id": "fishing",
+      "title": "河边钓鱼",
+      "body": "有空就去河边钓鱼，带鱼竿和折叠小马扎"
+    },
+    {
+      "id": "movie-mystery",
+      "title": "电影偏好",
+      "body": "爱看悬疑推理片，从来不看恐怖片"
+    },
+    {
+      "id": "board-game",
+      "title": "桌游聚会",
+      "body": "周末和朋友玩桌游，常开局狼人杀"
+    },
+    {
+      "id": "headphones",
+      "title": "头戴耳机",
+      "body": "头戴式耳机放在公司抽屉，蓝牙连接办公电脑"
+    },
+    {
+      "id": "tablet-note",
+      "title": "平板笔记",
+      "body": "平板用来记笔记，配了磁吸键盘"
+    },
+    {
+      "id": "video-member",
+      "title": "视频会员",
+      "body": "视频会员挂在家人账号下，不外借密码"
+    },
+    {
+      "id": "phone-plan",
+      "title": "话费套餐",
+      "body": "手机套餐是五十九元档，含二十个G流量"
+    },
+    {
+      "id": "doc-archive",
+      "title": "文档归档",
+      "body": "项目文档归档到共享盘的 work 文件夹"
+    },
+    {
+      "id": "mail-signature",
+      "title": "邮件签名",
+      "body": "工作邮件签名里带部门和工位号"
+    },
+    {
+      "id": "code-review",
+      "title": "代码评审",
+      "body": "代码评审先看测试用例，再看实现逻辑"
+    },
+    {
+      "id": "friend-ajie",
+      "title": "发小生日",
+      "body": "发小阿杰生日是七月五号，每年当天约一顿饭"
+    },
+    {
+      "id": "colleague-lin",
+      "title": "对接同事",
+      "body": "接口对接的同事姓林，负责联调"
+    },
+    {
+      "id": "stretch-break",
+      "title": "久坐拉伸",
+      "body": "每坐一小时站起来拉伸两分钟"
+    },
+    {
+      "id": "eye-rest",
+      "title": "护眼习惯",
+      "body": "看屏幕二十分钟远眺一次，滴眼液放在书桌上"
+    },
+    {
+      "id": "hotel-chain",
+      "title": "出差住宿",
+      "body": "出差住连锁酒店，选高楼层安静的房间"
+    },
+    {
+      "id": "aisle-seat",
+      "title": "订票选座",
+      "body": "订机票优先选靠走道的位置，方便起身"
+    },
+    {
+      "id": "laundry-hang",
+      "title": "衣物晾晒",
+      "body": "内衣手洗后在阳台晾晒，不和外套混挂"
+    },
+    {
+      "id": "fridge-cheese",
+      "title": "冰箱收纳",
+      "body": "冰箱冷藏室留一层放乳制品，生熟分开"
+    },
+    {
+      "id": "pillow-height",
+      "title": "枕头高度",
+      "body": "枕头选一拳高，太高睡醒脖子酸"
+    }
+  ],
+  "probes": [
+    {
+      "tag": "DIRECT",
+      "query": "孩子小名叫什么",
+      "answer": "kid-nickname"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "儿子今年几岁，上什么班",
+      "answer": "kid-nickname"
+    },
+    {
+      "tag": "CROSS_SESSION",
+      "query": "娃的小名叫什么",
+      "answer": "kid-nickname"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "孩子流感疫苗什么时候打",
+      "answer": "kid-vaccine"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "秋季带孩子去哪打针",
+      "answer": "kid-vaccine"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "娃每年打的防疫针在哪打",
+      "answer": "kid-vaccine"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "睡前给孩子读什么",
+      "answer": "kid-picturebook"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "儿子喜欢什么主题的故事书",
+      "answer": "kid-picturebook"
+    },
+    {
+      "tag": "CROSS_SESSION",
+      "query": "孩子睡前看什么书",
+      "answer": "kid-picturebook"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "周六上午孩子去哪学画画",
+      "answer": "kid-art-class"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "少年宫画室排在哪天上午",
+      "answer": "kid-art-class"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "娃的绘画班在几楼",
+      "answer": "kid-art-class"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "孩子早上送到哪个门",
+      "answer": "kid-pickup"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "下午几点接孩子放学",
+      "answer": "kid-pickup"
+    },
+    {
+      "tag": "CROSS_SESSION",
+      "query": "之前说的幼儿园接送安排",
+      "answer": "kid-pickup"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "主食一般吃什么",
+      "answer": "staple-rice"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "面条一般安排在哪顿",
+      "answer": "staple-rice"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "平时吃饭以什么为主",
+      "answer": "staple-rice"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "牛奶喝不了换成什么",
+      "answer": "dairy-yogurt"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "补钙平时喝的是什么",
+      "answer": "dairy-yogurt"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "乳糖不耐以后喝啥",
+      "answer": "dairy-yogurt"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "家里常备哪些水果",
+      "answer": "fruit-blueberry"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "哪种水果从来不买",
+      "answer": "fruit-blueberry"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "平时家里囤什么水果",
+      "answer": "fruit-blueberry"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "炒菜放盐有什么讲究",
+      "answer": "cooking-salt"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "炒菜什么时候放盐",
+      "answer": "cooking-salt"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "炒菜放盐多不多",
+      "answer": "cooking-salt"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "换季衣服收在哪里",
+      "answer": "storage-seasonal"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "衣物压缩用什么袋子",
+      "answer": "storage-seasonal"
+    },
+    {
+      "tag": "CROSS_SESSION",
+      "query": "之前提过的换季收纳",
+      "answer": "storage-seasonal"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "床垫喜欢软的还是硬的",
+      "answer": "mattress-firm"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "睡软床为什么会腰酸",
+      "answer": "mattress-firm"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "床垫偏软还是偏硬",
+      "answer": "mattress-firm"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "厨房净水器多久换一次滤芯",
+      "answer": "water-filter"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "厨房喝水的净水器",
+      "answer": "water-filter"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "滤芯更换周期是多少",
+      "answer": "water-filter"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "菜刀放在刀架哪个位置",
+      "answer": "knife-block"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "用完菜刀怎么收",
+      "answer": "knife-block"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "中式菜刀摆在哪边",
+      "answer": "knife-block"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "周日上午练什么字",
+      "answer": "calligraphy"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "书法临的是什么帖",
+      "answer": "calligraphy"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "硬笔书法临什么帖",
+      "answer": "calligraphy"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "周末徒步带什么装备",
+      "answer": "hiking"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "爬山走什么路线",
+      "answer": "hiking"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "周末户外走哪类山路",
+      "answer": "hiking"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "河边钓鱼带什么",
+      "answer": "fishing"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "河边一般去哪钓鱼",
+      "answer": "fishing"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "河边垂钓坐什么",
+      "answer": "fishing"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "平时爱看什么类型的电影",
+      "answer": "movie-mystery"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "恐怖片看不看",
+      "answer": "movie-mystery"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "追剧偏好哪种题材",
+      "answer": "movie-mystery"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "周末和朋友玩什么",
+      "answer": "board-game"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "常开局哪款桌游",
+      "answer": "board-game"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "聚会玩的卡牌游戏",
+      "answer": "board-game"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "头戴式耳机放在哪里",
+      "answer": "headphones"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "耳机怎么连电脑",
+      "answer": "headphones"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "办公室抽屉里有什么音频设备",
+      "answer": "headphones"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "平板用来做什么",
+      "answer": "tablet-note"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "平板配了什么输入配件",
+      "answer": "tablet-note"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "平板记笔记用什么",
+      "answer": "tablet-note"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "视频会员用的是谁的账号",
+      "answer": "video-member"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "会员密码可以外借吗",
+      "answer": "video-member"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "视频会员挂在哪个账号",
+      "answer": "video-member"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "话费套餐是什么档位",
+      "answer": "phone-plan"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "套餐含多少流量",
+      "answer": "phone-plan"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "手机套餐是哪个档位",
+      "answer": "phone-plan"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "项目文档归档到哪里",
+      "answer": "doc-archive"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "共享盘哪个文件夹放文档",
+      "answer": "doc-archive"
+    },
+    {
+      "tag": "CROSS_SESSION",
+      "query": "之前说的文档存放位置",
+      "answer": "doc-archive"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "工作邮件签名里有什么",
+      "answer": "mail-signature"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "签名带不带部门和工位",
+      "answer": "mail-signature"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "对外邮件落款怎么写",
+      "answer": "mail-signature"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "代码评审先看什么",
+      "answer": "code-review"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "看实现之前先看哪部分",
+      "answer": "code-review"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "代码评审按什么顺序",
+      "answer": "code-review"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "阿杰生日是哪天",
+      "answer": "friend-ajie"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "发小每年生日怎么安排",
+      "answer": "friend-ajie"
+    },
+    {
+      "tag": "CROSS_SESSION",
+      "query": "阿杰过生日怎么安排",
+      "answer": "friend-ajie"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "接口对接的同事姓什么",
+      "answer": "colleague-lin"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "接口联调找谁",
+      "answer": "colleague-lin"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "负责接口的那位同事",
+      "answer": "colleague-lin"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "久坐多久起来活动一次",
+      "answer": "stretch-break"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "站起来做什么动作",
+      "answer": "stretch-break"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "每坐一小时怎么休息",
+      "answer": "stretch-break"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "看屏幕多久远眺一次",
+      "answer": "eye-rest"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "滴眼液放在哪里",
+      "answer": "eye-rest"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "护眼有什么习惯",
+      "answer": "eye-rest"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "出差住什么酒店",
+      "answer": "hotel-chain"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "房间选什么楼层",
+      "answer": "hotel-chain"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "出门住宿偏好",
+      "answer": "hotel-chain"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "订机票喜欢选哪个位置",
+      "answer": "aisle-seat"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "为什么选靠走道",
+      "answer": "aisle-seat"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "坐飞机选座偏好",
+      "answer": "aisle-seat"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "内衣洗完怎么晾",
+      "answer": "laundry-hang"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "晾晒和外套分开吗",
+      "answer": "laundry-hang"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "衣物晾晒习惯",
+      "answer": "laundry-hang"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "冰箱冷藏室怎么放乳制品",
+      "answer": "fridge-cheese"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "生熟食物怎么分开",
+      "answer": "fridge-cheese"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "冰箱收纳习惯",
+      "answer": "fridge-cheese"
+    },
+    {
+      "tag": "DIRECT",
+      "query": "枕头选多高",
+      "answer": "pillow-height"
+    },
+    {
+      "tag": "PARAPHRASE",
+      "query": "枕头太高会怎么样",
+      "answer": "pillow-height"
+    },
+    {
+      "tag": "COLLOQUIAL",
+      "query": "睡醒脖子酸和枕头有关吗",
+      "answer": "pillow-height"
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "绘画班一节课多少钱",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "蓝莓现在多少钱一斤",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "视频会员每月扣多少钱",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "出差酒店一晚多少钱",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "平板内存有多大",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "头戴耳机是什么型号",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "孩子班上有多少个小朋友",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "我的手机号是多少",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "鱼竿有多重",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "枕头的尺寸是多少",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "社区卫生服务中心的电话是多少",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "阿杰的手机号是多少",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "共享盘服务器在哪个区",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "鱼竿是什么牌子",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "桌游卡牌是什么牌子",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "登山杖是什么牌子",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "这部悬疑片的导演是谁",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "拉伸教练是谁",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "量子计算的原理是什么",
+      "answer": null
+    },
+    {
+      "tag": "NO_ANSWER",
+      "query": "红烧肉怎么做才不腻",
+      "answer": null
+    }
+  ]
+}
