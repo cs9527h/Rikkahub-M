@@ -274,6 +274,18 @@ internal object MemoryLexicon {
             listOf("出差", "旅行", "出门"),
             listOf("出差", "旅行", "住", "游客"),
         ),
+        // 同一个身体部位/同一个量在两个说法之间：用户口语说「脖子」，笔记写「颈椎」；
+        // 用户问「保养里程」，笔记写「七千五百公里」。两边没有共同二元组，靠阈值救不回来。
+        MemoryConcept(
+            "neck-shoulder",
+            listOf("脖子", "颈椎", "落枕", "肩颈", "脖子疼"),
+            listOf("颈椎", "落枕", "枕头", "显示器", "肩颈"),
+        ),
+        MemoryConcept(
+            "mileage",
+            listOf("里程", "多少公里", "跑了多少", "保养里程", "开了多少"),
+            listOf("公里", "机油", "保养", "刹车", "轮胎"),
+        ),
     )
 
     private val byId: Map<String, MemoryConcept> = concepts.associateBy { it.id }
