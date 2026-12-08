@@ -99,7 +99,8 @@ class ChatWindowPerfContractTest {
 
         samples.sort()
         val medianNs = samples[samples.size / 2]
-        val p95Ns = samples[(samples.size * 0.95).coerceAtMost(samples.size - 1)]
+        val p95Index = (samples.size * 0.95).toInt().coerceIn(0, samples.size - 1)
+        val p95Ns = samples[p95Index]
         println("WINDOW_PERF total=$total iterations=$MEASURE_ITERATIONS median=${medianNs}ns p95=${p95Ns}ns")
 
         // 单次「推进 + 坐标换算 + 锚点落位」整段是整型运算；上界 200µs 留足 CI 抖动余量，
