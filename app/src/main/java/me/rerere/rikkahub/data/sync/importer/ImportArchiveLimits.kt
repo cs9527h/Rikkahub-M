@@ -35,7 +35,8 @@ internal object ImportArchiveLimits {
             require(total <= maxBytes) { "导入文件内容超过大小上限" }
             output.write(buffer, 0, read)
         }
-        return output.toString(charset)
+        // toString(Charset) 是 API 33，minSdk 26 走字符集名重载
+        return output.toString(charset.name())
     }
 
     /** 流式复制到输出，超过 [maxBytes] 立即失败；返回实际写入字节数。 */
