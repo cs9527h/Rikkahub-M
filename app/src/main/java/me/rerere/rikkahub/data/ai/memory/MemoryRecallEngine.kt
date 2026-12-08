@@ -32,6 +32,8 @@ internal data class RecallQuery(
     val targets: Set<String> = emptySet(),
     /** 查询问到的通用主题（乐器、棋类、外语…）；记忆必须给出该主题下的具体说法才命中 */
     val concepts: Set<String> = emptySet(),
+    /** 查询点名的主体词（空调/猫粮/车险…），去掉「牌子/型号/多少钱」这类属性词；属性问题必须落到主体上 */
+    val anchorTerms: Set<String> = emptySet(),
 ) {
     val normalized = raw.normalizedRecallText()
     /** 参与打分的全部查询词（原词 + 同义扩展），用于统计文档频率 */
@@ -298,6 +300,9 @@ internal object MemoryRecallEngine {
             properties = MemoryQueryProperties.of(normalized),
             targets = MemoryQueryTargets.of(normalized),
             concepts = concepts,
+            anchorTerms = terms.filter { term ->
+                term.length >= 2 && !MemoryQueryProperties.isPropertyTerm(term) && term.any { it !in functionChars }
+            }.toSet(),
         )
     }
 
@@ -569,6 +574,15 @@ internal object MemoryRecallEngine {
             ) {
                 return null
             }
+        }
+
+        // 主体约束：问的是属性，但整条记忆连问题的主体词都没出现（问「空调是什么牌子」却命中
+        // 一篇讲猫粮牌子的笔记），属性证据再齐也是另一件事。主体词来自查询实词，排除属性词本身；
+        // 查询没有主体词（如只说「什么牌子」）时不做这条约束。
+        if (query.properties.isNotEmpty() && query.anchorTerms.isNotEmpty() &&
+            query.anchorTerms.none { heading.containsRecallLexeme(it) || body.containsRecallLexeme(it) }
+        ) {
+            return null
         }
 
         // 第三阶段：语义近似（中文二元组包含度）与主题扩展

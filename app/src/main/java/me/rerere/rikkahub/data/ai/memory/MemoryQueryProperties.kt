@@ -298,6 +298,13 @@ internal object MemoryQueryProperties {
     }
 
     /** 查询问了、但这条记忆完全没提的属性。 */
+    /** 查询词是不是「问属性」的词本身（价格/牌子/型号…），主体锚点要把它们排除。 */
+    fun isPropertyTerm(term: String): Boolean {
+        val lower = term.lowercase()
+        return terms.values.any { list -> list.any { it.lowercase() == lower } } ||
+            terms.values.any { list -> list.any { it.length >= 2 && (it.contains(term) || term.contains(it)) } }
+    }
+
     fun missing(
         file: MemoryFile,
         query: RecallQuery,

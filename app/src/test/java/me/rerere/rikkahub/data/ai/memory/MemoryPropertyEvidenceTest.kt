@@ -116,6 +116,15 @@ class MemoryPropertyEvidenceTest {
     }
 
     @Test
+    fun brandEvidenceOnAnotherProductDoesNotAnswerTheQuestion() {
+        val petFood = file("pet-food", "猫粮牌子", "家里猫吃的是渴望六种鱼，五公斤装能吃一个半月")
+        for (question in listOf("空调是什么牌子的", "路由器是什么牌子")) {
+            val ranked = MemoryRecallEngine.rank(listOf(petFood), MemoryRecallEngine.analyze(question), limit = 5)
+            assertTrue("「$question」不该命中猫粮笔记", ranked.isEmpty())
+        }
+    }
+
+    @Test
     fun waterIsNotABrand() {
         val water = file("water", "饮水", "平时喝的是热水，杯子放在桌上")
         val query = MemoryRecallEngine.analyze("喝什么牌子的水")
