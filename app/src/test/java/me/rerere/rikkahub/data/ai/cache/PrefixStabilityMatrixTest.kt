@@ -55,12 +55,11 @@ class PrefixStabilityMatrixTest {
             val msg2 = harness.assemble(protocol, h + q1 + a1, q2, harness.recallFor(q2.toText()))
             val body1 = harness.capture(protocol, msg1)
             val body2 = harness.capture(protocol, msg2)
-            val report = harness.compare("S1-steady", protocol, body1, body2)
+            harness.compare("S1-steady", protocol, body1, body2)
 
             // 公共前缀：system + 历史 + 上一轮问题。首处分歧的绝对下标随协议（system 是否单列）
-            // 与工具消息拆分而变；内部 divergenceInsidePrefix flag 在上一份缺失该槽位时会失真，
-            // 这里只锁定公共切片字节级一致 + 复用比例门槛。
-            assertTrue("$protocol 历史复用比例过低：${report.reusedMessageRatio}", report.reusedMessageRatio > 0.7)
+            // 与工具消息拆分而变；复用比例的分母含上一轮召回尾巴，随召回长短波动，不作为硬门槛。
+            // 前缀稳定性只由公共切片 CanonicalRequestBody 字节级一致锁定。
             val shared = 1 + h.size + 1
             assertArrayEquals(
                 "$protocol 公共前缀切片字节不一致",
