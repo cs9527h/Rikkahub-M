@@ -19,8 +19,8 @@ import kotlin.math.roundToInt
  * 母婴 / 摄影 / 咖啡 / 二手交易 / 证件 / 健身六个主题，与既有五份零重叠。
  *
  * 首次测量（本轮，未针对它调参）：见 `docs/perf/RM033_VALIDATION_2.4.0.md`。
- * 门槛先按「明显低于实测」设（R@5 ≥ 0.80、误召回 ≤ 5/10），留出后续调整空间，
- * 但不允许为了让用例变绿去改语料（sha256 冻结在下面）。
+ * 首轮实测 R@5 95.7%、Recall@1 93.5%、无答案误召回 4/10；门槛据此收紧到 R@5 ≥ 0.90、误召回 ≤ 4，
+ * 只紧不松，且不允许为了让用例变绿去改语料（sha256 冻结在下面）。
  *
  * 冻结口径：语料以资源文件形式存放，`FROZEN_SHA256` 是写完标签当天的字节哈希。
  * 任何改动（改查询、加同义词、挪答案）都会让本用例在**跑检索之前**失败——
@@ -41,10 +41,10 @@ class Rm033ValidationHoldoutTest {
         const val FROZEN_SHA256 = "eb1d656f05fd44262a68f1026db67977102ef5fab9f081f5fdf3fbd40455282a"
 
         /** 原计划口径：Recall@5 建议 85%。 */
-        const val MIN_RECALL_AT_5 = 0.80
+        const val MIN_RECALL_AT_5 = 0.90
 
         /** 无答案查询的误召回上限：20 条里最多 4 条（80% 准确），超标即回归。 */
-        const val MAX_NO_ANSWER_FALSE_POSITIVES = 5
+        const val MAX_NO_ANSWER_FALSE_POSITIVES = 4
     }
 
     @kotlinx.serialization.Serializable
