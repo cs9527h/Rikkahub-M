@@ -23,7 +23,7 @@ class ImportArchiveLimitsTest {
 
     @Test fun `text over limit fails before materializing the whole payload`() {
         val body = ByteArray(10_000) { 'a'.code.toByte() }
-        val error = assertThrows(IllegalStateException::class.java) {
+        val error = assertThrows(IllegalArgumentException::class.java) {
             ImportArchiveLimits.readBoundedText(
                 ByteArrayInputStream(body),
                 Charsets.UTF_8,
@@ -48,7 +48,7 @@ class ImportArchiveLimitsTest {
     @Test fun `copy over limit fails and does not keep the oversized stream`() {
         val body = ByteArray(10_000) { 'b'.code.toByte() }
         val out = ByteArrayOutputStream()
-        assertThrows(IllegalStateException::class.java) {
+        assertThrows(IllegalArgumentException::class.java) {
             ImportArchiveLimits.copyBounded(ByteArrayInputStream(body), out, maxBytes = 4_096)
         }
     }

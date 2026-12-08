@@ -21,23 +21,20 @@ import java.io.File
  */
 class MigrationChainSchemaTest {
 
-    private val appModuleDir: File by lazy {
+    private val schemaDir: File by lazy {
+        val relative = "schemas/me.rerere.rikkahub.data.db.AppDatabase"
         val candidates = listOf(
-            File("."),
-            File("app"),
-            File(".."),
+            File(relative),
+            File("app/$relative"),
+            File("../app/$relative"),
         )
-        candidates.firstNotNullOfOrNull { root ->
-            File(root, "schemas/me.rerere.rikkahub.data.db.AppDatabase").takeIf { it.isDirectory }
-                ?: File(root, "app/schemas/me.rerere.rikkahub.data.db.AppDatabase").takeIf { it.isDirectory }
-        } ?: error("找不到 Room schema 目录（测试工作目录：${File(".").absolutePath}）")
+        candidates.firstOrNull { it.isDirectory }
+            ?: error("找不到 Room schema 目录（测试工作目录：${File(".").absolutePath}）")
     }
 
-    private val schemaDir: File =
-        File(appModuleDir, "schemas/me.rerere.rikkahub.data.db.AppDatabase")
-
     private val sourceRoot: File by lazy {
-        // app/src/main/java 相对 app 模块目录
+        // schemaDir = <app>/schemas/<AppDatabase>，上两级即 app 模块目录
+        val appModuleDir = schemaDir.parentFile!!.parentFile!!
         File(appModuleDir, "src/main/java/me/rerere/rikkahub/data/db")
     }
 
