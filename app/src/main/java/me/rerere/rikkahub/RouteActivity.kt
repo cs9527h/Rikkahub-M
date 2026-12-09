@@ -109,6 +109,7 @@ import me.rerere.rikkahub.ui.pages.extensions.skills.SkillsPage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.ProjectArtifactsPage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.ProjectTaskBoardPage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspacePage
+import me.rerere.rikkahub.ui.pages.browser.BrowserPage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceDetailPage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceGenUiPage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceFileEditorPage
@@ -706,6 +707,10 @@ class RouteActivity : ComponentActivity() {
                                 WorkspaceDetailPage(key.id)
                             }
 
+                            entry<Screen.Browser> {
+                                BrowserPage()
+                            }
+
                             entry<Screen.WorkspaceGenUi> { key ->
                                 WorkspaceGenUiPage(key.id)
                             }
@@ -815,6 +820,9 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object History : Screen
+
+    @Serializable
+    data object Browser : Screen
 
     @Serializable
     data object Favorite : Screen
