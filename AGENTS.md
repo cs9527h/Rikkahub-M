@@ -10,7 +10,8 @@ Built with Jetpack Compose, Kotlin, and follows Material 3 Expressive (MD3 Expre
 
 - 当前正式基线是 **2.5.0**（2026-12-08 发布，APK 19,725,309 B）。2.1.0 时代的 85 项与 3.0 规划中的部分能力已在 2.5 落地，引用旧计划时必须先按 2.5 现状重算。
 - 3.0 完整恢复与核查见 `docs/RM_3.0.0_REQUIREMENTS.md`（调查分支 `docs/rm300-requirements-recovery`）。原始冻结计划仍在 `docs/OPTIMIZATION_PLAN_3.0.md`（`17b36bd77`，120 项、12 模块）。
-- **3.0 已获用户批准启动。** 实施分支 `feat/rm-3.0`，PR #854；当前只交付「项目任务」最小闭环，版本号 3.0.0 / versionCode 106。浏览器、定时任务、GenUI、多 Agent、成果版本不在本版范围；发布仍以质量门禁为准。
+- **3.x 全量交付已获用户批准。** 已发布 3.0.0 只含项目任务最小闭环；当前全量分支 `feat/rm-3.1-full`，目标 RM3-001～120。唯一台账 `docs/RM3_DELIVERY_LEDGER.md`，执行章程 `docs/RM3_PROGRAM.md`。
+- **3.x 发布边界：** 120 项完成、独立验收、用户书面批准前，不公开发布中间 APK、不同步国内更新源、不改 README 正式版；最终版本从 3.x 未使用号中选择，versionCode 必须 >106。
 - 进入 3.0 前必须先做 M0：以 2.5.0 为基线把 120 项逐条标为已实现/部分/缺失/不适用，并确认范围、体积预算、浏览器/自动化/项目/多 Agent/许可证等 D 类决策。M0 结果见 `docs/3.0_M0_BASELINE.md`：28 已有、53 部分、39 缺失；39 项缺失集中在浏览器、定时任务、GenUI、项目任务/成果、多 Agent。**M0 不等于 3.0 可发布。**
 - 竞品参照固定为 `Chevey339/kelivo@18c00a3c`（AGPL-3.0，Flutter）。只允许借鉴信息架构与交互，不得直接复制品牌/素材；任何代码或依赖移植都需单独许可证审查。
 

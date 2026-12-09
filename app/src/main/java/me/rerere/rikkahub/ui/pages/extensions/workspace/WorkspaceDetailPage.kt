@@ -225,6 +225,9 @@ fun WorkspaceDetailPage(id: String) {
                     IconButton(onClick = { navController.navigate(Screen.WorkspaceProjectTasks(id)) }) {
                         Icon(HugeIcons.CheckList, contentDescription = "项目任务")
                     }
+                    IconButton(onClick = { navController.navigate(Screen.WorkspaceProjectArtifacts(id)) }) {
+                        Icon(HugeIcons.File02, contentDescription = "项目成果")
+                    }
                     if (state.workspace?.supportsTerminal() == true) {
                         IconButton(onClick = { navController.navigate(Screen.WorkspaceTerminal(id)) }) {
                             Icon(HugeIcons.ComputerTerminal01, contentDescription = null)
