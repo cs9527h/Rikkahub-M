@@ -53,15 +53,16 @@ object BrowserExtraction {
     fun parseDocument(raw: String, maxChars: Int = 20_000): BrowserExtractedPage? {
         val decoded = decodeJavascriptResult(raw) ?: return null
         val page = runCatching { json.decodeFromString<BrowserExtractedPage>(decoded) }.getOrNull() ?: return null
-        val originalLength = page.text.length
-        val cleaned = clean(page.text, maxChars)
+        val originalText = page.text
+        val originalLength = originalText.length
+        val cleaned = clean(originalText, maxChars)
         return page.copy(
             title = clean(page.title, 200).orEmpty(),
             text = cleaned.orEmpty(),
             headings = page.headings.map { clean(it, 200).orEmpty() }.filter { it.isNotBlank() }.take(40),
             links = page.links.take(80).map { BrowserLink(clean(it.text, 200).orEmpty(), clean(it.href, 2048).orEmpty()) },
             truncated = page.truncated || originalLength > maxChars,
-            instructionLikeText = instruction.containsMatchIn(cleaned.orEmpty()),
+            instructionLikeText = instruction.containsMatchIn(originalText),
         )
     }
 
