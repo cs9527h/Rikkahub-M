@@ -42,6 +42,7 @@ import me.rerere.hugeicons.stroke.Refresh01
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.theme.RmSpace
 import me.rerere.rikkahub.ui.theme.RmTheme
+import me.rerere.rikkahub.ui.theme.rounded
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.ui.webview.WebContent
 import me.rerere.ui.webview.WebView
