@@ -107,6 +107,42 @@ class WorkspaceRepository(
     }
 
     /** 用一条临时连接测试 SSH 配置; [id] 不为空时, 表单里留空的凭据沿用该工作区已保存的值 */
+    /**
+     * 把本地项目复制成一个独立工作区：新 id、新根目录，只复制 FILES 区里的项目文件与
+     * `.rikkahub` 元数据。路径全部是相对文件区的，因此复制后自动重映射到新根目录。
+     * SSH 项目不复制，避免两个项目 id 指向同一远程目录；远程项目应新建并选择凭据。
+     */
+    suspend fun duplicate(sourceId: String, name: String): WorkspaceEntity = withContext(Dispatchers.IO) {
+        val source = dao.getById(sourceId) ?: error("Workspace not found: $sourceId")
+        require(source.archivedAt == null) { "Archived workspace cannot be duplicated: $sourceId" }
+        require(!source.isSsh()) { "SSH workspace must be recreated with its own credentials: $sourceId" }
+        val finalName = name.trim().ifBlank { "${source.name} 副本" }
+        require(!isNameTaken(finalName, excludeId = null)) {
+            "Workspace name already exists: $finalName"
+        }
+        val now = System.currentTimeMillis()
+        val targetId = Uuid.random().toString()
+        val target = WorkspaceEntity(
+            id = targetId,
+            name = finalName,
+            root = targetId,
+            shellStatus = WorkspaceShellStatus.DISABLED.name,
+            createdAt = now,
+            updatedAt = now,
+            lastAccessAt = null,
+            type = WorkspaceType.LOCAL.name,
+            shellCompatibilityMode = source.shellCompatibilityMode,
+        )
+        try {
+            manager.copyWorkspaceFiles(source.root, target.root)
+            dao.upsert(target)
+        } catch (error: Throwable) {
+            runCatching { manager.deleteWorkspace(target.root) }
+            throw error
+        }
+        target
+    }
+
     suspend fun probeSsh(id: String?, draft: SshWorkspaceDraft): SshProbeResult {
         val previous = id?.let { dao.getById(it)?.sshSettings() }
         return runInterruptible(Dispatchers.IO) {

@@ -79,6 +79,15 @@ class WorkspaceManager(
 
     fun deleteWorkspace(root: String): Boolean = deleteTreeNoFollow(workspaceDir(root))
 
+    /** 复制项目文件区到新的 Root，供“项目模板副本”使用；不复制 Rootfs 与临时目录。 */
+    fun copyWorkspaceFiles(sourceRoot: String, targetRoot: String): WorkspaceTemplateCopier.Result {
+        ensureWorkspace(targetRoot)
+        return WorkspaceTemplateCopier.copyFiles(
+            sourceFiles = filesDir(sourceRoot).toPath(),
+            targetFiles = filesDir(targetRoot).toPath(),
+        )
+    }
+
     fun listFiles(
         root: String,
         path: String = "",

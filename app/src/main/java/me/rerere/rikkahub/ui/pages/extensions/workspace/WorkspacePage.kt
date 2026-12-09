@@ -38,6 +38,7 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Add01
 import me.rerere.hugeicons.stroke.CloudServer
 import me.rerere.hugeicons.stroke.Delete01
+import me.rerere.hugeicons.stroke.Copy01
 import me.rerere.hugeicons.stroke.FolderCode
 import me.rerere.hugeicons.stroke.FolderOpen
 import me.rerere.hugeicons.stroke.PencilEdit01
@@ -70,6 +71,7 @@ fun WorkspacePage(vm: WorkspaceVM = koinViewModel()) {
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var editTarget by remember { mutableStateOf<WorkspaceEntity?>(null) }
     var deleteTarget by remember { mutableStateOf<WorkspaceEntity?>(null) }
+    var duplicateTarget by remember { mutableStateOf<WorkspaceEntity?>(null) }
 
     Scaffold(
         topBar = {
@@ -107,6 +109,7 @@ fun WorkspacePage(vm: WorkspaceVM = koinViewModel()) {
                 WorkspaceItem(
                     workspace = workspace,
                     onRename = { editTarget = workspace },
+                    onDuplicate = { duplicateTarget = workspace },
                     onArchive = { vm.archive(workspace) },
                     onRestore = {},
                     onDelete = { deleteTarget = workspace },
@@ -127,6 +130,7 @@ fun WorkspacePage(vm: WorkspaceVM = koinViewModel()) {
                         workspace = workspace,
                         archived = true,
                         onRename = {},
+                        onDuplicate = {},
                         onArchive = {},
                         onRestore = { vm.restore(workspace) },
                         onDelete = { deleteTarget = workspace },
@@ -193,6 +197,19 @@ fun WorkspacePage(vm: WorkspaceVM = koinViewModel()) {
         )
     }
 
+    duplicateTarget?.let { workspace ->
+        EditWorkspaceDialog(
+            title = "复制项目",
+            initialName = "${workspace.name} 副本",
+            existingNames = workspaces.map { it.name.trim() }.toSet(),
+            onDismiss = { duplicateTarget = null },
+            onConfirm = { name ->
+                vm.duplicate(workspace, name)
+                duplicateTarget = null
+            },
+        )
+    }
+
     RikkaConfirmDialog(
         show = deleteTarget != null,
         title = "永久删除工作区？",
@@ -213,6 +230,7 @@ private fun WorkspaceItem(
     workspace: WorkspaceEntity,
     archived: Boolean = false,
     onRename: () -> Unit,
+    onDuplicate: () -> Unit,
     onArchive: () -> Unit,
     onRestore: () -> Unit,
     onDelete: () -> Unit,
@@ -272,6 +290,11 @@ private fun WorkspaceItem(
                             text = stringResource(R.string.common_rename),
                             icon = HugeIcons.PencilEdit01,
                             onClick = onRename,
+                        ),
+                        ItemAction(
+                            text = "复制项目",
+                            icon = HugeIcons.Copy01,
+                            onClick = onDuplicate,
                         ),
                         ItemAction(
                             text = "归档",

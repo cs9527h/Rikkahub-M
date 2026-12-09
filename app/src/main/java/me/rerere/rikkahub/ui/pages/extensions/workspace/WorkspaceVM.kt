@@ -30,6 +30,13 @@ class WorkspaceVM(
         }
     }
 
+    fun duplicate(workspace: WorkspaceEntity, name: String) {
+        viewModelScope.launch {
+            runCatchingCancellable { repository.duplicate(workspace.id, name) }
+                .onFailure { Log.e("WorkspaceVM", formatExceptionForLog("Workspace.duplicate", it)) }
+        }
+    }
+
     fun rename(workspace: WorkspaceEntity, name: String) {
         viewModelScope.launch {
             runCatchingCancellable { repository.rename(workspace.id, name) }
