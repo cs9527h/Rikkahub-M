@@ -289,7 +289,7 @@ private fun AddArtifactDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(title, path) }, enabled = title.isNotBlank() && path.isNotBlank()) {
+            TextButton(onClick = { onConfirm(title, path, selectedTaskId) }, enabled = title.isNotBlank() && path.isNotBlank()) {
                 Text("登记")
             }
         },
