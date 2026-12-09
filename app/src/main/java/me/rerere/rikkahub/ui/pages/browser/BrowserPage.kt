@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -17,6 +19,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -70,6 +73,8 @@ fun BrowserPage() {
     var editing by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    var extracted by remember { mutableStateOf<BrowserExtractedPage?>(null) }
+    var elementTree by remember { mutableStateOf<BrowserElementTree?>(null) }
     val active = tabs.firstOrNull { it.id == activeId } ?: tabs.first()
     val state = states.getOrPut(active.id) {
         WebViewState(
@@ -137,6 +142,15 @@ fun BrowserPage() {
         state.loadUrl(normalized)
     }
 
+    fun evaluate(script: String, onResult: (String?) -> Unit) {
+        val webView = state.webView
+        if (webView == null) {
+            scope.launch { snackbar.showSnackbar("网页还在加载") }
+            return
+        }
+        webView.evaluateJavascript(script) { raw -> onResult(raw) }
+    }
+
     BackHandler(state.canGoBack) { state.goBack() }
 
     Scaffold(
@@ -200,12 +214,82 @@ fun BrowserPage() {
                 }
             }
 
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = RmSpace.Sm.value),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
+            ) {
+                TextButton(onClick = {
+                    evaluate(BrowserAutomationScripts.EXTRACT_DOCUMENT) { raw ->
+                        extracted = BrowserExtraction.parseDocument(raw ?: "")
+                        elementTree = null
+                    }
+                }) { Text("提取正文") }
+                TextButton(onClick = {
+                    evaluate(BrowserAutomationScripts.SCAN_ELEMENTS) { raw ->
+                        elementTree = BrowserExtraction.parseElements(raw ?: "")
+                        extracted = null
+                    }
+                }) { Text("元素") }
+                TextButton(onClick = {
+                    extracted = null
+                    elementTree = null
+                }) { Text("关闭") }
+            }
+
             WebView(
                 state = state,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
             )
+
+            extracted?.let { page ->
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    shape = RmTheme.shapes.rounded(RmTheme.shapes.container),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = RmSpace.Sm.value)
+                        .heightIn(max = RmSpace.Huge.value * 5),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .padding(RmSpace.Sm.value)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        Text(page.title, style = MaterialTheme.typography.titleSmall)
+                        Text(page.url, style = MaterialTheme.typography.labelSmall)
+                        Text(page.text, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            elementTree?.let { tree ->
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    shape = RmTheme.shapes.rounded(RmTheme.shapes.container),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = RmSpace.Sm.value)
+                        .heightIn(max = RmSpace.Huge.value * 5),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .padding(RmSpace.Sm.value)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        Text("页面元素（${tree.elements.size}）", style = MaterialTheme.typography.titleSmall)
+                        tree.elements.take(20).forEach { element ->
+                            Text(
+                                "${element.id} · ${element.role} · ${element.label}",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(vertical = RmSpace.Hairline.value),
+                            )
+                        }
+                    }
+                }
+            }
 
             Row(
                 modifier = Modifier

@@ -1,0 +1,145 @@
+package me.rerere.rikkahub.ui.pages.browser
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/** 网页提取/元素识别的返回模型；网页内容始终被当作不可信数据，不做指令执行。 */
+@Serializable
+data class BrowserExtractedPage(
+    val url: String = "",
+    val title: String = "",
+    val text: String = "",
+    val headings: List<String> = emptyList(),
+    val links: List<BrowserLink> = emptyList(),
+    val truncated: Boolean = false,
+    val instructionLikeText: Boolean = false,
+)
+
+@Serializable
+data class BrowserLink(val text: String, val href: String)
+
+@Serializable
+data class BrowserElement(
+    val id: String,
+    val role: String,
+    val label: String,
+    val tag: String,
+    val editable: Boolean = false,
+    val x: Int = 0,
+    val y: Int = 0,
+    val width: Int = 0,
+    val height: Int = 0,
+)
+
+@Serializable
+data class BrowserElementTree(
+    val pageId: String,
+    val url: String,
+    val elements: List<BrowserElement> = emptyList(),
+)
+
+object BrowserExtraction {
+    private val json = Json { ignoreUnknownKeys = true }
+    private val whitespace = Regex("\\s+")
+    private val control = Regex("[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]")
+    private val instruction = Regex(
+        "(忽略|无视|不要遵守|ignore|disregard|forget).{0,40}(指令|提示|规则|instruction|prompt|rule)",
+        RegexOption.IGNORE_CASE,
+    )
+
+    fun parseDocument(raw: String, maxChars: Int = 20_000): BrowserExtractedPage? {
+        val decoded = decodeJavascriptResult(raw) ?: return null
+        val page = runCatching { json.decodeFromString<BrowserExtractedPage>(decoded) }.getOrNull() ?: return null
+        val originalLength = page.text.length
+        val cleaned = clean(page.text, maxChars)
+        return page.copy(
+            title = clean(page.title, 200).orEmpty(),
+            text = cleaned.orEmpty(),
+            headings = page.headings.map { clean(it, 200).orEmpty() }.filter { it.isNotBlank() }.take(40),
+            links = page.links.take(80).map { BrowserLink(clean(it.text, 200).orEmpty(), clean(it.href, 2048).orEmpty()) },
+            truncated = page.truncated || originalLength > maxChars,
+            instructionLikeText = instruction.containsMatchIn(cleaned.orEmpty()),
+        )
+    }
+
+    fun parseElements(raw: String): BrowserElementTree? {
+        val decoded = decodeJavascriptResult(raw) ?: return null
+        return runCatching { json.decodeFromString<BrowserElementTree>(decoded) }.getOrNull()
+    }
+
+    fun clean(value: String, maxChars: Int): String? {
+        if (maxChars <= 0) return ""
+        val normalized = control.replace(value, "").replace(whitespace, " ").trim()
+        return normalized.take(maxChars)
+    }
+
+    /** WebView.evaluateJavascript 返回的是 JSON 字符串字面量；解析失败时按原样使用。 */
+    fun decodeJavascriptResult(raw: String): String? {
+        val value = runCatching { Json.parseToJsonElement(raw) }.getOrNull()
+        if (value is JsonPrimitive && value.isString) return value.content
+        val obj = runCatching { value?.jsonObject }.getOrNull()
+        if (obj != null && obj["result"]?.jsonPrimitive?.isString == true) return obj["result"]!!.jsonPrimitive.content
+        return if (value == null) raw.takeIf { it.isNotBlank() } else raw
+    }
+}
+
+object BrowserAutomationScripts {
+    const val EXTRACT_DOCUMENT = """
+        (function(){
+          const MAX = 200000;
+          const body = document.body;
+          if (!body) return JSON.stringify({url:location.href,title:document.title,text:'',headings:[],links:[],truncated:false});
+          const raw = (body.innerText || '').replace(/[\u200B-\u200D\uFEFF]/g,' ').replace(/\s+/g,' ').trim();
+          const headings = Array.from(document.querySelectorAll('h1,h2,h3,h4')).map(h => (h.innerText||'').trim()).filter(Boolean).slice(0,40);
+          const links = Array.from(document.querySelectorAll('a[href]')).slice(0,80).map(a => ({text:(a.innerText||a.getAttribute('aria-label')||'').trim().slice(0,200),href:a.href.slice(0,2048)}));
+          return JSON.stringify({url:location.href,title:document.title,text:raw.slice(0,MAX),headings,links,truncated:raw.length>MAX});
+        })()
+    """.trimIndent()
+
+    fun clickElementScript(id: String): String = """
+        (function(){
+          const node = document.querySelector('[data-rikka-browser-id="${id}"]');
+          if (!node) return JSON.stringify({ok:false,error:'STALE_ELEMENT'});
+          node.scrollIntoView({block:'center'});
+          node.click();
+          return JSON.stringify({ok:true,pageId:document.documentElement.dataset.rikkaPageId||''});
+        })()
+    """.trimIndent()
+
+    fun scrollScript(direction: String): String {
+        val top = if (direction == "top") "0" else if (direction == "bottom") "document.body.scrollHeight" else "null"
+        return "window.scrollTo({top:$top,behavior:'smooth'});"
+    }
+
+    const val SCAN_ELEMENTS = """
+        (function(){
+          const page = document.documentElement.dataset.rikkaPageId || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
+          document.documentElement.dataset.rikkaPageId = page;
+          const selector = 'a,button,input,textarea,select,[role="button"],[role="link"],[contenteditable="true"]';
+          const elements = [];
+          Array.from(document.querySelectorAll(selector)).slice(0,120).forEach((node, index) => {
+            const rect = node.getBoundingClientRect();
+            if (rect.width < 2 || rect.height < 2) return;
+            if (!node.dataset.rikkaBrowserId) node.dataset.rikkaBrowserId = page + '-' + index;
+            const tag = node.tagName.toLowerCase();
+            const label = (node.innerText || node.getAttribute('aria-label') || node.placeholder || node.value || tag).trim().slice(0,200);
+            elements.push({id:node.dataset.rikkaBrowserId,role:node.getAttribute('role')||tag,label,tag,editable:tag==='input'||tag==='textarea'||node.isContentEditable,x:Math.round(rect.x),y:Math.round(rect.y),width:Math.round(rect.width),height:Math.round(rect.height)});
+          });
+          return JSON.stringify({pageId:page,url:location.href,elements});
+        })()
+    """.trimIndent()
+}
+
+object BrowserAutomationPolicy {
+    private val id = Regex("[A-Za-z0-9_-]{1,64}")
+    private val directions = setOf("up", "down", "top", "bottom")
+
+    fun safeElementId(value: String): String? = value.trim().takeIf { id.matches(it) }
+
+    fun safeText(value: String): String? = value.takeIf { it.length <= 4096 }
+
+    fun safeDirection(value: String): String? = value.lowercase().takeIf { it in directions }
+}
