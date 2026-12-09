@@ -80,8 +80,8 @@ fun BrowserPage() {
                 allowFileAccess = false
                 allowContentAccess = false
                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                supportMultipleWindows = false
-                javaScriptCanOpenWindowsAutomatically = false
+                setSupportMultipleWindows(false)
+                setJavaScriptCanOpenWindowsAutomatically(false)
                 builtInZoomControls = true
                 displayZoomControls = false
                 useWideViewPort = true
