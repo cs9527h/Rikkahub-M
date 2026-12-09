@@ -86,8 +86,8 @@ fun ExtensionsPage() {
                     item(
                         onClick = { navController.navigate(Screen.Browser) },
                         leadingContent = { CardGroupIcon(HugeIcons.Earth, containerColor = containerColor, contentColor = contentColor) },
-                        headlineContent = { Text("浏览器") },
-                        supportingContent = { Text("独立标签页浏览 http/https 网页，拒绝本机文件与脚本地址") },
+                        headlineContent = { Text(stringResource(R.string.extensions_page_browser)) },
+                        supportingContent = { Text(stringResource(R.string.extensions_page_browser_desc)) },
                     )
                     item(
                         onClick = { navController.navigate(Screen.Workspaces) },

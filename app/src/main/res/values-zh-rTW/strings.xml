@@ -1204,6 +1204,8 @@
   <string name="workspace_terminal_exited">終端已退出</string>
   <string name="extensions_page_workspace">工作區</string>
   <string name="extensions_page_workspace_desc">管理 Agent 可存取的本地目錄</string>
+  <string name="extensions_page_browser">瀏覽器</string>
+  <string name="extensions_page_browser_desc">以獨立分頁瀏覽 http/https 網頁，拒絕本機檔案與指令碼位址</string>
   <string name="workspace_select">選擇工作區</string>
   <string name="workspace_no_binding">無綁定</string>
   <string name="workspace_manage">管理工作區</string>

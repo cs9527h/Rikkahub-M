@@ -1235,6 +1235,8 @@
   <string name="workspace_terminal_exited">终端已退出</string>
   <string name="extensions_page_workspace">工作区</string>
   <string name="extensions_page_workspace_desc">管理 Agent 可访问的本地目录</string>
+  <string name="extensions_page_browser">浏览器</string>
+  <string name="extensions_page_browser_desc">独立标签页浏览 http/https 网页，拒绝本机文件与脚本地址</string>
   <string name="workspace_select">选择工作区</string>
   <string name="workspace_no_binding">未绑定</string>
   <string name="workspace_manage">管理工作区</string>

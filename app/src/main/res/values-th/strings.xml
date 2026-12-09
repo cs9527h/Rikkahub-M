@@ -1236,6 +1236,8 @@
   <string name="workspace_terminal_no_tabs">ไม่มีแท็บเทอร์มินัลที่เปิดอยู่</string>
   <string name="extensions_page_workspace">พื้นที่ทำงาน</string>
   <string name="extensions_page_workspace_desc">จัดการไดเรกทอรีการทำงานในเครื่องที่เอเจนต์สามารถเข้าถึงได้</string>
+  <string name="extensions_page_browser">เบราว์เซอร์</string>
+  <string name="extensions_page_browser_desc">เรียกดูหน้า http/https ในแท็บแยก; บล็อกไฟล์ในเครื่องและ URL สคริปต์</string>
   <string name="workspace_select">เลือกพื้นที่ทำงาน</string>
   <string name="workspace_no_binding">ไม่ได้ผูก</string>
   <string name="workspace_manage">จัดการพื้นที่ทำงาน</string>

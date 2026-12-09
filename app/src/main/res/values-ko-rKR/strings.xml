@@ -1191,6 +1191,8 @@
   <string name="workspace_terminal_exited">터미널 종료됨</string>
   <string name="extensions_page_workspace">작업 공간</string>
   <string name="extensions_page_workspace_desc">Agent가 쓰는 로컬 폴더 관리</string>
+  <string name="extensions_page_browser">브라우저</string>
+  <string name="extensions_page_browser_desc">독립 탭에서 http/https 페이지 탐색. 로컬 파일과 스크립트 URL 차단</string>
   <string name="workspace_select">워크스페이스 선택</string>
   <string name="workspace_no_binding">바인딩 없음</string>
   <string name="workspace_manage">작업 공간 관리</string>

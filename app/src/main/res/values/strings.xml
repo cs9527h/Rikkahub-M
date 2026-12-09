@@ -1261,6 +1261,8 @@
   <string name="workspace_terminal_no_tabs">No open terminal tabs</string>
   <string name="extensions_page_workspace">Workspace</string>
   <string name="extensions_page_workspace_desc">Manage local folders the Agent can use</string>
+  <string name="extensions_page_browser">Browser</string>
+  <string name="extensions_page_browser_desc">Browse http/https pages in independent tabs; local files and script URLs are blocked</string>
   <string name="workspace_select">Select Workspace</string>
   <string name="workspace_no_binding">No binding</string>
   <string name="workspace_manage">Manage Workspaces</string>

@@ -1200,6 +1200,8 @@
   <string name="workspace_detail_tool_approval_desc">Wenn aktiviert, muss der Nutzer bestätigen, bevor die KI dieses Tool aufruft</string>
   <string name="extensions_page_workspace">Arbeitsbereich</string>
   <string name="extensions_page_workspace_desc">Lokale Ordner für den Agenten verwalten</string>
+  <string name="extensions_page_browser">Browser</string>
+  <string name="extensions_page_browser_desc">http/https-Seiten in unabhängigen Tabs öffnen; lokale Dateien und Skript-URLs werden blockiert</string>
   <string name="workspace_select">Arbeitsbereich auswählen</string>
   <string name="workspace_no_binding">Keine Bindung</string>
   <string name="workspace_manage">Arbeitsbereiche verwalten</string>

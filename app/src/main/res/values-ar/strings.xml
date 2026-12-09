@@ -497,6 +497,8 @@
   <string name="extensions_page_title">الإضافات</string>
   <string name="extensions_page_workspace">مساحة العمل</string>
   <string name="extensions_page_workspace_desc">إدارة المجلدات المحلية للوكيل</string>
+  <string name="extensions_page_browser">المتصفح</string>
+  <string name="extensions_page_browser_desc">تصفح صفحات http/https في علامات تبويب مستقلة؛ يتم حظر الملفات المحلية وعناوين البرامج النصية</string>
   <string name="favorite_page_no_favorites">لا توجد مفضلات بعد</string>
   <string name="favorite_page_removed">تمت إزالة المفضلة</string>
   <string name="favorite_page_title">المفضلة</string>
