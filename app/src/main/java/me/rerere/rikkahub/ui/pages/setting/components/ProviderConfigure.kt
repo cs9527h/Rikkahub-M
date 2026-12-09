@@ -308,22 +308,40 @@ private fun CardGroupScope.nameItem(
     onValueChange = { onEdit(provider.copyProvider(name = it)) },
 )
 
-@Composable
+// CardGroup 的 DSL 只在非 Composable 上下文收集条目，因此这里必须注册 formItem，
+// 把 remember/弹窗等 Composable 状态放进 content lambda 内，不能在 DSL 函数体里直接调用 Composable。
 private fun CardGroupScope.apiKeyItem(
     apiKey: String,
     onValueChange: (String) -> Unit,
+) = formItem(
+    headlineContent = { Text(stringResource(R.string.setting_provider_page_api_key)) },
 ) {
     val keys = remember(apiKey) { ApiKeyInventory.parse(apiKey) }
     var managerVisible by remember { mutableStateOf(false) }
-    textFieldItem(
-        label = R.string.setting_provider_page_api_key,
-        value = if (keys.size > 1) "已配置 ${keys.size} 个密钥（轮换使用）" else apiKey,
+    var visible by remember { mutableStateOf(false) }
+    val multiple = keys.size > 1
+    OutlinedTextField(
+        // 多密钥时输入框只作汇总展示，避免把汇总文案再解析成密钥；增删统一走管理弹窗。
+        value = if (multiple) "已配置 ${keys.size} 个密钥（轮换使用）" else apiKey,
         onValueChange = { onValueChange(ApiKeyInventory.encode(ApiKeyInventory.parse(it))) },
-        secret = true,
+        modifier = Modifier.fillMaxWidth(),
+        enabled = !multiple,
         maxLines = 3,
+        textStyle = MaterialTheme.typography.bodySmall,
+        visualTransformation = if (!multiple && !visible) PasswordVisualTransformation() else VisualTransformation.None,
         trailingIcon = {
-            IconButton(onClick = { managerVisible = true }) {
-                Icon(HugeIcons.Key01, contentDescription = "管理 API 密钥")
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                if (!multiple) {
+                    IconButton(onClick = { visible = !visible }) {
+                        Icon(
+                            if (visible) HugeIcons.ViewOff else HugeIcons.View,
+                            contentDescription = if (visible) "隐藏 API Key" else "显示 API Key",
+                        )
+                    }
+                }
+                IconButton(onClick = { managerVisible = true }) {
+                    Icon(HugeIcons.Key01, contentDescription = "管理 API 密钥")
+                }
             }
         },
     )
