@@ -36,7 +36,7 @@ class FullMigrationMatrixTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     /** 数据库当前版本；新增迁移时必须一起抬高，矩阵与 schema 目录共用这个数字。 */
-    private val LATEST_VERSION = 45
+    private val LATEST_VERSION = 46
 
     /** 当前最新版本的全部业务表。升级结束后必须一个不少，否则说明有迁移把表删了。 */
     private val expectedTables = listOf(

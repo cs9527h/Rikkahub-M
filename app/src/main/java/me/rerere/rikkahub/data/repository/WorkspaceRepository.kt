@@ -57,6 +57,8 @@ class WorkspaceRepository(
 
     fun listFlow(): Flow<List<WorkspaceEntity>> = dao.listFlow()
 
+    fun listArchivedFlow(): Flow<List<WorkspaceEntity>> = dao.listArchivedFlow()
+
     suspend fun checkIntegrity() = withContext(Dispatchers.IO) {
         val workspaces = dao.getAll()
         for (workspace in workspaces) {
@@ -402,7 +404,22 @@ class WorkspaceRepository(
         taskId: String,
     ): WorkspaceBackgroundCommand = withBackend(id) { it.startBackgroundCommand(command, cwd, taskId) }
 
+    /** 归档：保留工作区文件与配置，只关闭连接并从活动列表移除。 */
+    suspend fun archive(id: String): Boolean = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        val updated = dao.archive(id, now) > 0
+        if (updated) sshPool.close(id)
+        updated
+    }
+
+    suspend fun restore(id: String): Boolean = withContext(Dispatchers.IO) {
+        dao.restore(id, System.currentTimeMillis()) > 0
+    }
+
+    /** 永久删除：只有归档后的工作区允许，调用方必须先确认。 */
     suspend fun delete(id: String): Boolean {
+        val existing = dao.getById(id) ?: return false
+        require(existing.archivedAt != null) { "Archive the workspace before permanent deletion" }
         val workspace = memoryAccess.removeWorkspace(id) ?: return false
         withContext(Dispatchers.IO) {
             sshPool.close(id)
@@ -433,13 +450,15 @@ class WorkspaceRepository(
         return backend.openShell(columns, rows)
     }
 
-    private fun backendOf(workspace: WorkspaceEntity): WorkspaceBackend =
-        if (workspace.isSsh()) {
+    private fun backendOf(workspace: WorkspaceEntity): WorkspaceBackend {
+        require(workspace.archivedAt == null) { "Workspace is archived: ${workspace.id}" }
+        return if (workspace.isSsh()) {
             val settings = workspace.sshSettings() ?: error("SSH workspace config is missing: ${workspace.id}")
             SshWorkspaceBackend(sshPool, workspace.id, settings.toConnectionConfig())
         } else {
             manager.backend(workspace.root, workspace.shellCompatibilityMode, workspace.extraBindMounts())
         }
+    }
 
     private fun SshWorkspaceSettings.toConnectionConfig() = SshConnectionConfig(
         host = host,

@@ -21,6 +21,7 @@ import java.io.File
     indices = [
         Index(value = ["root"], unique = true),
         Index(value = ["updated_at"]),
+        Index(value = ["archived_at"]),
     ],
 )
 data class WorkspaceEntity(
@@ -51,6 +52,9 @@ data class WorkspaceEntity(
     // 挂载进 Rootfs 的共享存储目录 (WorkspaceStorageMount 列表的 JSON), 只对本地工作区生效
     @ColumnInfo("storage_mounts", defaultValue = "[]")
     val storageMounts: String = "[]",
+    /** 非空表示已归档；工作区文件仍保留，可恢复。 */
+    @ColumnInfo("archived_at")
+    val archivedAt: Long? = null,
 ) {
     fun isSsh(): Boolean = type == WorkspaceType.SSH.name
 

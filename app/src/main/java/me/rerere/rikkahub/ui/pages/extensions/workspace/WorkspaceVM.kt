@@ -20,6 +20,9 @@ class WorkspaceVM(
     val workspaces = repository.listFlow()
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
+    val archivedWorkspaces = repository.listArchivedFlow()
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
     fun create(name: String) {
         viewModelScope.launch {
             runCatchingCancellable { repository.create(name) }
@@ -34,7 +37,21 @@ class WorkspaceVM(
         }
     }
 
-    fun delete(workspace: WorkspaceEntity) {
+    fun archive(workspace: WorkspaceEntity) {
+        viewModelScope.launch {
+            terminalSessionManager.closeWorkspace(workspace.root)
+            backgroundShellManager.killWorkspace(workspace.id)
+            repository.archive(workspace.id)
+        }
+    }
+
+    fun restore(workspace: WorkspaceEntity) {
+        viewModelScope.launch {
+            repository.restore(workspace.id)
+        }
+    }
+
+    fun deletePermanently(workspace: WorkspaceEntity) {
         viewModelScope.launch {
             terminalSessionManager.closeWorkspace(workspace.root)
             backgroundShellManager.killWorkspace(workspace.id)
