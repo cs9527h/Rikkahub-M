@@ -88,6 +88,7 @@ import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.CheckList
 import me.rerere.hugeicons.stroke.ComputerTerminal01
 import me.rerere.hugeicons.stroke.Copy01
+import me.rerere.hugeicons.stroke.DashboardSpeed02
 import me.rerere.hugeicons.stroke.Delete01
 import me.rerere.hugeicons.stroke.File02
 import me.rerere.hugeicons.stroke.FileEdit
@@ -235,6 +236,9 @@ fun WorkspaceDetailPage(id: String) {
                     }
                     IconButton(onClick = { navController.navigate(Screen.WorkspaceProjectArtifacts(id)) }) {
                         Icon(HugeIcons.File02, contentDescription = "项目成果")
+                    }
+                    IconButton(onClick = { navController.navigate(Screen.WorkspaceGenUi(id)) }) {
+                        Icon(HugeIcons.DashboardSpeed02, contentDescription = "交互式 UI")
                     }
                     if (state.workspace?.supportsTerminal() == true) {
                         IconButton(onClick = { navController.navigate(Screen.WorkspaceTerminal(id)) }) {
