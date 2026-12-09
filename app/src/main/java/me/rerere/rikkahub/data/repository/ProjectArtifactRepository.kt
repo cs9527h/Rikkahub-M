@@ -24,10 +24,10 @@ class WorkspaceProjectArtifactStorage(
     private val workspaceRepository: WorkspaceRepository,
 ) : ProjectArtifactStorage {
     override suspend fun readText(workspaceId: String, path: String): String =
-        storage.readText(workspaceId, path)
+        workspaceRepository.readText(workspaceId, path)
 
     override suspend fun writeText(workspaceId: String, path: String, text: String, overwrite: Boolean) {
-        storage.writeText(workspaceId, path, text, overwrite)
+        workspaceRepository.writeText(workspaceId, path, text, overwrite)
     }
 }
 
@@ -167,7 +167,7 @@ class ProjectArtifactRepository(
 
     private suspend fun save(workspaceId: String, board: ProjectArtifactBoard) {
         storage.writeText(
-            id = workspaceId,
+            workspaceId = workspaceId,
             path = BOARD_PATH,
             text = JsonInstant.encodeToString(board.normalized()),
             overwrite = true,
