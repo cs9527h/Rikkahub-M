@@ -75,7 +75,7 @@
 | RM3-034 | 项目工作空间 | 文件目录树：路径规范、搜索、引用和容量显示。 | **代码完成** | Workspace 文件树/搜索/容量 | 2.5 已有入口，待 3.0 复核 | — | — | 补路径规范与引用 |
 | RM3-035 | 项目工作空间 | 文件操作：创建、上传、修改、移动、删除有权限和原子性。 | **代码完成** | Workspace 文件创建/上传/修改/移动/删除 | 2.5 已有入口，待 3.0 复核 | — | — | 补原子性与权限测试 |
 | RM3-036 | 项目工作空间 | 任务清单：状态、依赖、取消及重新打开后恢复。 | **自动化验证通过** | `ProjectTaskBoardPage.kt`、`ProjectTaskRepository.kt`、`ProjectTask.kt`；工作区 `.rikkahub/project-tasks.json` | 工作区详情 →「项目任务」 | #854 / `6d0725923` | `48232969260`；`ProjectTaskBoardTest` 3 例；发布构建+仪器化+升级验证通过 | 新增任务模型与看板 |
-| RM3-037 | 项目工作空间 | 成果管理：报告、代码、生成物有来源及版本。 | **代码完成** | `ProjectArtifact.kt`、`ProjectArtifactRepository.kt`、`ProjectArtifactsPage.kt`；`.rikkahub/project-artifacts.json` + 文本快照 | 工作区详情 →「项目成果」 | #855 / `1efb01428` | `48247918404`；`ProjectArtifactBoardTest` 4 例、`ProjectArtifactSnapshotTest` 3 例 | 二进制成果版本与回滚、成果来源任务/消息关联尚未完成 |
+| RM3-037 | 项目工作空间 | 成果管理：报告、代码、生成物有来源及版本。 | **代码完成** | `ProjectArtifact.kt`、`ProjectArtifactRepository.kt`、`ProjectArtifactsPage.kt`；`.rikkahub/project-artifacts.json` + 文本快照 | 工作区详情 →「项目成果」 | #855 / `1efb01428` | `48250467134`；`ProjectArtifactBoardTest` 4 例、`ProjectArtifactSnapshotTest` 3 例 | 二进制成果版本与回滚、成果来源任务/消息关联尚未完成 |
 | RM3-038 | 项目工作空间 | 文件版本回滚：保留变更历史，冲突不覆盖用户编辑。 | **开发中** | 文本成果已可保存独立快照并回读校验；二进制无快照 | 工作区详情 →「项目成果」→ 版本按钮 | #855 / `1efb01428` | 同上；快照 SHA-256 回读校验 | 二进制版本、回滚入口、文件编辑自动版本尚未完成 |
 | RM3-039 | 项目工作空间 | 模板复制迁移：项目身份重建、路径重映射、凭据选择与校验。 | **未开发** | 无项目模板复制/迁移 | 未接入 | — | — | 新增模板与路径重映射 |
 | RM3-040 | 项目工作空间 | 项目全链路：记忆、文件、会话、任务和成果端到端联动。 | **开发中** | 记忆/文件/会话可联动；任务/成果缺失 | 未接入 | — | — | 补全链路 |
@@ -168,7 +168,7 @@
 - 3.0.0 APK：19,725,365 B，SHA-256 `7b1aad9dfd43a198e1b285848f21481b5ce8c500b07d81ab1c5b788ba0af2249`。
 - 3.0.0 国内源：`https://8.133.167.195/updates/manifest.json` 已含 3.0.0，大小/哈希与 GitHub 一致。
 - 3.x 全量分支：`feat/rm-3.1-full`，PR #855（Draft，禁止提前合并/发布）。
-- 3.x 批次 1 CI：`48247918404`（Build, test and lint 通过，12m0s）。
+- 3.x 批次 1 CI：`48250467134`（Build, test and lint 通过，12m0s）。
 
 ## 4. 禁止事项
 

@@ -45,7 +45,7 @@
 
 - RM3-037 项目成果登记：`.rikkahub/project-artifacts.json` + 工作区「项目成果」入口；支持登记、删除、来源路径与 SHA-256。
 - RM3-038 文本成果版本链：每次保存写入 `.rikkahub/artifacts/<id>/vN-*` 快照，版本按钮可回读并校验 SHA-256。
-- 批次证据：PR #855、commit `1efb01428`、CI `48247918404`（Build, test and lint 通过）。
+- 批次证据：PR #855、commit `1efb01428`、CI `48250467134`（Build, test and lint 通过）。
 - 边界：二进制成果只登记不承诺回滚；完整二进制版本与项目模板尚未完成。
 
 ## 5. 已知客观阻塞
