@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,7 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.unit.dp
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Add01
 import me.rerere.hugeicons.stroke.ArrowLeft01
@@ -42,6 +40,8 @@ import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.Earth
 import me.rerere.hugeicons.stroke.Refresh01
 import me.rerere.rikkahub.ui.components.nav.BackButton
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.ui.webview.WebContent
 import me.rerere.ui.webview.WebView
@@ -178,8 +178,8 @@ fun BrowserPage() {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    .padding(horizontal = RmSpace.Sm.value),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = { state.goBack() }, enabled = state.canGoBack) {
@@ -210,8 +210,8 @@ fun BrowserPage() {
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .padding(RmSpace.Sm.value),
+                horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
             ) {
                 tabs.forEach { tab ->
                     val selected = tab.id == activeId
@@ -221,13 +221,13 @@ fun BrowserPage() {
                             urlText = tab.url
                             editing = false
                         },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RmTheme.shapes.rounded(RmTheme.shapes.container),
                         color = if (selected) MaterialTheme.colorScheme.primaryContainer
                         else MaterialTheme.colorScheme.surfaceContainer,
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                            modifier = Modifier.padding(start = RmSpace.Md.value, end = RmSpace.Xs.value, top = RmSpace.Xs.value, bottom = RmSpace.Xs.value),
                         ) {
                             Text(
                                 tab.title.take(18),
@@ -235,7 +235,7 @@ fun BrowserPage() {
                                 maxLines = 1,
                             )
                             if (tabs.size > 1) {
-                                IconButton(onClick = { closeTab(tab) }, modifier = Modifier.padding(start = 2.dp)) {
+                                IconButton(onClick = { closeTab(tab) }, modifier = Modifier.padding(start = RmSpace.Hairline.value)) {
                                     Icon(HugeIcons.Cancel01, contentDescription = "关闭标签")
                                 }
                             }
