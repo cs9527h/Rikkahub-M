@@ -3,6 +3,7 @@ package me.rerere.rikkahub.data.ai.tools
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -11,6 +12,7 @@ import me.rerere.ai.core.Tool
 import me.rerere.ai.ui.DiffMetadata
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.toMetadata
+import me.rerere.rikkahub.data.document.StructuredDocumentWriter
 import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.service.BackgroundShellManager
@@ -30,12 +32,14 @@ private const val MAX_READ_FILE_BYTES = 8L * 1024 * 1024
 val WorkspaceToolDefaultApprovals: Map<String, Boolean> = mapOf(
     "workspace_read_file" to false,
     "workspace_write_file" to false,
+    "workspace_write_data" to false,
     "workspace_edit_file" to false,
     "workspace_shell" to true,
 )
 
 /** 直接写文件的工具, 只在支持 [WorkspaceCapabilities.fileWriteTools] 的工作区提供 */
-val WorkspaceFileWriteToolNames: Set<String> = setOf("workspace_write_file", "workspace_edit_file")
+val WorkspaceFileWriteToolNames: Set<String> =
+    setOf("workspace_write_file", "workspace_write_data", "workspace_edit_file")
 
 fun resolveWorkspaceToolApproval(name: String, overrides: Map<String, Boolean>): Boolean =
     overrides[name] ?: WorkspaceToolDefaultApprovals[name] ?: false
@@ -63,6 +67,7 @@ suspend fun createWorkspaceTools(
         add(createReadFileTool(workspaceId, layout, ::needsApproval, workspaceRepository))
         if (workspace.capabilities().fileWriteTools) {
             add(createWriteFileTool(workspaceId, layout, ::needsApproval, workspaceRepository))
+            add(createWriteDataTool(workspaceId, layout, ::needsApproval, workspaceRepository))
             add(createEditFileTool(workspaceId, layout, ::needsApproval, workspaceRepository))
         }
         add(createShellTool(workspaceId, layout, ::needsApproval, workspaceRepository, shellCwd, background))
@@ -153,6 +158,95 @@ private fun createWriteFileTool(
         val params = it.jsonObject
         val path = requireWorkspaceFilePath(params.absolutePath("path"))
         val text = params.string("text") ?: error("text is required")
+        val overwrite = params["overwrite"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: true
+        val entry = workspaceRepository.writeAbsoluteText(workspaceId, path, text, overwrite)
+        listOf(UIMessagePart.Text(entry.toJson().toString()))
+    },
+)
+
+private fun createWriteDataTool(
+    workspaceId: String,
+    layout: WorkspaceLayout,
+    needsApproval: (String) -> Boolean,
+    workspaceRepository: WorkspaceRepository,
+) = Tool(
+    name = "workspace_write_data",
+    description = """
+        Create CSV, Markdown table, or pretty-printed JSON in the bound workspace. CSV follows RFC 4180 quoting;
+        Markdown escapes pipes/newlines; JSON is parsed before writing so invalid input is rejected instead of saved.
+        Paths must be absolute inside Rootfs. Use ${layout.workspaceDir} for the workspace files area.
+    """.trimIndent().replace("\n", " "),
+    parameters = {
+        InputSchema.Obj(
+            properties = buildJsonObject {
+                putPathProperty(layout, required = true)
+                put("format", buildJsonObject {
+                    put("type", "string")
+                    put("enum", kotlinx.serialization.json.buildJsonArray {
+                        add(kotlinx.serialization.json.JsonPrimitive("csv"))
+                        add(kotlinx.serialization.json.JsonPrimitive("markdown"))
+                        add(kotlinx.serialization.json.JsonPrimitive("json"))
+                    })
+                    put("description", "Output format")
+                })
+                put("headers", buildJsonObject {
+                    put("type", "array")
+                    put("description", "Column headers for csv/markdown")
+                    put("items", buildJsonObject { put("type", "string") })
+                })
+                put("rows", buildJsonObject {
+                    put("type", "array")
+                    put("description", "Rows for csv/markdown; each row is an array of strings")
+                    put("items", buildJsonObject {
+                        put("type", "array")
+                        put("items", buildJsonObject { put("type", "string") })
+                    })
+                })
+                put("json", buildJsonObject {
+                    put("type", "string")
+                    put("description", "Raw JSON text for format=json; it is parsed and pretty-printed")
+                })
+                put("title", buildJsonObject {
+                    put("type", "string")
+                    put("description", "Optional Markdown heading for format=markdown")
+                })
+                put("overwrite", buildJsonObject {
+                    put("type", "boolean")
+                    put("description", "Whether to overwrite an existing file. Defaults to true.")
+                })
+            },
+            required = listOf("path", "format"),
+        )
+    },
+    needsApproval = { needsApproval("workspace_write_data") || it.pathOutsideWritableRoots(layout, "path") },
+    sideEffects = true,
+    execute = {
+        val params = it.jsonObject
+        val path = requireWorkspaceFilePath(params.absolutePath("path"))
+        val format = params.string("format")?.trim()?.lowercase() ?: error("format is required")
+        val text = when (format) {
+            "csv" -> {
+                val headers = params.stringArray("headers")
+                require(headers.isNotEmpty()) { "headers are required for csv" }
+                StructuredDocumentWriter.csv(headers, params.stringRows("rows"))
+            }
+
+            "markdown" -> {
+                val headers = params.stringArray("headers")
+                require(headers.isNotEmpty()) { "headers are required for markdown" }
+                StructuredDocumentWriter.markdownTable(
+                    title = params.string("title").orEmpty(),
+                    headers = headers,
+                    rows = params.stringRows("rows"),
+                )
+            }
+
+            "json" -> StructuredDocumentWriter.prettyJson(
+                params.string("json") ?: error("json is required for format=json"),
+            )
+
+            else -> error("Unsupported format: $format")
+        }
         val overwrite = params["overwrite"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: true
         val entry = workspaceRepository.writeAbsoluteText(workspaceId, path, text, overwrite)
         listOf(UIMessagePart.Text(entry.toJson().toString()))
@@ -472,6 +566,12 @@ private suspend fun WorkspaceRepository.readImageInRootfs(
         ),
     )
 }
+
+private fun kotlinx.serialization.json.JsonObject.stringArray(name: String): List<String> =
+    this[name]?.jsonArray?.map { it.jsonPrimitive.content } ?: emptyList()
+
+private fun kotlinx.serialization.json.JsonObject.stringRows(name: String): List<List<String>> =
+    this[name]?.jsonArray?.map { row -> row.jsonArray.map { it.jsonPrimitive.content } } ?: emptyList()
 
 private fun kotlinx.serialization.json.JsonObject.absolutePath(name: String): String {
     val path = string(name)?.replace('\\', '/')?.trim() ?: error("$name is required")
