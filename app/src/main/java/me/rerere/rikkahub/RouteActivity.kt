@@ -106,6 +106,7 @@ import me.rerere.rikkahub.ui.pages.extensions.skills.SkillDetailPage
 import me.rerere.rikkahub.ui.pages.memory.MemoryCenterPage
 import me.rerere.rikkahub.ui.pages.memory.MemoryFilePage
 import me.rerere.rikkahub.ui.pages.extensions.skills.SkillsPage
+import me.rerere.rikkahub.ui.pages.extensions.workspace.ProjectTaskBoardPage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspacePage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceDetailPage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceFileEditorPage
@@ -703,6 +704,10 @@ class RouteActivity : ComponentActivity() {
                                 WorkspaceDetailPage(key.id)
                             }
 
+                            entry<Screen.WorkspaceProjectTasks> { key ->
+                                ProjectTaskBoardPage(key.id)
+                            }
+
                             entry<Screen.WorkspaceTerminal> { key ->
                                 WorkspaceTerminalPage(key.id)
                             }
@@ -983,6 +988,9 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data class WorkspaceDetail(val id: String) : Screen
+
+    @Serializable
+    data class WorkspaceProjectTasks(val id: String) : Screen
 
     @Serializable
     data class WorkspaceTerminal(val id: String) : Screen

@@ -1,8 +1,8 @@
 {
-  "version": "2.5.0",
+  "version": "3.0.0",
   "measured": false,
-  "physicalDeviceStatus": "single_sample_inherited",
-  "source": "云端模拟器证据沿用 2.4.0；2.5.0 真机 P50 未测",
+  "physicalDeviceStatus": "unmeasured_for_3.0.0",
+  "source": "3.0.0 未取得新的真机样本；沿用历史单次样本只作数量级参照",
   "device": "Xiaomi 24129PN74C · Android API 37 · arm64-v8a · 8 核 · 120Hz · RAM 15113MB",
   "buildType": "release",
   "thresholdPercent": 10,
@@ -12,8 +12,13 @@
     "nativeHeapMb": 28,
     "ramAvailMb": 5453
   },
-  "note": "2.5.0 发布前未取得新的真机样本：metrics 仍是历史单次样本，只用于数量级对比，不能当作 2.5.0 的性能结论。真机帧率/启动/耗电验收按用户 2026-12-05 批准的验收政策延期。",
+  "note": "3.0.0 新增项目任务板，属于工作区文件读写与列表 UI，未新增启动主路径；发布前未做真机复测，不能当作 3.0.0 性能结论。",
   "versionHistory": [
+    {
+      "version": "3.0.0",
+      "measured": "unmeasured",
+      "source": "项目任务板：工作区 JSON 读写与 Compose 列表，无新增启动主路径；真机未复测"
+    },
     {
       "version": "2.3.1",
       "measured": "partial",
