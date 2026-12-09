@@ -31,6 +31,16 @@ class LocalWorkspaceBackend(
         return manager.writeText(root, path, text, overwrite)
     }
 
+    override fun createDirectory(area: WorkspaceStorageArea, path: String): WorkspaceFileEntry {
+        manager.ensureWorkspace(root)
+        return manager.createDirectory(root, path, area)
+    }
+
+    override fun moveFile(area: WorkspaceStorageArea, sourcePath: String, targetPath: String): WorkspaceFileEntry {
+        manager.ensureWorkspace(root)
+        return manager.moveFile(root, sourcePath, targetPath, area)
+    }
+
     override fun importFile(
         area: WorkspaceStorageArea,
         destinationPath: String,

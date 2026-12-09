@@ -100,6 +100,19 @@ class WorkspaceManager(
         charset: Charset = StandardCharsets.UTF_8,
     ): WorkspaceFileEntry = fileSystem.writeText(filesDir(root), path, text, overwrite, charset)
 
+    fun createDirectory(
+        root: String,
+        path: String,
+        area: WorkspaceStorageArea = WorkspaceStorageArea.FILES,
+    ): WorkspaceFileEntry = fileSystem.createDirectory(areaDir(root, area), path)
+
+    fun moveFile(
+        root: String,
+        sourcePath: String,
+        targetPath: String,
+        area: WorkspaceStorageArea = WorkspaceStorageArea.FILES,
+    ): WorkspaceFileEntry = fileSystem.move(areaDir(root, area), sourcePath, targetPath)
+
     fun importFile(
         root: String,
         destinationPath: String,

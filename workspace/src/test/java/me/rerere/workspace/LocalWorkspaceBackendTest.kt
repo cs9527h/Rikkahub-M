@@ -2,6 +2,7 @@ package me.rerere.workspace
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -54,6 +55,26 @@ class LocalWorkspaceBackendTest {
         assertEquals("", layout.relativeToWorkspace("/workspace"))
         assertEquals("src", layout.relativeToWorkspace("/workspace/src"))
         assertEquals("src", layout.relativeToWorkspace("src"))
+    }
+
+    @Test
+    fun backendCreatesDirectoryAndRenamesFileWithoutOverwrite() {
+        val (manager, _) = createManager()
+        manager.ensureWorkspace(root)
+        val backend = LocalWorkspaceBackend(manager, root)
+        backend.writeText("a.txt", "v1", overwrite = false)
+        val dir = backend.createDirectory(WorkspaceStorageArea.FILES, "docs")
+        assertTrue(dir.isDirectory)
+        val renamed = backend.moveFile(WorkspaceStorageArea.FILES, "a.txt", "docs/b.txt")
+        assertEquals("docs/b.txt", renamed.path)
+        assertEquals("v1", backend.readText("docs/b.txt"))
+        assertFalse(File(manager.workspaceDir(root), "a.txt").exists())
+        assertThrows(IllegalArgumentException::class.java) {
+            backend.moveFile(WorkspaceStorageArea.FILES, "docs/b.txt", "docs/b.txt")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            backend.createDirectory(WorkspaceStorageArea.FILES, "../escape")
+        }
     }
 
     @Test

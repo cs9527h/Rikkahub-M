@@ -196,6 +196,46 @@ class WorkspaceDetailVM(
         }
     }
 
+    fun createDirectory(name: String) {
+        val clean = name.trim()
+        if (clean.isBlank() || clean.contains('/') || clean.contains('\\') || clean == "." || clean == "..") {
+            _state.update { it.copy(error = "目录名不能为空，也不能包含 /、\\ 或 ..") }
+            return
+        }
+        viewModelScope.launch {
+            val target = state.value.path.trim('/').let { if (it.isBlank()) clean else "$it/$clean" }
+            runCatchingCancellable {
+                repository.createDirectory(id, state.value.area, target)
+            }.onSuccess {
+                refresh()
+            }.onFailure { error ->
+                Log.e("WorkspaceDetailVM", formatExceptionForLog("Workspace.createDirectory", error))
+                _state.update { it.copy(error = error.message ?: "新建目录失败") }
+            }
+        }
+    }
+
+    fun rename(entry: WorkspaceFileEntry, newName: String) {
+        val clean = newName.trim()
+        if (clean.isBlank() || clean.contains('/') || clean.contains('\\') || clean == "." || clean == "..") {
+            _state.update { it.copy(error = "名称不能为空，也不能包含 /、\\ 或 ..") }
+            return
+        }
+        viewModelScope.launch {
+            val parent = entry.path.substringBeforeLast('/', "")
+            val target = if (parent.isBlank()) clean else "$parent/$clean"
+            if (target == entry.path) return@launch
+            runCatchingCancellable {
+                repository.moveFile(id, state.value.area, entry.path, target)
+            }.onSuccess {
+                refresh()
+            }.onFailure { error ->
+                Log.e("WorkspaceDetailVM", formatExceptionForLog("Workspace.rename", error))
+                _state.update { it.copy(error = error.message ?: "重命名失败") }
+            }
+        }
+    }
+
     fun delete(entry: WorkspaceFileEntry) {
         viewModelScope.launch {
             runCatchingCancellable {

@@ -270,6 +270,19 @@ class WorkspaceRepository(
         overwrite: Boolean,
     ): WorkspaceFileEntry = withBackend(id) { it.writeText(path, text, overwrite) }
 
+    suspend fun createDirectory(
+        id: String,
+        area: WorkspaceStorageArea,
+        path: String,
+    ): WorkspaceFileEntry = withBackend(id) { it.createDirectory(area, path) }
+
+    suspend fun moveFile(
+        id: String,
+        area: WorkspaceStorageArea,
+        sourcePath: String,
+        targetPath: String,
+    ): WorkspaceFileEntry = withBackend(id) { it.moveFile(area, sourcePath, targetPath) }
+
     /**
      * 读取文本用于应用内预览/编辑, 支持两个存储区.
      * FILES 区走 [WorkspaceBackend.readText] (自带大小保护); LINUX 区通过 exportFile 读入内存,
