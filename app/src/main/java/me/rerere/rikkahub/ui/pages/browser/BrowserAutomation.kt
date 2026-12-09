@@ -87,7 +87,7 @@ object BrowserExtraction {
 }
 
 object BrowserAutomationScripts {
-    const val EXTRACT_DOCUMENT = """
+    val EXTRACT_DOCUMENT = """
         (function(){
           const MAX = 200000;
           const body = document.body;
@@ -114,7 +114,7 @@ object BrowserAutomationScripts {
         return "window.scrollTo({top:$top,behavior:'smooth'});"
     }
 
-    const val SCAN_ELEMENTS = """
+    val SCAN_ELEMENTS = """
         (function(){
           const page = document.documentElement.dataset.rikkaPageId || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
           document.documentElement.dataset.rikkaPageId = page;
