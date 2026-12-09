@@ -24,8 +24,8 @@
 |---|---:|
 
 | 未开发 | 38 |
-| 开发中 | 56 |
-| 代码完成 | 25 |
+| 开发中 | 55 |
+| 代码完成 | 26 |
 | 自动化验证通过 | 1 |
 | 待真实环境验收 | 0 |
 | 最终验收完成 | 0 |
@@ -73,7 +73,7 @@
 | RM3-032 | 项目工作空间 | 多会话多助手：同项目共享授权资料，跨项目隔离。 | **代码完成** | Workspace 绑定多会话/助手 | 2.5 已有入口，待 3.0 复核 | — | — | 补跨项目隔离测试 |
 | RM3-033 | 项目工作空间 | 项目提示词知识与权限：配置继承顺序可见，变更影响明确。 | **开发中** | Workspace/助手提示词与权限已有；继承顺序不直观 | 未接入 | — | — | 补配置影响预览 |
 | RM3-034 | 项目工作空间 | 文件目录树：路径规范、搜索、引用和容量显示。 | **开发中** | Workspace 文件树/搜索/容量 | 2.5 已有入口，待 3.0 复核 | — | — | 补路径规范与引用 |
-| RM3-035 | 项目工作空间 | 文件操作：创建、上传、修改、移动、删除有权限和原子性。 | **开发中** | Workspace 文件创建/上传/修改/移动/删除 | 2.5 已有入口，待 3.0 复核 | — | — | 补原子性与权限测试 |
+| RM3-035 | 项目工作空间 | 文件操作：创建、上传、修改、移动、删除有权限和原子性。 | **代码完成** | `WorkspaceFileSystem.createDirectory/move`、`WorkspaceBackend.createDirectory/moveFile`、Local/SSH 实现、`WorkspaceRepository`、`WorkspaceDetailPage/VM` | 工作区详情 → 文件页顶部「新建文件夹」、文件菜单「重命名」 | #855 / `9e1ab0f95` | `48265248315`；`WorkspaceFileSystemBoundaryTest` 新增目录拒绝用例、`LocalWorkspaceBackendTest` 新增建目录+拒绝覆盖重命名用例 | 跨目录移动 UI、权限位与冲突合并尚未实现 |
 | RM3-036 | 项目工作空间 | 任务清单：状态、依赖、取消及重新打开后恢复。 | **自动化验证通过** | `ProjectTaskBoardPage.kt`、`ProjectTaskRepository.kt`、`ProjectTask.kt`；工作区 `.rikkahub/project-tasks.json` | 工作区详情 →「项目任务」 | #854 / `6d0725923` | `48232969260`；`ProjectTaskBoardTest` 3 例；发布构建+仪器化+升级验证通过 | 新增任务模型与看板 |
 | RM3-037 | 项目工作空间 | 成果管理：报告、代码、生成物有来源及版本。 | **代码完成** | `ProjectArtifact.kt`、`ProjectArtifactRepository.kt`、`ProjectArtifactsPage.kt`；`.rikkahub/project-artifacts.json` + 文本快照 | 工作区详情 →「项目成果」 | #855 / `1efb01428` | `48250467134`；`ProjectArtifactBoardTest` 4 例、`ProjectArtifactSnapshotTest` 3 例 | 二进制成果版本与回滚、成果来源任务/消息关联尚未完成 |
 | RM3-038 | 项目工作空间 | 文件版本回滚：保留变更历史，冲突不覆盖用户编辑。 | **开发中** | 文本成果已可保存独立快照并回读校验；二进制无快照 | 工作区详情 →「项目成果」→ 版本按钮 | #855 / `1efb01428` | 同上；快照 SHA-256 回读校验 | 二进制版本、回滚入口、文件编辑自动版本尚未完成 |

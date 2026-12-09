@@ -8,7 +8,7 @@ Built with Jetpack Compose, Kotlin, and follows Material 3 Expressive (MD3 Expre
 
 ## Planning Status（2026-12-09）
 
-- 当前正式基线是 **2.5.0**（2026-12-08 发布，APK 19,725,309 B）。2.1.0 时代的 85 项与 3.0 规划中的部分能力已在 2.5 落地，引用旧计划时必须先按 2.5 现状重算。
+- 当前正式基线是 **3.0.0**（2026-12-09 发布，APK 19,725,365 B，SHA-256 `7b1aad9d…af2249`）。3.x 全量开发仍在 `feat/rm-3.1-full`，3.1 尚未定版本号、未构建候选 APK。
 - 3.0 完整恢复与核查见 `docs/RM_3.0.0_REQUIREMENTS.md`（调查分支 `docs/rm300-requirements-recovery`）。原始冻结计划仍在 `docs/OPTIMIZATION_PLAN_3.0.md`（`17b36bd77`，120 项、12 模块）。
 - **3.x 全量交付已获用户批准。** 已发布 3.0.0 只含项目任务最小闭环；当前全量分支 `feat/rm-3.1-full`（Draft PR #855），目标 RM3-001～120。唯一台账 `docs/RM3_DELIVERY_LEDGER.md`，执行章程 `docs/RM3_PROGRAM.md`。
 - **3.x 发布边界：** 120 项完成、独立验收、用户书面批准前，不公开发布中间 APK、不同步国内更新源、不改 README 正式版；最终版本从 3.x 未使用号中选择，versionCode 必须 >106。
