@@ -148,13 +148,15 @@ import java.io.File
 
 private enum class WorkspaceDetailTab(
     override val icon: ImageVector,
-    @param:StringRes private val labelRes: Int,
+    @param:StringRes private val labelRes: Int = 0,
+    private val labelText: String? = null,
 ) : PagerTab {
+    OVERVIEW(HugeIcons.DashboardSpeed02, labelText = "总览"),
     BASIC(HugeIcons.Settings03, R.string.workspace_detail_tab_basic),
     FILES(HugeIcons.File02, R.string.workspace_detail_tab_files);
 
     override val label: String
-        @Composable get() = stringResource(labelRes)
+        @Composable get() = labelText ?: stringResource(labelRes)
 }
 
 @Composable
@@ -271,6 +273,18 @@ fun WorkspaceDetailPage(id: String) {
                     .weight(1f),
             ) { page ->
                 when (WorkspaceDetailTab.entries[page]) {
+                    WorkspaceDetailTab.OVERVIEW -> WorkspaceOverviewPage(
+                        id = id,
+                        workspace = state.workspace,
+                        onOpenTasks = { navController.navigate(Screen.WorkspaceProjectTasks(id)) },
+                        onOpenArtifacts = { navController.navigate(Screen.WorkspaceProjectArtifacts(id)) },
+                        onOpenGenUi = { navController.navigate(Screen.WorkspaceGenUi(id)) },
+                        onOpenMemory = { assistantId ->
+                            navController.navigate(Screen.MemoryCenter(assistantId = assistantId))
+                        },
+                        onOpenAssistant = { assistantId -> navController.navigate(Screen.AssistantDetail(assistantId)) },
+                    )
+
                     WorkspaceDetailTab.BASIC -> WorkspaceBasicPage(
                         workspace = state.workspace,
                         installProgress = installProgress,
