@@ -27,6 +27,8 @@ data class ProjectArtifact(
     val id: String = Uuid.random().toString(),
     val title: String,
     val sourcePath: String,
+    /** 可选的来源任务；空串表示手工登记。 */
+    val sourceTaskId: String = "",
     val versions: List<ProjectArtifactVersion> = emptyList(),
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
@@ -36,6 +38,7 @@ data class ProjectArtifact(
     fun normalized(): ProjectArtifact = copy(
         title = title.trim(),
         sourcePath = sourcePath.trim().removePrefix("/"),
+        sourceTaskId = sourceTaskId.trim(),
         versions = versions.sortedBy { it.version },
     )
 

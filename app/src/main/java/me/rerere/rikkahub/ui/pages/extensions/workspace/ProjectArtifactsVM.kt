@@ -8,7 +8,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import me.rerere.rikkahub.data.model.ProjectArtifactBoard
+import me.rerere.rikkahub.data.model.ProjectTask
 import me.rerere.rikkahub.data.repository.ProjectArtifactRepository
+import me.rerere.rikkahub.data.repository.ProjectTaskRepository
 
 data class ArtifactPreview(
     val artifactId: String,
@@ -21,6 +23,7 @@ data class ProjectArtifactsState(
     val loading: Boolean = true,
     val saving: Boolean = false,
     val board: ProjectArtifactBoard = ProjectArtifactBoard(),
+    val tasks: List<ProjectTask> = emptyList(),
     val error: String? = null,
     val preview: ArtifactPreview? = null,
     val previewLoading: Boolean = false,
@@ -29,6 +32,7 @@ data class ProjectArtifactsState(
 class ProjectArtifactsVM(
     private val workspaceId: String,
     private val repository: ProjectArtifactRepository,
+    private val taskRepository: ProjectTaskRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ProjectArtifactsState())
     val state = _state.asStateFlow()
@@ -39,7 +43,9 @@ class ProjectArtifactsVM(
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
             try {
-                _state.update { it.copy(loading = false, board = repository.load(workspaceId)) }
+                val board = repository.load(workspaceId)
+                val tasks = runCatching { taskRepository.load(workspaceId).tasks }.getOrDefault(emptyList())
+                _state.update { it.copy(loading = false, board = board, tasks = tasks) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -48,11 +54,11 @@ class ProjectArtifactsVM(
         }
     }
 
-    fun create(title: String, sourcePath: String) {
+    fun create(title: String, sourcePath: String, sourceTaskId: String = "") {
         viewModelScope.launch {
             _state.update { it.copy(saving = true, error = null) }
             try {
-                val board = repository.create(workspaceId, title, sourcePath)
+                val board = repository.create(workspaceId, title, sourcePath, sourceTaskId)
                 _state.update { it.copy(saving = false, board = board) }
             } catch (e: CancellationException) {
                 throw e

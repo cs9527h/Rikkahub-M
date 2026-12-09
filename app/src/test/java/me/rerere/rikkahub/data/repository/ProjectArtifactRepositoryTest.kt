@@ -41,6 +41,16 @@ class ProjectArtifactRepositoryTest {
     }
 
     @Test
+    fun createRecordsOptionalSourceTask() = runTest {
+        val storage = FakeStorage()
+        storage.writeText("w", "docs/spec.md", "v1", overwrite = true)
+        val repository = ProjectArtifactRepository(storage)
+        val artifact = repository.create("w", "规格", "docs/spec.md", "  task-1  ").artifacts.single()
+        assertEquals("task-1", artifact.sourceTaskId)
+        assertEquals("docs/spec.md", artifact.sourcePath)
+    }
+
+    @Test
     fun restoreUsesLatestSnapshotContentAndKeepsHistory() = runTest {
         val storage = FakeStorage()
         storage.writeText("w", "docs/readme.md", "first", overwrite = true)

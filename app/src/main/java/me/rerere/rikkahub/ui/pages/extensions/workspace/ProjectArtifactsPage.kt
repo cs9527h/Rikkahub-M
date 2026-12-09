@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,6 +39,7 @@ import me.rerere.hugeicons.stroke.Add01
 import me.rerere.hugeicons.stroke.Delete01
 import me.rerere.hugeicons.stroke.Refresh01
 import me.rerere.rikkahub.data.model.ProjectArtifact
+import me.rerere.rikkahub.data.model.ProjectTask
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.RmSpace
@@ -102,6 +104,7 @@ fun ProjectArtifactsPage(workspaceId: String) {
                     ArtifactCard(
                         artifact = artifact,
                         enabled = !state.saving,
+                        sourceTaskTitle = state.tasks.firstOrNull { it.id == artifact.sourceTaskId }?.title,
                         onNewVersion = { vm.createVersion(artifact.id) },
                         onPreview = { version -> vm.preview(artifact.id, version) },
                         onDelete = { vm.delete(artifact.id) },
@@ -113,9 +116,10 @@ fun ProjectArtifactsPage(workspaceId: String) {
 
     if (showAdd) {
         AddArtifactDialog(
+            tasks = state.tasks,
             onDismiss = { showAdd = false },
-            onConfirm = { title, path ->
-                vm.create(title, path)
+            onConfirm = { title, path, taskId ->
+                vm.create(title, path, taskId)
                 showAdd = false
             },
         )
@@ -170,6 +174,7 @@ fun ProjectArtifactsPage(workspaceId: String) {
 @Composable
 private fun ArtifactCard(
     artifact: ProjectArtifact,
+    sourceTaskTitle: String?,
     enabled: Boolean,
     onNewVersion: () -> Unit,
     onPreview: (Int) -> Unit,
@@ -205,6 +210,11 @@ private fun ArtifactCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Text(
+                text = sourceTaskTitle?.let { "来源任务：$it" } ?: "来源：手工登记",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
@@ -223,11 +233,13 @@ private fun ArtifactCard(
 
 @Composable
 private fun AddArtifactDialog(
+    tasks: List<ProjectTask>,
     onDismiss: () -> Unit,
-    onConfirm: (title: String, path: String) -> Unit,
+    onConfirm: (title: String, path: String, taskId: String) -> Unit,
 ) {
     var title by remember { mutableStateOf("") }
     var path by remember { mutableStateOf("") }
+    var selectedTaskId by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("登记项目成果") },
@@ -247,6 +259,28 @@ private fun AddArtifactDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Text(
+                    "来源任务（可选）",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value),
+                ) {
+                    FilterChip(
+                        selected = selectedTaskId.isEmpty(),
+                        onClick = { selectedTaskId = "" },
+                        label = { Text("手工登记") },
+                    )
+                    tasks.forEach { task ->
+                        FilterChip(
+                            selected = selectedTaskId == task.id,
+                            onClick = { selectedTaskId = task.id },
+                            label = { Text(task.title, maxLines = 1) },
+                        )
+                    }
+                }
                 Text(
                     "当前只支持文本成果快照，每次保存都会写入独立快照并校验 SHA-256。",
                     style = MaterialTheme.typography.bodySmall,

@@ -50,6 +50,7 @@ class ProjectArtifactRepository(
         workspaceId: String,
         title: String,
         sourcePath: String,
+        sourceTaskId: String = "",
     ): ProjectArtifactBoard {
         val cleanTitle = title.trim()
         require(cleanTitle.isNotEmpty()) { "成果标题不能为空" }
@@ -59,7 +60,11 @@ class ProjectArtifactRepository(
 
         val text = storage.readText(workspaceId, source)
         val now = System.currentTimeMillis()
-        val artifact = ProjectArtifact(title = cleanTitle, sourcePath = source)
+        val artifact = ProjectArtifact(
+            title = cleanTitle,
+            sourcePath = source,
+            sourceTaskId = sourceTaskId.trim(),
+        )
         val version = snapshot(workspaceId, artifact, versionNumber = 1, sourcePath = source, text = text, now = now)
         val board = load(workspaceId).upsert(artifact.withVersion(version, now))
         save(workspaceId, board)
