@@ -222,6 +222,9 @@ fun WorkspaceDetailPage(id: String) {
                     IconButton(onClick = { vm.refresh() }) {
                         Icon(HugeIcons.Refresh01, contentDescription = null)
                     }
+                    IconButton(onClick = { navController.navigate(Screen.WorkspaceProjectTasks(id)) }) {
+                        Icon(HugeIcons.CheckList, contentDescription = "项目任务")
+                    }
                     if (state.workspace?.supportsTerminal() == true) {
                         IconButton(onClick = { navController.navigate(Screen.WorkspaceTerminal(id)) }) {
                             Icon(HugeIcons.ComputerTerminal01, contentDescription = null)
