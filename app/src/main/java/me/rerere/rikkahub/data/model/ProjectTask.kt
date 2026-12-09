@@ -45,7 +45,10 @@ data class ProjectTaskBoard(
         val clean = task.normalized()
         require(clean.title.isNotEmpty()) { "Task title must not be blank" }
         val existing = tasks.indexOfFirst { it.id == clean.id }
-        val stored = clean.copy(updatedAt = now, createdAt = if (existing >= 0) tasks[existing].createdAt else now)
+        val stored = clean.copy(
+            updatedAt = now,
+            createdAt = if (existing >= 0) tasks[existing].createdAt else clean.createdAt.takeIf { it > 0L } ?: now,
+        )
         val next = if (existing >= 0) tasks.toMutableList().also { it[existing] = stored } else tasks + stored
         return copy(tasks = next).normalized()
     }
