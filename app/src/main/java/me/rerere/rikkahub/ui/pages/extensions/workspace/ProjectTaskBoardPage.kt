@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
@@ -19,6 +18,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -30,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Add01
@@ -40,6 +39,7 @@ import me.rerere.rikkahub.data.model.ProjectTask
 import me.rerere.rikkahub.data.model.ProjectTaskStatus
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.RmSpace
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -78,8 +78,8 @@ fun ProjectTaskBoardPage(workspaceId: String) {
 
             else -> LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(RmSpace.Lg.value),
+                verticalArrangement = Arrangement.spacedBy(RmSpace.Snug.value),
             ) {
                 state.error?.let { message ->
                     item { Text(message, color = MaterialTheme.colorScheme.error) }
@@ -89,7 +89,7 @@ fun ProjectTaskBoardPage(workspaceId: String) {
                         Text(
                             "还没有任务。把项目下一步拆成可勾选的小任务。",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 24.dp),
+                            modifier = Modifier.padding(vertical = RmSpace.Xxl.value),
                         )
                     }
                 }
@@ -123,9 +123,13 @@ private fun ProjectTaskRow(
     onToggle: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = CustomColors.listItemColors.containerColor,
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = RmSpace.Sm.value, vertical = RmSpace.Tight.value),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Checkbox(
@@ -133,7 +137,7 @@ private fun ProjectTaskRow(
                 onCheckedChange = { onToggle() },
                 enabled = enabled,
             )
-            Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
+            Column(modifier = Modifier.weight(1f).padding(horizontal = RmSpace.Xs.value)) {
                 Text(
                     text = task.title,
                     style = MaterialTheme.typography.titleSmall,
@@ -165,7 +169,7 @@ private fun AddProjectTaskDialog(
         onDismissRequest = onDismiss,
         title = { Text("新建项目任务") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Snug.value)) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
