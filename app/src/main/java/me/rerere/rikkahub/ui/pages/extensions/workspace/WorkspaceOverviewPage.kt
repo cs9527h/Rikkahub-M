@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -18,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
@@ -71,8 +69,8 @@ fun WorkspaceOverviewPage(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(RmSpace.Lg.value),
+        verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value),
     ) {
         Text(workspace?.name ?: "项目", style = MaterialTheme.typography.headlineSmall)
         Text(
@@ -82,12 +80,12 @@ fun WorkspaceOverviewPage(
         )
 
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = RmTheme.shapes.rounded(RmTheme.shapes.card),
             color = MaterialTheme.colorScheme.surfaceContainer,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
-                modifier = Modifier.padding(16.dp),
+                modifier = Modifier.padding(RmSpace.Lg.value),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Metric("待办任务", counts.openTasks.toString())
@@ -133,7 +131,7 @@ fun WorkspaceOverviewPage(
         } else {
             assistants.forEach { assistant ->
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RmTheme.shapes.rounded(RmTheme.shapes.container),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -141,7 +139,7 @@ fun WorkspaceOverviewPage(
                 ) {
                     Text(
                         assistant.name,
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier.padding(RmTheme.spacing.cardPadding.value),
                         style = MaterialTheme.typography.bodyLarge,
                     )
                 }

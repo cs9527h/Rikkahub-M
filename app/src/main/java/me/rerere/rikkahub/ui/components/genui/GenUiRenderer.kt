@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -52,6 +51,8 @@ import me.rerere.rikkahub.data.model.GenUiFlow
 import me.rerere.rikkahub.data.model.GenUiFormState
 import me.rerere.rikkahub.data.model.GenUiNode
 import me.rerere.rikkahub.data.model.GenUiNodeKind
+import me.rerere.rikkahub.ui.theme.RmSpace
+import me.rerere.rikkahub.ui.theme.RmTheme
 import kotlin.math.max
 import kotlin.math.min
 
@@ -69,7 +70,7 @@ fun GenUiRenderer(
 ) {
     var validationErrors by remember(document, values) { mutableStateOf<List<String>>(emptyList()) }
     Box(modifier = modifier) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Md.value)) {
             if (document.title.isNotBlank()) {
                 Text(document.title, style = MaterialTheme.typography.titleLarge)
             }
@@ -102,23 +103,23 @@ private fun GenUiNodeView(
     onButton: (GenUiNode) -> Unit,
 ) {
     when (node.kind) {
-        GenUiNodeKind.COLUMN -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        GenUiNodeKind.COLUMN -> Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Snug.value)) {
             node.children.forEach { GenUiNodeView(it, values, onValueChange, onButton) }
         }
 
         GenUiNodeKind.ROW -> Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(RmSpace.Snug.value),
             modifier = Modifier.horizontalScroll(rememberScrollState()),
         ) {
             node.children.forEach { GenUiNodeView(it, values, onValueChange, onButton) }
         }
 
         GenUiNodeKind.CARD -> Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = RmTheme.shapes.rounded(RmTheme.shapes.card),
             color = MaterialTheme.colorScheme.surfaceContainer,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.padding(RmTheme.spacing.cardPadding.value), verticalArrangement = Arrangement.spacedBy(RmSpace.Snug.value)) {
                 node.children.forEach { GenUiNodeView(it, values, onValueChange, onButton) }
             }
         }
@@ -206,7 +207,7 @@ private fun ChartView(id: String, chart: GenUiChart?) {
     val description = chart.description.ifBlank {
         "图表：" + chart.labels.zip(chart.values).joinToString("，") { "${it.first} ${it.second}" }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)) {
         Canvas(
             Modifier
                 .fillMaxWidth()
@@ -269,8 +270,8 @@ private fun FlowView(id: String, flow: GenUiFlow?) {
     val description = flow.description.ifBlank {
         "流程：" + flow.nodes.joinToString("，") { it.label }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(RmSpace.Xs.value)) {
             TextButton(onClick = { zoom = (zoom - 0.2f).coerceAtLeast(0.5f) }) { Text("缩小") }
             Text("${(zoom * 100).toInt()}%", modifier = Modifier.align(Alignment.CenterVertically))
             TextButton(onClick = { zoom = (zoom + 0.2f).coerceAtMost(2.0f) }) { Text("放大") }
