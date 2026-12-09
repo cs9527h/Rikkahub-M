@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.pages.extensions.workspace
 
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -124,7 +125,7 @@ fun ProjectArtifactsPage(workspaceId: String) {
             onDismissRequest = vm::dismissPreview,
             title = { Text("${preview.title} · v${preview.version}") },
             text = {
-                Column(modifier = Modifier.heightIn(max = RmSpace.Huge.value * 10)) {
+                Column(modifier = Modifier.heightIn(max = RmSpace.Huge.value * 10).verticalScroll(rememberScrollState())) {
                     Text(
                         preview.text,
                         style = MaterialTheme.typography.bodySmall,
