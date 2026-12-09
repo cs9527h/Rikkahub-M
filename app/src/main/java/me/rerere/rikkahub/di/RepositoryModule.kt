@@ -13,6 +13,7 @@ import me.rerere.rikkahub.data.repository.FolderRepository
 import me.rerere.rikkahub.data.repository.GenMediaRepository
 import me.rerere.rikkahub.data.repository.MediaCreationRepository
 import me.rerere.rikkahub.data.repository.ProjectArtifactRepository
+import me.rerere.rikkahub.data.repository.WorkspaceProjectArtifactStorage
 import me.rerere.rikkahub.data.repository.ProjectTaskRepository
 import me.rerere.rikkahub.data.repository.MemoryRepository
 import me.rerere.rikkahub.data.repository.TranslationHistoryRepository
@@ -117,7 +118,7 @@ val repositoryModule = module {
     }
 
     single {
-        ProjectArtifactRepository(get())
+        ProjectArtifactRepository(WorkspaceProjectArtifactStorage(get()))
     }
 
     single {

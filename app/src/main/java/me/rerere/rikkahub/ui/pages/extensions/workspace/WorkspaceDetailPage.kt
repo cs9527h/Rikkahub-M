@@ -101,6 +101,7 @@ import me.rerere.hugeicons.stroke.Folder01
 import me.rerere.hugeicons.stroke.FolderOpen
 import me.rerere.hugeicons.stroke.PencilEdit01
 import me.rerere.hugeicons.stroke.Refresh01
+import me.rerere.hugeicons.stroke.Search01
 import me.rerere.hugeicons.stroke.Route01
 import me.rerere.hugeicons.stroke.Settings03
 import me.rerere.hugeicons.stroke.Share08
@@ -137,6 +138,7 @@ import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.workspace.RootfsInstallProgress
 import me.rerere.workspace.RootfsInstallStage
 import me.rerere.workspace.WorkspaceFileEntry
+import me.rerere.workspace.WorkspaceFileQuery
 import me.rerere.workspace.WorkspaceShellStatus
 import me.rerere.workspace.WorkspaceStorageArea
 import org.koin.androidx.compose.koinViewModel
@@ -774,7 +776,9 @@ private fun WorkspaceFilesPage(
 ) {
     var selecting by remember(state.area, state.path) { mutableStateOf(false) }
     var selectedPaths by remember(state.area, state.path) { mutableStateOf(emptySet<String>()) }
-    val files = state.entries.filterNot { it.isDirectory }
+    var query by remember(state.area, state.path) { mutableStateOf("") }
+    val visibleEntries = WorkspaceFileQuery.filter(state.entries, query)
+    val files = visibleEntries.filterNot { it.isDirectory }
     val selectedFiles = files.filter { it.path in selectedPaths }
     val allSelected = files.isNotEmpty() && selectedFiles.size == files.size
     fun toggleSelection(entry: WorkspaceFileEntry) {
@@ -814,6 +818,32 @@ private fun WorkspaceFilesPage(
                         canGoUp = state.path.isNotBlank(),
                         onGoUp = onGoUp,
                     )
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        leadingIcon = { Icon(HugeIcons.Search01, contentDescription = null) },
+                        trailingIcon = {
+                            if (query.isNotEmpty()) {
+                                IconButton(onClick = { query = "" }) {
+                                    Icon(HugeIcons.Cancel01, contentDescription = "清除搜索")
+                                }
+                            }
+                        },
+                        placeholder = { Text("搜索当前目录") },
+                    )
+                    if (state.entries.isNotEmpty()) {
+                        Text(
+                            text = if (query.isBlank()) {
+                                "${state.entries.size} 项 · ${WorkspaceFileQuery.totalSizeBytes(state.entries).fileSizeToString()}"
+                            } else {
+                                "匹配 ${visibleEntries.size}/${state.entries.size} 项 · ${WorkspaceFileQuery.totalSizeBytes(visibleEntries).fileSizeToString()}"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     // 刷新时保留现有列表, 只在顶部提示正在加载
                     if (showLoading && state.entries.isNotEmpty()) {
                         LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -841,23 +871,27 @@ private fun WorkspaceFilesPage(
                 }
             }
 
-            if (!state.loading && state.entries.isEmpty() && state.error == null) {
+            if (!state.loading && visibleEntries.isEmpty() && state.error == null) {
                 item {
                     ExtensionEmptyState(
-                        message = stringResource(R.string.workspace_detail_empty_directory),
+                        message = if (query.isBlank()) {
+                            stringResource(R.string.workspace_detail_empty_directory)
+                        } else {
+                            "没有匹配「${query.trim()}」的文件或文件夹"
+                        },
                         icon = HugeIcons.FolderOpen,
                     )
                 }
             }
 
             // 文件列表排成一个分组：首尾大圆角，项与项之间留 2dp 的缝
-            itemsIndexed(state.entries, key = { _, entry -> "${state.area.name}:${entry.path}" }) { index, entry ->
+            itemsIndexed(visibleEntries, key = { _, entry -> "${state.area.name}:${entry.path}" }) { index, entry ->
                 WorkspaceFileItem(
                     entry = entry,
                     area = state.area,
                     copyPath = state.layout?.absolutePath(state.area, entry.path),
-                    shape = cardGroupItemShape(index, state.entries.size),
-                    modifier = Modifier.padding(bottom = if (index == state.entries.lastIndex) 0.dp else 2.dp),
+                    shape = cardGroupItemShape(index, visibleEntries.size),
+                    modifier = Modifier.padding(bottom = if (index == visibleEntries.lastIndex) 0.dp else 2.dp),
                     onResolveImage = { onResolveImage(entry, state.area) },
                     selecting = selecting,
                     selected = entry.path in selectedPaths,

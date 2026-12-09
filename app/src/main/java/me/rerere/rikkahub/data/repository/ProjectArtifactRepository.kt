@@ -14,11 +14,28 @@ import me.rerere.rikkahub.utils.JsonInstant
  * 版本不是“改个时间戳”：每次登记都会把来源文本复制到 `.rikkahub/artifacts/` 并记录
  * SHA-256、大小和来源路径；预览读的是快照，不是当前文件，因此历史版本可复现。
  */
-class ProjectArtifactRepository(
+/** 成果仓库只依赖这一组文本读写，便于 JVM 单测注入内存实现。 */
+interface ProjectArtifactStorage {
+    suspend fun readText(workspaceId: String, path: String): String
+    suspend fun writeText(workspaceId: String, path: String, text: String, overwrite: Boolean)
+}
+
+class WorkspaceProjectArtifactStorage(
     private val workspaceRepository: WorkspaceRepository,
+) : ProjectArtifactStorage {
+    override suspend fun readText(workspaceId: String, path: String): String =
+        storage.readText(workspaceId, path)
+
+    override suspend fun writeText(workspaceId: String, path: String, text: String, overwrite: Boolean) {
+        storage.writeText(workspaceId, path, text, overwrite)
+    }
+}
+
+class ProjectArtifactRepository(
+    private val storage: ProjectArtifactStorage,
 ) {
     suspend fun load(workspaceId: String): ProjectArtifactBoard {
-        val raw = runCatching { workspaceRepository.readText(workspaceId, BOARD_PATH) }
+        val raw = runCatching { storage.readText(workspaceId, BOARD_PATH) }
             .getOrElse { error ->
                 if (error.message?.contains("File does not exist", ignoreCase = true) == true) {
                     return ProjectArtifactBoard()
@@ -40,7 +57,7 @@ class ProjectArtifactRepository(
         require(ProjectArtifactSnapshot.isSafeSourcePath(source)) { "成果路径必须是工作区内的相对路径，且不能包含 .." }
         require(isTextArtifact(source)) { "当前只支持文本成果快照（md/txt/代码/json/csv 等）；二进制成果暂不提供版本回滚" }
 
-        val text = workspaceRepository.readText(workspaceId, source)
+        val text = storage.readText(workspaceId, source)
         val now = System.currentTimeMillis()
         val artifact = ProjectArtifact(title = cleanTitle, sourcePath = source)
         val version = snapshot(workspaceId, artifact, versionNumber = 1, sourcePath = source, text = text, now = now)
@@ -54,7 +71,7 @@ class ProjectArtifactRepository(
         val artifact = board.find(artifactId) ?: error("成果不存在：$artifactId")
         val source = artifact.sourcePath
         require(isTextArtifact(source)) { "当前只支持文本成果快照" }
-        val text = workspaceRepository.readText(workspaceId, source)
+        val text = storage.readText(workspaceId, source)
         val now = System.currentTimeMillis()
         val version = snapshot(
             workspaceId = workspaceId,
@@ -72,9 +89,54 @@ class ProjectArtifactRepository(
     suspend fun readVersion(workspaceId: String, artifactId: String, version: Int): String {
         val artifact = load(workspaceId).find(artifactId) ?: error("成果不存在：$artifactId")
         val entry = artifact.versions.firstOrNull { it.version == version } ?: error("版本不存在：v$version")
-        val text = workspaceRepository.readText(workspaceId, entry.snapshotPath)
+        return readSnapshot(workspaceId, entry)
+    }
+
+    private suspend fun readSnapshot(workspaceId: String, entry: ProjectArtifactVersion): String {
+        val text = storage.readText(workspaceId, entry.snapshotPath)
         check(ProjectArtifactSnapshot.sha256(text) == entry.sha256) { "快照校验失败：内容与登记的 SHA-256 不一致" }
         return text
+    }
+
+    /**
+     * 回滚文本成果到指定版本。
+     *
+     * 安全策略：如果当前源文件内容已经不是最新登记版本（用户手工改过），先把当前内容
+     * 登记成一个新版本，再写入目标快照；最终把回滚后的内容也登记为新版本。
+     * 因此回滚不会静默覆盖用户编辑，历史链始终可追。
+     */
+    suspend fun restoreVersion(workspaceId: String, artifactId: String, version: Int): ProjectArtifactBoard {
+        var board = load(workspaceId)
+        var artifact = board.find(artifactId) ?: error("成果不存在：$artifactId")
+        val target = artifact.versions.firstOrNull { it.version == version } ?: error("版本不存在：v$version")
+        val restoredText = readSnapshot(workspaceId, target)
+        val now = System.currentTimeMillis()
+        val currentText = runCatching { storage.readText(workspaceId, artifact.sourcePath) }.getOrNull()
+        val latest = artifact.versions.maxByOrNull { it.version }
+        if (currentText != null && latest != null && ProjectArtifactSnapshot.sha256(currentText) != latest.sha256) {
+            val preserved = snapshot(
+                workspaceId = workspaceId,
+                artifact = artifact,
+                versionNumber = board.nextVersion(artifactId),
+                sourcePath = artifact.sourcePath,
+                text = currentText,
+                now = now,
+            )
+            board = board.upsert(artifact.withVersion(preserved, now))
+            artifact = board.find(artifactId) ?: artifact
+        }
+        storage.writeText(workspaceId, artifact.sourcePath, restoredText, overwrite = true)
+        val restored = snapshot(
+            workspaceId = workspaceId,
+            artifact = artifact,
+            versionNumber = board.nextVersion(artifactId),
+            sourcePath = artifact.sourcePath,
+            text = restoredText,
+            now = now,
+        )
+        board = board.upsert(artifact.withVersion(restored, now))
+        save(workspaceId, board)
+        return board
     }
 
     suspend fun remove(workspaceId: String, artifactId: String): ProjectArtifactBoard {
@@ -92,7 +154,7 @@ class ProjectArtifactRepository(
         now: Long,
     ): ProjectArtifactVersion {
         val snapshotPath = ProjectArtifactSnapshot.snapshotPath(artifact.id, versionNumber, sourcePath)
-        workspaceRepository.writeText(workspaceId, snapshotPath, text, overwrite = true)
+        storage.writeText(workspaceId, snapshotPath, text, overwrite = true)
         return ProjectArtifactVersion(
             version = versionNumber,
             sourcePath = sourcePath,
@@ -104,7 +166,7 @@ class ProjectArtifactRepository(
     }
 
     private suspend fun save(workspaceId: String, board: ProjectArtifactBoard) {
-        workspaceRepository.writeText(
+        storage.writeText(
             id = workspaceId,
             path = BOARD_PATH,
             text = JsonInstant.encodeToString(board.normalized()),

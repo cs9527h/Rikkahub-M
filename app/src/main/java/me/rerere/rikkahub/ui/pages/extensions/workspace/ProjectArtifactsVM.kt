@@ -11,6 +11,7 @@ import me.rerere.rikkahub.data.model.ProjectArtifactBoard
 import me.rerere.rikkahub.data.repository.ProjectArtifactRepository
 
 data class ArtifactPreview(
+    val artifactId: String,
     val title: String,
     val version: Int,
     val text: String,
@@ -75,6 +76,20 @@ class ProjectArtifactsVM(
         }
     }
 
+    fun restoreVersion(artifactId: String, version: Int) {
+        viewModelScope.launch {
+            _state.update { it.copy(saving = true, error = null) }
+            try {
+                val board = repository.restoreVersion(workspaceId, artifactId, version)
+                _state.update { it.copy(saving = false, board = board) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(saving = false, error = e.message ?: "回滚成果版本失败") }
+            }
+        }
+    }
+
     fun delete(artifactId: String) {
         viewModelScope.launch {
             _state.update { it.copy(saving = true, error = null) }
@@ -99,7 +114,7 @@ class ProjectArtifactsVM(
                 _state.update {
                     it.copy(
                         previewLoading = false,
-                        preview = ArtifactPreview(artifact.title, target, text),
+                        preview = ArtifactPreview(artifactId, artifact.title, target, text),
                     )
                 }
             } catch (e: CancellationException) {

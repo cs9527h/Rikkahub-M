@@ -52,6 +52,7 @@ fun ProjectArtifactsPage(workspaceId: String) {
     val vm: ProjectArtifactsVM = koinViewModel(parameters = { parametersOf(workspaceId) })
     val state by vm.state.collectAsStateWithLifecycle()
     var showAdd by remember { mutableStateOf(false) }
+    var pendingRestore by remember { mutableStateOf<ArtifactPreview?>(null) }
 
     Scaffold(
         topBar = {
@@ -133,7 +134,32 @@ fun ProjectArtifactsPage(workspaceId: String) {
                     )
                 }
             },
-            confirmButton = { TextButton(onClick = vm::dismissPreview) { Text("关闭") } },
+            confirmButton = {
+                TextButton(onClick = { pendingRestore = preview }, enabled = !state.saving) {
+                    Text("回滚到此版本")
+                }
+            },
+            dismissButton = { TextButton(onClick = vm::dismissPreview) { Text("关闭") } },
+        )
+    }
+    pendingRestore?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingRestore = null },
+            title = { Text("回滚到 v${target.version}？") },
+            text = {
+                Text("会把该快照写回 ${target.title} 的源文件。当前源文件若已有未登记修改，会先自动保存为新版本，不会被静默覆盖。")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vm.restoreVersion(target.artifactId, target.version)
+                        vm.dismissPreview()
+                        pendingRestore = null
+                    },
+                    enabled = !state.saving,
+                ) { Text("确认回滚") }
+            },
+            dismissButton = { TextButton(onClick = { pendingRestore = null }) { Text("取消") } },
         )
     }
     if (state.previewLoading) {
