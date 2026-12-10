@@ -41,6 +41,15 @@ class BrowserAutomationTest {
     }
 
     @Test
+    fun dropsUnsafeElementIdsAndRejectsUnsafeScriptArguments() {
+        val raw = """{"pageId":"p1","url":"https://example.com","elements":[{"id":"p1-0","role":"button","label":"ok","tag":"button"},{"id":"x');alert(1)//","role":"button","label":"bad","tag":"button"}]}"""
+        val tree = BrowserExtraction.parseElements(raw)
+        assertEquals(1, tree!!.elements.size)
+        assertTrue(BrowserAutomationScripts.clickElementScript("x');alert(1)//").startsWith("JSON.stringify({ok:false"))
+        assertTrue(BrowserAutomationScripts.scrollScript("sideways").startsWith("JSON.stringify({ok:false"))
+    }
+
+    @Test
     fun normalizesScriptResultPrimitives() {
         assertEquals("hello", BrowserExtraction.decodeJavascriptResult("\"hello\""))
         assertEquals("{\"a\":1}", BrowserExtraction.decodeJavascriptResult("{\"a\":1}"))

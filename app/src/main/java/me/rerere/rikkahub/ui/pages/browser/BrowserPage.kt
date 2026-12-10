@@ -110,7 +110,10 @@ fun BrowserPage() {
     }
 
     fun openTab(url: String = "about:blank") {
-        if (tabs.size >= 8) return
+        if (tabs.size >= 8) {
+            scope.launch { snackbar.showSnackbar("最多同时打开 8 个标签页") }
+            return
+        }
         val tab = BrowserTab(url = url)
         tabs += tab
         activeId = tab.id
@@ -262,6 +265,13 @@ fun BrowserPage() {
                     ) {
                         Text(page.title, style = MaterialTheme.typography.titleSmall)
                         Text(page.url, style = MaterialTheme.typography.labelSmall)
+                        if (page.instructionLikeText) {
+                            Text(
+                                "检测到疑似网页指令，已作为不可信正文标记，不会执行。",
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
                         Text(page.text, style = MaterialTheme.typography.bodySmall)
                     }
                 }

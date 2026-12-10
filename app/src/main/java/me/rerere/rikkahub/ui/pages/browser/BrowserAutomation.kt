@@ -68,7 +68,22 @@ object BrowserExtraction {
 
     fun parseElements(raw: String): BrowserElementTree? {
         val decoded = decodeJavascriptResult(raw) ?: return null
-        return runCatching { json.decodeFromString<BrowserElementTree>(decoded) }.getOrNull()
+        val tree = runCatching { json.decodeFromString<BrowserElementTree>(decoded) }.getOrNull() ?: return null
+        val sanitized = tree.elements
+            .filter { BrowserAutomationPolicy.safeElementId(it.id) != null }
+            .take(120)
+            .map {
+                it.copy(
+                    role = clean(it.role, 64).orEmpty(),
+                    label = clean(it.label, 200).orEmpty(),
+                    tag = clean(it.tag, 32).orEmpty(),
+                    x = it.x.coerceIn(-10_000, 100_000),
+                    y = it.y.coerceIn(-10_000, 100_000),
+                    width = it.width.coerceIn(0, 100_000),
+                    height = it.height.coerceIn(0, 100_000),
+                )
+            }
+        return tree.copy(pageId = clean(tree.pageId, 64).orEmpty(), url = clean(tree.url, 2048).orEmpty(), elements = sanitized)
     }
 
     fun clean(value: String, maxChars: Int): String? {
@@ -100,19 +115,28 @@ object BrowserAutomationScripts {
         })()
     """.trimIndent()
 
-    fun clickElementScript(id: String): String = """
-        (function(){
-          const node = document.querySelector('[data-rikka-browser-id="${id}"]');
-          if (!node) return JSON.stringify({ok:false,error:'STALE_ELEMENT'});
-          node.scrollIntoView({block:'center'});
-          node.click();
-          return JSON.stringify({ok:true,pageId:document.documentElement.dataset.rikkaPageId||''});
-        })()
-    """.trimIndent()
+    fun clickElementScript(id: String): String {
+        val safe = BrowserAutomationPolicy.safeElementId(id)
+            ?: return "JSON.stringify({ok:false,error:'INVALID_ELEMENT_ID'});"
+        return """
+            (function(){
+              const node = document.querySelector('[data-rikka-browser-id="${safe}"]');
+              if (!node) return JSON.stringify({ok:false,error:'STALE_ELEMENT'});
+              node.scrollIntoView({block:'center'});
+              node.click();
+              return JSON.stringify({ok:true,pageId:document.documentElement.dataset.rikkaPageId||''});
+            })()
+        """.trimIndent()
+    }
 
     fun scrollScript(direction: String): String {
-        val top = if (direction == "top") "0" else if (direction == "bottom") "document.body.scrollHeight" else "null"
-        return "window.scrollTo({top:$top,behavior:'smooth'});"
+        val safe = BrowserAutomationPolicy.safeDirection(direction) ?: return "JSON.stringify({ok:false,error:'INVALID_DIRECTION'});"
+        return when (safe) {
+            "top" -> "window.scrollTo({top:0,behavior:'smooth'});"
+            "bottom" -> "window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});"
+            "up" -> "window.scrollBy({top:-window.innerHeight*0.8,behavior:'smooth'});"
+            else -> "window.scrollBy({top:window.innerHeight*0.8,behavior:'smooth'});"
+        }
     }
 
     val SCAN_ELEMENTS = """
