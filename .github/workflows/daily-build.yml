@@ -522,3 +522,61 @@ jobs:
           path: |
             app/build/instrumented-evidence/**
           if-no-files-found: warn
+
+  instrumented-misc:
+    name: Instrumented tests (misc)
+    # 第三台模拟器：既不是「主批次」也不是「退役门禁遗留」，而是从未进过任何 CI 的类。
+    # 2026-12-12 实测：MediaCreationRepositoryTest 等 8 个类 31 例在 master 上没有任何
+    # workflow 或 scripts/ci 入口，合入后零执行；放进主作业会把它推到 15 个批次之后
+    # （见 instrumented-guards 的注释），故与主作业、guards 作业分开负载。
+    needs: [preflight, scope]
+    if: >-
+      needs.preflight.outputs.superseded != 'true' &&
+      needs.scope.result == 'success' &&
+      (github.event_name != 'pull_request' ||
+       needs.scope.outputs.instrumented == 'true' ||
+       contains(github.event.pull_request.labels.*.name, 'ci:full'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare web-ui build tools
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.15.0 --activate
+          bash scripts/ci/pnpm-install.sh
+      - name: Install Android SDK packages
+        run: bash scripts/ci/install-android-sdk.sh
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          script: |
+            bash scripts/ci/run_instrumented_test_batch.sh media-guards 'me.rerere.rikkahub.data.repository.MediaCreationRepositoryTest,me.rerere.rikkahub.ui.pages.mediacreation.MediaComposerInteractionTest,me.rerere.rikkahub.data.ai.transformers.PlaceholderTransformerTest' me.rerere.rikkahub.data.repository.MediaCreationRepositoryTest me.rerere.rikkahub.ui.pages.mediacreation.MediaComposerInteractionTest me.rerere.rikkahub.data.ai.transformers.PlaceholderTransformerTest
+            bash scripts/ci/run_instrumented_test_batch.sh layout-guards 'me.rerere.rikkahub.ui.a11y.NarrowViewportLayoutTest,me.rerere.rikkahub.ui.components.file.ManagedPdfNavigationTest,me.rerere.rikkahub.ui.pages.backup.BackupBusyDialogLayoutTest,me.rerere.rikkahub.ui.pages.setting.ManagedFileExportContractTest,me.rerere.rikkahub.utils.UpdateMainThreadInstrumentedTest' me.rerere.rikkahub.ui.a11y.NarrowViewportLayoutTest me.rerere.rikkahub.ui.components.file.ManagedPdfNavigationTest me.rerere.rikkahub.ui.pages.backup.BackupBusyDialogLayoutTest me.rerere.rikkahub.ui.pages.setting.ManagedFileExportContractTest me.rerere.rikkahub.utils.UpdateMainThreadInstrumentedTest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CI-instrumented-misc
+          path: |
+            app/build/instrumented-evidence/**
+          if-no-files-found: warn
