@@ -6,7 +6,7 @@ target=${2:?test package or class required}
 shift 2
 
 case "$batch" in
-  memory|dao|schema|fts|files|sync) selector=package ;;
+  memory|dao|schema|fts|files|sync|chat-message) selector=package ;;
   file-catalog|chat-window|chat-anchor|page-leak|feedback-paging) selector=class ;;
   *) echo "Unknown instrumented test batch: $batch" >&2; exit 1 ;;
 esac

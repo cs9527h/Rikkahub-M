@@ -66,30 +66,30 @@ GATES: tuple[RetiredGate, ...] = (
     ),
     RetiredGate(
         key="rm015-message-time-single-line",
-        workflow="（2.3.4 新增：消息时间必须单行，等价的自动入口是 daily-build / release 的全量 connected 运行）",
+        workflow="（2.3.4 新增：消息时间必须单行，等价的自动入口是 daily-build 的 chat-message 批次）",
         summary="时间戳单行（今天/昨天/跨年 × 100%/200% × LTR/RTL × 用户/助手，行数=1、图标中线对齐、命中框 48dp）",
         classes=(
             "me.rerere.rikkahub.ui.components.message.ChatMessageTimeStampLayoutTest",
         ),
-        automated="daily-build.yml / release.yml 全量 connectedGithubDebugAndroidTest（改 ui/components/message 时跑）",
+        automated="daily-build.yml 的 chat-message 批次（package me.rerere.rikkahub.ui.components.message，push/dispatch 必跑，PR 改 ui/components/message 时跑）",
     ),
     RetiredGate(
         key="rm014-message-reasoning-overlap",
-        workflow="（2.3.3 新增：思考条不得压住正文，等价的自动入口是 daily-build / release 的全量 connected 运行）",
+        workflow="（2.3.3 新增：思考条不得压住正文，等价的自动入口是 daily-build 的 chat-message 批次）",
         summary="思考条与正文不相交（用户/助手 × 100%/200% × LTR/RTL × 折叠/展开，含流式追加）",
         classes=(
             "me.rerere.rikkahub.ui.components.message.ChatMessageReasoningOverlapTest",
         ),
-        automated="daily-build.yml / release.yml 全量 connectedGithubDebugAndroidTest（改 ui/components/message 时跑）",
+        automated="daily-build.yml 的 chat-message 批次（package me.rerere.rikkahub.ui.components.message，push/dispatch 必跑，PR 改 ui/components/message 时跑）",
     ),
     RetiredGate(
         key="rm013-message-meta-rhythm",
-        workflow="（2.3.2 新增：元信息垂直节奏，等价的自动入口是 daily-build / release 的全量 connected 运行）",
+        workflow="（2.3.2 新增：元信息垂直节奏，等价的自动入口是 daily-build 的 chat-message 批次）",
         summary="元信息垂直节奏（正文→操作行、操作行→用量行 同档，用户/助手 × 100%/200% × LTR/RTL）",
         classes=(
             "me.rerere.rikkahub.ui.components.message.ChatMessageMetaSpacingLayoutTest",
         ),
-        automated="daily-build.yml / release.yml 全量 connectedGithubDebugAndroidTest（改 ui/components/message 时跑）",
+        automated="daily-build.yml 的 chat-message 批次（package me.rerere.rikkahub.ui.components.message，push/dispatch 必跑，PR 改 ui/components/message 时跑）",
     ),
     RetiredGate(
         key="rm001-startup",
