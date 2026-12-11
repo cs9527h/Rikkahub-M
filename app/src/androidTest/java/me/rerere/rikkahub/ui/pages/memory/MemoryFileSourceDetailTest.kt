@@ -7,6 +7,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -125,8 +128,17 @@ class MemoryFileSourceDetailTest {
     }
 
     private fun waitForText(text: String) {
-        compose.waitUntil(timeoutMillis = 20_000) {
-            compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        try {
+            compose.waitUntil(timeoutMillis = 20_000) {
+                compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (timeout: ComposeTimeoutException) {
+            // 超时把当前语义树带出来：区分"还在加载"、"显示了不可用提示"与"组件根本没渲染"。
+            throw AssertionError(
+                "等待文本超时: $text\n可见语义树:\n" +
+                    compose.onRoot(useUnmergedTree = true).printToString(maxDepth = 20),
+                timeout,
+            )
         }
         compose.onNodeWithText(text).assertIsDisplayed()
     }
