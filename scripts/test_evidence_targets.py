@@ -36,6 +36,59 @@ def trigger_block(text: str) -> str:
     return "\n".join(block)
 
 
+INSTRUMENTED_ROOT = ROOT / "app" / "src" / "androidTest"
+# 由「登记表/本测试自身」以外的文件引用才算入口，否则"登记了"会被误当成"执行了"。
+ENTRY_POINT_SKIP = {"scripts/ci/evidence_targets.py", "scripts/test_evidence_targets.py"}
+# 明确不进硬门禁的类：必须写清理由，且类必须真实存在（防止白名单腐烂）。
+COVERAGE_EXEMPTIONS = {
+    "me.rerere.rikkahub.ExampleInstrumentedTest": "模板示例，只有一条包名断言，不构成产品契约",
+    "me.rerere.rikkahub.stress.ChatStressDataGeneratorTest": "长会话压测数据生成器，本身无断言，由 rm002 基准脚本按需人工触发",
+}
+
+
+def instrumented_test_classes() -> dict[str, Path]:
+    """枚举 app/src/androidTest 下所有含 `@Test` 的顶层类（FQCN -> 源文件）。"""
+    classes: dict[str, Path] = {}
+    for path in sorted(INSTRUMENTED_ROOT.rglob("*.kt")):
+        text = path.read_text(encoding="utf-8")
+        if "@Test" not in text:
+            continue
+        package = re.search(r"^package\s+([\w.]+)", text, re.MULTILINE)
+        if package is None:
+            continue
+        for name in re.findall(r"^class\s+(\w+)", text, re.MULTILINE):
+            classes[f"{package.group(1)}.{name}"] = path
+    return classes
+
+
+def strip_comments(text: str) -> str:
+    """去掉 YAML/shell 的行内注释。
+
+    注释掉的 `# bash scripts/ci/run_instrumented_test_batch.sh ...` 仍然是文本，
+    直接按子串匹配会把"停用"当成"已覆盖"，所以匹配前必须先剥注释。
+    """
+    kept = []
+    for line in text.splitlines():
+        cut = re.search(r"(^|\s)#", line)
+        kept.append(line[: cut.start()] if cut else line)
+    return "\n".join(kept)
+
+
+def entry_point_text() -> str:
+    """所有可能拉起仪器化用例的文件正文（排除登记表与本测试，避免自我循环）。"""
+    paths = list((ROOT / ".github" / "workflows").glob("*.yml"))
+    paths += list((ROOT / "scripts" / "ci").glob("*.sh"))
+    paths += list((ROOT / "scripts" / "ci").glob("*.py"))
+    paths += list((ROOT / "scripts").glob("test_*.py"))
+    chunks = []
+    for path in sorted(paths):
+        relative = path.relative_to(ROOT).as_posix()
+        if relative in ENTRY_POINT_SKIP:
+            continue
+        chunks.append(strip_comments(path.read_text(encoding="utf-8")))
+    return "\n".join(chunks)
+
+
 class RetiredGateCoverageTest(unittest.TestCase):
     def test_every_gate_has_an_executable_class(self):
         for gate in targets.GATES:
@@ -125,6 +178,71 @@ class RetiredGateCoverageTest(unittest.TestCase):
                         covered,
                         f"{class_name} 没有任何自动入口在执行：退役的 {gate.workflow} 不能是它唯一的家",
                     )
+
+
+class InstrumentedCoverageTest(unittest.TestCase):
+    """每个仪器化测试类都必须有一个真实的自动入口。
+
+    2026-12-12 实测：`MediaCreationRepositoryTest` 等 8 个类 31 条用例在 master 上
+    既不在 `run_instrumented_test_batch.sh` 的任何批次里，也没有专属 workflow/脚本，
+    等于合进主线后零执行。上一轮只补了「退役门禁遗留」的类，说明逐个门禁对账会漏，
+    所以这里改成从源码反向枚举：只要写了 `@Test`，就必须有人在 CI 里拉起它，
+    或者进 `COVERAGE_EXEMPTIONS` 并写清为什么不需要门禁。
+    """
+
+    def test_every_instrumented_class_has_an_entry_point(self):
+        classes = instrumented_test_classes()
+        self.assertGreater(len(classes), 80, "枚举到的仪器化类太少，扫描逻辑可能被改坏")
+        workflows = "\n".join(
+            strip_comments(path.read_text(encoding="utf-8"))
+            for path in sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+        )
+        batch_targets = [
+            target
+            for _, target in re.findall(
+                r"run_instrumented_test_batch\.sh\s+(\S+)\s+'?([^'\s]+)'?", workflows
+            )
+        ]
+        batch_items = {item for target in batch_targets for item in target.split(",")}
+        annotations = set(
+            re.findall(
+                r"--\s*'(@\w+)'",
+                "\n".join(
+                    path.read_text(encoding="utf-8")
+                    for path in sorted((ROOT / "scripts" / "ci").glob("*.sh"))
+                ),
+            )
+        )
+        self.assertTrue(annotations, "读不到自动发现注解，门禁发现机制可能被改坏")
+        haystack = entry_point_text()
+
+        missing = []
+        for class_name, path in sorted(classes.items()):
+            if class_name in COVERAGE_EXEMPTIONS:
+                continue
+            source = path.read_text(encoding="utf-8")
+            if any(annotation in source for annotation in annotations):
+                continue  # 按注解自动收编
+            package = class_name.rsplit(".", 1)[0]
+            if class_name in batch_items or package in batch_items:
+                continue  # 批次按类或按包拉起
+            simple = class_name.rsplit(".", 1)[-1]
+            if class_name in haystack or simple in haystack:
+                continue  # 专属 workflow / 专项脚本显式点名
+            missing.append(class_name)
+        self.assertEqual(
+            missing,
+            [],
+            "下列仪器化类没有任何自动入口（写了 @Test 但 CI 永不执行）："
+            + "、".join(missing),
+        )
+
+    def test_exemptions_are_real_and_justified(self):
+        classes = instrumented_test_classes()
+        for class_name, reason in COVERAGE_EXEMPTIONS.items():
+            with self.subTest(klass=class_name):
+                self.assertIn(class_name, classes, f"白名单里的 {class_name} 已经不存在，删掉这条豁免")
+                self.assertGreaterEqual(len(reason), 10, f"{class_name} 的豁免理由太短，等于没写")
 
 
 class ResolveTest(unittest.TestCase):
