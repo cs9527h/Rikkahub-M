@@ -27,7 +27,9 @@ class DeepSeekMigrator(
             requireNotNull(context.contentResolver.openInputStream(uri)) {
                 context.getString(R.string.backup_page_import_deepseek_read_error)
             }.use { input ->
-                tempFile.outputStream().use { output -> input.copyTo(output) }
+                tempFile.outputStream().use { output ->
+                    ImportArchiveLimits.copyBounded(input, output, ImportArchiveLimits.MAX_ARCHIVE_BYTES)
+                }
             }
             import(tempFile)
         } finally {
