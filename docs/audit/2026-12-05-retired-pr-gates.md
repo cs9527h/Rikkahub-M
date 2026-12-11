@@ -167,3 +167,18 @@ PR 的 tiered instrumented 不会选中 `ui/components/message` 的排版用例�
 三个测试类因此从未进过 CI。本轮新增 `chat-message` 批次（package `me.rerere.rikkahub.ui.components.message`，
 push/dispatch 必跑，PR 改 `ui/components/message` 时跑），标记串同步改为真实批次名；
 详见 `docs/audit/2026-12-11-chat-message-batch.md`。
+
+## 2026-12-11 补记：退役时丢了 8 个类的执行入口
+
+按上面的登记表逐条核对 `.github/workflows/*.yml` 与 `scripts/ci/*`（排除登记表自身）后确认：
+`rm001-startup`（`StartupNotificationChannelsTest`、`startup.AfterFirstContentDrawTest`）、
+`rm005-image-decode`（`ImagePreviewDecodeTest`）、`rm005-preview-cache`（`ImagePreviewCacheStressTest`）、
+`rm021-chat-selection`（`ChatSelectionAccessibilityTest`）、
+`rm036-memory-source`（`MemoryFileSourceDetailTest`）、
+`rm049-managed-file-preview`（`ManagedFilePreviewDialogTest`）这 7 条门禁的 8 个类，退役后没有任何
+workflow 在跑——"用例还在仓库里"不等于"有人执行它"。
+
+本轮已把它们接进 `daily-build.yml` 的 `startup-guards` / `image-guards` / `chat-pages` / `file-guards`
+四个批次，并在 `scripts/test_evidence_targets.py` 加了
+`test_retired_gate_classes_still_run_somewhere`，以后再出现"只在登记表里挂着"的类会直接红。
+详见 `docs/audit/2026-12-11-retired-gate-orphans.md`。

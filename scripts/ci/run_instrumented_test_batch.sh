@@ -8,6 +8,10 @@ shift 2
 case "$batch" in
   memory|dao|schema|fts|files|sync|chat-message) selector=package ;;
   file-catalog|chat-window|chat-anchor|page-leak|feedback-paging) selector=class ;;
+  # `classes` 批次传逗号类名列表，脚本逐类各跑一次 connectedAndroidTest。
+  # 不能把逗号列表直接塞给 runner 的 class 参数：实测只会执行第一个类（XML 恒为 cases=4，
+  # 其余类根本没进门禁，见 run_chat_window_regression.sh 的同类结论）。
+  startup-guards|image-guards|chat-pages|file-guards) selector=classes ;;
   *) echo "Unknown instrumented test batch: $batch" >&2; exit 1 ;;
 esac
 
@@ -18,18 +22,45 @@ artifact="app/build/instrumented-evidence/$batch"
 # Keep reports on failed runs too, but never let them pass the evidence gate.
 rm -rf -- "$results" "$reports" "$artifact"
 mkdir -p "$artifact"
-gradle_status=0
-bash scripts/ci/gradle-retry.sh ./gradlew :app:connectedGithubDebugAndroidTest \
-  "-Pandroid.testInstrumentationRunnerArguments.$selector=$target" \
-  --stacktrace --no-daemon || gradle_status=$?
 
-for directory in "$results" "$reports"; do
-  if [[ -d "$directory" ]]; then
-    cp -a -- "$directory" "$artifact/"
+if [[ "$selector" == classes ]]; then
+  IFS=',' read -r -a class_list <<< "$target"
+  gradle_status=0
+  for class_name in "${class_list[@]}"; do
+    rm -rf -- "$results" "$reports"
+    run_status=0
+    bash scripts/ci/gradle-retry.sh ./gradlew :app:connectedGithubDebugAndroidTest \
+      "-Pandroid.testInstrumentationRunnerArguments.class=$class_name" \
+      --stacktrace --no-daemon || run_status=$?
+    # 每次调用都会重写 outputs，逐类归档，最后一次性校验每个类都真实跑过。
+    for directory in "$results" "$reports"; do
+      if [[ -d "$directory" ]]; then
+        mkdir -p "$artifact/$(basename "$directory")/$class_name"
+        cp -a -- "$directory"/. "$artifact/$(basename "$directory")/$class_name"/
+      fi
+    done
+    if (( run_status != 0 )); then
+      gradle_status=$run_status
+      echo "::error title=门禁用例失败::$class_name 未通过"
+    fi
+  done
+  if (( gradle_status != 0 )); then
+    exit "$gradle_status"
   fi
-done
-if (( gradle_status != 0 )); then
-  exit "$gradle_status"
+else
+  gradle_status=0
+  bash scripts/ci/gradle-retry.sh ./gradlew :app:connectedGithubDebugAndroidTest \
+    "-Pandroid.testInstrumentationRunnerArguments.$selector=$target" \
+    --stacktrace --no-daemon || gradle_status=$?
+
+  for directory in "$results" "$reports"; do
+    if [[ -d "$directory" ]]; then
+      cp -a -- "$directory" "$artifact/"
+    fi
+  done
+  if (( gradle_status != 0 )); then
+    exit "$gradle_status"
+  fi
 fi
 
 # 没有显式期望用例时，退回校验传入的类/包本身；避免“过滤条件对了但证据校验没参数”而失败。
