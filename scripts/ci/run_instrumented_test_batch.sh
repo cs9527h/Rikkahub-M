@@ -11,7 +11,10 @@ case "$batch" in
   # `classes` 批次传逗号类名列表，脚本逐类各跑一次 connectedAndroidTest。
   # 不能把逗号列表直接塞给 runner 的 class 参数：实测只会执行第一个类（XML 恒为 cases=4，
   # 其余类根本没进门禁，见 run_chat_window_regression.sh 的同类结论）。
-  startup-guards|image-guards|chat-pages|file-guards|media-guards|layout-guards) selector=classes ;;
+  # `a11y-guards|adaptive-guards|draft-guards|ai-tools` 是 2026-12-12 新增的「原本只在
+  # pull_request 专属 workflow 里跑」的批次：那条 workflow 只在 PR 改动相关文件时触发，
+  # 合进 master 之后这些类再也没有执行过（详见 docs/audit/2026-12-12-pr-only-gates-promotion.md）。
+  startup-guards|image-guards|chat-pages|file-guards|media-guards|layout-guards|a11y-guards|adaptive-guards|draft-guards|ai-tools) selector=classes ;;
   *) echo "Unknown instrumented test batch: $batch" >&2; exit 1 ;;
 esac
 

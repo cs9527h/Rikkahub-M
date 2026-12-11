@@ -158,7 +158,7 @@ jobs:
             instrumented=false
             while IFS= read -r path; do
               case "$path" in
-                app/src/androidTest/*|app/src/main/java/me/rerere/rikkahub/data/db/*|app/src/main/java/me/rerere/rikkahub/data/ai/memory/*|app/src/main/java/me/rerere/rikkahub/data/files/*|app/src/main/java/me/rerere/rikkahub/data/repository/*|app/src/main/java/me/rerere/rikkahub/data/ai/transformers/*|app/src/main/java/me/rerere/rikkahub/ui/pages/chat/*|app/src/main/java/me/rerere/rikkahub/ui/pages/mediacreation/*|app/src/main/java/me/rerere/rikkahub/ui/pages/backup/*|app/src/main/java/me/rerere/rikkahub/ui/pages/setting/*|app/src/main/java/me/rerere/rikkahub/ui/a11y/*|app/src/main/java/me/rerere/rikkahub/ui/components/file/*|app/src/main/java/me/rerere/rikkahub/ui/components/chat/*|app/src/main/java/me/rerere/rikkahub/ui/components/message/*|app/src/main/java/me/rerere/rikkahub/ui/components/richtext/*|app/src/main/java/me/rerere/rikkahub/utils/*|scripts/ci/run_instrumented_test_batch.sh|scripts/ci/run_code_block_interaction_test.sh|.github/workflows/daily-build.yml)
+                app/src/androidTest/*|app/src/main/java/me/rerere/rikkahub/data/db/*|app/src/main/java/me/rerere/rikkahub/data/ai/memory/*|app/src/main/java/me/rerere/rikkahub/data/files/*|app/src/main/java/me/rerere/rikkahub/data/repository/*|app/src/main/java/me/rerere/rikkahub/data/ai/transformers/*|app/src/main/java/me/rerere/rikkahub/ui/pages/chat/*|app/src/main/java/me/rerere/rikkahub/ui/pages/translator/*|app/src/main/java/me/rerere/rikkahub/ui/hooks/*|app/src/main/java/me/rerere/rikkahub/data/chat/*|app/src/main/java/me/rerere/rikkahub/data/ai/tools/*|app/src/main/java/me/rerere/rikkahub/ui/pages/mediacreation/*|app/src/main/java/me/rerere/rikkahub/ui/pages/backup/*|app/src/main/java/me/rerere/rikkahub/ui/pages/setting/*|app/src/main/java/me/rerere/rikkahub/ui/a11y/*|app/src/main/java/me/rerere/rikkahub/ui/components/file/*|app/src/main/java/me/rerere/rikkahub/ui/components/chat/*|app/src/main/java/me/rerere/rikkahub/ui/components/message/*|app/src/main/java/me/rerere/rikkahub/ui/components/richtext/*|app/src/main/java/me/rerere/rikkahub/utils/*|scripts/ci/run_instrumented_test_batch.sh|scripts/ci/run_code_block_interaction_test.sh|.github/workflows/daily-build.yml)
                   instrumented=true; break ;;
               esac
             done <<< "$files"
@@ -580,6 +580,68 @@ jobs:
         if: always()
         with:
           name: CI-instrumented-misc
+          path: |
+            app/build/instrumented-evidence/**
+          if-no-files-found: warn
+
+  instrumented-pr-only:
+    name: Instrumented tests (pr-only gates)
+    # 第四台模拟器：这些类原本只有一个「只在 pull_request 触发」的专属 workflow
+    # （rm018 草稿切换、rm020 折叠屏、rm021 大字号无障碍、translator 视口）。
+    # 那条 workflow 只在 PR 改动相关文件时执行，合进 master 以后这些用例再也没有跑过：
+    # master 上改坏 ui/pages/translator、data/chat、data/ai/tools 里的实现，没有任何
+    # 仪器化用例会红。2026-12-12 把它们按默认配置接进主线门禁（9 类 32 例），
+    # 专属 workflow 保持不动，继续在 PR 上跑同一批用例。
+    needs: [preflight, scope]
+    if: >-
+      needs.preflight.outputs.superseded != 'true' &&
+      needs.scope.result == 'success' &&
+      (github.event_name != 'pull_request' ||
+       needs.scope.outputs.instrumented == 'true' ||
+       contains(github.event.pull_request.labels.*.name, 'ci:full'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare web-ui build tools
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.15.0 --activate
+          bash scripts/ci/pnpm-install.sh
+      - name: Install Android SDK packages
+        run: bash scripts/ci/install-android-sdk.sh
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          script: |
+            bash scripts/ci/run_instrumented_test_batch.sh a11y-guards 'me.rerere.rikkahub.ui.a11y.LargeFontAccessibilityTest,me.rerere.rikkahub.ui.a11y.LargeFontPageCoverageTest,me.rerere.rikkahub.ui.a11y.MessageUsagePanelLayoutTest' me.rerere.rikkahub.ui.a11y.LargeFontAccessibilityTest me.rerere.rikkahub.ui.a11y.LargeFontPageCoverageTest me.rerere.rikkahub.ui.a11y.MessageUsagePanelLayoutTest
+            bash scripts/ci/run_instrumented_test_batch.sh draft-guards 'me.rerere.rikkahub.data.chat.ChatDraftPersistenceTest,me.rerere.rikkahub.ui.pages.chat.ChatDraftStopLifecycleTest,me.rerere.rikkahub.ui.pages.chat.ChatDraftSwitchWhileGeneratingTest' me.rerere.rikkahub.data.chat.ChatDraftPersistenceTest me.rerere.rikkahub.ui.pages.chat.ChatDraftStopLifecycleTest me.rerere.rikkahub.ui.pages.chat.ChatDraftSwitchWhileGeneratingTest
+            bash scripts/ci/run_instrumented_test_batch.sh adaptive-guards 'me.rerere.rikkahub.ui.pages.chat.ChatAdaptiveFoldStateTest,me.rerere.rikkahub.ui.pages.translator.TranslatorViewportTest' me.rerere.rikkahub.ui.pages.chat.ChatAdaptiveFoldStateTest me.rerere.rikkahub.ui.pages.translator.TranslatorViewportTest
+            bash scripts/ci/run_instrumented_test_batch.sh ai-tools 'me.rerere.rikkahub.data.ai.tools.ChatProjectMemoryToolTest' me.rerere.rikkahub.data.ai.tools.ChatProjectMemoryToolTest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CI-instrumented-pr-only
           path: |
             app/build/instrumented-evidence/**
           if-no-files-found: warn

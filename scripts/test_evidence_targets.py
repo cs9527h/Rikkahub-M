@@ -89,6 +89,39 @@ def entry_point_text() -> str:
     return "\n".join(chunks)
 
 
+# 只有 push / schedule 触发的 workflow 才会在 master 上跑；`pull_request` 与
+# `workflow_dispatch` 都不产生主线证据（前者只在开 PR 时执行，后者要人手动点）。
+MASTER_TRIGGERS = ("push", "schedule")
+ALL_TRIGGERS = ("push", "pull_request", "schedule", "workflow_dispatch", "workflow_call", "release")
+
+
+def workflow_triggers(text: str) -> set[str]:
+    block = trigger_block(strip_comments(text))
+    return {kind for kind in ALL_TRIGGERS if re.search(rf"^\s*{kind}:", block, re.MULTILINE)}
+
+
+def master_running_text() -> str:
+    """只有「master 上真会执行」的入口：push/schedule workflow，加上它们间接调用的脚本。
+
+    PR 专属 workflow（rm018/rm020/rm021/translator-viewport）与手动 dispatch 的
+    取证 workflow（rm042/flake-canary 等）都不算：它们不会在主线自动跑，
+    类挂在上面等于「PR 时跑一次，合入后永不执行」。
+    """
+    chunks: list[str] = []
+    for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+        text = strip_comments(path.read_text(encoding="utf-8"))
+        if workflow_triggers(text) & set(MASTER_TRIGGERS):
+            chunks.append(text)
+    joined = "\n".join(chunks)
+    # master workflow 直接 `bash scripts/ci/xxx.sh` 起的脚本，等价于 master 入口。
+    for script in sorted(set(re.findall(r"scripts/ci/[\w\-.]+\.sh", joined))):
+        path = ROOT / script
+        if path.is_file():
+            joined += "\n" + strip_comments(path.read_text(encoding="utf-8"))
+    return joined
+
+
+
 class RetiredGateCoverageTest(unittest.TestCase):
     def test_every_gate_has_an_executable_class(self):
         for gate in targets.GATES:
@@ -235,6 +268,57 @@ class InstrumentedCoverageTest(unittest.TestCase):
             [],
             "下列仪器化类没有任何自动入口（写了 @Test 但 CI 永不执行）："
             + "、".join(missing),
+        )
+
+    def test_entry_points_actually_run_on_master(self):
+        """入口必须是「master 上真会跑」的入口，PR 专属 workflow 不算。
+
+        上一版只看「有没有人在 CI 里拉起这个类」，于是挂在 `rm021-accessibility.yml`
+        这类只由 `pull_request` 触发的 workflow 上的类被当成已覆盖。2026-12-12 实测：
+        `LargeFontAccessibilityTest` 等 9 个类合进 master 后从未执行，改坏
+        `ui/pages/translator`、`data/chat`、`data/ai/tools` 的实现不会有任何仪器化用例变红。
+        这条测试把「PR 时跑过一次」和「主线每次 push 都跑」区分开。
+        """
+        classes = instrumented_test_classes()
+        master = master_running_text()
+        self.assertTrue(master.strip(), "读不到任何 master 触发的 workflow，判定逻辑可能被改坏")
+        batch_items = {
+            item
+            for _, target in re.findall(
+                r"run_instrumented_test_batch\.sh\s+(\S+)\s+'?([^'\s]+)'?", master
+            )
+            for item in target.split(",")
+        }
+        annotations = set(
+            re.findall(
+                r"--\s*'(@\w+)'",
+                "\n".join(
+                    strip_comments(path.read_text(encoding="utf-8"))
+                    for path in sorted((ROOT / "scripts" / "ci").glob("*.sh"))
+                ),
+            )
+        )
+        self.assertIn("run_chat_window_regression.sh", master, "注释自动发现的复跑脚本不在 master 入口里")
+
+        missing = []
+        for class_name, path in sorted(classes.items()):
+            if class_name in COVERAGE_EXEMPTIONS:
+                continue
+            source = path.read_text(encoding="utf-8")
+            if any(annotation in source for annotation in annotations):
+                continue  # 按注解自动收编，由 master 上的 run_chat_window_regression.sh 拉起
+            package = class_name.rsplit(".", 1)[0]
+            if class_name in batch_items or package in batch_items:
+                continue
+            simple = class_name.rsplit(".", 1)[-1]
+            if class_name in master or re.search(rf"\b{re.escape(simple)}\b", master):
+                continue
+            missing.append(class_name)
+        self.assertEqual(
+            missing,
+            [],
+            "下列仪器化类的唯一入口不在 master 触发路径上（PR/dispatch 专属 workflow 不算），"
+            "主线改坏相关实现不会有任何用例变红：" + "、".join(missing),
         )
 
     def test_exemptions_are_real_and_justified(self):
