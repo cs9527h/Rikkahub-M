@@ -158,7 +158,7 @@ jobs:
             instrumented=false
             while IFS= read -r path; do
               case "$path" in
-                app/src/androidTest/*|app/src/main/java/me/rerere/rikkahub/data/db/*|app/src/main/java/me/rerere/rikkahub/data/ai/memory/*|app/src/main/java/me/rerere/rikkahub/data/files/*|app/src/main/java/me/rerere/rikkahub/ui/pages/chat/*|app/src/main/java/me/rerere/rikkahub/ui/components/chat/*|app/src/main/java/me/rerere/rikkahub/ui/components/richtext/*|scripts/ci/run_instrumented_test_batch.sh|scripts/ci/run_code_block_interaction_test.sh|.github/workflows/daily-build.yml)
+                app/src/androidTest/*|app/src/main/java/me/rerere/rikkahub/data/db/*|app/src/main/java/me/rerere/rikkahub/data/ai/memory/*|app/src/main/java/me/rerere/rikkahub/data/files/*|app/src/main/java/me/rerere/rikkahub/ui/pages/chat/*|app/src/main/java/me/rerere/rikkahub/ui/components/chat/*|app/src/main/java/me/rerere/rikkahub/ui/components/message/*|app/src/main/java/me/rerere/rikkahub/ui/components/richtext/*|scripts/ci/run_instrumented_test_batch.sh|scripts/ci/run_code_block_interaction_test.sh|.github/workflows/daily-build.yml)
                   instrumented=true; break ;;
               esac
             done <<< "$files"
@@ -437,6 +437,7 @@ jobs:
             bash scripts/ci/run_instrumented_test_batch.sh fts me.rerere.rikkahub.data.db.fts me.rerere.rikkahub.data.db.fts.MessageFtsManagerTest
             bash scripts/ci/run_instrumented_test_batch.sh files me.rerere.rikkahub.data.files me.rerere.rikkahub.data.files.AvatarStorageTest me.rerere.rikkahub.data.files.FilesManagerDeleteTest me.rerere.rikkahub.data.files.ImageEncodingBoundsTest
             bash scripts/ci/run_instrumented_test_batch.sh sync me.rerere.rikkahub.data.sync me.rerere.rikkahub.data.sync.BackupManagerTest me.rerere.rikkahub.data.sync.DatabaseBackupTest me.rerere.rikkahub.data.sync.IndependentInstallBackupRestoreTest
+            bash scripts/ci/run_instrumented_test_batch.sh chat-message me.rerere.rikkahub.ui.components.message me.rerere.rikkahub.ui.components.message.ChatMessageUserAvatarLayoutTest me.rerere.rikkahub.ui.components.message.ChatMessageAssistantAvatarLayoutTest me.rerere.rikkahub.ui.components.message.ChatMessageDeletionTest me.rerere.rikkahub.ui.components.message.ChatMessageMenuTest me.rerere.rikkahub.ui.components.message.ChatMessageMetaSpacingLayoutTest me.rerere.rikkahub.ui.components.message.ChatMessageReasoningOverlapTest me.rerere.rikkahub.ui.components.message.ChatMessageRhythmAndMenuTest me.rerere.rikkahub.ui.components.message.ChatMessageSelectionQuoteTest me.rerere.rikkahub.ui.components.message.ChatMessageTimeRowLayoutTest me.rerere.rikkahub.ui.components.message.ChatMessageTimeStampLayoutTest me.rerere.rikkahub.ui.components.message.ChatMessageUsageProvenanceTest
             bash scripts/ci/run_instrumented_test_batch.sh page-leak me.rerere.rikkahub.ui.pages.leak.RepeatedPageEntryLeakTest
             bash scripts/ci/run_instrumented_test_batch.sh feedback-paging me.rerere.rikkahub.ui.pages.feedback.FeedbackCenterPagingUiTest
             if [ "${{ steps.code-block-scope.outputs.run }}" = true ]; then bash scripts/ci/run_code_block_interaction_test.sh; fi
