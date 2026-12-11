@@ -15,12 +15,11 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
+import me.rerere.rikkahub.ui.testutil.describeSemanticsTrees
 import me.rerere.rikkahub.data.db.entity.ManagedFileEntity
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -162,8 +161,7 @@ class ManagedFilePreviewDialogTest {
             }
         } catch (timeout: ComposeTimeoutException) {
             throw AssertionError(
-                "等待文本超时: $text\n可见语义树:\n" +
-                    compose.onRoot(useUnmergedTree = true).printToString(maxDepth = 20),
+                "等待文本超时: $text\n可见语义树:\n" + compose.describeSemanticsTrees(),
                 timeout,
             )
         }
