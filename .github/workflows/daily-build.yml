@@ -468,7 +468,10 @@ jobs:
     name: Instrumented tests (guards)
     # 门禁收口批次单独一台模拟器：退役门禁遗留的类 + 从未进批次的 chat 页类。
     # 实测把这批 UI 弹层用例压在 15 个批次之后跑会撞 Compose 的 20s 等待窗口
-    # （同一类单独跑 3/3 通过，整作业连跑两次各挂 1 个不同用例），所以分开负载，而不是放宽等待。
+    # （同一类单独跑 3/3 通过），所以分开负载，而不是放宽等待。
+    # 2026-12-12 补：本作业内部的顺序也会重演同一问题——连续几次失败都落在**最后一个批次**
+    # （file-guards 的 ManagedFilePreviewDialogTest / MemoryFileSourceDetailTest 各自单独跑都过），
+    # 说明是同一台模拟器连续 instrumented 之后的退化。故把最重的 UI 弹层批次排到最前。
     needs: [preflight, scope]
     if: >-
       needs.preflight.outputs.superseded != 'true' &&
@@ -511,10 +514,10 @@ jobs:
           api-level: 35
           arch: x86_64
           script: |
-            bash scripts/ci/run_instrumented_test_batch.sh startup-guards 'me.rerere.rikkahub.StartupNotificationChannelsTest,me.rerere.rikkahub.startup.AfterFirstContentDrawTest' me.rerere.rikkahub.StartupNotificationChannelsTest me.rerere.rikkahub.startup.AfterFirstContentDrawTest
-            bash scripts/ci/run_instrumented_test_batch.sh image-guards 'me.rerere.rikkahub.ui.components.ui.ImagePreviewDecodeTest,me.rerere.rikkahub.ui.components.ui.ImagePreviewCacheStressTest' me.rerere.rikkahub.ui.components.ui.ImagePreviewDecodeTest me.rerere.rikkahub.ui.components.ui.ImagePreviewCacheStressTest
-            bash scripts/ci/run_instrumented_test_batch.sh chat-pages 'me.rerere.rikkahub.ui.pages.chat.ChatSelectionAccessibilityTest,me.rerere.rikkahub.ui.pages.chat.ChatComposerInsetsTest,me.rerere.rikkahub.ui.pages.chat.DrawerActionIconTest,me.rerere.rikkahub.ui.pages.chat.DrawerQuoteHeaderLayoutTest,me.rerere.rikkahub.ui.pages.chat.MeshGradientVisibilityTest' me.rerere.rikkahub.ui.pages.chat.ChatSelectionAccessibilityTest me.rerere.rikkahub.ui.pages.chat.ChatComposerInsetsTest me.rerere.rikkahub.ui.pages.chat.DrawerActionIconTest me.rerere.rikkahub.ui.pages.chat.DrawerQuoteHeaderLayoutTest me.rerere.rikkahub.ui.pages.chat.MeshGradientVisibilityTest
             bash scripts/ci/run_instrumented_test_batch.sh file-guards 'me.rerere.rikkahub.ui.components.file.ManagedFilePreviewDialogTest,me.rerere.rikkahub.ui.pages.memory.MemoryFileSourceDetailTest' me.rerere.rikkahub.ui.components.file.ManagedFilePreviewDialogTest me.rerere.rikkahub.ui.pages.memory.MemoryFileSourceDetailTest
+            bash scripts/ci/run_instrumented_test_batch.sh chat-pages 'me.rerere.rikkahub.ui.pages.chat.ChatSelectionAccessibilityTest,me.rerere.rikkahub.ui.pages.chat.ChatComposerInsetsTest,me.rerere.rikkahub.ui.pages.chat.DrawerActionIconTest,me.rerere.rikkahub.ui.pages.chat.DrawerQuoteHeaderLayoutTest,me.rerere.rikkahub.ui.pages.chat.MeshGradientVisibilityTest' me.rerere.rikkahub.ui.pages.chat.ChatSelectionAccessibilityTest me.rerere.rikkahub.ui.pages.chat.ChatComposerInsetsTest me.rerere.rikkahub.ui.pages.chat.DrawerActionIconTest me.rerere.rikkahub.ui.pages.chat.DrawerQuoteHeaderLayoutTest me.rerere.rikkahub.ui.pages.chat.MeshGradientVisibilityTest
+            bash scripts/ci/run_instrumented_test_batch.sh image-guards 'me.rerere.rikkahub.ui.components.ui.ImagePreviewDecodeTest,me.rerere.rikkahub.ui.components.ui.ImagePreviewCacheStressTest' me.rerere.rikkahub.ui.components.ui.ImagePreviewDecodeTest me.rerere.rikkahub.ui.components.ui.ImagePreviewCacheStressTest
+            bash scripts/ci/run_instrumented_test_batch.sh startup-guards 'me.rerere.rikkahub.StartupNotificationChannelsTest,me.rerere.rikkahub.startup.AfterFirstContentDrawTest' me.rerere.rikkahub.StartupNotificationChannelsTest me.rerere.rikkahub.startup.AfterFirstContentDrawTest
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -571,8 +574,8 @@ jobs:
           api-level: 35
           arch: x86_64
           script: |
-            bash scripts/ci/run_instrumented_test_batch.sh media-guards 'me.rerere.rikkahub.data.repository.MediaCreationRepositoryTest,me.rerere.rikkahub.ui.pages.mediacreation.MediaComposerInteractionTest,me.rerere.rikkahub.data.ai.transformers.PlaceholderTransformerTest' me.rerere.rikkahub.data.repository.MediaCreationRepositoryTest me.rerere.rikkahub.ui.pages.mediacreation.MediaComposerInteractionTest me.rerere.rikkahub.data.ai.transformers.PlaceholderTransformerTest
             bash scripts/ci/run_instrumented_test_batch.sh layout-guards 'me.rerere.rikkahub.ui.a11y.NarrowViewportLayoutTest,me.rerere.rikkahub.ui.components.file.ManagedPdfNavigationTest,me.rerere.rikkahub.ui.pages.backup.BackupBusyDialogLayoutTest,me.rerere.rikkahub.ui.pages.setting.ManagedFileExportContractTest,me.rerere.rikkahub.utils.UpdateMainThreadInstrumentedTest' me.rerere.rikkahub.ui.a11y.NarrowViewportLayoutTest me.rerere.rikkahub.ui.components.file.ManagedPdfNavigationTest me.rerere.rikkahub.ui.pages.backup.BackupBusyDialogLayoutTest me.rerere.rikkahub.ui.pages.setting.ManagedFileExportContractTest me.rerere.rikkahub.utils.UpdateMainThreadInstrumentedTest
+            bash scripts/ci/run_instrumented_test_batch.sh media-guards 'me.rerere.rikkahub.data.repository.MediaCreationRepositoryTest,me.rerere.rikkahub.ui.pages.mediacreation.MediaComposerInteractionTest,me.rerere.rikkahub.data.ai.transformers.PlaceholderTransformerTest' me.rerere.rikkahub.data.repository.MediaCreationRepositoryTest me.rerere.rikkahub.ui.pages.mediacreation.MediaComposerInteractionTest me.rerere.rikkahub.data.ai.transformers.PlaceholderTransformerTest
       - uses: actions/upload-artifact@v4
         if: always()
         with:
