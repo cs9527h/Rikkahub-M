@@ -27,6 +27,12 @@ interface WorkspaceBackend {
     /** 写入文件区内的文本 */
     fun writeText(path: String, text: String, overwrite: Boolean): WorkspaceFileEntry
 
+    /** 新建目录; 路径必须在存储区内且不存在 */
+    fun createDirectory(area: WorkspaceStorageArea, path: String): WorkspaceFileEntry
+
+    /** 移动/重命名; 目标已存在时拒绝, 不静默覆盖 */
+    fun moveFile(area: WorkspaceStorageArea, sourcePath: String, targetPath: String): WorkspaceFileEntry
+
     /** 导入文件, 目标已存在时自动改名 */
     fun importFile(
         area: WorkspaceStorageArea,

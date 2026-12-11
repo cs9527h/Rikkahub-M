@@ -106,9 +106,12 @@ import me.rerere.rikkahub.ui.pages.extensions.skills.SkillDetailPage
 import me.rerere.rikkahub.ui.pages.memory.MemoryCenterPage
 import me.rerere.rikkahub.ui.pages.memory.MemoryFilePage
 import me.rerere.rikkahub.ui.pages.extensions.skills.SkillsPage
+import me.rerere.rikkahub.ui.pages.extensions.workspace.ProjectArtifactsPage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.ProjectTaskBoardPage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspacePage
+import me.rerere.rikkahub.ui.pages.browser.BrowserPage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceDetailPage
+import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceGenUiPage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceFileEditorPage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceSshEditorPage
 import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceTerminalPage
@@ -704,8 +707,20 @@ class RouteActivity : ComponentActivity() {
                                 WorkspaceDetailPage(key.id)
                             }
 
+                            entry<Screen.Browser> {
+                                BrowserPage()
+                            }
+
+                            entry<Screen.WorkspaceGenUi> { key ->
+                                WorkspaceGenUiPage(key.id)
+                            }
+
                             entry<Screen.WorkspaceProjectTasks> { key ->
                                 ProjectTaskBoardPage(key.id)
+                            }
+
+                            entry<Screen.WorkspaceProjectArtifacts> { key ->
+                                ProjectArtifactsPage(key.id)
                             }
 
                             entry<Screen.WorkspaceTerminal> { key ->
@@ -805,6 +820,9 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object History : Screen
+
+    @Serializable
+    data object Browser : Screen
 
     @Serializable
     data object Favorite : Screen
@@ -990,7 +1008,13 @@ sealed interface Screen : NavKey {
     data class WorkspaceDetail(val id: String) : Screen
 
     @Serializable
+    data class WorkspaceGenUi(val id: String) : Screen
+
+    @Serializable
     data class WorkspaceProjectTasks(val id: String) : Screen
+
+    @Serializable
+    data class WorkspaceProjectArtifacts(val id: String) : Screen
 
     @Serializable
     data class WorkspaceTerminal(val id: String) : Screen

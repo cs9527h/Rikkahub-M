@@ -88,9 +88,11 @@ import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.CheckList
 import me.rerere.hugeicons.stroke.ComputerTerminal01
 import me.rerere.hugeicons.stroke.Copy01
+import me.rerere.hugeicons.stroke.DashboardSpeed02
 import me.rerere.hugeicons.stroke.Delete01
 import me.rerere.hugeicons.stroke.File02
 import me.rerere.hugeicons.stroke.FileEdit
+import me.rerere.hugeicons.stroke.FolderAdd
 import me.rerere.hugeicons.stroke.FileExport
 import me.rerere.hugeicons.stroke.FileImport
 import me.rerere.hugeicons.stroke.FileView
@@ -100,6 +102,7 @@ import me.rerere.hugeicons.stroke.Folder01
 import me.rerere.hugeicons.stroke.FolderOpen
 import me.rerere.hugeicons.stroke.PencilEdit01
 import me.rerere.hugeicons.stroke.Refresh01
+import me.rerere.hugeicons.stroke.Search01
 import me.rerere.hugeicons.stroke.Route01
 import me.rerere.hugeicons.stroke.Settings03
 import me.rerere.hugeicons.stroke.Share08
@@ -136,6 +139,7 @@ import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.workspace.RootfsInstallProgress
 import me.rerere.workspace.RootfsInstallStage
 import me.rerere.workspace.WorkspaceFileEntry
+import me.rerere.workspace.WorkspaceFileQuery
 import me.rerere.workspace.WorkspaceShellStatus
 import me.rerere.workspace.WorkspaceStorageArea
 import org.koin.androidx.compose.koinViewModel
@@ -144,13 +148,15 @@ import java.io.File
 
 private enum class WorkspaceDetailTab(
     override val icon: ImageVector,
-    @param:StringRes private val labelRes: Int,
+    @param:StringRes private val labelRes: Int = 0,
+    private val labelText: String? = null,
 ) : PagerTab {
+    OVERVIEW(HugeIcons.DashboardSpeed02, labelText = "总览"),
     BASIC(HugeIcons.Settings03, R.string.workspace_detail_tab_basic),
     FILES(HugeIcons.File02, R.string.workspace_detail_tab_files);
 
     override val label: String
-        @Composable get() = stringResource(labelRes)
+        @Composable get() = labelText ?: stringResource(labelRes)
 }
 
 @Composable
@@ -180,6 +186,8 @@ fun WorkspaceDetailPage(id: String) {
         vm.importFile(inputStream, fileName)
     }
     var exportTarget by remember { mutableStateOf<WorkspaceFileEntry?>(null) }
+    var renameTarget by remember { mutableStateOf<WorkspaceFileEntry?>(null) }
+    var showCreateDirectory by remember { mutableStateOf(false) }
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("*/*"),
     ) { uri ->
@@ -212,6 +220,9 @@ fun WorkspaceDetailPage(id: String) {
                 navigationIcon = { BackButton() },
                 actions = {
                     if (onFilesTab) {
+                        IconButton(onClick = { showCreateDirectory = true }) {
+                            Icon(HugeIcons.FolderAdd, contentDescription = "新建文件夹")
+                        }
                         IconButton(onClick = { filePicker.launch(arrayOf("*/*")) }) {
                             Icon(
                                 HugeIcons.FileImport,
@@ -224,6 +235,12 @@ fun WorkspaceDetailPage(id: String) {
                     }
                     IconButton(onClick = { navController.navigate(Screen.WorkspaceProjectTasks(id)) }) {
                         Icon(HugeIcons.CheckList, contentDescription = "项目任务")
+                    }
+                    IconButton(onClick = { navController.navigate(Screen.WorkspaceProjectArtifacts(id)) }) {
+                        Icon(HugeIcons.File02, contentDescription = "项目成果")
+                    }
+                    IconButton(onClick = { navController.navigate(Screen.WorkspaceGenUi(id)) }) {
+                        Icon(HugeIcons.DashboardSpeed02, contentDescription = "交互式 UI")
                     }
                     if (state.workspace?.supportsTerminal() == true) {
                         IconButton(onClick = { navController.navigate(Screen.WorkspaceTerminal(id)) }) {
@@ -256,6 +273,18 @@ fun WorkspaceDetailPage(id: String) {
                     .weight(1f),
             ) { page ->
                 when (WorkspaceDetailTab.entries[page]) {
+                    WorkspaceDetailTab.OVERVIEW -> WorkspaceOverviewPage(
+                        id = id,
+                        workspace = state.workspace,
+                        onOpenTasks = { navController.navigate(Screen.WorkspaceProjectTasks(id)) },
+                        onOpenArtifacts = { navController.navigate(Screen.WorkspaceProjectArtifacts(id)) },
+                        onOpenGenUi = { navController.navigate(Screen.WorkspaceGenUi(id)) },
+                        onOpenMemory = { assistantId ->
+                            navController.navigate(Screen.MemoryCenter(assistantId = assistantId))
+                        },
+                        onOpenAssistant = { assistantId -> navController.navigate(Screen.AssistantDetail(assistantId)) },
+                    )
+
                     WorkspaceDetailTab.BASIC -> WorkspaceBasicPage(
                         workspace = state.workspace,
                         installProgress = installProgress,
@@ -272,6 +301,7 @@ fun WorkspaceDetailPage(id: String) {
                         onSelectArea = vm::selectArea,
                         onGoUp = vm::goUp,
                         onResolveImage = { entry, area -> vm.resolveImageFile(entry, area) },
+                        onRename = { entry -> renameTarget = entry },
                         onOpen = { entry ->
                             when {
                                 entry.isDirectory -> vm.open(entry)
@@ -395,6 +425,32 @@ fun WorkspaceDetailPage(id: String) {
         ImagePreviewDialog(
             images = listOf(uri),
             onDismissRequest = { previewImageUri = null },
+        )
+    }
+
+    if (showCreateDirectory) {
+        WorkspaceNameDialog(
+            title = "新建文件夹",
+            initial = "",
+            confirmText = "创建",
+            onDismiss = { showCreateDirectory = false },
+            onConfirm = { name ->
+                vm.createDirectory(name)
+                showCreateDirectory = false
+            },
+        )
+    }
+
+    renameTarget?.let { entry ->
+        WorkspaceNameDialog(
+            title = "重命名",
+            initial = entry.name,
+            confirmText = "保存",
+            onDismiss = { renameTarget = null },
+            onConfirm = { name ->
+                vm.rename(entry, name)
+                renameTarget = null
+            },
         )
     }
 
@@ -729,6 +785,7 @@ private fun WorkspaceFilesPage(
     onSelectArea: (WorkspaceStorageArea) -> Unit,
     onGoUp: () -> Unit,
     onResolveImage: suspend (WorkspaceFileEntry, WorkspaceStorageArea) -> File?,
+    onRename: (WorkspaceFileEntry) -> Unit,
     onOpen: (WorkspaceFileEntry) -> Unit,
     onDelete: (WorkspaceFileEntry) -> Unit,
     onExport: (WorkspaceFileEntry) -> Unit,
@@ -737,7 +794,9 @@ private fun WorkspaceFilesPage(
 ) {
     var selecting by remember(state.area, state.path) { mutableStateOf(false) }
     var selectedPaths by remember(state.area, state.path) { mutableStateOf(emptySet<String>()) }
-    val files = state.entries.filterNot { it.isDirectory }
+    var query by remember(state.area, state.path) { mutableStateOf("") }
+    val visibleEntries = WorkspaceFileQuery.filter(state.entries, query)
+    val files = visibleEntries.filterNot { it.isDirectory }
     val selectedFiles = files.filter { it.path in selectedPaths }
     val allSelected = files.isNotEmpty() && selectedFiles.size == files.size
     fun toggleSelection(entry: WorkspaceFileEntry) {
@@ -777,6 +836,32 @@ private fun WorkspaceFilesPage(
                         canGoUp = state.path.isNotBlank(),
                         onGoUp = onGoUp,
                     )
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        leadingIcon = { Icon(HugeIcons.Search01, contentDescription = null) },
+                        trailingIcon = {
+                            if (query.isNotEmpty()) {
+                                IconButton(onClick = { query = "" }) {
+                                    Icon(HugeIcons.Cancel01, contentDescription = "清除搜索")
+                                }
+                            }
+                        },
+                        placeholder = { Text("搜索当前目录") },
+                    )
+                    if (state.entries.isNotEmpty()) {
+                        Text(
+                            text = if (query.isBlank()) {
+                                "${state.entries.size} 项 · ${WorkspaceFileQuery.totalSizeBytes(state.entries).fileSizeToString()}"
+                            } else {
+                                "匹配 ${visibleEntries.size}/${state.entries.size} 项 · ${WorkspaceFileQuery.totalSizeBytes(visibleEntries).fileSizeToString()}"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     // 刷新时保留现有列表, 只在顶部提示正在加载
                     if (showLoading && state.entries.isNotEmpty()) {
                         LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -804,23 +889,27 @@ private fun WorkspaceFilesPage(
                 }
             }
 
-            if (!state.loading && state.entries.isEmpty() && state.error == null) {
+            if (!state.loading && visibleEntries.isEmpty() && state.error == null) {
                 item {
                     ExtensionEmptyState(
-                        message = stringResource(R.string.workspace_detail_empty_directory),
+                        message = if (query.isBlank()) {
+                            stringResource(R.string.workspace_detail_empty_directory)
+                        } else {
+                            "没有匹配「${query.trim()}」的文件或文件夹"
+                        },
                         icon = HugeIcons.FolderOpen,
                     )
                 }
             }
 
             // 文件列表排成一个分组：首尾大圆角，项与项之间留 2dp 的缝
-            itemsIndexed(state.entries, key = { _, entry -> "${state.area.name}:${entry.path}" }) { index, entry ->
+            itemsIndexed(visibleEntries, key = { _, entry -> "${state.area.name}:${entry.path}" }) { index, entry ->
                 WorkspaceFileItem(
                     entry = entry,
                     area = state.area,
                     copyPath = state.layout?.absolutePath(state.area, entry.path),
-                    shape = cardGroupItemShape(index, state.entries.size),
-                    modifier = Modifier.padding(bottom = if (index == state.entries.lastIndex) 0.dp else 2.dp),
+                    shape = cardGroupItemShape(index, visibleEntries.size),
+                    modifier = Modifier.padding(bottom = if (index == visibleEntries.lastIndex) 0.dp else 2.dp),
                     onResolveImage = { onResolveImage(entry, state.area) },
                     selecting = selecting,
                     selected = entry.path in selectedPaths,
@@ -832,6 +921,7 @@ private fun WorkspaceFilesPage(
                         if (selecting && !entry.isDirectory) toggleSelection(entry) else onOpen(entry)
                     },
                     onDelete = { onDelete(entry) },
+                    onRename = { onRename(entry) },
                     onExport = { onExport(entry) },
                     onShare = { onShare(entry) },
                 )
@@ -986,6 +1076,7 @@ private fun WorkspaceFileItem(
     onLongClick: () -> Unit,
     onOpen: () -> Unit,
     onDelete: () -> Unit,
+    onRename: () -> Unit,
     onExport: () -> Unit,
     onShare: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1134,6 +1225,13 @@ private fun WorkspaceFileItem(
                                 )
                             )
                         }
+                        add(
+                            ItemAction(
+                                text = "重命名",
+                                icon = HugeIcons.PencilEdit01,
+                                onClick = onRename,
+                            )
+                        )
                         if (!entry.isDirectory) {
                             add(
                                 ItemAction(
@@ -1163,6 +1261,39 @@ private fun WorkspaceFileItem(
             }
         }
     }
+}
+
+@Composable
+private fun WorkspaceNameDialog(
+    title: String,
+    initial: String,
+    confirmText: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var name by remember(initial) { mutableStateOf(initial) }
+    val valid = name.trim().isNotEmpty()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("名称") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(name.trim()) }, enabled = valid) {
+                Text(confirmText)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+        },
+    )
 }
 
 @Composable

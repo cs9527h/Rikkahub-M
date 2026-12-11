@@ -1191,6 +1191,8 @@
   <string name="workspace_terminal_exited">ターミナル終了</string>
   <string name="extensions_page_workspace">ワークスペース</string>
   <string name="extensions_page_workspace_desc">Agent が使うローカルフォルダを管理</string>
+  <string name="extensions_page_browser">ブラウザ</string>
+  <string name="extensions_page_browser_desc">独立したタブで http/https ページを閲覧。ローカルファイルとスクリプト URL は拒否</string>
   <string name="workspace_select">ワークスペースを選択</string>
   <string name="workspace_no_binding">バインドなし</string>
   <string name="workspace_manage">ワークスペースを管理</string>

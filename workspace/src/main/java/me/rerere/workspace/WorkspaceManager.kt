@@ -79,6 +79,15 @@ class WorkspaceManager(
 
     fun deleteWorkspace(root: String): Boolean = deleteTreeNoFollow(workspaceDir(root))
 
+    /** 复制项目文件区到新的 Root，供“项目模板副本”使用；不复制 Rootfs 与临时目录。 */
+    fun copyWorkspaceFiles(sourceRoot: String, targetRoot: String): WorkspaceTemplateCopier.Result {
+        ensureWorkspace(targetRoot)
+        return WorkspaceTemplateCopier.copyFiles(
+            sourceFiles = filesDir(sourceRoot).toPath(),
+            targetFiles = filesDir(targetRoot).toPath(),
+        )
+    }
+
     fun listFiles(
         root: String,
         path: String = "",
@@ -99,6 +108,19 @@ class WorkspaceManager(
         overwrite: Boolean = true,
         charset: Charset = StandardCharsets.UTF_8,
     ): WorkspaceFileEntry = fileSystem.writeText(filesDir(root), path, text, overwrite, charset)
+
+    fun createDirectory(
+        root: String,
+        path: String,
+        area: WorkspaceStorageArea = WorkspaceStorageArea.FILES,
+    ): WorkspaceFileEntry = fileSystem.createDirectory(areaDir(root, area), path)
+
+    fun moveFile(
+        root: String,
+        sourcePath: String,
+        targetPath: String,
+        area: WorkspaceStorageArea = WorkspaceStorageArea.FILES,
+    ): WorkspaceFileEntry = fileSystem.move(areaDir(root, area), sourcePath, targetPath)
 
     fun importFile(
         root: String,

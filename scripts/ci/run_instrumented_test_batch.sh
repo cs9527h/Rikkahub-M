@@ -7,7 +7,7 @@ shift 2
 
 case "$batch" in
   memory|dao) selector=package ;;
-  file-catalog|chat-window|chat-anchor|page-leak|feedback-paging) selector=class ;;
+  file-catalog|chat-window|chat-anchor|page-leak|feedback-paging|migrations) selector=class ;;
   *) echo "Unknown instrumented test batch: $batch" >&2; exit 1 ;;
 esac
 

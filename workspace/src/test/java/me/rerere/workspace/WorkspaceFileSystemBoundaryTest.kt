@@ -42,6 +42,17 @@ class WorkspaceFileSystemBoundaryTest {
     }
 
     @Test
+    fun createDirectoryRejectsRootEscapeAndExistingPath() {
+        val root = temporary.newFolder("root")
+        val created = fs.createDirectory(root, "notes")
+        assertTrue(created.isDirectory)
+        assertTrue(File(root, "notes").isDirectory)
+        assertThrows(IllegalArgumentException::class.java) { fs.createDirectory(root, "notes") }
+        assertThrows(IllegalArgumentException::class.java) { fs.createDirectory(root, "../escape") }
+        assertThrows(IllegalArgumentException::class.java) { fs.createDirectory(root, " ") }
+    }
+
+    @Test
     fun recursiveDeleteDoesNotFollowNestedDirectorySymlinks() {
         val root = temporary.newFolder("root")
         val outside = temporary.newFolder("outside")

@@ -39,8 +39,11 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Add01
 import me.rerere.hugeicons.stroke.CloudServer
 import me.rerere.hugeicons.stroke.Delete01
+import me.rerere.hugeicons.stroke.Copy01
 import me.rerere.hugeicons.stroke.FolderCode
+import me.rerere.hugeicons.stroke.FolderOpen
 import me.rerere.hugeicons.stroke.PencilEdit01
+import me.rerere.hugeicons.stroke.Time02
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import androidx.compose.ui.res.stringResource
@@ -64,11 +67,13 @@ import org.koin.androidx.compose.koinViewModel
 fun WorkspacePage(vm: WorkspaceVM = koinViewModel()) {
     val navController = LocalNavController.current
     val workspaces by vm.workspaces.collectAsStateWithLifecycle()
+    val archivedWorkspaces by vm.archivedWorkspaces.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var showTypeSheet by rememberSaveable { mutableStateOf(false) }
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var editTarget by remember { mutableStateOf<WorkspaceEntity?>(null) }
     var deleteTarget by remember { mutableStateOf<WorkspaceEntity?>(null) }
+    var duplicateTarget by remember { mutableStateOf<WorkspaceEntity?>(null) }
 
     Scaffold(
         topBar = {
@@ -92,7 +97,7 @@ fun WorkspacePage(vm: WorkspaceVM = koinViewModel()) {
             contentPadding = innerPadding + PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(RmSpace.Lg.value),
         ) {
-            if (workspaces.isEmpty()) {
+            if (workspaces.isEmpty() && archivedWorkspaces.isEmpty()) {
                 item {
                     ExtensionEmptyState(
                         message = stringResource(R.string.workspace_page_empty),
@@ -106,9 +111,34 @@ fun WorkspacePage(vm: WorkspaceVM = koinViewModel()) {
                 WorkspaceItem(
                     workspace = workspace,
                     onRename = { editTarget = workspace },
+                    onDuplicate = { duplicateTarget = workspace },
+                    onArchive = { vm.archive(workspace) },
+                    onRestore = {},
                     onDelete = { deleteTarget = workspace },
                     onOpen = { navController.navigate(Screen.WorkspaceDetail(workspace.id)) },
                 )
+            }
+            if (archivedWorkspaces.isNotEmpty()) {
+                item {
+                    Text(
+                        "已归档（${archivedWorkspaces.size}）",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = RmSpace.Md.value),
+                    )
+                }
+                items(archivedWorkspaces, key = { "archived:${it.id}" }) { workspace ->
+                    WorkspaceItem(
+                        workspace = workspace,
+                        archived = true,
+                        onRename = {},
+                        onDuplicate = {},
+                        onArchive = {},
+                        onRestore = { vm.restore(workspace) },
+                        onDelete = { deleteTarget = workspace },
+                        onOpen = {},
+                    )
+                }
             }
         }
     }
@@ -169,30 +199,47 @@ fun WorkspacePage(vm: WorkspaceVM = koinViewModel()) {
         )
     }
 
+    duplicateTarget?.let { workspace ->
+        EditWorkspaceDialog(
+            title = "复制项目",
+            initialName = "${workspace.name} 副本",
+            existingNames = workspaces.map { it.name.trim() }.toSet(),
+            onDismiss = { duplicateTarget = null },
+            onConfirm = { name ->
+                vm.duplicate(workspace, name)
+                duplicateTarget = null
+            },
+        )
+    }
+
     RikkaConfirmDialog(
         show = deleteTarget != null,
-        title = stringResource(R.string.workspace_page_delete),
-        confirmText = stringResource(R.string.common_delete),
+        title = "永久删除工作区？",
+        confirmText = "永久删除",
         dismissText = stringResource(R.string.common_cancel),
         onConfirm = {
-            deleteTarget?.let { vm.delete(it) }
+            deleteTarget?.let { vm.deletePermanently(it) }
             deleteTarget = null
         },
         onDismiss = { deleteTarget = null },
     ) {
-        Text(stringResource(R.string.workspace_page_delete_confirm))
+        Text("会删除该工作区的本地文件与配置，无法恢复。")
     }
 }
 
 @Composable
 private fun WorkspaceItem(
     workspace: WorkspaceEntity,
+    archived: Boolean = false,
     onRename: () -> Unit,
+    onDuplicate: () -> Unit,
+    onArchive: () -> Unit,
+    onRestore: () -> Unit,
     onDelete: () -> Unit,
     onOpen: () -> Unit,
 ) {
     Surface(
-        onClick = onOpen,
+        onClick = if (archived) onRestore else onOpen,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(RmTheme.shapes.lg.dp),
         color = CustomColors.listItemColors.containerColor,
@@ -218,7 +265,7 @@ private fun WorkspaceItem(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = workspace.statusLabel(),
+                    text = if (archived) "已归档 · ${workspace.statusLabel()}" else workspace.statusLabel(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -226,19 +273,39 @@ private fun WorkspaceItem(
                 )
             }
             ItemActionMenu(
-                actions = listOf(
-                    ItemAction(
-                        text = stringResource(R.string.common_rename),
-                        icon = HugeIcons.PencilEdit01,
-                        onClick = onRename,
-                    ),
-                    ItemAction(
-                        text = stringResource(R.string.common_delete),
-                        icon = HugeIcons.Delete01,
-                        destructive = true,
-                        onClick = onDelete,
-                    ),
-                )
+                actions = if (archived) {
+                    listOf(
+                        ItemAction(
+                            text = "恢复",
+                            icon = HugeIcons.FolderOpen,
+                            onClick = onRestore,
+                        ),
+                        ItemAction(
+                            text = "永久删除",
+                            icon = HugeIcons.Delete01,
+                            destructive = true,
+                            onClick = onDelete,
+                        ),
+                    )
+                } else {
+                    listOf(
+                        ItemAction(
+                            text = stringResource(R.string.common_rename),
+                            icon = HugeIcons.PencilEdit01,
+                            onClick = onRename,
+                        ),
+                        ItemAction(
+                            text = "复制项目",
+                            icon = HugeIcons.Copy01,
+                            onClick = onDuplicate,
+                        ),
+                        ItemAction(
+                            text = "归档",
+                            icon = HugeIcons.Time02,
+                            onClick = onArchive,
+                        ),
+                    )
+                }
             )
         }
     }

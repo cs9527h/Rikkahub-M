@@ -9,8 +9,11 @@ import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 
 @Dao
 interface WorkspaceDAO {
-    @Query("SELECT * FROM workspaces ORDER BY updated_at DESC")
+    @Query("SELECT * FROM workspaces WHERE archived_at IS NULL ORDER BY updated_at DESC")
     fun listFlow(): Flow<List<WorkspaceEntity>>
+
+    @Query("SELECT * FROM workspaces WHERE archived_at IS NOT NULL ORDER BY archived_at DESC")
+    fun listArchivedFlow(): Flow<List<WorkspaceEntity>>
 
     @Query("SELECT * FROM workspaces WHERE id = :id")
     suspend fun getById(id: String): WorkspaceEntity?
@@ -26,6 +29,12 @@ interface WorkspaceDAO {
 
     @Query("UPDATE workspaces SET shell_compatibility_mode = :enabled, updated_at = :updatedAt WHERE id = :id")
     suspend fun setShellCompatibilityMode(id: String, enabled: Boolean, updatedAt: Long): Int
+
+    @Query("UPDATE workspaces SET archived_at = :archivedAt, updated_at = :archivedAt WHERE id = :id AND archived_at IS NULL")
+    suspend fun archive(id: String, archivedAt: Long): Int
+
+    @Query("UPDATE workspaces SET archived_at = NULL, updated_at = :updatedAt WHERE id = :id AND archived_at IS NOT NULL")
+    suspend fun restore(id: String, updatedAt: Long): Int
 
     @Query("DELETE FROM workspaces WHERE id = :id")
     suspend fun deleteById(id: String): Int

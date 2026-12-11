@@ -26,6 +26,15 @@ class WorkspaceFileSystem(
             .map { it.toEntry(root) }
     }
 
+    fun createDirectory(root: File, path: String): WorkspaceFileEntry {
+        val dir = resolvePath(root, path)
+        require(path.isNotBlank()) { "Directory path must not be blank" }
+        require(!dir.exists()) { "Path already exists: $path" }
+        require(dir.parentFile?.exists() != false) { "Parent directory does not exist: $path" }
+        require(dir.mkdirs()) { "Failed to create directory: $path" }
+        return dir.toEntry(root)
+    }
+
     fun readText(root: File, path: String, charset: Charset = StandardCharsets.UTF_8): String {
         val file = resolvePath(root, path)
         require(file.exists()) { "File does not exist: $path" }

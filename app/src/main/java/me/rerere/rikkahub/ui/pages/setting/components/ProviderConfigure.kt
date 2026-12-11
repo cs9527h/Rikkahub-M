@@ -7,7 +7,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.ProgressIndicatorDefaults
@@ -17,6 +20,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +41,7 @@ import me.rerere.ui.toast.ToastType
 import me.rerere.ai.provider.ClaudePromptCacheTtl
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.ProviderQuota
+import me.rerere.ai.util.ApiKeyInventory
 import me.rerere.ai.provider.supportsQuota
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.account.AccountLoginStatus
@@ -49,6 +54,7 @@ import me.rerere.hugeicons.stroke.ArrowRight01
 import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.hugeicons.stroke.DashboardSpeed02
 import me.rerere.hugeicons.stroke.FileImport
+import me.rerere.hugeicons.stroke.Key01
 import me.rerere.hugeicons.stroke.Login03
 import me.rerere.hugeicons.stroke.Logout03
 import me.rerere.hugeicons.stroke.Refresh03
@@ -302,16 +308,112 @@ private fun CardGroupScope.nameItem(
     onValueChange = { onEdit(provider.copyProvider(name = it)) },
 )
 
+// CardGroup 的 DSL 只在非 Composable 上下文收集条目，因此这里必须注册 formItem，
+// 把 remember/弹窗等 Composable 状态放进 content lambda 内，不能在 DSL 函数体里直接调用 Composable。
 private fun CardGroupScope.apiKeyItem(
     apiKey: String,
     onValueChange: (String) -> Unit,
-) = textFieldItem(
-    label = R.string.setting_provider_page_api_key,
-    value = apiKey,
-    onValueChange = { onValueChange(it.trim()) },
-    secret = true,
-    maxLines = 3,
-)
+) = formItem(
+    headlineContent = { Text(stringResource(R.string.setting_provider_page_api_key)) },
+) {
+    val keys = remember(apiKey) { ApiKeyInventory.parse(apiKey) }
+    var managerVisible by remember { mutableStateOf(false) }
+    var visible by remember { mutableStateOf(false) }
+    val multiple = keys.size > 1
+    OutlinedTextField(
+        // 多密钥时输入框只作汇总展示，避免把汇总文案再解析成密钥；增删统一走管理弹窗。
+        value = if (multiple) "已配置 ${keys.size} 个密钥（轮换使用）" else apiKey,
+        onValueChange = { onValueChange(ApiKeyInventory.encode(ApiKeyInventory.parse(it))) },
+        modifier = Modifier.fillMaxWidth(),
+        enabled = !multiple,
+        maxLines = 3,
+        textStyle = MaterialTheme.typography.bodySmall,
+        visualTransformation = if (!multiple && !visible) PasswordVisualTransformation() else VisualTransformation.None,
+        trailingIcon = {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                if (!multiple) {
+                    IconButton(onClick = { visible = !visible }) {
+                        Icon(
+                            if (visible) HugeIcons.ViewOff else HugeIcons.View,
+                            contentDescription = if (visible) "隐藏 API Key" else "显示 API Key",
+                        )
+                    }
+                }
+                IconButton(onClick = { managerVisible = true }) {
+                    Icon(HugeIcons.Key01, contentDescription = "管理 API 密钥")
+                }
+            }
+        },
+    )
+    if (managerVisible) {
+        ApiKeyManagerDialog(
+            apiKey = apiKey,
+            onValueChange = onValueChange,
+            onDismiss = { managerVisible = false },
+        )
+    }
+}
+
+@Composable
+private fun ApiKeyManagerDialog(
+    apiKey: String,
+    onValueChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val keys = ApiKeyInventory.parse(apiKey)
+    var newKey by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("API 密钥（${keys.size}）") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(RmSpace.Sm.value)) {
+                Text(
+                    "每个密钥按 Provider 独立轮换；删除即撤销。密钥会随现有设置备份导出，界面只显示首尾各 4 位。",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                keys.forEach { key ->
+                    Row(
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(ApiKeyInventory.mask(key), modifier = Modifier.weight(1f))
+                        IconButton(
+                            onClick = {
+                                onValueChange(ApiKeyInventory.encode(ApiKeyInventory.remove(apiKey, key)))
+                                error = null
+                            },
+                        ) {
+                            Icon(HugeIcons.Cancel01, contentDescription = "撤销密钥")
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = newKey,
+                    onValueChange = { newKey = it; error = null },
+                    label = { Text("新增 API Key") },
+                    singleLine = true,
+                    isError = error != null,
+                    supportingText = { error?.let { message -> Text(message) } },
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    runCatching { ApiKeyInventory.add(apiKey, newKey) }
+                        .onSuccess { next ->
+                            onValueChange(ApiKeyInventory.encode(next))
+                            newKey = ""
+                            error = null
+                        }
+                        .onFailure { error = it.message ?: "无法添加" }
+                },
+            ) { Text("添加") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("关闭") } },
+    )
+}
 
 @Composable
 private fun ProviderConfigureOpenAI(

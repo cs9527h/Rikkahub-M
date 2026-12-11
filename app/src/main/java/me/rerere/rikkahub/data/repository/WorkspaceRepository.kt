@@ -57,6 +57,8 @@ class WorkspaceRepository(
 
     fun listFlow(): Flow<List<WorkspaceEntity>> = dao.listFlow()
 
+    fun listArchivedFlow(): Flow<List<WorkspaceEntity>> = dao.listArchivedFlow()
+
     suspend fun checkIntegrity() = withContext(Dispatchers.IO) {
         val workspaces = dao.getAll()
         for (workspace in workspaces) {
@@ -105,6 +107,42 @@ class WorkspaceRepository(
     }
 
     /** 用一条临时连接测试 SSH 配置; [id] 不为空时, 表单里留空的凭据沿用该工作区已保存的值 */
+    /**
+     * 把本地项目复制成一个独立工作区：新 id、新根目录，只复制 FILES 区里的项目文件与
+     * `.rikkahub` 元数据。路径全部是相对文件区的，因此复制后自动重映射到新根目录。
+     * SSH 项目不复制，避免两个项目 id 指向同一远程目录；远程项目应新建并选择凭据。
+     */
+    suspend fun duplicate(sourceId: String, name: String): WorkspaceEntity = withContext(Dispatchers.IO) {
+        val source = dao.getById(sourceId) ?: error("Workspace not found: $sourceId")
+        require(source.archivedAt == null) { "Archived workspace cannot be duplicated: $sourceId" }
+        require(!source.isSsh()) { "SSH workspace must be recreated with its own credentials: $sourceId" }
+        val finalName = name.trim().ifBlank { "${source.name} 副本" }
+        require(!isNameTaken(finalName, excludeId = null)) {
+            "Workspace name already exists: $finalName"
+        }
+        val now = System.currentTimeMillis()
+        val targetId = Uuid.random().toString()
+        val target = WorkspaceEntity(
+            id = targetId,
+            name = finalName,
+            root = targetId,
+            shellStatus = WorkspaceShellStatus.DISABLED.name,
+            createdAt = now,
+            updatedAt = now,
+            lastAccessAt = null,
+            type = WorkspaceType.LOCAL.name,
+            shellCompatibilityMode = source.shellCompatibilityMode,
+        )
+        try {
+            manager.copyWorkspaceFiles(source.root, target.root)
+            dao.upsert(target)
+        } catch (error: Throwable) {
+            runCatching { manager.deleteWorkspace(target.root) }
+            throw error
+        }
+        target
+    }
+
     suspend fun probeSsh(id: String?, draft: SshWorkspaceDraft): SshProbeResult {
         val previous = id?.let { dao.getById(it)?.sshSettings() }
         return runInterruptible(Dispatchers.IO) {
@@ -270,6 +308,19 @@ class WorkspaceRepository(
         overwrite: Boolean,
     ): WorkspaceFileEntry = withBackend(id) { it.writeText(path, text, overwrite) }
 
+    suspend fun createDirectory(
+        id: String,
+        area: WorkspaceStorageArea,
+        path: String,
+    ): WorkspaceFileEntry = withBackend(id) { it.createDirectory(area, path) }
+
+    suspend fun moveFile(
+        id: String,
+        area: WorkspaceStorageArea,
+        sourcePath: String,
+        targetPath: String,
+    ): WorkspaceFileEntry = withBackend(id) { it.moveFile(area, sourcePath, targetPath) }
+
     /**
      * 读取文本用于应用内预览/编辑, 支持两个存储区.
      * FILES 区走 [WorkspaceBackend.readText] (自带大小保护); LINUX 区通过 exportFile 读入内存,
@@ -389,7 +440,22 @@ class WorkspaceRepository(
         taskId: String,
     ): WorkspaceBackgroundCommand = withBackend(id) { it.startBackgroundCommand(command, cwd, taskId) }
 
+    /** 归档：保留工作区文件与配置，只关闭连接并从活动列表移除。 */
+    suspend fun archive(id: String): Boolean = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        val updated = dao.archive(id, now) > 0
+        if (updated) sshPool.close(id)
+        updated
+    }
+
+    suspend fun restore(id: String): Boolean = withContext(Dispatchers.IO) {
+        dao.restore(id, System.currentTimeMillis()) > 0
+    }
+
+    /** 永久删除：只有归档后的工作区允许，调用方必须先确认。 */
     suspend fun delete(id: String): Boolean {
+        val existing = dao.getById(id) ?: return false
+        require(existing.archivedAt != null) { "Archive the workspace before permanent deletion" }
         val workspace = memoryAccess.removeWorkspace(id) ?: return false
         withContext(Dispatchers.IO) {
             sshPool.close(id)
@@ -420,13 +486,15 @@ class WorkspaceRepository(
         return backend.openShell(columns, rows)
     }
 
-    private fun backendOf(workspace: WorkspaceEntity): WorkspaceBackend =
-        if (workspace.isSsh()) {
+    private fun backendOf(workspace: WorkspaceEntity): WorkspaceBackend {
+        require(workspace.archivedAt == null) { "Workspace is archived: ${workspace.id}" }
+        return if (workspace.isSsh()) {
             val settings = workspace.sshSettings() ?: error("SSH workspace config is missing: ${workspace.id}")
             SshWorkspaceBackend(sshPool, workspace.id, settings.toConnectionConfig())
         } else {
             manager.backend(workspace.root, workspace.shellCompatibilityMode, workspace.extraBindMounts())
         }
+    }
 
     private fun SshWorkspaceSettings.toConnectionConfig() = SshConnectionConfig(
         host = host,

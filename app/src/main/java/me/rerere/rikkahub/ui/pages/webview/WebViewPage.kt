@@ -84,6 +84,13 @@ fun WebViewPage(url: String, contentId: String) {
                 displayZoomControls = false
                 useWideViewPort = true
                 loadWithOverviewMode = true
+                // HTML 成果默认离线、无文件/内容桥接；需要联网的网页走上面的 URL 分支。
+                allowFileAccess = false
+                allowContentAccess = false
+                blockNetworkLoads = true
+                domStorageEnabled = false
+                databaseEnabled = false
+                javaScriptCanOpenWindowsAutomatically = false
             }
         )
     }
