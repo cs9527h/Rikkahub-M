@@ -86,6 +86,37 @@ class TitleWrapSourceGuardTest {
             largeLines = 2,
             reason = "消息菜单危险行（删除）的标签",
         ),
+        // 2.4.0 UI 专项：RM-021 当时漏覆盖的同级列表页——收藏、工作区、助手、技能目录。
+        GuardedTitle(
+            file = "ui/pages/favorite/FavoritePage.kt",
+            anchor = "text = item.conversationTitle.ifBlank {",
+            largeLines = 2,
+            reason = "收藏条目对应的会话标题",
+        ),
+        GuardedTitle(
+            file = "ui/pages/extensions/workspace/WorkspacePage.kt",
+            anchor = "text = workspace.name,",
+            largeLines = 2,
+            reason = "工作区名称",
+        ),
+        GuardedTitle(
+            file = "ui/pages/assistant/AssistantPage.kt",
+            anchor = "text = assistant.name.ifBlank {",
+            largeLines = 2,
+            reason = "助手名称",
+        ),
+        GuardedTitle(
+            file = "ui/pages/extensions/skills/SkillsPage.kt",
+            anchor = "dir.dirName,",
+            largeLines = 2,
+            reason = "无效技能目录名",
+        ),
+        GuardedTitle(
+            file = "ui/pages/extensions/skills/SkillsPage.kt",
+            anchor = "text = skill.name,",
+            largeLines = 2,
+            reason = "技能名",
+        ),
     )
 
     private fun source(title: GuardedTitle): String {
