@@ -21,3 +21,4 @@ e93023114	2026-12-07	上游 3f9d0d1a 本身无测试；该提交只把 Google �
 0c747814d	2026-12-08	向量通道纳入弃答规则、「一节两百」量词由冻结验收集 Rm033ValidationHoldoutTest 的 10 条无答案探针与单价探针覆盖（修复前误召回 6/10），语料 sha256 冻结不可改
 ed38a022a	2026-12-08	放行规则（属性齐全但正文覆盖率不足时不再整条丢弃）由 Rm033BlindHoldoutTest 与 Rm033ValidationHoldoutTest 的 R@5/R@1 门槛锁定，冻结语料禁止在本提交内改题
 15dc263dc	2026-12-08	价格「名目在前数额在后」、具体对象认店/馆/院/楼、收益与品牌撤出标题豁免，四类判定均由冻结盲测集 Rm033BlindHoldoutTest（sha256 写死）与验收集的对应探针覆盖，测试文件本身在更早提交已冻结
+ab0583401	2026-12-11	3.0 任务板首次 upsert 只在调用方显式给了 createdAt（>0）时保留、为 0 才回落到 now；该行为由既有 ProjectTaskBoardTest「upsert keeps creation time and trims fields」锁定（createdAt=10、now=20 断言仍为 10，修复前必失败，用例随 #854 先行合入），本 PR 追加 ProjectTaskCreatedAtTest 覆盖 0→now 与二次 upsert 不改写两个分支
