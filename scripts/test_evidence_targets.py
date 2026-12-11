@@ -89,6 +89,43 @@ class RetiredGateCoverageTest(unittest.TestCase):
                 with self.subTest(workflow=name):
                     self.assertIn(name, doc, f"退役记录里少了 {name}")
 
+    def test_retired_gate_classes_still_run_somewhere(self):
+        """退役门禁的用例必须仍被某个自动入口执行，不能只在登记表里挂着。
+
+        2026-12-11 实测过：`ChatSelectionAccessibilityTest` 在 `rm021-chat-selection.yml`
+        退役后落进了空档——登记表里还在，任何 workflow 都没跑它。这条断言盯住同一类问题：
+        每个退役门禁类要么被 `run_instrumented_test_batch.sh` 的某个批次（按类名或按包）覆盖，
+        要么带了自动发现注解、由对应脚本按注解收编。
+        """
+        workflow_text = "\n".join(
+            path.read_text(encoding="utf-8")
+            for path in sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+        )
+        batch_targets = set(
+            re.findall(r"run_instrumented_test_batch\.sh\s+(\S+)\s+'?([^'\s]+)'?", workflow_text)
+        )
+        batch_classes = {cls for _, target in batch_targets for cls in target.split(",") if "." in cls}
+        batch_packages = {target for _, target in batch_targets if "." in target}
+        discovered = " ".join(
+            path.read_text(encoding="utf-8")
+            for path in sorted((ROOT / "scripts" / "ci").glob("*.sh"))
+        )
+        annotations = set(re.findall(r"--\s*'(@\w+)'", discovered))
+        self.assertTrue(annotations, "自动发现脚本里读不到任何注解，门禁发现机制可能被改坏")
+
+        for gate in targets.GATES:
+            for class_name in gate.classes:
+                with self.subTest(gate=gate.key, klass=class_name):
+                    path = targets.source_path(class_name)
+                    if any(annotation in path.read_text(encoding="utf-8") for annotation in annotations):
+                        continue
+                    package = class_name.rsplit(".", 1)[0]
+                    covered = class_name in batch_classes or package in batch_packages
+                    self.assertTrue(
+                        covered,
+                        f"{class_name} 没有任何自动入口在执行：退役的 {gate.workflow} 不能是它唯一的家",
+                    )
+
 
 class ResolveTest(unittest.TestCase):
     def test_resolve_by_gate_key(self):
