@@ -9,15 +9,15 @@
 [下载安装](https://github.com/cs9527h/Rikkahub-M/releases) · [更新日志](CHANGELOG_MATE.md) · [使用指南](docs/MATE_USER_GUIDE.md) · [问题反馈](https://github.com/cs9527h/Rikkahub-M/issues)
 
 <!-- RELEASE-BLOCK:BEGIN -->
-> **最新正式版：v3.0.0**（2026-12-09，commit `6d072592`）
+> **最新正式版：v3.0.1**（2026-12-12，commit `6ffa92de`）
 >
-> 安装包：[Rikkahub-M-3.0.0.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v3.0.0/Rikkahub-M-3.0.0.apk) · 18.8 MB · universal（arm64-v8a + x86_64）
+> 安装包：[Rikkahub-M-3.0.1.apk](https://github.com/cs9527h/Rikkahub-M/releases/download/v3.0.1/Rikkahub-M-3.0.1.apk) · 18.8 MB · universal（arm64-v8a + x86_64）
 >
-> SHA-256：`7b1aad9dfd43a198e1b285848f21481b5ce8c500b07d81ab1c5b788ba0af2249`
+> SHA-256：`d95c4486758137faa2b652dba81fd0db38152009b044e4093e338067c5873165`
 >
-> 本版摘要：3.0 首个正式版：先把「项目」从聊天上下文变成可勾选、可保存的任务；其余 3.0 子系统按后续版本推进。
+> 本版摘要：3.0.1 维护版：合并上游已核实的缺陷修复与少量小特性，3.1 的 120 项计划仍在独立分支推进。
 >
-> 完整说明见 [v3.0.0 更新日志](docs/releases/3.0.0.md)。
+> 完整说明见 [v3.0.1 更新日志](docs/releases/3.0.1.md)。
 <!-- RELEASE-BLOCK:END -->
 
 ## 快速开始
