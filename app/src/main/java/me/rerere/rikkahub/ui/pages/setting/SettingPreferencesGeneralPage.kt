@@ -192,6 +192,12 @@ fun SettingPreferencesGeneralPage(vm: SettingVM = koinViewModel()) {
                         supportingContent = { Text(stringResource(R.string.setting_display_page_enable_message_generation_haptic_effect_desc)) },
                         headlineContent = { Text(stringResource(R.string.setting_display_page_enable_message_generation_haptic_effect_title)) },
                     )
+                    switchItem(
+                        checked = displaySetting.swipeToConversationMap,
+                        onCheckedChange = { updateDisplaySetting(displaySetting.copy(swipeToConversationMap = it)) },
+                        supportingContent = { Text(stringResource(R.string.setting_display_page_swipe_to_conversation_map_desc)) },
+                        headlineContent = { Text(stringResource(R.string.setting_display_page_swipe_to_conversation_map_title)) },
+                    )
                 }
             }
 

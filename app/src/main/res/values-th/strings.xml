@@ -2271,4 +2271,6 @@
   <string name="memory_continuity_empty_title">ยังไม่มีอะไรให้สานต่อ</string>
   <string name="memory_continuity_empty_desc">หลังคุยสองสามครั้งและจัดระเบียบหนึ่งครั้ง ที่นี่จะแสดงความชอบที่มั่นคง เรื่องที่กำลังทำ และความจำจากครั้งก่อน</string>
   <string name="memory_continuity_memory_off">ความจำปิดอยู่ แชทใหม่จะไม่ได้รับเนื้อหาเหล่านี้</string>
+  <string name="setting_display_page_swipe_to_conversation_map_title">ปัดไปทางซ้ายเพื่อดูแผนผังบทสนทนา</string>
+  <string name="setting_display_page_swipe_to_conversation_map_desc">ปัดซ้ายบนหน้าแชทเพื่อเปิดแผนผังบทสนทนา ปิดเพื่อหลีกเลี่ยงการเปิดโดยไม่ตั้งใจขณะเลื่อนสูตรหรือโค้ด</string>
 </resources>

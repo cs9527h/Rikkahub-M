@@ -2271,4 +2271,6 @@
   <string name="memory_continuity_empty_title">还没有可连续的内容</string>
   <string name="memory_continuity_empty_desc">聊过几次、整理过一次之后，这里会出现稳定偏好、你在忙的事和上一轮带上的记忆。</string>
   <string name="memory_continuity_memory_off">记忆已关闭，新对话不会带上这些内容。</string>
+  <string name="setting_display_page_swipe_to_conversation_map_title">左滑进入对话地图</string>
+  <string name="setting_display_page_swipe_to_conversation_map_desc">在聊天页向左滑动打开对话地图。关闭后可避免滑动公式或代码时误触</string>
 </resources>
