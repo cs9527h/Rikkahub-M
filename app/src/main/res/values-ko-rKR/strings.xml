@@ -2270,4 +2270,6 @@
   <string name="memory_continuity_empty_title">아직 이어갈 내용이 없습니다</string>
   <string name="memory_continuity_empty_desc">몇 번 대화하고 한 번 정리하면 안정된 선호, 진행 중인 일, 지난번에 넣은 기억이 여기에 표시됩니다.</string>
   <string name="memory_continuity_memory_off">기억이 꺼져 있어 새 대화에는 이 내용이 들어가지 않습니다.</string>
+  <string name="setting_display_page_swipe_to_conversation_map_title">왼쪽으로 스와이프하여 대화 맵 보기</string>
+  <string name="setting_display_page_swipe_to_conversation_map_desc">채팅 페이지에서 왼쪽으로 스와이프하면 대화 맵이 열립니다. 수식이나 코드를 스크롤할 때 실수로 열리지 않게 하려면 끄세요</string>
 </resources>

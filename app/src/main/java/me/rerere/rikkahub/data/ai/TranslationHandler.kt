@@ -20,6 +20,12 @@ import me.rerere.rikkahub.data.datastore.findProvider
 import me.rerere.rikkahub.utils.applyPlaceholders
 import java.util.Locale
 
+/**
+ * 提示词里要的是“语言名”而不是 locale 代码：意大利语代码 `it` 会被模型当成英文代词，
+ * 导致译文仍是英语或夹带解释。与 qwen-mt 分支一致，统一传英文语言名（如 Italian）。
+ */
+internal fun Locale.translationTargetName(): String = getDisplayName(Locale.ENGLISH)
+
 class TranslationHandler(
     private val providerManager: ProviderManager,
     private val usageRecorder: UsageRecorder,
@@ -44,7 +50,7 @@ class TranslationHandler(
             // Use regular translation with prompt
             val prompt = settings.translatePrompt.applyPlaceholders(
                 "source_text" to sourceText,
-                "target_lang" to targetLanguage.toString(),
+                "target_lang" to targetLanguage.translationTargetName(),
             )
 
             var messages = listOf(UIMessage.user(prompt))
