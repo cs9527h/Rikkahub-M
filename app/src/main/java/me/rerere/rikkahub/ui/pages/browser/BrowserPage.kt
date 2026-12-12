@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -76,6 +77,9 @@ fun BrowserPage() {
     val scope = rememberCoroutineScope()
     var extracted by remember { mutableStateOf<BrowserExtractedPage?>(null) }
     var elementTree by remember { mutableStateOf<BrowserElementTree?>(null) }
+    var actionStatus by remember { mutableStateOf<String?>(null) }
+    var typingElement by remember { mutableStateOf<BrowserElement?>(null) }
+    var typingText by remember { mutableStateOf("") }
     val active = tabs.firstOrNull { it.id == activeId } ?: tabs.first()
     val state = states.getOrPut(active.id) {
         WebViewState(
@@ -153,6 +157,27 @@ fun BrowserPage() {
             return
         }
         webView.evaluateJavascript(script) { raw -> onResult(raw) }
+    }
+
+    /** 页面导航后元素 id 会失效：先用 pageId 挡一层，再让脚本自己返回 STALE_ELEMENT。 */
+    fun runElementAction(element: BrowserElement, script: String) {
+        val tree = elementTree
+        val blocked = tree?.let { BrowserAutomationPolicy.actionBlockReason(element.id, it.pageId) }
+        if (blocked != null) {
+            actionStatus = if (blocked == "STALE_ELEMENT") "页面已变化，元素已过期，请重新扫描" else "元素 id 不合法，已拒绝执行"
+            return
+        }
+        evaluate(script) { raw ->
+            val result = BrowserAutomationResults.parse(raw.orEmpty())
+            actionStatus = when {
+                result.ok -> "已执行：${element.role} ${element.label}".trim()
+                result.error == "STALE_ELEMENT" -> "元素已过期，请重新扫描元素"
+                result.error == "NOT_EDITABLE" -> "该元素不可输入"
+                result.error == "EMPTY_TEXT" -> "输入内容为空"
+                result.error == "TEXT_TOO_LONG" -> "输入内容超过 4096 字"
+                else -> "执行失败：${result.error}"
+            }
+        }
     }
 
     BackHandler(state.canGoBack) { state.goBack() }
@@ -234,6 +259,7 @@ fun BrowserPage() {
                     evaluate(BrowserAutomationScripts.SCAN_ELEMENTS) { raw ->
                         elementTree = BrowserExtraction.parseElements(raw ?: "")
                         extracted = null
+                        actionStatus = null
                     }
                 }) { Text("元素") }
                 TextButton(onClick = {
@@ -291,12 +317,36 @@ fun BrowserPage() {
                             .verticalScroll(rememberScrollState()),
                     ) {
                         Text("页面元素（${tree.elements.size}）", style = MaterialTheme.typography.titleSmall)
-                        tree.elements.take(20).forEach { element ->
+                        actionStatus?.let { status ->
                             Text(
-                                "${element.id} · ${element.role} · ${element.label}",
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(vertical = RmSpace.Hairline.value),
+                                status,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
                             )
+                        }
+                        tree.elements.take(20).forEach { element ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    "${element.role} · ${element.label}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 2,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(vertical = RmSpace.Hairline.value),
+                                )
+                                TextButton(onClick = {
+                                    runElementAction(element, BrowserAutomationScripts.clickElementScript(element.id))
+                                }) { Text("点击") }
+                                if (element.editable) {
+                                    TextButton(onClick = {
+                                        typingElement = element
+                                        typingText = ""
+                                    }) { Text("输入") }
+                                }
+                            }
                         }
                     }
                 }
@@ -340,5 +390,32 @@ fun BrowserPage() {
                 }
             }
         }
+    }
+
+    typingElement?.let { element ->
+        AlertDialog(
+            onDismissRequest = { typingElement = null },
+            title = { Text("输入到 ${element.label.ifBlank { element.role }}") },
+            text = {
+                OutlinedTextField(
+                    value = typingText,
+                    onValueChange = { typingText = it.take(4096) },
+                    label = { Text("内容") },
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val target = element
+                    typingElement = null
+                    runElementAction(
+                        target,
+                        BrowserAutomationScripts.typeIntoElementScript(target.id, typingText),
+                    )
+                }) { Text("写入") }
+            },
+            dismissButton = {
+                TextButton(onClick = { typingElement = null }) { Text("取消") }
+            },
+        )
     }
 }

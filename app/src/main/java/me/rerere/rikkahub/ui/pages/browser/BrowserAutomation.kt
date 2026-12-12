@@ -102,6 +102,26 @@ object BrowserExtraction {
     }
 }
 
+/** 一次网页操作的结果；错误码用于区分“元素过期”和“页面拒绝执行”。 */
+@Serializable
+data class BrowserActionResult(
+    val ok: Boolean = false,
+    val error: String = "",
+    val pageId: String = "",
+)
+
+object BrowserAutomationResults {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    fun parse(raw: String): BrowserActionResult {
+        val decoded = BrowserExtraction.decodeJavascriptResult(raw)
+        if (decoded.isNullOrBlank()) return BrowserActionResult(error = "EMPTY_RESULT")
+        val result = runCatching { json.decodeFromString<BrowserActionResult>(decoded) }.getOrNull()
+            ?: return BrowserActionResult(error = "UNREADABLE_RESULT")
+        return result.copy(error = result.error.take(40), pageId = result.pageId.take(64))
+    }
+}
+
 object BrowserAutomationScripts {
     val EXTRACT_DOCUMENT = """
         (function(){
@@ -124,6 +144,41 @@ object BrowserAutomationScripts {
               if (!node) return JSON.stringify({ok:false,error:'STALE_ELEMENT'});
               node.scrollIntoView({block:'center'});
               node.click();
+              return JSON.stringify({ok:true,pageId:document.documentElement.dataset.rikkaPageId||''});
+            })()
+        """.trimIndent()
+    }
+
+    /**
+     * 向可编辑元素写入文本。使用原生 value setter 并手动派发 input/change，
+     * 否则 React/Vue 一类受控组件收不到变更。文本长度与 id 都先过策略校验，不拼接未转义内容。
+     */
+    fun typeIntoElementScript(id: String, text: String): String {
+        val safe = BrowserAutomationPolicy.safeElementId(id)
+            ?: return "JSON.stringify({ok:false,error:'INVALID_ELEMENT_ID'});"
+        val safeText = BrowserAutomationPolicy.safeText(text)
+            ?: return "JSON.stringify({ok:false,error:'TEXT_TOO_LONG'});"
+        if (safeText.isEmpty()) return "JSON.stringify({ok:false,error:'EMPTY_TEXT'});"
+        val literal = JsonPrimitive(safeText).toString()
+        return """
+            (function(){
+              const node = document.querySelector('[data-rikka-browser-id="${safe}"]');
+              if (!node) return JSON.stringify({ok:false,error:'STALE_ELEMENT'});
+              const tag = node.tagName.toLowerCase();
+              const editable = tag === 'input' || tag === 'textarea' || node.isContentEditable;
+              if (!editable) return JSON.stringify({ok:false,error:'NOT_EDITABLE'});
+              node.focus();
+              const text = $literal;
+              if (tag === 'input' || tag === 'textarea') {
+                const proto = tag === 'input' ? window.HTMLInputElement.prototype : window.HTMLTextAreaElement.prototype;
+                const descriptor = Object.getOwnPropertyDescriptor(proto, 'value');
+                if (descriptor && descriptor.set) descriptor.set.call(node, text);
+                else node.value = text;
+              } else {
+                node.textContent = text;
+              }
+              node.dispatchEvent(new Event('input', {bubbles:true}));
+              node.dispatchEvent(new Event('change', {bubbles:true}));
               return JSON.stringify({ok:true,pageId:document.documentElement.dataset.rikkaPageId||''});
             })()
         """.trimIndent()
@@ -167,4 +222,14 @@ object BrowserAutomationPolicy {
     fun safeText(value: String): String? = value.takeIf { it.length <= 4096 }
 
     fun safeDirection(value: String): String? = value.lowercase().takeIf { it in directions }
+
+    /**
+     * 元素 id 里带着扫描时的 pageId（`<pageId>-<index>`）。页面导航后旧 id 必须判为过期，
+     * 不能拿旧 id 去赌新页面里恰好存在同名节点。
+     */
+    fun actionBlockReason(elementId: String, pageId: String): String? {
+        val safeId = safeElementId(elementId) ?: return "INVALID_ELEMENT_ID"
+        val safePage = safeElementId(pageId) ?: return "STALE_ELEMENT"
+        return if (safeId.startsWith("$safePage-")) null else "STALE_ELEMENT"
+    }
 }

@@ -55,4 +55,45 @@ class BrowserAutomationTest {
         assertEquals("{\"a\":1}", BrowserExtraction.decodeJavascriptResult("{\"a\":1}"))
         assertFalse(BrowserExtraction.clean("a\u0000b", 10)!!.contains('\u0000'))
     }
+
+    @Test
+    fun typesIntoEditableElementWithEscapedText() {
+        val script = BrowserAutomationScripts.typeIntoElementScript("p1-1", "a\"b\nline")
+        assertTrue(script.contains("data-rikka-browser-id=\"p1-1\""))
+        // 文本必须作为 JSON 字符串字面量嵌入，引号和换行都被转义，不能截断脚本
+        assertTrue(script.contains("\"a\\\"b\\nline\""))
+        assertTrue(script.contains("HTMLInputElement.prototype"))
+        assertTrue(script.contains("dispatchEvent(new Event('input'" ))
+        assertTrue(BrowserAutomationScripts.typeIntoElementScript("bad id", "x").startsWith("JSON.stringify({ok:false,error:'INVALID_ELEMENT_ID'})"))
+        assertTrue(BrowserAutomationScripts.typeIntoElementScript("p1-1", "").startsWith("JSON.stringify({ok:false,error:'EMPTY_TEXT'})"))
+        assertTrue(BrowserAutomationScripts.typeIntoElementScript("p1-1", "x".repeat(4097)).startsWith("JSON.stringify({ok:false,error:'TEXT_TOO_LONG'})"))
+    }
+
+    @Test
+    fun parsesActionResultsAndDistinguishesStaleElements() {
+        val ok = BrowserAutomationResults.parse("\"{\\\"ok\\\":true,\\\"pageId\\\":\\\"p1\\\"}\"")
+        assertTrue(ok.ok)
+        assertEquals("p1", ok.pageId)
+
+        assertEquals("STALE_ELEMENT", BrowserAutomationResults.parse("\"{\\\"ok\\\":false,\\\"error\\\":\\\"STALE_ELEMENT\\\"}\"").error)
+        assertEquals("UNREADABLE_RESULT", BrowserAutomationResults.parse("not json").error)
+        assertEquals("EMPTY_RESULT", BrowserAutomationResults.parse("\"\"").error)
+    }
+
+    @Test
+    fun blocksActionsOnElementsFromAnotherPage() {
+        assertNull(BrowserAutomationPolicy.actionBlockReason("p1-3", "p1"))
+        assertEquals("STALE_ELEMENT", BrowserAutomationPolicy.actionBlockReason("p2-3", "p1"))
+        assertEquals("INVALID_ELEMENT_ID", BrowserAutomationPolicy.actionBlockReason("bad id", "p1"))
+        assertEquals("STALE_ELEMENT", BrowserAutomationPolicy.actionBlockReason("p1-3", "bad page"))
+    }
+
+    @Test
+    fun buildsScrollScriptsOnlyForAllowedDirections() {
+        assertTrue(BrowserAutomationScripts.scrollScript("top").contains("top:0"))
+        assertTrue(BrowserAutomationScripts.scrollScript("bottom").contains("scrollHeight"))
+        assertTrue(BrowserAutomationScripts.scrollScript("up").contains("scrollBy"))
+        assertTrue(BrowserAutomationScripts.scrollScript("DOWN").contains("scrollBy"))
+        assertTrue(BrowserAutomationScripts.scrollScript("elsewhere").startsWith("JSON.stringify({ok:false"))
+    }
 }
