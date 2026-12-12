@@ -2270,4 +2270,6 @@
   <string name="memory_continuity_empty_title">Noch nichts zum Fortsetzen</string>
   <string name="memory_continuity_empty_desc">Nach ein paar Chats und einem Aufräumen erscheinen hier stabile Vorlieben, laufende Dinge und die zuletzt mitgegebenen Notizen.</string>
   <string name="memory_continuity_memory_off">Erinnerung ist aus; neue Chats bekommen diese Notizen nicht.</string>
+  <string name="setting_display_page_swipe_to_conversation_map_title">Nach links wischen für Konversationskarte</string>
+  <string name="setting_display_page_swipe_to_conversation_map_desc">Wische auf der Chat-Seite nach links, um die Konversationskarte zu öffnen. Deaktiviere dies, um zu vermeiden, dass sie beim Scrollen durch Formeln oder Code versehentlich geöffnet wird</string>
 </resources>

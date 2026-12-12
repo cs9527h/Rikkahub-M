@@ -2268,4 +2268,6 @@
   <string name="memory_continuity_empty_title">Nothing to carry over yet</string>
   <string name="memory_continuity_empty_desc">After a few chats and one organize pass, stable preferences, what you are working on and the last recalled notes appear here.</string>
   <string name="memory_continuity_memory_off">Memory is off, so new chats will not carry these notes.</string>
+  <string name="setting_display_page_swipe_to_conversation_map_title">Swipe Left for Conversation Map</string>
+  <string name="setting_display_page_swipe_to_conversation_map_desc">Swipe left on the chat page to open the conversation map. Turn off to avoid opening it by accident while scrolling formulas or code</string>
 </resources>

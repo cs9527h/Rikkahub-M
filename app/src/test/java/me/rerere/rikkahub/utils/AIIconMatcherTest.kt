@@ -48,4 +48,12 @@ class AIIconMatcherTest {
             assertNotEquals(name, "ling.png", computeAIIconByName(name))
         }
     }
+
+    @Test
+    fun `happywan video model uses the qwen icon`() {
+        // 回归上游 be3c8ba21：happywan 是通义家族的视频模型，此前没有命中任何规则
+        listOf("happywan", "wan/happywan", "HappyWan-v1").forEach { name ->
+            assertEquals(name, "qwen-color.svg", computeAIIconByName(name))
+        }
+    }
 }

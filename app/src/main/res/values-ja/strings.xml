@@ -2270,4 +2270,6 @@
   <string name="memory_continuity_empty_title">まだ引き継げる内容はありません</string>
   <string name="memory_continuity_empty_desc">数回話して一度整理すると、安定した好み・取り組み中のこと・前回の記憶がここに表示されます。</string>
   <string name="memory_continuity_memory_off">記憶はオフです。新しい会話にはこれらの内容が入りません。</string>
+  <string name="setting_display_page_swipe_to_conversation_map_title">左スワイプで会話マップ</string>
+  <string name="setting_display_page_swipe_to_conversation_map_desc">チャットページを左にスワイプすると、会話マップが開きます。数式やコードのスクロール中に誤って開かないようにするには、オフにしてください</string>
 </resources>

@@ -71,4 +71,13 @@ class StandaloneDefaultsTest {
         assertEquals("kept persona", migrated.getCurrentAssistant().systemPrompt)
         assertTrue(migrated.providers.any { it.name == "DeepSeek" })
     }
+
+    @Test fun mimoProviderShipsBalanceQuery() {
+        // 移植上游 82855e960：MIMO 的余额接口独立于默认 /credits，必须随内置提供商一起下发
+        val mimo = DEFAULT_PROVIDERS.filterIsInstance<ProviderSetting.OpenAI>().single { it.name == "MIMO" }
+        val quota = mimo.quotaQuery
+        assertTrue(quota.enabled)
+        assertEquals("{{baseUrl}}/platform/balance", quota.url)
+        assertEquals("balance_infos[0].total_available", quota.resultPath)
+    }
 }

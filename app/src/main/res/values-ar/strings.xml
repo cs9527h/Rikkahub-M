@@ -2270,4 +2270,6 @@
   <string name="memory_continuity_empty_title">لا يوجد ما يمكن متابعته بعد</string>
   <string name="memory_continuity_empty_desc">بعد بضع محادثات ومرة تنظيم، ستظهر هنا التفضيلات الثابتة وأمورك الجارية والملاحظات التي مرّرت آخر مرة.</string>
   <string name="memory_continuity_memory_off">الذاكرة مغلقة، لذا لن تحمل المحادثات الجديدة هذه الملاحظات.</string>
+  <string name="setting_display_page_swipe_to_conversation_map_title">اسحب لليسار لعرض خريطة المحادثة</string>
+  <string name="setting_display_page_swipe_to_conversation_map_desc">اسحب لليسار في صفحة الدردشة لفتح خريطة المحادثة. أوقف التفعيل لتجنب فتحها عن غير قصد أثناء تمرير الصيغ أو التعليمات البرمجية</string>
 </resources>
