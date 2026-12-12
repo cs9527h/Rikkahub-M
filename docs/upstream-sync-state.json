@@ -6,147 +6,209 @@
   "policy": "Human-reviewed baseline. Monthly planning and clean cherry-picks do not advance it.",
   "last_review": {
     "schema": 1,
-    "baseline": "c08d720036857445038249220a9168009e3160a0",
-    "upstream_head": "8dd1d582419857d843b854947981d0a1707e77d8",
-    "base_head": "04dcc711e478bee766ad6a95c6b0f99738755901",
+    "baseline": "8dd1d582419857d843b854947981d0a1707e77d8",
+    "upstream_head": "ef18caf8184f95c07b00e236a4f2dc374ec1b007",
+    "base_head": "60ff8905b4953190e94452f8e48527a9c13a3301",
     "upstream_url": "https://github.com/rikkahub/rikkahub.git",
     "month": "2026-12",
-    "range_commit_count": 28,
-    "newly_reviewed_since": "496c6311d395fefb21458535071ced6bbb694d2e",
-    "report": "docs/upstream/2026-12-07-rb26-classification.md",
+    "range_commit_count": 17,
+    "newly_reviewed_since": "8dd1d582419857d843b854947981d0a1707e77d8",
+    "report": "docs/upstream/2026-12-12-rb27-classification.md",
     "summary": {
-      "port": 4,
-      "equivalent": 1,
-      "deferred": 2,
-      "retained-difference": 1,
-      "feature-not-ported": 2
+      "port": 8,
+      "not-applicable": 2,
+      "deferred": 6,
+      "retained-difference": 1
     },
     "items": [
       {
-        "sha": "1faa51c3",
-        "title": "fix(icon): \u4fee\u590d Inkling \u7b49\u6a21\u578b\u88ab\u8bef\u8ba4\u6210\u767e\u7075\u56fe\u6807",
+        "sha": "836d04014",
+        "title": "fix(prompt): 修复导入大段系统提示词后切后台闪退",
         "paths": [
-          "app/src/main/java/me/rerere/rikkahub/utils/AIIconMatcher.kt",
-          "app/src/test/java/me/rerere/rikkahub/utils/AIIconMatcherTest.kt"
-        ],
-        "category": "port",
-        "status": "applied",
-        "local_sha": "4f48baf372ae09327e220d581c1348f7db621d8f",
-        "reason": "RM \u4fee\u590d\u524d\u540c\u75c5\uff1a\u5b50\u4e32 ling|ring \u8bef\u5339\u914d\uff1b\u6539\u4e3a\u8bcd\u8fb9\u754c\u6b63\u5219\u5e76\u8865\u6b63\u53cd\u4f8b\u7528\u4f8b"
-      },
-      {
-        "sha": "7704b354",
-        "title": "feat(icon): \u65b0\u589e Thinking Machines \u56fe\u6807",
-        "paths": [
-          "app/src/main/assets/icons/thinkingmachines.svg",
-          "app/src/main/java/me/rerere/rikkahub/utils/AIIconMatcher.kt",
-          "app/src/test/java/me/rerere/rikkahub/utils/AIIconMatcherTest.kt"
-        ],
-        "category": "port",
-        "status": "applied",
-        "local_sha": "5678a5c787c55888840faf4b88e536e7bb1ad84a",
-        "reason": "RM \u65e0\u6b64\u89c4\u5219\u4e0e\u8d44\u4ea7\uff1b\u79fb\u690d SVG\u3001\u5339\u914d\u89c4\u5219\u4e0e\u7528\u4f8b\uff0c\u56fe\u6807\u6765\u6e90 OpenRouter \u968f\u4e0a\u6e38 AGPL \u4fdd\u7559"
-      },
-      {
-        "sha": "71628886",
-        "title": "fix(db): \u4fee\u590d\u843d\u5355\u4ee3\u7406\u5b57\u7b26\u5bfc\u81f4\u4f1a\u8bdd\u6253\u4e0d\u5f00",
-        "paths": [
-          "app/src/main/java/me/rerere/rikkahub/utils/SurrogateUtils.kt",
-          "app/src/main/java/me/rerere/rikkahub/data/repository/ConversationRepository.kt",
-          "app/src/main/java/me/rerere/rikkahub/data/repository/NodeFavoriteAdapter.kt",
-          "app/src/main/java/me/rerere/rikkahub/data/db/fts/MessageFtsManager.kt",
-          "app/src/test/java/me/rerere/rikkahub/utils/SurrogateUtilsTest.kt"
-        ],
-        "category": "port",
-        "status": "applied-write-side-only",
-        "local_sha": "4bb8ee4463d61f633edd387bfa7915520f3e3ef6",
-        "reason": "\u5199\u5165\u4fa7\u843d\u5e93\u524d\u6e05\u7406\u843d\u5355\u4ee3\u7406\uff1b\u8bfb\u53d6\u4fa7\u8fd8\u539f/\u8df3\u8fc7\u8282\u70b9\u4e0e RM\u300c\u5931\u8d25\u9875\u6574\u4f53\u629b\u9519\u300d\u4e0d\u53d8\u91cf\u51b2\u7a81\uff0c\u4ea4\u6570\u636e\u4fa7\u8bc4\u4f30"
-      },
-      {
-        "sha": "c9645054",
-        "title": "fix(assistant): \u4fee\u590d\u6eda\u52a8\u65f6\u6587\u672c\u9009\u62e9\u624b\u67c4\u6d6e\u5728\u9876\u680f\u548c\u952e\u76d8\u4e0a",
-        "paths": [
-          "app/src/main/java/me/rerere/rikkahub/ui/pages/assistant/detail/AssistantBasicPage.kt",
-          "app/src/main/java/me/rerere/rikkahub/ui/pages/assistant/detail/AssistantLocalToolPage.kt",
           "app/src/main/java/me/rerere/rikkahub/ui/pages/assistant/detail/AssistantPromptPage.kt",
-          "app/src/main/java/me/rerere/rikkahub/ui/pages/assistant/detail/AssistantRequestPage.kt"
+          "app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ConversationSystemPromptCard.kt"
+        ],
+        "category": "port",
+        "status": "applied",
+        "local_sha": "4f9e85bab634aa12913365f6a380eb8421669a18",
+        "reason": "单文件/小组件级改动，行为可回归，已有对应单测或新增回归用例"
+      },
+      {
+        "sha": "92a2ca626",
+        "title": "fix(translate): 翻译提示词的目标语言改用英文语言名",
+        "paths": [
+          "app/src/main/java/me/rerere/rikkahub/data/ai/TranslationHandler.kt",
+          "app/src/test/java/me/rerere/rikkahub/data/ai/TranslationTargetNameTest.kt"
+        ],
+        "category": "port",
+        "status": "applied",
+        "local_sha": "4f9e85bab634aa12913365f6a380eb8421669a18",
+        "reason": "单文件/小组件级改动，行为可回归，已有对应单测或新增回归用例"
+      },
+      {
+        "sha": "ab5acac8e",
+        "title": "feat(chat): 新增左滑进入对话地图的设置开关",
+        "paths": [
+          "app/src/main/java/me/rerere/rikkahub/data/datastore/Settings.kt",
+          "app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatList.kt",
+          "app/src/main/java/me/rerere/rikkahub/ui/pages/setting/SettingPreferencesGeneralPage.kt",
+          "app/src/main/res/values/strings.xml"
+        ],
+        "category": "port",
+        "status": "applied",
+        "local_sha": "4f9e85bab634aa12913365f6a380eb8421669a18",
+        "reason": "单文件/小组件级改动，行为可回归，已有对应单测或新增回归用例"
+      },
+      {
+        "sha": "29d9dd13c",
+        "title": "fix(web): Web 端遵循关闭 LaTeX 渲染设置",
+        "paths": [
+          "web-ui/app/components/markdown/markdown.tsx",
+          "web-ui/app/types/settings.ts"
+        ],
+        "category": "port",
+        "status": "applied",
+        "local_sha": "4f9e85bab634aa12913365f6a380eb8421669a18",
+        "reason": "单文件/小组件级改动，行为可回归，已有对应单测或新增回归用例"
+      },
+      {
+        "sha": "b46848bed",
+        "title": "feat(mediagen): 阿里云默认模型新增 happywan 视频模型",
+        "paths": [
+          "mediagen/src/main/java/me/rerere/mediagen/provider/MediaGenerationProviderSetting.kt",
+          "mediagen/src/test/java/me/rerere/mediagen/provider/AliyunDefaultModelsTest.kt"
+        ],
+        "category": "port",
+        "status": "applied",
+        "local_sha": "4f9e85bab634aa12913365f6a380eb8421669a18",
+        "reason": "单文件/小组件级改动，行为可回归，已有对应单测或新增回归用例"
+      },
+      {
+        "sha": "be3c8ba21",
+        "title": "feat(icon): 为 happywan 模型匹配通义图标",
+        "paths": [
+          "app/src/main/java/me/rerere/rikkahub/utils/AIIconMatcher.kt",
+          "app/src/test/java/me/rerere/rikkahub/utils/AIIconMatcherTest.kt"
+        ],
+        "category": "port",
+        "status": "applied",
+        "local_sha": "4f9e85bab634aa12913365f6a380eb8421669a18",
+        "reason": "单文件/小组件级改动，行为可回归，已有对应单测或新增回归用例"
+      },
+      {
+        "sha": "82855e960",
+        "title": "feat(provider): 为 MIMO 提供商添加默认余额查询",
+        "paths": [
+          "app/src/main/java/me/rerere/rikkahub/data/datastore/DefaultProviders.kt",
+          "app/src/test/java/me/rerere/rikkahub/data/datastore/StandaloneDefaultsTest.kt"
+        ],
+        "category": "port",
+        "status": "applied",
+        "local_sha": "4f9e85bab634aa12913365f6a380eb8421669a18",
+        "reason": "单文件/小组件级改动，行为可回归，已有对应单测或新增回归用例"
+      },
+      {
+        "sha": "360b8ea7e",
+        "title": "chore(ai): 将 Codex 客户端版本升级到 0.174.0",
+        "paths": [
+          "ai/src/main/java/me/rerere/ai/provider/providers/chatgpt/ChatGPTProvider.kt"
+        ],
+        "category": "port",
+        "status": "applied",
+        "local_sha": "4f9e85bab634aa12913365f6a380eb8421669a18",
+        "reason": "单文件/小组件级改动，行为可回归，已有对应单测或新增回归用例"
+      },
+      {
+        "sha": "ef18caf81",
+        "title": "chore(provider): 移除内置 AiHubMix",
+        "paths": [
+          "app/src/main/java/me/rerere/rikkahub/data/datastore/DefaultProviders.kt"
+        ],
+        "category": "not-applicable",
+        "status": "skipped",
+        "reason": "本仓从未内置 AiHubMix，无可删除项"
+      },
+      {
+        "sha": "cead9c200",
+        "title": "chore(provider): 移除随想AI网关",
+        "paths": [
+          "app/src/main/java/me/rerere/rikkahub/data/datastore/DefaultProviders.kt"
+        ],
+        "category": "not-applicable",
+        "status": "skipped",
+        "reason": "本仓默认提供商列表无随想AI，且本仓无 RecommendedProviders 结构"
+      },
+      {
+        "sha": "38da3b042",
+        "title": "feat(provider): 内置 Sean AI",
+        "paths": [
+          "app/src/main/java/me/rerere/rikkahub/data/datastore/DefaultProviders.kt"
         ],
         "category": "deferred",
-        "status": "needs-module",
-        "reason": "ui/** \u52a9\u624b\u8be6\u60c5\u9875 inset \u987a\u5e8f\u6539\u52a8\uff0c\u6309\u6a21\u5757\u5206\u5de5\u4ea4 UI \u6267\u884c\u8005\uff1bRM \u56db\u9875\u4ecd\u4e3a\u65e7\u987a\u5e8f"
+        "status": "open",
+        "reason": "新增第三方聚合服务属于产品收录决策，需图标资产与合规核对"
       },
       {
-        "sha": "3f9d0d1a",
-        "title": "fix(ai): \u53d1\u5e03\u7248\u4e0d\u518d\u628a\u5bf9\u8bdd\u5185\u5bb9\u5199\u8fdb logcat",
+        "sha": "c900684ca",
+        "title": "feat(provider): 内置钠API",
         "paths": [
-          "ai/src/main/java/me/rerere/ai/util/RequestLog.kt",
-          "ai/src/main/java/me/rerere/ai/provider/providers/google/GoogleProvider.kt"
+          "app/src/main/java/me/rerere/rikkahub/data/datastore/DefaultProviders.kt"
         ],
-        "category": "port",
-        "status": "applied-residual-gap",
-        "local_sha": "02c34f1de6b4e6cc019b2a80c5a541463603bc65",
-        "reason": "\u56db\u534f\u8bae onEvent/\u9519\u8bef\u4f53\u65e5\u5fd7 RM \u6b64\u524d\u5df2\u53bb\u9664\uff0cOCR \u5df2\u53ea\u8bb0\u5b8c\u6210\uff1b\u6b8b\u4f59 Google \u4e09\u5904\u54cd\u5e94\u5185\u5bb9\u65e5\u5fd7\u6539\u8d70 DEBUG \u95e8\u63a7 logResponseContent"
+        "category": "deferred",
+        "status": "open",
+        "reason": "同上：第三方聚合服务收录需产品决策"
       },
       {
-        "sha": "460ab5a9",
-        "title": "fix(chat): \u4fee\u590d\u97f3\u91cf\u952e\u7ffb\u9875\u6709\u65f6\u5931\u6548",
+        "sha": "83800635a",
+        "title": "feat(provider): 新增小力孩文游AI",
         "paths": [
-          "app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatList.kt"
+          "app/src/main/java/me/rerere/rikkahub/data/datastore/DefaultProviders.kt"
         ],
-        "category": "equivalent",
-        "status": "already-present",
-        "reason": "RM ChatList.kt:307 LocalActivity\u3001:309-311 rememberUpdatedState \u5b9e\u65f6\u8bfb\u8bbe\u7f6e\u4e0e\u5185\u8fb9\u8ddd\uff0c\u4e0e\u4e0a\u6e38\u4fee\u6cd5\u4e00\u81f4"
+        "category": "deferred",
+        "status": "open",
+        "reason": "同上；另附带 97KB 图标资产，需评估包体"
       },
       {
-        "sha": "6a903da3",
-        "title": "refactor(prompt): \u79fb\u9664\u7535\u6c60\u7535\u91cf\u5360\u4f4d\u7b26",
+        "sha": "619fe7c75",
+        "title": "fix(build): 库模块 compileSdk 升到 37.2",
         "paths": [
-          "app/src/main/java/me/rerere/rikkahub/data/ai/transformers/PlaceholderTransformer.kt",
-          "app/src/main/res/values*/strings.xml"
+          "build-logic/src/main/kotlin/AndroidLibraryConventionPlugin.kt"
+        ],
+        "category": "deferred",
+        "status": "open",
+        "reason": "本仓 composeBom 2026.09.00 未触发 Compose 1.13 的 37.1 门槛；app 模块已 37.2，待依赖整体升级时一并处理"
+      },
+      {
+        "sha": "556a687fa",
+        "title": "chore(deps): 升级依赖版本",
+        "paths": [
+          "gradle/libs.versions.toml"
+        ],
+        "category": "deferred",
+        "status": "open",
+        "reason": "20 项依赖整体升级，需独立 ABI/行为验证与全量仪器化，不混入维护版"
+      },
+      {
+        "sha": "6e59d1837",
+        "title": "feat(chat): 思考链新增文本样式",
+        "paths": [
+          "app/src/main/java/me/rerere/rikkahub/ui/components/ui/ChainOfThought.kt"
+        ],
+        "category": "deferred",
+        "status": "open",
+        "reason": "516 行 UI 改造，涉及本仓已自研的 CoT/Reasoning/Tools 组件，需独立移植与截图验收"
+      },
+      {
+        "sha": "da47c6296",
+        "title": "feat(chat): 消息默认不显示模型图标和名称",
+        "paths": [
+          "app/src/main/java/me/rerere/rikkahub/data/datastore/Settings.kt"
         ],
         "category": "retained-difference",
         "status": "rejected",
-        "reason": "RM \u6b8b\u4f59\u5ba1\u8ba1 B1/D4 \u660e\u786e\u52a8\u6001\u5360\u4f4d\u7b26\u5904\u7f6e\u9700\u4ea7\u54c1\u51b3\u7b56\uff1b\u76f4\u63a5\u5220\u9664\u4f1a\u8ba9\u65e2\u6709\u7528\u6237\u4eba\u8bbe\u7684 {{battery_level}} \u6b8b\u7559\u5b57\u9762\u91cf\uff0c\u4fdd\u7559 RM"
-      },
-      {
-        "sha": "b5a2b6f2",
-        "title": "feat(mediagen): \u5a92\u4f53\u63d0\u4f9b\u5546\u652f\u6301\u81ea\u5b9a\u4e49\u8bf7\u6c42\u5934",
-        "paths": [
-          "mediagen/src/main/java/me/rerere/mediagen/provider/MediaGenerationProviderSetting.kt",
-          "app/src/main/java/me/rerere/rikkahub/ui/pages/setting/SettingMediaProviderDetailPage.kt"
-        ],
-        "category": "feature-not-ported",
-        "status": "deferred",
-        "reason": "\u8de8 14 \u4e2a\u63d0\u4f9b\u5546\u6587\u4ef6\u7684\u65b0\u7279\u6027\uff0c\u975e\u7f3a\u9677\u4fee\u590d\uff1bRM \u4ec5\u6709 downloadHeaders\uff0c\u767b\u8bb0\u540e\u7eed\u53ef\u9009\u7279\u6027"
-      },
-      {
-        "sha": "8dd1d582",
-        "title": "feat(search): \u65b0\u589e Kimi \u641c\u7d22\u670d\u52a1",
-        "paths": [
-          "search/src/main/java/me/rerere/search/KimiSearchService.kt",
-          "app/src/main/java/me/rerere/rikkahub/ui/pages/setting/SettingSearchDetailPage.kt"
-        ],
-        "category": "feature-not-ported",
-        "status": "deferred",
-        "reason": "\u65b0\u641c\u7d22\u63d0\u4f9b\u5546\u5c5e\u4ea7\u54c1/\u9884\u8bbe\u51b3\u7b56\uff1bRM SearchService \u6ce8\u518c\u8868\u65e0 Kimi/Moonshot \u5206\u652f\uff0c\u672c\u8f6e\u4e0d\u65b0\u589e"
+        "reason": "本仓保留自有默认（显示模型图标与名称），不改已有用户的显示习惯"
       }
-    ],
-    "ci": {
-      "pr": 829,
-      "head_sha": "5884c43b2f08a1188cf19f3d9d29fa33bf0fb979",
-      "ci_build_run": "47685979509",
-      "ci_build_conclusion": "success",
-      "instrumented_tests_conclusion": "success",
-      "android26_run": "47685979457",
-      "android26_conclusion": "success",
-      "new_unit_tests": [
-        "AIIconMatcherTest 3 PASSED",
-        "SurrogateUtilsTest 3 PASSED"
-      ],
-      "dependency_audit_latest_run": "47606792373",
-      "dependency_audit_conclusion": "0 findings, 0 unreachable (452 coords)",
-      "note": "PR \u672a\u6539 toml/\u6784\u5efa\u811a\u672c\uff0cdependency-audit \u7684 PR \u8def\u5f84\u672a\u89e6\u53d1\uff1b\u6700\u8fd1\u4e00\u6b21\u5e72\u51c0\u626b\u63cf\u89c1 47606792373"
-    }
+    ]
   },
   "full_range_review": {
     "schema": 1,
@@ -168,10 +230,10 @@
     "items": [
       {
         "sha": "496c6311d",
-        "title": "fix(google): \u4fee\u590d\u6a21\u578b\u5217\u8868\u7f3a\u5c11 supportedGenerationMethods \u65f6\u5d29\u6e83",
+        "title": "fix(google): 修复模型列表缺少 supportedGenerationMethods 时崩溃",
         "category": "equivalent",
         "status": "already-present",
-        "reason": "RM GoogleProvider.kt:162-186 \u7528 jsonArrayOrNull/orEmpty \u9010\u6761\u8df3\u8fc7\uff0c\u6bd4\u4e0a\u6e38\u66f4\u7a33",
+        "reason": "RM GoogleProvider.kt:162-186 用 jsonArrayOrNull/orEmpty 逐条跳过，比上游更稳",
         "path": "ai/src/main/java/me/rerere/ai/provider/providers/google/GoogleProvider.kt"
       },
       {
@@ -179,36 +241,36 @@
         "title": "chore: bump version to 3.3.4",
         "category": "not-applicable",
         "status": "rejected",
-        "reason": "RM \u72ec\u7acb\u7248\u672c\u7ebf\uff08\u4ea4\u4ed8\u76ee\u6807 2.0.0\uff09\uff0c\u4e0d\u540c\u6b65\u4e0a\u6e38\u7248\u672c\u53f7",
+        "reason": "RM 独立版本线（交付目标 2.0.0），不同步上游版本号",
         "path": "app/build.gradle.kts"
       },
       {
         "sha": "7f0a05043",
-        "title": "feat(asr): OpenAI Realtime \u542c\u5199\u505c\u6b62\u65f6\u63d0\u4ea4\u97f3\u9891\u5e76\u7b49\u5f85\u6700\u7ec8\u8f6c\u5199",
+        "title": "feat(asr): OpenAI Realtime 听写停止时提交音频并等待最终转写",
         "category": "equivalent",
         "status": "already-present",
-        "reason": "speech/.../OpenAIRealtimeASRController.kt:45-46,175-181,276-284 \u4e0e PendingTranscriptionTest 3 \u4f8b\u5df2\u5728 RM\uff08\u6a21\u5757\u4ece app \u79fb\u5230 speech\uff09",
+        "reason": "speech/.../OpenAIRealtimeASRController.kt:45-46,175-181,276-284 与 PendingTranscriptionTest 3 例已在 RM（模块从 app 移到 speech）",
         "path": "speech/src/main/java/me/rerere/asr/providers/OpenAIRealtimeASRController.kt"
       },
       {
         "sha": "dfcf07dcb",
-        "title": "feat(chat): \u53d1\u9001\u540e\u6eda\u52a8\u65b9\u5f0f\u9ed8\u8ba4\u6539\u4e3a\u8ddf\u968f\u56de\u590d",
+        "title": "feat(chat): 发送后滚动方式默认改为跟随回复",
         "category": "conflict",
         "status": "rejected",
-        "reason": "\u8fdd\u53cd\u300c\u804a\u5929\u6eda\u52a8\u9489\u4f4f\u7528\u6237\u6d88\u606f\u300d\u4ea7\u54c1\u7ea2\u7ebf",
+        "reason": "违反「聊天滚动钉住用户消息」产品红线",
         "path": "app/src/main/java/me/rerere/rikkahub/data/datastore/Settings.kt"
       },
       {
         "sha": "3bb5cf8de",
-        "title": "docs(readme): \u5c06\u4e91\u5f69 AI \u8d5e\u52a9\u5546\u7f6e\u9876",
+        "title": "docs(readme): 将云彩 AI 赞助商置顶",
         "category": "not-applicable",
         "status": "rejected",
-        "reason": "NO_ADS_POLICY\uff1aRM README \u65e0\u8d5e\u52a9\u5546\u533a\u5757",
+        "reason": "NO_ADS_POLICY：RM README 无赞助商区块",
         "path": "README.md"
       },
       {
         "sha": "417545ca0",
-        "title": "docs(readme): \u5c06 NaAPI \u8d5e\u52a9\u5546\u79fb\u81f3 MaruCode \u4e4b\u524d",
+        "title": "docs(readme): 将 NaAPI 赞助商移至 MaruCode 之前",
         "category": "not-applicable",
         "status": "rejected",
         "reason": "NO_ADS_POLICY",
@@ -216,7 +278,7 @@
       },
       {
         "sha": "6d2b2ba6e",
-        "title": "docs(readme): \u65b0\u589e CheapAI\u3001\u4e91\u5f69 AI \u8d5e\u52a9\u5546\u5e76\u79fb\u9664\u771f\u6d4b",
+        "title": "docs(readme): 新增 CheapAI、云彩 AI 赞助商并移除真测",
         "category": "not-applicable",
         "status": "rejected",
         "reason": "NO_ADS_POLICY",
@@ -224,10 +286,10 @@
       },
       {
         "sha": "17739023e",
-        "title": "feat(chat): \u81ea\u52a8\u6eda\u52a8\u5f00\u5173\u6539\u4e3a\u53d1\u9001\u540e\u6eda\u52a8\u65b9\u5f0f",
+        "title": "feat(chat): 自动滚动开关改为发送后滚动方式",
         "category": "conflict",
         "status": "rejected",
-        "reason": "RM \u4fdd\u7559 enableAutoScroll + \u7f6e\u9876\u4e3a\u552f\u4e00\u884c\u4e3a\uff0c\u4e0d\u5f15\u5165\u53ef\u5173\u95ed\u7f6e\u9876\u7684\u6a21\u5f0f\u5f00\u5173",
+        "reason": "RM 保留 enableAutoScroll + 置顶为唯一行为，不引入可关闭置顶的模式开关",
         "path": "app/src/main/java/me/rerere/rikkahub/data/datastore/Settings.kt"
       },
       {
@@ -235,15 +297,15 @@
         "title": "chore: bump version to 3.3.3",
         "category": "not-applicable",
         "status": "rejected",
-        "reason": "RM \u72ec\u7acb\u7248\u672c\u7ebf",
+        "reason": "RM 独立版本线",
         "path": "app/build.gradle.kts"
       },
       {
         "sha": "27f123daf",
-        "title": "fix(chat): \u4fee\u590d\u53d1\u9001\u540e\u7528\u6237\u6d88\u606f\u4e0d\u7f6e\u9876\uff0c\u957f\u6d88\u606f\u53ea\u9732\u51fa\u5e95\u90e8",
+        "title": "fix(chat): 修复发送后用户消息不置顶，长消息只露出底部",
         "category": "port",
         "status": "needs-module",
-        "reason": "IME \u95e8\u95e9\u5df2\u7b49\u4ef7\uff08ChatScrollAnchor.kt:142\uff09\uff1b\u7f3a\u951a\u70b9 Peek/\u504f\u79fb/\u4e8c\u6b21\u6821\u6b63\uff0c\u6587\u4ef6\u5728 ui/** \u5c5e\u5e76\u884c\u6267\u884c\u8005\uff0c\u8865\u4e01\u70b9\u89c1\u77e9\u9635 3.5",
+        "reason": "IME 门闩已等价（ChatScrollAnchor.kt:142）；缺锚点 Peek/偏移/二次校正，文件在 ui/** 属并行执行者，补丁点见矩阵 3.5",
         "path": "app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatScrollAnchor.kt"
       },
       {
@@ -251,68 +313,68 @@
         "title": "chore: bump version to 3.3.2",
         "category": "not-applicable",
         "status": "rejected",
-        "reason": "RM \u72ec\u7acb\u7248\u672c\u7ebf",
+        "reason": "RM 独立版本线",
         "path": "app/build.gradle.kts"
       },
       {
         "sha": "6e709e04a",
-        "title": "feat: gemini\u63a5\u53e3\u652f\u6301xhigh\u63a8\u7406",
+        "title": "feat: gemini接口支持xhigh推理",
         "category": "port",
         "status": "applied",
-        "reason": "GoogleProvider \u5df2\u7b49\u4ef7\uff1bInteractionsAPI.kt \u4ecd\u628a XHIGH \u538b\u6210 high\uff0c\u672c\u5206\u652f\u4fee\u6b63\u5e76\u6269\u6d4b\u8bd5",
+        "reason": "GoogleProvider 已等价；InteractionsAPI.kt 仍把 XHIGH 压成 high，本分支修正并扩测试",
         "path": "ai/src/main/java/me/rerere/ai/provider/providers/google/InteractionsAPI.kt"
       },
       {
         "sha": "702ee1c14",
-        "title": "feat(i18n): \u65b0\u589e\u6cf0\u8bed\u7ffb\u8bd1",
+        "title": "feat(i18n): 新增泰语翻译",
         "category": "port",
         "status": "applied",
-        "reason": "\u6309 RM key \u96c6\u8865 values-th\uff08app 1777/ui 30/search 5/oauth 15\uff09\uff0clocaleFilters \u4e0e i18n \u672f\u8bed\u8868\u540c\u6b65",
+        "reason": "按 RM key 集补 values-th（app 1777/ui 30/search 5/oauth 15），localeFilters 与 i18n 术语表同步",
         "path": "app/src/main/res/values-th/strings.xml"
       },
       {
         "sha": "b4d72df22",
-        "title": "chore(agents): \u79fb\u9664 claude-api \u4e0e gemini-api-dev \u6280\u80fd",
+        "title": "chore(agents): 移除 claude-api 与 gemini-api-dev 技能",
         "category": "not-applicable",
         "status": "rejected",
-        "reason": "\u4e0a\u6e38\u5220\u9664\u5176\u81ea\u5df1\u4ed3\u5e93\u91cc\u7684\u901a\u7528 API \u6587\u6863\uff1bRM \u4fa7 .agents/skills 96 \u6587\u4ef6\u662f RM \u8ddf\u8e2a\u7684\u5185\u5bb9\uff08skills-lock.json \u9501\u5b9a\uff09\uff0c\u4e0d\u5728 RM-053~055 \u8303\u56f4\uff0c\u4e0d\u968f\u4e0a\u6e38\u5220\u9664",
+        "reason": "上游删除其自己仓库里的通用 API 文档；RM 侧 .agents/skills 96 文件是 RM 跟踪的内容（skills-lock.json 锁定），不在 RM-053~055 范围，不随上游删除",
         "path": ".agents/skills"
       },
       {
         "sha": "87ab713d9",
-        "title": "refactor(chat): \u6e05\u7406 ChatService \u4e2d\u590d\u8ff0\u4ee3\u7801\u7684\u6ce8\u91ca",
+        "title": "refactor(chat): 清理 ChatService 中复述代码的注释",
         "category": "port",
         "status": "needs-module",
-        "reason": "RM ChatService.kt:217/659/677 \u4ecd\u6709\u540c\u6837\u6ce8\u91ca\uff1b\u7eaf\u6ce8\u91ca\u6574\u7406\uff0c\u843d\u5728 service/** \u5c5e\u5e76\u884c\u6267\u884c\u8005",
+        "reason": "RM ChatService.kt:217/659/677 仍有同样注释；纯注释整理，落在 service/** 属并行执行者",
         "path": "app/src/main/java/me/rerere/rikkahub/service/ChatService.kt"
       },
       {
         "sha": "463ac23c7",
-        "title": "feat(chat): \u6309\u4f1a\u8bdd\u6301\u4e45\u5316\u8f93\u5165\u8349\u7a3f\uff0c\u5207\u6362\u4f1a\u8bdd\u6216\u8fdb\u7a0b\u88ab\u6740\u540e\u53ef\u6062\u590d",
+        "title": "feat(chat): 按会话持久化输入草稿，切换会话或进程被杀后可恢复",
         "category": "equivalent",
         "status": "already-present",
-        "reason": "RM \u81ea\u6709 data/chat/ChatDraftStore.kt + ChatDraftSession.kt + 4 \u7ec4\u6d4b\u8bd5 + rm018 workflow\uff1b\u9644\u4ef6\u4e0e\u7f16\u8f91\u6001\u6309 RM-018 \u51b3\u5b9a\u4e0d\u6301\u4e45\u5316",
+        "reason": "RM 自有 data/chat/ChatDraftStore.kt + ChatDraftSession.kt + 4 组测试 + rm018 workflow；附件与编辑态按 RM-018 决定不持久化",
         "path": "app/src/main/java/me/rerere/rikkahub/data/chat/ChatDraftStore.kt"
       },
       {
         "sha": "562b9427d",
-        "title": "fix(memory): conversation_search \u53ea\u641c\u7d22\u5f53\u524d\u52a9\u624b\u7684\u5bf9\u8bdd",
+        "title": "fix(memory): conversation_search 只搜索当前助手的对话",
         "category": "equivalent",
         "status": "already-present",
-        "reason": "ConversationTools.kt \u4e0e\u4e0a\u6e38 HEAD \u9010\u5b57\u8282\u76f8\u540c",
+        "reason": "ConversationTools.kt 与上游 HEAD 逐字节相同",
         "path": "app/src/main/java/me/rerere/rikkahub/data/ai/tools/ConversationTools.kt"
       },
       {
         "sha": "a45e43674",
-        "title": "fix(chat): \u53d1\u9001\u56fe\u7247\u957f\u8fb9\u4e0a\u9650\u964d\u5230 8000px",
+        "title": "fix(chat): 发送图片长边上限降到 8000px",
         "category": "equivalent",
         "status": "already-present",
-        "reason": "FileEncoder.kt:128-129 MAX_IMAGE_DIMENSION=8_000\uff0c\u6d4b\u8bd5\u65ad\u8a00\u5df2\u9489\u4f4f",
+        "reason": "FileEncoder.kt:128-129 MAX_IMAGE_DIMENSION=8_000，测试断言已钉住",
         "path": "ai/src/main/java/me/rerere/ai/util/FileEncoder.kt"
       },
       {
         "sha": "c79cc7ef2",
-        "title": "docs(readme): \u79fb\u9664\u968f\u60f3AI\u4e2d\u8f6c\u8d5e\u52a9\u5546\u53ca\u5176\u56fe\u6807",
+        "title": "docs(readme): 移除随想AI中转赞助商及其图标",
         "category": "not-applicable",
         "status": "rejected",
         "reason": "NO_ADS_POLICY",
@@ -320,15 +382,15 @@
       },
       {
         "sha": "c08d72003",
-        "title": "refactor(chat): \u79fb\u9664\u804a\u5929\u9875\u672a\u914d\u7f6e\u6a21\u578b\u65f6\u7684\u5feb\u901f\u5165\u95e8\u5361\u7247",
+        "title": "refactor(chat): 移除聊天页未配置模型时的快速入门卡片",
         "category": "conflict",
         "status": "rejected",
-        "reason": "RM \u4fdd\u7559\u5feb\u901f\u5bfc\u5165\u5361\u7247\uff08ChatList.kt:633-634\uff09",
+        "reason": "RM 保留快速导入卡片（ChatList.kt:633-634）",
         "path": "app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatList.kt"
       },
       {
         "sha": "55a0631fe",
-        "title": "feat(workspace): Shell \u5de5\u5177\u65b0\u589e\u53ef\u9009 description \u53c2\u6570\u5e76\u4f5c\u4e3a\u6b65\u9aa4\u6807\u9898\u663e\u793a",
+        "title": "feat(workspace): Shell 工具新增可选 description 参数并作为步骤标题显示",
         "category": "equivalent",
         "status": "already-present",
         "reason": "WorkspaceTools.kt:261-263 + WorkspaceToolUIs.kt:296-311",
@@ -336,23 +398,23 @@
       },
       {
         "sha": "2afc907d2",
-        "title": "feat(chat): \u53d1\u9001\u6d88\u606f\u540e\u7528\u6237\u6d88\u606f\u6eda\u5230\u9876\u90e8\uff0c\u56de\u590d\u5728\u4e0b\u65b9\u5c55\u5f00\u4e0d\u8ddf\u968f\u6eda\u52a8",
+        "title": "feat(chat): 发送消息后用户消息滚到顶部，回复在下方展开不跟随滚动",
         "category": "equivalent",
         "status": "already-present",
-        "reason": "RM \u81ea\u6709 ChatScrollAnchor.kt\uff08\u542b\u7a97\u53e3\u5316\uff09+ ChatScrollAnchorTest 9 \u4f8b + LongChatSendAnchorTest",
+        "reason": "RM 自有 ChatScrollAnchor.kt（含窗口化）+ ChatScrollAnchorTest 9 例 + LongChatSendAnchorTest",
         "path": "app/src/main/java/me/rerere/rikkahub/ui/pages/chat/ChatScrollAnchor.kt"
       },
       {
         "sha": "3aade2e59",
-        "title": "fix(chat): \u957f\u65f6\u95f4\u5de5\u5177\u8c03\u7528\u4e2d\u9014\u5b9a\u671f\u843d\u5e93",
+        "title": "fix(chat): 长时间工具调用中途定期落库",
         "category": "equivalent",
         "status": "already-present",
-        "reason": "ChatService.kt:106 TurnCheckpointInterval=30.seconds\uff0c:975-977 \u8c03\u7528\u70b9\uff0c:1125-1129 saveTurnCheckpoint",
+        "reason": "ChatService.kt:106 TurnCheckpointInterval=30.seconds，:975-977 调用点，:1125-1129 saveTurnCheckpoint",
         "path": "app/src/main/java/me/rerere/rikkahub/service/ChatService.kt"
       },
       {
         "sha": "b2b4eca6a",
-        "title": "fix(floating): \u4fee\u590d\u60ac\u6d6e\u7403\u53d8\u5f62\u9634\u5f71\u7f13\u5b58\u65e0\u9650\u589e\u957f\u5bfc\u81f4\u7684 OOM",
+        "title": "fix(floating): 修复悬浮球变形阴影缓存无限增长导致的 OOM",
         "category": "equivalent",
         "status": "already-present",
         "reason": "ChatFloatingContent.kt:165,183,192-193 morphingDropShadow",
@@ -360,7 +422,7 @@
       },
       {
         "sha": "1fb091529",
-        "title": "fix(provider): \u8fde\u63a5\u6d4b\u8bd5\u4f7f\u7528\u6a21\u578b\u7684\u63d0\u4f9b\u5546\u91cd\u5199\u914d\u7f6e",
+        "title": "fix(provider): 连接测试使用模型的提供商重写配置",
         "category": "equivalent",
         "status": "already-present",
         "reason": "ProviderConnectionTester.kt:127 testModel.findProvider(...)",
@@ -368,7 +430,7 @@
       },
       {
         "sha": "e258d9de2",
-        "title": "perf(mediagen): generate / watch \u9ed8\u8ba4\u8f6e\u8be2\u95f4\u9694\u7531 15 \u79d2\u6539\u4e3a 5 \u79d2",
+        "title": "perf(mediagen): generate / watch 默认轮询间隔由 15 秒改为 5 秒",
         "category": "equivalent",
         "status": "already-present",
         "reason": "MediaGenerationManager.kt:56,73 interval=5.seconds",
@@ -376,10 +438,10 @@
       },
       {
         "sha": "22b3473db",
-        "title": "feat(mediagen): \u65b0\u589e APIMart \u63d0\u4f9b\u5546",
+        "title": "feat(mediagen): 新增 APIMart 提供商",
         "category": "equivalent",
         "status": "already-present",
-        "reason": "apimart \u63d0\u4f9b\u8005\u4e0e\u6d4b\u8bd5\u9010\u5b57\u8282\u76f8\u540c\uff1b\u5dee\u5f02\u4ec5 runCatchingCancellable\uff08RM-059\uff09",
+        "reason": "apimart 提供者与测试逐字节相同；差异仅 runCatchingCancellable（RM-059）",
         "path": "mediagen/src/main/java/me/rerere/mediagen/provider/providers/apimart/ApiMartMediaGenerationProvider.kt"
       }
     ],
