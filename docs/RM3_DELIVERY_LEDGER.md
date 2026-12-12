@@ -18,14 +18,14 @@
 
 硬规则：已有 2.5 入口只记“代码完成”，不因合并、CI 通过或文档写完提前升级状态；真机/真实 API 缺口必须保留。
 
-## 1. 当前分布（2026-12-09 基线）
+## 1. 当前分布（2026-12-12 复核）
 
 | 状态 | 数量 |
 |---|---:|
 
-| 未开发 | 28 |
+| 未开发 | 27 |
 | 开发中 | 52 |
-| 代码完成 | 39 |
+| 代码完成 | 40 |
 | 自动化验证通过 | 1 |
 | 待真实环境验收 | 0 |
 | 最终验收完成 | 0 |
@@ -112,7 +112,7 @@
 | RM3-071 | 浏览器与Phone Use | 浏览器工作区：独立页面状态及用户可见导航。 | **代码完成** | `BrowserPage.kt`、`BrowserUrlPolicy.kt`、`Screen.Browser`、`ExtensionsPage` 浏览器入口；多标签、地址栏、前进/后退、刷新/停止 | 扩展 →「浏览器」；标签上限 8 | #855 / `100d22880`、`e1cf9b232`、`2c6d3f92b`、`01c25c3be`、`3e9fea193` | `48337286991`；`BrowserUrlPolicyTest` 3 例（https 补全、本机 scheme 拒绝、host 标签） | 无下载管理/历史同步/网页正文提取/页面内搜索；新标签只到 about:blank |
 | RM3-072 | 浏览器与Phone Use | 网页提取：正文、结构及来源，处理不可信网页指令。 | **代码完成** | `BrowserExtraction` 解析正文/标题/结构/链接；长度上限、控制字符清理、截断标记；疑似指令只标记不执行；BrowserPage「提取正文」面板 | 扩展 → 浏览器 →「提取正文」 | #855 / `05bad2f69`、`e8dc0326e` | `48346102807`；`BrowserAutomationTest` 4 例（截断、零宽字符、指令检测、元素解析/非法 id） | 提取依赖 WebView DOM；未做正文可读性评分/多语言分块 |
 | RM3-073 | 浏览器与Phone Use | 元素识别：语义树和可见元素定位，失败可解释。 | **代码完成** | `BrowserElement`/`BrowserElementTree`、`BrowserAutomationScripts.SCAN_ELEMENTS`；稳定 id、角色、标签、可编辑、边界；BrowserPage「元素」面板 | 扩展 → 浏览器 →「元素」 | #855 / `05bad2f69`、`e8dc0326e` | `48346102807`；`BrowserAutomationTest` 元素解析与 id 校验；`BrowserUrlPolicyTest` 3 例 | 只扫描常见可交互元素，最多 120 个；未做 iframe/shadow DOM |
-| RM3-074 | 浏览器与Phone Use | 网页操作：点击、滚动、输入、导航与元素过期处理。 | **未开发** | 无网页点击/输入/滚动 Agent | 未接入 | — | — | 新增操作器 |
+| RM3-074 | 浏览器与Phone Use | 网页操作：点击、滚动、输入、导航与元素过期处理。 | **代码完成** | `BrowserAutomationScripts.clickElementScript/typeIntoElementScript/scrollScript`；`BrowserAutomationResults` 解析动作结果；`BrowserAutomationPolicy.actionBlockReason` 按扫描时 pageId 拦截跨页面旧 id；地址栏导航统一走 `BrowserUrlPolicy.normalize`；BrowserPage 元素面板支持逐项「点击」、可编辑元素「输入」弹窗与失败原因提示 | 扩展 → 浏览器 →「元素」 | #855 / `1e209d51c` | `48962941917`（Build, test and lint + Instrumented tests success）、`48962982541`（CI fast success）；`BrowserAutomationTest` 覆盖输入脚本转义、结果解析、跨页过期拦截、滚动方向 | 滚动仅提供脚本与策略，未加页面按钮；未覆盖 iframe/shadow DOM；真实站点未人工验收 |
 | RM3-075 | 浏览器与Phone Use | 标签与会话：隔离Cookie及项目授权，清理和恢复。 | **未开发** | 无标签/Cookie 隔离 | 未接入 | — | — | 新增会话模型 |
 | RM3-076 | 浏览器与Phone Use | 文件上传下载：显式授权、类型校验与成果保存。 | **未开发** | 无浏览器上传/下载成果链 | 未接入 | — | — | 新增下载管理 |
 | RM3-077 | 浏览器与Phone Use | 执行展示及接管：实时操作轨迹、停止、手动接管。 | **未开发** | 无执行轨迹/接管 | 未接入 | — | — | 新增轨迹 UI |
