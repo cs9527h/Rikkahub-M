@@ -27,4 +27,11 @@ class BrowserUrlPolicyTest {
         assertEquals("example.com", BrowserUrlPolicy.hostOf("https://example.com/x"))
         assertEquals("", BrowserUrlPolicy.hostOf("bad"))
     }
+
+    @Test
+    fun extractsCookieNamesForSiteCleanup() {
+        assertEquals(listOf("a", "b"), BrowserSessionPolicy.cookieNames("a=1; b=2; a=3"))
+        assertEquals(emptyList<String>(), BrowserSessionPolicy.cookieNames(""))
+        assertEquals(listOf("sid"), BrowserSessionPolicy.cookieNames("sid=abc=def; broken; =x; bad name=1"))
+    }
 }

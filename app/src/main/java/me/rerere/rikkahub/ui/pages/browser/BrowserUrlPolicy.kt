@@ -18,3 +18,19 @@ object BrowserUrlPolicy {
 
     fun hostOf(url: String): String = runCatching { URI(url).host.orEmpty() }.getOrDefault("")
 }
+
+/**
+ * 标签会话的站点数据清理。WebView 的 CookieManager 是全进程共享的，
+ * 这里只做“按当前站点失效 Cookie”，不宣称标签级隔离。
+ */
+object BrowserSessionPolicy {
+    fun cookieNames(header: String): List<String> = header.split(';')
+        .mapNotNull { part ->
+            val name = part.substringBefore('=', "").trim()
+            name.takeIf { candidate ->
+                candidate.isNotEmpty() && candidate.length <= 64 &&
+                    candidate.all { it.isLetterOrDigit() || it == '-' || it == '_' || it == '.' }
+            }
+        }
+        .distinct()
+}

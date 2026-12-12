@@ -266,6 +266,24 @@ fun BrowserPage() {
                     extracted = null
                     elementTree = null
                 }) { Text("关闭") }
+                TextButton(onClick = {
+                    val current = state.currentUrl
+                    if (current == null || BrowserUrlPolicy.normalize(current) == null) {
+                        scope.launch { snackbar.showSnackbar("当前不是可清理的网页") }
+                        return@TextButton
+                    }
+                    val cookies = android.webkit.CookieManager.getInstance()
+                    val names = BrowserSessionPolicy.cookieNames(cookies.getCookie(current).orEmpty())
+                    names.forEach { name ->
+                        cookies.setCookie(current, "$name=; Max-Age=0; Path=/")
+                    }
+                    cookies.flush()
+                    scope.launch {
+                        snackbar.showSnackbar(
+                            if (names.isEmpty()) "本站没有可清理的 Cookie" else "已清理本站 ${names.size} 个 Cookie",
+                        )
+                    }
+                }) { Text("清本站数据") }
             }
 
             WebView(
