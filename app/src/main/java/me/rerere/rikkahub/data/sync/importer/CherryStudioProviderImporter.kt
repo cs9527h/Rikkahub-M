@@ -20,7 +20,9 @@ object CherryStudioProviderImporter {
         val dataJson = ZipFile(file).use { zip ->
             val entry = zip.getEntry("data.json")
                 ?: throw IllegalArgumentException("Invalid Cherry Studio backup: data.json not found")
-            zip.getInputStream(entry).bufferedReader().use { it.readText() }
+            zip.getInputStream(entry).use {
+                ImportArchiveLimits.readBoundedText(it, Charsets.UTF_8)
+            }
         }
 
         val root = JsonInstant.parseToJsonElement(dataJson).jsonObject

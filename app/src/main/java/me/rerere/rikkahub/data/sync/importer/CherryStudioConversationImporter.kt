@@ -174,14 +174,20 @@ object CherryStudioConversationImporter {
         val header = ByteArray(4)
         val read = file.inputStream().use { input -> input.read(header) }
         val isZip = read == header.size && header[0] == 'P'.code.toByte() && header[1] == 'K'.code.toByte()
-        if (!isZip) return file.readText(StandardCharsets.UTF_8)
+        if (!isZip) {
+            return file.inputStream().use {
+                ImportArchiveLimits.readBoundedText(it, StandardCharsets.UTF_8)
+            }
+        }
         return ZipFile(file).use { zip ->
             val entry = zip.getEntry("data.json")
                 ?: zip.getEntry("cherry-studio.json")
                 ?: zip.entries().asSequence()
                     .firstOrNull { !it.isDirectory && it.name.endsWith("data.json") }
                 ?: throw IllegalArgumentException("data.json not found in Cherry Studio backup")
-            zip.getInputStream(entry).bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+            zip.getInputStream(entry).use {
+                ImportArchiveLimits.readBoundedText(it, StandardCharsets.UTF_8)
+            }
         }
     }
 
