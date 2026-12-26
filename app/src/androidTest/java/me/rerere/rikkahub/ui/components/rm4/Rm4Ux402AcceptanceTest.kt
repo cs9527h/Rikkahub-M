@@ -321,7 +321,8 @@ class Rm4Ux402AcceptanceTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("电阻随温度变化").assertExists()
-        compose.onAllNodesWithText("电阻").fetchSemanticsNodes().let { assertTrue(it.isNotEmpty()) }
+        // 4.1.1 起通用图表图例使用语义名称+单位（电阻（Ω）），不再只显示裸系列名。
+        compose.onNodeWithText("电阻（Ω）").assertExists()
         compose.onNodeWithContentDescription("横轴 序号", substring = true).assertExists()
         compose.onNodeWithContentDescription("纵轴 电阻（Ω）", substring = true).assertExists()
 
@@ -331,7 +332,7 @@ class Rm4Ux402AcceptanceTest {
             .performTouchInput { click(Offset(width / 2f, height / 2f)) }
         compose.waitForIdle()
         compose.onNodeWithContentDescription("图表触摸提示", substring = true).assertExists()
-        compose.onAllNodesWithText("电阻 =", substring = true).fetchSemanticsNodes().let { assertTrue(it.isNotEmpty()) }
+        compose.onAllNodesWithText("电阻（Ω） =", substring = true).fetchSemanticsNodes().let { assertTrue(it.isNotEmpty()) }
         saveScreenshot("rm4-ux-402-generic-chart.png", "rm4-chart-root")
 
         compose.onNodeWithText("局部放大").performScrollTo().performSemanticsAction(SemanticsActions.OnClick) { it() }

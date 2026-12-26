@@ -53,6 +53,9 @@ data class Rm4RichBlock(
     val yLabel: String = "",
     val xUnit: String = "",
     val yUnit: String = "",
+    /** 双纵轴图表的右轴标题与单位；未指定右轴时所有系列共用左纵轴。 */
+    val y2Label: String = "",
+    val y2Unit: String = "",
     val zLabel: String = "",
     val zUnit: String = "",
     val details: String = "",
@@ -86,6 +89,10 @@ data class Rm4Series(
     val values: List<Double> = emptyList(),
     val x: List<Double> = emptyList(),
     val color: String = "",
+    /** 双纵轴归属：空字符串/left/y1 为左轴，right/y2 为右轴。 */
+    val axis: String = "",
+    /** 该系列单位；缺省时回退到所在纵轴单位。 */
+    val unit: String = "",
 )
 
 @Serializable
@@ -95,6 +102,8 @@ data class Rm4Parameter(
     val max: Double = 5.0,
     val default: Double = 1.0,
     val step: Double = 0.1,
+    /** 显式参数 ID；缺省时使用组作用域+name，避免不同作用域同名参数错误绑定。 */
+    val id: String = "",
 )
 
 @Serializable
@@ -120,6 +129,8 @@ data class Rm4ScienceVariable(
     val control: String = "slider",
     val options: List<String> = emptyList(),
     val description: String = "",
+    /** 显式参数 ID：同一回答中跨组件共享同一语义参数时优先以 ID 绑定，缺省回退到组作用域+name。 */
+    val id: String = "",
 )
 
 @Serializable
@@ -170,6 +181,7 @@ object Rm4RichProtocol {
         "details", "quiz", "tool_status", "sources", "file", "function_plot", "callout",
         "image", "images", "image_carousel", "flow", "mindmap", "writing",
         "svg", "circuit", "waveform", "simulator", "science_calc", "science_plot", "data_card",
+        "stages", "stage",
     )
 
     fun parse(markdown: String): Rm4RichParseResult {
@@ -332,26 +344,41 @@ object Rm4RichProtocol {
             val strings = listOf(
                 block.title, block.text, block.caption, block.url, block.status, block.details,
                 block.group, block.role, block.xLabel, block.yLabel, block.xUnit, block.yUnit,
-                block.zLabel, block.zUnit, block.statusLabel, block.unit,
+                block.y2Label, block.y2Unit, block.zLabel, block.zUnit, block.statusLabel, block.unit,
             ) + block.labels + block.columns + block.options + block.colors
             if (strings.any { it.length > MAX_STRING }) return "组件 ${block.id.ifBlank { block.type }} 文本超过 $MAX_STRING 字符"
-            if (listOf(block.group, block.role, block.xLabel, block.yLabel, block.xUnit, block.yUnit, block.zLabel, block.zUnit)
+            if (listOf(block.group, block.role, block.xLabel, block.yLabel, block.xUnit, block.yUnit, block.y2Label, block.y2Unit, block.zLabel, block.zUnit)
                     .any { it.length > 128 }
             ) return "组件 ${block.id.ifBlank { block.type }} 语义标签超过 128 字符"
             if (block.expression.length > MAX_EXPRESSION) return "函数表达式超过 $MAX_EXPRESSION 字符"
             if (block.colors.size > 16) return "图表颜色数量超过 16"
             if (block.colors.any { it.length > 32 }) return "图表颜色值超过 32 字符"
             if (block.series.any { it.color.length > 32 }) return "图表系列颜色值超过 32 字符"
+            if (block.series.any { it.name.length > 128 || it.unit.length > 32 }) return "图表系列名称或单位超限"
+            if (block.series.any { series -> series.axis.trim().lowercase() !in setOf("", "left", "right", "y1", "y2", "secondary", "右", "右轴") }) {
+                return "图表系列纵轴归属不合法"
+            }
             val type = block.normalizedType
             when (type) {
                 "math" -> {
                     if (block.text.ifBlank { block.expression }.isBlank()) return "数学公式为空"
+                }
+                "stages" -> {
+                    if (block.items.size !in 2..8) return "阶段式教学组件需要 2-8 个阶段"
+                    if (block.items.any { it.normalizedType != "stage" }) return "stages 的子项必须为 type=stage"
+                }
+                "stage" -> {
+                    if (block.title.isBlank()) return "阶段缺少标题"
+                    if (block.title.length > 128) return "阶段标题超过 128 字符"
+                    if (block.items.size > 12) return "单个阶段最多包含 12 个子组件"
+                    if (block.items.any { it.normalizedType in setOf("stages", "stage") }) return "阶段内不能嵌套阶段组件"
                 }
                 "chart" -> {
                     val chartKind = block.kind.ifBlank { "bar" }.lowercase()
                     if (chartKind !in setOf("line", "bar", "pie", "donut", "scatter", "progress", "ring_progress")) {
                         return "不支持的图表类型 $chartKind"
                     }
+                    if (block.series.size > 8) return "通用图表系列数量超过 8"
                     if (chartKind in setOf("progress", "ring_progress")) {
                         val total = block.total
                         if (total != null && (!total.isFinite() || total <= 0.0)) return "进度总量必须大于 0"
@@ -448,9 +475,14 @@ object Rm4RichProtocol {
                     if (block.outputs.any { it.expression.isBlank() || it.expression.length > MAX_EXPRESSION }) return "科学公式输出表达式为空或过长"
                     if (block.plotExpressions.size > 6 || block.plotExpressions.any { it.isBlank() || it.length > MAX_EXPRESSION }) return "科学公式绘图表达式超过 6 个或过长"
                     val names = mutableSetOf<String>()
+                    val variableIds = mutableSetOf<String>()
                     for (v in block.variables) {
                         if (!Regex("[A-Za-z_][A-Za-z0-9_]*").matches(v.name)) return "科学公式参数名不合法：${v.name}"
                         if (!names.add(v.name)) return "科学公式参数名重复：${v.name}"
+                        if (v.id.isNotBlank()) {
+                            if (!Regex("[A-Za-z_][A-Za-z0-9_]{0,63}").matches(v.id)) return "科学公式参数 ID 不合法：${v.id}"
+                            if (!variableIds.add(v.id)) return "科学公式参数 ID 重复：${v.id}"
+                        }
                         if (v.label.length > 128 || v.unit.length > 32 || v.description.length > MAX_STRING || v.options.any { it.length > 128 }) {
                             return "科学公式参数文本超限：${v.name}"
                         }
@@ -477,9 +509,14 @@ object Rm4RichProtocol {
                     if (plotKind !in setOf("function", "implicit", "parametric", "polar", "vector_field", "contour", "surface3d", "statistics", "distribution", "time_series", "geometry", "phasor", "matrix_transform")) return "不支持的绘图类型 ${block.kind}"
                     if (block.parameters.size > 6) return "科学绘图参数超过 6 个"
                     val plotParamNames = mutableSetOf<String>()
+                    val plotParamIds = mutableSetOf<String>()
                     for (param in block.parameters) {
                         if (!Regex("[A-Za-z_][A-Za-z0-9_]*").matches(param.name)) return "科学绘图参数名不合法：${param.name}"
                         if (!plotParamNames.add(param.name)) return "科学绘图参数名重复：${param.name}"
+                        if (param.id.isNotBlank()) {
+                            if (!Regex("[A-Za-z_][A-Za-z0-9_]{0,63}").matches(param.id)) return "科学绘图参数 ID 不合法：${param.id}"
+                            if (!plotParamIds.add(param.id)) return "科学绘图参数 ID 重复：${param.id}"
+                        }
                         if (!param.min.isFinite() || !param.max.isFinite() || param.min >= param.max || !param.default.isFinite() || param.default < param.min || param.default > param.max) {
                             return "科学绘图参数范围不合法：${param.name}"
                         }

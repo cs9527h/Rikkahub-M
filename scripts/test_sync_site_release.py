@@ -124,15 +124,21 @@ class SyncSiteTest(unittest.TestCase):
             self.assertNotIn("4.0.1：自动化同步测试摘要", zh)
             self.assertIn("UX-focused update fixing blank function plots and normal_cdf arguments", en)
             self.assertIn("Compact single-row sliders with advanced-parameter folding", en)
-            # 新条目置顶并带 latest 标记，旧最新条目退休，时间线保持 8 条上限
+            # 新条目置顶并带 latest 标记，旧最新条目退休，时间线保持 8 条上限。
+            # 期望集合从 fixture 当前时间线动态推导，不写死易随正式版发布漂移的旧版本号。
             self.assertEqual(zh.count('class="release release-latest reveal"'), 1)
             self.assertIn('<span class="version-tag">v4.0.1</span>', zh)
             self.assertIn("最新正式版", zh)
-            self.assertNotIn("v3.3.0", zh)
-            self.assertNotIn("v3.3.0", en)
+            initial = re.findall(r'<span class="version-tag">v(\d+\.\d+\.\d+)</span>', zh)
+            expected = (["4.0.1"] + [v for v in initial if v != "4.0.1"])[:8]
+            dropped = [v for v in initial if v not in expected]
+            self.assertEqual(len(expected), 8)
+            self.assertIn("4.0.1", expected)
             for page in (zh, en):
-                self.assertIn("v3.5.0", page)
-                self.assertNotIn("v3.4.0", page)
+                for version in expected:
+                    self.assertIn(f"v{version}", page)
+                for version in dropped:
+                    self.assertNotIn(f"v{version}", page)
                 self.assertEqual(page.count('class="version-tag"'), 8)
             self.assertEqual(zh.count("badge-latest"), 1)
 
@@ -188,17 +194,30 @@ class SyncSiteTest(unittest.TestCase):
     def test_current_release_is_noop_on_repository(self):
         import json
         updates = json.loads((ROOT / "app" / "src" / "main" / "assets" / "updates.json").read_text(encoding="utf-8"))
-        current_entry = next(entry for entry in updates["releases"] if entry.get("version") == "4.0.2")
+        block = site_gate.parse_release_block(ROOT)
+        current_version = block["version"]
+        current_entry = next(entry for entry in updates["releases"] if entry.get("version") == current_version)
+        html = (ROOT / "website" / "index.html").read_text(encoding="utf-8")
+        size_bytes = re.search(r'data-sync="size_bytes">([\d,]+)<', html)
+        version_code = re.search(r'data-sync="version_code">(\d+)<', html)
+        self.assertIsNotNone(size_bytes)
+        self.assertIsNotNone(version_code)
         release = {
-            "tag_name": "v4.0.2",
-            "published_at": "2026-12-25T12:13:59Z",
+            "tag_name": f"v{current_version}",
+            "published_at": f"{block['date']}T08:00:00Z",
             "body": "",
-            "_apk": "RikkaM-4.0.2.apk",
-            "_apk_size": 19585709,
-            "_apk_url": "https://github.com/cs9527h/RikkaM/releases/download/v4.0.2/RikkaM-4.0.2.apk",
+            "_apk": block["apk_name"],
+            "_apk_size": int(size_bytes.group(1).replace(",", "")),
+            "_apk_url": block["apk_url"],
         }
         with tempfile.TemporaryDirectory() as tmp:
-            root = make_fixture(tmp, version="4.0.2", version_code=119, updates_entry=current_entry, strip_current=False)
+            root = make_fixture(
+                tmp,
+                version=current_version,
+                version_code=int(version_code.group(1)),
+                updates_entry=current_entry,
+                strip_current=False,
+            )
             zh_before = (root / "website" / "index.html").read_text(encoding="utf-8")
             current_sha = site_gate.parse_release_block(root)["sha256"]
             self.assertEqual(sync.sync_site(root, release, current_sha), [])

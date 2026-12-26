@@ -87,9 +87,14 @@ class SiteGateTest(unittest.TestCase):
     def test_detects_missing_release_notes_for_changelog_version(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = make_fixture(tmp)
-            (root / "docs" / "releases" / "3.5.0.md").unlink()
+            # 从当前官网时间线取一个真实展示的版本（避免写死版本在后续发布被挤出 8 条时间线后失效）。
+            html = (root / "website" / "index.html").read_text(encoding="utf-8")
+            versions = __import__("re").findall(r'class="version-tag">v(\d+\.\d+\.\d+)<', html)
+            self.assertTrue(versions)
+            target = versions[0]
+            (root / "docs" / "releases" / f"{target}.md").unlink()
             problems = gate.check_site(root)
-            self.assertTrue(any("3.5.0" in p for p in problems), problems)
+            self.assertTrue(any(target in p for p in problems), problems)
 
     def test_detects_missing_viewport_and_language_switch(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -84,13 +84,19 @@ class Rm4ReleaseRegressionsTest(unittest.TestCase):
             self.assertNotIn("RmTheme.shapes.small.dp", section, name)
 
     def test_chart_coordinate_fallbacks_avoid_nan_or_zero_span(self):
+        # 4.1.1 将通用图表纵轴范围收敛到 Rm4ChartSemantics.axisRange -> Rm4PlotMath.autoAxisRange，
+        # 横轴仍保留零跨度兜底；右轴像素映射保留 span 兜底。行为级零跨度断言见
+        # Rm4ChartSemanticsTest.constantSeriesProducesNonZeroFiniteRange。
         text = read(RENDERER)
+        semantics = read(ROOT / "app/src/main/java/me/rerere/rikkahub/data/ai/rm4/Rm4ChartSemantics.kt")
         self.assertIn("val xSpan = if (xMax - xMin == 0.0) 1.0 else xMax - xMin", text)
-        self.assertIn("val ySpan = if (yMax - yMin == 0.0) 1.0 else yMax - yMin", text)
         self.assertIn("val xMin: Double = xs.minOrNull() ?: 0.0", text)
         self.assertIn("val xMax: Double = xs.maxOrNull() ?: 1.0", text)
-        self.assertIn("val yMin: Double = min(0.0, ys.minOrNull() ?: 0.0)", text)
-        self.assertIn("val yMax: Double = max(0.0, ys.maxOrNull() ?: 1.0)", text)
+        self.assertIn("Rm4ChartSemantics.axisRange(block, Rm4ChartAxisSide.LEFT, kind)", text)
+        self.assertIn("Rm4PlotMath.autoAxisRange(", semantics)
+        self.assertIn("fallbackMin = 0.0", semantics)
+        self.assertIn("fallbackMax = 1.0", semantics)
+        self.assertIn("(displayRight.second - displayRight.first).takeIf { it > 1e-12 } ?: 1.0", text)
 
     def test_science_export_keeps_json_put_extension_import(self):
         self.assertIn("import kotlinx.serialization.json.put", read(EXPORT))

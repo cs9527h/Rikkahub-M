@@ -906,6 +906,7 @@ object Rm4NativeRichMedia {
                             max = p.max,
                             default = p.default,
                             step = p.step,
+                            id = p.id,
                         )
                     }
                 }

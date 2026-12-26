@@ -58,9 +58,14 @@ data class Rm4SemanticControl(
     val control: String = "slider",
     val options: List<String> = emptyList(),
     val description: String = "",
+    /** 显式参数 ID；跨组件共享状态优先按 ID 绑定，缺省回退到当前组作用域 + name。 */
+    val id: String = "",
 ) {
+    val stateKey: String get() = id.trim().ifBlank { name }
+
     fun toScienceVariable(): Rm4ScienceVariable = Rm4ScienceVariable(
         name = name,
+        id = id,
         label = label,
         unit = unit,
         min = min,
@@ -142,7 +147,7 @@ object Rm4SemanticLayout {
             val out = mutableListOf<Rm4SemanticControl>()
             block.variables.forEach { v ->
                 out += Rm4SemanticControl(
-                    name = v.name, label = v.label, unit = v.unit,
+                    name = v.name, id = v.id, label = v.label, unit = v.unit,
                     min = v.min, max = v.max, default = v.default, step = v.step,
                     control = v.control, options = v.options, description = v.description,
                 )
@@ -150,7 +155,7 @@ object Rm4SemanticLayout {
             block.parameters.forEach { p ->
                 if (out.none { it.name == p.name }) {
                     out += Rm4SemanticControl(
-                        name = p.name, min = p.min, max = p.max,
+                        name = p.name, id = p.id, min = p.min, max = p.max,
                         default = p.default, step = p.step,
                     )
                 }
@@ -176,9 +181,10 @@ object Rm4SemanticLayout {
                 if (builder.explicitTitle.isBlank()) builder.explicitTitle = title
             }
             controlList.forEach { control ->
-                val existing = builder.controls[control.name]
+                val key = control.stateKey
+                val existing = builder.controls[key]
                 if (existing == null) {
-                    builder.controls[control.name] = control
+                    builder.controls[key] = control
                 } else {
                     // 同名参数只保留一个控件；优先保留信息更完整（带 label/unit/options）的定义。
                     val richer = when {
@@ -187,10 +193,10 @@ object Rm4SemanticLayout {
                         existing.control == "slider" && control.control != "slider" -> control
                         else -> existing
                     }
-                    builder.controls[control.name] = richer
+                    builder.controls[key] = richer
                     mergedParameters++
                 }
-                builder.paramNames += control.name
+                builder.paramNames += key
             }
             return true
         }
@@ -206,7 +212,7 @@ object Rm4SemanticLayout {
                 return@forEach
             }
             val explicitKey = block.group.trim().lowercase()
-            val controlNames = controlsFor(block).map { it.name }.toSet()
+            val controlNames = controlsFor(block).map { it.stateKey }.toSet()
             val interactive = type in interactiveTypes
             val builder: Builder
             var allowDedupe = false

@@ -1,4 +1,13 @@
 {
+  "4.1.1": {
+    "summary": "A native rich-media experience update with unified number formatting, dual-axis general charts and semantic legends, explicit parameter IDs shared across components, a general stages teaching component and lighter formula copy controls.",
+    "highlights": [
+      "Unified numeric formatting: integer counts no longer use scientific notation, progress percentages trim trailing zeros, and fixed/scientific/engineering/SI/localized/approximate formats are supported.",
+      "General charts add independent left/right axes with titles, units, colors and semantic legends; unnamed or expression-only series get readable legend names and touch hints.",
+      "Explicit parameter IDs share state across components by scope; the new general stages component presents 2-8 stage titles, diagrams, formulas and explanations with selected-state accessibility semantics.",
+      "Lighter formula copy chip keeps LaTeX copy feedback and fullscreen access; defaults stay native, model-agnostic, with no extra model requests, no tool dependency, no ads or paid API, and the <=25MB APK gate."
+    ]
+  },
   "4.0.2": {
     "summary": "Rich-media layout and interaction update with semantic knowledge grouping, shared parameters and de-duplicated components, expandable technical details, and concise/comfortable/professional display modes.",
     "highlights": [
