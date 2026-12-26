@@ -5,7 +5,7 @@
 > - 性能（同候选 artifact `perf-summary.json`，仅模拟器同机 0.2.4 基线 vs 4.1.1 候选，非真机）：冷启动中位 2340→2197 ms、PSS 76,026→75,542 KB、Java 32,628→30,872 KB、Native 12,064→11,268 KB、帧/掉帧 113/109→89/84、p99 150→550 ms（模拟器抖动如实记录）；4.1.1 APK 较 4.1.0 正式版 +15,508 B。
 > - 截图：最终 misc artifact ID `17900423483` 共 35 张 PNG；`rm4-411-stages.png`、`rm4-411-formula.png` 已归档 `docs/acceptance/rm-411/` 并 Agent 目视审查（阶段标题单次不重复、公式完整、双轴语义图例正常；formula 截图底部 chip 受系统导航栏 scrim 影响对比度偏低属测试宿主未加底部 inset，非产品重叠）；非独立第三方审查。
 > - 本轮修复：`56d96d817`（进度 `75.0%→75%` 保留无障碍断言；阶段标题重复产品修复+`Selected`/内容描述语义）、`95bf35ee3`（getOrNull 导入）、`8efcf0fc5`（触摸提示断言同步 `电阻（Ω） =`）、`b2b0aa786`（rm4-surface 期望类参数逗号门禁笔误+契约守卫）、`aa27d997f`（411 截图同步公共 Pictures 供归档）。本地离线 Kotlin 36 tests OK、Python 523 tests OK。
-> - 未完成/未验证：真实外部模型 API、真机/平板/折叠屏/横屏/多语言人工验收、TalkBack 人工朗读、真机性能/耗电/长期运行、完整图表手势（缩放/平移/全屏/图例显隐）、`science_plot` 统一双轴、跨阶段参数聚合、表格/部分结果卡片数值格式统一、stages 深色/200% 独立截图；记忆无答案误召回 5/20 保持原算法。`docs/releases/shturl.c` 不存在，未创建。
+> - 未完成/未验证：真实外部模型 API、真机/平板/折叠屏/横屏/多语言人工验收、TalkBack 人工朗读、真机性能/耗电/长期运行、完整图表手势（缩放/平移/全屏/图例显隐）、`science_plot` 统一双轴、跨阶段参数聚合、表格/部分结果卡片数值格式统一、stages 深色/200% 独立截图；记忆无答案误召回 5/20 保持原算法。版本说明见 `docs/releases/4.1.1.md`。
 > - 台账 `docs/rm411/DEV_LEDGER.md`、实现说明 `docs/rm411/IMPLEMENTATION.md`、审计 `docs/rm411/AUDIT_411.md`、版本说明 `docs/releases/4.1.1.md`；上一行 4.1.0 正式发布记录继续有效。
 
 > **4.1.0 已于 2026-12-25 正式发布（稳定版 v4.1.0 / versionCode 120）**
